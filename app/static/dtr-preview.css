@@ -202,23 +202,16 @@ body.print-document{box-sizing:border-box;margin:0;padding:var(--paper-margin);w
 .admin-aja-review-hint{margin:0;color:#637c9e;font-size:11px;line-height:1.45}
 #admin-aja-preview-dialog .admin-aja-verification{display:flex;flex-direction:row;align-items:flex-start;gap:8px;font-size:11px;font-weight:550;line-height:1.45;color:#385780;padding:9px;border:1px solid #dce5f1;border-radius:8px;background:#f7faff}
 #admin-aja-preview-dialog .admin-aja-verification input{accent-color:#244b9a;width:16px;height:16px;min-height:16px;flex:0 0 16px;margin:1px 0 0;padding:0;appearance:auto;cursor:pointer}
-.admin-aja-remarks-hint{font-size:10px;margin-top:-5px}
-#admin-aja-remarks{box-sizing:border-box;width:100%;min-height:56px;resize:vertical;border:1px solid #dce5f1;border-radius:8px;background:#fff;padding:9px 10px;color:#243e68;font:12px/1.4 Arial,sans-serif}
-#admin-aja-remarks:focus{outline:2px solid #a5bce2;outline-offset:-1px}
-.admin-aja-review-actions{display:flex;flex-direction:column;gap:8px;padding-top:3px}
-.admin-aja-secondary-actions{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:7px}
-#admin-aja-preview-dialog .admin-aja-review-actions .button{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-width:0;min-height:34px;height:34px;padding:0 8px;border:0;border-radius:8px;font-size:11px;font-weight:650;line-height:1.2;white-space:normal;box-shadow:none;transition:background-color .22s ease,color .22s ease,transform .22s ease,box-shadow .22s ease}
+.admin-aja-review-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;padding-top:4px}
+#admin-aja-preview-dialog .admin-aja-review-actions .button{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-width:0;height:38px;min-height:38px;padding:8px 12px;border:0;border-radius:10px;font-size:12px;font-weight:650;line-height:1.2;white-space:normal;box-shadow:none;cursor:pointer;transition:background-color .22s ease,color .22s ease,transform .22s ease,box-shadow .22s ease}
 #admin-aja-approve{background:#244b9a;color:#fff}
-#admin-aja-approve:not(:disabled):is(:hover,:focus-visible){background:#173b83;transform:translateY(-1px);box-shadow:0 3px 8px #244b9a22}
-#admin-aja-return{background:#eaf0fa;color:#31588e}
-#admin-aja-return:not(:disabled):is(:hover,:focus-visible){background:#dbe7fa;color:#244b9a;transform:translateY(-1px)}
+#admin-aja-approve:not(:disabled):is(:hover,:focus-visible){background:#3065c4;transform:translateY(-1px);box-shadow:0 3px 9px #3065c42c}
 #admin-aja-disapprove{background:#fbe8ed;color:#b32648}
 #admin-aja-disapprove:not(:disabled):is(:hover,:focus-visible){background:#f5d7e0;color:#99213d;transform:translateY(-1px)}
 #admin-aja-preview-dialog .admin-aja-review-actions .button:focus-visible{outline:2px solid #7095d1;outline-offset:2px}
 #admin-aja-preview-dialog .admin-aja-review-actions .button:not(:disabled):active{transform:scale(.98)}
 #admin-aja-preview-dialog .admin-aja-review-actions .button:disabled{background:#e1e8f3;color:#8293b0;opacity:1;cursor:not-allowed;transform:none;box-shadow:none}
 #admin-aja-preview-dialog #admin-aja-disapprove:disabled{background:#f3e8ed;color:#ad8f9b}
-@media(max-width:350px){.admin-aja-secondary-actions{grid-template-columns:minmax(0,1fr)}}
 .admin-aja-review-error{font-size:11px;color:#b32638;background:#fbe2e7;padding:8px;border-radius:7px;overflow-wrap:anywhere}
 .admin-aja-review-result{display:flex;flex-direction:column;gap:8px;border-top:1px solid #dce5f1;padding-top:13px;color:#52688a;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
 .admin-aja-review-result p{margin:0;white-space:pre-wrap}
