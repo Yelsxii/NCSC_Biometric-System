@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import json
+import subprocess
 import logging
 import os
 import re
@@ -26,7 +28,7 @@ import sqlite3
 import sys
 import threading
 import uuid
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from app.db import connect, database_path, initialize, register_scan_metadata
@@ -251,6 +253,70 @@ def import_discovered_roster(con: sqlite3.Connection, rows: list[sqlite3.Row], h
     return changed
 
 
+def direct_roster_enabled() -> bool:
+    """Opt in locally after the office authorizes directory discovery."""
+    return roster_discovery_enabled() and os.getenv("K14_ROSTER_SOURCE", "bionet").strip().lower() == "device"
+
+
+def sync_direct_roster() -> int:
+    """Read names/IDs via the existing isolated pyzk environment, never enroll or
+    modify the terminal. New directory entries do not grant attendance access.
+    """
+    if not direct_roster_enabled():
+        return 0
+    cfg = settings()
+    excluded = {x.strip() for x in os.getenv("K14_ROSTER_EXCLUDED_IDS", "").split(",") if x.strip()}
+    if any(not CODE.fullmatch(x) for x in excluded):
+        raise ValueError("Invalid roster exclusion configuration.")
+    configured = os.getenv("K14_POLLER_PYTHON", "").strip()
+    default = Path(os.getenv("USERPROFILE", str(Path.home()))) / "OneDrive/Desktop/.venv/Scripts/python.exe"
+    python = Path(os.path.expandvars(configured)).expanduser() if configured else default
+    if not python.is_file():
+        raise ValueError("K14 roster reader Python unavailable.")
+    # The child emits only ID and display name, never fingerprint templates.
+    script = ("import json,sys; from app.k14_poller import read_device_names; "
+              "rows=read_device_names(sys.argv[1],int(sys.argv[2]),sys.argv[3]=='true',None); "
+              "print(json.dumps(rows,ensure_ascii=True))")
+    result = subprocess.run(
+        [str(python), "-c", script, cfg.host, str(cfg.port),
+         os.getenv("K14_USE_UDP", "false").strip().lower()],
+        cwd=Path(__file__).resolve().parents[1], capture_output=True,
+        text=True, timeout=30, check=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    records = json.loads(result.stdout.strip())
+    if not isinstance(records, list) or len(records) > 5000:
+        raise ValueError("Invalid K14 roster response.")
+    prepared = {}
+    conflicts = set()
+    for row in records:
+        if not isinstance(row, list) or len(row) != 2 or not all(isinstance(x, str) for x in row):
+            continue
+        code, name = row
+        if code in excluded:
+            continue
+        try:
+            item = staff_row(code, " ".join(name.replace("_", " ").split()))
+        except ValueError:
+            continue
+        code, name = item["employee_code"], item["display_name"]
+        if code in prepared and prepared[code]["display_name"] != name:
+            conflicts.add(code)
+        prepared[code] = dict(device_ip=cfg.host, employee_id=code, display_name=name)
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        rows = [row for code, row in prepared.items() if code not in conflicts
+                and not con.execute("SELECT 1 FROM employee_directory_archive WHERE employee_code=?", (code,)).fetchone()]
+        changed = import_discovered_roster(con, rows, cfg.host)
+        # Keep the current device name separate from HR's verified legal name.
+        # Clear stale vendor name suggestions for unverified direct discoveries.
+        for row in rows:
+            con.execute("""DELETE FROM discovered_name_parts WHERE employee_code=?
+                AND EXISTS(SELECT 1 FROM employees WHERE employee_code=? AND name_source='device_discovered')""",
+                (row["employee_id"], row["employee_id"]))
+    return changed
+
+
 def connector_availability() -> dict:
     """Check local readability/schema only. This cannot prove the K14 is online."""
     from app.bionet_attendance import active, availability
@@ -466,21 +532,24 @@ def run_sync(actor_id: int | None = None, *, manual: bool = False) -> dict:
                 raise ValueError("Automatic connector imports are turned off.")
             from app.bionet_attendance import active, import_records
             if active():
-                # Time.Net is the primary source for both roster and attendance.
-                # Discovery is independent of work-code validation and never
-                # requires the legacy connector database or a Python poller.
+                # Time.Net remains the attendance source; optional direct K14
+                # directory discovery is independent of vendor work-code validation.
                 discovered = 0
                 warning = False
                 if roster_discovery_enabled():
                     try:
-                        from app.bionet_roster import discover_roster
-                        discovered = discover_roster()
-                    except (ValueError, sqlite3.Error, OSError):
+                        if direct_roster_enabled():
+                            discovered = sync_direct_roster()
+                        else:
+                            from app.bionet_roster import discover_roster
+                            discovered = discover_roster()
+                    except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError):
                         warning = True
+                        logging.getLogger(__name__).warning("Roster discovery unavailable; existing names and attendance preserved.")
                 result = import_records(actor_id, started)
                 result["roster_discovered"] = discovered
                 if warning:
-                    result["roster_discovery_warning"] = "Time.Net roster unavailable; vendor attendance preserved."
+                    result["roster_discovery_warning"] = "Roster source unavailable; vendor attendance preserved."
                 return result
             path = connector_path()
             rows = read_connector(path)
