@@ -731,8 +731,31 @@ function completionField(key,events,suggest,date){
   for(const event of events){const opt=document.createElement('option');opt.value=String(event.id);opt.textContent='Biometric · '+timeDisplay(event.time);select.append(opt);}
   const source=document.createElement('div');source.className='aja-actual-source';
   const sourceText=document.createElement('span');sourceText.className='aja-actual-source-text';sourceText.textContent='Manual declaration';
-  if(events.length){source.append(select);select.className='aja-actual-select';}
-  else{select.hidden=true;source.append(sourceText,select);}
+  select.hidden=true;source.append(select);
+  if(events.length){
+    const toggle=document.createElement('button');toggle.type='button';toggle.className='aja-actual-select';toggle.setAttribute('aria-label',label.textContent+' source');toggle.setAttribute('aria-haspopup','listbox');toggle.setAttribute('aria-expanded','false');
+    const chosen=document.createElement('span');toggle.append(chosen);toggle.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>');
+    const menu=document.createElement('div');menu.className='aja-actual-menu';menu.popover='auto';menu.id=target+'-sources';menu.setAttribute('role','listbox');menu.setAttribute('aria-label',label.textContent+' source');toggle.setAttribute('aria-controls',menu.id);
+    const items=[...select.options].map(option=>{
+      const button=document.createElement('button');button.type='button';button.setAttribute('role','option');button.textContent=option.textContent;button.dataset.value=option.value;
+      button.addEventListener('click',()=>{select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));menu.hidePopover();toggle.focus({preventScroll:true});});menu.append(button);return button;
+    });
+    function syncSource(){chosen.textContent=select.selectedOptions[0]?.textContent||'Manual declaration';for(const item of items)item.setAttribute('aria-selected',String(item.dataset.value===select.value));}
+    function placeSource(){
+      const r=toggle.getBoundingClientRect(),gap=5,below=innerHeight-r.bottom-gap-8,above=r.top-gap-8;
+      menu.style.width=r.width+'px';menu.style.left=Math.max(8,Math.min(r.left,innerWidth-r.width-8))+'px';menu.style.maxHeight=Math.max(45,Math.min(230,Math.max(below,above)))+'px';
+      const up=menu.offsetHeight>below&&above>below;menu.style.top=(up?Math.max(8,r.top-gap-menu.offsetHeight):r.bottom+gap)+'px';
+    }
+    toggle.addEventListener('click',()=>{if(menu.matches(':popover-open')){menu.hidePopover();return;}closeTimePicker();menu.showPopover();placeSource();items.find(item=>item.dataset.value===select.value)?.focus({preventScroll:true});});
+    menu.addEventListener('toggle',()=>toggle.setAttribute('aria-expanded',String(menu.matches(':popover-open'))));
+    menu.addEventListener('keydown',event=>{
+      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();menu.hidePopover();toggle.focus({preventScroll:true});return;}
+      const i=items.indexOf(document.activeElement);
+      if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){event.preventDefault();const n=event.key==='Home'?0:event.key==='End'?items.length-1:(i+(event.key==='ArrowDown'?1:items.length-1))%items.length;items[n]?.focus();}
+    });
+    select.addEventListener('change',syncSource);source.append(toggle,menu);
+    if(suggest&&events.length===1)select.value=String(events[0].id);syncSource();
+  }else source.append(sourceText);
   const control=document.createElement('div');control.className='aja-time-control';
   const time=document.createElement('input');time.type='hidden';time.id=target;time.dataset.actual=key;
   const display=document.createElement('input');display.type='text';display.id=target+'-display';display.className='aja-time-input';display.placeholder='hh:mm AM';display.maxLength=12;display.autocomplete='off';display.spellcheck=false;display.required=true;
