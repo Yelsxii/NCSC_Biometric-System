@@ -271,8 +271,8 @@
 .employee-aja-detail-dialog .aja-employee-review:has(.aja-cancellation-result) .aja-cancellation-reason p{padding:0}
 .employee-aja-detail-status[data-status=cancelled][data-cancellation-kind=late]{background:#fce8d6;color:#92501b}
 
-/* Employee-only document accordion. Use inset child highlights rather than
-   the full-width connected tab, which crowds the parent disclosure. */
+/* Employee-only document accordion. Use a smaller connected active tab on
+   the full rail, and a self-contained highlight in compact flyouts. */
 .workspace .sidebar .employee-doc-group{min-width:0;display:flex;flex-direction:column;gap:0}
 .workspace .sidebar .employee-doc-toggle{gap:9px;justify-content:flex-start}
 .workspace .sidebar .employee-doc-toggle>span{flex:1;min-width:0}
@@ -299,7 +299,19 @@
 .workspace .sidebar .employee-doc-child:disabled .nav-icon{color:inherit;filter:none;transform:none}
 .workspace .sidebar .employee-doc-child:disabled>span{transform:none}
 .workspace .sidebar .employee-doc-upcoming{padding:1px 8px 2px 34px;color:#a9bddb;font-size:10px;line-height:1.4}
-@media(min-width:1101px){.workspace .sidebar .employee-doc-group.is-open .employee-doc-items::before{content:"";position:absolute;left:14px;top:11px;bottom:11px;width:2px;border-radius:2px;background:linear-gradient(180deg,#c3d9fa90,#9cbde0a0 58%,#91b3df60);pointer-events:none}}
+@media(min-width:1101px){
+  .workspace .sidebar .employee-doc-group.is-open .employee-doc-items::before{content:"";position:absolute;left:14px;top:11px;bottom:11px;width:2px;border-radius:2px;background:#829fc7;pointer-events:none}
+  .workspace .sidebar .employee-doc-items{gap:8px}
+  .workspace .sidebar .employee-doc-items>.employee-doc-child:first-child{margin-top:10px}
+  .workspace .sidebar .employee-doc-items>:last-child{margin-bottom:10px}
+  .workspace .sidebar .employee-doc-child{--nav-join-radius:5px;--nav-join-left:8px;width:calc(100% - 24px);margin-right:0}
+  .workspace .sidebar .employee-doc-child.active,
+  .workspace .sidebar .employee-doc-child.active:is(:hover,:focus-visible){background:transparent;border-color:transparent;box-shadow:none}
+  .workspace .sidebar .employee-doc-child .nav-edge-highlight{display:block;border-radius:8px 0 0 8px}
+  @supports (clip-path:shape(from 0 0,line to 100% 100%,close)){
+    .workspace .sidebar .employee-doc-child .nav-edge-highlight{border-radius:0}
+  }
+}
 /* Compact rail: a lightweight flyout, not vertically stacked icon children. */
 @media(max-width:1100px){
   .workspace .sidebar .employee-doc-group{position:relative}
