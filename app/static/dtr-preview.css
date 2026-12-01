@@ -233,3 +233,21 @@ body.print-document{box-sizing:border-box;margin:0;padding:var(--paper-margin);w
 @media(prefers-reduced-motion:reduce){.admin-aja-verified-result.is-new,.admin-aja-verified-result.is-new svg,.admin-aja-verified-result.is-new .admin-verified-ring,.admin-aja-verified-result.is-new .admin-verified-check{animation:none;stroke-dashoffset:0;opacity:1;transform:none}}
 @media(max-width:760px){#admin-aja-preview-dialog .dtr-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#admin-aja-preview-dialog .admin-aja-review-panel{max-height:44dvh}.admin-aja-review-actions{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){#admin-aja-preview-dialog .admin-aja-review-actions .button{transition:none;transform:none!important}}
+
+/* Match the employee filing detail viewer, while retaining HR-only controls. */
+#admin-aja-preview-dialog{width:min(940px,calc(100vw - 48px));height:min(780px,calc(100dvh - 56px));box-sizing:border-box}
+#admin-aja-preview-dialog .export-preview-toolbar{padding:10px 17px;gap:12px}
+#admin-aja-preview-dialog .preview-person{font-size:15px}
+#admin-aja-preview-dialog .preview-close{width:34px;height:34px;min-width:34px;min-height:34px}
+#admin-aja-preview-dialog .dtr-workspace{grid-template-columns:minmax(0,1fr) 252px;gap:12px;padding:12px}
+#admin-aja-preview-dialog .admin-aja-review-panel{gap:13px;padding:15px;border-radius:12px}
+#admin-aja-preview-dialog .admin-aja-review-summary{gap:10px;padding:11px;border-radius:9px}
+#admin-aja-preview-dialog .export-preview-stage{padding:14px 14px 58px}
+#admin-aja-preview-dialog .preview-zoom-bar{right:9px;bottom:9px}
+.aja-review-chip[data-status=cancelled]{background:#e7ebf1;color:#5c687b}
+@media(max-width:760px){
+ #admin-aja-preview-dialog{width:calc(100vw - 20px);height:calc(100dvh - 20px)}
+ #admin-aja-preview-dialog .dtr-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:8px}
+ #admin-aja-preview-dialog .dtr-document-area{grid-row:1}
+ #admin-aja-preview-dialog .admin-aja-review-panel{grid-row:2;max-height:36dvh;padding:11px;gap:9px}
+}
