@@ -363,9 +363,19 @@ def live_workbook():
         content = response.read(MAX_WORKBOOK_BYTES + 1)
     if len(content) > MAX_WORKBOOK_BYTES:
         raise ValueError("Google workbook exceeds the local export limit.")
-    if not content.startswith(b"PK\\x03\\x04"):
-        raise ValueError("Google did not return an XLSX file. Check authorized read access.")
-    return BytesIO(content)
+    # XLSX is an Open XML ZIP archive. Validate the real container rather than
+    # comparing a mistakenly double-escaped ZIP signature.
+    from zipfile import ZipFile, BadZipFile
+    stream = BytesIO(content)
+    try:
+        with ZipFile(stream) as archive:
+            members = set(archive.namelist())
+            if not {"[Content_Types].xml", "xl/workbook.xml"}.issubset(members):
+                raise BadZipFile("Not an XLSX workbook")
+    except BadZipFile:
+        raise ValueError("Google did not return an XLSX workbook. Check authorized read access.") from None
+    stream.seek(0)
+    return stream
 
 
 def refresh_live_source():
