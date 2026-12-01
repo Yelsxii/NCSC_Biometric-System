@@ -124,9 +124,10 @@ function gipDtrForm(data,period){
     '<div class="gip-review"><div class="gip-review-title">To be filled-up by FO</div><div class="gip-review-grid"><div class="gip-review-fields"><div><b>Total No. of Working Days:</b><span></span></div><div>No. of Absences:<span></span></div><div>Tardiness:<span></span></div><div class="gip-undertime">Undertime:<span></span></div><div class="gip-total-worked"><b>TOTAL DAYS WORKED</b><span></span></div></div><div class="gip-checked">Checked by:<div></div></div></div></div></section>';
 }
 function buildDtrDocument(data,category,period,paperKey,version){
-  const paper=dtrPaper[paperKey]||dtrPaper.folio;
+  const selectedPaper=Object.hasOwn(dtrPaper,paperKey)?paperKey:'folio';
+  const paper=dtrPaper[selectedPaper];
   const body=category==='GIP'?gipDtrForm(data,period):civilDtrCopy(data,category)+civilDtrCopy(data,category);
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>DTR - '+esc(data.display_name||'')+' - '+esc(data.month)+'</title><link rel="stylesheet" href="/static/dtr-preview.css?v=23"><style>@page{size:'+paper.width+' '+paper.height+';margin:'+DTR_NARROW_MM+'mm} :root{--paper-width:'+paper.width+';--paper-height:'+paper.height+';--paper-margin:'+DTR_NARROW_MM+'mm;--content-width:'+(paper.w-2*DTR_NARROW_MM)+'mm;--content-height:'+(paper.h-2*DTR_NARROW_MM)+'mm}</style></head><body class="print-document" data-preview-version="'+version+'"><main class="print-content"><div class="print-layout '+(category==='GIP'?'gip-page':'civil-page')+'">'+body+'</div></main></body></html>';
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>DTR - '+esc(data.display_name||'')+' - '+esc(data.month)+'</title><link rel="stylesheet" href="/static/dtr-preview.css?v=38"><style>@page{size:'+paper.width+' '+paper.height+';margin:'+DTR_NARROW_MM+'mm} :root{--paper-width:'+paper.width+';--paper-height:'+paper.height+';--paper-margin:'+DTR_NARROW_MM+'mm;--content-width:'+(paper.w-2*DTR_NARROW_MM)+'mm;--content-height:'+(paper.h-2*DTR_NARROW_MM)+'mm}</style></head><body class="print-document" data-paper="'+selectedPaper+'" data-preview-version="'+version+'"><main class="print-content"><div class="print-layout '+(category==='GIP'?'gip-page':'civil-page')+'">'+body+'</div></main></body></html>';
 }
 function freshDtrFrame(){
   // Replacing the browsing context avoids accumulating iframe history entries
@@ -245,7 +246,11 @@ function initDtrPreview(){
   $('dtr-preview-download').addEventListener('click',downloadDtrPdf);
   $('dtr-preview-print').addEventListener('click',()=>{
     const frame=$('dtr-preview-frame');
-    if(!$('dtr-preview-print').disabled&&dialog.open){frame.contentWindow.focus();frame.contentWindow.print();}
+    if(!$('dtr-preview-print').disabled&&dialog.open&&frame.contentDocument?.body?.dataset.previewVersion===String(dtrPreviewVersion)){
+      // CSS @page requests the selected physical size; Chrome/Windows may
+      // still override it with the user's printer paper or scaling settings.
+      frame.contentWindow.focus();frame.contentWindow.print();
+    }
   });
 }
 function finishDtrFrame(frame){
@@ -255,10 +260,12 @@ function finishDtrFrame(frame){
   // physical sheet. No source entries are removed to fit the page.
   const content=doc.querySelector('.print-content'),layout=doc.querySelector('.print-layout');
   const paper=dtrPaper[$('dtr-preview-paper').value]||dtrPaper.folio;
-  // Center the complete form vertically, leaving narrow paper margins
-  // and a little extra breathing room for even the longest month.
-  const available=Math.min(content.clientHeight,(paper.h-2*DTR_NARROW_MM-1)*96/25.4);
-  const target=available-8*96/25.4;
+  // Fit the actual usable content area, accounting for the reference
+  // form's top inset. Do not shrink ordinary Folio rows unnecessarily.
+  const style=frame.contentWindow.getComputedStyle(content);
+  const inset=(parseFloat(style.paddingTop)||0)+(parseFloat(style.paddingBottom)||0);
+  const available=Math.min(content.clientHeight,(paper.h-2*DTR_NARROW_MM-1)*96/25.4)-inset;
+  const target=Math.max(1,available-(doc.body.dataset.paper==='folio'&&layout.classList.contains('civil-page')?2:8)*96/25.4);
   const scale=Math.min(1,target/(layout.getBoundingClientRect().height||1));
   if(scale<1)layout.style.zoom=String(scale);
   fitDtrPaper();
