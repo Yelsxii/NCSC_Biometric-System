@@ -300,7 +300,8 @@ def punches(limit: int = 100, employee_code: str = "", offset: int = 0,
     if date_from and date_to and date_to < date_from:
         raise HTTPException(400, "End date must be on or after the start date.")
     sql = ("SELECT p.id,p.employee_code,e.display_name,p.happened_at,p.device_id,p.status_code,p.verification_code,p.work_code, "
-           "w.label AS work_label,w.activity_type FROM punches p LEFT JOIN employees e ON e.employee_code=p.employee_code "
+           "w.label AS work_label,w.activity_type,EXISTS(SELECT 1 FROM punch_voids v WHERE v.employee_code=p.employee_code AND v.happened_at=p.happened_at) AS voided, "
+           "(SELECT v.reason FROM punch_voids v WHERE v.employee_code=p.employee_code AND v.happened_at=p.happened_at) AS void_reason FROM punches p LEFT JOIN employees e ON e.employee_code=p.employee_code "
            "LEFT JOIN work_codes w ON w.device_id=p.device_id AND w.work_code=p.work_code ")
     args: list = []
     filters = []
@@ -623,7 +624,7 @@ def _monitor_days(employee_code: str, start: dt.date, end: dt.date):
         scans = [dict(x) for x in con.execute(
             "SELECT p.id,p.employee_code,p.happened_at,p.device_id,p.status_code,p.verification_code,p.work_code,w.label AS work_label,w.activity_type,w.direction AS work_direction "
             "FROM punches p LEFT JOIN work_codes w ON w.device_id=p.device_id AND w.work_code=p.work_code "
-            "WHERE p.employee_code=? AND p.happened_at>=? AND p.happened_at<? ORDER BY p.happened_at,p.id LIMIT 10001",
+            "WHERE p.employee_code=? AND p.happened_at>=? AND p.happened_at<? AND NOT EXISTS (SELECT 1 FROM punch_voids v WHERE v.employee_code=p.employee_code AND v.happened_at=p.happened_at) ORDER BY p.happened_at,p.id LIMIT 10001",
             (employee_code,start.isoformat(),end.isoformat()),
         )]
         # Historical audit confirmed agreement between the local K14 state and
@@ -782,7 +783,7 @@ def employee_register(month: str, q: str = "", live: bool = False, user: dict = 
                       MAX(p.happened_at) AS last_scan
                FROM employees e
                LEFT JOIN employee_profiles ep ON ep.employee_code=e.employee_code
-               LEFT JOIN punches p ON p.employee_code=e.employee_code
+               LEFT JOIN active_punches p ON p.employee_code=e.employee_code
                     AND p.happened_at>=? AND p.happened_at<?
                WHERE (?='' OR instr(lower(e.employee_code),lower(?))>0
                        OR instr(lower(e.display_name),lower(?))>0)
@@ -886,7 +887,7 @@ def monitor_official_activities(
         signals = [dict(r) for r in con.execute(
             """SELECT p.id,p.employee_code,COALESCE(e.display_name,'') AS display_name,
                       w.activity_type AS category,p.happened_at,p.device_id,p.work_code,w.label,w.direction
-               FROM punches p
+               FROM active_punches p
                JOIN work_codes w ON w.device_id=p.device_id AND w.work_code=p.work_code
                LEFT JOIN employees e ON e.employee_code=p.employee_code
                WHERE w.activity_type IN ('AJA','Travel Order')
@@ -902,7 +903,7 @@ def monitor_official_activities(
             """SELECT p.id,p.employee_code,COALESCE(e.display_name,'') AS display_name,
                       p.happened_at,p.device_id,p.work_code,w.label AS work_label,
                       w.activity_type,w.direction AS work_direction,1 AS k14_state_pending
-               FROM punches p LEFT JOIN employees e ON e.employee_code=p.employee_code
+               FROM active_punches p LEFT JOIN employees e ON e.employee_code=p.employee_code
                LEFT JOIN work_codes w ON w.device_id=p.device_id AND w.work_code=p.work_code
                WHERE p.happened_at>=? AND p.happened_at<? AND p.happened_at>='2026-11-24'
                  AND (EXISTS(SELECT 1 FROM k14_sync_events k WHERE k.punch_id=p.id
