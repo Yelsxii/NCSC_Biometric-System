@@ -9,8 +9,8 @@
   <link rel="stylesheet" href="/static/workspace.css?v=employees-177">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=37">
-  <link rel="stylesheet" href="/static/employee-portal.css?v=43">
-  <script src="/static/employee-portal.js?v=32" defer></script>
+  <link rel="stylesheet" href="/static/employee-portal.css?v=44">
+  <script src="/static/employee-portal.js?v=33" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -170,6 +170,7 @@
               <thead><tr><th scope="col" class="aja-row-number">No.</th><th>Reference No.</th><th>Date filed</th><th>Date/s of official business</th><th>Destination</th><th>Status</th><th class="actions-column">Action</th></tr></thead>
               <tbody id="aja-filings-rows"><tr><td colspan="7" class="table-empty">No filings yet.</td></tr></tbody>
             </table></div>
+            <div class="list-footer aja-history-footer"><span id="aja-history-count" role="status"></span><button type="button" id="aja-archive-toggle" class="directory-archive-toggle" aria-pressed="false">Archived filings</button></div>
           </div>
         </section>
       </main>
@@ -178,6 +179,7 @@
   <div id="profile-action-menu" popover="manual" role="group" aria-label="AJA filing actions">
     <button type="button" id="aja-menu-view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>View</span></button>
     <button type="button" id="aja-menu-download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Download PDF</span></button>
+    <button type="button" id="aja-menu-archive" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8M10 12h4"/></svg><span>Archive</span></button>
     <hr class="aja-menu-divider" aria-hidden="true">
     <button type="button" id="profile-menu-delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span>Delete</span></button>
   </div>
