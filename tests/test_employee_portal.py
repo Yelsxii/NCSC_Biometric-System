@@ -6,7 +6,9 @@ from app.security import hash_password
 
 
 def test_employee_portal_access_boundary(admin):
-    client, _ = admin
+    client, admin_headers = admin
+    # Explicitly sign out HR before testing an employee-only browser.
+    assert client.post("/api/logout", headers=admin_headers).status_code == 200
     with closing(connect()) as con, con:
         con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",
                     ("test-employee-1", "Test Employee", "Test Division"))
@@ -191,11 +193,42 @@ def test_admin_aja_monitor_reads_active_filings_only(admin, monkeypatch):
     assert client.get(base).json()["filings"][0]["status"] == "approved"
     with closing(connect()) as con:
         assert con.execute("SELECT COUNT(*) FROM activity_records WHERE employee_code='aja-monitor-test'").fetchone()[0] == 0
-    assert client.post("/api/login",json={"username":"reviewer-test","password":"local-reviewer-test-password"}).status_code == 200
+    reviewer = client.post("/api/login",json={"username":"reviewer-test","password":"local-reviewer-test-password"})
+    assert reviewer.status_code == 200
     assert client.get(base).status_code == 403
     assert client.post(review,json=approval).status_code == 403
+    assert client.post("/api/logout",headers={"X-CSRF-Token":reviewer.json()["csrf"]}).status_code == 200
     assert client.post("/api/employee-portal/login",json={"username":"aja-monitor-employee","password":"local-test-password"}).status_code == 200
     assert client.get(base).status_code == 401
     assert client.get(base+"/AJA-TEST-ACTIVE/document").status_code == 401
     assert client.post(review,json=approval).status_code == 401
     assert client.get("/api/employee-portal/aja/filings").json()["filings"][0]["status"] == "approved"
+
+
+def test_admin_and_employee_sessions_coexist_and_logout_independently(admin):
+    client, admin_headers = admin
+    with closing(connect()) as con, con:
+        con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",
+                    ("dual-session-test", "Test Employee", "Test Division"))
+        con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",
+                    ("dual-session-test", "dual-session-employee", hash_password("local-employee-test-password")))
+    employee_login = client.post("/api/employee-portal/login", json={
+        "username":"dual-session-employee", "password":"local-employee-test-password"})
+    assert employee_login.status_code == 200
+    employee_headers = {"X-CSRF-Token":employee_login.json()["csrf"]}
+    assert client.get("/api/me").json()["username"] == "workspace-test"
+    assert client.get("/api/employee-portal/me").json()["username"] == "dual-session-employee"
+    assert client.get("/api/employee-portal/me").json()["csrf"] == employee_headers["X-CSRF-Token"]
+    assert client.get("/api/me").json()["csrf"] == admin_headers["X-CSRF-Token"]
+    # Neither session's CSRF token may authorize actions in the other portal.
+    assert client.post("/api/logout", headers=employee_headers).status_code == 403
+    assert client.post("/api/employee-portal/logout", headers=admin_headers).status_code == 403
+    assert client.post("/api/logout", headers=admin_headers).status_code == 200
+    assert client.get("/api/me").status_code == 401
+    assert client.get("/api/employee-portal/me").status_code == 200
+    login = client.post("/api/login",json={"username":"workspace-test","password":"local-workspace-test-password"})
+    assert login.status_code == 200
+    assert client.get("/api/employee-portal/me").status_code == 200
+    assert client.post("/api/employee-portal/logout", headers=employee_headers).status_code == 200
+    assert client.get("/api/employee-portal/me").status_code == 401
+    assert client.get("/api/me").status_code == 200
