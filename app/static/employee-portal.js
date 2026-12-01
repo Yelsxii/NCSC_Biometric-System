@@ -612,7 +612,7 @@ async function openFiledDocument(reference,owner=account){
     }else if(filing.reviewed_at){const date=document.createElement('p');date.textContent='Decision recorded '+filedDate(filing.reviewed_at);review.append(date);}
     if(filing.review_remarks){const note=document.createElement('p');note.textContent=filing.review_remarks;review.append(note);}
   }
-  fit=true;$('dtr-preview-dialog').showModal();showPreviewPage(0);
+  zoom=.75;fit=false;$('dtr-preview-dialog').showModal();showPreviewPage(0);
 }
 function show(user){
   clearPreview();account=user;historyVersion++;filingRefreshPending=false;historyMessage('');historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
