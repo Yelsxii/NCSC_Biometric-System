@@ -26,6 +26,12 @@ class AjaPrintInput(BaseModel):
         return value
 
 
+class AjaDraftPreviewInput(AjaPrintInput):
+    """Preview-only input; actual times remain blank until completion."""
+    departure: str = Field(default="", pattern=r"^$")
+    return_time: str = Field(default="", pattern=r"^$")
+
+
 def build_aja_pdf(data: AjaPrintInput, template: Path) -> bytes:
     if not template.is_file():
         raise HTTPException(503, "Export the original AJA Word document as PDF and save it as app/aja-template.pdf.")
@@ -116,6 +122,8 @@ def build_aja_pdf(data: AjaPrintInput, template: Path) -> bytes:
 
     for index, (value, label) in enumerate([(data.origin, "From"), (data.destination, "To"),
              (data.purpose, "Purpose"), (data.departure, "Departure"), (data.return_time, "Return")]):
+        if index >= 3 and isinstance(data, AjaDraftPreviewInput) and not value:
+            continue
         x0, top, x1, bottom = trip_cells[index]
         put(value, x0+5, top+14, x1-5, bottom-3, label,
             lines=1 if index >= 3 else 5, center=index >= 3)
