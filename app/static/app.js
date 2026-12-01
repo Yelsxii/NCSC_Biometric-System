@@ -1985,7 +1985,7 @@ function closeAdminAjaPreview(){
   const dialog=$('admin-aja-preview-dialog');if(adminAjaReviewSaving&&session)return;if(dialog.open)dialog.close();clearAdminAjaPreview();
 }
 function applyAdminAjaZoom(){
-  const stage=$('admin-aja-stage');if(!$('admin-aja-preview-dialog').open)return;
+  const stage=$('admin-aja-stage');if(!$('admin-aja-preview-dialog').open||adminAjaReview?.is_plan)return;
   if(adminAjaFit){
     const style=getComputedStyle(stage),px=value=>parseFloat(value)||0;
     const width=stage.clientWidth-px(style.paddingLeft)-px(style.paddingRight);
@@ -2079,7 +2079,7 @@ async function openAdminAjaDocument(reference,owner){
   clearAdminAjaPreview();
   adminAjaPages=data.previews;$('admin-aja-preview-context').textContent=data.filing.employee_name;
   const planned=!!data.filing.is_plan;
-  $('admin-aja-paper').hidden=planned;
+  $('admin-aja-paper').hidden=planned;$('admin-aja-zoom-controls').hidden=planned;
   $('admin-aja-page-nav').classList.toggle('hidden',planned||adminAjaPages.length<2);
   $('admin-aja-preview-note').textContent=planned?'Official PDF will be generated after actual-time completion.':'';
   $('admin-aja-preview-note').hidden=!planned;
