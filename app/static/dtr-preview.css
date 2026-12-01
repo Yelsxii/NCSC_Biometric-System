@@ -215,11 +215,12 @@ body.print-document{box-sizing:border-box;margin:0;padding:var(--paper-margin);w
 .admin-aja-review-error{font-size:11px;color:#b32638;background:#fbe2e7;padding:8px;border-radius:7px;overflow-wrap:anywhere}
 .admin-aja-review-result{display:flex;flex-direction:column;gap:6px;border-top:1px solid #dce5f1;padding-top:9px;color:#52688a;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
 .admin-aja-review-result p{margin:0;white-space:pre-wrap}
-.admin-aja-verified-result{display:flex;align-items:center;gap:7px;min-width:0;padding:1px 0;color:#287449}
+.admin-aja-review-result:has(.admin-aja-verified-result){border-top:0;padding-top:0}
+.admin-aja-verified-result{display:flex;align-items:center;gap:7px;min-width:0;min-height:33px;box-sizing:border-box;padding:7px 10px;border:1px solid #dce5f1;border-radius:8px;background:#ffffffa0;color:#287449}
 .admin-aja-verified-result svg{display:block;width:20px;height:20px;flex:0 0 20px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .admin-verified-ring{fill:none;stroke:#3c9369}
 .admin-verified-check{stroke:#287449;stroke-width:2.1}
-.admin-aja-verified-copy{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;min-width:0}
+.admin-aja-verified-copy{display:flex;align-items:baseline;justify-content:space-between;flex:1;flex-wrap:wrap;gap:3px 8px;min-width:0}
 .admin-aja-verified-copy strong{font-size:11px;font-weight:650;line-height:1.4}
 .admin-aja-verified-copy span{font-size:10px;color:#637c9e;line-height:1.4}
 .admin-aja-verified-result.is-new{animation:aja-verified-enter .34s cubic-bezier(.2,.75,.25,1) both}
