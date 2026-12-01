@@ -13,12 +13,15 @@ import os
 from pathlib import Path
 import shutil
 import tempfile
+import re
+import urllib.request
+from contextlib import closing
 
 from dotenv import load_dotenv
 
 from app.manual_dtr import (
     SLOT_KEYS, automatic_mapping, date_value, identity, local_source_path,
-    parse_package, preview_package,
+    parse_package, preview_package, sync_local_source, raw_source_enabled,
 )
 
 
@@ -176,23 +179,18 @@ def safe_merge(source, old, new):
     return merged, conflicts
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("workbook", type=Path, help="Private Google Sheets XLSX export")
-    parser.add_argument("--apply", action="store_true", help="Install validated snapshot after backup")
-    args = parser.parse_args()
-    try:
-        from openpyxl import load_workbook
-    except ImportError:
-        raise SystemExit("Install the local XLSX reader: python -m pip install openpyxl")
-    load_dotenv()
+def refresh_snapshot(workbook_path, apply=False):
+    """Preview or install an XLSX without changing raw punches or HR reviews."""
+    from openpyxl import load_workbook
+    if apply and not raw_source_enabled():
+        raise ValueError("Manual DTR backfill is disabled.")
     target = local_source_path()
     raw = target.read_bytes()
     old = json.loads(raw.decode("utf-8-sig"))
     parse_package(raw)
     source = old["source"]
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
-    workbook = load_workbook(args.workbook, read_only=True, data_only=True)
+    workbook = load_workbook(workbook_path, read_only=True, data_only=True)
     candidates = []
     try:
         for sheet in workbook.worksheets:
@@ -204,7 +202,7 @@ def main():
     finally:
         workbook.close()
     if not candidates:
-        raise SystemExit("No individual DTR tabs with the expected header were found.")
+        raise ValueError("No individual DTR tabs with the expected header were found.")
     candidate_packet = {"format": "ncsc-manual-dtr-v1", "source": source, "people": []}
     bad_tabs = 0
     for p in candidates:
@@ -214,7 +212,7 @@ def main():
         except ValueError:
             bad_tabs += 1
     if not candidate_packet["people"]:
-        raise SystemExit("No valid individual DTR tabs found.")
+        raise ValueError("No valid individual DTR tabs found.")
     candidates_parsed = parse_package(encoded(candidate_packet))
     mapping = automatic_mapping(candidates_parsed)
     old_people = list(old["people"])
@@ -255,34 +253,152 @@ def main():
     packet = parse_package(data)
     final_mapping = automatic_mapping(packet)
     result = preview_package(packet, final_mapping, fill_missing=True)
-    print(json.dumps({"refresh": counts, "database_preview": result["counts"],
-                      "matched_employees": len(set(final_mapping.values())),
-                      "snapshot_changed": data != raw, "applied": False}, indent=2))
-    if not args.apply:
-        print("Preview only. Rerun with --apply to install the snapshot.")
-        return
+    report = {"refresh": counts, "database_preview": result["counts"],
+              "matched_employees": len(set(final_mapping.values())),
+              "snapshot_changed": data != raw, "applied": False}
+    if not apply:
+        return report
     if not mapping:
-        raise SystemExit("No exact employee matches; source left unchanged.")
-    if data == raw:
-        print("Source already current; no replacement needed.")
-        return
+        raise ValueError("No exact employee matches; source left unchanged.")
     if target.read_bytes() != raw:
-        raise SystemExit("Snapshot changed during the refresh; rerun the preview.")
-    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    backup = target.with_name(target.name + "." + stamp + ".bak")
-    shutil.copy2(target, backup)
-    fd, tmp = tempfile.mkstemp(prefix=".manual-dtr-", suffix=".tmp", dir=target.parent)
+        raise ValueError("Snapshot changed during the refresh; rerun the preview.")
+    if data != raw:
+        stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        backup = target.with_name(target.name + "." + stamp + ".bak")
+        shutil.copy2(target, backup)
+        fd, tmp = tempfile.mkstemp(prefix=".manual-dtr-", suffix=".tmp", dir=target.parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(tmp, target)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+    # Reconcile synchronously, even if the snapshot had already been installed.
+    # A successful snapshot write alone does not prove database import.
+    report["database_import"] = sync_local_source(skip_roster=True)
+    report["database_after"] = preview_package(packet, final_mapping, fill_missing=True)["counts"]
+    report["applied"] = (report["database_import"]["available"]
+                         and report["database_after"]["new"] == 0
+                         and report["database_after"]["filled"] == 0)
+    return report
+
+
+def audit_recent(workbook_path, days=14):
+    """Compare all valid recent workbook slots against saved manual source rows."""
+    from openpyxl import load_workbook
+    from app.db import connect
+    target = local_source_path()
+    source = json.loads(target.read_bytes().decode("utf-8-sig"))["source"]
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
+    start = (today - dt.timedelta(days=days - 1)).isoformat()
+    workbook = load_workbook(workbook_path, read_only=True, data_only=True)
+    groups = []
+    invalid_tabs = 0
     try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(tmp, target)
+        for sheet in workbook.worksheets:
+            if sheet.sheet_state != "visible":
+                continue
+            person = read_person(sheet, workbook.epoch, today.isoformat())
+            if not person:
+                continue
+            try:
+                groups.append(parsed_person(source, person))
+            except ValueError:
+                invalid_tabs += 1
     finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-    print("Validated snapshot installed. Previous snapshot backed up.")
-    print("Start the website to reconcile new and missing slots; original punches and HR edits are unchanged.")
+        workbook.close()
+    mapping = automatic_mapping({"groups": groups})
+    results = {}
+    with closing(connect()) as con:
+        for group in groups:
+            code = mapping.get(group["key"])
+            if not code:
+                continue
+            entry = results.setdefault(code, {"employee_code": code, "name": group["name"],
+                "sheet_slots": 0, "stored_equal_slots": 0, "missing_slots": [],
+                "different_slots": [], "missing_documented_days": [], "invalid_source_rows": 0})
+            entry["invalid_source_rows"] += group["warnings"]
+            stored = {row["attendance_date"]: json.loads(row["normalized_json"])
+                      for row in con.execute("SELECT attendance_date, normalized_json FROM manual_dtr_entries WHERE employee_code=? AND attendance_date>=?", (code, start))}
+            for row in group["rows"]:
+                day = row["date"]
+                if day < start:
+                    continue
+                current = stored.get(day, {})
+                for slot, value in row["data"]["times"].items():
+                    if not value:
+                        continue
+                    entry["sheet_slots"] += 1
+                    saved = current.get("times", {}).get(slot)
+                    if saved == value:
+                        entry["stored_equal_slots"] += 1
+                    elif not saved:
+                        entry["missing_slots"].append({"date": day, "slot": slot})
+                    else:
+                        entry["different_slots"].append({"date": day, "slot": slot})
+                if row["data"]["notes"] and not current:
+                    entry["missing_documented_days"].append(day)
+        registry = con.execute("SELECT employee_code, display_name FROM employees ORDER BY employee_code").fetchall()
+    return {"from": start, "to": today.isoformat(), "matched_employees": len(results),
+            "registered_employees": len(registry), "invalid_tabs": invalid_tabs,
+            "unmatched_employees": [dict(r) for r in registry if r["employee_code"] not in results],
+            "employees": list(results.values())}
+
+
+MAX_WORKBOOK_BYTES = 40 * 1024 * 1024
+
+
+def live_workbook():
+    """Read an already-authorized Google export into memory; never publish a sheet."""
+    from io import BytesIO
+    sheet_id = os.getenv("MANUAL_DTR_GOOGLE_SHEET_ID", "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,150}", sheet_id):
+        raise ValueError("Configure an authorized Google Sheet ID first.")
+    url = "https://docs.google.com/spreadsheets/d/" + sheet_id + "/export?format=xlsx"
+    request = urllib.request.Request(url, headers={"User-Agent": "NCSC-local-DTR-backfill/1.0"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        content = response.read(MAX_WORKBOOK_BYTES + 1)
+    if len(content) > MAX_WORKBOOK_BYTES:
+        raise ValueError("Google workbook exceeds the local export limit.")
+    if not content.startswith(b"PK\\x03\\x04"):
+        raise ValueError("Google did not return an XLSX file. Check authorized read access.")
+    return BytesIO(content)
+
+
+def refresh_live_source():
+    if not raw_source_enabled():
+        raise ValueError("Manual DTR backfill is disabled.")
+    return refresh_snapshot(live_workbook(), apply=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("workbook", type=Path, nargs="?", help="Private Google Sheets XLSX export")
+    parser.add_argument("--live", action="store_true", help="Read configured Google Sheet export")
+    parser.add_argument("--apply", action="store_true", help="Install and reconcile validated records")
+    parser.add_argument("--audit", action="store_true", help="Read-only comparison of recent Sheet vs saved records")
+    parser.add_argument("--days", type=int, default=14, help="Audit date window (1-366)")
+    args = parser.parse_args()
+    load_dotenv()
+    if bool(args.workbook) == args.live or (args.audit and args.apply):
+        parser.error("Choose one workbook or --live, and either --audit or --apply.")
+    if not 1 <= args.days <= 366:
+        parser.error("--days must be between 1 and 366.")
+    try:
+        workbook = live_workbook() if args.live else args.workbook
+        report = audit_recent(workbook, args.days) if args.audit else refresh_snapshot(workbook, args.apply)
+    except ImportError:
+        raise SystemExit("Install the local XLSX reader: python -m pip install openpyxl")
+    except (ValueError, OSError) as exc:
+        raise SystemExit(str(exc))
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    if args.apply and not report["applied"]:
+        raise SystemExit("Database reconciliation incomplete. Check database_import and database_after.")
+    if not args.apply and not args.audit:
+        print("Preview only. Rerun with --apply to install and reconcile the snapshot.")
 
 
 if __name__ == "__main__":
