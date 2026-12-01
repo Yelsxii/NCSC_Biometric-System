@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from fastapi.responses import FileResponse, JSONResponse, Response
-from app.employee_portal import router as employee_portal_router, filing_metadata, render_saved_pdf
+from app.employee_portal import router as employee_portal_router, filing_metadata, render_saved_pdf, pending_plans, open_plan, plan_metadata
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.middleware.sessions import SessionMiddleware
@@ -1002,9 +1002,10 @@ def admin_aja_filings(user: dict = Depends(require_admin)):
             origin,destination,purpose,status,filed_at FROM aja_filings f
             WHERE NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=f.id)
             ORDER BY f.id DESC""").fetchall()
-        return {"filings": [filing_metadata(con, row) | {
+        completed = [filing_metadata(con, row) | {
             key: row[key] for key in ("employee_code", "position", "department")
-        } for row in rows]}
+        } for row in rows]
+        return {"filings": sorted(completed+pending_plans(con),key=lambda f:f["filed_at"],reverse=True)}
 
 
 def admin_aja_active_filing(con, reference):
@@ -1019,6 +1020,9 @@ def admin_aja_active_filing(con, reference):
 @app.get("/api/admin/aja/filings/{reference}/document")
 def admin_aja_document(reference: str, user: dict = Depends(require_admin)):
     with closing(connect()) as con:
+        planned = open_plan(con, reference)
+        if planned:
+            return {"filing": plan_metadata(planned), "previews": []}
         row = admin_aja_active_filing(con, reference)
         metadata = filing_metadata(con, row) | {
             key: row[key] for key in ("employee_code", "position", "department")
