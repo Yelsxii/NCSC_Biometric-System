@@ -1861,7 +1861,7 @@ async function initialize(){
 let adminAjaRows=[],adminAjaReady=false,adminAjaTimer=null,adminAjaRequest=0,adminAjaLoading=false,adminAjaFilterControl=null,adminAjaBusy=false;
 let adminAjaPages=[],adminAjaPage=0,adminAjaZoom=1,adminAjaFit=true,adminAjaReview=null,adminAjaReviewSaving=false;
 const adminAjaApi='/api/admin/aja/filings';
-const ajaStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
+const ajaStatusLabels={scheduled:'Scheduled',awaiting_completion:'Awaiting completion',plan_cancelled:'Plan cancelled',awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
 function ajaStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(ajaStatusLabels[status]||'For review');}
 function ajaCancellationKind(f){
   return f.status==='cancelled'?(f.cancellation_request?.decision==='confirmed'?'late':'early'):'';
@@ -2030,7 +2030,16 @@ function displayAdminAjaReview(f,animateVerification=false){
   for(const day of f.days){
     const line=document.createElement('div');line.className='admin-aja-review-field';
     const date=document.createElement('strong'),time=document.createElement('span');
-    date.textContent=adminAjaDate(day.date);time.textContent=adminAjaTime(day.departure)+' – '+adminAjaTime(day.return_time);line.append(date,time);details.append(line);
+    date.textContent=adminAjaDate(day.date);time.textContent=(f.is_plan?'Expected: ':'')+adminAjaTime(day.departure)+' – '+adminAjaTime(day.return_time);line.append(date,time);
+    const evidence=f.actual_evidence?.find(e=>e.date===day.date);
+    if(evidence){
+      const source=document.createElement('small');source.className='aja-evidence-detail';
+      const label=e=>e?.source==='biometric'?'Biometric'+(e.timestamp?' ('+e.timestamp.slice(11,19)+')':''):'Employee declaration';
+      source.textContent='OUT: '+label(evidence.departure)+' · IN: '+label(evidence.return_time);
+      line.append(source);
+      if(evidence.reason){const reason=document.createElement('small');reason.className='aja-evidence-detail';reason.textContent='Reason: '+evidence.reason;line.append(reason);}
+    }
+    details.append(line);
   }
   $('admin-aja-preview-details').replaceChildren(details);
   const pending=f.status==='awaiting_signatures',cancelPending=f.status==='cancellation_pending';
@@ -2043,7 +2052,9 @@ function displayAdminAjaReview(f,animateVerification=false){
   }
   const result=$('admin-aja-review-result');result.classList.toggle('hidden',pending||cancelPending);result.replaceChildren();
   if(!pending&&!cancelPending){
-    if(f.status==='approved'){
+    if(f.is_plan){
+      const info=document.createElement('p');info.textContent=f.status==='plan_cancelled'?(f.cancellation_reason||'Plan cancelled.'):('Awaiting actual-time completion. Planned times are not credited as attendance.');result.append(info);
+    }else if(f.status==='approved'){
       const mark=document.createElement('div');mark.className='admin-aja-verified-result'+(animateVerification?' is-new':'');
       mark.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="admin-aja-verified-copy"><strong>Verified</strong><span></span></div>';
       mark.querySelector('span').textContent=adminAjaFiled(f.reviewed_at);
@@ -2066,7 +2077,20 @@ async function openAdminAjaDocument(reference,owner){
   const data=await api(adminAjaApi+'/'+encodeURIComponent(reference)+'/document');
   if(owner!==session||!adminAjaAllowed())return;
   clearAdminAjaPreview();
-  adminAjaPages=data.previews;$('admin-aja-preview-context').textContent=data.filing.employee_name;$('admin-aja-preview-note').hidden=true;
+  adminAjaPages=data.previews;$('admin-aja-preview-context').textContent=data.filing.employee_name;
+  const planned=!!data.filing.is_plan;
+  $('admin-aja-paper').hidden=planned;
+  $('admin-aja-page-nav').classList.toggle('hidden',planned||adminAjaPages.length<2);
+  $('admin-aja-preview-note').textContent=planned?'Official PDF will be generated after actual-time completion.':'';
+  $('admin-aja-preview-note').hidden=!planned;
+  $('admin-aja-plan-details').hidden=!planned;
+  $('admin-aja-plan-details').replaceChildren();
+  if(planned){
+    const heading=document.createElement('strong');heading.textContent='Planned official business';$('admin-aja-plan-details').append(heading);
+    for(const [label,value] of [['From',data.filing.origin],['To',data.filing.destination],['Purpose',data.filing.purpose]]){
+      const field=document.createElement('div'),name=document.createElement('small'),detail=document.createElement('p');name.textContent=label;detail.textContent=value;field.append(name,detail);$('admin-aja-plan-details').append(field);
+    }
+  }
   displayAdminAjaReview(data.filing);
   adminAjaZoom=.75;adminAjaFit=false;$('admin-aja-preview-dialog').showModal();showAdminAjaPage(0);
 }
