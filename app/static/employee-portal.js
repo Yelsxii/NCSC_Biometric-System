@@ -472,7 +472,7 @@ function filedDate(value){
 }
 // Same popover and circular action styling as the Employees directory.
 const filingMenu=$('profile-action-menu');
-let filingMenuContext=null, filingActionBusy=false, filingDeleteContext=null;
+let filingMenuContext=null, filingActionBusy=false, filingDeleteContext=null, showArchivedFilings=false;
 function closeFilingMenu(restore=false){
   const context=filingMenuContext;filingMenuContext=null;
   if(filingMenu.matches(':popover-open'))filingMenu.hidePopover();
@@ -494,6 +494,7 @@ function openFilingMenu(trigger,reference,owner){
   $('profile-menu-delete').hidden=!available.modify;
   $('profile-menu-delete').querySelector('span').textContent=late?'Request cancellation':cancelApproved?'Cancel filing':'Delete';
   $('aja-menu-download').hidden=!available.download;
+  const archive=$('aja-menu-archive');archive.hidden=trigger.dataset.status!=='cancelled'&&trigger.dataset.archived!=='true';archive.querySelector('span').textContent=trigger.dataset.archived==='true'?'Restore':'Archive';
   filingMenu.showPopover();
   const r=trigger.getBoundingClientRect(),w=filingMenu.offsetWidth,h=filingMenu.offsetHeight;
   filingMenu.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';
@@ -512,6 +513,23 @@ async function runFilingAction(action,context=filingMenuContext){
 }
 $('aja-menu-view').addEventListener('click',()=>runFilingAction('view'));
 $('aja-menu-download').addEventListener('click',()=>runFilingAction('download'));
+$('aja-menu-archive').addEventListener('click',async()=>{
+  const context=filingMenuContext;if(!context||context.owner!==account||filingActionBusy)return;
+  const archived=context.trigger.dataset.archived!=='true';
+  closeFilingMenu(true);filingActionBusy=true;context.trigger.disabled=true;historyMessage('');
+  try{
+    await call('aja/filings/'+encodeURIComponent(context.reference)+'/archive',{archived});
+    if(context.owner!==account)return;
+    await loadFilings();
+    historyMessage(archived?'Filing moved to Archived filings. HR history is unchanged.':'Filing restored to My AJA Filings.');
+    $('aja-archive-toggle').focus({preventScroll:true});
+  }catch(err){if(context.owner===account)historyMessage(err.message,true);}
+  finally{filingActionBusy=false;context.trigger.disabled=false;}
+});
+$('aja-archive-toggle').addEventListener('click',()=>{
+  if(!account||filingActionBusy||busyFiling)return;
+  showArchivedFilings=!showArchivedFilings;historyMessage('');void loadFilings();
+});
 const filingDeleteDialog=$('profile-archive-dialog');
 function closeFilingDelete(){
   if(filingActionBusy)return;
@@ -572,18 +590,8 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',()=>closeFilingMenu());
 document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',()=>closeFilingMenu(),{passive:true});
-function filingMenuButton(reference,owner,status,canCancel,canRequestCancel){
-  const button=document.createElement('button');button.type='button';
-  const available=filingActions(status,canCancel,canRequestCancel);
-  if(!available.download&&!available.modify){
-    button.className='button primary row-action aja-filing-action aja-filing-view';
-    button.textContent='View';
-    button.setAttribute('aria-label','View filing '+reference);
-    button.setAttribute('aria-haspopup','dialog');
-    button.setAttribute('aria-controls','dtr-preview-dialog');
-    button.addEventListener('click',()=>void runFilingAction('view',{trigger:button,reference,owner}));
-    return button;
-  }
+function filingMenuButton(reference,owner,status,canCancel,canRequestCancel,archived){
+  const button=document.createElement('button');button.type='button';button.dataset.archived=String(!!archived);
   button.className='profile-more aja-filing-action';
   button.dataset.filingMenu='';button.dataset.status=status;button.dataset.canCancel=String(!!canCancel);button.dataset.canRequestCancel=String(!!canRequestCancel);button.setAttribute('aria-haspopup','true');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','profile-action-menu');button.setAttribute('aria-label','Actions for '+reference);
   button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
@@ -608,10 +616,17 @@ async function loadFilings(quiet=false){
     const data=await call('aja/filings');
     if(version!==historyVersion||owner!==account)return;
     if(quiet&&(filingMenuContext||filingActionBusy||busyFiling||$('dtr-preview-dialog').open||filingDeleteDialog.open||document.querySelector('[data-view=filings]').classList.contains('hidden')))return;
-    const key=JSON.stringify(data.filings);if(quiet&&key===filingHistoryKey)return;
+    const archivedCount=data.filings.filter(f=>f.archived).length;
+    const visible=data.filings.filter(f=>!!f.archived===showArchivedFilings);
+    const toggle=$('aja-archive-toggle');
+    toggle.setAttribute('aria-pressed',String(showArchivedFilings));
+    toggle.textContent=showArchivedFilings?'Back to My AJA Filings':'Archived filings ('+archivedCount+')';
+    $('aja-filings-panel').querySelector('h2').textContent=showArchivedFilings?'Archived AJA Filings':'My AJA Filings';
+    $('aja-history-count').textContent=visible.length+(visible.length===1?' filing':' filings');
+    const key=JSON.stringify([showArchivedFilings,data.filings]);if(quiet&&key===filingHistoryKey)return;
     const host=$('aja-filings-rows');host.replaceChildren();filingHistoryKey=key;
-    if(!data.filings.length){historyEmpty('No AJA filings yet.');filingHistoryKey=key;return;}
-    for(const [index,filing] of data.filings.entries()){
+    if(!visible.length){historyEmpty(showArchivedFilings?'No archived filings.':'No AJA filings yet.');filingHistoryKey=key;return;}
+    for(const [index,filing] of visible.entries()){
       const row=document.createElement('tr');
       const number=document.createElement('td');number.className='id-cell aja-row-number';number.textContent=String(index+1);row.append(number);
       const values=[filing.reference,filedDate(filing.filed_at),filing.days.map(day=>dateLabel(day.date,true)).join('; '),filing.destination];
@@ -620,7 +635,7 @@ async function loadFilings(quiet=false){
       });
       const status=document.createElement('td'),badge=document.createElement('span');badge.className='aja-filing-status';badge.dataset.status=filing.status;badge.dataset.cancellationKind=ajaCancellationKind(filing);badge.textContent=filingStatusLabel(filing.status,filing);badge.title=badge.textContent;status.append(badge);if(filing.review_remarks){const note=document.createElement('small');note.className='aja-review-remarks';note.textContent=filing.review_remarks;status.append(note);}row.append(status);
       const action=document.createElement('td');action.className='directory-action-cell';
-      action.append(filingMenuButton(filing.reference,owner,filing.status,filing.can_cancel,filing.can_request_cancel));row.append(action);host.append(row);
+      action.append(filingMenuButton(filing.reference,owner,filing.status,filing.can_cancel,filing.can_request_cancel,filing.archived));row.append(action);host.append(row);
     }
   }catch(err){if(version===historyVersion&&owner===account&&!quiet){historyEmpty('Could not load filings.');historyMessage(err.message,true);}}
   finally{if(version===historyVersion)filingRefreshPending=false;}
@@ -707,7 +722,7 @@ async function openFiledDocument(reference,owner=account){
   zoom=.75;fit=false;$('dtr-preview-dialog').showModal();showPreviewPage(0);
 }
 function show(user){
-  clearPreview();account=user;historyVersion++;filingRefreshPending=false;historyMessage('');historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
+  clearPreview();account=user;showArchivedFilings=false;historyVersion++;filingRefreshPending=false;historyMessage('');historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
   $('aja-form').reset();identity();
   setError('aja-error','');updateFileButton();
 }
