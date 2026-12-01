@@ -143,7 +143,7 @@ function showApp(){
 }
 function navigate(page){
   if (!session || !titles[page] || (page==='activities'&&session.role!=='admin')) return;
-  stopAdminAjaRefresh();closeAdminAjaMenu();
+  stopAdminAjaRefresh();closeAdminAjaFilter();
   closeProfileMenu();
   cancelRegisterSearch();
   stopDeviceRefresh();
@@ -526,9 +526,9 @@ function focusProfileField(id){
 // One placement policy for profile dropdowns. Use below-first with a
 // bounded scrollable list for long editable menus; flip only if two rows
 // cannot fit in the viewport below the control.
-function placeProfileMenu(anchor,menu,{maxHeight=Infinity,preferBelow=false,exactWidth=false}={}){
+function placeProfileMenu(anchor,menu,{maxHeight=Infinity,preferBelow=false,exactWidth=false,viewport=false}={}){
   const r=anchor.getBoundingClientRect(),margin=8,gap=5;
-  const dialog=$('profile-dialog').getBoundingClientRect();
+  const dialog=viewport?{left:0,right:window.innerWidth}:$('profile-dialog').getBoundingClientRect();
   const leftBound=Math.max(margin,dialog.left+margin),rightBound=Math.min(window.innerWidth-margin,dialog.right-margin);
   const availableWidth=Math.max(0,rightBound-leftBound);
   const width=Math.min(exactWidth?r.width:Math.max(r.width,Math.min(245,availableWidth)),availableWidth);
@@ -1837,7 +1837,7 @@ async function initialize(){
 }
 
 /* Admin-only employee AJA monitor. No unsigned filing is posted to attendance. */
-let adminAjaRows=[],adminAjaTimer=null,adminAjaRequest=0,adminAjaLoading=false,adminAjaMenuContext=null,adminAjaBusy=false;
+let adminAjaRows=[],adminAjaTimer=null,adminAjaRequest=0,adminAjaLoading=false,adminAjaFilterControl=null,adminAjaBusy=false;
 let adminAjaPages=[],adminAjaPage=0,adminAjaZoom=1,adminAjaFit=true,adminAjaReview=null,adminAjaReviewSaving=false;
 const adminAjaApi='/api/admin/aja/filings';
 const ajaStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
@@ -1868,10 +1868,10 @@ function adminAjaAllowed(){return session?.role==='admin'&&currentPage==='activi
 function stopAdminAjaRefresh(){clearInterval(adminAjaTimer);adminAjaTimer=null;adminAjaRequest++;adminAjaLoading=false;}
 function startAdminAjaRefresh(){
   stopAdminAjaRefresh();
-  adminAjaTimer=setInterval(()=>{if(adminAjaAllowed()&&!document.hidden&&!adminAjaMenuContext&&!adminAjaBusy&&!$('admin-aja-preview-dialog').open)void loadAdminAja(true);},15000);
+  adminAjaTimer=setInterval(()=>{if(adminAjaAllowed()&&!document.hidden&&!adminAjaFilterControl?.isOpen()&&!adminAjaBusy&&!$('admin-aja-preview-dialog').open)void loadAdminAja(true);},15000);
 }
 function resetAdminAja(){
-  stopAdminAjaRefresh();closeAdminAjaMenu();closeAdminAjaPreview();
+  stopAdminAjaRefresh();closeAdminAjaFilter();closeAdminAjaPreview();
   adminAjaRows=[];adminAjaBusy=false;adminAjaReviewSaving=false;
   $('admin-aja-search').value='';$('admin-aja-status-filter').value='all';$('admin-aja-rows').replaceChildren();$('admin-aja-count').textContent='';adminAjaMessage('');
 }
@@ -1893,8 +1893,9 @@ function renderAdminAja(){
   const filter=$('admin-aja-status-filter').value;
   const count=adminAjaRows.filter(f=>f.status==='cancellation_pending').length;
   $('admin-aja-cancellation-count').textContent=count?'Cancellation requests ('+count+')':'Cancellation requests';
+  adminAjaFilterControl?.refresh();
   const rows=adminAjaRows.filter(f=>(filter==='all'||f.status===filter)&&(!term||[f.employee_name,f.employee_code,f.department,f.reference,f.destination,f.origin,f.purpose,ajaStatusLabel(f.status,f),adminAjaFiled(f.filed_at),...f.days.map(d=>adminAjaDate(d.date))].join(' ').toLowerCase().includes(term)));
-  const markup=rows.map((f,i)=>'<tr><td class="id-cell admin-aja-number-cell">'+(i+1)+'</td><td class="admin-aja-employee-cell"><strong>'+esc(f.employee_name)+'</strong><small>'+esc(f.department||'—')+'</small></td><td class="id-cell admin-aja-reference-cell">'+esc(f.reference)+'</td><td class="department-name">'+esc(adminAjaFiled(f.filed_at))+'</td><td class="department-name">'+esc(f.days.map(d=>adminAjaDate(d.date)).join('; '))+'</td><td class="department-name">'+esc(f.destination)+'</td><td><span class="admin-aja-status-chip" data-status="'+esc(f.status)+'" data-cancellation-kind="'+esc(ajaCancellationKind(f))+'" title="'+esc(ajaStatusLabel(f.status,f))+'">'+esc(ajaStatusLabel(f.status,f))+'</span></td><td class="directory-action-cell"><button type="button" class="profile-more" data-admin-aja-reference="'+esc(f.reference)+'" aria-controls="admin-aja-action-menu" aria-haspopup="true" aria-expanded="false" aria-label="Actions for '+esc(f.reference)+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td></tr>').join('');
+  const markup=rows.map((f,i)=>'<tr><td class="id-cell admin-aja-number-cell">'+(i+1)+'</td><td class="admin-aja-employee-cell"><strong>'+esc(f.employee_name)+'</strong><small>'+esc(f.department||'—')+'</small></td><td class="id-cell admin-aja-reference-cell">'+esc(f.reference)+'</td><td class="department-name">'+esc(adminAjaFiled(f.filed_at))+'</td><td class="department-name">'+esc(f.days.map(d=>adminAjaDate(d.date)).join('; '))+'</td><td class="department-name">'+esc(f.destination)+'</td><td><span class="admin-aja-status-chip" data-status="'+esc(f.status)+'" data-cancellation-kind="'+esc(ajaCancellationKind(f))+'" title="'+esc(ajaStatusLabel(f.status,f))+'">'+esc(ajaStatusLabel(f.status,f))+'</span></td><td class="directory-action-cell"><button type="button" class="button primary row-action admin-aja-review-action" data-admin-aja-reference="'+esc(f.reference)+'" aria-haspopup="dialog" aria-controls="admin-aja-preview-dialog" aria-label="Review filing '+esc(f.reference)+'">Review</button></td></tr>').join('');
   setHtmlIfChanged($('admin-aja-rows'),markup||'<tr><td colspan="8" class="table-empty">'+(term||filter!=='all'?'No matching filings.':'No AJA filings yet.')+'</td></tr>');
   $('admin-aja-count').textContent=rows.length+' of '+adminAjaRows.length+' filings';
 }
@@ -1905,26 +1906,55 @@ async function loadAdminAja(quiet=false){
   try{
     const data=await api(adminAjaApi);
     if(owner!==session||request!==adminAjaRequest||!adminAjaAllowed())return;
-    if(adminAjaMenuContext||adminAjaBusy||$('admin-aja-preview-dialog').open)return;
+    if(adminAjaBusy||$('admin-aja-preview-dialog').open)return;
     adminAjaRows=data.filings;renderAdminAja();adminAjaMessage('');
   }catch(error){if(owner===session&&request===adminAjaRequest&&adminAjaAllowed()){if(!quiet){adminAjaRows=[];renderAdminAja();}adminAjaMessage(error.message);}}
   finally{if(request===adminAjaRequest)adminAjaLoading=false;}
 }
-function closeAdminAjaMenu(restore=false){
-  const menu=$('admin-aja-action-menu'),context=adminAjaMenuContext;adminAjaMenuContext=null;
-  if(menu.matches(':popover-open'))menu.hidePopover();
-  if(context){context.trigger.setAttribute('aria-expanded','false');if(restore&&context.trigger.isConnected)context.trigger.focus({preventScroll:true});}
-}
-function openAdminAjaMenu(trigger){
-  if(!adminAjaAllowed()||adminAjaBusy)return;
-  if(adminAjaMenuContext?.trigger===trigger){closeAdminAjaMenu(true);return;}
-  closeAdminAjaMenu();
-  adminAjaMenuContext={trigger,reference:trigger.dataset.adminAjaReference,owner:session};
-  const menu=$('admin-aja-action-menu');menu.showPopover();
-  const r=trigger.getBoundingClientRect(),w=menu.offsetWidth,h=menu.offsetHeight;
-  menu.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';
-  menu.style.top=Math.max(8,r.bottom+h+14<=innerHeight?r.bottom+6:r.top-h-6)+'px';
-  trigger.setAttribute('aria-expanded','true');$('admin-aja-menu-view').focus({preventScroll:true});
+function closeAdminAjaFilter(){adminAjaFilterControl?.close();}
+function initializeAdminAjaFilter(){
+  const select=$('admin-aja-status-filter'),field=select.closest('.profile-select-field');
+  const trigger=document.createElement('button'),menu=document.createElement('div');
+  if(typeof menu.showPopover!=='function')return;
+  trigger.type='button';trigger.id='admin-aja-filter-trigger';trigger.className='profile-select-trigger';
+  trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');
+  trigger.setAttribute('aria-labelledby','admin-aja-filter-label admin-aja-filter-value');
+  trigger.setAttribute('aria-controls','admin-aja-filter-menu');
+  trigger.innerHTML='<span id="admin-aja-filter-value"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  menu.id='admin-aja-filter-menu';menu.className='profile-select-menu';menu.setAttribute('popover','manual');
+  menu.setAttribute('role','listbox');menu.setAttribute('aria-labelledby','admin-aja-filter-label');
+  const options=[...select.options].map(option=>{
+    const button=document.createElement('button');button.type='button';button.tabIndex=-1;button.dataset.value=option.value;
+    button.setAttribute('role','option');menu.append(button);
+    button.addEventListener('click',()=>{
+      select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));close(true);
+    });
+    return button;
+  });
+  function isOpen(){return menu.matches(':popover-open');}
+  function refresh(){
+    const value=select.selectedOptions[0]?.textContent||'All filings';
+    setTextIfChanged(trigger.querySelector('span'),value);
+    options.forEach((button,i)=>{setTextIfChanged(button,select.options[i].textContent);setAttrIfChanged(button,'aria-selected',String(button.dataset.value===select.value));});
+  }
+  function close(restore=false){if(isOpen())menu.hidePopover();trigger.setAttribute('aria-expanded','false');if(restore)trigger.focus({preventScroll:true});}
+  function open(){
+    if(isOpen())return;refresh();menu.showPopover();placeProfileMenu(trigger,menu,{viewport:true,exactWidth:true,maxHeight:300});
+    trigger.setAttribute('aria-expanded','true');(options.find(b=>b.dataset.value===select.value)||options[0])?.focus({preventScroll:true});
+  }
+  trigger.addEventListener('click',()=>isOpen()?close(true):open());
+  trigger.addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();open();}else if(e.key==='Escape'&&isOpen()){e.preventDefault();close(true);}});
+  menu.addEventListener('keydown',e=>{
+    if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const i=options.indexOf(document.activeElement);const next=e.key==='Home'?0:e.key==='End'?options.length-1:Math.max(0,Math.min(options.length-1,i+(e.key==='ArrowDown'?1:-1)));options[next]?.focus({preventScroll:true});}
+    else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true);}
+    else if(e.key==='Tab'){close(true);}
+  });
+  document.addEventListener('pointerdown',e=>{if(isOpen()&&!trigger.contains(e.target)&&!menu.contains(e.target))close();},true);
+  menu.addEventListener('toggle',()=>trigger.setAttribute('aria-expanded',String(isOpen())));
+  select.addEventListener('change',refresh);
+  field.append(trigger,menu);field.classList.add('enhanced');select.tabIndex=-1;
+  $('admin-aja-filter-label').htmlFor=trigger.id;
+  adminAjaFilterControl={refresh,close,isOpen};refresh();
 }
 function clearAdminAjaPreview(){
   adminAjaPages=[];adminAjaReview=null;$('admin-aja-paper').removeAttribute('src');$('admin-aja-preview-details').replaceChildren();$('admin-aja-review-result').replaceChildren();
@@ -2051,35 +2081,30 @@ async function submitAdminAjaCancellation(decision){
   }catch(error){if(owner===session){errorNode.textContent=error.message;errorNode.classList.remove('hidden');}}
   finally{adminAjaReviewSaving=false;dialog.removeAttribute('aria-busy');updateAdminAjaReviewButtons();}
 }
-async function runAdminAjaAction(){
-  const context=adminAjaMenuContext;if(!context||context.owner!==session||adminAjaBusy)return;
-  closeAdminAjaMenu(true);adminAjaBusy=true;context.trigger.disabled=true;adminAjaMessage('');
-  try{await openAdminAjaDocument(context.reference,context.owner);}
-  catch(error){if(context.owner===session&&adminAjaAllowed())adminAjaMessage(error.message);}
-  finally{adminAjaBusy=false;context.trigger.disabled=false;}
+async function runAdminAjaAction(trigger){
+  if(!adminAjaAllowed()||adminAjaBusy||trigger.disabled)return;
+  const owner=session,reference=trigger.dataset.adminAjaReference;
+  closeAdminAjaFilter();adminAjaBusy=true;trigger.disabled=true;trigger.setAttribute('aria-busy','true');adminAjaMessage('');
+  try{await openAdminAjaDocument(reference,owner);}
+  catch(error){if(owner===session&&adminAjaAllowed())adminAjaMessage(error.message);}
+  finally{adminAjaBusy=false;trigger.disabled=false;trigger.removeAttribute('aria-busy');}
 }
 function initializeAdminAja(){
-  $('admin-aja-search').addEventListener('input',()=>{closeAdminAjaMenu();renderAdminAja();});
-  $('admin-aja-status-filter').addEventListener('change',()=>{closeAdminAjaMenu();renderAdminAja();});
+  initializeAdminAjaFilter();
+  $('admin-aja-toolbar').addEventListener('submit',e=>e.preventDefault());
+  $('admin-aja-search').addEventListener('input',()=>{closeAdminAjaFilter();renderAdminAja();});
+  $('admin-aja-status-filter').addEventListener('change',renderAdminAja);
   $('admin-aja-cancel-verified').addEventListener('change',updateAdminAjaReviewButtons);
   $('admin-aja-cancel-confirm').addEventListener('click',()=>submitAdminAjaCancellation('confirmed'));
   $('admin-aja-cancel-decline').addEventListener('click',()=>submitAdminAjaCancellation('declined'));
-  $('admin-aja-rows').addEventListener('click',e=>{const trigger=e.target.closest('[data-admin-aja-reference]');if(trigger)openAdminAjaMenu(trigger);});
-  $('admin-aja-menu-view').addEventListener('click',runAdminAjaAction);
-  document.addEventListener('pointerdown',e=>{if(adminAjaMenuContext&&!$('admin-aja-action-menu').contains(e.target)&&!e.target.closest('[data-admin-aja-reference]'))closeAdminAjaMenu();});
-  document.addEventListener('keydown',e=>{
-    if(!adminAjaMenuContext)return;
-    if(e.key==='Escape'){e.preventDefault();closeAdminAjaMenu(true);}
-    else if(e.key==='Tab')closeAdminAjaMenu(true);
-    else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const items=[...$('admin-aja-action-menu').querySelectorAll('button')],i=items.indexOf(document.activeElement);items[(i+(e.key==='ArrowDown'?1:items.length-1)+items.length)%items.length].focus({preventScroll:true});}
-  });
-  document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',()=>closeAdminAjaMenu(),{passive:true});
-  window.addEventListener('resize',()=>{closeAdminAjaMenu();if(adminAjaFit)applyAdminAjaZoom();});
+  $('admin-aja-rows').addEventListener('click',e=>{const trigger=e.target.closest('[data-admin-aja-reference]');if(trigger)void runAdminAjaAction(trigger);});
+  document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',closeAdminAjaFilter,{passive:true});
+  window.addEventListener('resize',()=>{closeAdminAjaFilter();if(adminAjaFit)applyAdminAjaZoom();});
   if(typeof ResizeObserver!=='undefined'){
     const observer=new ResizeObserver(()=>{if(adminAjaFit&&$('admin-aja-preview-dialog').open)applyAdminAjaZoom();});
     observer.observe($('admin-aja-stage'));
   }
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&adminAjaAllowed()&&!adminAjaBusy&&!$('admin-aja-preview-dialog').open){closeAdminAjaMenu();void loadAdminAja(true);}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&adminAjaAllowed()&&!adminAjaBusy&&!$('admin-aja-preview-dialog').open){closeAdminAjaFilter();void loadAdminAja(true);}});
   $('admin-aja-preview-back').addEventListener('click',closeAdminAjaPreview);
   $('admin-aja-preview-dialog').addEventListener('cancel',e=>{if(adminAjaReviewSaving)e.preventDefault();});
   $('admin-aja-preview-dialog').addEventListener('close',()=>{if(!$('admin-aja-preview-dialog').open){clearAdminAjaPreview();if(adminAjaAllowed())void loadAdminAja(true);}});
