@@ -1932,7 +1932,7 @@ async function openAdminAjaDocument(reference,owner){
   clearAdminAjaPreview();
   adminAjaPages=data.previews;$('admin-aja-preview-context').textContent=data.filing.employee_name;$('admin-aja-preview-note').hidden=true;
   displayAdminAjaReview(data.filing);
-  adminAjaFit=true;$('admin-aja-preview-dialog').showModal();showAdminAjaPage(0);
+  adminAjaZoom=.75;adminAjaFit=false;$('admin-aja-preview-dialog').showModal();showAdminAjaPage(0);
 }
 async function submitAdminAjaReview(decision){
   const f=adminAjaReview,owner=session;
