@@ -282,3 +282,21 @@ body.print-document{box-sizing:border-box;margin:0;padding:var(--paper-margin);w
 .aja-cancellation-reason span{font-size:10px;font-weight:600;line-height:1.4}
 .aja-cancellation-reason p{margin:0;padding:0;font-size:11px;line-height:1.45;color:#51391f;white-space:pre-wrap;overflow-wrap:anywhere}
 .aja-review-chip[data-status=cancelled][data-cancellation-kind=late]{background:#ffe5cd;color:#8b4814}
+
+/* Folio Form 48: match the source sheet's top-biased placement and
+   taller daily lines without altering GIP or the A4 fallback. The
+   content box stays the same size in screen, print and PDF capture. */
+body.print-document[data-paper="folio"] .print-content:has(.civil-page){
+  justify-content:flex-start;
+  padding-top:13mm;
+}
+body.print-document[data-paper="folio"] .civil-grid tbody td{height:4.8mm}
+body.print-document[data-paper="folio"] .civil-copy .form-number{margin-bottom:.6mm}
+body.print-document[data-paper="folio"] .civil-copy .print-email{margin:1mm 0 .6mm}
+body.print-document[data-paper="folio"] .civil-copy h1{padding:.3mm 0}
+body.print-document[data-paper="folio"] .civil-copy .form-spacer td{height:2mm}
+body.print-document[data-paper="folio"] .civil-copy .form-meta td{height:3.5mm}
+body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7mm}
+@media print{
+  body.print-document .print-content{margin:0 auto}
+}
