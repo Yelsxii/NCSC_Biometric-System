@@ -312,3 +312,61 @@ def test_approved_filing_cancellation_preserves_review_and_allows_refile(admin, 
     again=client.post("/api/employee-portal/aja/file",json=payload,headers=headers)
     assert again.status_code==200, again.text
     assert again.json()["filing"]["reference"]!=ref
+
+
+def test_late_cancellation_request_hr_decision(admin, monkeypatch):
+    from datetime import datetime
+    import app.employee_portal as portal
+    client, admin_headers = admin
+    monkeypatch.setattr(portal, "local_aja_now", lambda: datetime(2026,12,1,9,0))
+    monkeypatch.setattr(portal, "build_aja_packet", lambda *args: b"saved-pdf")
+    monkeypatch.setattr(portal, "render_saved_pdf", lambda pdf: {"pdf":"test","previews":["test"]})
+    with closing(connect()) as con, con:
+        for code in ("late-test-1","late-test-2"):
+            con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(code,"Test Employee","Division"))
+            con.execute("""INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by)
+                VALUES(?,?,?,?,?,(SELECT id FROM users ORDER BY id LIMIT 1))""",(code,"Test","Employee","COS","Officer"))
+            con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",(code,code,hash_password("local-test-password")))
+    def login(code):
+        return {"X-CSRF-Token":client.post("/api/employee-portal/login",json={"username":code,"password":"local-test-password"}).json()["csrf"]}
+    headers=login("late-test-1")
+    payload={"days":[{"date":"2026-11-30","departure":"11:00","return_time":"12:00"}],"origin":"Office","destination":"Venue","purpose":"Meeting"}
+    first=client.post("/api/employee-portal/aja/file",json=payload,headers=headers)
+    assert first.status_code==200, first.text
+    ref=first.json()["filing"]["reference"]
+    base="/api/employee-portal/aja/filings/"+ref
+    hr="/api/admin/aja/filings/"+ref
+    request_url=base+"/request-cancellation"
+    assert client.post(request_url,json={"reason":"Did not proceed"},headers=headers).status_code==409
+    assert client.post(hr+"/review",json={"decision":"approved","authorized_decision_verified":True},headers=admin_headers).status_code==200
+    assert client.post(base+"/cancel",json={},headers=headers).status_code==409
+    assert client.post(request_url,json={"reason":"  "},headers=headers).status_code==422
+    assert client.post(request_url,json={"reason":"Did not proceed"}).status_code==403
+    other=login("late-test-2")
+    assert client.post(request_url,json={"reason":"Did not proceed"},headers=other).status_code==404
+    headers=login("late-test-1")
+    submitted=client.post(request_url,json={"reason":"Activity cancelled"},headers=headers)
+    assert submitted.status_code==200, submitted.text
+    filing=submitted.json()["filing"]
+    assert filing["status"]=="cancellation_pending"
+    assert not filing["can_cancel"] and not filing["can_request_cancel"]
+    rid=filing["cancellation_request"]["id"]
+    assert client.post(request_url,json={"reason":"Duplicate"},headers=headers).json()["filing"]["cancellation_request"]["id"]==rid
+    assert client.post(hr+"/cancellation-review",json={"request_id":rid,"decision":"confirmed"},headers=admin_headers).status_code==422
+    assert client.post(hr+"/cancellation-review",json={"request_id":rid,"decision":"confirmed","verified_no_activity":True},headers=headers).status_code==403
+    assert client.post(hr+"/cancellation-review",json={"request_id":rid,"decision":"declined"},headers=admin_headers).json()["filing"]["status"]=="approved"
+    second=client.post(request_url,json={"reason":"Activity did not happen"},headers=headers).json()["filing"]
+    new_id=second["cancellation_request"]["id"]
+    assert new_id!=rid
+    assert client.post(hr+"/cancellation-review",json={"request_id":rid,"decision":"confirmed","verified_no_activity":True},headers=admin_headers).status_code==409
+    result=client.post(hr+"/cancellation-review",json={"request_id":new_id,"decision":"confirmed","verified_no_activity":True},headers=admin_headers)
+    assert result.status_code==200, result.text
+    assert result.json()["filing"]["status"]=="cancelled"
+    assert client.get(base+"/pdf").status_code==404
+    assert client.get(base+"/document").json()["filing"]["status"]=="cancelled"
+    assert client.post("/api/employee-portal/aja/file",json=payload,headers=headers).status_code==200
+    with closing(connect()) as con:
+        assert con.execute("SELECT decision FROM aja_filing_reviews").fetchone()[0]=="approved"
+        assert [r[0] for r in con.execute("SELECT decision FROM aja_cancellation_requests ORDER BY id")]==["declined","confirmed"]
+        assert con.execute("SELECT COUNT(*) FROM aja_filing_cancellations").fetchone()[0]==1
+        assert con.execute("SELECT COUNT(*) FROM activity_records WHERE employee_code='late-test-1'").fetchone()[0]==0
