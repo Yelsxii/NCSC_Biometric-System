@@ -629,11 +629,8 @@ async function loadFilings(quiet=false){
     const data=await call('aja/filings');
     if(version!==historyVersion||owner!==account)return;
     if(quiet&&(filingMenuContext||filingActionBusy||busyFiling||$('dtr-preview-dialog').open||filingDeleteDialog.open||document.querySelector('[data-view=filings]').classList.contains('hidden')))return;
-    const archivedCount=data.filings.filter(f=>f.archived).length;
     const visible=data.filings.filter(f=>!!f.archived===showArchivedFilings);
     updateArchiveNavigation();
-    $('aja-archive-count').textContent=String(archivedCount);
-    $('aja-archive-toggle').setAttribute('aria-label','Archived filings ('+archivedCount+')');
     $('aja-history-count').textContent=visible.length+(visible.length===1?' filing':' filings');
     const key=JSON.stringify([showArchivedFilings,data.filings]);if(quiet&&key===filingHistoryKey)return;
     const host=$('aja-filings-rows');host.replaceChildren();filingHistoryKey=key;
@@ -734,7 +731,7 @@ async function openFiledDocument(reference,owner=account){
   zoom=.75;fit=false;$('dtr-preview-dialog').showModal();showPreviewPage(0);
 }
 function show(user){
-  clearPreview();account=user;showArchivedFilings=false;updateArchiveNavigation();$('aja-archive-count').textContent='0';$('aja-archive-toggle').setAttribute('aria-label','Archived filings (0)');historyVersion++;filingRefreshPending=false;historyMessage('');historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
+  clearPreview();account=user;showArchivedFilings=false;updateArchiveNavigation();historyVersion++;filingRefreshPending=false;historyMessage('');historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
   $('aja-form').reset();identity();
   setError('aja-error','');updateFileButton();
 }
