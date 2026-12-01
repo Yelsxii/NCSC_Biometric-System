@@ -889,10 +889,10 @@
 .workspace #attendance-register-panel .directory-status{width:17%}
 .workspace #attendance-register-panel .directory-update{width:13%}
 .workspace #attendance-register-panel .directory-action{width:150px}
-.workspace #attendance-register-panel .live-status{display:inline-block;border-radius:6px;padding:4px 7px;font-size:10px;font-weight:650;background:#e9edf4;color:#536985;line-height:1.25}
+.workspace #attendance-register-panel .live-status{display:inline-flex;align-items:center;justify-content:center;min-height:23px;max-width:100%;box-sizing:border-box;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;background:#e9edf4;color:#43566f;line-height:15px;white-space:nowrap}
 .workspace #attendance-register-panel .live-in{background:#e3f4eb;color:#23694e}
 .workspace #attendance-register-panel .live-out{background:#e6eefc;color:#345d9d}
-.workspace #attendance-register-panel .live-status.live-missing{background:none;padding:0;border:0;border-radius:0;box-shadow:none;color:#d32640;font-size:11px;font-weight:650}
+.workspace #attendance-register-panel .live-status.live-missing{background:#fbe5e9;color:#a9233d}
 .workspace #attendance-register-panel .live-aja{background:#fff1d6;color:#805d18}
 .workspace #attendance-register-panel .live-travel{background:#eee6fa;color:#68459c}
 .workspace #attendance-register-panel .live-review{background:#f4eddf;color:#805d18}
@@ -1076,7 +1076,8 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 .workspace #attendance-register-panel .attendance-directory tbody tr:is(:hover,:focus-within) .live-status.live-aja{background:#805d18;color:#fff}
 .workspace #attendance-register-panel .attendance-directory tbody tr:is(:hover,:focus-within) .live-status.live-travel{background:#68459c;color:#fff}
 .workspace #attendance-register-panel .attendance-directory tbody tr:is(:hover,:focus-within) .live-status.live-review{background:#805d18;color:#fff}
-.workspace #attendance-register-panel .attendance-directory tbody tr:is(:hover,:focus-within) .live-status.live-missing{color:#b71834;text-shadow:0 0 5px #d3264020}
+.workspace #attendance-register-panel .attendance-directory tbody tr:is(:hover,:focus-within) .live-status.live-missing{background:#b32643;color:#fff;text-shadow:none}
+.workspace #attendance-register-panel .attendance-directory tbody tr:is(:hover,:focus-within) .live-status.live-offday{background:#536985;color:#fff}
 .workspace #attendance-register-panel .attendance-directory tbody tr:focus-within{background:#dbe7f7}
 .workspace :is(#attendance-register-panel,#employee-profile-panel,#aja-filings-panel) :is(.attendance-directory,.profile-table) tbody tr:focus-within .directory-action-cell{background:#dbe7f7}
 @media(prefers-reduced-motion:reduce){.workspace :is(#attendance-register-panel,#employee-profile-panel,#aja-filings-panel) :is(.attendance-directory,.profile-table) :is(.department-name,.department-code,.id-cell,.live-last-update.has-update,.live-status){transition:none}}
@@ -1085,7 +1086,7 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 .workspace :is(#employee-profile-panel,#aja-filings-panel) .table-wrap{scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
 .workspace :is(#employee-profile-panel,#aja-filings-panel) .table-wrap::-webkit-scrollbar{display:block;width:6px;height:6px}
 .workspace :is(#employee-profile-panel,#aja-filings-panel) .table-wrap::-webkit-scrollbar-thumb{background:#b8c6dd;border-radius:999px}
-.workspace #attendance-register-panel .live-status.live-pending{background:transparent;color:#657997;font-weight:500}
+.workspace #attendance-register-panel .live-status.live-pending{background:#e9edf4;color:#43566f}
 
 /* Separate action roles within the existing NCSC blue palette.
    Royal blue creates/imports, deep navy edits/views; crisp calendar control. */
