@@ -1543,20 +1543,21 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel .admin-aja-employee-cell strong{display:block;color:#263b60;font-size:12px;font-weight:650;transition:color .22s ease,text-shadow .22s ease}
 .workspace #aja-filings-panel .admin-aja-employee-cell small{display:block;color:#657997;font-size:10px;margin-top:3px}
 .workspace #aja-filings-panel .admin-aja-table tr:is(:hover,:focus-within) .admin-aja-employee-cell strong{color:#0755c5;text-shadow:0 0 7px #1966e729}
-.workspace #aja-filings-panel .admin-aja-status-chip{display:inline-flex;padding:4px 7px;border-radius:6px;background:#fff5da;color:#76551b;font-size:10px;font-weight:650;line-height:1.4;transition:background-color .22s ease,color .22s ease}
-.workspace #aja-filings-panel .admin-aja-table tr:is(:hover,:focus-within) .admin-aja-status-chip{background:#ffedbd;color:#704c0d}
+/* Shared AJA status pills: use the same solid-fill row-hover interaction as employment chips. */
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status){--aja-pill-bg:#fff0c8;--aja-pill-ink:#765012;--aja-pill-active:#886014;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:23px;max-width:100%;padding:4px 10px;border:0;border-radius:999px;font-size:10px;font-weight:700;line-height:1.25;text-align:center;white-space:normal;overflow-wrap:normal;background-color:var(--aja-pill-bg);color:var(--aja-pill-ink);box-shadow:none;transition:background-color .22s ease,color .22s ease,text-shadow .22s ease}
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="approved"]{--aja-pill-bg:#d9f2e2;--aja-pill-ink:#205f3a;--aja-pill-active:#227043}
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="returned"]{--aja-pill-bg:#fce8d6;--aja-pill-ink:#854512;--aja-pill-active:#93501d}
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="disapproved"]{--aja-pill-bg:#fbe0e5;--aja-pill-ink:#9f203a;--aja-pill-active:#a82540}
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancelled]{--aja-pill-bg:#fce1e5;--aja-pill-ink:#a51f35;--aja-pill-active:#b1263d}
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancellation_pending]{--aja-pill-bg:#ffedcb;--aja-pill-ink:#855411;--aja-pill-active:#916018}
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancelled][data-cancellation-kind=late]{--aja-pill-bg:#ffe5cd;--aja-pill-ink:#8b4814;--aja-pill-active:#9b521c}
+.workspace #aja-filings-panel :is(.admin-aja-table,.aja-filings-table) tr:is(:hover,:focus-within) :is(.admin-aja-status-chip,.aja-filing-status){background-color:var(--aja-pill-active);color:#fff;text-shadow:0 0 4px #ffffff30;box-shadow:none}
 .workspace #aja-filings-panel .admin-aja-message{margin:0 0 10px;font-size:11px;color:#a12a45}
 .workspace #aja-filings-panel .admin-aja-footer{padding:10px 1px 0;color:#607a9e;font-size:10px;flex:none}
 .workspace [data-page="activities"][hidden]{display:none!important}
-@media(prefers-reduced-motion:reduce){.workspace #aja-filings-panel :is(.admin-aja-status-chip,.admin-aja-employee-cell strong){transition:none}}
+@media(prefers-reduced-motion:reduce){.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status,.admin-aja-employee-cell strong){transition:none}}
 
 /* Status chips retain their meaning against the blue selected row. */
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="approved"]{background:#e1f3e7;color:#226741}
-.workspace #aja-filings-panel :is(.admin-aja-table,.aja-filings-table) tr:is(:hover,:focus-within) :is(.admin-aja-status-chip,.aja-filing-status)[data-status="approved"]{background:#ccead6;color:#205b38}
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="returned"]{background:#fce8d6;color:#92501b}
-.workspace #aja-filings-panel :is(.admin-aja-table,.aja-filings-table) tr:is(:hover,:focus-within) :is(.admin-aja-status-chip,.aja-filing-status)[data-status="returned"]{background:#f7d8ba;color:#814313}
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="disapproved"]{background:#fbe2e7;color:#b32638}
-.workspace #aja-filings-panel :is(.admin-aja-table,.aja-filings-table) tr:is(:hover,:focus-within) :is(.admin-aja-status-chip,.aja-filing-status)[data-status="disapproved"]{background:#f8ced8;color:#9c2336}
 .workspace #aja-filings-panel .aja-review-remarks{display:block;margin-top:3px;font-size:10px;line-height:1.4;color:#637c9e;overflow-wrap:anywhere}
 
 /* Compact notification surface, matching the workspace glass panels. */
@@ -1576,14 +1577,8 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 @media(prefers-reduced-motion:reduce){#toast.toast:not(.hidden){animation:none}#toast.toast-leaving:not(.hidden){opacity:0}}
 @media(max-width:480px){#toast.toast:not(.hidden){right:16px;bottom:16px}}
 
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancelled]{background:#e7ebf1;color:#5c687b}
-.workspace #aja-filings-panel :is(.admin-aja-table,.aja-filings-table) tr:is(:hover,:focus-within) :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancelled]{background:#dce3ed;color:#48566b}
 
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancellation_pending]{background:#fce8d6;color:#92501b}
-.workspace #aja-filings-panel :is(.admin-aja-table,.aja-filings-table) tr:is(:hover,:focus-within) :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancellation_pending]{background:#f7d8ba;color:#814313}
 .workspace #aja-filings-panel .admin-aja-filter-row{display:flex;justify-content:flex-end;margin:0 0 10px}
 .workspace #aja-filings-panel #admin-aja-status-filter{width:auto;max-width:100%;height:33px;min-height:33px;padding:0 12px;border:1px solid #dce5f2;border-radius:8px;background:#f6f8fc;color:#243e68;font:650 11px Arial,sans-serif;cursor:pointer}
 .workspace #aja-filings-panel #admin-aja-status-filter:focus-visible{outline:2px solid #7095d1;outline-offset:2px}
 
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancelled][data-cancellation-kind=late]{background:#fce8d6;color:#92501b}
-.workspace #aja-filings-panel :is(.admin-aja-table,.aja-filings-table) tr:is(:hover,:focus-within) :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancelled][data-cancellation-kind=late]{background:#f7d8ba;color:#814313}
