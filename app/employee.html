@@ -9,8 +9,8 @@
   <link rel="stylesheet" href="/static/workspace.css?v=employees-181">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=39">
-  <link rel="stylesheet" href="/static/employee-portal.css?v=50">
-  <script src="/static/employee-portal.js?v=42" defer></script>
+  <link rel="stylesheet" href="/static/employee-portal.css?v=51">
+  <script src="/static/employee-portal.js?v=43" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -211,8 +211,8 @@
   </dialog>
   <dialog id="aja-completion-dialog" class="app-dialog aja-completion-dialog" aria-labelledby="aja-complete-title">
     <form id="aja-completion-form">
-      <header class="aja-complete-heading"><div><h2 id="aja-complete-title">Complete AJA</h2><p id="aja-complete-context"></p></div><button type="button" id="aja-complete-close" class="preview-close" aria-label="Close">×</button></header>
-      <div class="aja-complete-body"><p id="aja-complete-description"></p><div id="aja-complete-days"></div><p id="aja-complete-error" class="form-error hidden" role="alert"></p></div>
+      <header class="aja-complete-heading"><div><h2 id="aja-complete-title">Complete AJA</h2><p id="aja-complete-context"></p></div><button type="button" id="aja-complete-close" class="preview-close" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+      <div class="aja-complete-body"><div class="aja-complete-trip"><div class="aja-complete-route"><div><span>From</span><strong id="aja-complete-origin"></strong></div><svg viewBox="0 0 88 14" preserveAspectRatio="none" aria-hidden="true"><path d="M1 7h80" stroke="currentColor" stroke-dasharray="4 4" stroke-width="1.5"/><path d="m77 2 9 5-9 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><div><span>To</span><strong id="aja-complete-destination"></strong></div></div><div class="aja-complete-purpose"><span>Purpose</span><strong id="aja-complete-purpose"></strong></div></div><p id="aja-complete-description"></p><div id="aja-complete-days"></div><p id="aja-complete-error" class="form-error hidden" role="alert"></p></div>
       <footer class="aja-complete-footer"><button type="button" id="aja-complete-cancel-plan" class="button outline" hidden>Cancel plan</button><button type="button" id="aja-complete-dismiss" class="button outline">Close</button><button type="submit" id="aja-complete-submit" class="button primary">Complete filing</button></footer>
     </form>
   </dialog>
