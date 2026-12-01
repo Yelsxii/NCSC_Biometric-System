@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.db import connect
 from app.security import check_password
-from app.aja_print import AjaPrintInput, build_aja_pdf, folio_print_pdf
+from app.aja_print import AjaPrintInput, AjaDraftPreviewInput, build_aja_pdf, folio_print_pdf
 
 router = APIRouter()
 ROOT = Path(__file__).resolve().parent
@@ -132,14 +132,15 @@ def aja_print_batches(days):
     return [(day.departure, day.return_time, [day.date]) for day in ordered]
 
 
-def build_aja_packet(payload, user, template):
+def build_aja_packet(payload, user, template, *, preview_only=False):
     from pypdf import PdfReader, PdfWriter
     writer = PdfWriter()
     def render(dates, departure, return_time):
-        data = AjaPrintInput(name=user["name"], position=user["position"],
+        input_type = AjaDraftPreviewInput if preview_only else AjaPrintInput
+        data = input_type(name=user["name"], position=user["position"],
             department=user["department"], dates=dates, origin=payload.origin,
             destination=payload.destination, purpose=payload.purpose,
-            departure=departure, return_time=return_time)
+            departure='' if preview_only else departure, return_time='' if preview_only else return_time)
         return build_aja_pdf(data, template)
     # Nonconsecutive dates always receive their own signed forms, regardless
     # of the amount of space in the printed date cell.
@@ -291,6 +292,15 @@ def plan_metadata(row):
         "cancelled_at": row["cancelled_at"], "cancellation_reason": row["cancellation_reason"],
         "can_complete": not row["cancelled_at"] and days[-1]["date"] <= today,
         "can_cancel_plan": not row["cancelled_at"] and days[0]["date"] > today}
+
+
+def render_plan_preview(row):
+    """Build the original form in memory. Never return draft PDF bytes."""
+    payload = PlannedAjaInput(days=json.loads(row["schedule_json"]), origin=row["origin"],
+                              destination=row["destination"], purpose=row["purpose"])
+    identity = {"name": row["employee_name"], "position": row["position"], "department": row["department"]}
+    pdf = build_aja_packet(payload, identity, ROOT / "aja-template.pdf", preview_only=True)
+    return {"filing": plan_metadata(row), "previews": render_saved_pdf(pdf)["previews"]}
 
 
 def open_plan(con, reference, employee_code=None):
@@ -559,6 +569,9 @@ def employee_aja_archive(reference: str, payload: AjaArchiveInput, request: Requ
 def employee_aja_document(reference: str, response: Response, user=Depends(employee_user)):
     response.headers['Cache-Control'] = 'no-store'
     with closing(connect()) as con:
+        plan = open_plan(con, reference, user["employee_code"])
+        if plan:
+            return render_plan_preview(plan)
         row = con.execute("SELECT * FROM aja_filings WHERE reference=? AND employee_code=? AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id)",
                           (reference,user["employee_code"])).fetchone()
         if not row:
