@@ -472,7 +472,7 @@ function filedDate(value){
 }
 // Same popover and circular action styling as the Employees directory.
 const filingMenu=$('profile-action-menu');
-let filingMenuContext=null, filingActionBusy=false, filingDeleteContext=null, showArchivedFilings=false;
+let filingMenuContext=null, filingActionBusy=false, filingDeleteContext=null, showArchivedFilings=false, cachedFilings=null;
 function closeFilingMenu(restore=false){
   const context=filingMenuContext;filingMenuContext=null;
   if(filingMenu.matches(':popover-open'))filingMenu.hidePopover();
@@ -624,15 +624,21 @@ async function loadFilings(quiet=false){
   if(quiet&&(filingRefreshPending||filingMenuContext||filingActionBusy||busyFiling||$('dtr-preview-dialog').open||filingDeleteDialog.open))return;
   if(!quiet)closeFilingMenu();
   const version=++historyVersion,owner=account;filingRefreshPending=true;
-  if(!quiet)historyEmpty('Loading filings…');
+  if(!quiet){if(cachedFilings!==null)renderFilings(cachedFilings,owner);else historyEmpty('Loading filings…');}
   try{
     const data=await call('aja/filings');
     if(version!==historyVersion||owner!==account)return;
     if(quiet&&(filingMenuContext||filingActionBusy||busyFiling||$('dtr-preview-dialog').open||filingDeleteDialog.open||document.querySelector('[data-view=filings]').classList.contains('hidden')))return;
-    const visible=data.filings.filter(f=>!!f.archived===showArchivedFilings);
+    cachedFilings=data.filings;
+    renderFilings(cachedFilings,owner);
+  }catch(err){if(version===historyVersion&&owner===account&&!document.querySelector('[data-view=filings]').classList.contains('hidden')){if(cachedFilings===null)historyEmpty('Could not load filings.');historyMessage(cachedFilings===null?err.message:'Refresh failed. Showing last loaded filings. '+err.message,true);}}
+  finally{if(version===historyVersion)filingRefreshPending=false;}
+}
+function renderFilings(filings,owner){
+    const visible=filings.filter(f=>!!f.archived===showArchivedFilings);
     updateArchiveNavigation();
     $('aja-history-count').textContent=visible.length+(visible.length===1?' filing':' filings');
-    const key=JSON.stringify([showArchivedFilings,data.filings]);if(quiet&&key===filingHistoryKey)return;
+    const key=JSON.stringify([showArchivedFilings,filings]);if(key===filingHistoryKey)return;
     const host=$('aja-filings-rows');host.replaceChildren();filingHistoryKey=key;
     if(!visible.length){historyEmpty(showArchivedFilings?'No archived filings.':'No AJA filings yet.');filingHistoryKey=key;return;}
     for(const [index,filing] of visible.entries()){
@@ -658,8 +664,6 @@ async function loadFilings(quiet=false){
       });
       host.append(row);
     }
-  }catch(err){if(version===historyVersion&&owner===account&&!quiet){historyEmpty('Could not load filings.');historyMessage(err.message,true);}}
-  finally{if(version===historyVersion)filingRefreshPending=false;}
 }
 function refreshEmployeeFilings(){if(account&&!document.hidden&&!document.querySelector('[data-view=filings]').classList.contains('hidden'))void loadFilings(true);}
 window.setInterval(refreshEmployeeFilings,15000);
@@ -743,7 +747,7 @@ async function openFiledDocument(reference,owner=account){
   zoom=.75;fit=false;$('dtr-preview-dialog').showModal();showPreviewPage(0);
 }
 function show(user){
-  clearPreview();account=user;showArchivedFilings=false;updateArchiveNavigation();historyVersion++;filingRefreshPending=false;historyMessage('');historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
+  clearPreview();account=user;cachedFilings=null;showArchivedFilings=false;updateArchiveNavigation();historyVersion++;filingRefreshPending=false;historyMessage('');historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
   $('aja-form').reset();identity();
   setError('aja-error','');updateFileButton();
 }
