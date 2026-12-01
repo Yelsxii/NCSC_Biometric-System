@@ -12,10 +12,10 @@ function renderAjaCancellation(f,formatDate){
   const card=document.createElement('div');card.className='admin-aja-verified-result aja-cancellation-result is-new';
   card.dataset.kind=late?'late':'early';
   card.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="aja-cancellation-copy"><strong></strong><small></small></div>';
-  card.querySelector('strong').textContent=late?'Late cancellation confirmed':'Filing cancelled';
-  if(!late){
-    const timing=document.createElement('span');timing.textContent='Before scheduled departure';card.querySelector('.aja-cancellation-copy').append(timing);
-  }
+  card.querySelector('strong').textContent=late?'Late cancellation':'Filing cancelled';
+  const timing=document.createElement('span');timing.textContent=late?'Confirmed':'Before scheduled departure';
+  const copy=card.querySelector('.aja-cancellation-copy');
+  if(late)copy.insertBefore(timing,copy.querySelector('small'));else copy.append(timing);
   card.querySelector('small').textContent=formatDate(late?(f.cancellation_request.decided_at||f.cancelled_at):f.cancelled_at);
   if(late&&f.cancellation_request.reason){
     const reason=document.createElement('div');reason.className='aja-cancellation-reason';
