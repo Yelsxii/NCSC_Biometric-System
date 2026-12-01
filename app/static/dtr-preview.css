@@ -300,3 +300,16 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 @media print{
   body.print-document .print-content{margin:0 auto}
 }
+
+/* Form 48 compact print controls, matching the employee AJA preview. */
+#dtr-preview-dialog:not(.employee-aja-detail-dialog) .preview-actions{
+  display:flex;flex-direction:row;align-items:stretch;flex-wrap:wrap;
+  gap:8px;padding-top:2px;width:100%;min-width:0;box-sizing:border-box;
+}
+#dtr-preview-dialog:not(.employee-aja-detail-dialog) .preview-actions :is(#dtr-preview-print,#dtr-preview-download){
+  width:auto;min-width:0;height:36px;min-height:36px;padding:0 7px;
+  border-radius:8px;font-size:11px;gap:5px;white-space:nowrap;box-sizing:border-box;
+}
+#dtr-preview-dialog:not(.employee-aja-detail-dialog) .preview-actions #dtr-preview-print{flex:1 1 72px}
+#dtr-preview-dialog:not(.employee-aja-detail-dialog) .preview-actions #dtr-preview-download{flex:1.2 1 112px}
+#dtr-preview-dialog:not(.employee-aja-detail-dialog) .preview-actions svg{width:15px;height:15px;flex:none}
