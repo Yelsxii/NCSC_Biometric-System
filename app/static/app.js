@@ -1893,7 +1893,7 @@ function updateAdminAjaReviewButtons(){
   $('admin-aja-verified').disabled=adminAjaReviewSaving;
   $('admin-aja-preview-back').disabled=adminAjaReviewSaving;
 }
-function displayAdminAjaReview(f){
+function displayAdminAjaReview(f,animateVerification=false){
   adminAjaReview=f;
   const status=$('admin-aja-review-status');status.dataset.status=f.status;status.textContent=ajaStatusLabel(f.status);
   $('admin-aja-preview-reference').textContent=f.reference;
@@ -1908,9 +1908,16 @@ function displayAdminAjaReview(f){
   $('admin-aja-review-form').classList.toggle('hidden',!pending);
   const result=$('admin-aja-review-result');result.classList.toggle('hidden',pending);result.replaceChildren();
   if(!pending){
-    const when=document.createElement('p');when.textContent=(f.status==='approved'?'Verified ':'Recorded ')+adminAjaFiled(f.reviewed_at);result.append(when);
+    if(f.status==='approved'){
+      const mark=document.createElement('div');mark.className='admin-aja-verified-result'+(animateVerification?' is-new':'');
+      mark.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="admin-aja-verified-copy"><strong>Verified</strong><span></span></div>';
+      mark.querySelector('span').textContent=adminAjaFiled(f.reviewed_at);
+      result.append(mark);
+      const note=document.createElement('p');note.textContent='Attendance credit remains subject to actual attendance verification.';result.append(note);
+    }else{
+      const when=document.createElement('p');when.textContent='Recorded '+adminAjaFiled(f.reviewed_at);result.append(when);
+    }
     if(f.review_remarks){const note=document.createElement('p');note.textContent=f.review_remarks;result.append(note);}
-    if(f.status==='approved'){const note=document.createElement('p');note.textContent='Authorized approval verified. Attendance credit remains subject to actual attendance verification.';result.append(note);}
   }
   $('admin-aja-verified').checked=false;adminAjaReviewError('');updateAdminAjaReviewButtons();
 }
@@ -1934,7 +1941,7 @@ async function submitAdminAjaReview(decision){
     const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/review',{method:'POST',body:JSON.stringify({decision,authorized_decision_verified:verified})});
     if(owner!==session||!adminAjaAllowed())return;
     adminAjaRows=adminAjaRows.map(row=>row.reference===f.reference?{...row,...result.filing}:row);
-    renderAdminAja();displayAdminAjaReview(result.filing);toast(decision==='approved'?'Signed AJA verified.':'Disapproval recorded.');
+    renderAdminAja();displayAdminAjaReview(result.filing,decision==='approved');toast(decision==='approved'?'Signed AJA verified.':'Disapproval recorded.');
   }catch(error){if(owner===session)adminAjaReviewError(error.message);}
   finally{adminAjaReviewSaving=false;dialog.removeAttribute('aria-busy');updateAdminAjaReviewButtons();}
 }
