@@ -124,7 +124,7 @@ function gipDtrForm(data,period){
     '<div class="gip-review"><div class="gip-review-title">To be filled-up by FO</div><div class="gip-review-grid"><div class="gip-review-fields"><div><b>Total No. of Working Days:</b><span></span></div><div>No. of Absences:<span></span></div><div>Tardiness:<span></span></div><div class="gip-undertime">Undertime:<span></span></div><div class="gip-total-worked"><b>TOTAL DAYS WORKED</b><span></span></div></div><div class="gip-checked">Checked by:<div></div></div></div></div></section>';
 }
 function buildDtrDocument(data,category,period,paperKey,version){
-  const paper=dtrPaper[paperKey]||dtrPaper.a4;
+  const paper=dtrPaper[paperKey]||dtrPaper.folio;
   const body=category==='GIP'?gipDtrForm(data,period):civilDtrCopy(data,category)+civilDtrCopy(data,category);
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>DTR - '+esc(data.display_name||'')+' - '+esc(data.month)+'</title><link rel="stylesheet" href="/static/dtr-preview.css?v=23"><style>@page{size:'+paper.width+' '+paper.height+';margin:'+DTR_NARROW_MM+'mm} :root{--paper-width:'+paper.width+';--paper-height:'+paper.height+';--paper-margin:'+DTR_NARROW_MM+'mm;--content-width:'+(paper.w-2*DTR_NARROW_MM)+'mm;--content-height:'+(paper.h-2*DTR_NARROW_MM)+'mm}</style></head><body class="print-document" data-preview-version="'+version+'"><main class="print-content"><div class="print-layout '+(category==='GIP'?'gip-page':'civil-page')+'">'+body+'</div></main></body></html>';
 }
@@ -148,7 +148,7 @@ function setDtrActionsReady(ready){
 function fitDtrPaper(){
   const canvas=$('dtr-paper-canvas'),frame=$('dtr-preview-frame');
   if(canvas.hidden||frame.hidden)return;
-  const stage=canvas.parentElement,paper=dtrPaper[$('dtr-preview-paper').value]||dtrPaper.a4;
+  const stage=canvas.parentElement,paper=dtrPaper[$('dtr-preview-paper').value]||dtrPaper.folio;
   const style=getComputedStyle(stage);
   const available=stage.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
   const availableHeight=stage.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
@@ -186,7 +186,7 @@ function renderDtrPreview(){
   const categoryDisplay=$('dtr-preview-category');
   categoryDisplay.textContent=category||'Not Set';
   categoryDisplay.dataset.category=category;
-  const paper=dtrPaper[paperKey]||dtrPaper.a4;
+  const paper=dtrPaper[paperKey]||dtrPaper.folio;
   const version=++dtrPreviewVersion;
   setDtrActionsReady(false);
   $('dtr-preview-period-control').hidden=category!=='GIP';
@@ -254,7 +254,7 @@ function finishDtrFrame(frame){
   // Fit the document including AJA subrows, not the interface, within one
   // physical sheet. No source entries are removed to fit the page.
   const content=doc.querySelector('.print-content'),layout=doc.querySelector('.print-layout');
-  const paper=dtrPaper[$('dtr-preview-paper').value]||dtrPaper.a4;
+  const paper=dtrPaper[$('dtr-preview-paper').value]||dtrPaper.folio;
   // Center the complete form vertically, leaving narrow paper margins
   // and a little extra breathing room for even the longest month.
   const available=Math.min(content.clientHeight,(paper.h-2*DTR_NARROW_MM-1)*96/25.4);
@@ -327,7 +327,7 @@ async function downloadDtrPdf(){
   const frame=$('dtr-preview-frame'),version=dtrPreviewVersion,data=dtrPreviewData;
   const category=assignedDtrCategory(data),period=$('dtr-preview-period').value;
   if(!category)return;
-  const paper=dtrPaper[$('dtr-preview-paper').value]||dtrPaper.a4;
+  const paper=dtrPaper[$('dtr-preview-paper').value]||dtrPaper.folio;
   const button=$('dtr-preview-download');
   const selectors=['dtr-preview-period','dtr-preview-paper'];
   dtrDownloadBusy=true;setDtrActionsReady(false);button.setAttribute('aria-busy','true');
