@@ -1214,26 +1214,26 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 #profile-dialog .profile-form-grid input::placeholder{color:#8698b3;font-weight:500}
 #profile-dialog .required-mark{color:#bd3654}
 #profile-dialog .profile-select-field{position:relative;min-width:0}
-#profile-dialog .profile-select-field.enhanced select{position:absolute!important;inset:auto!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
-#profile-dialog .profile-select-trigger{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;cursor:pointer}
-#profile-dialog .profile-select-trigger span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#profile-dialog .profile-select-trigger svg{flex:none;width:13px;height:13px;color:#2258a4;transition:transform .34s cubic-bezier(.25,.7,.25,1)}
-#profile-dialog .profile-select-trigger:is(:hover,[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2;color:#244b9a}
-#profile-dialog .profile-select-trigger[aria-expanded=true] svg{transform:rotate(180deg)}
-#profile-dialog .profile-select-trigger[data-empty=true]{color:#8698b3}
-#profile-dialog .profile-select-trigger[aria-invalid=true]{border-color:#bd3654}
-#profile-dialog .profile-select-menu{position:fixed;inset:auto;margin:0;padding:4px;box-sizing:border-box;min-width:0;border:1px solid #e2e9f4;border-radius:10px;background:#fff;box-shadow:0 10px 26px #14284e24;overflow:auto;overscroll-behavior:contain;opacity:0;transform:translateY(var(--profile-menu-offset,-9px));transform-origin:top center;transition:opacity .34s cubic-bezier(.25,.7,.25,1),transform .34s cubic-bezier(.25,.7,.25,1),display .34s allow-discrete,overlay .34s allow-discrete}
-#profile-dialog .profile-select-menu:popover-open{opacity:1;transform:none}
-@starting-style{#profile-dialog .profile-select-menu:popover-open{opacity:0;transform:translateY(var(--profile-menu-offset,-9px))}}
-#profile-dialog .profile-select-menu:not(:popover-open){pointer-events:none}
-#profile-dialog .profile-select-menu[data-direction=up]{--profile-menu-offset:9px;transform-origin:bottom center}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-field.enhanced select{position:absolute!important;inset:auto!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-trigger{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;cursor:pointer}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-trigger span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-trigger svg{flex:none;width:13px;height:13px;color:#2258a4;transition:transform .34s cubic-bezier(.25,.7,.25,1)}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-trigger:is(:hover,[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2;color:#244b9a}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-trigger[aria-expanded=true] svg{transform:rotate(180deg)}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-trigger[data-empty=true]{color:#8698b3}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-trigger[aria-invalid=true]{border-color:#bd3654}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-menu{position:fixed;inset:auto;margin:0;padding:4px;box-sizing:border-box;min-width:0;border:1px solid #e2e9f4;border-radius:10px;background:#fff;box-shadow:0 10px 26px #14284e24;overflow:auto;overscroll-behavior:contain;opacity:0;transform:translateY(var(--profile-menu-offset,-9px));transform-origin:top center;transition:opacity .34s cubic-bezier(.25,.7,.25,1),transform .34s cubic-bezier(.25,.7,.25,1),display .34s allow-discrete,overlay .34s allow-discrete}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-menu:popover-open{opacity:1;transform:none}
+@starting-style{:is(#profile-dialog,#aja-filings-panel) .profile-select-menu:popover-open{opacity:0;transform:translateY(var(--profile-menu-offset,-9px))}}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-menu:not(:popover-open){pointer-events:none}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-menu[data-direction=up]{--profile-menu-offset:9px;transform-origin:bottom center}
 /* Match the DTR preview picker: separated rows, quiet hover and a clear selection. */
-#profile-dialog .profile-select-menu button{display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;gap:8px;text-align:left;width:100%;min-height:28px;padding:5px 9px;margin:0 0 3px;border:1px solid transparent;border-radius:7px;background:transparent;color:#536b91;font:550 11.5px/1.3 "Segoe UI",system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,color .18s ease}
-#profile-dialog .profile-select-menu button:last-child{margin-bottom:0}
-#profile-dialog .profile-select-menu button:not([aria-selected=true]):is(:hover,:focus-visible){background:#f1f5fc;border-color:#e6edf9;color:#244b9a}
-#profile-dialog .profile-select-menu button[aria-selected=true]{background-color:#20458c;background-image:radial-gradient(ellipse at 18% 0%,#ffffff24 0%,#ffffff08 55%,#ffffff00 85%),linear-gradient(115deg,#ffffff0d,#ffffff03);background-clip:padding-box;border-color:#31599b;color:#fff;font-weight:650}
-#profile-dialog .profile-select-menu button[aria-selected=true]:is(:hover,:focus-visible){background-color:#2a5098;border-color:#4166a4}
-#profile-dialog .profile-select-menu button:focus-visible{outline:2px solid #7596cc;outline-offset:-2px}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-menu button{display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;gap:8px;text-align:left;width:100%;min-height:28px;padding:5px 9px;margin:0 0 3px;border:1px solid transparent;border-radius:7px;background:transparent;color:#536b91;font:550 11.5px/1.3 "Segoe UI",system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,color .18s ease}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-menu button:last-child{margin-bottom:0}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-menu button:not([aria-selected=true]):is(:hover,:focus-visible){background:#f1f5fc;border-color:#e6edf9;color:#244b9a}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-menu button[aria-selected=true]{background-color:#20458c;background-image:radial-gradient(ellipse at 18% 0%,#ffffff24 0%,#ffffff08 55%,#ffffff00 85%),linear-gradient(115deg,#ffffff0d,#ffffff03);background-clip:padding-box;border-color:#31599b;color:#fff;font-weight:650}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-menu button[aria-selected=true]:is(:hover,:focus-visible){background-color:#2a5098;border-color:#4166a4}
+:is(#profile-dialog,#aja-filings-panel) .profile-select-menu button:focus-visible{outline:2px solid #7596cc;outline-offset:-2px}
 /* Category colors fill the whole closed control, like the DTR preview.
    Menu options keep the same blue selected rectangle in both pickers. */
 #profile-dialog #profile-type-trigger[data-category="COS"]{--profile-chip-bg:#d5dfff;--profile-chip-ink:#2346bc}
@@ -1527,10 +1527,16 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace .content-shell .page #aja-filings-panel:has(.admin-aja-table){background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15;backdrop-filter:none}
 .workspace #aja-filings-panel .admin-aja-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 15px;flex-wrap:wrap}
 .workspace #aja-filings-panel .admin-aja-heading h2{margin:0;font-size:15px;color:#20375f;font-weight:700}
-.workspace #aja-filings-panel .admin-aja-search{position:relative;width:min(270px,100%);min-width:160px}
-.workspace #aja-filings-panel .admin-aja-search svg{position:absolute;left:10px;top:9px;width:15px;height:15px;color:#657997;pointer-events:none}
-.workspace #aja-filings-panel .admin-aja-search input{width:100%;height:33px;min-height:33px;box-sizing:border-box;padding:0 9px 0 32px;border:1px solid #dce5f2;border-radius:8px;background:#f6f8fc;color:#243e68;font-size:11px}
-.workspace #aja-filings-panel .admin-aja-search input:focus{outline:2px solid #a5bce2;outline-offset:-1px}
+.workspace #aja-filings-panel .admin-aja-toolbar{display:flex;align-items:flex-end;justify-content:flex-start;gap:12px;margin:0 0 14px;flex-wrap:wrap}
+.workspace #aja-filings-panel .admin-aja-toolbar label{display:block;font-size:11px;color:#657997;font-weight:550}
+.workspace #aja-filings-panel .admin-aja-toolbar .search-box{display:flex;flex-direction:column;gap:6px;flex:1 1 220px;min-width:160px;max-width:none}
+.workspace #aja-filings-panel .employee-search-field{position:relative;display:flex;align-items:center;min-width:0}
+.workspace #aja-filings-panel .search-icon{position:absolute;left:12px;width:17px;height:17px;color:#6f86ae;pointer-events:none}
+.workspace #aja-filings-panel #admin-aja-search{width:100%;min-width:0;height:38px;min-height:38px;padding:0 12px 0 37px;border:1px solid #e0e7f3;border-radius:9px;color:#203b67;background:#f6f8fc;font-size:12px;box-sizing:border-box;transition:border-color .18s ease,background-color .18s ease,box-shadow .18s ease}
+.workspace #aja-filings-panel #admin-aja-search:focus{border-color:#7295ce;background:#fff;box-shadow:0 0 0 3px #244b9a12;outline:none}
+.workspace #aja-filings-panel .admin-aja-filter-field{display:flex;flex-direction:column;gap:6px;position:relative;flex:0 0 210px;max-width:100%;min-width:0}
+.workspace #aja-filings-panel :is(#admin-aja-status-filter,#admin-aja-filter-trigger){width:100%;height:38px;min-height:38px;padding:0 12px;box-sizing:border-box;border:1px solid #c4d3ec;border-radius:9px;background:#f8faff;color:#203b67;font:650 11.5px "Segoe UI",system-ui,sans-serif;box-shadow:none;transition:background-color .22s ease,border-color .22s ease,color .22s ease}
+.workspace #aja-filings-panel :is(#admin-aja-status-filter,#admin-aja-filter-trigger):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
 .workspace #aja-filings-panel .admin-aja-table{min-width:930px}
 .workspace #aja-filings-panel .admin-aja-number{width:42px}
 .workspace #aja-filings-panel .admin-aja-number-cell{text-align:center;font-variant-numeric:tabular-nums}
@@ -1540,7 +1546,13 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel .admin-aja-dates{width:18%}
 .workspace #aja-filings-panel .admin-aja-destination{width:10%}
 .workspace #aja-filings-panel .admin-aja-status{width:150px}
-.workspace #aja-filings-panel .admin-aja-actions{width:60px}
+.workspace #aja-filings-panel .admin-aja-actions{width:90px}
+.workspace #aja-filings-panel .admin-aja-table .actions-column{width:90px;min-width:90px;max-width:90px}
+.workspace #aja-filings-panel .admin-aja-review-action{min-width:66px}
+.workspace #aja-filings-panel .admin-aja-table tbody tr:is(:hover,:focus-within) .admin-aja-review-action:not(:disabled){background:#3263bd}
+.workspace #aja-filings-panel .admin-aja-table tbody tr .admin-aja-review-action:not(:disabled):is(:hover,:focus-visible,:active){background:#17356e}
+.workspace #aja-filings-panel .admin-aja-review-action:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+.workspace #aja-filings-panel .admin-aja-review-action:disabled{opacity:.65;cursor:wait}
 .workspace #aja-filings-panel .admin-aja-reference-cell{font-size:10.5px;white-space:normal;overflow-wrap:anywhere}
 .workspace #aja-filings-panel .admin-aja-employee-cell strong{display:block;color:#263b60;font-size:12px;font-weight:650;transition:color .22s ease,text-shadow .22s ease}
 .workspace #aja-filings-panel .admin-aja-employee-cell small{display:block;color:#657997;font-size:10px;margin-top:3px}
@@ -1580,9 +1592,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 @media(max-width:480px){#toast.toast:not(.hidden){right:16px;bottom:16px}}
 
 
-.workspace #aja-filings-panel .admin-aja-filter-row{display:flex;justify-content:flex-end;margin:0 0 10px}
-.workspace #aja-filings-panel #admin-aja-status-filter{width:auto;max-width:100%;height:33px;min-height:33px;padding:0 12px;border:1px solid #dce5f2;border-radius:8px;background:#f6f8fc;color:#243e68;font:650 11px Arial,sans-serif;cursor:pointer}
-.workspace #aja-filings-panel #admin-aja-status-filter:focus-visible{outline:2px solid #7095d1;outline-offset:2px}
+
 
 
 /* Preserve readable AJA columns when the viewport becomes narrow; the existing table wrapper scrolls horizontally. */
@@ -1596,3 +1606,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
   .workspace #aja-filings-panel .admin-aja-destination{width:100px}
   .workspace #aja-filings-panel .admin-aja-status{width:150px}
 }
+
+@media(max-width:740px){.workspace #aja-filings-panel .admin-aja-toolbar .search-box{flex:1 1 200px;min-width:0}.workspace #aja-filings-panel .admin-aja-filter-field{flex:0 1 200px;min-width:0}.workspace #aja-filings-panel .admin-aja-toolbar{gap:10px}}
+@media(max-width:460px){.workspace #aja-filings-panel .admin-aja-toolbar .search-box,.workspace #aja-filings-panel .admin-aja-filter-field{flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){#aja-filings-panel :is(.profile-select-trigger,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button,.admin-aja-review-action,#admin-aja-search){transition:none;transform:none!important}}
