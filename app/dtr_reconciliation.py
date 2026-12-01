@@ -10,6 +10,8 @@ import json
 import os
 import sys
 from contextlib import closing
+from copy import deepcopy
+from threading import Lock
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -66,19 +68,59 @@ def _decode(raw):
     return output
 
 
-def local_reconciliation(employee_code, display_name):
+# One private in-process cache, invalidated by file replacement/edit and
+# Manila day rollover (parse_package excludes future source rows).
+_CACHE_LOCK = Lock()
+_CACHE_KEY = None
+_CACHE_PEOPLE = None
+
+
+def _file_key(path):
+    stat = path.stat()
+    day = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
+    return (str(path), stat.st_dev, stat.st_ino, stat.st_size,
+            stat.st_mtime_ns, stat.st_ctime_ns, day)
+
+
+def _cached_people(path):
+    global _CACHE_KEY, _CACHE_PEOPLE
+    with _CACHE_LOCK:
+        for _ in range(2):
+            try:
+                key = _file_key(path)
+                if key == _CACHE_KEY and _CACHE_PEOPLE is not None:
+                    return _CACHE_PEOPLE
+                with path.open("rb") as file:
+                    raw = file.read(10 * 1024 * 1024 + 1)
+                if _file_key(path) != key:
+                    continue
+            except FileNotFoundError:
+                _CACHE_KEY = _CACHE_PEOPLE = None
+                return {}
+            # Fail closed on malformed replacements; never use the old
+            # packet as if it were the new file.
+            _CACHE_KEY = _CACHE_PEOPLE = None
+            people = _decode(raw)
+            if _file_key(path) != key:
+                continue
+            _CACHE_KEY, _CACHE_PEOPLE = key, people
+            return people
+        raise ValueError("DTR reconciliation changed during reading; retry.")
+
+
+def local_reconciliation(employee_code, display_name, start=None, end=None):
     path = reconciliation_path()
-    if path is None or not path.is_file():
+    if path is None:
         return {}
-    with path.open("rb") as file:
-        raw = file.read(10 * 1024 * 1024 + 1)
-    people = _decode(raw)
+    people = _cached_people(path)
     if employee_code not in people:
         return {}
     name, entries = people[employee_code]
     if identity(name) != identity(display_name or ""):
         return {}
-    return entries
+    # Copy only the requested dates. Callers cannot mutate cached evidence.
+    return deepcopy({date: entry for date, entry in entries.items()
+                     if (start is None or date >= start) and (end is None or date <= end)})
 
 
 def install(source):
