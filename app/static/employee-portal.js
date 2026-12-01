@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let account=null, pdfUrl=null, epoch=0, zoom=1, fit=true, previewPages=[], previewIndex=0;
-let busyFiling=false, historyVersion=0, activeReference='', printFrame=null, filingHistoryKey='', filingRefreshPending=false;
+let busyFiling=false, historyVersion=0, activeReference='', filingHistoryKey='', filingRefreshPending=false;
 const filingStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
 function filingStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(filingStatusLabels[status]||'For review');}
 function ajaCancellationKind(f){
@@ -838,22 +838,14 @@ if(typeof ResizeObserver!=='undefined'){
   previewSizeObserver.observe($('aja-stage'));
 }
 $('dtr-preview-download').addEventListener('click',()=>{if(pdfUrl){const a=document.createElement('a');a.href=pdfUrl;a.download=(activeReference||'AJA-OB')+'.pdf';a.click();}});
-$('dtr-preview-print').addEventListener('click',async()=>{
-  if(!pdfUrl||!previewPages.length||printFrame)return;
-  const button=$('dtr-preview-print');button.disabled=true;
-  const frame=document.createElement('iframe');printFrame=frame;frame.className='aja-print-frame';frame.title='Printable AJA forms';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
-  const release=()=>{if(printFrame===frame){frame.remove();printFrame=null;button.disabled=false;}};
-  try{
-    document.body.append(frame);
-    const doc=frame.contentDocument;
-    doc.open();doc.write('<!doctype html><html><head><meta charset="utf-8"><title>AJA</title><style>@page{size:8.5in 13in;margin:0}html,body{margin:0;padding:0;background:white}img{display:block;width:8.5in;height:13in;object-fit:contain;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}</style></head><body></body></html>');doc.close();
-    const images=previewPages.map(page=>{const image=doc.createElement('img');image.src='data:image/png;base64,'+page;doc.body.append(image);return image;});
-    await Promise.all(images.map(image=>image.decode()));
-    if(!pdfUrl||!$('dtr-preview-dialog').open){release();return;}
-    frame.contentWindow.addEventListener('afterprint',release,{once:true});
-    frame.contentWindow.focus();frame.contentWindow.print();
-    // Native print is blocking in Chromium; also release when it returns.
-    release();
-  }catch(err){release();const note=$('dtr-preview-note');note.textContent='Unable to open print dialog. Download the original PDF and print it instead.';note.hidden=false;}
+$('dtr-preview-print').addEventListener('click',()=>{
+  if(!account||!pdfUrl||!activeReference||$('dtr-preview-print').hidden)return;
+  // Print the vector PDF in Chrome's native PDF viewer, not raster preview
+  // images in an HTML document. The authenticated endpoint checks ownership
+  // and cancellation again, and provides actual-size Folio preferences.
+  const link=document.createElement('a');
+  link.href='/api/employee-portal/aja/filings/'+encodeURIComponent(activeReference)+'/pdf?print_ready=true';
+  link.target='_blank';link.rel='noopener noreferrer';
+  document.body.append(link);link.click();link.remove();
 });
 call('me').then(show).catch(()=>show(null));
