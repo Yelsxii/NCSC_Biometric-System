@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.db import connect
 from app.security import check_password
-from app.aja_print import AjaPrintInput, build_aja_pdf
+from app.aja_print import AjaPrintInput, build_aja_pdf, folio_print_pdf
 
 router = APIRouter()
 ROOT = Path(__file__).resolve().parent
@@ -354,16 +354,25 @@ def employee_aja_document(reference: str, response: Response, user=Depends(emplo
 
 
 @router.get("/api/employee-portal/aja/filings/{reference}/pdf")
-def employee_aja_download(reference: str, user=Depends(employee_user)):
+def employee_aja_download(reference: str, print_ready: bool = False, user=Depends(employee_user)):
     with closing(connect()) as con:
         row = con.execute("SELECT reference,pdf FROM aja_filings WHERE reference=? AND employee_code=? AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id) AND NOT EXISTS (SELECT 1 FROM aja_filing_cancellations c WHERE c.filing_id=aja_filings.id)",
                           (reference, user["employee_code"])).fetchone()
         if not row:
             raise HTTPException(404, "AJA filing not found.")
-        return Response(content=row["pdf"], media_type="application/pdf", headers={
-            "Cache-Control": "no-store",
-            "Content-Disposition": f'attachment; filename="{row["reference"]}.pdf"'
-        })
+        original = row["pdf"]
+        filename = row["reference"] + ".pdf"
+    if print_ready:
+        try:
+            original = folio_print_pdf(original)
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+    disposition = "inline" if print_ready else "attachment"
+    return Response(content=original, media_type="application/pdf", headers={
+        "Cache-Control": "no-store",
+        "Content-Disposition": f'{disposition}; filename="{filename}"',
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @router.post("/api/employee-portal/aja/filings/{reference}/delete")
