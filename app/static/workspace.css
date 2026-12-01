@@ -1259,7 +1259,7 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 #profile-dialog[data-profile-mode="register"] #save-profile:is(:hover,:focus-visible):not(:disabled){background:#223ba8}
 #profile-dialog .app-dialog-footer .button:not(:disabled):active{transform:scale(.98)}
 #profile-dialog .app-dialog-footer .button:focus-visible{outline:2px solid #7095d1;outline-offset:2px}
-#profile-dialog #save-profile:disabled{opacity:.55;cursor:not-allowed}
+#profile-dialog #save-profile:disabled{background:#e1e8f3;color:#8293b0;opacity:1;cursor:not-allowed;box-shadow:none;transform:none}
 @media(max-width:480px){#profile-dialog .app-dialog-head,#profile-dialog .app-dialog-body,#profile-dialog .app-dialog-footer{padding-inline:13px}#profile-dialog .profile-form-grid{gap:8px 9px}}
 @media(max-height:500px){#profile-dialog .profile-hero-art{width:65px;height:44px}#profile-dialog>form{max-height:calc(100dvh - 90px)}}
 @media(max-width:350px){#profile-dialog .profile-form-grid{grid-template-columns:minmax(0,1fr)}#profile-dialog .profile-spacer{display:none}}
@@ -1558,3 +1558,20 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="disapproved"]{background:#fbe2e7;color:#b32638}
 .workspace #aja-filings-panel :is(.admin-aja-table,.aja-filings-table) tr:is(:hover,:focus-within) :is(.admin-aja-status-chip,.aja-filing-status)[data-status="disapproved"]{background:#f8ced8;color:#9c2336}
 .workspace #aja-filings-panel .aja-review-remarks{display:block;margin-top:3px;font-size:10px;line-height:1.4;color:#637c9e;overflow-wrap:anywhere}
+
+/* Compact notification surface, matching the workspace glass panels. */
+#toast.toast:not(.hidden){--notice-ink:#245c49;--notice-icon-bg:#e1f2eb;--notice-icon:#267653;position:fixed;right:24px;bottom:22px;z-index:60;display:flex;align-items:center;gap:11px;width:max-content;max-width:min(380px,calc(100vw - 32px));padding:11px 12px;border:1px solid #cbd9ed;border-radius:14px;background:linear-gradient(135deg,#fffffffa,#edf4fdf7);color:#233c61;font-size:12px;font-weight:600;line-height:1.45;box-shadow:0 8px 26px #24436f25,inset 0 1px 0 #fff;backdrop-filter:blur(16px);animation:workspace-toast-enter .28s cubic-bezier(.2,.75,.25,1) both}
+#toast[data-tone=error]{--notice-icon-bg:#fbe5eb;--notice-icon:#b73554;border-color:#e5c8d4}
+#toast .toast-symbol{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:10px;background:var(--notice-icon-bg);color:var(--notice-icon)}
+#toast .toast-symbol svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#toast .toast-symbol-error,#toast[data-tone=error] .toast-symbol-success{display:none}
+#toast[data-tone=error] .toast-symbol-error{display:block}
+#toast-message{min-width:0;overflow-wrap:anywhere}
+#toast-dismiss{display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;margin-left:2px;border:0;border-radius:8px;background:transparent;color:#7185a3;cursor:pointer;transition:background .18s,color .18s}
+#toast-dismiss:hover,#toast-dismiss:focus-visible{background:#dfe8f6;color:#294a7e}
+#toast-dismiss svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#toast.toast-leaving:not(.hidden){animation:workspace-toast-exit .2s ease both;pointer-events:none}
+@keyframes workspace-toast-enter{from{opacity:0;transform:translateY(9px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes workspace-toast-exit{to{opacity:0;transform:translateY(6px) scale(.98)}}
+@media(prefers-reduced-motion:reduce){#toast.toast:not(.hidden){animation:none}#toast.toast-leaving:not(.hidden){opacity:0}}
+@media(max-width:480px){#toast.toast:not(.hidden){right:16px;bottom:16px}}
