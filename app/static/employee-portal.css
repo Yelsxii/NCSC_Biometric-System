@@ -294,7 +294,6 @@
 .workspace .sidebar .employee-doc-child.active:is(:hover,:focus-visible){background:#f5f8ff}
 .workspace .sidebar .employee-doc-child.active .nav-icon{color:#2468d5}
 .workspace .sidebar .employee-doc-child .nav-edge-highlight{display:none}
-.workspace .sidebar .employee-doc-branch{display:none}
 .workspace .sidebar .employee-doc-child:disabled{color:#a5b5cd;opacity:.63;cursor:not-allowed;background:transparent;box-shadow:none;border-color:transparent}
 .workspace .sidebar .employee-doc-child:disabled::before{opacity:0}
 .workspace .sidebar .employee-doc-child:disabled .nav-icon{color:inherit;filter:none;transform:none}
@@ -304,12 +303,15 @@
   /* A quiet navigation rail with an active indicator, not a diagram-like tree.
      Keep the rail aligned with the parent icon and confined to the child rows. */
   .workspace .sidebar .employee-doc-group.is-open .employee-doc-items::before{content:"";position:absolute;left:18px;top:10px;bottom:10px;width:1px;background:#7391b8;opacity:.48;border-radius:1px;pointer-events:none}
-  .workspace .sidebar .employee-doc-branch{display:block;position:absolute;left:-11px;top:7px;bottom:7px;width:2px;border-radius:2px;background:#d7e7ff;opacity:0;pointer-events:none;transition:opacity .22s ease}
-  .workspace .sidebar .employee-doc-child.active>.employee-doc-branch{opacity:1}
-  .workspace .sidebar .employee-doc-items{gap:7px}
-  .workspace .sidebar .employee-doc-items>.employee-doc-child:first-child{margin-top:10px}
+  /* One continuous indicator slides along the fixed solid guide.
+     Both document groups use the same two-row spacing. */
+  .workspace .sidebar .employee-doc-items{--doc-row-height:36px;--doc-row-gap:7px;--doc-first-offset:10px;--doc-indicator-offset:8px;gap:var(--doc-row-gap)}
+  .workspace .sidebar .employee-doc-items::after{content:"";position:absolute;left:17.5px;top:calc(var(--doc-first-offset) + var(--doc-indicator-offset));width:2px;height:calc(var(--doc-row-height) - 2 * var(--doc-indicator-offset));border-radius:2px;background:#d7e7ff;opacity:0;transform:translateY(0);pointer-events:none;transition:transform .34s cubic-bezier(.22,.75,.25,1),opacity .22s ease;box-shadow:0 0 4px #d7e7ff38}
+  .workspace .sidebar .employee-doc-items:has(>.employee-doc-child.active)::after{opacity:1}
+  .workspace .sidebar .employee-doc-items:has(>.employee-doc-child:nth-child(2).active)::after{transform:translateY(calc(var(--doc-row-height) + var(--doc-row-gap)))}
+  .workspace .sidebar .employee-doc-items>.employee-doc-child:first-child{margin-top:var(--doc-first-offset)}
   .workspace .sidebar .employee-doc-items>:last-child{margin-bottom:10px}
-  .workspace .sidebar .employee-doc-child{--nav-join-radius:5px;--nav-join-left:8px;width:calc(100% - 28px);margin-left:28px;margin-right:0}
+  .workspace .sidebar .employee-doc-child{--nav-join-radius:5px;--nav-join-left:8px;height:var(--doc-row-height);min-height:var(--doc-row-height);box-sizing:border-box;width:calc(100% - 28px);margin-left:28px;margin-right:0}
   .workspace .sidebar .employee-doc-child.active,
   .workspace .sidebar .employee-doc-child.active:is(:hover,:focus-visible){background:transparent;border-color:transparent;box-shadow:none}
   .workspace .sidebar .employee-doc-child .nav-edge-highlight{display:block;border-radius:8px 0 0 8px}
@@ -359,4 +361,4 @@
 @media(prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-submenu,.workspace .sidebar .employee-doc-items,.workspace .sidebar .employee-doc-chevron{transition:none;transform:none}.workspace .sidebar .employee-doc-group.is-open .employee-doc-chevron{transform:rotate(90deg)}}
 @media(max-width:1100px) and (prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-group.is-open .employee-doc-chevron{transform:none}}
 
-@media(prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-branch{transition:none}}
+@media(prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-items::after{transition:none}}
