@@ -214,3 +214,21 @@ def test_registration_rejects_missing_middle_name(admin):
     data = profile('25')
     data.pop('middle_name')
     assert client.post('/api/employee-profiles', json=data, headers=headers).status_code == 422
+
+
+@pytest.mark.parametrize("source", ["device_discovered", "device"])
+def test_single_device_name_prefills_surname(admin, source):
+    client, headers = admin
+    with closing(connect()) as con, con:
+        con.execute("INSERT INTO employees(employee_code,display_name,name_source) VALUES(?,?,?)",
+                    ("92", "Sample", source))
+    actual = client.get("/api/employee-profiles/92").json()
+    assert not actual["profile_complete"]
+    assert actual["suggested_name"] == {
+        "first_name": "", "middle_name": "", "last_name": "Sample",
+        "suffix": "", "needs_review": True}
+    assert client.post("/api/employee-profiles", json=profile("92"), headers=headers).status_code == 201
+    verified = client.get("/api/employee-profiles/92").json()
+    assert verified["first_name"] == "Example"
+    assert verified["last_name"] == "Employee"
+    assert "suggested_name" not in verified
