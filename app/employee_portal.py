@@ -283,13 +283,14 @@ class CompleteAjaInput(BaseModel):
 
 def plan_metadata(row):
     days = json.loads(row["schedule_json"])
-    status = "plan_cancelled" if row["cancelled_at"] else "scheduled" if days[0]["date"] > local_aja_now().date().isoformat() else "awaiting_completion"
+    today = local_aja_now().date().isoformat()
+    status = "plan_cancelled" if row["cancelled_at"] else "scheduled" if days[0]["date"] > today else "awaiting_completion"
     return {k: row[k] for k in ("reference", "employee_code", "employee_name", "position", "department",
                                 "origin", "destination", "purpose", "filed_at")} | {
         "days": days, "status": status, "is_plan": True, "archived": False,
         "cancelled_at": row["cancelled_at"], "cancellation_reason": row["cancellation_reason"],
-        "can_complete": not row["cancelled_at"], "can_cancel_plan": not row["cancelled_at"] and
-        days[0]["date"] > local_aja_now().date().isoformat()}
+        "can_complete": not row["cancelled_at"] and days[-1]["date"] <= today,
+        "can_cancel_plan": not row["cancelled_at"] and days[0]["date"] > today}
 
 
 def open_plan(con, reference, employee_code=None):
@@ -310,7 +311,7 @@ def pending_plans(con, employee_code=None):
     return [plan_metadata(row) for row in con.execute(sql, params)]
 
 
-def aja_scan_candidates(con, employee_code, day):
+def aja_scan_candidates(con, employee_code, day, include_linked=False):
     from app.bionet_attendance import apply_evidence
     from app.bionet_roster import reconcile_workcodes
     end = (CalendarDate.fromisoformat(day) + timedelta(days=1)).isoformat()
@@ -323,11 +324,20 @@ def aja_scan_candidates(con, employee_code, day):
     """, (employee_code, day, end))]
     if len(events) > 1000:
         raise HTTPException(409, "Too many scan records; contact HR.")
+    # Same linked K14 eligibility as the attendance monitor, including vendor
+    # reconciliation when raw work codes are unavailable.
+    k14_links = {(r["punch_id"],r["punch_time_local"]) for r in con.execute(
+        """SELECT punch_id,punch_time_local FROM k14_sync_events
+           WHERE employee_id=? AND device_ip='192.168.254.201' AND punch_time_local>=? AND punch_time_local<?""",
+        (employee_code,day,end))}
+    for event in events:
+        if event["happened_at"] >= "2026-11-24" and (event["id"],event["happened_at"]) in k14_links:
+            event["k14_state_pending"] = True
     apply_evidence(con, events)
     reconcile_workcodes(con, events)
     used = {r[0] for r in con.execute("SELECT l.punch_id FROM aja_plan_scan_links l JOIN punches p ON p.id=l.punch_id WHERE p.employee_code=?", (employee_code,))}
     return [{"id": e["id"], "time": e["happened_at"][11:16], "timestamp": e["happened_at"], "direction": e["work_direction"]}
-            for e in events if e["id"] not in used and e.get("activity_type") == "AJA"
+            for e in events if (include_linked or e["id"] not in used) and e.get("activity_type") == "AJA"
             and e.get("work_direction") in ("OUT", "IN") and not e.get("work_code_conflict")
             and not e.get("work_code_pending") and e["happened_at"] <= local_aja_now().isoformat(sep=" ")[:19]]
 
@@ -364,6 +374,15 @@ def employee_aja_plan_detail(reference: str, response: Response, user=Depends(em
         plan = plan_metadata(row)
         plan["candidates"] = {day["date"]: aja_scan_candidates(con, user["employee_code"], day["date"])
                               for day in plan["days"]} if plan["can_complete"] else {}
+        # Never preselect times when multiple potential filings compete on a date.
+        other_plans = [p for p in pending_plans(con,user["employee_code"]) if p["reference"] != reference and p["status"] != "plan_cancelled"]
+        plan["suggestible_dates"] = [d["date"] for d in plan["days"] if not any(
+            d["date"] in {other["date"] for other in p["days"]} for p in other_plans)
+            and not con.execute("""SELECT 1 FROM aja_filing_days fd JOIN aja_filings f ON f.id=fd.filing_id
+                WHERE f.employee_code=? AND fd.business_date=?
+                AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=f.id)
+                AND NOT EXISTS (SELECT 1 FROM aja_filing_cancellations c WHERE c.filing_id=f.id)""",
+                (user["employee_code"],d["date"])).fetchone()]
         return plan
 
 
@@ -393,6 +412,8 @@ def employee_aja_complete(reference: str, payload: CompleteAjaInput, request: Re
         if not row or row["cancelled_at"]:
             raise HTTPException(409, "The plan is no longer open.")
         plan = plan_metadata(row)
+        if not plan["can_complete"]:
+            raise HTTPException(409, "Complete actual times after the last scheduled date begins.")
         if sorted(d.date.isoformat() for d in payload.days) != [d["date"] for d in plan["days"]]:
             raise HTTPException(400, "Complete all original dates exactly once.")
         now = local_aja_now()
@@ -416,7 +437,7 @@ def employee_aja_complete(reference: str, payload: CompleteAjaInput, request: Re
                         raise HTTPException(400, "Explain any manually declared time.")
                     item[key] = {"source": "employee_declaration", "time": clock}
             if day.out_scan and day.in_scan:
-                ordered = sorted(candidates.values(), key=lambda e: (e["timestamp"], e["id"]))
+                ordered = sorted(aja_scan_candidates(con, user["employee_code"], date, include_linked=True),key=lambda e:(e["timestamp"],e["id"]))
                 out_index = next(i for i,e in enumerate(ordered) if e["id"] == day.out_scan)
                 if out_index+1 >= len(ordered) or ordered[out_index+1]["id"] != day.in_scan:
                     raise HTTPException(409, "Selected scans are not an adjacent OUT/IN pair. Contact HR.")
