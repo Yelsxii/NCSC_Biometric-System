@@ -259,3 +259,10 @@
 .employee-aja-detail-dialog .admin-aja-verified-result strong{color:#287449;font-size:11px}
 .employee-aja-detail-status[data-status=cancelled]{background:#e7ebf1;color:#5c687b}
 .employee-aja-detail-dialog .preview-actions button[hidden],#profile-action-menu button[hidden]{display:none!important}
+
+#aja-cancel-reason-field{display:flex;flex-direction:column;gap:5px;text-align:left;font-size:11px;color:#385780;font-weight:650;margin-top:12px}
+#aja-cancel-reason-field[hidden]{display:none}
+#aja-cancel-reason{box-sizing:border-box;width:100%;resize:vertical;min-height:60px;padding:8px 10px;border:1px solid #dce5f1;border-radius:8px;background:#f8faff;color:#243e68;font:12px/1.45 Arial,sans-serif}
+#aja-cancel-reason:focus{outline:2px solid #a5bce2;outline-offset:-1px}
+.employee-aja-detail-status[data-status=cancellation_pending]{background:#fce8d6;color:#92501b}
+.employee-aja-detail-dialog .aja-employee-review:has(.admin-aja-verified-result) p{padding:5px 8px}
