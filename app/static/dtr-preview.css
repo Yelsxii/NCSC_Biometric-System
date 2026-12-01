@@ -251,3 +251,11 @@ body.print-document{box-sizing:border-box;margin:0;padding:var(--paper-margin);w
  #admin-aja-preview-dialog .dtr-document-area{grid-row:1}
  #admin-aja-preview-dialog .admin-aja-review-panel{grid-row:2;max-height:36dvh;padding:11px;gap:9px}
 }
+
+.aja-review-chip[data-status=cancellation_pending]{background:#fce8d6;color:#92501b}
+#admin-aja-cancel-reason{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#243e68;line-height:1.45}
+#admin-aja-cancel-decline{background:#eaf0fa;color:#31588e}
+#admin-aja-cancel-decline:not(:disabled):is(:hover,:focus-visible){background:#dbe7fa;color:#244b9a;transform:translateY(-1px)}
+#admin-aja-cancel-confirm{background:#244b9a;color:#fff}
+#admin-aja-cancel-confirm:not(:disabled):is(:hover,:focus-visible){background:#173b83;transform:translateY(-1px)}
+#admin-aja-cancel-form .admin-aja-review-actions{flex-wrap:wrap}
