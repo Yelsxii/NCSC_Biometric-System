@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 let account=null, pdfUrl=null, epoch=0, zoom=1, fit=true, previewPages=[], previewIndex=0;
 let busyFiling=false, historyVersion=0, activeReference='', printFrame=null, filingHistoryKey='', filingRefreshPending=false;
-const filingStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled'};
+const filingStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
 function filingStatusLabel(status){return filingStatusLabels[status]||'For review';}
 function setError(id,message){
   const node=$(id);node.textContent=message;node.classList.toggle('hidden',!message);
@@ -450,9 +450,9 @@ function openFilingMenu(trigger,reference,owner){
   if(filingMenuContext?.trigger===trigger){closeFilingMenu(true);return;}
   closeFilingMenu();
   filingMenuContext={trigger,reference,owner};
-  const cancelApproved=trigger.dataset.canCancel==='true';
-  $('profile-menu-delete').hidden=trigger.dataset.status!=='awaiting_signatures'&&!cancelApproved;
-  $('profile-menu-delete').querySelector('span').textContent=cancelApproved?'Cancel filing':'Delete';
+  const cancelApproved=trigger.dataset.canCancel==='true',late=trigger.dataset.canRequestCancel==='true';
+  $('profile-menu-delete').hidden=trigger.dataset.status!=='awaiting_signatures'&&!cancelApproved&&!late;
+  $('profile-menu-delete').querySelector('span').textContent=late?'Request cancellation':cancelApproved?'Cancel filing':'Delete';
   $('aja-menu-download').hidden=trigger.dataset.status==='cancelled';
   filingMenu.showPopover();
   const r=trigger.getBoundingClientRect(),w=filingMenu.offsetWidth,h=filingMenu.offsetHeight;
@@ -483,34 +483,41 @@ function closeFilingDelete(){
 $('profile-menu-delete').addEventListener('click',()=>{
   const context=filingMenuContext;
   if(!context||context.owner!==account||filingActionBusy)return;
-  const approved=context.trigger.dataset.canCancel==='true';
-  if(!approved&&context.trigger.dataset.status!=='awaiting_signatures')return;
-  closeFilingMenu(true);filingDeleteContext={...context,approved};
-  $('profile-archive-heading').textContent=approved?'Cancel AJA filing?':'Delete AJA filing?';
-  $('profile-archive-description').textContent=approved?'This cancels the approved application. HR can still see its original approval and cancellation history.':'Remove this filing? You can submit a corrected AJA afterward.';
-  $('confirm-profile-archive').textContent=approved?'Cancel filing':'Delete';
+  const approved=context.trigger.dataset.canCancel==='true',late=context.trigger.dataset.canRequestCancel==='true';
+  if(!approved&&!late&&context.trigger.dataset.status!=='awaiting_signatures')return;
+  closeFilingMenu(true);filingDeleteContext={...context,approved,late};
+  $('profile-archive-heading').textContent=late?'Request cancellation?':approved?'Cancel AJA filing?':'Delete AJA filing?';
+  $('profile-archive-description').textContent=late?'Use this only if the entire official business did not proceed. HR will confirm your request. For a partially completed filing, contact HR.':approved?'This cancels the approved application. HR can still see its original approval and cancellation history.':'Remove this filing? You can submit a corrected AJA afterward.';
+  $('aja-cancel-reason-field').hidden=!late;$('aja-cancel-reason').value='';
+  $('confirm-profile-archive').disabled=late;
+  $('confirm-profile-archive').textContent=late?'Send request':approved?'Cancel filing':'Delete';
   $('profile-archive-name').textContent=context.reference;
   setError('profile-archive-error','');
   filingDeleteDialog.showModal();$('cancel-profile-archive').focus({preventScroll:true});
+});
+$('aja-cancel-reason').addEventListener('input',()=>{
+  if(filingDeleteContext?.late&&!filingActionBusy)$('confirm-profile-archive').disabled=!$('aja-cancel-reason').value.trim();
 });
 $('cancel-profile-archive').addEventListener('click',closeFilingDelete);
 filingDeleteDialog.addEventListener('cancel',event=>{event.preventDefault();closeFilingDelete();});
 $('confirm-profile-archive').addEventListener('click',async()=>{
   const context=filingDeleteContext;
   if(!context||context.owner!==account||filingActionBusy)return;
+  const reason=$('aja-cancel-reason').value.trim();
+  if(context.late&&!reason)return;
   filingActionBusy=true;
   const confirm=$('confirm-profile-archive'),cancel=$('cancel-profile-archive');
-  confirm.disabled=cancel.disabled=true;confirm.textContent=context.approved?'Cancelling…':'Deleting…';
+  confirm.disabled=cancel.disabled=true;$('aja-cancel-reason').disabled=true;confirm.textContent=context.late?'Sending…':context.approved?'Cancelling…':'Deleting…';
   setError('profile-archive-error','');
   try{
-    await call('aja/filings/'+encodeURIComponent(context.reference)+(context.approved?'/cancel':'/delete'),{});
+    await call('aja/filings/'+encodeURIComponent(context.reference)+(context.late?'/request-cancellation':context.approved?'/cancel':'/delete'),context.late?{reason}:{});
     if(context.owner!==account)return;
     filingDeleteContext=null;filingDeleteDialog.close();clearPreview();
     await loadFilings();
-    historyMessage(context.approved?'AJA filing cancelled.':'AJA filing deleted.');
+    historyMessage(context.late?'Cancellation request sent to HR.':context.approved?'AJA filing cancelled.':'AJA filing deleted.');
     $('aja-new-filing').focus({preventScroll:true});
   }catch(err){if(context.owner===account)setError('profile-archive-error',err.message);}
-  finally{filingActionBusy=false;confirm.disabled=cancel.disabled=false;confirm.textContent=context.approved?'Cancel filing':'Delete';}
+  finally{filingActionBusy=false;cancel.disabled=false;$('aja-cancel-reason').disabled=false;confirm.disabled=context.late&&!$('aja-cancel-reason').value.trim();confirm.textContent=context.late?'Send request':context.approved?'Cancel filing':'Delete';}
 });
 document.addEventListener('pointerdown',e=>{
   if(filingMenuContext&&!filingMenu.contains(e.target)&&!e.target.closest('[data-filing-menu]'))closeFilingMenu();
@@ -526,9 +533,9 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',()=>closeFilingMenu());
 document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',()=>closeFilingMenu(),{passive:true});
-function filingMenuButton(reference,owner,status,canCancel){
+function filingMenuButton(reference,owner,status,canCancel,canRequestCancel){
   const button=document.createElement('button');button.type='button';button.className='profile-more aja-filing-action';
-  button.dataset.filingMenu='';button.dataset.status=status;button.dataset.canCancel=String(!!canCancel);button.setAttribute('aria-haspopup','true');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','profile-action-menu');button.setAttribute('aria-label','Actions for '+reference);
+  button.dataset.filingMenu='';button.dataset.status=status;button.dataset.canCancel=String(!!canCancel);button.dataset.canRequestCancel=String(!!canRequestCancel);button.setAttribute('aria-haspopup','true');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','profile-action-menu');button.setAttribute('aria-label','Actions for '+reference);
   button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
   button.addEventListener('click',()=>openFilingMenu(button,reference,owner));
   return button;
@@ -563,7 +570,7 @@ async function loadFilings(quiet=false){
       });
       const status=document.createElement('td'),badge=document.createElement('span');badge.className='aja-filing-status';badge.dataset.status=filing.status;badge.textContent=filingStatusLabel(filing.status);status.append(badge);if(filing.review_remarks){const note=document.createElement('small');note.className='aja-review-remarks';note.textContent=filing.review_remarks;status.append(note);}row.append(status);
       const action=document.createElement('td');action.className='directory-action-cell';
-      action.append(filingMenuButton(filing.reference,owner,filing.status,filing.can_cancel));row.append(action);host.append(row);
+      action.append(filingMenuButton(filing.reference,owner,filing.status,filing.can_cancel,filing.can_request_cancel));row.append(action);host.append(row);
     }
   }catch(err){if(version===historyVersion&&owner===account&&!quiet){historyEmpty('Could not load filings.');historyMessage(err.message,true);}}
   finally{if(version===historyVersion)filingRefreshPending=false;}
@@ -609,8 +616,15 @@ async function openFiledDocument(reference,owner=account){
       mark.querySelector('span').textContent=filedDate(filing.reviewed_at);review.append(mark);
     }else if(filing.status==='cancelled'){
       const date=document.createElement('p');date.textContent='Cancelled '+filedDate(filing.cancelled_at);review.append(date);
+    }else if(filing.status==='cancellation_pending'){
+      const date=document.createElement('p');date.textContent='Requested '+filedDate(filing.cancellation_request.requested_at);review.append(date);
     }else if(filing.reviewed_at){const date=document.createElement('p');date.textContent='Decision recorded '+filedDate(filing.reviewed_at);review.append(date);}
     if(filing.review_remarks){const note=document.createElement('p');note.textContent=filing.review_remarks;review.append(note);}
+    const request=filing.cancellation_request;
+    if(request){
+      if(request.decision==='declined'){const notice=document.createElement('p');notice.textContent='Cancellation request declined '+filedDate(request.decided_at);review.append(notice);}
+      if(request.decision==='pending'||request.decision==='confirmed'){const reason=document.createElement('p');reason.textContent=request.reason;review.append(reason);}
+    }
   }
   zoom=.75;fit=false;$('dtr-preview-dialog').showModal();showPreviewPage(0);
 }
