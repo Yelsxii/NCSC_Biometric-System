@@ -1,7 +1,7 @@
 """Restricted employee document portal. Employee sessions never receive HR uid."""
 from base64 import b64encode
 from contextlib import closing
-from datetime import date as CalendarDate, timedelta
+from datetime import date as CalendarDate, datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
 import secrets
@@ -215,6 +215,16 @@ def render_saved_pdf(pdf):
     return {"pdf": b64encode(pdf).decode("ascii"), "previews": previews}
 
 
+def local_aja_now():
+    return datetime.now(timezone(timedelta(hours=8))).replace(tzinfo=None)
+
+
+def can_cancel_approved(days):
+    # A completed or partly elapsed multi-day application needs HR correction.
+    return bool(days) and local_aja_now() < datetime.fromisoformat(
+        days[0]["date"] + "T" + days[0]["departure"])
+
+
 def filing_metadata(con, row):
     days = [dict(day) for day in con.execute(
         "SELECT business_date AS date,departure,return_time FROM aja_filing_days WHERE filing_id=? ORDER BY business_date",
@@ -224,6 +234,11 @@ def filing_metadata(con, row):
         WHERE filing_id=?""", (row["id"],)).fetchone()
     if review:
         result.update(status=review["decision"], review_remarks=review["remarks"], reviewed_at=review["reviewed_at"])
+    cancellation = con.execute("SELECT cancelled_at FROM aja_filing_cancellations WHERE filing_id=?",
+                               (row["id"],)).fetchone()
+    if cancellation:
+        result.update(status="cancelled", cancelled_at=cancellation["cancelled_at"])
+    result["can_cancel"] = result["status"] == "approved" and can_cancel_approved(days)
     return result
 
 
@@ -258,6 +273,7 @@ def employee_aja_file(payload: EmployeeAjaInput, request: Request, response: Res
                 WHERE f.employee_code=? AND d.business_date=? AND d.departure<? AND d.return_time>?
                 AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=f.id)
                 AND NOT EXISTS (SELECT 1 FROM aja_filing_reviews r WHERE r.filing_id=f.id AND r.decision IN ('returned','disapproved'))
+                AND NOT EXISTS (SELECT 1 FROM aja_filing_cancellations c WHERE c.filing_id=f.id)
                 LIMIT 1""", (user["employee_code"], day.date.isoformat(), day.return_time, day.departure)).fetchone()
             if overlap:
                 raise HTTPException(409, f"An overlapping AJA is already filed for {day.date.isoformat()} ({overlap['reference']}).")
@@ -292,13 +308,16 @@ def employee_aja_document(reference: str, response: Response, user=Depends(emplo
             raise HTTPException(404, "AJA filing not found.")
         metadata = filing_metadata(con, row)
         pdf = row["pdf"]
-    return {"filing": metadata, **render_saved_pdf(pdf)}
+    rendered = render_saved_pdf(pdf)
+    if metadata["status"] == "cancelled":
+        rendered.pop("pdf", None)
+    return {"filing": metadata, **rendered}
 
 
 @router.get("/api/employee-portal/aja/filings/{reference}/pdf")
 def employee_aja_download(reference: str, user=Depends(employee_user)):
     with closing(connect()) as con:
-        row = con.execute("SELECT reference,pdf FROM aja_filings WHERE reference=? AND employee_code=? AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id)",
+        row = con.execute("SELECT reference,pdf FROM aja_filings WHERE reference=? AND employee_code=? AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id) AND NOT EXISTS (SELECT 1 FROM aja_filing_cancellations c WHERE c.filing_id=aja_filings.id)",
                           (reference, user["employee_code"])).fetchone()
         if not row:
             raise HTTPException(404, "AJA filing not found.")
@@ -330,3 +349,28 @@ def employee_aja_delete(reference: str, request: Request, response: Response, us
         con.execute("UPDATE aja_filings SET fingerprint=? WHERE id=?",
                     ("deleted:" + reference + ":" + row["fingerprint"], row["id"]))
         return {"deleted": True}
+
+
+@router.post("/api/employee-portal/aja/filings/{reference}/cancel")
+def employee_aja_cancel(reference: str, request: Request, response: Response, user=Depends(employee_user)):
+    """Cancel an unused approved application, preserving its original approval and PDF."""
+    check_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("""SELECT * FROM aja_filings WHERE reference=? AND employee_code=?
+            AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id)""",
+            (reference, user["employee_code"])).fetchone()
+        if not row:
+            raise HTTPException(404, "AJA filing not found.")
+        metadata = filing_metadata(con, row)
+        if metadata["status"] == "cancelled":
+            return {"filing": metadata}
+        if not metadata["can_cancel"]:
+            raise HTTPException(409, "Only approved filings before their first departure can be cancelled. Contact HR for started or past applications.")
+        con.execute("INSERT INTO aja_filing_cancellations(filing_id,cancelled_by,original_fingerprint) VALUES(?,?,?)",
+                    (row["id"], user["id"], row["fingerprint"]))
+        con.execute("UPDATE aja_filings SET fingerprint=? WHERE id=?",
+                    ("cancelled:" + reference + ":" + row["fingerprint"], row["id"]))
+        # Never remove existing approval or modify attendance evidence.
+        return {"filing": filing_metadata(con, row)}
