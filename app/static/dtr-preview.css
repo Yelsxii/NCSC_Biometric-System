@@ -264,7 +264,7 @@ body.print-document{box-sizing:border-box;margin:0;padding:var(--paper-margin);w
 /* Cancellation outcomes share the verified card's scale and animation.
    Distinguish the recorded HR-confirmed late request from direct cancellation. */
 .admin-aja-verified-result.aja-cancellation-result{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:7px;padding:8px 10px;color:#536780;background:rgba(224,232,243,.78)}
-.admin-aja-verified-result.aja-cancellation-result[data-kind=late]{color:#92501b;background:rgba(250,232,211,.80)}
+.admin-aja-verified-result.aja-cancellation-result[data-kind=late]{color:#814819;background:rgba(249,235,217,.84);gap:8px;padding:10px}
 .aja-cancellation-result .admin-verified-ring,.aja-cancellation-result .admin-verified-check{stroke:currentColor}
 .aja-cancellation-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:3px 8px;min-width:0;overflow-wrap:anywhere;padding-top:2px}
 .aja-cancellation-copy small{text-align:right;white-space:nowrap}
@@ -272,8 +272,13 @@ body.print-document{box-sizing:border-box;margin:0;padding:var(--paper-margin);w
 @media(max-width:480px){.aja-cancellation-copy{grid-template-columns:minmax(0,1fr)}.aja-cancellation-copy small{text-align:left;white-space:normal}}
 .aja-cancellation-copy strong{font-size:11px;font-weight:650;line-height:1.35;color:inherit}
 .aja-cancellation-copy span,.aja-cancellation-copy small{font-size:10px;line-height:1.4;color:#637c9e}
-.aja-cancellation-result[data-kind=late] .aja-cancellation-copy span{color:#92501b}
-.aja-cancellation-reason{grid-column:2/-1;display:flex;flex-direction:column;gap:3px;padding-top:3px;color:#52688a;min-width:0}
-.aja-cancellation-reason span{font-size:10px;font-weight:650}
-.aja-cancellation-reason p{margin:0;padding:0;font-size:11px;color:#243e68;white-space:pre-wrap;overflow-wrap:anywhere}
+.aja-cancellation-result[data-kind=late] .aja-cancellation-copy{grid-template-columns: minmax(0,1fr) auto;gap:4px 6px;padding-top:1px;align-items:center}
+.aja-cancellation-result[data-kind=late] .aja-cancellation-copy strong{grid-column:1/-1;font-size:11px;line-height:1.4}
+.aja-cancellation-result[data-kind=late] .aja-cancellation-copy span{grid-column:auto;color:#80542f;font-weight:600}
+.aja-cancellation-result[data-kind=late] .aja-cancellation-copy small{color:#76512f;font-weight:500;text-align:right;white-space:normal;overflow-wrap:normal}
+.aja-cancellation-result[data-kind=early] .aja-cancellation-copy small{color:#485e79}
+@media(max-width:480px){.aja-cancellation-result[data-kind=late] .aja-cancellation-copy{grid-template-columns:minmax(0,1fr)}.aja-cancellation-result[data-kind=late] .aja-cancellation-copy small{text-align:left}}
+.aja-cancellation-reason{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:7px;background:rgba(255,255,255,.53);color:#80542f;min-width:0}
+.aja-cancellation-reason span{font-size:10px;font-weight:600;line-height:1.4}
+.aja-cancellation-reason p{margin:0;padding:0;font-size:11px;line-height:1.45;color:#51391f;white-space:pre-wrap;overflow-wrap:anywhere}
 .aja-review-chip[data-status=cancelled][data-cancellation-kind=late]{background:#fce8d6;color:#92501b}
