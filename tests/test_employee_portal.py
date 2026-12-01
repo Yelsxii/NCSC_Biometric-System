@@ -263,3 +263,52 @@ def test_legacy_review_constraint_migration_preserves_history(admin):
         assert tuple(con.execute("SELECT * FROM aja_filing_reviews").fetchone()) == before
         assert "CHECK(decision<>'returned' OR length(trim(remarks))>0)" in con.execute(
             "SELECT sql FROM sqlite_master WHERE name='aja_filing_reviews'").fetchone()[0]
+
+
+def test_approved_filing_cancellation_preserves_review_and_allows_refile(admin, monkeypatch):
+    from datetime import datetime
+    import app.employee_portal as portal
+    client, admin_headers = admin
+    monkeypatch.setattr(portal, "local_aja_now", lambda: datetime(2026, 12, 1, 9, 0))
+    monkeypatch.setattr(portal, "build_aja_packet", lambda *args: b"saved-pdf")
+    monkeypatch.setattr(portal, "render_saved_pdf", lambda pdf: {"pdf":"test", "previews":["test"]})
+    with closing(connect()) as con, con:
+        for code in ("cancel-test-1","cancel-test-2"):
+            con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(code,"Test Employee","Division"))
+            con.execute("""INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by)
+                VALUES(?,?,?,?,?,(SELECT id FROM users ORDER BY id LIMIT 1))""",(code,"Test","Employee","COS","Officer"))
+            con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",(code,code,hash_password("local-test-password")))
+    def login(code):
+        return {"X-CSRF-Token":client.post("/api/employee-portal/login",json={"username":code,"password":"local-test-password"}).json()["csrf"]}
+    headers=login("cancel-test-1")
+    payload={"days":[{"date":"2026-12-01","departure":"11:00","return_time":"12:00"}],"origin":"Office","destination":"Venue","purpose":"Meeting"}
+    base="/api/employee-portal/aja/filings/"
+    first=client.post("/api/employee-portal/aja/file",json=payload,headers=headers)
+    assert first.status_code==200, first.text
+    ref=first.json()["filing"]["reference"]
+    review="/api/admin/aja/filings/"+ref+"/review"
+    assert client.post(review,json={"decision":"approved","authorized_decision_verified":True},headers=admin_headers).status_code==200
+    assert client.get(base+ref+"/document").json()["filing"]["can_cancel"]
+    assert client.post(base+ref+"/cancel",json={}).status_code==403
+    other=login("cancel-test-2")
+    assert client.post(base+ref+"/cancel",json={},headers=other).status_code==404
+    headers=login("cancel-test-1")
+    monkeypatch.setattr(portal, "local_aja_now", lambda: datetime(2026,12,1,11,1))
+    assert client.post(base+ref+"/cancel",json={},headers=headers).status_code==409
+    monkeypatch.setattr(portal, "local_aja_now", lambda: datetime(2026,12,1,9,0))
+    result=client.post(base+ref+"/cancel",json={},headers=headers)
+    assert result.status_code==200, result.text
+    assert result.json()["filing"]["status"]=="cancelled"
+    assert client.post(base+ref+"/cancel",json={},headers=headers).status_code==200
+    assert client.get(base+ref+"/pdf").status_code==404
+    assert "pdf" not in client.get(base+ref+"/document").json()
+    filings=client.get("/api/admin/aja/filings").json()["filings"]
+    assert next(f for f in filings if f["reference"]==ref)["status"]=="cancelled"
+    with closing(connect()) as con:
+        assert con.execute("SELECT decision FROM aja_filing_reviews").fetchone()[0]=="approved"
+        assert con.execute("SELECT COUNT(*) FROM aja_filing_cancellations").fetchone()[0]==1
+        assert con.execute("SELECT pdf FROM aja_filings WHERE reference=?",(ref,)).fetchone()[0]==b"saved-pdf"
+        assert con.execute("SELECT COUNT(*) FROM activity_records WHERE employee_code='cancel-test-1'").fetchone()[0]==0
+    again=client.post("/api/employee-portal/aja/file",json=payload,headers=headers)
+    assert again.status_code==200, again.text
+    assert again.json()["filing"]["reference"]!=ref
