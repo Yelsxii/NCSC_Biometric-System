@@ -269,11 +269,11 @@
 .workspace .attendance-sheet .dtr-col-action{width:8%}
 .workspace .attendance-sheet .dtr-grid .day-activities{padding:5px 10px;vertical-align:middle}
 .workspace .attendance-sheet .monitor-remark{
-  display:inline-flex;align-items:center;justify-content:center;
+  display:inline-block;vertical-align:middle;
   min-height:23px;max-width:100%;box-sizing:border-box;
-  font-size:11px;line-height:1.25;font-weight:700;text-align:center;
+  font-size:11px;line-height:15px;font-weight:700;text-align:center;
   padding:4px 10px;margin:0;border:0;border-radius:999px;
-  white-space:normal;overflow-wrap:anywhere;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   background:#e0e7f0;color:#4b5f7a;
 }
 .workspace .attendance-sheet .remark-complete{background:#cfeadb;color:#216743}
@@ -330,6 +330,12 @@
 /* Preserve table proportions and restore the raised right-hand action rail.
    At narrow widths Remarks remain reachable by scrolling to the right edge. */
 .workspace .attendance-sheet #daily-table-wrap .dtr-grid{width:100%;min-width:960px;table-layout:fixed}
+/* The table already scrolls horizontally. Reserve room for longer remarks
+   on the compact rail instead of letting a pill become two lines. */
+@media(max-width:1100px){
+  .workspace .attendance-sheet #daily-table-wrap .dtr-grid{min-width:1160px}
+  .workspace .attendance-sheet #daily-table-wrap .dtr-col-remarks{width:210px}
+}
 .workspace .attendance-sheet #daily-table-wrap .day-action{
   position:sticky;right:0;z-index:2;background:#fff;
   box-shadow:-3px 0 8px #263b601c;text-align:center!important;transition:background-color .22s cubic-bezier(.4,0,.2,1)
