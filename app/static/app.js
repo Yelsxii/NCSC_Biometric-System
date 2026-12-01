@@ -1798,7 +1798,7 @@ async function initialize(){
 let adminAjaRows=[],adminAjaTimer=null,adminAjaRequest=0,adminAjaLoading=false,adminAjaMenuContext=null,adminAjaBusy=false;
 let adminAjaPages=[],adminAjaPage=0,adminAjaZoom=1,adminAjaFit=true,adminAjaReview=null,adminAjaReviewSaving=false;
 const adminAjaApi='/api/admin/aja/filings';
-const ajaStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved'};
+const ajaStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled'};
 function ajaStatusLabel(status){return ajaStatusLabels[status]||'For review';}
 function adminAjaAllowed(){return session?.role==='admin'&&currentPage==='activities';}
 function stopAdminAjaRefresh(){clearInterval(adminAjaTimer);adminAjaTimer=null;adminAjaRequest++;adminAjaLoading=false;}
@@ -1867,7 +1867,12 @@ function closeAdminAjaPreview(){
 }
 function applyAdminAjaZoom(){
   const stage=$('admin-aja-stage');if(!$('admin-aja-preview-dialog').open)return;
-  if(adminAjaFit)adminAjaZoom=Math.min((stage.clientWidth-34)/816,(stage.clientHeight-74)/1248,1);
+  if(adminAjaFit){
+    const style=getComputedStyle(stage),px=value=>parseFloat(value)||0;
+    const width=stage.clientWidth-px(style.paddingLeft)-px(style.paddingRight);
+    const height=stage.clientHeight-px(style.paddingTop)-px(style.paddingBottom);
+    if(width>0&&height>0)adminAjaZoom=Math.min(width/816,height/1248,1);
+  }
   adminAjaZoom=Math.max(.12,adminAjaZoom);
   $('admin-aja-paper').style.width=Math.round(816*adminAjaZoom)+'px';
   $('admin-aja-paper').style.height=Math.round(1248*adminAjaZoom)+'px';
@@ -1881,7 +1886,7 @@ function showAdminAjaPage(index){
   $('admin-aja-page-nav').classList.toggle('hidden',adminAjaPages.length<2);
   $('admin-aja-page-count').textContent=(adminAjaPage+1)+' / '+adminAjaPages.length;
   $('admin-aja-page-prev').disabled=adminAjaPage===0;$('admin-aja-page-next').disabled=adminAjaPage===adminAjaPages.length-1;
-  $('admin-aja-stage').scrollTop=0;requestAnimationFrame(applyAdminAjaZoom);
+  $('admin-aja-stage').scrollTop=0;$('admin-aja-stage').scrollLeft=0;applyAdminAjaZoom();requestAnimationFrame(applyAdminAjaZoom);
 }
 function adminAjaReviewError(message){
   const node=$('admin-aja-review-error');node.textContent=message;node.classList.toggle('hidden',!message);
@@ -1897,6 +1902,7 @@ function displayAdminAjaReview(f,animateVerification=false){
   adminAjaReview=f;
   const status=$('admin-aja-review-status');status.dataset.status=f.status;status.textContent=ajaStatusLabel(f.status);
   $('admin-aja-preview-reference').textContent=f.reference;
+  $('admin-aja-preview-filed').textContent=adminAjaFiled(f.filed_at);
   const details=document.createElement('div');details.className='admin-aja-schedule';
   for(const day of f.days){
     const line=document.createElement('div');line.className='admin-aja-review-field';
@@ -1914,7 +1920,7 @@ function displayAdminAjaReview(f,animateVerification=false){
       mark.querySelector('span').textContent=adminAjaFiled(f.reviewed_at);
       result.append(mark);
     }else{
-      const when=document.createElement('p');when.textContent='Recorded '+adminAjaFiled(f.reviewed_at);result.append(when);
+      const when=document.createElement('p');when.textContent=f.status==='cancelled'?'Cancelled '+adminAjaFiled(f.cancelled_at):'Recorded '+adminAjaFiled(f.reviewed_at);result.append(when);
     }
     if(f.review_remarks){const note=document.createElement('p');note.textContent=f.review_remarks;result.append(note);}
   }
@@ -1964,6 +1970,10 @@ function initializeAdminAja(){
   });
   document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',()=>closeAdminAjaMenu(),{passive:true});
   window.addEventListener('resize',()=>{closeAdminAjaMenu();if(adminAjaFit)applyAdminAjaZoom();});
+  if(typeof ResizeObserver!=='undefined'){
+    const observer=new ResizeObserver(()=>{if(adminAjaFit&&$('admin-aja-preview-dialog').open)applyAdminAjaZoom();});
+    observer.observe($('admin-aja-stage'));
+  }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&adminAjaAllowed()&&!adminAjaBusy&&!$('admin-aja-preview-dialog').open){closeAdminAjaMenu();void loadAdminAja(true);}});
   $('admin-aja-preview-back').addEventListener('click',closeAdminAjaPreview);
   $('admin-aja-preview-dialog').addEventListener('cancel',e=>{if(adminAjaReviewSaving)e.preventDefault();});
