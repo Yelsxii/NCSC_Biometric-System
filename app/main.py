@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from fastapi.responses import FileResponse, JSONResponse, Response
-from app.employee_portal import router as employee_portal_router, filing_metadata, render_saved_pdf, pending_plans, open_plan, plan_metadata
+from app.employee_portal import router as employee_portal_router, filing_metadata, render_saved_pdf, pending_plans, open_plan, plan_metadata, render_plan_preview
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.middleware.sessions import SessionMiddleware
@@ -1022,7 +1022,7 @@ def admin_aja_document(reference: str, user: dict = Depends(require_admin)):
     with closing(connect()) as con:
         planned = open_plan(con, reference)
         if planned:
-            return {"filing": plan_metadata(planned), "previews": []}
+            return render_plan_preview(planned)
         row = admin_aja_active_filing(con, reference)
         metadata = filing_metadata(con, row) | {
             key: row[key] for key in ("employee_code", "position", "department")
