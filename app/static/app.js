@@ -2082,7 +2082,7 @@ async function submitAdminAjaCancellation(decision){
   finally{adminAjaReviewSaving=false;dialog.removeAttribute('aria-busy');updateAdminAjaReviewButtons();}
 }
 async function runAdminAjaAction(trigger){
-  if(!adminAjaAllowed()||adminAjaBusy||trigger.disabled)return;
+  if(!adminAjaAllowed()||adminAjaBusy||trigger.disabled||$('admin-aja-preview-dialog').open)return;
   const owner=session,reference=trigger.dataset.adminAjaReference;
   closeAdminAjaFilter();adminAjaBusy=true;trigger.disabled=true;trigger.setAttribute('aria-busy','true');adminAjaMessage('');
   try{await openAdminAjaDocument(reference,owner);}
@@ -2098,6 +2098,15 @@ function initializeAdminAja(){
   $('admin-aja-cancel-confirm').addEventListener('click',()=>submitAdminAjaCancellation('confirmed'));
   $('admin-aja-cancel-decline').addEventListener('click',()=>submitAdminAjaCancellation('declined'));
   $('admin-aja-rows').addEventListener('click',e=>{const trigger=e.target.closest('[data-admin-aja-reference]');if(trigger)void runAdminAjaAction(trigger);});
+  $('admin-aja-rows').addEventListener('dblclick',e=>{
+    if(e.target.closest('.directory-action-cell,button,a,input,select,textarea,[contenteditable]'))return;
+    const trigger=e.target.closest('tr')?.querySelector('[data-admin-aja-reference]');
+    if(!trigger)return;
+    e.preventDefault();void runAdminAjaAction(trigger);
+  });
+  $('admin-aja-rows').addEventListener('mousedown',e=>{
+    if(e.button===0&&e.detail===2&&!e.target.closest('.directory-action-cell,button,a,input,select,textarea,[contenteditable]')&&e.target.closest('tr')?.querySelector('[data-admin-aja-reference]'))e.preventDefault();
+  });
   document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',closeAdminAjaFilter,{passive:true});
   window.addEventListener('resize',()=>{closeAdminAjaFilter();if(adminAjaFit)applyAdminAjaZoom();});
   if(typeof ResizeObserver!=='undefined'){
