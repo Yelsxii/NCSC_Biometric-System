@@ -291,8 +291,7 @@ function renderRegister(){
     const pending=lastEmployeeRows.some(row=>!row.live);
     document.querySelectorAll('[data-live-count]').forEach(el=>{setTextIfChanged(el,el.dataset.liveCount!=='all'&&pending?'—':String(lastEmployeeRows.filter(row=>liveMatches(row,el.dataset.liveCount)).length));});
     document.querySelectorAll('[data-live-filter]').forEach(el=>setAttrIfChanged(el,'aria-pressed',String(el.dataset.liveFilter===liveFilter)));
-    const other=$('live-other-filter');
-    other.classList.toggle('hidden',!lastEmployeeRows.some(row=>liveMatches(row,'other'))&&liveFilter!=='other');
+
     document.querySelectorAll('.live-kpi').forEach(button=>{
       const total=lastEmployeeRows.length;
       const count=lastEmployeeRows.filter(row=>liveMatches(row,button.dataset.liveFilter)).length;
