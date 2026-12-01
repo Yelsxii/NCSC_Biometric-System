@@ -100,6 +100,13 @@ def get_profile(code: str) -> dict:
     result["sync_authorized"] = bool(result["sync_authorized"])
     if not result["profile_complete"]:
         suggested = suggest_name_parts(result["display_name"])
+        # A single-token K14 alias is a surname by office convention, not
+        # a verified given name. Leave the first/middle names for HR to fill.
+        if result["name_source"] in ("device_discovered", "device"):
+            alias = result["display_name"].strip()
+            if len(alias.split()) == 1 and "," not in alias:
+                suggested = dict(first_name="", middle_name="", last_name=alias,
+                                 suffix="", needs_review=True)
         # Keep explicit vendor first/last columns intact, including compound
         # surnames. Comma-delimited full names take precedence. Unclear middle
         # names and suffixes remain editable rather than silently inferred.
