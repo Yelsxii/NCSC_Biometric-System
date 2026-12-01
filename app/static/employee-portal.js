@@ -645,12 +645,11 @@ $('aja-form').addEventListener('submit',async e=>{
     filed=true;
     ajaForm.reset();
     selectPage('filings');
-    historyMessage((data.already_filed?'Existing filing reopened: ':'AJA filed successfully: ')+data.filing.reference);
+    historyMessage((data.already_filed?'AJA already filed: ':'AJA filed successfully: ')+data.filing.reference);
     await loadFilings();
-    await openFiledDocument(data.filing.reference,owner);
   }catch(err){
     if(owner===account){
-      if(filed)historyMessage('AJA saved. Open View / Print to try again. '+err.message,true);
+      if(filed)historyMessage('AJA saved. Refresh My AJA Filings to see your application. '+err.message,true);
       else setError('aja-error',err.message);
     }
   }finally{
