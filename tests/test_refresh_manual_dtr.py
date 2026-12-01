@@ -119,3 +119,28 @@ def test_live_export_setting_cannot_accept_arbitrary_url(monkeypatch):
     with pytest.raises(ValueError, match="authorized Google Sheet ID"):
         live_workbook()
 
+def test_live_export_accepts_real_xlsx_and_rejects_login_html(monkeypatch):
+    from io import BytesIO
+    from openpyxl import Workbook, load_workbook
+    import pytest
+    from app.refresh_manual_dtr import live_workbook
+
+    monkeypatch.setenv("MANUAL_DTR_GOOGLE_SHEET_ID", "synthetic_sheet_identifier_123456")
+    buffer = BytesIO()
+    book = Workbook()
+    book.active["A1"] = "Synthetic DTR"
+    book.save(buffer)
+    book.close()
+    payload = buffer.getvalue()
+    monkeypatch.setattr("app.refresh_manual_dtr.urllib.request.urlopen",
+                        lambda *args, **kwargs: BytesIO(payload))
+    result = load_workbook(live_workbook(), read_only=True)
+    try:
+        assert result.active["A1"].value == "Synthetic DTR"
+    finally:
+        result.close()
+    monkeypatch.setattr("app.refresh_manual_dtr.urllib.request.urlopen",
+                        lambda *args, **kwargs: BytesIO(b"<html>Sign in</html>"))
+    with pytest.raises(ValueError, match="did not return an XLSX workbook"):
+        live_workbook()
+
