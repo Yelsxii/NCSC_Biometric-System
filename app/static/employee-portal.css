@@ -394,3 +394,24 @@
   .workspace #aja-filings-panel .aja-col-destination{width:96px}
   .workspace #aja-filings-panel .aja-col-status{width:150px}
 }
+
+#aja-completion-dialog{width:min(640px,calc(100vw - 28px));background:#f8faff}
+.aja-complete-heading,.aja-complete-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px;background:#fff;flex:none}
+.aja-complete-heading{border-bottom:1px solid #e4eaf5}.aja-complete-heading h2{font-size:17px;margin:0;color:#243e68}.aja-complete-heading p{font-size:11px;color:#526b8c;margin:5px 0 0;overflow-wrap:anywhere}
+#aja-complete-close{width:30px;height:30px;min-width:30px;border:0;border-radius:9px;background:#f0e4ed;color:#a82c48;font-size:20px;cursor:pointer}
+#aja-complete-close:hover{background:#f5c5d2}
+.aja-complete-body{overflow:auto;min-height:0;padding:16px 20px;scrollbar-width:thin!important}
+#aja-complete-description{color:#526b8c;font-size:12px;line-height:1.55;margin:0 0 14px}
+#aja-complete-days{display:grid;gap:10px}
+.aja-actual-day{display:grid;gap:9px;background:#fff;border:1px solid #dce6f4;border-radius:11px;padding:13px;color:#243e68}
+.aja-actual-expected{font-size:11px;color:#647997;margin:0}
+.aja-actual-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.aja-actual-field{min-width:0}.aja-actual-field label,.aja-actual-reason{font-size:11px;font-weight:650;color:#52688a}
+.aja-actual-field :is(select,input){box-sizing:border-box}
+.aja-actual-field input[readonly]{color:#246849;background:#e9f5ee}
+.aja-actual-field small{display:block;font-size:10px;color:#526b8c;margin-top:6px;line-height:1.4}
+.aja-actual-reason textarea{display:block;width:100%;box-sizing:border-box;padding:8px;border:1px solid #dce5f2;border-radius:7px;margin-top:5px;resize:vertical;font:12px Arial,sans-serif;color:#243e68;background:#f6f8fc}
+.aja-complete-footer{justify-content:flex-end;flex-wrap:wrap;border-top:1px solid #e4eaf5}
+#aja-complete-cancel-plan{margin-right:auto;color:#a9233d}
+#aja-completion-dialog [hidden]{display:none!important}
+@media(max-width:460px){.aja-actual-grid{grid-template-columns:1fr}.aja-complete-heading,.aja-complete-body,.aja-complete-footer{padding:12px}}
