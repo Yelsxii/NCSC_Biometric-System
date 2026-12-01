@@ -1613,3 +1613,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 
 /* AJA row double-click is a shortcut; explicit menu and review buttons remain accessible. */
 .workspace #aja-filings-panel :is(.aja-row-shortcut,.admin-aja-table tbody tr:has([data-admin-aja-reference]))>td:not(.directory-action-cell){cursor:pointer}
+
+/* HR directory shortcuts preserve the explicit action controls and native table semantics. */
+.workspace #attendance-register-panel #register-rows tr:has([data-employee])>td:not(.directory-action-cell),.workspace #employee-profile-panel #profile-rows tr:has([data-profile-more])>td:not(.directory-action-cell){cursor:pointer}
+.workspace #employee-profile-panel:has(#profile-archive-toggle[aria-pressed=true]) #profile-rows tr>td:not(.directory-action-cell){cursor:default}
