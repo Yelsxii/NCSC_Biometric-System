@@ -238,7 +238,15 @@ def filing_metadata(con, row):
                                (row["id"],)).fetchone()
     if cancellation:
         result.update(status="cancelled", cancelled_at=cancellation["cancelled_at"])
+    request = con.execute("""SELECT id,reason,requested_at,decision,decided_at
+        FROM aja_cancellation_requests WHERE filing_id=? ORDER BY id DESC LIMIT 1""",
+        (row["id"],)).fetchone()
+    if request:
+        result["cancellation_request"] = dict(request)
+        if result["status"] == "approved" and request["decision"] == "pending":
+            result["status"] = "cancellation_pending"
     result["can_cancel"] = result["status"] == "approved" and can_cancel_approved(days)
+    result["can_request_cancel"] = result["status"] == "approved" and bool(days) and not can_cancel_approved(days)
     return result
 
 
@@ -373,4 +381,40 @@ def employee_aja_cancel(reference: str, request: Request, response: Response, us
         con.execute("UPDATE aja_filings SET fingerprint=? WHERE id=?",
                     ("cancelled:" + reference + ":" + row["fingerprint"], row["id"]))
         # Never remove existing approval or modify attendance evidence.
+        return {"filing": filing_metadata(con, row)}
+
+
+class LateAjaCancellationInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    reason: str = Field(min_length=1, max_length=600)
+
+    @field_validator("reason")
+    @classmethod
+    def nonblank_reason(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Enter the reason for cancellation.")
+        return value
+
+
+@router.post("/api/employee-portal/aja/filings/{reference}/request-cancellation")
+def employee_aja_request_cancellation(reference: str, payload: LateAjaCancellationInput,
+                                      request: Request, response: Response, user=Depends(employee_user)):
+    """Request HR confirmation that an entire started/past application did not proceed."""
+    check_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("""SELECT * FROM aja_filings WHERE reference=? AND employee_code=?
+            AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id)""",
+            (reference, user["employee_code"])).fetchone()
+        if not row:
+            raise HTTPException(404, "AJA filing not found.")
+        metadata = filing_metadata(con, row)
+        if metadata["status"] == "cancellation_pending":
+            return {"filing": metadata}
+        if not metadata["can_request_cancel"]:
+            raise HTTPException(409, "Only approved filings whose departure has passed can request late cancellation.")
+        con.execute("""INSERT INTO aja_cancellation_requests(filing_id,requested_by,reason)
+            VALUES(?,?,?)""", (row["id"], user["id"], payload.reason))
         return {"filing": filing_metadata(con, row)}
