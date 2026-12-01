@@ -301,20 +301,15 @@
 .workspace .sidebar .employee-doc-child:disabled>span{transform:none}
 .workspace .sidebar .employee-doc-upcoming{padding:1px 8px 2px 34px;color:#a9bddb;font-size:10px;line-height:1.4}
 @media(min-width:1101px){
-  /* Align the tree stem beneath the parent icon; each child owns its branch.
-     The final branch turns into the row rather than leaving a dangling tail. */
-  .workspace .sidebar .employee-doc-branch{display:block;position:absolute;left:-14px;top:-9px;bottom:-1px;width:13px;pointer-events:none;color:#829fc7;opacity:.78}
-  .workspace .sidebar .employee-doc-branch::before{content:"";position:absolute;inset:0 auto 0 0;width:0;border-left:1.5px solid currentColor}
-  .workspace .sidebar .employee-doc-branch::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1.5px solid currentColor;transform:translateY(4px)}
-  .workspace .sidebar .employee-doc-child:first-child>.employee-doc-branch{top:-11px}
-  .workspace .sidebar .employee-doc-child:first-child>.employee-doc-branch::after{transform:translateY(5px)}
-  .workspace .sidebar .employee-doc-child:not(:has(~ .employee-doc-child))>.employee-doc-branch::before{width:100%;height:calc(50% + 4px);border-bottom:1.5px solid currentColor;border-bottom-left-radius:5px;box-sizing:border-box}
-  .workspace .sidebar .employee-doc-child:not(:has(~ .employee-doc-child))>.employee-doc-branch::after{display:none}
-  .workspace .sidebar .employee-doc-child.active>.employee-doc-branch{color:#b4cbed;opacity:1}
-  .workspace .sidebar .employee-doc-items{gap:8px}
+  /* A quiet navigation rail with an active indicator, not a diagram-like tree.
+     Keep the rail aligned with the parent icon and confined to the child rows. */
+  .workspace .sidebar .employee-doc-group.is-open .employee-doc-items::before{content:"";position:absolute;left:18px;top:10px;bottom:10px;width:1px;background:#7391b8;opacity:.48;border-radius:1px;pointer-events:none}
+  .workspace .sidebar .employee-doc-branch{display:block;position:absolute;left:-11px;top:7px;bottom:7px;width:2px;border-radius:2px;background:#d7e7ff;opacity:0;pointer-events:none;transition:opacity .22s ease}
+  .workspace .sidebar .employee-doc-child.active>.employee-doc-branch{opacity:1}
+  .workspace .sidebar .employee-doc-items{gap:7px}
   .workspace .sidebar .employee-doc-items>.employee-doc-child:first-child{margin-top:10px}
   .workspace .sidebar .employee-doc-items>:last-child{margin-bottom:10px}
-  .workspace .sidebar .employee-doc-child{--nav-join-radius:5px;--nav-join-left:8px;width:calc(100% - 32px);margin-left:32px;margin-right:0}
+  .workspace .sidebar .employee-doc-child{--nav-join-radius:5px;--nav-join-left:8px;width:calc(100% - 28px);margin-left:28px;margin-right:0}
   .workspace .sidebar .employee-doc-child.active,
   .workspace .sidebar .employee-doc-child.active:is(:hover,:focus-visible){background:transparent;border-color:transparent;box-shadow:none}
   .workspace .sidebar .employee-doc-child .nav-edge-highlight{display:block;border-radius:8px 0 0 8px}
@@ -363,3 +358,5 @@
 }
 @media(prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-submenu,.workspace .sidebar .employee-doc-items,.workspace .sidebar .employee-doc-chevron{transition:none;transform:none}.workspace .sidebar .employee-doc-group.is-open .employee-doc-chevron{transform:rotate(90deg)}}
 @media(max-width:1100px) and (prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-group.is-open .employee-doc-chevron{transform:none}}
+
+@media(prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-branch{transition:none}}
