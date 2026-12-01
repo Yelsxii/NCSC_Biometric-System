@@ -1985,7 +1985,7 @@ function closeAdminAjaPreview(){
   const dialog=$('admin-aja-preview-dialog');if(adminAjaReviewSaving&&session)return;if(dialog.open)dialog.close();clearAdminAjaPreview();
 }
 function applyAdminAjaZoom(){
-  const stage=$('admin-aja-stage');if(!$('admin-aja-preview-dialog').open||adminAjaReview?.is_plan)return;
+  const stage=$('admin-aja-stage');if(!$('admin-aja-preview-dialog').open)return;
   if(adminAjaFit){
     const style=getComputedStyle(stage),px=value=>parseFloat(value)||0;
     const width=stage.clientWidth-px(style.paddingLeft)-px(style.paddingRight);
@@ -2079,18 +2079,10 @@ async function openAdminAjaDocument(reference,owner){
   clearAdminAjaPreview();
   adminAjaPages=data.previews;$('admin-aja-preview-context').textContent=data.filing.employee_name;
   const planned=!!data.filing.is_plan;
-  $('admin-aja-paper').hidden=planned;$('admin-aja-zoom-controls').hidden=planned;
-  $('admin-aja-page-nav').classList.toggle('hidden',planned||adminAjaPages.length<2);
-  $('admin-aja-preview-note').textContent=planned?'Official PDF will be generated after actual-time completion.':'';
+  $('admin-aja-paper').hidden=false;$('admin-aja-zoom-controls').hidden=false;
+  $('admin-aja-page-nav').classList.toggle('hidden',adminAjaPages.length<2);
+  $('admin-aja-preview-note').textContent=planned?'Preview only · Actual times will be filled after completion.':'';
   $('admin-aja-preview-note').hidden=!planned;
-  $('admin-aja-plan-details').hidden=!planned;
-  $('admin-aja-plan-details').replaceChildren();
-  if(planned){
-    const heading=document.createElement('strong');heading.textContent='Planned official business';$('admin-aja-plan-details').append(heading);
-    for(const [label,value] of [['From',data.filing.origin],['To',data.filing.destination],['Purpose',data.filing.purpose]]){
-      const field=document.createElement('div'),name=document.createElement('small'),detail=document.createElement('p');name.textContent=label;detail.textContent=value;field.append(name,detail);$('admin-aja-plan-details').append(field);
-    }
-  }
   displayAdminAjaReview(data.filing);
   adminAjaZoom=.75;adminAjaFit=false;$('admin-aja-preview-dialog').showModal();showAdminAjaPage(0);
 }
