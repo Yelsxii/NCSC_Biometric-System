@@ -287,6 +287,9 @@
 .workspace .sidebar .employee-doc-group{min-width:0;display:flex;flex-direction:column;gap:0}
 .workspace .sidebar .employee-doc-toggle{gap:9px;justify-content:flex-start}
 .workspace .sidebar .employee-doc-toggle>span{flex:1;min-width:0}
+/* Keep the parent edge layer mounted so crossing the rail breakpoint fades
+   between the compact HR-style tab and the expanded accordion header. */
+.workspace .sidebar .employee-doc-toggle .nav-edge-highlight{opacity:0;transform:translateX(-3px) scaleX(.985)}
 .workspace .sidebar .employee-doc-chevron{width:13px;height:13px;flex:0 0 13px;margin-left:auto;color:#b2c4df;transition:transform .26s cubic-bezier(.25,.7,.25,1),color .2s ease}
 .workspace .sidebar .employee-doc-group.is-open .employee-doc-chevron{transform:rotate(90deg)}
 .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle{background-color:#d9eaff12;color:#f4f8ff}
@@ -338,9 +341,14 @@
   /* Compact icon rail: the whole icon opens its flyout, no chevron needed. */
   .workspace .sidebar .employee-doc-chevron{display:none}
   .workspace .sidebar .employee-doc-toggle .nav-icon{margin-right:0}
+  .workspace .sidebar .employee-doc-group.is-open>.employee-doc-toggle{background-color:#d9eaff24}
   .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle,
-  .workspace .sidebar .employee-doc-group.is-open.has-current>.employee-doc-toggle:not(:hover):not(:focus-visible){background:#d9eaff22;color:#f4f8ff}
-  .workspace .sidebar .employee-doc-group.is-open>.employee-doc-toggle{background:#d9eaff24}
+  .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle:is(:hover,:focus-visible),
+  .workspace .sidebar .employee-doc-group.is-open.has-current>.employee-doc-toggle:not(:hover):not(:focus-visible){background-color:transparent;color:#203b66;box-shadow:none;border-color:transparent}
+  .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle::before{opacity:0}
+  .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle .nav-edge-highlight{opacity:1;transform:none}
+  .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle .nav-icon{color:#2468d5;stroke-width:2;filter:drop-shadow(0 0 3px #79adff65)}
+  .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle:is(:hover,:focus-visible) .nav-icon{color:#1d6ee5;filter:drop-shadow(0 0 3px #79adff65)}
   .workspace .sidebar .employee-doc-group.is-open>.employee-doc-toggle::after{display:none}
   /* Measure the spacing from the outside of the rail, not the icon button. */
   .workspace .sidebar .employee-doc-toggle::after,.workspace .sidebar-signout::after{left:calc(100% + var(--rail-inset) + 14px)}
