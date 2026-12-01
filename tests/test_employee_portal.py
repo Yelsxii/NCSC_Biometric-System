@@ -126,22 +126,23 @@ def test_aja_filing_persistence_and_ownership(admin, monkeypatch):
     assert admin_login.status_code == 200
     admin_headers = {"X-CSRF-Token":admin_login.json()["csrf"]}
     review_url = "/api/admin/aja/filings/"+revised_ref+"/review"
-    assert client.post(review_url,json={"decision":"returned","remarks":"Correct destination."},headers=admin_headers).status_code == 200
+    assert client.post(review_url,json={"decision":"returned","remarks":"Correct destination."},headers=admin_headers).status_code == 422
+    assert client.post(review_url,json={"decision":"disapproved","authorized_decision_verified":True},headers=admin_headers).status_code == 200
     headers = login("aja-test-1")
     reviewed = client.get("/api/employee-portal/aja/filings").json()["filings"][0]
-    assert reviewed["status"] == "returned"
-    assert reviewed["review_remarks"] == "Correct destination."
+    assert reviewed["status"] == "disapproved"
+    assert reviewed["review_remarks"] == ""
     assert client.post("/api/employee-portal/aja/filings/"+revised_ref+"/delete",json={},headers=headers).status_code == 409
     corrected = client.post("/api/employee-portal/aja/file",json=dict(payload,destination="Corrected Venue"),headers=headers)
     assert corrected.status_code == 200, corrected.text
     corrected_ref = corrected.json()["filing"]["reference"]
     assert corrected_ref != revised_ref
-    assert {f["status"] for f in client.get("/api/employee-portal/aja/filings").json()["filings"]} == {"returned","awaiting_signatures"}
+    assert {f["status"] for f in client.get("/api/employee-portal/aja/filings").json()["filings"]} == {"disapproved","awaiting_signatures"}
     admin_login = client.post("/api/login",json={"username":"workspace-test","password":"local-workspace-test-password"})
     admin_headers = {"X-CSRF-Token":admin_login.json()["csrf"]}
     review_url = "/api/admin/aja/filings/"+corrected_ref+"/review"
     assert client.post(review_url,json={"decision":"disapproved","remarks":"Authorized denial."},headers=admin_headers).status_code == 422
-    assert client.post(review_url,json={"decision":"disapproved","remarks":"Authorized denial.","authorized_decision_verified":True},headers=admin_headers).status_code == 200
+    assert client.post(review_url,json={"decision":"disapproved","authorized_decision_verified":True},headers=admin_headers).status_code == 200
     headers = login("aja-test-1")
     identical = client.post("/api/employee-portal/aja/file",json=dict(payload,destination="Corrected Venue"),headers=headers)
     assert identical.status_code == 200, identical.text
@@ -232,3 +233,33 @@ def test_admin_and_employee_sessions_coexist_and_logout_independently(admin):
     assert client.post("/api/employee-portal/logout", headers=employee_headers).status_code == 200
     assert client.get("/api/employee-portal/me").status_code == 401
     assert client.get("/api/me").status_code == 200
+
+
+def test_legacy_review_constraint_migration_preserves_history(admin):
+    from app.db import initialize
+    with closing(connect()) as con, con:
+        con.execute("INSERT INTO employees(employee_code,display_name) VALUES('legacy-review-test','Test Employee')")
+        filing = con.execute("""INSERT INTO aja_filings(employee_code,reference,fingerprint,employee_name,
+            position,department,origin,destination,purpose,pdf) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            ("legacy-review-test","AJA-LEGACY-TEST","legacy-test","Test Employee","Officer","Division","Office","Venue","Meeting",b"saved-pdf")).lastrowid
+        con.execute("DROP TABLE aja_filing_reviews")
+        con.execute("""CREATE TABLE aja_filing_reviews (
+            filing_id INTEGER PRIMARY KEY REFERENCES aja_filings(id),
+            decision TEXT NOT NULL CHECK(decision IN ('approved','returned','disapproved')),
+            remarks TEXT NOT NULL DEFAULT '',
+            authorized_decision_verified INTEGER NOT NULL CHECK(authorized_decision_verified IN (0,1)),
+            reviewed_by INTEGER NOT NULL REFERENCES users(id),
+            reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            original_fingerprint TEXT NOT NULL,
+            CHECK(decision='returned' OR authorized_decision_verified=1),
+            CHECK(decision='approved' OR length(trim(remarks))>0))""")
+        con.execute("""INSERT INTO aja_filing_reviews(filing_id,decision,remarks,authorized_decision_verified,
+            reviewed_by,original_fingerprint) VALUES(?,'returned','Existing remark',0,
+            (SELECT id FROM users WHERE role='admin' LIMIT 1),'legacy-test')""",(filing,))
+        before=tuple(con.execute("SELECT * FROM aja_filing_reviews").fetchone())
+    initialize()
+    initialize()
+    with closing(connect()) as con:
+        assert tuple(con.execute("SELECT * FROM aja_filing_reviews").fetchone()) == before
+        assert "CHECK(decision<>'returned' OR length(trim(remarks))>0)" in con.execute(
+            "SELECT sql FROM sqlite_master WHERE name='aja_filing_reviews'").fetchone()[0]
