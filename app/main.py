@@ -1058,3 +1058,43 @@ def admin_aja_review(reference: str, payload: AdminAjaReviewInput, request: Requ
         # Verified approval is not proof of actual work performed. Do not post
         # scheduled departure/return as attendance or automatically credit DTR.
         return {"filing": filing_metadata(con, row)}
+
+
+class AdminAjaCancellationInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    request_id: int = Field(gt=0, strict=True)
+    decision: Literal["confirmed", "declined"]
+    verified_no_activity: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def check_confirmation(self):
+        if self.decision == "confirmed" and not self.verified_no_activity:
+            raise ValueError("Confirm that the entire official business did not proceed.")
+        return self
+
+
+@app.post("/api/admin/aja/filings/{reference}/cancellation-review")
+def admin_aja_cancellation_review(reference: str, payload: AdminAjaCancellationInput,
+                                   request: Request, user: dict = Depends(require_admin)):
+    require_csrf(request)
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = admin_aja_active_filing(con, reference)
+        metadata = filing_metadata(con, row)
+        pending = metadata.get("cancellation_request", {})
+        if metadata["status"] != "cancellation_pending" or pending.get("id") != payload.request_id:
+            raise HTTPException(409, "This cancellation request is no longer pending. Reopen the filing.")
+        saved = con.execute("""SELECT requested_by FROM aja_cancellation_requests
+            WHERE id=? AND filing_id=? AND decision='pending'""",
+            (payload.request_id, row["id"])).fetchone()
+        if not saved:
+            raise HTTPException(409, "This cancellation request is no longer pending.")
+        con.execute("""UPDATE aja_cancellation_requests SET decision=?,decided_by=?,decided_at=CURRENT_TIMESTAMP
+            WHERE id=? AND decision='pending'""", (payload.decision, user["id"], payload.request_id))
+        if payload.decision == "confirmed":
+            con.execute("""INSERT INTO aja_filing_cancellations(filing_id,cancelled_by,original_fingerprint)
+                VALUES(?,?,?)""", (row["id"], saved["requested_by"], row["fingerprint"]))
+            con.execute("UPDATE aja_filings SET fingerprint=? WHERE id=?",
+                        ("cancelled:" + reference + ":" + row["fingerprint"], row["id"]))
+        # Neither confirmation nor denial rewrites attendance or the original approval.
+        return {"filing": filing_metadata(con, row)}
