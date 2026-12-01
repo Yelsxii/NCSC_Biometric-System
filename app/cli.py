@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from dotenv import load_dotenv
 from app.db import connect, initialize
-from app.security import hash_password
+from app.security import hash_password, check_password
 
 
 def sync_k14() -> None:
@@ -26,9 +26,69 @@ def sync_k14() -> None:
         raise SystemExit(1)
 
 
+def void_scan(employee_code: str, stamp: str, reason: str, actor_id: int) -> dict:
+    """Exclude one verified accidental scan, not the original biometric evidence."""
+    import datetime as dt
+    from contextlib import closing
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", employee_code):
+        raise ValueError("Invalid biometric ID.")
+    if dt.datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S").isoformat(sep=" ") != stamp:
+        raise ValueError("Use an exact YYYY-MM-DD HH:MM:SS timestamp.")
+    reason = reason.strip()
+    if not 3 <= len(reason) <= 300:
+        raise ValueError("Enter a reason (3–300 characters).")
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        if not con.execute("SELECT 1 FROM users WHERE id=? AND role='admin'", (actor_id,)).fetchone():
+            raise ValueError("Administrator access required.")
+        old = con.execute("SELECT punch_id FROM punch_voids WHERE employee_code=? AND happened_at=?",
+                          (employee_code, stamp)).fetchone()
+        if old:
+            return {"voided": True, "already_voided": True, "punch_id": old["punch_id"]}
+        rows = con.execute("SELECT id FROM punches WHERE employee_code=? AND happened_at=?",
+                           (employee_code, stamp)).fetchall()
+        if len(rows) != 1:
+            raise ValueError("Expected exactly one imported scan. Sync first or resolve ambiguous matches.")
+        punch_id = rows[0]["id"]
+        # Do not silently change a manually reviewed day or an explicit DTR override.
+        if con.execute("SELECT 1 FROM attendance_day_reviews WHERE employee_code=? AND attendance_date=?",
+                       (employee_code, stamp[:10])).fetchone():
+            raise ValueError("This day already has an HR review. Resolve the existing review with HR first.")
+        con.execute("INSERT INTO punch_voids(employee_code,happened_at,punch_id,reason,voided_by) VALUES(?,?,?,?,?)",
+                    (employee_code, stamp, punch_id, reason, actor_id))
+        con.execute("INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?,?,?,?,?)",
+                    (actor_id, "voided", "punch", punch_id, reason))
+        return {"voided": True, "already_voided": False, "punch_id": punch_id}
+
+
 def main() -> None:
     load_dotenv()
     command = sys.argv[1:]
+    if command and command[0] == "void-scan":
+        from contextlib import closing
+        if len(command) != 4:
+            raise SystemExit('Usage: python -m app.cli void-scan <employee_id> "YYYY-MM-DD HH:MM:SS" "reason"')
+        initialize()
+        code, stamp, reason = command[1:]
+        with closing(connect()) as con:
+            rows = con.execute("""SELECT p.id,p.employee_code,p.happened_at,p.work_code,e.display_name
+                FROM punches p LEFT JOIN employees e ON e.employee_code=p.employee_code
+                WHERE p.employee_code=? AND p.happened_at=?""", (code, stamp)).fetchall()
+            if len(rows) != 1:
+                raise SystemExit("Expected exactly one imported scan. Sync first or resolve ambiguous matches.")
+            print(json.dumps(dict(rows[0]), ensure_ascii=False, indent=2))
+            username = input("Administrator username: ").strip().lower()
+            actor = con.execute("SELECT id,password_hash FROM users WHERE username=? AND role='admin'", (username,)).fetchone()
+            password = getpass.getpass("Administrator password: ")
+            if not actor or not check_password(password, actor["password_hash"]):
+                raise SystemExit("Administrator authentication failed.")
+        if input("Type VOID to confirm excluding this exact scan: ").strip() != "VOID":
+            raise SystemExit("Cancelled. No scan changed.")
+        try:
+            print(json.dumps(void_scan(code, stamp, reason, actor["id"]), indent=2))
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+        return
     if len(command)==2 and command[0]=="inspect-bionet":
         import sqlite3
         from app.bionet_roster import inspect_schema
@@ -156,7 +216,7 @@ def main() -> None:
         print("Employee portal account ready. Provide credentials privately.")
         return
     if command != ["create-admin"]:
-        raise SystemExit("Usage: python -m app.cli create-admin | create-employee-account | disable-employee-account | import-positions <reference.json> [--apply] | sync-k14 | k14-status | poll-k14 | inspect-bionet <path> | sync-bionet | inspect-bionet-workcodes | inspect-bionet-attendance")
+        raise SystemExit("Usage: python -m app.cli create-admin | void-scan <employee_id> <timestamp> <reason> | create-employee-account | disable-employee-account | import-positions <reference.json> [--apply] | sync-k14 | k14-status | poll-k14 | inspect-bionet <path> | sync-bionet | inspect-bionet-workcodes | inspect-bionet-attendance")
     initialize()
     username = input("Admin username: ").strip().lower()
     if not re.fullmatch(r"[a-z0-9._-]{3,40}", username):
