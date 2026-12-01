@@ -9,7 +9,7 @@ def test_plan_completion_without_scans(admin, monkeypatch):
     import app.employee_portal as portal
     client, hr = admin
     monkeypatch.setattr(portal, "local_aja_now", lambda: datetime(2026,12,1,16,0))
-    monkeypatch.setattr(portal, "build_aja_packet", lambda *args: b"test-pdf")
+    monkeypatch.setattr(portal, "build_aja_packet", lambda *args, **kwargs: b"test-pdf")
     monkeypatch.setattr(portal, "render_saved_pdf", lambda pdf: {"pdf":"test", "previews":["test"]})
     with closing(connect()) as con, con:
         for code in ("plan-test-1", "plan-test-2"):
@@ -35,9 +35,15 @@ def test_plan_completion_without_scans(admin, monkeypatch):
     base="/api/employee-portal/aja/plans/"+ref
     pdf="/api/employee-portal/aja/filings/"+ref+"/pdf"
     assert client.get(pdf).status_code==404
+    doc=client.get("/api/employee-portal/aja/filings/"+ref+"/document")
+    assert doc.status_code==200, doc.text
+    assert doc.json()["previews"]==["test"]
+    assert "pdf" not in doc.json()
+    assert client.get(pdf+"?print_ready=true").status_code==404
     assert client.post("/api/employee-portal/aja/plan",json=payload,headers=headers).json()["filing"]["reference"]==ref
     other=login("plan-test-2")
     assert client.get(base).status_code==404
+    assert client.get("/api/employee-portal/aja/filings/"+ref+"/document").status_code==404
     actual={"days":[{"date":"2026-12-01","departure":"09:00","return_time":"11:00","reason":"Device unavailable"}]}
     assert client.post(base+"/complete",json=actual,headers=other).status_code==409
     headers=login("plan-test-1")
@@ -59,3 +65,17 @@ def test_plan_completion_without_scans(admin, monkeypatch):
     assert hr_login.status_code==200
     rows=client.get("/api/admin/aja/filings").json()["filings"]
     assert next(r for r in rows if r["reference"]==ref)["actual_evidence"][0]["reason"]=="Device unavailable"
+
+
+def test_draft_preview_validation_keeps_final_times_required():
+    import pytest
+    from pydantic import ValidationError
+    from app.aja_print import AjaPrintInput, AjaDraftPreviewInput
+    data=dict(name="Test Employee",position="Officer",department="Division",dates="Dec 2, 2026",
+              origin="Office",destination="Venue",purpose="Meeting",departure="",return_time="")
+    draft=AjaDraftPreviewInput(**data)
+    assert draft.departure==draft.return_time==""
+    with pytest.raises(ValidationError):
+        AjaPrintInput(**data)
+    with pytest.raises(ValidationError):
+        AjaDraftPreviewInput(**dict(data,departure="09:00"))
