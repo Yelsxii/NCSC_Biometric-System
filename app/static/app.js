@@ -47,6 +47,7 @@ let profileArchiveContext = null;
 const profileUndoNotices = new Map();
 let profileSummary = null;
 let profileFormToken = 0;
+let profileShortcutBusy = false;
 let profileEditing = null;
 let profileVersion = null;
 let profileSyncAuthorized = true;
@@ -312,7 +313,7 @@ function renderRegister(){
     ).join(''):'<tr><td colspan="6" class="table-empty">No employees found.</td></tr>');
 }
 async function openEmployee(code){
-  if (!code) return;
+  if (!code || !session || currentPage!=='employees' || selectedEmployee) return;
   cancelRegisterSearch();
   selectedEmployee=code;
   const row=lastEmployeeRows.find(x=>x.employee_code===code);
@@ -834,7 +835,7 @@ function initializeProfileValidation(){
 }
 async function openProfile(code=null){
   if(session?.role!=='admin')return;
-  const token=++profileFormToken;
+  const token=++profileFormToken,owner=session,originPage=currentPage;
   profileReturn={page:currentPage,employee:selectedEmployee,month:$('detail-month').value};
   profileEditing=null;profileVersion=null;profileSyncAuthorized=true;profileLockedCode=null;profileBaseline=null;profileOriginalMiddleName='';
   $('profile-dialog').dataset.profileMode=code?'edit':'register';
@@ -845,7 +846,7 @@ async function openProfile(code=null){
   try{
     if(code){
       const data=await api('/api/employee-profiles/'+encodeURIComponent(code));
-      if(token!==profileFormToken || session?.role!=='admin')return;
+      if(token!==profileFormToken || session!==owner || currentPage!==originPage || session?.role!=='admin')return;
       profileEditing=data.profile_complete?code:null;profileVersion=data.version;
       profileLockedCode=code;$('profile-id').value=code;$('profile-id').readOnly=true;$('profile-id-display').textContent=code;
       for(const [field,key] of [['first','first_name'],['middle','middle_name'],['last','last_name'],['suffix','suffix'],['type','employment_type'],['department','department'],['position','position']])
@@ -1581,6 +1582,22 @@ function initializeAttendanceMonthPicker(){
 }
 // A deliberate backdrop click dismisses a modal, never a click on its padding
 // or a selection/drag that began inside it.
+// Reuse explicit row actions without intercepting links, buttons or inputs.
+function bindRowShortcut(host,selector,allowed,activate){
+  function action(event){
+    if(event.target.closest('.directory-action-cell,button,a,input,select,textarea,[contenteditable]'))return null;
+    const row=event.target.closest('tr');
+    const trigger=row?.querySelector(selector);
+    return trigger&&!trigger.disabled&&allowed()?trigger:null;
+  }
+  host.addEventListener('dblclick',event=>{
+    const trigger=action(event);if(!trigger)return;
+    event.preventDefault();void activate(trigger);
+  });
+  host.addEventListener('mousedown',event=>{
+    if(event.button===0&&event.detail===2&&action(event))event.preventDefault();
+  });
+}
 function initializeModalDismissal(){
   function outside(dialog,event){
     if(event.target!==dialog)return false;
@@ -1705,7 +1722,13 @@ async function initialize(){
   $('profile-rows').addEventListener('click',event=>{
     const button=event.target.closest('[data-profile-more]');if(button)openProfileMenu(button);
   });
-  $('profile-menu-edit').addEventListener('click',()=>{const code=profileMenuRow?.employee_code;closeProfileMenu();if(code)openProfile(code);});
+  async function editDirectoryProfile(code){
+    if(!code||session?.role!=='admin'||currentPage!=='profiles'||profileArchived||profileArchiveBusy||profileShortcutBusy||$('profile-dialog').open||$('profile-archive-dialog').open)return;
+    closeProfileMenu();profileShortcutBusy=true;
+    try{await openProfile(code);}finally{profileShortcutBusy=false;}
+  }
+  $('profile-menu-edit').addEventListener('click',()=>{const code=profileMenuRow?.employee_code;closeProfileMenu();void editDirectoryProfile(code);});
+  bindRowShortcut($('profile-rows'),'[data-profile-more]',()=>session?.role==='admin'&&currentPage==='profiles'&&!profileArchived&&!profileArchiveBusy&&!profileShortcutBusy&&!$('profile-dialog').open&&!$('profile-archive-dialog').open,trigger=>editDirectoryProfile(trigger.dataset.profileMore));
   $('profile-menu-delete').addEventListener('click',changeProfileArchive);
   const archiveDialog=$('profile-archive-dialog');
   $('confirm-profile-archive').addEventListener('click',confirmProfileArchive);
@@ -1728,10 +1751,7 @@ async function initialize(){
   $('register-rows').addEventListener('click',e=>{
     const row=e.target.closest('[data-employee]');if(row)openEmployee(row.dataset.employee);
   });
-  $('register-rows').addEventListener('keydown',e=>{
-    const row=e.target.closest('tr[data-employee]');
-    if(row && (e.key==='Enter'||e.key===' ')){e.preventDefault();openEmployee(row.dataset.employee);}
-  });
+  bindRowShortcut($('register-rows'),'[data-employee]',()=>!!session&&currentPage==='employees'&&!selectedEmployee,trigger=>openEmployee(trigger.dataset.employee));
   $('back-to-register').addEventListener('click',()=>{
     $('employee-detail').classList.add('hidden');selectedEmployee=null;activeDtr=null;detailRequest++;
     $('back-to-register').classList.add('hidden');
@@ -2098,15 +2118,7 @@ function initializeAdminAja(){
   $('admin-aja-cancel-confirm').addEventListener('click',()=>submitAdminAjaCancellation('confirmed'));
   $('admin-aja-cancel-decline').addEventListener('click',()=>submitAdminAjaCancellation('declined'));
   $('admin-aja-rows').addEventListener('click',e=>{const trigger=e.target.closest('[data-admin-aja-reference]');if(trigger)void runAdminAjaAction(trigger);});
-  $('admin-aja-rows').addEventListener('dblclick',e=>{
-    if(e.target.closest('.directory-action-cell,button,a,input,select,textarea,[contenteditable]'))return;
-    const trigger=e.target.closest('tr')?.querySelector('[data-admin-aja-reference]');
-    if(!trigger)return;
-    e.preventDefault();void runAdminAjaAction(trigger);
-  });
-  $('admin-aja-rows').addEventListener('mousedown',e=>{
-    if(e.button===0&&e.detail===2&&!e.target.closest('.directory-action-cell,button,a,input,select,textarea,[contenteditable]')&&e.target.closest('tr')?.querySelector('[data-admin-aja-reference]'))e.preventDefault();
-  });
+  bindRowShortcut($('admin-aja-rows'),'[data-admin-aja-reference]',()=>adminAjaAllowed()&&!adminAjaBusy&&!$('admin-aja-preview-dialog').open,runAdminAjaAction);
   document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',closeAdminAjaFilter,{passive:true});
   window.addEventListener('resize',()=>{closeAdminAjaFilter();if(adminAjaFit)applyAdminAjaZoom();});
   if(typeof ResizeObserver!=='undefined'){
