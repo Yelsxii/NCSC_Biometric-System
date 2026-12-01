@@ -631,6 +631,7 @@ async function loadFilings(quiet=false){
     if(quiet&&(filingMenuContext||filingActionBusy||busyFiling||$('dtr-preview-dialog').open||filingDeleteDialog.open||document.querySelector('[data-view=filings]').classList.contains('hidden')))return;
     cachedFilings=data.filings;
     renderFilings(cachedFilings,owner);
+    if($('aja-filings-message').classList.contains('is-error'))historyMessage('');
   }catch(err){if(version===historyVersion&&owner===account&&!document.querySelector('[data-view=filings]').classList.contains('hidden')){if(cachedFilings===null)historyEmpty('Could not load filings.');historyMessage(cachedFilings===null?err.message:'Refresh failed. Showing last loaded filings. '+err.message,true);}}
   finally{if(version===historyVersion)filingRefreshPending=false;}
 }
