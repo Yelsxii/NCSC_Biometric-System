@@ -192,6 +192,9 @@ def identity(value):
         surname, given = (part.strip() for part in value.split(','))
         if surname and given and given not in ('jr.', 'jr', 'sr.', 'sr', 'ii', 'iii', 'iv'):
             value = given + ' ' + surname
+    # A leading professional title is not part of the employee's name.
+    # Retain every given name, middle initial and surname; never fuzzy-match.
+    value = re.sub(r'^dr\.\s+', '', value)
     return ' '.join(re.sub(r'[.,]', '', value).split())
 
 
