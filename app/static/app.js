@@ -729,13 +729,35 @@ function initializeProfileSelects(){
 // Profile-specific inline validation; native required/maxlength constraints
 // remain as semantics and the API continues to enforce its own validation.
 const profileValidationFields=['profile-id','profile-first','profile-last','profile-middle','profile-suffix','profile-type','profile-department','profile-position'];
+// The modal accepts an initial, but existing full middle names remain intact
+// when an administrator edits only unrelated profile fields.
+let profileOriginalMiddleName='';
+function normalizeProfileMiddleInitial(value){
+  const match=String(value??'').trim().normalize('NFC').match(/^(\p{L})\.?$/u);
+  if(!match)return '';
+  const letter=match[1].toUpperCase();
+  return /^\p{L}$/u.test(letter)?letter+'.':'';
+}
+function profileMiddleInitialFromStored(value){
+  const letter=String(value??'').normalize('NFC').match(/\p{L}/u)?.[0]||'';
+  return normalizeProfileMiddleInitial(letter);
+}
+function profileMiddleValue(){
+  const initial=normalizeProfileMiddleInitial($('profile-middle').value);
+  return profileEditing&&initial&&initial===profileMiddleInitialFromStored(profileOriginalMiddleName)
+    ?profileOriginalMiddleName:initial;
+}
 function profileFieldMessage(id){
   const field=$(id),value=field.value.trim();
   if(id==='profile-id'){
     if(profileLockedCode)return '';
     return /^[A-Za-z0-9._-]{1,64}$/.test(value)?'':'Enter a valid biometric ID.';
   }
-  const labels={'profile-first':'First name','profile-last':'Last name','profile-middle':'Middle name','profile-suffix':'Suffix','profile-position':'Position'};
+  if(id==='profile-middle'){
+    if(!value)return 'Middle initial is required.';
+    return normalizeProfileMiddleInitial(value)?'':'Enter one letter, e.g. V or V.';
+  }
+  const labels={'profile-first':'First name','profile-last':'Last name','profile-suffix':'Suffix','profile-position':'Position'};
   if(labels[id]){
     if(!value&&field.required)return labels[id]+' is required.';
     if(value.length>field.maxLength)return labels[id]+' is too long.';
@@ -774,12 +796,12 @@ function validateProfileForm(){
   return true;
 }
 function profileState(){
-  const state=profileValidationFields.map(id=>$(id).value.trim().replace(/\s+/g,' '));
+  const state=profileValidationFields.map(id=>id==='profile-middle'?(normalizeProfileMiddleInitial($(id).value)||$(id).value.trim()):$(id).value.trim().replace(/\s+/g,' '));
   return JSON.stringify([...state,profileSyncAuthorized]);
 }
 function profileNameLength(){
   return ['profile-first','profile-middle','profile-last','profile-suffix']
-    .map(id=>$(id).value.trim().replace(/\s+/g,' ')).filter(Boolean).join(' ').length;
+    .map(id=>id==='profile-middle'?profileMiddleValue():$(id).value.trim().replace(/\s+/g,' ')).filter(Boolean).join(' ').length;
 }
 function refreshProfileSave(){
   const changed=!profileEditing||profileState()!==profileBaseline;
@@ -803,6 +825,11 @@ function initializeProfileValidation(){
       refreshProfileSave();
     };
     field.addEventListener('input',update);field.addEventListener('change',update);
+    if(id==='profile-middle')field.addEventListener('blur',()=>{
+      const initial=normalizeProfileMiddleInitial(field.value);
+      if(initial)field.value=initial;
+      update();
+    });
   }
   resetProfileValidation();
 }
@@ -810,7 +837,7 @@ async function openProfile(code=null){
   if(session?.role!=='admin')return;
   const token=++profileFormToken;
   profileReturn={page:currentPage,employee:selectedEmployee,month:$('detail-month').value};
-  profileEditing=null;profileVersion=null;profileSyncAuthorized=true;profileLockedCode=null;profileBaseline=null;
+  profileEditing=null;profileVersion=null;profileSyncAuthorized=true;profileLockedCode=null;profileBaseline=null;profileOriginalMiddleName='';
   $('profile-dialog').dataset.profileMode=code?'edit':'register';
   $('profile-form').reset();$('profile-id').readOnly=false;$('profile-id-display').textContent='';
   resetProfileValidation();
@@ -824,6 +851,8 @@ async function openProfile(code=null){
       profileLockedCode=code;$('profile-id').value=code;$('profile-id').readOnly=true;$('profile-id-display').textContent=code;
       for(const [field,key] of [['first','first_name'],['middle','middle_name'],['last','last_name'],['suffix','suffix'],['type','employment_type'],['department','department'],['position','position']])
         $('profile-'+field).value=data[key]||'';
+      profileOriginalMiddleName=data.profile_complete?String(data.middle_name||''):'';
+      $('profile-middle').value=profileMiddleInitialFromStored(data.middle_name);
       const department=String(data.department||'').trim().toLowerCase();
       const official=[...$('profile-department').options].find(option=>{
         if(!option.value)return false;
@@ -835,7 +864,7 @@ async function openProfile(code=null){
       profileSyncAuthorized=data.profile_complete?data.sync_authorized:true;
       if(!data.profile_complete && data.suggested_name){
         for(const [field,key] of [['first','first_name'],['middle','middle_name'],['last','last_name'],['suffix','suffix']]){
-          const node=$('profile-'+field);node.value=data.suggested_name[key]||'';
+          const node=$('profile-'+field);node.value=field==='middle'?profileMiddleInitialFromStored(data.suggested_name[key]):(data.suggested_name[key]||'');
         }
       }
       $('profile-heading').textContent=data.profile_complete?'Edit employee profile':'Complete employee profile';
@@ -859,6 +888,7 @@ async function saveProfile(event){
   const payload={};
   for(const [field,key] of [['first','first_name'],['middle','middle_name'],['last','last_name'],['suffix','suffix'],['type','employment_type'],['department','department'],['position','position']])
     payload[key]=$('profile-'+field).value.trim();
+  payload.middle_name=profileMiddleValue();
   payload.sync_authorized=profileSyncAuthorized;
   if([payload.first_name,payload.middle_name,payload.last_name,payload.suffix].filter(Boolean).join(' ').length>140){
     setProfileFieldError('profile-last','The complete name must be at most 140 characters.');focusProfileField('profile-last');return;
