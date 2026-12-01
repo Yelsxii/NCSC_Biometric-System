@@ -99,7 +99,7 @@ def save_day_review(employee_code: str, date: str, payload: DayReviewInput, acto
             raise HTTPException(400, "Choose a different entry for each time slot.")
         events = {}
         for event_id in ids:
-            row = con.execute("SELECT employee_code,happened_at FROM punches WHERE id=?", (event_id,)).fetchone()
+            row = con.execute("SELECT employee_code,happened_at FROM active_punches WHERE id=?", (event_id,)).fetchone()
             if row is None or row["employee_code"] != employee_code or row["happened_at"][:10] != date:
                 raise HTTPException(400, "Select an entry from this employee and date.")
             events[event_id] = row["happened_at"]
