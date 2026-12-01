@@ -1798,7 +1798,7 @@ async function initialize(){
 let adminAjaRows=[],adminAjaTimer=null,adminAjaRequest=0,adminAjaLoading=false,adminAjaMenuContext=null,adminAjaBusy=false;
 let adminAjaPages=[],adminAjaPage=0,adminAjaZoom=1,adminAjaFit=true,adminAjaReview=null,adminAjaReviewSaving=false;
 const adminAjaApi='/api/admin/aja/filings';
-const ajaStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled'};
+const ajaStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
 function ajaStatusLabel(status){return ajaStatusLabels[status]||'For review';}
 function adminAjaAllowed(){return session?.role==='admin'&&currentPage==='activities';}
 function stopAdminAjaRefresh(){clearInterval(adminAjaTimer);adminAjaTimer=null;adminAjaRequest++;adminAjaLoading=false;}
@@ -1809,7 +1809,7 @@ function startAdminAjaRefresh(){
 function resetAdminAja(){
   stopAdminAjaRefresh();closeAdminAjaMenu();closeAdminAjaPreview();
   adminAjaRows=[];adminAjaBusy=false;adminAjaReviewSaving=false;
-  $('admin-aja-search').value='';$('admin-aja-rows').replaceChildren();$('admin-aja-count').textContent='';adminAjaMessage('');
+  $('admin-aja-search').value='';$('admin-aja-status-filter').value='all';$('admin-aja-rows').replaceChildren();$('admin-aja-count').textContent='';adminAjaMessage('');
 }
 function adminAjaMessage(message){const node=$('admin-aja-message');node.textContent=message;node.classList.toggle('hidden',!message);}
 function adminAjaDate(iso){
@@ -1826,9 +1826,12 @@ function adminAjaTime(value){
 }
 function renderAdminAja(){
   const term=$('admin-aja-search').value.trim().toLowerCase();
-  const rows=adminAjaRows.filter(f=>!term||[f.employee_name,f.employee_code,f.department,f.reference,f.destination,f.origin,f.purpose,ajaStatusLabel(f.status),adminAjaFiled(f.filed_at),...f.days.map(d=>adminAjaDate(d.date))].join(' ').toLowerCase().includes(term));
+  const filter=$('admin-aja-status-filter').value;
+  const count=adminAjaRows.filter(f=>f.status==='cancellation_pending').length;
+  $('admin-aja-cancellation-count').textContent=count?'Cancellation requests ('+count+')':'Cancellation requests';
+  const rows=adminAjaRows.filter(f=>(filter==='all'||f.status===filter)&&(!term||[f.employee_name,f.employee_code,f.department,f.reference,f.destination,f.origin,f.purpose,ajaStatusLabel(f.status),adminAjaFiled(f.filed_at),...f.days.map(d=>adminAjaDate(d.date))].join(' ').toLowerCase().includes(term)));
   const markup=rows.map((f,i)=>'<tr><td class="id-cell admin-aja-number-cell">'+(i+1)+'</td><td class="admin-aja-employee-cell"><strong>'+esc(f.employee_name)+'</strong><small>'+esc(f.department||'—')+'</small></td><td class="id-cell admin-aja-reference-cell">'+esc(f.reference)+'</td><td class="department-name">'+esc(adminAjaFiled(f.filed_at))+'</td><td class="department-name">'+esc(f.days.map(d=>adminAjaDate(d.date)).join('; '))+'</td><td class="department-name">'+esc(f.destination)+'</td><td><span class="admin-aja-status-chip" data-status="'+esc(f.status)+'">'+esc(ajaStatusLabel(f.status))+'</span></td><td class="directory-action-cell"><button type="button" class="profile-more" data-admin-aja-reference="'+esc(f.reference)+'" aria-controls="admin-aja-action-menu" aria-haspopup="true" aria-expanded="false" aria-label="Actions for '+esc(f.reference)+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td></tr>').join('');
-  setHtmlIfChanged($('admin-aja-rows'),markup||'<tr><td colspan="8" class="table-empty">'+(term?'No matching filings.':'No AJA filings yet.')+'</td></tr>');
+  setHtmlIfChanged($('admin-aja-rows'),markup||'<tr><td colspan="8" class="table-empty">'+(term||filter!=='all'?'No matching filings.':'No AJA filings yet.')+'</td></tr>');
   $('admin-aja-count').textContent=rows.length+' of '+adminAjaRows.length+' filings';
 }
 async function loadAdminAja(quiet=false){
@@ -1896,6 +1899,10 @@ function updateAdminAjaReviewButtons(){
   $('admin-aja-approve').disabled=!pending||!verified||adminAjaReviewSaving;
   $('admin-aja-disapprove').disabled=!pending||!verified||adminAjaReviewSaving;
   $('admin-aja-verified').disabled=adminAjaReviewSaving;
+  const cancelPending=adminAjaReview?.status==='cancellation_pending';
+  $('admin-aja-cancel-confirm').disabled=!cancelPending||!$('admin-aja-cancel-verified').checked||adminAjaReviewSaving;
+  $('admin-aja-cancel-decline').disabled=!cancelPending||adminAjaReviewSaving;
+  $('admin-aja-cancel-verified').disabled=adminAjaReviewSaving;
   $('admin-aja-preview-back').disabled=adminAjaReviewSaving;
 }
 function displayAdminAjaReview(f,animateVerification=false){
@@ -1910,10 +1917,16 @@ function displayAdminAjaReview(f,animateVerification=false){
     date.textContent=adminAjaDate(day.date);time.textContent=adminAjaTime(day.departure)+' – '+adminAjaTime(day.return_time);line.append(date,time);details.append(line);
   }
   $('admin-aja-preview-details').replaceChildren(details);
-  const pending=f.status==='awaiting_signatures';
+  const pending=f.status==='awaiting_signatures',cancelPending=f.status==='cancellation_pending';
   $('admin-aja-review-form').classList.toggle('hidden',!pending);
-  const result=$('admin-aja-review-result');result.classList.toggle('hidden',pending);result.replaceChildren();
-  if(!pending){
+  const cancelForm=$('admin-aja-cancel-form');cancelForm.classList.toggle('hidden',!cancelPending);
+  $('admin-aja-cancel-verified').checked=false;$('admin-aja-cancel-error').classList.add('hidden');
+  if(cancelPending){
+    $('admin-aja-cancel-reason').textContent=f.cancellation_request.reason;
+    $('admin-aja-cancel-date').textContent='Requested '+adminAjaFiled(f.cancellation_request.requested_at);
+  }
+  const result=$('admin-aja-review-result');result.classList.toggle('hidden',pending||cancelPending);result.replaceChildren();
+  if(!pending&&!cancelPending){
     if(f.status==='approved'){
       const mark=document.createElement('div');mark.className='admin-aja-verified-result'+(animateVerification?' is-new':'');
       mark.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="admin-aja-verified-copy"><strong>Verified</strong><span></span></div>';
@@ -1923,6 +1936,11 @@ function displayAdminAjaReview(f,animateVerification=false){
       const when=document.createElement('p');when.textContent=f.status==='cancelled'?'Cancelled '+adminAjaFiled(f.cancelled_at):'Recorded '+adminAjaFiled(f.reviewed_at);result.append(when);
     }
     if(f.review_remarks){const note=document.createElement('p');note.textContent=f.review_remarks;result.append(note);}
+    if(f.cancellation_request){
+      const note=document.createElement('p');
+      note.textContent=f.cancellation_request.decision==='declined'?'Cancellation request declined '+adminAjaFiled(f.cancellation_request.decided_at):'Cancellation reason: '+f.cancellation_request.reason;
+      result.append(note);
+    }
   }
   $('admin-aja-verified').checked=false;adminAjaReviewError('');updateAdminAjaReviewButtons();
 }
@@ -1950,6 +1968,23 @@ async function submitAdminAjaReview(decision){
   }catch(error){if(owner===session)adminAjaReviewError(error.message);}
   finally{adminAjaReviewSaving=false;dialog.removeAttribute('aria-busy');updateAdminAjaReviewButtons();}
 }
+async function submitAdminAjaCancellation(decision){
+  const f=adminAjaReview,owner=session;
+  if(!f||f.status!=='cancellation_pending'||!adminAjaAllowed()||adminAjaReviewSaving)return;
+  if(!['confirmed','declined'].includes(decision))return;
+  const verified=$('admin-aja-cancel-verified').checked;
+  if(decision==='confirmed'&&!verified)return;
+  const errorNode=$('admin-aja-cancel-error');
+  adminAjaReviewSaving=true;errorNode.classList.add('hidden');
+  const dialog=$('admin-aja-preview-dialog');dialog.setAttribute('aria-busy','true');updateAdminAjaReviewButtons();
+  try{
+    const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/cancellation-review',{method:'POST',body:JSON.stringify({request_id:f.cancellation_request.id,decision,verified_no_activity:verified})});
+    if(owner!==session||!adminAjaAllowed())return;
+    adminAjaRows=adminAjaRows.map(row=>row.reference===f.reference?{...row,...result.filing}:row);
+    renderAdminAja();displayAdminAjaReview(result.filing);toast(decision==='confirmed'?'AJA cancellation confirmed.':'Cancellation request declined.');
+  }catch(error){if(owner===session){errorNode.textContent=error.message;errorNode.classList.remove('hidden');}}
+  finally{adminAjaReviewSaving=false;dialog.removeAttribute('aria-busy');updateAdminAjaReviewButtons();}
+}
 async function runAdminAjaAction(){
   const context=adminAjaMenuContext;if(!context||context.owner!==session||adminAjaBusy)return;
   closeAdminAjaMenu(true);adminAjaBusy=true;context.trigger.disabled=true;adminAjaMessage('');
@@ -1959,6 +1994,10 @@ async function runAdminAjaAction(){
 }
 function initializeAdminAja(){
   $('admin-aja-search').addEventListener('input',()=>{closeAdminAjaMenu();renderAdminAja();});
+  $('admin-aja-status-filter').addEventListener('change',()=>{closeAdminAjaMenu();renderAdminAja();});
+  $('admin-aja-cancel-verified').addEventListener('change',updateAdminAjaReviewButtons);
+  $('admin-aja-cancel-confirm').addEventListener('click',()=>submitAdminAjaCancellation('confirmed'));
+  $('admin-aja-cancel-decline').addEventListener('click',()=>submitAdminAjaCancellation('declined'));
   $('admin-aja-rows').addEventListener('click',e=>{const trigger=e.target.closest('[data-admin-aja-reference]');if(trigger)openAdminAjaMenu(trigger);});
   $('admin-aja-menu-view').addEventListener('click',runAdminAjaAction);
   document.addEventListener('pointerdown',e=>{if(adminAjaMenuContext&&!$('admin-aja-action-menu').contains(e.target)&&!e.target.closest('[data-admin-aja-reference]'))closeAdminAjaMenu();});
