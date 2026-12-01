@@ -1610,3 +1610,6 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 @media(max-width:740px){.workspace #aja-filings-panel .admin-aja-toolbar .search-box{flex:0 1 300px;width:300px;min-width:0}.workspace #aja-filings-panel .admin-aja-filter-field{flex:0 1 190px;width:190px;min-width:0}.workspace #aja-filings-panel .admin-aja-toolbar{gap:10px}}
 @media(max-width:460px){.workspace #aja-filings-panel .admin-aja-toolbar .search-box,.workspace #aja-filings-panel .admin-aja-filter-field{flex:1 1 100%;width:100%;max-width:100%}}
 @media(prefers-reduced-motion:reduce){#aja-filings-panel :is(.profile-select-trigger,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button,.admin-aja-review-action,#admin-aja-search){transition:none;transform:none!important}}
+
+/* AJA row double-click is a shortcut; explicit menu and review buttons remain accessible. */
+.workspace #aja-filings-panel :is(.aja-row-shortcut,.admin-aja-table tbody tr:has([data-admin-aja-reference]))>td:not(.directory-action-cell){cursor:pointer}
