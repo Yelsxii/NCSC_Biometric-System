@@ -643,7 +643,10 @@ def monitor_dtr(employee_code: str, month: str, user: dict = Depends(current_use
             "name_source": employee["name_source"] if employee else "scan",
             "department": employee["department"] if employee else "",
             "employment_type": employee["employment_type"] if employee else None,
-            "position": employee["position"] if employee else "", "month": month, "days": rows,
+            "position": employee["position"] if employee else "",
+            **{key: employee[key] if employee else None
+               for key in ("first_name", "middle_name", "last_name", "suffix")},
+            "month": month, "days": rows,
             "summary": {"scans": len(scans), "days_with_scans": sum(bool(r["scans"]) for r in rows),
                         "activity_records": len(activities)},
             "calculation_status": "not_calculated", "manual_source_status": automatic_status()}
@@ -688,7 +691,8 @@ def _monitor_days(employee_code: str, start: dt.date, end: dt.date):
         apply_evidence(con, scans)
         reconcile_workcodes(con, scans)
         employee = con.execute(
-            "SELECT e.display_name,e.name_source,e.department,ep.employment_type,ep.position FROM employees e "
+            "SELECT e.display_name,e.name_source,e.department,ep.employment_type,ep.position,"
+            "ep.first_name,ep.middle_name,ep.last_name,ep.suffix FROM employees e "
             "LEFT JOIN employee_profiles ep ON ep.employee_code=e.employee_code WHERE e.employee_code=?",
             (employee_code,),
         ).fetchone()
@@ -810,6 +814,7 @@ def employee_register(month: str, q: str = "", live: bool = False, user: dict = 
     with closing(connect()) as con:
         rows = [dict(row) for row in con.execute(
             """SELECT e.employee_code, e.display_name, e.name_source, e.department, ep.employment_type, ep.position,
+                      ep.first_name, ep.middle_name, ep.last_name, ep.suffix,
                       COUNT(p.id) AS scan_count,
                       COUNT(DISTINCT substr(p.happened_at,1,10)) AS days_with_scans,
                       MAX(p.happened_at) AS last_scan
