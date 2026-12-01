@@ -3,7 +3,27 @@ const $=id=>document.getElementById(id);
 let account=null, pdfUrl=null, epoch=0, zoom=1, fit=true, previewPages=[], previewIndex=0;
 let busyFiling=false, historyVersion=0, activeReference='', printFrame=null, filingHistoryKey='', filingRefreshPending=false;
 const filingStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
-function filingStatusLabel(status){return filingStatusLabels[status]||'For review';}
+function filingStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(filingStatusLabels[status]||'For review');}
+function ajaCancellationKind(f){
+  return f.status==='cancelled'?(f.cancellation_request?.decision==='confirmed'?'late':'early'):'';
+}
+function renderAjaCancellation(f,formatDate){
+  const late=ajaCancellationKind(f)==='late';
+  const card=document.createElement('div');card.className='admin-aja-verified-result aja-cancellation-result is-new';
+  card.dataset.kind=late?'late':'early';
+  card.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="aja-cancellation-copy"><strong></strong><span></span><small></small></div>';
+  card.querySelector('strong').textContent=late?'Late cancellation confirmed':'Filing cancelled';
+  card.querySelector('span').textContent=late?'Confirmed by HR':'Before scheduled departure';
+  card.querySelector('small').textContent=formatDate(late?(f.cancellation_request.decided_at||f.cancelled_at):f.cancelled_at);
+  if(late&&f.cancellation_request.reason){
+    const reason=document.createElement('div');reason.className='aja-cancellation-reason';
+    const label=document.createElement('span');label.textContent='Cancellation reason';
+    const value=document.createElement('p');value.textContent=f.cancellation_request.reason;
+    reason.append(label,value);card.append(reason);
+  }
+  return card;
+}
+
 function setError(id,message){
   const node=$(id);node.textContent=message;node.classList.toggle('hidden',!message);
 }
@@ -568,7 +588,7 @@ async function loadFilings(quiet=false){
       values.forEach((value,i)=>{
         const cell=document.createElement('td');cell.className=i===0?'id-cell aja-reference-cell':'profile-position-cell';cell.textContent=value;row.append(cell);
       });
-      const status=document.createElement('td'),badge=document.createElement('span');badge.className='aja-filing-status';badge.dataset.status=filing.status;badge.textContent=filingStatusLabel(filing.status);status.append(badge);if(filing.review_remarks){const note=document.createElement('small');note.className='aja-review-remarks';note.textContent=filing.review_remarks;status.append(note);}row.append(status);
+      const status=document.createElement('td'),badge=document.createElement('span');badge.className='aja-filing-status';badge.dataset.status=filing.status;badge.dataset.cancellationKind=ajaCancellationKind(filing);badge.textContent=filingStatusLabel(filing.status,filing);status.append(badge);if(filing.review_remarks){const note=document.createElement('small');note.className='aja-review-remarks';note.textContent=filing.review_remarks;status.append(note);}row.append(status);
       const action=document.createElement('td');action.className='directory-action-cell';
       action.append(filingMenuButton(filing.reference,owner,filing.status,filing.can_cancel,filing.can_request_cancel));row.append(action);host.append(row);
     }
@@ -597,7 +617,7 @@ async function openFiledDocument(reference,owner=account){
   $('dtr-preview-context').textContent=filing.employee_name;
   $('aja-preview-reference').textContent=activeReference;
   $('aja-preview-filed').textContent=filedDate(filing.filed_at);
-  const status=$('aja-preview-status');status.dataset.status=filing.status;status.textContent=filingStatusLabel(filing.status);
+  const status=$('aja-preview-status');status.dataset.status=filing.status;status.dataset.cancellationKind=ajaCancellationKind(filing);status.textContent=filingStatusLabel(filing.status,filing);
   const schedule=$('aja-preview-schedule');schedule.replaceChildren();
   const caption=document.createElement('span');caption.textContent='Official business date(s)';schedule.append(caption);
   for(const day of filing.days){
@@ -615,13 +635,13 @@ async function openFiledDocument(reference,owner=account){
       mark.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="admin-aja-verified-copy"><strong>Verified</strong><span></span></div>';
       mark.querySelector('span').textContent=filedDate(filing.reviewed_at);review.append(mark);
     }else if(filing.status==='cancelled'){
-      const date=document.createElement('p');date.textContent='Cancelled '+filedDate(filing.cancelled_at);review.append(date);
+      review.append(renderAjaCancellation(filing,filedDate));
     }else if(filing.status==='cancellation_pending'){
       const date=document.createElement('p');date.textContent='Requested '+filedDate(filing.cancellation_request.requested_at);review.append(date);
     }else if(filing.reviewed_at){const date=document.createElement('p');date.textContent='Decision recorded '+filedDate(filing.reviewed_at);review.append(date);}
     if(filing.review_remarks){const note=document.createElement('p');note.textContent=filing.review_remarks;review.append(note);}
     const request=filing.cancellation_request;
-    if(request){
+    if(request&&filing.status!=='cancelled'){
       if(request.decision==='declined'){const notice=document.createElement('p');notice.textContent='Cancellation request declined '+filedDate(request.decided_at);review.append(notice);}
       if(request.decision==='pending'||request.decision==='confirmed'){const reason=document.createElement('p');reason.textContent=request.reason;review.append(reason);}
     }
