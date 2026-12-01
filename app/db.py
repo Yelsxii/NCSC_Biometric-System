@@ -147,6 +147,29 @@ CREATE TABLE IF NOT EXISTS aja_filings (
  filed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  UNIQUE(employee_code,fingerprint)
 );
+-- Planned AJA is separate from the immutable completed official document.
+CREATE TABLE IF NOT EXISTS aja_plans (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ reference TEXT NOT NULL UNIQUE,
+ employee_code TEXT NOT NULL REFERENCES employees(employee_code),
+ employee_name TEXT NOT NULL,
+ position TEXT NOT NULL,
+ department TEXT NOT NULL,
+ origin TEXT NOT NULL,
+ destination TEXT NOT NULL,
+ purpose TEXT NOT NULL,
+ schedule_json TEXT NOT NULL,
+ filed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ completed_filing_id INTEGER UNIQUE REFERENCES aja_filings(id),
+ completion_json TEXT,
+ cancelled_at TEXT,
+ cancellation_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_aja_plans_employee ON aja_plans(employee_code,id DESC);
+CREATE TABLE IF NOT EXISTS aja_plan_scan_links (
+ punch_id INTEGER PRIMARY KEY REFERENCES punches(id),
+ filing_id INTEGER NOT NULL REFERENCES aja_filings(id)
+);
 CREATE TABLE IF NOT EXISTS aja_filing_days (
  filing_id INTEGER NOT NULL REFERENCES aja_filings(id),
  business_date TEXT NOT NULL,
@@ -349,7 +372,8 @@ def initialize() -> None:
                  "punch-voids" if "punch_voids" not in tables else
                  "aja-cancellations" if "aja_filing_cancellations" not in tables else
                  "aja-cancellation-requests" if "aja_cancellation_requests" not in tables else
-                 "aja-employee-archive" if "aja_employee_filing_archive" not in tables else None)
+                 "aja-employee-archive" if "aja_employee_filing_archive" not in tables else
+                 "aja-plans" if "aja_plans" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
