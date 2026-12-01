@@ -1913,7 +1913,6 @@ function displayAdminAjaReview(f,animateVerification=false){
       mark.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="admin-aja-verified-copy"><strong>Verified</strong><span></span></div>';
       mark.querySelector('span').textContent=adminAjaFiled(f.reviewed_at);
       result.append(mark);
-      const note=document.createElement('p');note.textContent='Attendance credit remains subject to actual attendance verification.';result.append(note);
     }else{
       const when=document.createElement('p');when.textContent='Recorded '+adminAjaFiled(f.reviewed_at);result.append(when);
     }
