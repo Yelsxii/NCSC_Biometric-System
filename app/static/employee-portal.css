@@ -266,3 +266,7 @@
 #aja-cancel-reason:focus{outline:2px solid #a5bce2;outline-offset:-1px}
 .employee-aja-detail-status[data-status=cancellation_pending]{background:#fce8d6;color:#92501b}
 .employee-aja-detail-dialog .aja-employee-review:has(.admin-aja-verified-result) p{padding:5px 8px}
+
+.employee-aja-detail-dialog .aja-cancellation-result .aja-cancellation-copy strong{color:inherit}
+.employee-aja-detail-dialog .aja-employee-review:has(.aja-cancellation-result) .aja-cancellation-reason p{padding:0}
+.employee-aja-detail-status[data-status=cancelled][data-cancellation-kind=late]{background:#fce8d6;color:#92501b}
