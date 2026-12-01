@@ -104,3 +104,21 @@ git pull --ff-only origin feat/ncsc-dtr-workflow
 ```
 
 Keep the existing `.env` and databases. Refresh the browser once for new assets. The separate approved `python -m app.cli poll-k14` collector and existing 60-second automatic import continue unchanged. No scheduled task, public deployment or Google Sheet write is performed.
+
+
+## Temporary Google Sheet refresh and database verification
+
+An authorized local host can optionally configure `MANUAL_DTR_GOOGLE_SHEET_ID` in its private .env to fetch the existing Google XLSX export on startup and every 15 minutes. Only the configured Google document ID is used; no publication or permission change is performed. This anonymous export route works only when existing office-approved access permits the download without interactive login. For restricted workbooks, keep the live setting unset and use an authorized local XLSX export until approved authenticated access is configured. Network failures retain the old private snapshot and do not block the biometric worker.
+
+The local refresh CLI now reconciles validated snapshot records into the database immediately when using `--apply`, even if the snapshot is already installed. It reports `database_import` and `database_after`; a failed or incomplete import is not reported as successful. The background roster and manual DTR sync are independent when the ZKBio roster is temporarily unavailable.
+
+```powershell
+# Stop the website for a manual apply, then restart even if the apply fails.
+python -m app.refresh_manual_dtr --live --apply
+python -m app.refresh_manual_dtr --live --audit --days 14
+# Alternatively use a local workbook path in place of --live.
+```
+
+The audit compares valid recent source slots to persisted manual source slots for each matched employee, and lists missing/different dates and slots. It is not a comparison against final displayed biometric/HR times and does not modify records. Invalid or conflicting rows are still held; no missing time is fabricated.
+
+When the temporary backfill is no longer needed, set `MANUAL_DTR_SYNC_ENABLED=false` and restart the site. This stops automatic/manual refresh imports via the temporary worker without deleting imported historical records or changing K14 syncing. Existing explicit administrator import APIs are unchanged.
