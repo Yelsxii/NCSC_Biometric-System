@@ -187,6 +187,12 @@ CREATE TABLE IF NOT EXISTS aja_cancellation_requests (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_aja_pending_cancellation
  ON aja_cancellation_requests(filing_id) WHERE decision='pending';
+-- Personal list organization only: HR history and attendance are unaffected.
+CREATE TABLE IF NOT EXISTS aja_employee_filing_archive (
+ filing_id INTEGER PRIMARY KEY REFERENCES aja_filings(id),
+ archived_by INTEGER NOT NULL REFERENCES employee_portal_accounts(id),
+ archived_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS aja_filing_deletions (
  filing_id INTEGER PRIMARY KEY REFERENCES aja_filings(id),
  original_fingerprint TEXT NOT NULL,
@@ -342,7 +348,8 @@ def initialize() -> None:
                  "aja-reviews" if "aja_filing_reviews" not in tables else
                  "punch-voids" if "punch_voids" not in tables else
                  "aja-cancellations" if "aja_filing_cancellations" not in tables else
-                 "aja-cancellation-requests" if "aja_cancellation_requests" not in tables else None)
+                 "aja-cancellation-requests" if "aja_cancellation_requests" not in tables else
+                 "aja-employee-archive" if "aja_employee_filing_archive" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
