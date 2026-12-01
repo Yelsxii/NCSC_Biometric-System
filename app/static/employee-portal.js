@@ -494,7 +494,7 @@ function openFilingMenu(trigger,reference,owner){
   const available=planned?{download:false,modify:false}:filingActions(trigger.dataset.status,cancelApproved,late);
   if(trigger.dataset.hasActual==='true'&&trigger.dataset.status==='awaiting_signatures')available.modify=false;
   $('aja-menu-complete').hidden=!planned||trigger.dataset.canComplete!=='true';
-  $('aja-menu-view').querySelector('span').textContent=planned?'View details':'View';
+  $('aja-menu-view').querySelector('span').textContent='View';
   $('profile-menu-delete').hidden=!available.modify;
   $('profile-menu-delete').querySelector('span').textContent=late?'Request cancellation':cancelApproved?'Cancel filing':'Delete';
   $('aja-menu-download').hidden=!available.download;
@@ -510,14 +510,14 @@ async function runFilingAction(action,context=filingMenuContext){
   if(!context||context.owner!==account||filingActionBusy||busyFiling||$('dtr-preview-dialog').open||filingDeleteDialog.open)return;
   closeFilingMenu(true);filingActionBusy=true;context.trigger.disabled=true;context.trigger.setAttribute('aria-busy','true');historyMessage('');
   try{
-    if(action==='view'&&context.trigger.dataset.isPlan==='true')await openPlanCompletion(context.reference,context.owner);
+    if(action==='complete'&&context.trigger.dataset.isPlan==='true')await openPlanCompletion(context.reference,context.owner);
     else if(action==='view')await openFiledDocument(context.reference,context.owner);
     else await downloadFiledPdf(context.reference,context.owner);
   }catch(err){if(context.owner===account)historyMessage(err.message,true);}
   finally{filingActionBusy=false;context.trigger.disabled=false;context.trigger.removeAttribute('aria-busy');}
 }
 $('aja-menu-view').addEventListener('click',()=>runFilingAction('view'));
-$('aja-menu-complete').addEventListener('click',()=>runFilingAction('view'));
+$('aja-menu-complete').addEventListener('click',()=>runFilingAction('complete'));
 $('aja-menu-download').addEventListener('click',()=>runFilingAction('download'));
 $('aja-menu-archive').addEventListener('click',async()=>{
   const context=filingMenuContext;if(!context||context.owner!==account||filingActionBusy)return;
@@ -790,9 +790,17 @@ async function openFiledDocument(reference,owner=account){
     const bytes=Uint8Array.from(atob(data.pdf),char=>char.charCodeAt(0));
     pdfUrl=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
   }
-  $('dtr-preview-print').hidden=data.filing.status==='cancelled';
-  $('dtr-preview-download').hidden=data.filing.status==='cancelled';
-  activeReference=data.filing.reference;previewPages=data.previews;$('dtr-preview-note').hidden=true;
+  const planned=!!data.filing.is_plan;
+  for(const id of ['dtr-preview-print','dtr-preview-download']){
+    const button=$(id);button.hidden=data.filing.status==='cancelled';button.disabled=planned||!pdfUrl;
+    button.title=planned?'Available after actual-time completion':(id==='dtr-preview-print'?'Print AJA on Folio paper':'Download PDF');
+  }
+  const manage=$('aja-preview-manage-plan');
+  manage.hidden=!planned||(!data.filing.can_complete&&!data.filing.can_cancel_plan);
+  manage.textContent=data.filing.can_complete?'Complete filing':'Plan options';
+  activeReference=data.filing.reference;previewPages=data.previews;
+  $('dtr-preview-note').textContent=planned?'Preview only · Actual times will be filled after completion.':'';
+  $('dtr-preview-note').hidden=!planned;
   const filing=data.filing;
   $('dtr-preview-context').textContent=filing.employee_name;
   $('aja-preview-reference').textContent=activeReference;
@@ -803,7 +811,7 @@ async function openFiledDocument(reference,owner=account){
   for(const day of filing.days){
     const item=document.createElement('div');item.className='employee-aja-detail-field';
     const date=document.createElement('strong');date.textContent=dateLabel(day.date,true);
-    const time=document.createElement('span');time.textContent=timeDisplay(day.departure)+' – '+timeDisplay(day.return_time);
+    const time=document.createElement('span');time.textContent=(planned?'Expected: ':'')+(timeDisplay(day.departure)||'—')+' – '+(timeDisplay(day.return_time)||'—');
     item.append(date,time);
     const evidence=filing.actual_evidence?.find(e=>e.date===day.date);
     if(evidence){const note=document.createElement('small');note.className='aja-evidence-detail';note.textContent='OUT: '+(evidence.departure.source==='biometric'?'Biometric':'Manual')+' · IN: '+(evidence.return_time.source==='biometric'?'Biometric':'Manual');item.append(note);}
@@ -811,8 +819,8 @@ async function openFiledDocument(reference,owner=account){
   }
   const review=$('aja-employee-review');review.replaceChildren();
   const reviewed=filing.status!=='awaiting_signatures';
-  review.classList.toggle('hidden',!reviewed||(!filing.reviewed_at&&!filing.review_remarks&&!filing.cancelled_at));
-  if(reviewed){
+  review.classList.toggle('hidden',planned||!reviewed||(!filing.reviewed_at&&!filing.review_remarks&&!filing.cancelled_at));
+  if(reviewed&&!planned){
     if(filing.status==='approved'){
       const mark=document.createElement('div');mark.className='admin-aja-verified-result';
       mark.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="admin-aja-verified-copy"><strong>Verified</strong><span></span></div>';
@@ -831,6 +839,12 @@ async function openFiledDocument(reference,owner=account){
   }
   zoom=.75;fit=false;$('dtr-preview-dialog').showModal();showPreviewPage(0);
 }
+$('aja-preview-manage-plan').addEventListener('click',async()=>{
+  if(!account||!activeReference||filingActionBusy||completionBusy)return;
+  const owner=account,reference=activeReference;filingActionBusy=true;
+  $('dtr-preview-dialog').close();
+  try{await openPlanCompletion(reference,owner);}catch(err){if(owner===account)historyMessage(err.message,true);}finally{filingActionBusy=false;}
+});
 function show(user){
   clearPreview();if($('aja-completion-dialog').open)$('aja-completion-dialog').close();completionContext=null;account=user;cachedFilings=null;showArchivedFilings=false;updateArchiveNavigation();historyVersion++;filingRefreshPending=false;historyMessage('');historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
   $('aja-form').reset();identity();
