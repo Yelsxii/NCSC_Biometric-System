@@ -1584,3 +1584,6 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel .admin-aja-filter-row{display:flex;justify-content:flex-end;margin:0 0 10px}
 .workspace #aja-filings-panel #admin-aja-status-filter{width:auto;max-width:100%;height:33px;min-height:33px;padding:0 12px;border:1px solid #dce5f2;border-radius:8px;background:#f6f8fc;color:#243e68;font:650 11px Arial,sans-serif;cursor:pointer}
 .workspace #aja-filings-panel #admin-aja-status-filter:focus-visible{outline:2px solid #7095d1;outline-offset:2px}
+
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancelled][data-cancellation-kind=late]{background:#fce8d6;color:#92501b}
+.workspace #aja-filings-panel :is(.admin-aja-table,.aja-filings-table) tr:is(:hover,:focus-within) :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancelled][data-cancellation-kind=late]{background:#f7d8ba;color:#814313}
