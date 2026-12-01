@@ -468,3 +468,16 @@
 #aja-preview-manage-plan{width:100%;box-sizing:border-box;min-height:36px;border-radius:8px;font-size:11px}
 #aja-preview-manage-plan[hidden]{display:none!important}
 #dtr-preview-dialog.employee-aja-detail-dialog .preview-actions button:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+
+#aja-completion-dialog .aja-actual-select{display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;text-align:left;transition:background .18s ease,border-color .18s ease;color:#31588e}
+#aja-completion-dialog .aja-actual-select span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#aja-completion-dialog .aja-actual-select svg{width:13px;height:13px;flex:none;transition:transform .25s ease}
+#aja-completion-dialog .aja-actual-select:is(:hover,[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2;color:#244b9a}
+#aja-completion-dialog .aja-actual-select[aria-expanded=true] svg{transform:rotate(180deg)}
+#aja-completion-dialog .aja-actual-menu{position:fixed;inset:auto;margin:0;box-sizing:border-box;padding:4px;border:1px solid #e2e9f4;border-radius:10px;background:#fff;box-shadow:0 10px 26px #14284e24;overflow:auto;opacity:0;transform:translateY(-6px);transition:opacity .24s ease,transform .24s ease,display .24s allow-discrete,overlay .24s allow-discrete}
+#aja-completion-dialog .aja-actual-menu:popover-open{opacity:1;transform:none}
+@starting-style{#aja-completion-dialog .aja-actual-menu:popover-open{opacity:0;transform:translateY(-6px)}}
+#aja-completion-dialog .aja-actual-menu button{display:block;width:100%;min-height:28px;padding:5px 8px;border:1px solid transparent;border-radius:7px;background:transparent;color:#536b91;text-align:left;font-size:11px;font-weight:600;cursor:pointer}
+#aja-completion-dialog .aja-actual-menu button:is(:hover,:focus-visible){background:#f1f5fc;color:#244b9a;border-color:#e6edf9}
+#aja-completion-dialog .aja-actual-menu button[aria-selected=true]{background:#244b9a;color:#fff;border-color:#31599b}
+@media(prefers-reduced-motion:reduce){#aja-completion-dialog :is(.aja-actual-menu,.aja-actual-select,.aja-actual-select svg){transition:none}}
