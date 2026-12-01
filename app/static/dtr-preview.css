@@ -272,12 +272,12 @@ body.print-document{box-sizing:border-box;margin:0;padding:var(--paper-margin);w
 @media(max-width:480px){.aja-cancellation-copy{grid-template-columns:minmax(0,1fr)}.aja-cancellation-copy small{text-align:left;white-space:normal}}
 .aja-cancellation-copy strong{font-size:11px;font-weight:650;line-height:1.35;color:inherit}
 .aja-cancellation-copy span,.aja-cancellation-copy small{font-size:10px;line-height:1.4;color:#637c9e}
-.aja-cancellation-result[data-kind=late] .aja-cancellation-copy{grid-template-columns: minmax(0,1fr) auto;gap:4px 6px;padding-top:1px;align-items:center}
-.aja-cancellation-result[data-kind=late] .aja-cancellation-copy strong{grid-column:1/-1;font-size:11px;line-height:1.4}
-.aja-cancellation-result[data-kind=late] .aja-cancellation-copy span{grid-column:auto;color:#80542f;font-weight:600}
-.aja-cancellation-result[data-kind=late] .aja-cancellation-copy small{color:#76512f;font-weight:500;text-align:right;white-space:normal;overflow-wrap:normal}
+.aja-cancellation-result[data-kind=late] .aja-cancellation-copy{grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding-top:1px;align-items:baseline}
+.aja-cancellation-result[data-kind=late] .aja-cancellation-copy strong{grid-column:1;grid-row:1;font-size:11px;line-height:1.4;color:#7b461d;overflow-wrap:normal}
+.aja-cancellation-result[data-kind=late] .aja-cancellation-copy small{grid-column:2;grid-row:1;color:#6d5846;font-weight:600;text-align:right;white-space:nowrap;overflow-wrap:normal}
+.aja-cancellation-result[data-kind=late] .aja-cancellation-copy span{grid-column:1/-1;grid-row:2;color:#80542f;font-weight:500}
 .aja-cancellation-result[data-kind=early] .aja-cancellation-copy small{color:#485e79}
-@media(max-width:480px){.aja-cancellation-result[data-kind=late] .aja-cancellation-copy{grid-template-columns:minmax(0,1fr)}.aja-cancellation-result[data-kind=late] .aja-cancellation-copy small{text-align:left}}
+@media(max-width:480px){.aja-cancellation-result[data-kind=late] .aja-cancellation-copy{grid-template-columns:minmax(0,1fr);gap:2px}.aja-cancellation-result[data-kind=late] .aja-cancellation-copy small{grid-column:1;grid-row:3;text-align:left;white-space:normal}}
 .aja-cancellation-reason{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:7px;background:rgba(255,255,255,.53);color:#80542f;min-width:0}
 .aja-cancellation-reason span{font-size:10px;font-weight:600;line-height:1.4}
 .aja-cancellation-reason p{margin:0;padding:0;font-size:11px;line-height:1.45;color:#51391f;white-space:pre-wrap;overflow-wrap:anywhere}
