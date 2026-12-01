@@ -57,7 +57,17 @@ def read_person(sheet, epoch, today):
     name = " ".join(str(head[2][1] or "").split())
     labels = ["".join(str(v or "").upper().split()) for v in head[5][:6]]
     expected = ["DATE", "DAY", "AMTIME-IN", "AMTIME-OUT", "PMTIME-IN", "PMTIME-OUT"]
-    if not name or [s.replace("-", "") for s in labels] != [s.replace("-", "") for s in expected]:
+    normalized = [s.replace("-", "") for s in labels]
+    required = [s.replace("-", "") for s in expected]
+    # Some genuine individual DTR tabs have a blank A6 rather than DATE.
+    # Accept only the exact remaining five headings and the DTR title;
+    # actual source dates must still pass row_date() below.
+    blank_date_header = (
+        normalized[0] == ""
+        and str(head[0][0] or "").strip().upper() == "DAILY TIME RECORDS"
+        and normalized[1:] == required[1:]
+    )
+    if not name or (normalized != required and not blank_date_header):
         return None
     rows = []
     for index, raw in enumerate(sheet.iter_rows(min_row=7, max_col=15, values_only=True), 7):
@@ -71,6 +81,8 @@ def read_person(sheet, epoch, today):
             continue
         values = [day, *[cell_value(v) for v in raw[1:]]]
         rows.append({"row": index, "values": values})
+    if blank_date_header and not rows:
+        return None
     key = "xlsx-" + hashlib.sha256(sheet.title.encode("utf-8")).hexdigest()[:24]
     return {"key": key, "name": name, "sheet": sheet.title, "rows": rows}
 
