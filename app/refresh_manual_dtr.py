@@ -287,9 +287,10 @@ def refresh_snapshot(workbook_path, apply=False):
 
 
 def audit_recent(workbook_path, days=14):
-    """Compare all valid recent workbook slots against saved manual source rows."""
+    """Compare live Sheet slots against both original and effective manual evidence."""
     from openpyxl import load_workbook
     from app.db import connect
+    from app.dtr_reconciliation import local_reconciliation
     target = local_source_path()
     source = json.loads(target.read_bytes().decode("utf-8-sig"))["source"]
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
@@ -313,36 +314,56 @@ def audit_recent(workbook_path, days=14):
     mapping = automatic_mapping({"groups": groups})
     results = {}
     with closing(connect()) as con:
+        registry = con.execute("SELECT employee_code, display_name FROM employees ORDER BY employee_code").fetchall()
+        names = {row["employee_code"]: row["display_name"] for row in registry}
+        reconciled = {}
         for group in groups:
             code = mapping.get(group["key"])
             if not code:
                 continue
             entry = results.setdefault(code, {"employee_code": code, "name": group["name"],
                 "sheet_slots": 0, "stored_equal_slots": 0, "missing_slots": [],
-                "different_slots": [], "missing_documented_days": [], "invalid_source_rows": 0})
+                "different_slots": [], "missing_documented_days": [], "invalid_source_rows": 0,
+                "effective_equal_slots": 0, "original_missing_slots": [],
+                "original_different_slots": [], "reviewed_reconciliation_dates": []})
             entry["invalid_source_rows"] += group["warnings"]
             stored = {row["attendance_date"]: json.loads(row["normalized_json"])
                       for row in con.execute("SELECT attendance_date, normalized_json FROM manual_dtr_entries WHERE employee_code=? AND attendance_date>=?", (code, start))}
+            if code not in reconciled:
+                reconciled[code] = local_reconciliation(code, names.get(code, ""))
+            reviewed = reconciled[code]
             for row in group["rows"]:
                 day = row["date"]
                 if day < start:
                     continue
-                current = stored.get(day, {})
+                original = stored.get(day, {})
+                # Match decorate_days(): the locally reviewed row is read-through
+                # evidence and supersedes the original manual row for display.
+                # This does not assert anything about final biometric/HR slots.
+                current = reviewed[day]["data"] if day in reviewed else original
+                if day in reviewed and day not in entry["reviewed_reconciliation_dates"]:
+                    entry["reviewed_reconciliation_dates"].append(day)
                 for slot, value in row["data"]["times"].items():
                     if not value:
                         continue
                     entry["sheet_slots"] += 1
-                    saved = current.get("times", {}).get(slot)
+                    saved = original.get("times", {}).get(slot)
+                    effective = current.get("times", {}).get(slot)
                     if saved == value:
                         entry["stored_equal_slots"] += 1
                     elif not saved:
+                        entry["original_missing_slots"].append({"date": day, "slot": slot})
+                    else:
+                        entry["original_different_slots"].append({"date": day, "slot": slot})
+                    if effective == value:
+                        entry["effective_equal_slots"] += 1
+                    elif not effective:
                         entry["missing_slots"].append({"date": day, "slot": slot})
                     else:
                         entry["different_slots"].append({"date": day, "slot": slot})
                 if row["data"]["notes"] and not current:
                     entry["missing_documented_days"].append(day)
-        registry = con.execute("SELECT employee_code, display_name FROM employees ORDER BY employee_code").fetchall()
-    return {"from": start, "to": today.isoformat(), "matched_employees": len(results),
+    return {"from": start, "to": today.isoformat(), "comparison": "effective manual evidence (reviewed reconciliation takes precedence); original stored differences reported separately; final biometric and HR display not audited", "matched_employees": len(results),
             "registered_employees": len(registry), "invalid_tabs": invalid_tabs,
             "unmatched_employees": [dict(r) for r in registry if r["employee_code"] not in results],
             "employees": list(results.values())}
