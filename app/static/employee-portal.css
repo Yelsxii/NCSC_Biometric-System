@@ -218,3 +218,39 @@
 
 /* Keep long review remarks readable without expanding the filing table. Full remarks are shown in View. */
 .workspace #aja-filings-panel .aja-review-remarks{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+
+/* Employee filing details: a compact viewer, not a document settings dialog.
+   Scope all sizing and layout to this portal; the HR and DTR viewers stay unchanged. */
+#dtr-preview-dialog.employee-aja-detail-dialog{
+  width:min(940px,calc(100vw - 48px));height:min(780px,calc(100dvh - 56px));box-sizing:border-box;
+}
+.employee-aja-detail-dialog .export-preview-toolbar{padding:10px 17px;gap:12px}
+.employee-aja-detail-dialog .preview-person{font-size:15px}
+#dtr-preview-dialog.employee-aja-detail-dialog .preview-close{width:34px;height:34px;min-width:34px;min-height:34px}
+.employee-aja-detail-dialog .dtr-workspace{grid-template-columns:minmax(0,1fr) 252px;gap:12px;padding:12px}
+.employee-aja-detail-dialog .employee-aja-detail-panel{gap:13px;padding:15px;border-radius:12px}
+.employee-aja-detail-heading{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:7px}
+.employee-aja-detail-heading h3{font-size:12px;line-height:1.55}
+.employee-aja-detail-status{display:inline-flex;align-items:center;padding:4px 7px;border-radius:6px;background:#fff5da;color:#76551b;font-size:10px;font-weight:650;line-height:1.4}
+.employee-aja-detail-status[data-status=approved]{background:#e1f3e7;color:#226741}
+.employee-aja-detail-status[data-status=returned]{background:#fce8d6;color:#92501b}
+.employee-aja-detail-status[data-status=disapproved]{background:#fbe2e7;color:#b32638}
+.employee-aja-detail-card{display:flex;flex-direction:column;gap:10px;padding:11px;border:1px solid #dce5f1;border-radius:9px;background:#ffffffa0;min-width:0}
+.employee-aja-detail-field{display:flex;flex-direction:column;gap:3px;font-size:11px;line-height:1.45;color:#52688a;overflow-wrap:anywhere;min-width:0}
+.employee-aja-detail-field strong{color:#243e68;font-weight:650;font-size:11px}
+.employee-aja-detail-schedule{display:flex;flex-direction:column;gap:7px;padding-top:9px;border-top:1px solid #e1e8f3;color:#52688a;font-size:11px;line-height:1.4}
+.employee-aja-detail-dialog .aja-employee-review{padding:8px 10px;border-radius:8px;background:#ffffffa0}
+.employee-aja-detail-dialog .preview-actions{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px;padding-top:2px}
+#dtr-preview-dialog.employee-aja-detail-dialog .preview-actions :is(#dtr-preview-print,#dtr-preview-download){width:auto;flex:0 0 auto;min-width:0;height:33px;min-height:33px;padding:0 11px;border-radius:8px;font-size:11px;gap:6px;white-space:nowrap}
+.employee-aja-detail-dialog .preview-actions svg{width:15px;height:15px}
+.employee-aja-detail-dialog .export-preview-stage{padding:14px 14px 58px}
+.employee-aja-detail-dialog .preview-zoom-bar{right:9px;bottom:9px}
+@media(max-width:760px){
+  #dtr-preview-dialog.employee-aja-detail-dialog{width:calc(100vw - 20px);height:calc(100dvh - 20px)}
+  .employee-aja-detail-dialog .dtr-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:8px}
+  .employee-aja-detail-dialog .dtr-document-area{grid-row:1}
+  .employee-aja-detail-dialog .employee-aja-detail-panel{grid-row:2;max-height:36dvh;padding:11px;gap:9px}
+  .employee-aja-detail-dialog .employee-aja-detail-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .employee-aja-detail-dialog .employee-aja-detail-schedule{grid-column:1/-1}
+}
