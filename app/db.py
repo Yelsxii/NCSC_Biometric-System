@@ -165,7 +165,7 @@ CREATE TABLE IF NOT EXISTS aja_filing_reviews (
  reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  original_fingerprint TEXT NOT NULL,
  CHECK(decision='returned' OR authorized_decision_verified=1),
- CHECK(decision='approved' OR length(trim(remarks))>0)
+ CHECK(decision<>'returned' OR length(trim(remarks))>0)
 );
 CREATE TABLE IF NOT EXISTS aja_filing_deletions (
  filing_id INTEGER PRIMARY KEY REFERENCES aja_filings(id),
@@ -321,14 +321,32 @@ def initialize() -> None:
                  "aja-deletions" if "aja_filing_deletions" not in tables else
                  "aja-reviews" if "aja_filing_reviews" not in tables else
                  "punch-voids" if "punch_voids" not in tables else None)
+        old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
+        relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
+        if relax_review and not phase:
+            phase = "aja-verification"
         if phase and "punches" in tables:
-            if con.execute("SELECT COUNT(*) FROM punches").fetchone()[0]:
+            if relax_review or con.execute("SELECT COUNT(*) FROM punches").fetchone()[0]:
                 folder = database_path().parent / "backups"
                 folder.mkdir(parents=True, exist_ok=True)
                 name = f"before-{phase}-{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}.sqlite3"
                 with closing(sqlite3.connect(folder / name)) as backup:
                     con.backup(backup)
         con.executescript(SCHEMA)
+        if relax_review:
+            # Rebuild only the review table, preserving historical decisions,
+            # original timestamps and remarks. The transaction rolls back on error.
+            con.execute("BEGIN IMMEDIATE")
+            current_sql = con.execute("SELECT sql FROM sqlite_master WHERE name='aja_filing_reviews' AND type='table'").fetchone()[0]
+            if "CHECK(decision='approved' OR length(trim(remarks))>0)" in current_sql:
+                con.execute("ALTER TABLE aja_filing_reviews RENAME TO aja_filing_reviews_legacy")
+                definition = SCHEMA.split("CREATE TABLE IF NOT EXISTS aja_filing_reviews (", 1)[1].split(";", 1)[0]
+                con.execute("CREATE TABLE aja_filing_reviews (" + definition)
+                con.execute("""INSERT INTO aja_filing_reviews(filing_id,decision,remarks,authorized_decision_verified,
+                    reviewed_by,reviewed_at,original_fingerprint)
+                    SELECT filing_id,decision,remarks,authorized_decision_verified,reviewed_by,reviewed_at,original_fingerprint
+                    FROM aja_filing_reviews_legacy""")
+                con.execute("DROP TABLE aja_filing_reviews_legacy")
         migrate(con)
         con.executemany(
             "INSERT OR IGNORE INTO k14_authorizations(employee_code,sync_authorized) VALUES(?,1)",
