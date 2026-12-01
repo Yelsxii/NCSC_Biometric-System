@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 let account=null, pdfUrl=null, epoch=0, zoom=1, fit=true, previewPages=[], previewIndex=0;
 let busyFiling=false, historyVersion=0, activeReference='', printFrame=null, filingHistoryKey='', filingRefreshPending=false;
-const filingStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved'};
+const filingStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled'};
 function filingStatusLabel(status){return filingStatusLabels[status]||'For review';}
 function setError(id,message){
   const node=$(id);node.textContent=message;node.classList.toggle('hidden',!message);
@@ -450,12 +450,15 @@ function openFilingMenu(trigger,reference,owner){
   if(filingMenuContext?.trigger===trigger){closeFilingMenu(true);return;}
   closeFilingMenu();
   filingMenuContext={trigger,reference,owner};
+  const cancelApproved=trigger.dataset.canCancel==='true';
+  $('profile-menu-delete').hidden=trigger.dataset.status!=='awaiting_signatures'&&!cancelApproved;
+  $('profile-menu-delete').querySelector('span').textContent=cancelApproved?'Cancel filing':'Delete';
+  $('aja-menu-download').hidden=trigger.dataset.status==='cancelled';
   filingMenu.showPopover();
   const r=trigger.getBoundingClientRect(),w=filingMenu.offsetWidth,h=filingMenu.offsetHeight;
   filingMenu.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';
   filingMenu.style.top=Math.max(8,r.bottom+h+14<=innerHeight?r.bottom+6:r.top-h-6)+'px';
   trigger.setAttribute('aria-expanded','true');
-  $('profile-menu-delete').hidden=trigger.dataset.status!=='awaiting_signatures';
   $('aja-menu-view').focus({preventScroll:true});
 }
 async function runFilingAction(action){
@@ -479,8 +482,13 @@ function closeFilingDelete(){
 }
 $('profile-menu-delete').addEventListener('click',()=>{
   const context=filingMenuContext;
-  if(!context||context.owner!==account||filingActionBusy||context.trigger.dataset.status!=='awaiting_signatures')return;
-  closeFilingMenu(true);filingDeleteContext=context;
+  if(!context||context.owner!==account||filingActionBusy)return;
+  const approved=context.trigger.dataset.canCancel==='true';
+  if(!approved&&context.trigger.dataset.status!=='awaiting_signatures')return;
+  closeFilingMenu(true);filingDeleteContext={...context,approved};
+  $('profile-archive-heading').textContent=approved?'Cancel AJA filing?':'Delete AJA filing?';
+  $('profile-archive-description').textContent=approved?'This cancels the approved application. HR can still see its original approval and cancellation history.':'Remove this filing? You can submit a corrected AJA afterward.';
+  $('confirm-profile-archive').textContent=approved?'Cancel filing':'Delete';
   $('profile-archive-name').textContent=context.reference;
   setError('profile-archive-error','');
   filingDeleteDialog.showModal();$('cancel-profile-archive').focus({preventScroll:true});
@@ -492,17 +500,17 @@ $('confirm-profile-archive').addEventListener('click',async()=>{
   if(!context||context.owner!==account||filingActionBusy)return;
   filingActionBusy=true;
   const confirm=$('confirm-profile-archive'),cancel=$('cancel-profile-archive');
-  confirm.disabled=cancel.disabled=true;confirm.textContent='Deleting…';
+  confirm.disabled=cancel.disabled=true;confirm.textContent=context.approved?'Cancelling…':'Deleting…';
   setError('profile-archive-error','');
   try{
-    await call('aja/filings/'+encodeURIComponent(context.reference)+'/delete',{});
+    await call('aja/filings/'+encodeURIComponent(context.reference)+(context.approved?'/cancel':'/delete'),{});
     if(context.owner!==account)return;
     filingDeleteContext=null;filingDeleteDialog.close();clearPreview();
     await loadFilings();
-    historyMessage('AJA filing deleted.');
+    historyMessage(context.approved?'AJA filing cancelled.':'AJA filing deleted.');
     $('aja-new-filing').focus({preventScroll:true});
   }catch(err){if(context.owner===account)setError('profile-archive-error',err.message);}
-  finally{filingActionBusy=false;confirm.disabled=cancel.disabled=false;confirm.textContent='Delete';}
+  finally{filingActionBusy=false;confirm.disabled=cancel.disabled=false;confirm.textContent=context.approved?'Cancel filing':'Delete';}
 });
 document.addEventListener('pointerdown',e=>{
   if(filingMenuContext&&!filingMenu.contains(e.target)&&!e.target.closest('[data-filing-menu]'))closeFilingMenu();
@@ -518,9 +526,9 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',()=>closeFilingMenu());
 document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',()=>closeFilingMenu(),{passive:true});
-function filingMenuButton(reference,owner,status){
+function filingMenuButton(reference,owner,status,canCancel){
   const button=document.createElement('button');button.type='button';button.className='profile-more aja-filing-action';
-  button.dataset.filingMenu='';button.dataset.status=status;button.setAttribute('aria-haspopup','true');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','profile-action-menu');button.setAttribute('aria-label','Actions for '+reference);
+  button.dataset.filingMenu='';button.dataset.status=status;button.dataset.canCancel=String(!!canCancel);button.setAttribute('aria-haspopup','true');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','profile-action-menu');button.setAttribute('aria-label','Actions for '+reference);
   button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
   button.addEventListener('click',()=>openFilingMenu(button,reference,owner));
   return button;
@@ -555,7 +563,7 @@ async function loadFilings(quiet=false){
       });
       const status=document.createElement('td'),badge=document.createElement('span');badge.className='aja-filing-status';badge.dataset.status=filing.status;badge.textContent=filingStatusLabel(filing.status);status.append(badge);if(filing.review_remarks){const note=document.createElement('small');note.className='aja-review-remarks';note.textContent=filing.review_remarks;status.append(note);}row.append(status);
       const action=document.createElement('td');action.className='directory-action-cell';
-      action.append(filingMenuButton(filing.reference,owner,filing.status));row.append(action);host.append(row);
+      action.append(filingMenuButton(filing.reference,owner,filing.status,filing.can_cancel));row.append(action);host.append(row);
     }
   }catch(err){if(version===historyVersion&&owner===account&&!quiet){historyEmpty('Could not load filings.');historyMessage(err.message,true);}}
   finally{if(version===historyVersion)filingRefreshPending=false;}
@@ -571,8 +579,12 @@ async function openFiledDocument(reference,owner=account){
   const data=await call('aja/filings/'+encodeURIComponent(reference)+'/document');
   if(!owner||owner!==account)return;
   clearPreview();
-  const bytes=Uint8Array.from(atob(data.pdf),char=>char.charCodeAt(0));
-  pdfUrl=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  if(data.pdf){
+    const bytes=Uint8Array.from(atob(data.pdf),char=>char.charCodeAt(0));
+    pdfUrl=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  }
+  $('dtr-preview-print').hidden=data.filing.status==='cancelled';
+  $('dtr-preview-download').hidden=data.filing.status==='cancelled';
   activeReference=data.filing.reference;previewPages=data.previews;$('dtr-preview-note').hidden=true;
   const filing=data.filing;
   $('dtr-preview-context').textContent=filing.employee_name;
@@ -589,9 +601,15 @@ async function openFiledDocument(reference,owner=account){
   }
   const review=$('aja-employee-review');review.replaceChildren();
   const reviewed=filing.status!=='awaiting_signatures';
-  review.classList.toggle('hidden',!reviewed||(!filing.reviewed_at&&!filing.review_remarks));
+  review.classList.toggle('hidden',!reviewed||(!filing.reviewed_at&&!filing.review_remarks&&!filing.cancelled_at));
   if(reviewed){
-    if(filing.reviewed_at){const date=document.createElement('p');date.textContent=(filing.status==='approved'?'Verified ':'Decision recorded ')+filedDate(filing.reviewed_at);review.append(date);}
+    if(filing.status==='approved'){
+      const mark=document.createElement('div');mark.className='admin-aja-verified-result';
+      mark.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="admin-aja-verified-copy"><strong>Verified</strong><span></span></div>';
+      mark.querySelector('span').textContent=filedDate(filing.reviewed_at);review.append(mark);
+    }else if(filing.status==='cancelled'){
+      const date=document.createElement('p');date.textContent='Cancelled '+filedDate(filing.cancelled_at);review.append(date);
+    }else if(filing.reviewed_at){const date=document.createElement('p');date.textContent='Decision recorded '+filedDate(filing.reviewed_at);review.append(date);}
     if(filing.review_remarks){const note=document.createElement('p');note.textContent=filing.review_remarks;review.append(note);}
   }
   fit=true;$('dtr-preview-dialog').showModal();showPreviewPage(0);
