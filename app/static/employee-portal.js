@@ -492,6 +492,7 @@ function openFilingMenu(trigger,reference,owner){
   const cancelApproved=trigger.dataset.canCancel==='true',late=trigger.dataset.canRequestCancel==='true';
   const planned=trigger.dataset.isPlan==='true';
   const available=planned?{download:false,modify:false}:filingActions(trigger.dataset.status,cancelApproved,late);
+  if(trigger.dataset.hasActual==='true'&&trigger.dataset.status==='awaiting_signatures')available.modify=false;
   $('aja-menu-complete').hidden=!planned||trigger.dataset.canComplete!=='true';
   $('aja-menu-view').querySelector('span').textContent=planned?'View details':'View';
   $('profile-menu-delete').hidden=!available.modify;
@@ -608,8 +609,8 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',()=>closeFilingMenu());
 document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',()=>closeFilingMenu(),{passive:true});
-function filingMenuButton(reference,owner,status,canCancel,canRequestCancel,archived,isPlan,canComplete){
-  const button=document.createElement('button');button.type='button';button.dataset.archived=String(!!archived);button.dataset.isPlan=String(!!isPlan);button.dataset.canComplete=String(!!canComplete);
+function filingMenuButton(reference,owner,status,canCancel,canRequestCancel,archived,isPlan,canComplete,hasActual){
+  const button=document.createElement('button');button.type='button';button.dataset.archived=String(!!archived);button.dataset.isPlan=String(!!isPlan);button.dataset.canComplete=String(!!canComplete);button.dataset.hasActual=String(!!hasActual);
   button.className='profile-more aja-filing-action';
   button.dataset.filingMenu='';button.dataset.status=status;button.dataset.canCancel=String(!!canCancel);button.dataset.canRequestCancel=String(!!canRequestCancel);button.setAttribute('aria-haspopup','true');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','profile-action-menu');button.setAttribute('aria-label','Actions for '+reference);
   button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
@@ -656,7 +657,7 @@ function renderFilings(filings,owner){
       });
       const status=document.createElement('td'),badge=document.createElement('span');badge.className='aja-filing-status';badge.dataset.status=filing.status;badge.dataset.cancellationKind=ajaCancellationKind(filing);badge.textContent=filingStatusLabel(filing.status,filing);badge.title=badge.textContent;status.append(badge);if(filing.review_remarks){const note=document.createElement('small');note.className='aja-review-remarks';note.textContent=filing.review_remarks;status.append(note);}row.append(status);
       const action=document.createElement('td');action.className='directory-action-cell';
-      const trigger=filingMenuButton(filing.reference,owner,filing.status,filing.can_cancel,filing.can_request_cancel,filing.archived,filing.is_plan,filing.can_complete);
+      const trigger=filingMenuButton(filing.reference,owner,filing.status,filing.can_cancel,filing.can_request_cancel,filing.archived,filing.is_plan,filing.can_complete,!!filing.actual_evidence);
       action.append(trigger);row.append(action);
       row.classList.add('aja-row-shortcut');
       row.addEventListener('dblclick',event=>{
