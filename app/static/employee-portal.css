@@ -175,14 +175,14 @@
 .workspace #aja-filings-panel .aja-filings-heading{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;flex:none}
 .workspace #aja-filings-panel .aja-filings-heading h2{margin:0;color:#20375f;font-size:15px;font-weight:700}
 .workspace #aja-filings-panel .table-wrap{flex:1;background:#fff;border:1px solid #dce5f2;border-radius:9px}
-.workspace #aja-filings-panel .aja-filings-table{width:100%;min-width:700px;table-layout:fixed}
+.workspace #aja-filings-panel .aja-filings-table{width:100%;min-width:900px;table-layout:fixed}
 .workspace #aja-filings-panel .aja-col-number{width:44px}
 .workspace #aja-filings-panel .aja-filings-table .aja-row-number{text-align:center;font-variant-numeric:tabular-nums}
 .workspace #aja-filings-panel .aja-col-reference{width:21%}
 .workspace #aja-filings-panel .aja-col-filed{width:15%}
 .workspace #aja-filings-panel .aja-col-dates{width:24%}
 .workspace #aja-filings-panel .aja-col-destination{width:auto}
-.workspace #aja-filings-panel .aja-col-status{width:19%}
+.workspace #aja-filings-panel .aja-col-status{width:172px}
 .workspace #aja-filings-panel .aja-col-actions,.workspace #aja-filings-panel .aja-filings-table .actions-column{width:60px;min-width:60px;max-width:60px}
 .workspace #aja-filings-panel .aja-filings-table .aja-reference-cell{font-size:10.5px;white-space:normal;overflow-wrap:anywhere}
 .workspace #aja-filings-panel .aja-filing-action:disabled{opacity:.45;cursor:wait}
@@ -363,3 +363,10 @@
 @media(prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-submenu,.workspace .sidebar .employee-doc-items,.workspace .sidebar .employee-doc-chevron{transition:none;transform:none}.workspace .sidebar .employee-doc-group.is-open .employee-doc-chevron{transform:rotate(90deg)}}
 
 @media(prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-items::after{transition:none}}
+
+@media(max-width:1100px){
+  .workspace #aja-filings-panel .aja-col-reference{width:155px}
+  .workspace #aja-filings-panel .aja-col-filed{width:120px}
+  .workspace #aja-filings-panel .aja-col-dates{width:210px}
+  .workspace #aja-filings-panel .aja-col-status{width:172px}
+}
