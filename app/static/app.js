@@ -336,6 +336,19 @@ function updateProfileTabs(){
     node.classList.toggle('active',active);node.setAttribute('aria-pressed',String(active));
   });
 }
+// Format the directory only. Keep the stored full name and profile fields
+// intact for editing, identity matching, attendance and official documents.
+function profileDirectoryName(row){
+  const clean=value=>String(value??'').trim().replace(/\s+/g,' ');
+  const first=clean(row.first_name),last=clean(row.last_name);
+  if(!first||!last){
+    const fallback=clean(row.display_name);
+    return fallback?fallback.toUpperCase():'Name not synchronized';
+  }
+  const middle=clean(row.middle_name).match(/\p{L}/u)?.[0];
+  const suffix=clean(row.suffix);
+  return (last+', '+[first,middle?middle+'.':'',suffix].filter(Boolean).join(' ')).toUpperCase();
+}
 function renderProfiles(){
   closeProfileMenu();
   updateProfileTabs();
@@ -343,14 +356,14 @@ function renderProfiles(){
   $('profile-archive-toggle').textContent=profileArchived?'Back to employees':'Archived employees';
   if(!profileRows||!profileSummary)return;
   const q=$('profile-search').value.trim().toLowerCase();
-  const rows=profileRows.filter(row=>(profileCategory==='All'||row.employment_type===profileCategory)&&(!q||[row.directory_id,row.display_name,row.position,row.department].some(v=>String(v??'').toLowerCase().includes(q))));
+  const rows=profileRows.filter(row=>(profileCategory==='All'||row.employment_type===profileCategory)&&(!q||[row.directory_id,row.display_name,profileDirectoryName(row),row.first_name,row.middle_name,row.last_name,row.position,row.department].some(v=>String(v??'').toLowerCase().includes(q))));
   $('profile-total-badge').textContent=profileSummary.total;
   for(const kind of ['COS','Permanent','GIP','OJT'])$('profile-'+kind.toLowerCase()+'-badge').textContent=profileSummary.categories[kind]||0;
   $('profile-summary').textContent=rows.length+' '+(rows.length===1?'employee':'employees');
   $('profile-count').textContent=rows.length?('Showing '+rows.length+' of '+profileRows.length+' employees'):'No matching employees';
     setHtmlIfChanged($('profile-rows'),rows.length?rows.map(row=>
-      '<tr><td class="id-cell">'+esc(row.directory_id)+'</td><td class="employee-name-cell"><div class="register-identity"><span class="name-avatar" aria-hidden="true">'+esc(registerInitials(row.display_name))+'</span><span><strong>'+esc(row.display_name||'Name not synchronized')+'</strong></span></div></td><td class="profile-position-cell">'+(String(row.position||'').trim()?esc(row.position):'<span class="position-unset">—</span>')+'</td><td>'+categoryBadge(row.employment_type)+'</td><td>'+departmentCell(row.department)+'</td>'+
-      '<td class="directory-action-cell">'+(session.role==='admin'?'<button type="button" class="profile-more" data-profile-more="'+esc(row.employee_code)+'" aria-haspopup="true" aria-expanded="false" aria-controls="profile-action-menu" aria-label="Actions for '+esc(row.display_name||row.employee_code)+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>':'—')+'</td></tr>'
+      '<tr><td class="id-cell">'+esc(row.directory_id)+'</td><td class="employee-name-cell"><div class="register-identity"><span class="name-avatar" aria-hidden="true">'+esc(registerInitials(profileDirectoryName(row)))+'</span><span><strong>'+esc(profileDirectoryName(row))+'</strong></span></div></td><td class="profile-position-cell">'+(String(row.position||'').trim()?esc(row.position):'<span class="position-unset">—</span>')+'</td><td>'+categoryBadge(row.employment_type)+'</td><td>'+departmentCell(row.department)+'</td>'+
+      '<td class="directory-action-cell">'+(session.role==='admin'?'<button type="button" class="profile-more" data-profile-more="'+esc(row.employee_code)+'" aria-haspopup="true" aria-expanded="false" aria-controls="profile-action-menu" aria-label="Actions for '+esc(profileDirectoryName(row))+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>':'—')+'</td></tr>'
     ).join(''):'<tr><td colspan="6" class="table-empty">No matching employees.</td></tr>');
 }
 async function loadProfiles({quiet=false}={}){
