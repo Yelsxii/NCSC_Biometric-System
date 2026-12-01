@@ -173,6 +173,20 @@ CREATE TABLE IF NOT EXISTS aja_filing_cancellations (
  cancelled_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  original_fingerprint TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS aja_cancellation_requests (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ filing_id INTEGER NOT NULL REFERENCES aja_filings(id),
+ requested_by INTEGER NOT NULL REFERENCES employee_portal_accounts(id),
+ reason TEXT NOT NULL CHECK(length(trim(reason)) BETWEEN 1 AND 600),
+ requested_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ decision TEXT NOT NULL DEFAULT 'pending' CHECK(decision IN ('pending','confirmed','declined')),
+ decided_by INTEGER REFERENCES users(id),
+ decided_at TEXT,
+ CHECK((decision='pending' AND decided_by IS NULL AND decided_at IS NULL)
+       OR (decision<>'pending' AND decided_by IS NOT NULL AND decided_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_aja_pending_cancellation
+ ON aja_cancellation_requests(filing_id) WHERE decision='pending';
 CREATE TABLE IF NOT EXISTS aja_filing_deletions (
  filing_id INTEGER PRIMARY KEY REFERENCES aja_filings(id),
  original_fingerprint TEXT NOT NULL,
@@ -327,7 +341,8 @@ def initialize() -> None:
                  "aja-deletions" if "aja_filing_deletions" not in tables else
                  "aja-reviews" if "aja_filing_reviews" not in tables else
                  "punch-voids" if "punch_voids" not in tables else
-                 "aja-cancellations" if "aja_filing_cancellations" not in tables else None)
+                 "aja-cancellations" if "aja_filing_cancellations" not in tables else
+                 "aja-cancellation-requests" if "aja_cancellation_requests" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
