@@ -1575,3 +1575,6 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 @keyframes workspace-toast-exit{to{opacity:0;transform:translateY(6px) scale(.98)}}
 @media(prefers-reduced-motion:reduce){#toast.toast:not(.hidden){animation:none}#toast.toast-leaving:not(.hidden){opacity:0}}
 @media(max-width:480px){#toast.toast:not(.hidden){right:16px;bottom:16px}}
+
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancelled]{background:#e7ebf1;color:#5c687b}
+.workspace #aja-filings-panel :is(.admin-aja-table,.aja-filings-table) tr:is(:hover,:focus-within) :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancelled]{background:#dce3ed;color:#48566b}
