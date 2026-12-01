@@ -1531,21 +1531,21 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel .admin-aja-search svg{position:absolute;left:10px;top:9px;width:15px;height:15px;color:#657997;pointer-events:none}
 .workspace #aja-filings-panel .admin-aja-search input{width:100%;height:33px;min-height:33px;box-sizing:border-box;padding:0 9px 0 32px;border:1px solid #dce5f2;border-radius:8px;background:#f6f8fc;color:#243e68;font-size:11px}
 .workspace #aja-filings-panel .admin-aja-search input:focus{outline:2px solid #a5bce2;outline-offset:-1px}
-.workspace #aja-filings-panel .admin-aja-table{min-width:930px}
+.workspace #aja-filings-panel .admin-aja-table{min-width:1120px}
 .workspace #aja-filings-panel .admin-aja-number{width:42px}
 .workspace #aja-filings-panel .admin-aja-number-cell{text-align:center;font-variant-numeric:tabular-nums}
 .workspace #aja-filings-panel .admin-aja-employee{width:21%}
 .workspace #aja-filings-panel .admin-aja-reference{width:18%}
 .workspace #aja-filings-panel .admin-aja-filed{width:12%}
 .workspace #aja-filings-panel .admin-aja-dates{width:18%}
-.workspace #aja-filings-panel .admin-aja-status{width:15%}
+.workspace #aja-filings-panel .admin-aja-status{width:172px}
 .workspace #aja-filings-panel .admin-aja-actions{width:60px}
 .workspace #aja-filings-panel .admin-aja-reference-cell{font-size:10.5px;white-space:normal;overflow-wrap:anywhere}
 .workspace #aja-filings-panel .admin-aja-employee-cell strong{display:block;color:#263b60;font-size:12px;font-weight:650;transition:color .22s ease,text-shadow .22s ease}
 .workspace #aja-filings-panel .admin-aja-employee-cell small{display:block;color:#657997;font-size:10px;margin-top:3px}
 .workspace #aja-filings-panel .admin-aja-table tr:is(:hover,:focus-within) .admin-aja-employee-cell strong{color:#0755c5;text-shadow:0 0 7px #1966e729}
 /* Shared AJA status pills: use the same solid-fill row-hover interaction as employment chips. */
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status){--aja-pill-bg:#fff0c8;--aja-pill-ink:#765012;--aja-pill-active:#886014;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:23px;max-width:100%;padding:4px 10px;border:0;border-radius:999px;font-size:10px;font-weight:700;line-height:1.25;text-align:center;white-space:normal;overflow-wrap:normal;background-color:var(--aja-pill-bg);color:var(--aja-pill-ink);box-shadow:none;transition:background-color .22s ease,color .22s ease,text-shadow .22s ease}
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status){--aja-pill-bg:#fff0c8;--aja-pill-ink:#765012;--aja-pill-active:#886014;display:inline-block;vertical-align:middle;box-sizing:border-box;min-height:23px;max-width:100%;padding:4px 10px;border:0;border-radius:999px;font-size:10px;font-weight:700;line-height:15px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;background-color:var(--aja-pill-bg);color:var(--aja-pill-ink);box-shadow:none;transition:background-color .22s ease,color .22s ease,text-shadow .22s ease}
 .workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="approved"]{--aja-pill-bg:#d9f2e2;--aja-pill-ink:#205f3a;--aja-pill-active:#227043}
 .workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="returned"]{--aja-pill-bg:#fce8d6;--aja-pill-ink:#854512;--aja-pill-active:#93501d}
 .workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="disapproved"]{--aja-pill-bg:#fbe0e5;--aja-pill-ink:#9f203a;--aja-pill-active:#a82540}
@@ -1583,3 +1583,14 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel #admin-aja-status-filter{width:auto;max-width:100%;height:33px;min-height:33px;padding:0 12px;border:1px solid #dce5f2;border-radius:8px;background:#f6f8fc;color:#243e68;font:650 11px Arial,sans-serif;cursor:pointer}
 .workspace #aja-filings-panel #admin-aja-status-filter:focus-visible{outline:2px solid #7095d1;outline-offset:2px}
 
+
+/* Preserve readable AJA columns when the viewport becomes narrow; the existing table wrapper scrolls horizontally. */
+.workspace #aja-filings-panel :is(.admin-aja-table,.aja-filings-table) th{white-space:nowrap}
+@media(max-width:1100px){
+  .workspace #aja-filings-panel .admin-aja-table{min-width:1120px}
+  .workspace #aja-filings-panel .admin-aja-employee{width:205px}
+  .workspace #aja-filings-panel .admin-aja-reference{width:155px}
+  .workspace #aja-filings-panel .admin-aja-filed{width:115px}
+  .workspace #aja-filings-panel .admin-aja-dates{width:175px}
+  .workspace #aja-filings-panel .admin-aja-status{width:172px}
+}
