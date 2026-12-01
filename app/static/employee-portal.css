@@ -254,3 +254,8 @@
   .employee-aja-detail-dialog .employee-aja-detail-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .employee-aja-detail-dialog .employee-aja-detail-schedule{grid-column:1/-1}
 }
+
+.employee-aja-detail-dialog .aja-employee-review:has(.admin-aja-verified-result){padding:0;border:0;background:transparent}
+.employee-aja-detail-dialog .admin-aja-verified-result strong{color:#287449;font-size:11px}
+.employee-aja-detail-status[data-status=cancelled]{background:#e7ebf1;color:#5c687b}
+.employee-aja-detail-dialog .preview-actions button[hidden],#profile-action-menu button[hidden]{display:none!important}
