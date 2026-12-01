@@ -252,8 +252,10 @@
 .employee-aja-detail-field strong{color:#243e68;font-weight:650;font-size:11px}
 .employee-aja-detail-schedule{display:flex;flex-direction:column;gap:7px;padding-top:9px;border-top:1px solid #e1e8f3;color:#52688a;font-size:11px;line-height:1.4}
 .employee-aja-detail-dialog .aja-employee-review{padding:8px 10px;border-radius:8px;background:#ffffffa0}
-.employee-aja-detail-dialog .preview-actions{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px;padding-top:2px}
-#dtr-preview-dialog.employee-aja-detail-dialog .preview-actions :is(#dtr-preview-print,#dtr-preview-download){width:auto;flex:0 0 auto;min-width:0;height:33px;min-height:33px;padding:0 11px;border-radius:8px;font-size:11px;gap:6px;white-space:nowrap}
+.employee-aja-detail-dialog .preview-actions{display:flex;flex-direction:row;align-items:stretch;justify-content:stretch;flex-wrap:wrap;gap:8px;padding-top:2px;width:100%;min-width:0;box-sizing:border-box}
+#dtr-preview-dialog.employee-aja-detail-dialog .preview-actions :is(#dtr-preview-print,#dtr-preview-download){width:auto;min-width:0;height:36px;min-height:36px;padding:0 7px;border-radius:8px;font-size:11px;gap:5px;white-space:nowrap;box-sizing:border-box}
+#dtr-preview-dialog.employee-aja-detail-dialog .preview-actions #dtr-preview-print{flex:1 1 88px}
+#dtr-preview-dialog.employee-aja-detail-dialog .preview-actions #dtr-preview-download{flex:1.2 1 116px}
 .employee-aja-detail-dialog .preview-actions svg{width:15px;height:15px}
 .employee-aja-detail-dialog .export-preview-stage{padding:14px 14px 58px}
 .employee-aja-detail-dialog .preview-zoom-bar{right:9px;bottom:9px}
