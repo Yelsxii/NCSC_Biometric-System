@@ -195,7 +195,7 @@ def decorate_days(employee_code: str, days: list[dict]) -> None:
     with closing(connect()) as con:
         person = con.execute("SELECT display_name FROM employees WHERE employee_code=?", (employee_code,)).fetchone()
     if person:
-        manual.update(local_reconciliation(employee_code, person["display_name"]))
+        manual.update(local_reconciliation(employee_code, person["display_name"], days[0]["date"], days[-1]["date"]))
     # Manila uses UTC+08:00; do not depend on an optional Windows tzdata package.
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
     for day in days:
