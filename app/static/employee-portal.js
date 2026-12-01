@@ -527,7 +527,7 @@ $('aja-menu-archive').addEventListener('click',async()=>{
   finally{filingActionBusy=false;context.trigger.disabled=false;}
 });
 function updateArchiveNavigation(){
-  $('aja-history-title').textContent=showArchivedFilings?'Archived AJA Filings':'My AJA Filings';
+  $('aja-history-title').textContent=showArchivedFilings?'Archived AJA Filings':'AJA Filings';
   $('aja-archive-back').hidden=!showArchivedFilings;
   $('aja-archive-toggle').hidden=showArchivedFilings;
   $('aja-new-filing').hidden=showArchivedFilings;
