@@ -1024,7 +1024,7 @@ def admin_aja_document(reference: str, user: dict = Depends(require_admin)):
 
 
 class AdminAjaReviewInput(BaseModel):
-    decision: Literal["approved", "returned", "disapproved"]
+    decision: Literal["approved", "disapproved"]
     remarks: str = Field(default="", max_length=600)
     authorized_decision_verified: bool = Field(default=False, strict=True)
 
@@ -1033,8 +1033,6 @@ class AdminAjaReviewInput(BaseModel):
         self.remarks = self.remarks.strip()
         if self.decision in ("approved", "disapproved") and not self.authorized_decision_verified:
             raise ValueError("Verify the authorized decision on the physical document first.")
-        if self.decision != "approved" and not self.remarks:
-            raise ValueError("Enter the reason for returning or disapproving the filing.")
         return self
 
 
