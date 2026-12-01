@@ -1799,7 +1799,27 @@ let adminAjaRows=[],adminAjaTimer=null,adminAjaRequest=0,adminAjaLoading=false,a
 let adminAjaPages=[],adminAjaPage=0,adminAjaZoom=1,adminAjaFit=true,adminAjaReview=null,adminAjaReviewSaving=false;
 const adminAjaApi='/api/admin/aja/filings';
 const ajaStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
-function ajaStatusLabel(status){return ajaStatusLabels[status]||'For review';}
+function ajaStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(ajaStatusLabels[status]||'For review');}
+function ajaCancellationKind(f){
+  return f.status==='cancelled'?(f.cancellation_request?.decision==='confirmed'?'late':'early'):'';
+}
+function renderAjaCancellation(f,formatDate){
+  const late=ajaCancellationKind(f)==='late';
+  const card=document.createElement('div');card.className='admin-aja-verified-result aja-cancellation-result is-new';
+  card.dataset.kind=late?'late':'early';
+  card.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="aja-cancellation-copy"><strong></strong><span></span><small></small></div>';
+  card.querySelector('strong').textContent=late?'Late cancellation confirmed':'Filing cancelled';
+  card.querySelector('span').textContent=late?'Confirmed by HR':'Before scheduled departure';
+  card.querySelector('small').textContent=formatDate(late?(f.cancellation_request.decided_at||f.cancelled_at):f.cancelled_at);
+  if(late&&f.cancellation_request.reason){
+    const reason=document.createElement('div');reason.className='aja-cancellation-reason';
+    const label=document.createElement('span');label.textContent='Cancellation reason';
+    const value=document.createElement('p');value.textContent=f.cancellation_request.reason;
+    reason.append(label,value);card.append(reason);
+  }
+  return card;
+}
+
 function adminAjaAllowed(){return session?.role==='admin'&&currentPage==='activities';}
 function stopAdminAjaRefresh(){clearInterval(adminAjaTimer);adminAjaTimer=null;adminAjaRequest++;adminAjaLoading=false;}
 function startAdminAjaRefresh(){
@@ -1829,8 +1849,8 @@ function renderAdminAja(){
   const filter=$('admin-aja-status-filter').value;
   const count=adminAjaRows.filter(f=>f.status==='cancellation_pending').length;
   $('admin-aja-cancellation-count').textContent=count?'Cancellation requests ('+count+')':'Cancellation requests';
-  const rows=adminAjaRows.filter(f=>(filter==='all'||f.status===filter)&&(!term||[f.employee_name,f.employee_code,f.department,f.reference,f.destination,f.origin,f.purpose,ajaStatusLabel(f.status),adminAjaFiled(f.filed_at),...f.days.map(d=>adminAjaDate(d.date))].join(' ').toLowerCase().includes(term)));
-  const markup=rows.map((f,i)=>'<tr><td class="id-cell admin-aja-number-cell">'+(i+1)+'</td><td class="admin-aja-employee-cell"><strong>'+esc(f.employee_name)+'</strong><small>'+esc(f.department||'—')+'</small></td><td class="id-cell admin-aja-reference-cell">'+esc(f.reference)+'</td><td class="department-name">'+esc(adminAjaFiled(f.filed_at))+'</td><td class="department-name">'+esc(f.days.map(d=>adminAjaDate(d.date)).join('; '))+'</td><td class="department-name">'+esc(f.destination)+'</td><td><span class="admin-aja-status-chip" data-status="'+esc(f.status)+'">'+esc(ajaStatusLabel(f.status))+'</span></td><td class="directory-action-cell"><button type="button" class="profile-more" data-admin-aja-reference="'+esc(f.reference)+'" aria-controls="admin-aja-action-menu" aria-haspopup="true" aria-expanded="false" aria-label="Actions for '+esc(f.reference)+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td></tr>').join('');
+  const rows=adminAjaRows.filter(f=>(filter==='all'||f.status===filter)&&(!term||[f.employee_name,f.employee_code,f.department,f.reference,f.destination,f.origin,f.purpose,ajaStatusLabel(f.status,f),adminAjaFiled(f.filed_at),...f.days.map(d=>adminAjaDate(d.date))].join(' ').toLowerCase().includes(term)));
+  const markup=rows.map((f,i)=>'<tr><td class="id-cell admin-aja-number-cell">'+(i+1)+'</td><td class="admin-aja-employee-cell"><strong>'+esc(f.employee_name)+'</strong><small>'+esc(f.department||'—')+'</small></td><td class="id-cell admin-aja-reference-cell">'+esc(f.reference)+'</td><td class="department-name">'+esc(adminAjaFiled(f.filed_at))+'</td><td class="department-name">'+esc(f.days.map(d=>adminAjaDate(d.date)).join('; '))+'</td><td class="department-name">'+esc(f.destination)+'</td><td><span class="admin-aja-status-chip" data-status="'+esc(f.status)+'" data-cancellation-kind="'+esc(ajaCancellationKind(f))+'">'+esc(ajaStatusLabel(f.status,f))+'</span></td><td class="directory-action-cell"><button type="button" class="profile-more" data-admin-aja-reference="'+esc(f.reference)+'" aria-controls="admin-aja-action-menu" aria-haspopup="true" aria-expanded="false" aria-label="Actions for '+esc(f.reference)+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td></tr>').join('');
   setHtmlIfChanged($('admin-aja-rows'),markup||'<tr><td colspan="8" class="table-empty">'+(term||filter!=='all'?'No matching filings.':'No AJA filings yet.')+'</td></tr>');
   $('admin-aja-count').textContent=rows.length+' of '+adminAjaRows.length+' filings';
 }
@@ -1907,7 +1927,7 @@ function updateAdminAjaReviewButtons(){
 }
 function displayAdminAjaReview(f,animateVerification=false){
   adminAjaReview=f;
-  const status=$('admin-aja-review-status');status.dataset.status=f.status;status.textContent=ajaStatusLabel(f.status);
+  const status=$('admin-aja-review-status');status.dataset.status=f.status;status.dataset.cancellationKind=ajaCancellationKind(f);status.textContent=ajaStatusLabel(f.status,f);
   $('admin-aja-preview-reference').textContent=f.reference;
   $('admin-aja-preview-filed').textContent=adminAjaFiled(f.filed_at);
   const details=document.createElement('div');details.className='admin-aja-schedule';
@@ -1932,11 +1952,13 @@ function displayAdminAjaReview(f,animateVerification=false){
       mark.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="admin-aja-verified-copy"><strong>Verified</strong><span></span></div>';
       mark.querySelector('span').textContent=adminAjaFiled(f.reviewed_at);
       result.append(mark);
+    }else if(f.status==='cancelled'){
+      result.append(renderAjaCancellation(f,adminAjaFiled));
     }else{
-      const when=document.createElement('p');when.textContent=f.status==='cancelled'?'Cancelled '+adminAjaFiled(f.cancelled_at):'Recorded '+adminAjaFiled(f.reviewed_at);result.append(when);
+      const when=document.createElement('p');when.textContent='Recorded '+adminAjaFiled(f.reviewed_at);result.append(when);
     }
     if(f.review_remarks){const note=document.createElement('p');note.textContent=f.review_remarks;result.append(note);}
-    if(f.cancellation_request){
+    if(f.cancellation_request&&f.status!=='cancelled'){
       const note=document.createElement('p');
       note.textContent=f.cancellation_request.decision==='declined'?'Cancellation request declined '+adminAjaFiled(f.cancellation_request.decided_at):'Cancellation reason: '+f.cancellation_request.reason;
       result.append(note);
