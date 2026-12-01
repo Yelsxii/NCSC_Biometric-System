@@ -606,6 +606,8 @@ def employee_aja_delete(reference: str, request: Request, response: Response, us
             raise HTTPException(404, "AJA filing not found.")
         if con.execute("SELECT 1 FROM aja_filing_deletions WHERE filing_id=?", (row["id"],)).fetchone():
             return {"deleted": True}
+        if con.execute("SELECT 1 FROM aja_plans WHERE completed_filing_id=?", (row["id"],)).fetchone():
+            raise HTTPException(409, "Completed actual-time filings must be corrected through HR; the source evidence is retained.")
         if row["status"] != "awaiting_signatures" or con.execute("SELECT 1 FROM aja_filing_reviews WHERE filing_id=?", (row["id"],)).fetchone():
             raise HTTPException(409, "Only filings awaiting signatures can be deleted. Contact HR.")
         con.execute("INSERT INTO aja_filing_deletions(filing_id,original_fingerprint) VALUES(?,?)",
