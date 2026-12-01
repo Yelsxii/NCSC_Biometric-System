@@ -1887,11 +1887,10 @@ function adminAjaReviewError(message){
   const node=$('admin-aja-review-error');node.textContent=message;node.classList.toggle('hidden',!message);
 }
 function updateAdminAjaReviewButtons(){
-  const pending=adminAjaReview?.status==='awaiting_signatures',verified=$('admin-aja-verified').checked,remarks=$('admin-aja-remarks').value.trim();
+  const pending=adminAjaReview?.status==='awaiting_signatures',verified=$('admin-aja-verified').checked;
   $('admin-aja-approve').disabled=!pending||!verified||adminAjaReviewSaving;
-  $('admin-aja-return').disabled=!pending||!remarks||adminAjaReviewSaving;
-  $('admin-aja-disapprove').disabled=!pending||!verified||!remarks||adminAjaReviewSaving;
-  $('admin-aja-verified').disabled=adminAjaReviewSaving;$('admin-aja-remarks').disabled=adminAjaReviewSaving;
+  $('admin-aja-disapprove').disabled=!pending||!verified||adminAjaReviewSaving;
+  $('admin-aja-verified').disabled=adminAjaReviewSaving;
   $('admin-aja-preview-back').disabled=adminAjaReviewSaving;
 }
 function displayAdminAjaReview(f){
@@ -1913,7 +1912,7 @@ function displayAdminAjaReview(f){
     if(f.review_remarks){const note=document.createElement('p');note.textContent=f.review_remarks;result.append(note);}
     if(f.status==='approved'){const note=document.createElement('p');note.textContent='Authorized approval verified. Attendance credit remains subject to actual attendance verification.';result.append(note);}
   }
-  $('admin-aja-verified').checked=false;$('admin-aja-remarks').value='';adminAjaReviewError('');updateAdminAjaReviewButtons();
+  $('admin-aja-verified').checked=false;adminAjaReviewError('');updateAdminAjaReviewButtons();
 }
 async function openAdminAjaDocument(reference,owner){
   const data=await api(adminAjaApi+'/'+encodeURIComponent(reference)+'/document');
@@ -1926,16 +1925,16 @@ async function openAdminAjaDocument(reference,owner){
 async function submitAdminAjaReview(decision){
   const f=adminAjaReview,owner=session;
   if(!f||f.status!=='awaiting_signatures'||!adminAjaAllowed()||adminAjaReviewSaving)return;
-  const verified=$('admin-aja-verified').checked,remarks=$('admin-aja-remarks').value.trim();
-  if(decision!=='returned'&&!verified){adminAjaReviewError('Confirm the signed document first.');return;}
-  if(decision!=='approved'&&!remarks){adminAjaReviewError('Enter the reason for the decision.');return;}
+  if(!['approved','disapproved'].includes(decision))return;
+  const verified=$('admin-aja-verified').checked;
+  if(!verified){adminAjaReviewError('Confirm the signed document first.');return;}
   adminAjaReviewSaving=true;adminAjaReviewError('');
   const dialog=$('admin-aja-preview-dialog');dialog.setAttribute('aria-busy','true');updateAdminAjaReviewButtons();
   try{
-    const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/review',{method:'POST',body:JSON.stringify({decision,remarks,authorized_decision_verified:verified})});
+    const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/review',{method:'POST',body:JSON.stringify({decision,authorized_decision_verified:verified})});
     if(owner!==session||!adminAjaAllowed())return;
     adminAjaRows=adminAjaRows.map(row=>row.reference===f.reference?{...row,...result.filing}:row);
-    renderAdminAja();displayAdminAjaReview(result.filing);toast(decision==='approved'?'Signed AJA verified.':decision==='returned'?'AJA returned for correction.':'Disapproval recorded.');
+    renderAdminAja();displayAdminAjaReview(result.filing);toast(decision==='approved'?'Signed AJA verified.':'Disapproval recorded.');
   }catch(error){if(owner===session)adminAjaReviewError(error.message);}
   finally{adminAjaReviewSaving=false;dialog.removeAttribute('aria-busy');updateAdminAjaReviewButtons();}
 }
@@ -1969,9 +1968,7 @@ function initializeAdminAja(){
   $('admin-aja-zoom-in').addEventListener('click',()=>{adminAjaFit=false;adminAjaZoom=Math.min(2,adminAjaZoom+.15);applyAdminAjaZoom();});
   $('admin-aja-zoom-fit').addEventListener('click',()=>{adminAjaFit=true;applyAdminAjaZoom();});
   $('admin-aja-verified').addEventListener('change',updateAdminAjaReviewButtons);
-  $('admin-aja-remarks').addEventListener('input',updateAdminAjaReviewButtons);
   $('admin-aja-approve').addEventListener('click',()=>submitAdminAjaReview('approved'));
-  $('admin-aja-return').addEventListener('click',()=>submitAdminAjaReview('returned'));
   $('admin-aja-disapprove').addEventListener('click',()=>submitAdminAjaReview('disapproved'));
 }
 
