@@ -247,7 +247,203 @@ def filing_metadata(con, row):
             result["status"] = "cancellation_pending"
     result["can_cancel"] = result["status"] == "approved" and can_cancel_approved(days)
     result["can_request_cancel"] = result["status"] == "approved" and bool(days) and not can_cancel_approved(days)
+    plan = con.execute("SELECT schedule_json,completion_json,filed_at FROM aja_plans WHERE completed_filing_id=?", (row["id"],)).fetchone()
+    if plan:
+        result.update(planned_days=json.loads(plan["schedule_json"]), actual_evidence=json.loads(plan["completion_json"]), filed_at=plan["filed_at"])
     return result
+
+
+class PlannedAjaDay(BaseModel):
+    model_config = {"extra": "forbid"}
+    date: CalendarDate
+    departure: str = Field(default="", pattern=r"^(?:[01][0-9]:[0-5][0-9]|2[0-3]:[0-5][0-9]|)$")
+    return_time: str = Field(default="", pattern=r"^(?:[01][0-9]:[0-5][0-9]|2[0-3]:[0-5][0-9]|)$")
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.departure and self.return_time and self.departure >= self.return_time:
+            raise ValueError("Expected return must follow departure.")
+        return self
+
+
+class PlannedAjaInput(EmployeeAjaInput):
+    days: list[PlannedAjaDay] = Field(min_length=1, max_length=14)
+
+
+class ActualAjaDay(AjaDay):
+    out_scan: int | None = Field(default=None, gt=0, strict=True)
+    in_scan: int | None = Field(default=None, gt=0, strict=True)
+    reason: str = Field(default="", max_length=600)
+
+
+class CompleteAjaInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    days: list[ActualAjaDay] = Field(min_length=1, max_length=14)
+
+
+def plan_metadata(row):
+    days = json.loads(row["schedule_json"])
+    status = "plan_cancelled" if row["cancelled_at"] else "scheduled" if days[0]["date"] > local_aja_now().date().isoformat() else "awaiting_completion"
+    return {k: row[k] for k in ("reference", "employee_code", "employee_name", "position", "department",
+                                "origin", "destination", "purpose", "filed_at")} | {
+        "days": days, "status": status, "is_plan": True, "archived": False,
+        "cancelled_at": row["cancelled_at"], "cancellation_reason": row["cancellation_reason"],
+        "can_complete": not row["cancelled_at"], "can_cancel_plan": not row["cancelled_at"] and
+        days[0]["date"] > local_aja_now().date().isoformat()}
+
+
+def open_plan(con, reference, employee_code=None):
+    sql = "SELECT * FROM aja_plans WHERE reference=? AND completed_filing_id IS NULL"
+    params = (reference,)
+    if employee_code is not None:
+        sql += " AND employee_code=?"
+        params += (employee_code,)
+    return con.execute(sql, params).fetchone()
+
+
+def pending_plans(con, employee_code=None):
+    sql = "SELECT * FROM aja_plans WHERE completed_filing_id IS NULL"
+    params = ()
+    if employee_code is not None:
+        sql += " AND employee_code=?"
+        params = (employee_code,)
+    return [plan_metadata(row) for row in con.execute(sql, params)]
+
+
+def aja_scan_candidates(con, employee_code, day):
+    from app.bionet_attendance import apply_evidence
+    from app.bionet_roster import reconcile_workcodes
+    end = (CalendarDate.fromisoformat(day) + timedelta(days=1)).isoformat()
+    events = [dict(row) for row in con.execute("""
+        SELECT p.id,p.employee_code,p.happened_at,p.device_id,p.status_code,p.verification_code,
+               p.work_code,w.label AS work_label,w.activity_type,w.direction AS work_direction
+        FROM active_punches p LEFT JOIN work_codes w ON w.device_id=p.device_id AND w.work_code=p.work_code
+        WHERE p.employee_code=? AND p.happened_at>=? AND p.happened_at<?
+        ORDER BY p.happened_at,p.id LIMIT 1001
+    """, (employee_code, day, end))]
+    if len(events) > 1000:
+        raise HTTPException(409, "Too many scan records; contact HR.")
+    apply_evidence(con, events)
+    reconcile_workcodes(con, events)
+    used = {r[0] for r in con.execute("SELECT l.punch_id FROM aja_plan_scan_links l JOIN punches p ON p.id=l.punch_id WHERE p.employee_code=?", (employee_code,))}
+    return [{"id": e["id"], "time": e["happened_at"][11:16], "timestamp": e["happened_at"], "direction": e["work_direction"]}
+            for e in events if e["id"] not in used and e.get("activity_type") == "AJA"
+            and e.get("work_direction") in ("OUT", "IN") and not e.get("work_code_conflict")
+            and not e.get("work_code_pending") and e["happened_at"] <= local_aja_now().isoformat(sep=" ")[:19]]
+
+
+@router.post("/api/employee-portal/aja/plan")
+def employee_aja_plan(payload: PlannedAjaInput, request: Request, response: Response, user=Depends(employee_user)):
+    check_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    if not all(user[k].strip() for k in ("name", "position", "department")):
+        raise HTTPException(400, "Ask HR to complete your employee profile first.")
+    schedule = json.dumps([d.model_dump(mode="json") for d in payload.days], sort_keys=True)
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        existing = con.execute("""SELECT * FROM aja_plans WHERE employee_code=? AND schedule_json=?
+            AND origin=? AND destination=? AND purpose=? AND completed_filing_id IS NULL AND cancelled_at IS NULL""",
+            (user["employee_code"], schedule, payload.origin, payload.destination, payload.purpose)).fetchone()
+        if existing:
+            return {"filing": plan_metadata(existing), "already_filed": True}
+        ref = "AJA-" + secrets.token_hex(8).upper()
+        con.execute("""INSERT INTO aja_plans(reference,employee_code,employee_name,position,department,
+            origin,destination,purpose,schedule_json) VALUES(?,?,?,?,?,?,?,?,?)""",
+            (ref,user["employee_code"],user["name"],user["position"],user["department"],
+             payload.origin,payload.destination,payload.purpose,schedule))
+        return {"filing": plan_metadata(open_plan(con, ref, user["employee_code"])), "already_filed": False}
+
+
+@router.get("/api/employee-portal/aja/plans/{reference}")
+def employee_aja_plan_detail(reference: str, response: Response, user=Depends(employee_user)):
+    response.headers["Cache-Control"] = "no-store"
+    with closing(connect()) as con:
+        row = open_plan(con, reference, user["employee_code"])
+        if not row:
+            raise HTTPException(404, "Planned filing not found.")
+        plan = plan_metadata(row)
+        plan["candidates"] = {day["date"]: aja_scan_candidates(con, user["employee_code"], day["date"])
+                              for day in plan["days"]} if plan["can_complete"] else {}
+        return plan
+
+
+@router.post("/api/employee-portal/aja/plans/{reference}/cancel")
+def employee_aja_plan_cancel(reference: str, request: Request, response: Response, user=Depends(employee_user)):
+    check_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = open_plan(con, reference, user["employee_code"])
+        if not row:
+            raise HTTPException(404, "Planned filing not found.")
+        if not plan_metadata(row)["can_cancel_plan"]:
+            raise HTTPException(409, "Only future unused plans can be cancelled directly. Contact HR for past plans.")
+        con.execute("UPDATE aja_plans SET cancelled_at=CURRENT_TIMESTAMP,cancellation_reason=? WHERE id=?",
+                    ("Employee cancelled future plan.", row["id"]))
+        return {"ok": True}
+
+
+@router.post("/api/employee-portal/aja/plans/{reference}/complete")
+def employee_aja_complete(reference: str, payload: CompleteAjaInput, request: Request, response: Response, user=Depends(employee_user)):
+    check_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = open_plan(con, reference, user["employee_code"])
+        if not row or row["cancelled_at"]:
+            raise HTTPException(409, "The plan is no longer open.")
+        plan = plan_metadata(row)
+        if sorted(d.date.isoformat() for d in payload.days) != [d["date"] for d in plan["days"]]:
+            raise HTTPException(400, "Complete all original dates exactly once.")
+        now = local_aja_now()
+        evidence, linked = [], []
+        for day in sorted(payload.days, key=lambda d: d.date):
+            date = day.date.isoformat()
+            if datetime.fromisoformat(date+"T"+day.return_time) > now:
+                raise HTTPException(400, "Actual return cannot be in the future.")
+            candidates = {e["id"]: e for e in aja_scan_candidates(con, user["employee_code"], date)}
+            item = {"date": date, "reason": day.reason.strip()}
+            for key, direction, scan_id, clock in (("departure","OUT",day.out_scan,day.departure),
+                                                   ("return_time","IN",day.in_scan,day.return_time)):
+                if scan_id is not None:
+                    event = candidates.get(scan_id)
+                    if not event or event["direction"] != direction or event["time"] != clock or scan_id in linked:
+                        raise HTTPException(409, "A selected scan changed or is already linked. Reopen the filing.")
+                    linked.append(scan_id)
+                    item[key] = {"source": "biometric", "time": clock, "punch_id": scan_id, "timestamp": event["timestamp"]}
+                else:
+                    if not item["reason"]:
+                        raise HTTPException(400, "Explain any manually declared time.")
+                    item[key] = {"source": "employee_declaration", "time": clock}
+            if day.out_scan and day.in_scan:
+                ordered = sorted(candidates.values(), key=lambda e: (e["timestamp"], e["id"]))
+                out_index = next(i for i,e in enumerate(ordered) if e["id"] == day.out_scan)
+                if out_index+1 >= len(ordered) or ordered[out_index+1]["id"] != day.in_scan:
+                    raise HTTPException(409, "Selected scans are not an adjacent OUT/IN pair. Contact HR.")
+            overlap = con.execute("""SELECT f.reference FROM aja_filing_days d JOIN aja_filings f ON f.id=d.filing_id
+                WHERE f.employee_code=? AND d.business_date=? AND d.departure<? AND d.return_time>?
+                AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=f.id)
+                AND NOT EXISTS (SELECT 1 FROM aja_filing_reviews r WHERE r.filing_id=f.id AND r.decision IN ('returned','disapproved'))
+                AND NOT EXISTS (SELECT 1 FROM aja_filing_cancellations c WHERE c.filing_id=f.id) LIMIT 1""",
+                (user["employee_code"],date,day.return_time,day.departure)).fetchone()
+            if overlap:
+                raise HTTPException(409, "Actual times overlap an existing filing: "+overlap["reference"])
+            evidence.append(item)
+        actual = EmployeeAjaInput(days=[AjaDay(date=d.date,departure=d.departure,return_time=d.return_time) for d in payload.days],
+                                  origin=row["origin"],destination=row["destination"],purpose=row["purpose"])
+        pdf = build_aja_packet(actual, {"name":row["employee_name"],"position":row["position"],"department":row["department"]}, ROOT/"aja-template.pdf")
+        render_saved_pdf(pdf)
+        cursor = con.execute("""INSERT INTO aja_filings(employee_code,reference,fingerprint,employee_name,
+            position,department,origin,destination,purpose,pdf) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (row["employee_code"],reference,"completed:"+reference,row["employee_name"],row["position"],row["department"],
+             row["origin"],row["destination"],row["purpose"],pdf))
+        fid = cursor.lastrowid
+        con.executemany("INSERT INTO aja_filing_days(filing_id,business_date,departure,return_time) VALUES(?,?,?,?)",
+                        [(fid,d.date.isoformat(),d.departure,d.return_time) for d in actual.days])
+        con.executemany("INSERT INTO aja_plan_scan_links(punch_id,filing_id) VALUES(?,?)", [(pid,fid) for pid in linked])
+        con.execute("UPDATE aja_plans SET completed_filing_id=?,completion_json=? WHERE id=?", (fid,json.dumps(evidence),row["id"]))
+        saved = con.execute("SELECT * FROM aja_filings WHERE id=?", (fid,)).fetchone()
+        return {"filing": filing_metadata(con,saved)}
 
 
 @router.post("/api/employee-portal/aja/file")
@@ -306,7 +502,8 @@ def employee_aja_filings(response: Response, user=Depends(employee_user)):
         archived = {row["filing_id"] for row in con.execute(
             "SELECT a.filing_id FROM aja_employee_filing_archive a JOIN aja_filings f ON f.id=a.filing_id WHERE f.employee_code=?",
             (user["employee_code"],))}
-        return {"filings": [{**filing_metadata(con, row), "archived": row["id"] in archived} for row in rows]}
+        filings = [{**filing_metadata(con, row), "archived": row["id"] in archived} for row in rows]
+        return {"filings": sorted(filings+pending_plans(con,user["employee_code"]),key=lambda f:f["filed_at"],reverse=True)}
 
 
 class AjaArchiveInput(BaseModel):
