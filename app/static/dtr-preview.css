@@ -259,3 +259,18 @@ body.print-document{box-sizing:border-box;margin:0;padding:var(--paper-margin);w
 #admin-aja-cancel-confirm{background:#244b9a;color:#fff}
 #admin-aja-cancel-confirm:not(:disabled):is(:hover,:focus-visible){background:#173b83;transform:translateY(-1px)}
 #admin-aja-cancel-form .admin-aja-review-actions{flex-wrap:wrap}
+
+
+/* Cancellation outcomes share the verified card's scale and animation.
+   Distinguish the recorded HR-confirmed late request from direct cancellation. */
+.admin-aja-verified-result.aja-cancellation-result{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:7px;padding:9px 10px;color:#536780;background:#f5f8fca0;border-color:#dce5f1}
+.aja-cancellation-result[data-kind=late]{color:#92501b;background:#fff7efa0;border-color:#ecd8c2}
+.aja-cancellation-result .admin-verified-ring,.aja-cancellation-result .admin-verified-check{stroke:currentColor}
+.aja-cancellation-copy{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.aja-cancellation-copy strong{font-size:11px;font-weight:650;line-height:1.35;color:inherit}
+.aja-cancellation-copy span,.aja-cancellation-copy small{font-size:10px;line-height:1.4;color:#637c9e}
+.aja-cancellation-result[data-kind=late] .aja-cancellation-copy span{color:#92501b}
+.aja-cancellation-reason{grid-column:1/-1;display:flex;flex-direction:column;gap:3px;padding-top:7px;border-top:1px solid #e5d8ca;color:#52688a;min-width:0}
+.aja-cancellation-reason span{font-size:10px;font-weight:650}
+.aja-cancellation-reason p{margin:0;padding:0;font-size:11px;color:#243e68;white-space:pre-wrap;overflow-wrap:anywhere}
+.aja-review-chip[data-status=cancelled][data-cancellation-kind=late]{background:#fce8d6;color:#92501b}
