@@ -11,6 +11,7 @@ import logging
 import sqlite3
 import sys
 import threading
+import time
 import unicodedata
 from contextlib import closing
 from pathlib import Path
@@ -245,24 +246,34 @@ def automatic_mapping(packet, diagnostics=None):
     return mapping
 
 
+_LIVE_STATE = {"configured": False, "available": None, "last_checked": None}
+
+
+def raw_source_enabled():
+    return os.getenv("MANUAL_DTR_SYNC_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on")
+
+
 def automatic_status():
     with _WORKER_LOCK:
-        return dict(_STATE)
+        return {**_STATE, "live_sheet": dict(_LIVE_STATE)}
 
 
-def sync_local_source():
-    """Reconcile a protected, locally refreshed snapshot. Never read Google credentials."""
+def sync_local_source(skip_roster=False):
+    """Reconcile a protected local snapshot independently of roster availability."""
     global _STATE
     roster_status = {}
     try:
         from app.bionet_roster import configured, sync_roster
-        if configured():
+        if not skip_roster and configured():
             try:
                 result = sync_roster()
                 roster_status = {'bionet_roster': result}
             except (OSError,ValueError,sqlite3.Error):
                 roster_status = {'bionet_roster_error': 'ZKBio roster sync failed; check the read-only database configuration.'}
-                raise ValueError(roster_status['bionet_roster_error'])
+                # Existing verified names remain usable even when Time.Net is offline.
+                logging.getLogger(__name__).warning("Roster sync unavailable; continuing manual DTR reconciliation.")
+        if not raw_source_enabled():
+            raise ValueError("Manual DTR backfill is disabled.")
         path = local_source_path()
         if path.stat().st_size > MAX_MANUAL_BYTES:
             raise ValueError('Manual DTR source exceeds 10 MB.')
@@ -286,7 +297,7 @@ def sync_local_source():
                  'new_days':counts['new'],'filled_days':counts['filled'],
                   'conflict_days':counts['conflict'],'invalid_rows':counts['invalid'],'last_checked':dt.datetime.now().isoformat(timespec='seconds')}
     except (OSError,ValueError,UnicodeError,RecursionError,sqlite3.Error) as exc:
-        known = {'No local manual DTR source configured.','Set an absolute local manual DTR path.',
+        known = {'Manual DTR backfill is disabled.','No local manual DTR source configured.','Set an absolute local manual DTR path.',
                  'Keep the manual DTR source outside cloud-synced folders.',
                  'Manual DTR source file was not found.','Manual DTR source exceeds 10 MB.',
                  'An administrator account is required for source attribution.',
@@ -299,17 +310,41 @@ def sync_local_source():
 
 
 def _poll_source():
+    global _LIVE_STATE
+    last_live = None
     while not _STOP.is_set():
         try:
             sync_local_source()
         except Exception:
             logging.getLogger(__name__).error('Manual DTR reconciliation failed; retrying next cycle.')
+        enabled = raw_source_enabled() and bool(os.getenv("MANUAL_DTR_GOOGLE_SHEET_ID", "").strip())
+        if enabled and (last_live is None or time.monotonic() - last_live >= 900):
+            last_live = time.monotonic()
+            try:
+                from app.refresh_manual_dtr import refresh_live_source
+                report = refresh_live_source()
+                state = {"configured": True, "available": report["applied"],
+                         "matched_employees": report["matched_employees"],
+                         "held_conflicting_rows": report["refresh"]["held_conflicting_rows"],
+                         "new_days": report["database_import"]["new_days"],
+                         "last_checked": dt.datetime.now().isoformat(timespec="seconds")}
+            except Exception:
+                # No sharing changes, credentials or sheet contents are logged.
+                # Keep the protected snapshot when the remote export is unavailable.
+                state = {"configured": True, "available": False,
+                         "message": "Google Sheet refresh unavailable; retained local records.",
+                         "last_checked": dt.datetime.now().isoformat(timespec="seconds")}
+            with _WORKER_LOCK:
+                _LIVE_STATE = state
+        elif not enabled:
+            with _WORKER_LOCK:
+                _LIVE_STATE = {"configured": False, "available": None, "last_checked": None}
         _STOP.wait(60)
 
 
 def start_local_source_sync():
     global _THREAD
-    if (not os.getenv('MANUAL_DTR_SOURCE_PATH') and not os.getenv('LOCALAPPDATA') and not os.getenv('BIONET_ROSTER_DB')) or 'pytest' in sys.modules or os.getenv('PYTEST_CURRENT_TEST') or os.getenv('QA_PORT'):
+    if (not os.getenv('MANUAL_DTR_SOURCE_PATH') and not os.getenv('LOCALAPPDATA') and not os.getenv('BIONET_ROSTER_DB') and not os.getenv('MANUAL_DTR_GOOGLE_SHEET_ID')) or 'pytest' in sys.modules or os.getenv('PYTEST_CURRENT_TEST') or os.getenv('QA_PORT'):
         return
     with _WORKER_LOCK:
         if _THREAD is not None and _THREAD.is_alive():
