@@ -415,3 +415,9 @@
 #aja-complete-cancel-plan{margin-right:auto;color:#a9233d}
 #aja-completion-dialog [hidden]{display:none!important}
 @media(max-width:460px){.aja-actual-grid{grid-template-columns:1fr}.aja-complete-heading,.aja-complete-body,.aja-complete-footer{padding:12px}}
+
+.employee-aja-detail-status[data-status=scheduled]{background:#e1ebfa;color:#315b96}
+.employee-aja-detail-status[data-status=plan_cancelled]{background:#fce1e5;color:#a51f35}
+#aja-preview-manage-plan{width:100%;box-sizing:border-box;min-height:36px;border-radius:8px;font-size:11px}
+#aja-preview-manage-plan[hidden]{display:none!important}
+#dtr-preview-dialog.employee-aja-detail-dialog .preview-actions button:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
