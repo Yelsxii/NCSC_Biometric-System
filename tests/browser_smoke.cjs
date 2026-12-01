@@ -807,6 +807,18 @@ with connect() as con:
     await page.locator('#dtr-preview-print:not(:disabled)').waitFor();
     const printable=page.frameLocator('#dtr-preview-frame');
     assert.equal(await printable.locator('.civil-copy').count(),2);
+    assert.equal(await page.locator('#dtr-preview-paper').inputValue(),'folio');
+    assert.equal(await printable.locator('body').getAttribute('data-paper'),'folio');
+    assert.ok(await printable.locator('body').evaluate(el=>{
+      const content=el.querySelector('.print-content'),layout=el.querySelector('.print-layout');
+      const a=content.getBoundingClientRect(),b=layout.getBoundingClientRect();
+      const rules=Array.from(el.ownerDocument.querySelector('style').sheet.cssRules);
+      const paper=rules.find(r=>r.type===CSSRule.PAGE_RULE);
+      return paper?.style.getPropertyValue('size')==='215.9mm 330.2mm'&&
+        Math.abs(parseFloat(getComputedStyle(content).paddingTop)-13*96/25.4)<1&&
+        b.top>=a.top&&b.bottom<=a.bottom+1;
+    }),'Folio page size and printable form bounds');
+
     assert.equal(await page.locator('#dtr-preview-note').isVisible(),false);
     assert.ok(await page.locator('#dtr-preview-download').isEnabled());
     assert.equal(await page.locator('.export-preview-stage').evaluate(el=>getComputedStyle(el).scrollbarColor),'rgb(184, 198, 221) rgba(0, 0, 0, 0)');
@@ -844,7 +856,7 @@ with connect() as con:
     // Exercise the actual renderer, not just preview images. Both original
     // seals must have visible red and blue pixels inside the final page boxes.
     const sealCheck=await page.evaluate(async()=>{
-      const frame=document.getElementById('dtr-preview-frame'),doc=frame.contentDocument,paper=dtrPaper.a4;
+      const frame=document.getElementById('dtr-preview-frame'),doc=frame.contentDocument,paper=dtrPaper[document.getElementById('dtr-preview-paper').value];
       const pdf=await loadLocalDtrPdf(frame);
       const opts={margin:DTR_NARROW_MM,image:{type:'png'},enableLinks:false,pagebreak:{mode:[]},
         html2canvas:{scale:3,backgroundColor:'#fff',logging:false,windowWidth:Math.ceil(paper.w*96/25.4),windowHeight:Math.ceil(paper.h*96/25.4)},
