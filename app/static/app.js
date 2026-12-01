@@ -270,8 +270,8 @@ function registerInitials(value){
   return (initial(tokens[0]||'')+(tokens.length>1?initial(tokens[tokens.length-1]):''))||'—';
 }
 function registerNameCell(row){
-  const name=row.display_name||'Name not synchronized';
-  return '<div class="register-identity"><span class="name-avatar" aria-hidden="true">'+esc(registerInitials(row.display_name))+
+  const name=profileDirectoryName(row);
+  return '<div class="register-identity"><span class="name-avatar" aria-hidden="true">'+esc(registerInitials(name))+
     '</span><strong>'+esc(name)+'</strong></div>';
 }
 function liveTime(stamp){
@@ -287,7 +287,7 @@ function liveMatches(row,key){
 }
 function renderRegister(){
     const q=$('employee-search').value.trim().toLowerCase();
-    const rows=lastEmployeeRows.filter(row=>liveMatches(row,liveFilter)&&(!q||String(row.employee_code).toLowerCase().includes(q)||String(row.display_name||'').toLowerCase().includes(q)));
+    const rows=lastEmployeeRows.filter(row=>liveMatches(row,liveFilter)&&(!q||[row.employee_code,row.display_name,profileDirectoryName(row),row.first_name,row.middle_name,row.last_name].some(value=>String(value??'').toLowerCase().includes(q))));
     const pending=lastEmployeeRows.some(row=>!row.live);
     document.querySelectorAll('[data-live-count]').forEach(el=>{setTextIfChanged(el,el.dataset.liveCount!=='all'&&pending?'—':String(lastEmployeeRows.filter(row=>liveMatches(row,el.dataset.liveCount)).length));});
     document.querySelectorAll('[data-live-filter]').forEach(el=>setAttrIfChanged(el,'aria-pressed',String(el.dataset.liveFilter===liveFilter)));
@@ -308,7 +308,7 @@ function renderRegister(){
       '<td>'+departmentCell(row.department)+'</td>'+
       '<td><span class="live-status live-'+esc(row.live?.status||'pending')+'" title="'+esc(row.live?.reason||'Live status is being updated')+'">'+esc(displayTitle(row.live?.label||'Updating'))+'</span></td>'+
       '<td class="live-last-update'+(row.live?.last_update?' has-update':'')+'" title="'+esc([row.live?.at?liveTime(row.live.at):'',row.live?.reason||''].filter(Boolean).join(' · '))+'">'+esc(row.live?.last_update||'—')+'</td>'+
-      '<td class="directory-action-cell"><button type="button" class="button primary row-action" data-employee="'+esc(row.employee_code)+'" aria-label="View attendance: '+esc(row.display_name||row.employee_code)+'">View attendance</button></td>'+
+      '<td class="directory-action-cell"><button type="button" class="button primary row-action" data-employee="'+esc(row.employee_code)+'" aria-label="View attendance: '+esc(profileDirectoryName(row))+'">View attendance</button></td>'+
       '</tr>'
     ).join(''):'<tr><td colspan="6" class="table-empty">No employees found.</td></tr>');
 }
@@ -317,7 +317,7 @@ async function openEmployee(code){
   cancelRegisterSearch();
   selectedEmployee=code;
   const row=lastEmployeeRows.find(x=>x.employee_code===code);
-  selectedName=row?.display_name||'Name not synchronized';
+  selectedName=profileDirectoryName(row||{});
   selectedDepartment=row?.department||'';
   $('detail-name').textContent=selectedName;
   $('detail-department').textContent=departmentLabel(selectedDepartment);
@@ -336,8 +336,8 @@ function updateProfileTabs(){
     node.classList.toggle('active',active);node.setAttribute('aria-pressed',String(active));
   });
 }
-// Format the directory only. Keep the stored full name and profile fields
-// intact for editing, identity matching, attendance and official documents.
+// Shared directory and attendance presentation. Keep stored full names and
+// profile fields intact for editing, identity matching and official documents.
 function profileDirectoryName(row){
   const clean=value=>String(value??'').trim().replace(/\s+/g,' ');
   const first=clean(row.first_name),last=clean(row.last_name);
@@ -754,7 +754,7 @@ function profileFieldMessage(id){
     return /^[A-Za-z0-9._-]{1,64}$/.test(value)?'':'Enter a valid biometric ID.';
   }
   if(id==='profile-middle'){
-    if(!value)return 'Middle initial is required.';
+    if(!value)return 'Middle Initial is required.';
     return normalizeProfileMiddleInitial(value)?'':'Enter one letter, e.g. V or V.';
   }
   const labels={'profile-first':'First name','profile-last':'Last name','profile-suffix':'Suffix','profile-position':'Position'};
@@ -1038,7 +1038,7 @@ async function loadDetail({quiet=false}={}){
     if(serial!==detailRequest || code!==selectedEmployee || month!==$('detail-month').value || currentPage!=='employees' || !session)return;
     if(quiet && document.querySelectorAll('dialog[open]').length)return;
     activeDtr=data;
-    selectedName=data.display_name||'Name not synchronized';
+    selectedName=profileDirectoryName(data);
     setTextIfChanged($('detail-name'),selectedName);
     setAttrIfChanged($('detail-name'),'title',data.name_source==='device'?'Name synchronized from K14 device; HR profile is separate':'Employee attendance');
     setTextIfChanged($('detail-department'),departmentLabel(data.department));
