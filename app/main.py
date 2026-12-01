@@ -49,10 +49,42 @@ if len(secret) < 32 or secret == "CHANGE_ME_TO_A_LONG_RANDOM_VALUE":
     raise RuntimeError("Set a random SECRET_KEY (at least 32 characters) in your .env file.")
 
 app = FastAPI(title="NCSC Biometric System", docs_url=None, redoc_url=None, openapi_url=None)
+class PortalSessionMiddleware:
+    """Choose exactly one session namespace per request; never merge identities.
+
+    Different cookie names and derived signing keys prevent cross-portal
+    authentication, including when a cookie is manually copied between names.
+    """
+    def __init__(self, app, secret_key: str, https_only: bool = False):
+        import hashlib
+        import hmac
+        def signing_key(portal: str) -> str:
+            return hmac.new(secret_key.encode("utf-8"), ("ncsc-session:" + portal).encode("utf-8"),
+                            hashlib.sha256).hexdigest()
+        options = dict(same_site="strict", https_only=https_only, max_age=8 * 60 * 60)
+        self.app = app
+        self.admin = SessionMiddleware(app, secret_key=signing_key("admin"),
+                                       session_cookie="ncsc_admin_session", **options)
+        self.employee = SessionMiddleware(app, secret_key=signing_key("employee"),
+                                          session_cookie="ncsc_employee_session",
+                                          path="/api/employee-portal", **options)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope.get("path", "")
+        if path == "/api/employee-portal" or path.startswith("/api/employee-portal/"):
+            await self.employee(scope, receive, send)
+        elif path.startswith("/api/"):
+            await self.admin(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
+
 app.add_middleware(
-    SessionMiddleware, secret_key=secret, session_cookie="ncsc_session",
-    same_site="strict", https_only=os.getenv("COOKIE_HTTPS_ONLY", "false").lower() == "true",
-    max_age=8 * 60 * 60,
+    PortalSessionMiddleware, secret_key=secret,
+    https_only=os.getenv("COOKIE_HTTPS_ONLY", "false").lower() == "true",
 )
 ROOT = Path(__file__).resolve().parent
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
