@@ -8,9 +8,9 @@
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/workspace.css?v=employees-168">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-45">
-  <link rel="stylesheet" href="/static/dtr-preview.css?v=26">
+  <link rel="stylesheet" href="/static/dtr-preview.css?v=27">
   <script src="/static/dtr-preview.js?v=22" defer></script>
-  <script src="/static/app.js?v=employees-77" defer></script>
+  <script src="/static/app.js?v=employees-78" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -434,15 +434,10 @@
         <div id="admin-aja-review-form" class="admin-aja-review-form">
           <p class="admin-aja-review-hint">Check the signed original before recording its decision.</p>
           <label class="admin-aja-verification"><input id="admin-aja-verified" type="checkbox"><span>I have verified the signed document.</span></label>
-          <textarea id="admin-aja-remarks" rows="2" maxlength="600" aria-label="Remarks" aria-describedby="admin-aja-remarks-hint" placeholder="Add remarks…"></textarea>
-          <small id="admin-aja-remarks-hint" class="admin-aja-review-hint admin-aja-remarks-hint">Required for return or disapproval.</small>
           <div id="admin-aja-review-error" class="admin-aja-review-error hidden" role="alert"></div>
           <div class="admin-aja-review-actions">
             <button type="button" id="admin-aja-approve" class="button primary" disabled><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Verify</button>
-            <div class="admin-aja-secondary-actions">
-              <button type="button" id="admin-aja-return" class="button outline" disabled>Return for correction</button>
-              <button type="button" id="admin-aja-disapprove" class="button outline" disabled>Disapprove</button>
-            </div>
+            <button type="button" id="admin-aja-disapprove" class="button outline" disabled>Disapprove</button>
           </div>
         </div>
       </aside>
