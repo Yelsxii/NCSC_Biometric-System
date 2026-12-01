@@ -198,13 +198,8 @@ async function loadRegister({quiet=false}={}){
     if(registerReady)renderRegister();
   }
   try{
-    // Render the inexpensive directory first; today's live computation follows separately.
-    if(!registerReady){
-      $('register-rows').innerHTML='<tr><td colspan="6" class="table-empty">Loading employees…</td></tr>';
-      const directory=await api('/api/employee-register?'+new URLSearchParams({month,live:'false'}));
-      if(!valid())return;
-      lastEmployeeRows=directory.items;registerReady=true;renderRegister();
-    }
+    // One request supplies the directory and live KPI values together.
+    if(!registerReady)$('register-rows').innerHTML='<tr><td colspan="6" class="table-empty">Loading employees…</td></tr>';
     if(!registerLiveAsOf){
       $('live-refresh-note').textContent='Updating live status…';$('live-refresh-note').hidden=false;
     }
@@ -216,8 +211,14 @@ async function loadRegister({quiet=false}={}){
   }catch(error){
     if(!valid())return;
     $('live-refresh-note').textContent='Attendance refresh failed';$('live-refresh-note').hidden=false;
-    if(!registerReady)$('register-rows').innerHTML='<tr><td colspan="6" class="table-empty">Unable to load employee attendance.</td></tr>';
-    if(!quiet&&!registerReady)toast(error.message,true);
+    if(!registerReady){
+      try{
+        const directory=await api('/api/employee-register?'+new URLSearchParams({month,live:'false'}));
+        if(!valid())return;
+        lastEmployeeRows=directory.items;registerReady=true;renderRegister();
+      }catch(_){if(valid())$('register-rows').innerHTML='<tr><td colspan="6" class="table-empty">Unable to load employee attendance.</td></tr>';}
+    }
+    if(valid()&&!quiet&&!registerReady)toast(error.message,true);
   }finally{
     if(registerInFlight===job)registerInFlight=null;
   }
@@ -1857,7 +1858,7 @@ async function initialize(){
 }
 
 /* Admin-only employee AJA monitor. No unsigned filing is posted to attendance. */
-let adminAjaRows=[],adminAjaTimer=null,adminAjaRequest=0,adminAjaLoading=false,adminAjaFilterControl=null,adminAjaBusy=false;
+let adminAjaRows=[],adminAjaReady=false,adminAjaTimer=null,adminAjaRequest=0,adminAjaLoading=false,adminAjaFilterControl=null,adminAjaBusy=false;
 let adminAjaPages=[],adminAjaPage=0,adminAjaZoom=1,adminAjaFit=true,adminAjaReview=null,adminAjaReviewSaving=false;
 const adminAjaApi='/api/admin/aja/filings';
 const ajaStatusLabels={awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
@@ -1892,7 +1893,7 @@ function startAdminAjaRefresh(){
 }
 function resetAdminAja(){
   stopAdminAjaRefresh();closeAdminAjaFilter();closeAdminAjaPreview();
-  adminAjaRows=[];adminAjaBusy=false;adminAjaReviewSaving=false;
+  adminAjaRows=[];adminAjaReady=false;adminAjaBusy=false;adminAjaReviewSaving=false;
   $('admin-aja-search').value='';$('admin-aja-status-filter').value='all';$('admin-aja-rows').replaceChildren();$('admin-aja-count').textContent='';adminAjaMessage('');
 }
 function adminAjaMessage(message){const node=$('admin-aja-message');node.textContent=message;node.classList.toggle('hidden',!message);}
@@ -1922,13 +1923,14 @@ function renderAdminAja(){
 async function loadAdminAja(quiet=false){
   if(!adminAjaAllowed()||adminAjaLoading)return;
   const owner=session,request=++adminAjaRequest;adminAjaLoading=true;
-  if(!quiet){$('admin-aja-rows').innerHTML='<tr><td colspan="8" class="table-empty">Loading filings…</td></tr>';adminAjaMessage('');}
+  if(!adminAjaReady){$('admin-aja-rows').innerHTML='<tr><td colspan="8" class="table-empty">Loading filings…</td></tr>';}
+  else if(!quiet){renderAdminAja();}
   try{
     const data=await api(adminAjaApi);
     if(owner!==session||request!==adminAjaRequest||!adminAjaAllowed())return;
     if(adminAjaBusy||$('admin-aja-preview-dialog').open)return;
-    adminAjaRows=data.filings;renderAdminAja();adminAjaMessage('');
-  }catch(error){if(owner===session&&request===adminAjaRequest&&adminAjaAllowed()){if(!quiet){adminAjaRows=[];renderAdminAja();}adminAjaMessage(error.message);}}
+    adminAjaRows=data.filings;adminAjaReady=true;renderAdminAja();adminAjaMessage('');
+  }catch(error){if(owner===session&&request===adminAjaRequest&&adminAjaAllowed()){if(!adminAjaReady){$('admin-aja-rows').innerHTML='<tr><td colspan="8" class="table-empty">Could not load filings.</td></tr>';}adminAjaMessage(adminAjaReady?'Refresh failed. Showing last loaded filings. '+error.message:error.message);}}
   finally{if(request===adminAjaRequest)adminAjaLoading=false;}
 }
 function closeAdminAjaFilter(){adminAjaFilterControl?.close();}
