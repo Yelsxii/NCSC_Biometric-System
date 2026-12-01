@@ -21,6 +21,10 @@ def sync_k14() -> None:
     )
     if result["outcome"] == "success":
         print(f"Device names updated: {result.get('names_updated', 0)}")
+        if "roster_discovered" in result:
+            print(f"Directory entries discovered/updated: {result['roster_discovered']}")
+        if result.get("roster_discovery_warning"):
+            print(result["roster_discovery_warning"])
     if result["outcome"] != "success":
         print(result["error_message"] or "Connector sync failed.")
         raise SystemExit(1)
@@ -145,6 +149,17 @@ def main() -> None:
         except KeyboardInterrupt:
             return
         raise SystemExit(result)
+    if command == ["sync-roster"]:
+        from app.k14_sync import direct_roster_enabled, sync_direct_roster
+        initialize()
+        if not direct_roster_enabled():
+            raise SystemExit("Enable direct roster discovery in the local .env first.")
+        try:
+            changed = sync_direct_roster()
+        except Exception:
+            raise SystemExit("Roster read failed. Check K14 connection and pyzk Python path; existing data preserved.")
+        print(f"Directory entries discovered/updated: {changed}")
+        return
     if command == ["sync-k14"]:
         sync_k14()
         return
@@ -216,7 +231,7 @@ def main() -> None:
         print("Employee portal account ready. Provide credentials privately.")
         return
     if command != ["create-admin"]:
-        raise SystemExit("Usage: python -m app.cli create-admin | void-scan <employee_id> <timestamp> <reason> | create-employee-account | disable-employee-account | import-positions <reference.json> [--apply] | sync-k14 | k14-status | poll-k14 | inspect-bionet <path> | sync-bionet | inspect-bionet-workcodes | inspect-bionet-attendance")
+        raise SystemExit("Usage: python -m app.cli create-admin | void-scan <employee_id> <timestamp> <reason> | create-employee-account | disable-employee-account | import-positions <reference.json> [--apply] | sync-roster | sync-k14 | k14-status | poll-k14 | inspect-bionet <path> | sync-bionet | inspect-bionet-workcodes | inspect-bionet-attendance")
     initialize()
     username = input("Admin username: ").strip().lower()
     if not re.fullmatch(r"[a-z0-9._-]{3,40}", username):
