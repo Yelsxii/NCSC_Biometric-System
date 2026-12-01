@@ -260,7 +260,8 @@
 .clock-picker-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin-top:9px}
 #review-reason-field{margin-top:8px}
 
-/* Single readable status badge; travel reference stays in its merged time cell. */
+/* Single readable status pill, aligned with AJA and employment chips.
+   Travel reference stays in its merged time cell. */
 .workspace .attendance-sheet .dtr-grid{min-width:960px}
 .workspace .attendance-sheet .dtr-col-clock{width:8%}
 .workspace .attendance-sheet .dtr-col-total{width:8%}
@@ -268,9 +269,11 @@
 .workspace .attendance-sheet .dtr-col-action{width:8%}
 .workspace .attendance-sheet .dtr-grid .day-activities{padding:5px 10px;vertical-align:middle}
 .workspace .attendance-sheet .monitor-remark{
-  display:inline-block;font-size:11px;line-height:1.25;font-weight:600;
-  padding:4px 8px;margin:0;border:0;border-radius:6px;
-  white-space:normal;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box;
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:23px;max-width:100%;box-sizing:border-box;
+  font-size:11px;line-height:1.25;font-weight:700;text-align:center;
+  padding:4px 10px;margin:0;border:0;border-radius:999px;
+  white-space:normal;overflow-wrap:anywhere;
   background:#e0e7f0;color:#4b5f7a;
 }
 .workspace .attendance-sheet .remark-complete{background:#cfeadb;color:#216743}
