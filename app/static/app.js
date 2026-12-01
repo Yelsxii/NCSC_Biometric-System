@@ -1811,7 +1811,7 @@ function renderAjaCancellation(f,formatDate){
   card.querySelector('strong').textContent=late?'Late cancellation':'Filing cancelled';
   const timing=document.createElement('span');timing.textContent=late?'Confirmed':'Before scheduled departure';
   const copy=card.querySelector('.aja-cancellation-copy');
-  if(late)copy.insertBefore(timing,copy.querySelector('small'));else copy.append(timing);
+  copy.append(timing);
   card.querySelector('small').textContent=formatDate(late?(f.cancellation_request.decided_at||f.cancelled_at):f.cancelled_at);
   if(late&&f.cancellation_request.reason){
     const reason=document.createElement('div');reason.className='aja-cancellation-reason';
