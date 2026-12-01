@@ -481,15 +481,19 @@ function closeFilingMenu(restore=false){
     if(restore&&context.trigger.isConnected)context.trigger.focus({preventScroll:true});
   }
 }
+function filingActions(status,canCancel,canRequestCancel){
+  return {download:status!=='cancelled',modify:status!=='cancelled'&&(status==='awaiting_signatures'||!!canCancel||!!canRequestCancel)};
+}
 function openFilingMenu(trigger,reference,owner){
   if(!owner||owner!==account||filingActionBusy)return;
   if(filingMenuContext?.trigger===trigger){closeFilingMenu(true);return;}
   closeFilingMenu();
   filingMenuContext={trigger,reference,owner};
   const cancelApproved=trigger.dataset.canCancel==='true',late=trigger.dataset.canRequestCancel==='true';
-  $('profile-menu-delete').hidden=trigger.dataset.status!=='awaiting_signatures'&&!cancelApproved&&!late;
+  const available=filingActions(trigger.dataset.status,cancelApproved,late);
+  $('profile-menu-delete').hidden=!available.modify;
   $('profile-menu-delete').querySelector('span').textContent=late?'Request cancellation':cancelApproved?'Cancel filing':'Delete';
-  $('aja-menu-download').hidden=trigger.dataset.status==='cancelled';
+  $('aja-menu-download').hidden=!available.download;
   filingMenu.showPopover();
   const r=trigger.getBoundingClientRect(),w=filingMenu.offsetWidth,h=filingMenu.offsetHeight;
   filingMenu.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';
@@ -497,15 +501,14 @@ function openFilingMenu(trigger,reference,owner){
   trigger.setAttribute('aria-expanded','true');
   $('aja-menu-view').focus({preventScroll:true});
 }
-async function runFilingAction(action){
-  const context=filingMenuContext;
+async function runFilingAction(action,context=filingMenuContext){
   if(!context||context.owner!==account||filingActionBusy)return;
-  closeFilingMenu(true);filingActionBusy=true;context.trigger.disabled=true;historyMessage('');
+  closeFilingMenu(true);filingActionBusy=true;context.trigger.disabled=true;context.trigger.setAttribute('aria-busy','true');historyMessage('');
   try{
     if(action==='view')await openFiledDocument(context.reference,context.owner);
     else await downloadFiledPdf(context.reference,context.owner);
   }catch(err){if(context.owner===account)historyMessage(err.message,true);}
-  finally{filingActionBusy=false;context.trigger.disabled=false;}
+  finally{filingActionBusy=false;context.trigger.disabled=false;context.trigger.removeAttribute('aria-busy');}
 }
 $('aja-menu-view').addEventListener('click',()=>runFilingAction('view'));
 $('aja-menu-download').addEventListener('click',()=>runFilingAction('download'));
@@ -570,7 +573,18 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('resize',()=>closeFilingMenu());
 document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',()=>closeFilingMenu(),{passive:true});
 function filingMenuButton(reference,owner,status,canCancel,canRequestCancel){
-  const button=document.createElement('button');button.type='button';button.className='profile-more aja-filing-action';
+  const button=document.createElement('button');button.type='button';
+  const available=filingActions(status,canCancel,canRequestCancel);
+  if(!available.download&&!available.modify){
+    button.className='button primary row-action aja-filing-action aja-filing-view';
+    button.textContent='View';
+    button.setAttribute('aria-label','View filing '+reference);
+    button.setAttribute('aria-haspopup','dialog');
+    button.setAttribute('aria-controls','dtr-preview-dialog');
+    button.addEventListener('click',()=>void runFilingAction('view',{trigger:button,reference,owner}));
+    return button;
+  }
+  button.className='profile-more aja-filing-action';
   button.dataset.filingMenu='';button.dataset.status=status;button.dataset.canCancel=String(!!canCancel);button.dataset.canRequestCancel=String(!!canRequestCancel);button.setAttribute('aria-haspopup','true');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','profile-action-menu');button.setAttribute('aria-label','Actions for '+reference);
   button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
   button.addEventListener('click',()=>openFilingMenu(button,reference,owner));
