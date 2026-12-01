@@ -194,11 +194,9 @@
 .workspace #aja-filings-panel .aja-history-footer{display:flex;align-items:center;justify-content:space-between;flex:none;gap:8px;min-height:32px;margin-top:8px;padding:0 1px;border-color:transparent;color:#607a9e;font-size:10px}
 .workspace #aja-filings-panel .aja-archive-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:30px;padding:0 9px;border:1px solid #d1deef;border-radius:8px;background:#f5f8fd;color:#365985;font-size:10.5px;font-weight:650;white-space:nowrap;box-shadow:none;transition:background-color .22s ease,border-color .22s ease,color .22s ease}
 .workspace #aja-filings-panel .aja-archive-button svg{width:14px;height:14px;flex:none;transition:color .22s ease}
-.workspace #aja-filings-panel .aja-archive-count{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:#e2ebf8;color:#345985;font-size:10px;font-weight:700;transition:background-color .22s ease,color .22s ease}
 .workspace #aja-filings-panel .aja-archive-button:is(:hover,:focus-visible){background:#dce8fa;border-color:#b7cbe8;color:#244b9a}
-.workspace #aja-filings-panel .aja-archive-button:is(:hover,:focus-visible) .aja-archive-count{background:#244b9a;color:#fff}
 .workspace #aja-filings-panel .aja-archive-button:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
-@media(prefers-reduced-motion:reduce){.workspace #aja-filings-panel :is(.aja-archive-button,.aja-archive-count,#aja-archive-back,#aja-archive-back svg){transition:none;transform:none!important}}
+@media(prefers-reduced-motion:reduce){.workspace #aja-filings-panel :is(.aja-archive-button,#aja-archive-back,#aja-archive-back svg){transition:none;transform:none!important}}
 .workspace #aja-filings-panel .aja-filings-table .aja-reference-cell{font-size:10.5px;white-space:normal;overflow-wrap:anywhere}
 .workspace #aja-filings-panel .aja-filing-action:disabled{opacity:.45;cursor:wait}
 .workspace #aja-filings-panel .aja-filings-message{margin:0 0 10px;font-size:11px;font-weight:600;color:#385780;overflow-wrap:anywhere}
