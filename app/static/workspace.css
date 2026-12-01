@@ -1617,3 +1617,12 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 /* HR directory shortcuts preserve the explicit action controls and native table semantics. */
 .workspace #attendance-register-panel #register-rows tr:has([data-employee])>td:not(.directory-action-cell),.workspace #employee-profile-panel #profile-rows tr:has([data-profile-more])>td:not(.directory-action-cell){cursor:pointer}
 .workspace #employee-profile-panel:has(#profile-archive-toggle[aria-pressed=true]) #profile-rows tr>td:not(.directory-action-cell){cursor:default}
+
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=scheduled]{--aja-pill-bg:#e1ebfa;--aja-pill-ink:#315b96;--aja-pill-active:#315b96}
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=plan_cancelled]{--aja-pill-bg:#fce1e5;--aja-pill-ink:#a51f35;--aja-pill-active:#b1263d}
+.aja-review-chip[data-status=scheduled]{background:#e1ebfa;color:#315b96}
+.aja-review-chip[data-status=plan_cancelled]{background:#fce1e5;color:#a51f35}
+#admin-aja-paper[hidden],#admin-aja-plan-details[hidden]{display:none!important}
+.aja-plan-details{width:min(460px,100%);box-sizing:border-box;margin:24px auto;padding:24px;border:1px solid #dce6f4;border-radius:14px;background:#fff;color:#243e68;display:grid;gap:16px}
+.aja-plan-details small,.aja-evidence-detail{display:block;font-size:11px;color:#526b8c;line-height:1.5;overflow-wrap:anywhere}
+.aja-plan-details p{margin:4px 0 0;overflow-wrap:anywhere}
