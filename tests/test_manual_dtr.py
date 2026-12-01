@@ -881,3 +881,11 @@ def test_closed_day_without_complete_pair_does_not_invent_deficit():
     present_day(day)
     assert day['monitoring']['undertime_seconds'] is None
     assert day['display_remark']=='Undertime for review'
+
+def test_exact_dtr_name_matching_ignores_explicit_doctor_title():
+    from app.manual_dtr import identity
+    assert identity("Dr. Maria Elena R. Example") == identity("MARIA ELENA R. EXAMPLE")
+    assert identity("Example, Dr. Maria Elena R.") == identity("Maria Elena R. Example")
+    assert identity("Dr. Maria Elena R. Example") != identity("Maria Elena S. Example")
+    assert identity("Drew Example") == "drew example"
+    assert identity("Drake Example") == "drake example"
