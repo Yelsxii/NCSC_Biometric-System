@@ -84,18 +84,37 @@ def parsed_person(source, person):
                                  "people": [person]}))["groups"][0]
 
 
+def raw_date(row):
+    try:
+        return date_value(row["values"][0])
+    except (ValueError, TypeError, OverflowError, KeyError, IndexError):
+        return None
+
+
+def raw_values(row):
+    values = row["values"]
+    return values + [None] * (15 - len(values))
+
+
 def safe_merge(source, old, new):
-    """Preserve old source identity and historical values; refuse moved/conflicting rows."""
+    """Preserve old source identity and historical values; isolate conflicting dates."""
     prior = parsed_person(source, old)
     incoming = parsed_person(source, new)
     by_date = {r["date"]: r for r in prior["rows"]}
     old_raw = {r["row"]: r for r in old["rows"]}
+    # A malformed old row-number collision must never be silently discarded.
+    if len(old_raw) != len(old["rows"]):
+        return old, len(incoming["rows"])
     conflicts = 0
     for r in incoming["rows"]:
-        previous = by_date.get(r["date"])
+        day, number = r["date"], r["source_row"]
+        previous = by_date.get(day)
+        same_date = [item for item in old_raw.values() if raw_date(item) == day]
         if previous:
             before, after = previous["data"], r["data"]
-            if previous["source_row"] != r["source_row"]:
+            if before == after:
+                continue
+            if previous["source_row"] != number:
                 conflicts += 1
                 continue
             if any(before["times"].get(k) and before["times"][k] != after["times"].get(k)
@@ -106,18 +125,43 @@ def safe_merge(source, old, new):
                    for k in ("aja", "reported_total", "reported_ut", "reported_ot", "reported_status")):
                 conflicts += 1
                 continue
-        elif r["source_row"] in old_raw:
-            existing = old_raw[r["source_row"]]
-            try:
-                existing_date = date_value(existing["values"][0])
-            except (ValueError, TypeError, OverflowError):
-                conflicts += 1
-                continue
-            if existing_date != r["date"]:
-                conflicts += 1
-                continue
-        old_raw[r["source_row"]] = r["original"]
-    return {**old, "rows": sorted(old_raw.values(), key=lambda r: r["row"])}, conflicts
+        if number in old_raw and raw_date(old_raw[number]) != day:
+            conflicts += 1
+            continue
+        # The parser permits identical duplicate rows in the old snapshot. If
+        # only the canonical row is updated, those duplicates would turn into
+        # conflicting dates. Remove only exact duplicates of that old canonical
+        # record; keep its original row number for database provenance.
+        redundant = set()
+        if previous:
+            redundant = {item["row"] for item in same_date
+                         if item["row"] != number and
+                         raw_values(item) == raw_values(previous["original"])}
+        proposed = [item for item in same_date
+                    if item["row"] != number and item["row"] not in redundant]
+        proposed.append(r["original"])
+        proposed.sort(key=lambda item: item["row"])
+        # Validate this single date before changing the snapshot. Old raw rows
+        # that were skipped by the parser can otherwise reintroduce a collision.
+        try:
+            checked = parsed_person(source, {**old, "rows": proposed})
+        except ValueError:
+            conflicts += 1
+            continue
+        if len(checked["rows"]) != 1 or checked["rows"][0]["source_row"] != number or checked["rows"][0]["data"] != r["data"]:
+            conflicts += 1
+            continue
+        for duplicate in redundant:
+            old_raw.pop(duplicate)
+        old_raw[number] = r["original"]
+    merged = {**old, "rows": sorted(old_raw.values(), key=lambda item: item["row"])}
+    # Final per-tab guard: leave the original untouched if any remaining
+    # historical anomaly prevents the combined package from parsing.
+    try:
+        parsed_person(source, merged)
+    except ValueError:
+        return old, len(incoming["rows"])
+    return merged, conflicts
 
 
 def main():
@@ -164,7 +208,7 @@ def main():
     old_people = list(old["people"])
     counts = {"matched_tabs": len(mapping), "new_tabs": 0, "updated_tabs": 0,
               "unmatched_tabs": len(candidates) - bad_tabs - len(mapping),
-              "invalid_tabs": bad_tabs, "held_conflicting_rows": 0}
+              "invalid_tabs": bad_tabs, "held_conflicting_rows": 0, "held_tabs": []}
     for person in candidate_packet["people"]:
         if person["key"] not in mapping:
             continue
@@ -191,6 +235,8 @@ def main():
         merged, conflicts = safe_merge(source, old_people[i], person)
         old_people[i] = merged
         counts["held_conflicting_rows"] += conflicts
+        if conflicts:
+            counts["held_tabs"].append({"sheet": person["sheet"], "rows": conflicts})
         counts["updated_tabs"] += 1
     new = {**old, "people": old_people}
     data = encoded(new)
