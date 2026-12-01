@@ -65,6 +65,21 @@ CREATE TABLE IF NOT EXISTS punches (
 CREATE INDEX IF NOT EXISTS idx_punch_date ON punches(happened_at);
 CREATE INDEX IF NOT EXISTS idx_punch_employee ON punches(employee_code,happened_at);
 CREATE INDEX IF NOT EXISTS idx_punch_work_code ON punches(device_id,work_code);
+-- Keep source rows intact. An audited void excludes the exact employee/second
+-- even if a later import provides another representation of that same scan.
+CREATE TABLE IF NOT EXISTS punch_voids (
+ employee_code TEXT NOT NULL,
+ happened_at TEXT NOT NULL,
+ punch_id INTEGER NOT NULL UNIQUE REFERENCES punches(id),
+ reason TEXT NOT NULL CHECK(length(trim(reason))>0),
+ voided_by INTEGER NOT NULL REFERENCES users(id),
+ voided_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(employee_code,happened_at)
+);
+CREATE VIEW IF NOT EXISTS active_punches AS
+ SELECT p.* FROM punches p WHERE NOT EXISTS (
+ SELECT 1 FROM punch_voids v WHERE v.employee_code=p.employee_code AND v.happened_at=p.happened_at
+ );
 CREATE TABLE IF NOT EXISTS k14_sync_events (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  device_ip TEXT NOT NULL,
@@ -304,7 +319,8 @@ def initialize() -> None:
                  "bionet-evidence" if "bionet_attendance_evidence" not in tables else
                  "aja-filing" if "aja_filings" not in tables else
                  "aja-deletions" if "aja_filing_deletions" not in tables else
-                 "aja-reviews" if "aja_filing_reviews" not in tables else None)
+                 "aja-reviews" if "aja_filing_reviews" not in tables else
+                 "punch-voids" if "punch_voids" not in tables else None)
         if phase and "punches" in tables:
             if con.execute("SELECT COUNT(*) FROM punches").fetchone()[0]:
                 folder = database_path().parent / "backups"
