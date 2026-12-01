@@ -49,3 +49,29 @@ def test_skipped_old_invalid_row_cannot_reintroduce_duplicate_date():
     assert held == 1
     assert merged["rows"] == [old, other]
     assert len(parsed_person(SOURCE, merged)["rows"]) == 1
+
+def test_individual_dtr_with_blank_date_header_is_read():
+    from app.refresh_manual_dtr import read_person
+
+    class Sheet:
+        title = "SYNTHETIC_DTR"
+
+        def iter_rows(self, min_row, max_col, values_only, max_row=None):
+            if min_row == 1:
+                rows = [
+                    ["DAILY TIME RECORDS"],
+                    [],
+                    ["NAME:", "Synthetic Employee"],
+                    ["MONTH:", "November 2026"],
+                    [],
+                    [" ", "DAY", "AM TIME-IN", "AM TIME-OUT", "PM TIME-IN", "PM TIME-OUT"],
+                ]
+            else:
+                rows = [["2026-11-27", "Friday", "08:00", "12:00", "13:00", "17:00"]]
+            return iter(tuple(row + [None] * (max_col - len(row))) for row in rows)
+
+    person = read_person(Sheet(), None, "2026-12-01")
+    assert person["name"] == "Synthetic Employee"
+    assert person["rows"][0]["row"] == 7
+    assert parsed_person(SOURCE, person)["rows"][0]["data"]["times"]["pm_out"] == "17:00:00"
+
