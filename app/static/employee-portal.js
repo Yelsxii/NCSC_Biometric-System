@@ -434,6 +434,15 @@ function identity(){
   $('aja-avatar').textContent=account?.name?.split(',').map(part=>part.trim()[0]||'').join('').toUpperCase()||'—';
   updateSummary();
 }
+function setEmployeeDocumentGroup(group){
+  document.querySelectorAll('#workspace [data-doc-group]').forEach(node=>{
+    const open=node.dataset.docGroup===group;
+    node.classList.toggle('is-open',open);
+    const toggle=node.querySelector('[data-doc-toggle]');
+    toggle.setAttribute('aria-expanded',String(open));
+    node.querySelector('.employee-doc-submenu').inert=!open;
+  });
+}
 function selectPage(page){
   closeTimePicker();closeCalendar();closeFilingMenu();
   document.querySelectorAll('#workspace .page[data-view]').forEach(node=>node.classList.toggle('hidden',node.dataset.view!==page));
@@ -442,6 +451,10 @@ function selectPage(page){
     button.classList.toggle('active',active);
     if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   });
+  const selected=document.querySelector('#workspace .nav-item[data-page].active');
+  const group=selected?.closest('[data-doc-group]')?.dataset.docGroup;
+  document.querySelectorAll('#workspace [data-doc-group]').forEach(node=>node.classList.toggle('has-current',node.dataset.docGroup===group));
+  if(group)setEmployeeDocumentGroup(group);
   $('section-name').textContent=page==='filings'?'My AJA Filings':'AJA / Official Business';
 }
 function historyMessage(message,error=false){
@@ -600,6 +613,10 @@ async function loadFilings(quiet=false){
 function refreshEmployeeFilings(){if(account&&!document.hidden&&!document.querySelector('[data-view=filings]').classList.contains('hidden'))void loadFilings(true);}
 window.setInterval(refreshEmployeeFilings,15000);
 document.addEventListener('visibilitychange',refreshEmployeeFilings);
+document.querySelectorAll('#workspace [data-doc-toggle]').forEach(button=>button.addEventListener('click',()=>{
+  if(busyFiling||filingActionBusy)return;
+  setEmployeeDocumentGroup(button.getAttribute('aria-expanded')==='true'?'':button.dataset.docToggle);
+}));
 document.querySelectorAll('#workspace .nav-item[data-page]').forEach(button=>button.addEventListener('click',()=>{
   if(busyFiling||filingActionBusy)return;selectPage(button.dataset.page);historyMessage('');if(button.dataset.page==='filings')loadFilings();
 }));
