@@ -1909,9 +1909,8 @@ function displayAdminAjaReview(f){
   $('admin-aja-review-form').classList.toggle('hidden',!pending);
   const result=$('admin-aja-review-result');result.classList.toggle('hidden',pending);result.replaceChildren();
   if(!pending){
-    const title=document.createElement('h4');title.textContent='Review completed';result.append(title);
-    const when=document.createElement('p');when.textContent='Reviewed '+adminAjaFiled(f.reviewed_at);result.append(when);
-    if(f.review_remarks){const label=document.createElement('strong'),note=document.createElement('p');label.textContent='Remarks';note.textContent=f.review_remarks;result.append(label,note);}
+    const when=document.createElement('p');when.textContent=(f.status==='approved'?'Verified ':'Recorded ')+adminAjaFiled(f.reviewed_at);result.append(when);
+    if(f.review_remarks){const note=document.createElement('p');note.textContent=f.review_remarks;result.append(note);}
     if(f.status==='approved'){const note=document.createElement('p');note.textContent='Authorized approval verified. Attendance credit remains subject to actual attendance verification.';result.append(note);}
   }
   $('admin-aja-verified').checked=false;$('admin-aja-remarks').value='';adminAjaReviewError('');updateAdminAjaReviewButtons();
@@ -1928,7 +1927,7 @@ async function submitAdminAjaReview(decision){
   const f=adminAjaReview,owner=session;
   if(!f||f.status!=='awaiting_signatures'||!adminAjaAllowed()||adminAjaReviewSaving)return;
   const verified=$('admin-aja-verified').checked,remarks=$('admin-aja-remarks').value.trim();
-  if(decision!=='returned'&&!verified){adminAjaReviewError('Verify the authorized decision first.');return;}
+  if(decision!=='returned'&&!verified){adminAjaReviewError('Confirm the signed document first.');return;}
   if(decision!=='approved'&&!remarks){adminAjaReviewError('Enter the reason for the decision.');return;}
   adminAjaReviewSaving=true;adminAjaReviewError('');
   const dialog=$('admin-aja-preview-dialog');dialog.setAttribute('aria-busy','true');updateAdminAjaReviewButtons();
@@ -1936,7 +1935,7 @@ async function submitAdminAjaReview(decision){
     const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/review',{method:'POST',body:JSON.stringify({decision,remarks,authorized_decision_verified:verified})});
     if(owner!==session||!adminAjaAllowed())return;
     adminAjaRows=adminAjaRows.map(row=>row.reference===f.reference?{...row,...result.filing}:row);
-    renderAdminAja();displayAdminAjaReview(result.filing);toast('AJA review saved.');
+    renderAdminAja();displayAdminAjaReview(result.filing);toast(decision==='approved'?'Signed AJA verified.':decision==='returned'?'AJA returned for correction.':'Disapproval recorded.');
   }catch(error){if(owner===session)adminAjaReviewError(error.message);}
   finally{adminAjaReviewSaving=false;dialog.removeAttribute('aria-busy');updateAdminAjaReviewButtons();}
 }
