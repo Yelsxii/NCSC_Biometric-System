@@ -131,3 +131,32 @@ def build_aja_pdf(data: AjaPrintInput, template: Path) -> bytes:
     output = BytesIO()
     writer.write(output)
     return output.getvalue()
+
+def folio_print_pdf(original: bytes) -> bytes:
+    """Print copy only: retain artwork and request the PDF's physical page size."""
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import BooleanObject, DictionaryObject, NameObject
+
+    reader = PdfReader(BytesIO(original))
+    if not reader.pages:
+        raise ValueError("AJA PDF has no pages.")
+    for page in reader.pages:
+        if (abs(float(page.mediabox.width) - 612) > 1
+                or abs(float(page.mediabox.height) - 936) > 1
+                or abs(float(page.cropbox.width) - 612) > 1
+                or abs(float(page.cropbox.height) - 936) > 1
+                or page.rotation or float(page.user_unit) != 1):
+            raise ValueError("AJA print requires portrait Folio (8.5 x 13 inches).")
+    writer = PdfWriter()
+    writer.clone_document_from_reader(reader)
+    prefs = writer.root_object.get("/ViewerPreferences")
+    if prefs is None:
+        prefs = DictionaryObject()
+        writer.root_object[NameObject("/ViewerPreferences")] = prefs
+    else:
+        prefs = prefs.get_object()
+    prefs[NameObject("/PrintScaling")] = NameObject("/None")
+    prefs[NameObject("/PickTrayByPDFSize")] = BooleanObject(True)
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
