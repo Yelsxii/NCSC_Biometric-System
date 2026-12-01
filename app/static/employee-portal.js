@@ -492,7 +492,7 @@ function openFilingMenu(trigger,reference,owner){
   const cancelApproved=trigger.dataset.canCancel==='true',late=trigger.dataset.canRequestCancel==='true';
   const planned=trigger.dataset.isPlan==='true';
   const available=planned?{download:false,modify:false}:filingActions(trigger.dataset.status,cancelApproved,late);
-  $('aja-menu-complete').hidden=!planned||trigger.dataset.status==='plan_cancelled';
+  $('aja-menu-complete').hidden=!planned||trigger.dataset.canComplete!=='true';
   $('aja-menu-view').querySelector('span').textContent=planned?'View details':'View';
   $('profile-menu-delete').hidden=!available.modify;
   $('profile-menu-delete').querySelector('span').textContent=late?'Request cancellation':cancelApproved?'Cancel filing':'Delete';
@@ -538,7 +538,7 @@ function updateArchiveNavigation(){
   $('aja-new-filing').hidden=showArchivedFilings;
 }
 async function navigateFilingArchive(archived){
-  if(!account||filingActionBusy||busyFiling||showArchivedFilings===archived)return;
+  if(!account||filingActionBusy||busyFiling||completionBusy||showArchivedFilings===archived)return;
   const owner=account;
   showArchivedFilings=archived;updateArchiveNavigation();historyMessage('');
   const target=$(archived?'aja-archive-back':'aja-archive-toggle');
@@ -608,8 +608,8 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',()=>closeFilingMenu());
 document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',()=>closeFilingMenu(),{passive:true});
-function filingMenuButton(reference,owner,status,canCancel,canRequestCancel,archived,isPlan){
-  const button=document.createElement('button');button.type='button';button.dataset.archived=String(!!archived);button.dataset.isPlan=String(!!isPlan);
+function filingMenuButton(reference,owner,status,canCancel,canRequestCancel,archived,isPlan,canComplete){
+  const button=document.createElement('button');button.type='button';button.dataset.archived=String(!!archived);button.dataset.isPlan=String(!!isPlan);button.dataset.canComplete=String(!!canComplete);
   button.className='profile-more aja-filing-action';
   button.dataset.filingMenu='';button.dataset.status=status;button.dataset.canCancel=String(!!canCancel);button.dataset.canRequestCancel=String(!!canRequestCancel);button.setAttribute('aria-haspopup','true');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','profile-action-menu');button.setAttribute('aria-label','Actions for '+reference);
   button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
@@ -656,7 +656,7 @@ function renderFilings(filings,owner){
       });
       const status=document.createElement('td'),badge=document.createElement('span');badge.className='aja-filing-status';badge.dataset.status=filing.status;badge.dataset.cancellationKind=ajaCancellationKind(filing);badge.textContent=filingStatusLabel(filing.status,filing);badge.title=badge.textContent;status.append(badge);if(filing.review_remarks){const note=document.createElement('small');note.className='aja-review-remarks';note.textContent=filing.review_remarks;status.append(note);}row.append(status);
       const action=document.createElement('td');action.className='directory-action-cell';
-      const trigger=filingMenuButton(filing.reference,owner,filing.status,filing.can_cancel,filing.can_request_cancel,filing.archived,filing.is_plan);
+      const trigger=filingMenuButton(filing.reference,owner,filing.status,filing.can_cancel,filing.can_request_cancel,filing.archived,filing.is_plan,filing.can_complete);
       action.append(trigger);row.append(action);
       row.classList.add('aja-row-shortcut');
       row.addEventListener('dblclick',event=>{
@@ -713,7 +713,7 @@ $('aja-complete-close').addEventListener('click',closeCompletion);
 $('aja-complete-dismiss').addEventListener('click',closeCompletion);
 completionDialog.addEventListener('cancel',event=>{if(completionBusy)event.preventDefault();});
 completionDialog.addEventListener('close',()=>{if(!completionDialog.open){completionContext=null;$('aja-complete-days').replaceChildren();}});
-function completionField(key,events){
+function completionField(key,events,suggest){
   const wrap=document.createElement('div');wrap.className='aja-actual-field';
   const label=document.createElement('label');label.textContent=key==='departure'?'Actual departure':'Actual return';
   const select=document.createElement('select');select.setAttribute('aria-label',label.textContent+' source');select.dataset.source=key;
@@ -722,7 +722,7 @@ function completionField(key,events){
   const time=document.createElement('input');time.type='time';time.step='60';time.required=true;time.dataset.actual=key;time.setAttribute('aria-label',label.textContent);
   const note=document.createElement('small');
   function update(){const found=events.find(e=>String(e.id)===select.value);time.readOnly=!!found;time.value=found?found.time:'';note.textContent=found?'Recorded by biometric':'Declared actual time · HR verification required';}
-  if(events.length===1)select.value=String(events[0].id);
+  if(suggest&&events.length===1)select.value=String(events[0].id);
   select.addEventListener('change',update);update();wrap.append(label,select,time,note);return wrap;
 }
 async function openPlanCompletion(reference,owner){
@@ -731,7 +731,7 @@ async function openPlanCompletion(reference,owner){
   completionContext={reference,owner,plan};
   $('aja-complete-title').textContent=plan.can_complete?'Complete AJA':'AJA plan details';
   $('aja-complete-context').textContent=plan.reference+' · '+plan.origin+' → '+plan.destination;
-  $('aja-complete-description').textContent=plan.can_complete?plan.purpose+' · Select actual biometric evidence or declare missing times. Expected times are not attendance.':(plan.cancellation_reason||'Plan cancelled.');
+  $('aja-complete-description').textContent=plan.can_complete?plan.purpose+' · Select actual biometric evidence or declare missing times. Expected times are not attendance.':(plan.cancellation_reason||'Complete actual times on or after the last scheduled date.');
   $('aja-complete-submit').hidden=!plan.can_complete;
   $('aja-complete-cancel-plan').hidden=!plan.can_cancel_plan;
   setError('aja-complete-error','');
@@ -743,7 +743,8 @@ async function openPlanCompletion(reference,owner){
     if(plan.can_complete){
       const events=plan.candidates[day.date]||[];
       const fields=document.createElement('div');fields.className='aja-actual-grid';
-      fields.append(completionField('departure',events.filter(e=>e.direction==='OUT')),completionField('return_time',events.filter(e=>e.direction==='IN')));
+      const suggest=(plan.suggestible_dates||[]).includes(day.date)&&events.filter(e=>e.direction==='OUT').length<=1&&events.filter(e=>e.direction==='IN').length<=1&&events.length<=2&&!(events.length===2&&events[0].direction!=='OUT');
+      fields.append(completionField('departure',events.filter(e=>e.direction==='OUT'),suggest),completionField('return_time',events.filter(e=>e.direction==='IN'),suggest));
       const reason=document.createElement('label');reason.className='aja-actual-reason';reason.textContent='Reason for missing scan (if applicable)';
       const input=document.createElement('textarea');input.rows=2;input.maxLength=600;input.placeholder='Explain why an actual time is manually declared.';input.dataset.reason='';reason.append(input);
       function checkReason(){const missing=[...fields.querySelectorAll('select')].some(s=>!s.value);reason.hidden=!missing;input.required=missing;}
@@ -802,7 +803,10 @@ async function openFiledDocument(reference,owner=account){
     const item=document.createElement('div');item.className='employee-aja-detail-field';
     const date=document.createElement('strong');date.textContent=dateLabel(day.date,true);
     const time=document.createElement('span');time.textContent=timeDisplay(day.departure)+' – '+timeDisplay(day.return_time);
-    item.append(date,time);schedule.append(item);
+    item.append(date,time);
+    const evidence=filing.actual_evidence?.find(e=>e.date===day.date);
+    if(evidence){const note=document.createElement('small');note.className='aja-evidence-detail';note.textContent='OUT: '+(evidence.departure.source==='biometric'?'Biometric':'Manual')+' · IN: '+(evidence.return_time.source==='biometric'?'Biometric':'Manual');item.append(note);}
+    schedule.append(item);
   }
   const review=$('aja-employee-review');review.replaceChildren();
   const reviewed=filing.status!=='awaiting_signatures';
