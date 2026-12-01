@@ -362,12 +362,20 @@ function closeTimePicker(restore=false){
   document.querySelector('.aja-form-body').style.removeProperty('--aja-picker-space');
   if(restore&&trigger)trigger.focus({preventScroll:true});
 }
+const timePickerHome=timePicker.parentElement;
 function placeTimePicker(){
   if(!timeTarget||!timePicker.matches(':popover-open'))return;
   const trigger=$(timeTarget+'-display'),r=trigger.getBoundingClientRect(),gap=5,margin=8;
   timePicker.style.left=Math.max(margin,Math.min(r.left,window.innerWidth-timePicker.offsetWidth-margin))+'px';
-  timePicker.style.top=(r.bottom+gap)+'px';
-  timePicker.style.maxHeight=Math.max(40,window.innerHeight-r.bottom-gap-margin)+'px';
+  if(timeTarget.startsWith('actual-')){
+    const below=window.innerHeight-r.bottom-gap-margin,above=r.top-gap-margin;
+    const up=below<timePicker.offsetHeight&&above>below;
+    timePicker.style.maxHeight=Math.max(40,up?above:below)+'px';
+    timePicker.style.top=(up?Math.max(margin,r.top-gap-timePicker.offsetHeight):r.bottom+gap)+'px';
+  }else{
+    timePicker.style.top=(r.bottom+gap)+'px';
+    timePicker.style.maxHeight=Math.max(40,window.innerHeight-r.bottom-gap-margin)+'px';
+  }
 }
 function centerTimeChoice(list){
   const selected=list.querySelector('[aria-pressed=true]');
@@ -390,7 +398,7 @@ function openTimePicker(target){
   const height=timePicker.offsetHeight,below=window.innerHeight-trigger.getBoundingClientRect().bottom-gap-margin;
   // Keep the picker below the field. If the viewport is short, create
   // temporary scrolling room and raise the field rather than flipping above.
-  if(below<height){
+  if(!target.startsWith('actual-')&&below<height){
     const extra=Math.ceil(height-below);
     body.style.setProperty('--aja-picker-space',extra+'px');
     body.scrollTop+=extra;
@@ -709,45 +717,68 @@ document.querySelectorAll('#workspace .nav-item[data-page]').forEach(button=>but
 $('aja-new-filing').addEventListener('click',()=>{if(!busyFiling&&!filingActionBusy){selectPage('activities');$('aja-date-trigger').focus({preventScroll:true});}});
 let completionContext=null,completionBusy=false;
 const completionDialog=$('aja-completion-dialog');
-function closeCompletion(){if(!completionBusy&&completionDialog.open)completionDialog.close();}
+function closeCompletion(){if(!completionBusy&&completionDialog.open){closeTimePicker();completionDialog.close();}}
 $('aja-complete-close').addEventListener('click',closeCompletion);
 $('aja-complete-dismiss').addEventListener('click',closeCompletion);
-completionDialog.addEventListener('cancel',event=>{if(completionBusy)event.preventDefault();});
-completionDialog.addEventListener('close',()=>{if(!completionDialog.open){completionContext=null;$('aja-complete-days').replaceChildren();}});
-function completionField(key,events,suggest){
-  const wrap=document.createElement('div');wrap.className='aja-actual-field';
-  const label=document.createElement('label');label.textContent=key==='departure'?'Actual departure':'Actual return';
+completionDialog.addEventListener('cancel',event=>{if(completionBusy||timePicker.matches(':popover-open')){event.preventDefault();if(!completionBusy)closeTimePicker(true);}});
+completionDialog.addEventListener('close',()=>{if(!completionDialog.open){closeTimePicker();timePickerHome.append(timePicker);completionContext=null;$('aja-complete-days').replaceChildren();}});
+completionDialog.querySelector('.aja-complete-body').addEventListener('scroll',placeTimePicker,{passive:true});
+function completionField(key,events,suggest,date){
+  const target='actual-'+key+'-'+date,wrap=document.createElement('div');wrap.className='aja-actual-field';
+  const label=document.createElement('label');label.id=target+'-label';label.htmlFor=target+'-display';label.textContent=key==='departure'?'Actual departure':'Actual return';
   const select=document.createElement('select');select.setAttribute('aria-label',label.textContent+' source');select.dataset.source=key;
   const manual=document.createElement('option');manual.value='';manual.textContent='Manual declaration';select.append(manual);
   for(const event of events){const opt=document.createElement('option');opt.value=String(event.id);opt.textContent='Biometric · '+timeDisplay(event.time);select.append(opt);}
-  const time=document.createElement('input');time.type='time';time.step='60';time.required=true;time.dataset.actual=key;time.setAttribute('aria-label',label.textContent);
-  const note=document.createElement('small');
-  function update(){const found=events.find(e=>String(e.id)===select.value);time.readOnly=!!found;time.value=found?found.time:'';note.textContent=found?'Recorded by biometric':'Declared actual time · HR verification required';}
+  const source=document.createElement('div');source.className='aja-actual-source';
+  const sourceText=document.createElement('span');sourceText.className='aja-actual-source-text';sourceText.textContent='Manual declaration';
+  if(events.length){source.append(select);select.className='aja-actual-select';}
+  else{select.hidden=true;source.append(sourceText,select);}
+  const control=document.createElement('div');control.className='aja-time-control';
+  const time=document.createElement('input');time.type='hidden';time.id=target;time.dataset.actual=key;
+  const display=document.createElement('input');display.type='text';display.id=target+'-display';display.className='aja-time-input';display.placeholder='hh:mm AM';display.maxLength=12;display.autocomplete='off';display.spellcheck=false;display.required=true;
+  const trigger=document.createElement('button');trigger.type='button';trigger.id=target+'-trigger';trigger.className='aja-time-trigger';trigger.dataset.timeTarget=target;trigger.setAttribute('aria-label','Choose '+label.textContent.toLowerCase());trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','aja-time-picker');trigger.setAttribute('aria-expanded','false');trigger.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>';
+  control.append(display,time,trigger);
+  const note=document.createElement('small');note.className='aja-actual-source-note';
+  function update(){
+    if(timeTarget===target)closeTimePicker();
+    const found=events.find(e=>String(e.id)===select.value);
+    display.readOnly=!!found;trigger.disabled=!!found;time.value=found?found.time:'';display.value=timeDisplay(time.value);display.setCustomValidity('');display.removeAttribute('aria-invalid');
+    wrap.dataset.evidence=found?'biometric':'manual';note.textContent=found?'Biometric recorded':'HR verification required';
+  }
   if(suggest&&events.length===1)select.value=String(events[0].id);
-  select.addEventListener('change',update);update();wrap.append(label,select,time,note);return wrap;
+  select.addEventListener('change',update);
+  display.addEventListener('input',()=>syncTypedTime(target));
+  display.addEventListener('blur',()=>syncTypedTime(target,true));
+  display.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();syncTypedTime(target,true);display.reportValidity();}});
+  trigger.addEventListener('click',()=>{if(!trigger.disabled)openTimePicker(target);});
+  update();wrap.append(label,source,control,note);return wrap;
 }
 async function openPlanCompletion(reference,owner){
   const plan=await call('aja/plans/'+encodeURIComponent(reference));
   if(owner!==account)return;
   completionContext={reference,owner,plan};
+  closeTimePicker();completionDialog.append(timePicker);
   $('aja-complete-title').textContent=plan.can_complete?'Complete AJA':'AJA plan details';
-  $('aja-complete-context').textContent=plan.reference+' · '+plan.origin+' → '+plan.destination;
-  $('aja-complete-description').textContent=plan.can_complete?plan.purpose+' · Select actual biometric evidence or declare missing times. Expected times are not attendance.':(plan.cancellation_reason||'Complete actual times on or after the last scheduled date.');
+  $('aja-complete-context').textContent=plan.reference;
+  $('aja-complete-origin').textContent=plan.origin;
+  $('aja-complete-destination').textContent=plan.destination;
+  $('aja-complete-purpose').textContent=plan.purpose;
+  $('aja-complete-description').textContent=plan.can_complete?'Confirm actual times. If a scan is unavailable, enter the time manually.':(plan.cancellation_reason||'Complete actual times on or after the last scheduled date.');
   $('aja-complete-submit').hidden=!plan.can_complete;
   $('aja-complete-cancel-plan').hidden=!plan.can_cancel_plan;
   setError('aja-complete-error','');
   const host=$('aja-complete-days');host.replaceChildren();
   for(const day of plan.days){
     const section=document.createElement('section');section.className='aja-actual-day';section.dataset.date=day.date;
-    const title=document.createElement('strong');title.textContent=dateLabel(day.date,true);section.append(title);
-    if(day.departure||day.return_time){const expected=document.createElement('p');expected.className='aja-actual-expected';expected.textContent='Expected: '+(timeDisplay(day.departure)||'—')+' – '+(timeDisplay(day.return_time)||'—');section.append(expected);}
+    const heading=document.createElement('div');heading.className='aja-actual-heading';const title=document.createElement('strong');title.textContent=dateLabel(day.date,true);heading.append(title);
+    if(day.departure||day.return_time){const expected=document.createElement('span');expected.className='aja-actual-expected';expected.textContent='Expected: '+(timeDisplay(day.departure)||'—')+' – '+(timeDisplay(day.return_time)||'—');heading.append(expected);}section.append(heading);
     if(plan.can_complete){
       const events=plan.candidates[day.date]||[];
       const fields=document.createElement('div');fields.className='aja-actual-grid';
       const suggest=(plan.suggestible_dates||[]).includes(day.date)&&events.filter(e=>e.direction==='OUT').length<=1&&events.filter(e=>e.direction==='IN').length<=1&&events.length<=2&&!(events.length===2&&events[0].direction!=='OUT');
-      fields.append(completionField('departure',events.filter(e=>e.direction==='OUT'),suggest),completionField('return_time',events.filter(e=>e.direction==='IN'),suggest));
-      const reason=document.createElement('label');reason.className='aja-actual-reason';reason.textContent='Reason for missing scan (if applicable)';
-      const input=document.createElement('textarea');input.rows=2;input.maxLength=600;input.placeholder='Explain why an actual time is manually declared.';input.dataset.reason='';reason.append(input);
+      fields.append(completionField('departure',events.filter(e=>e.direction==='OUT'),suggest,day.date),completionField('return_time',events.filter(e=>e.direction==='IN'),suggest,day.date));
+      const reason=document.createElement('label');reason.className='aja-actual-reason';reason.textContent='Reason for missing scan';
+      const input=document.createElement('textarea');input.rows=2;input.maxLength=600;input.placeholder='Briefly explain why a biometric scan is missing.';input.dataset.reason='';reason.append(input);
       function checkReason(){const missing=[...fields.querySelectorAll('select')].some(s=>!s.value);reason.hidden=!missing;input.required=missing;}
       fields.addEventListener('change',checkReason);checkReason();section.append(fields,reason);
     }
@@ -757,6 +788,8 @@ async function openPlanCompletion(reference,owner){
 }
 $('aja-completion-form').addEventListener('submit',async event=>{
   event.preventDefault();const context=completionContext;if(!context||context.owner!==account||completionBusy||!context.plan.can_complete)return;
+  closeTimePicker();
+  for(const field of $('aja-complete-days').querySelectorAll('[data-actual]'))syncTypedTime(field.id,true);
   const days=[...$('aja-complete-days').querySelectorAll('[data-date]')].map(section=>({
     date:section.dataset.date,departure:section.querySelector('[data-actual=departure]').value,
     return_time:section.querySelector('[data-actual=return_time]').value,
