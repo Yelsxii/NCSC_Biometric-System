@@ -303,7 +303,38 @@ def employee_aja_filings(response: Response, user=Depends(employee_user)):
         rows = con.execute("""SELECT id,reference,employee_name,origin,destination,purpose,status,filed_at
             FROM aja_filings WHERE employee_code=? AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id) ORDER BY id DESC""",
             (user["employee_code"],)).fetchall()
-        return {"filings": [filing_metadata(con, row) for row in rows]}
+        archived = {row["filing_id"] for row in con.execute(
+            "SELECT a.filing_id FROM aja_employee_filing_archive a JOIN aja_filings f ON f.id=a.filing_id WHERE f.employee_code=?",
+            (user["employee_code"],))}
+        return {"filings": [{**filing_metadata(con, row), "archived": row["id"] in archived} for row in rows]}
+
+
+class AjaArchiveInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    archived: bool
+
+
+@router.post("/api/employee-portal/aja/filings/{reference}/archive")
+def employee_aja_archive(reference: str, payload: AjaArchiveInput, request: Request,
+                         response: Response, user=Depends(employee_user)):
+    """Organize the employee's own cancelled filings without changing official records."""
+    check_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("""SELECT * FROM aja_filings WHERE reference=? AND employee_code=?
+            AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id)""",
+            (reference, user["employee_code"])).fetchone()
+        if not row:
+            raise HTTPException(404, "AJA filing not found.")
+        if payload.archived:
+            if filing_metadata(con, row)["status"] != "cancelled":
+                raise HTTPException(409, "Only cancelled filings can be archived.")
+            con.execute("INSERT OR IGNORE INTO aja_employee_filing_archive(filing_id,archived_by) VALUES(?,?)",
+                        (row["id"], user["id"]))
+        else:
+            con.execute("DELETE FROM aja_employee_filing_archive WHERE filing_id=?", (row["id"],))
+        return {"archived": payload.archived}
 
 
 @router.get("/api/employee-portal/aja/filings/{reference}/document")
