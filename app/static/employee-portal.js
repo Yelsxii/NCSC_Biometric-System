@@ -503,7 +503,7 @@ function openFilingMenu(trigger,reference,owner){
   $('aja-menu-view').focus({preventScroll:true});
 }
 async function runFilingAction(action,context=filingMenuContext){
-  if(!context||context.owner!==account||filingActionBusy)return;
+  if(!context||context.owner!==account||filingActionBusy||busyFiling||$('dtr-preview-dialog').open||filingDeleteDialog.open)return;
   closeFilingMenu(true);filingActionBusy=true;context.trigger.disabled=true;context.trigger.setAttribute('aria-busy','true');historyMessage('');
   try{
     if(action==='view')await openFiledDocument(context.reference,context.owner);
@@ -644,7 +644,19 @@ async function loadFilings(quiet=false){
       });
       const status=document.createElement('td'),badge=document.createElement('span');badge.className='aja-filing-status';badge.dataset.status=filing.status;badge.dataset.cancellationKind=ajaCancellationKind(filing);badge.textContent=filingStatusLabel(filing.status,filing);badge.title=badge.textContent;status.append(badge);if(filing.review_remarks){const note=document.createElement('small');note.className='aja-review-remarks';note.textContent=filing.review_remarks;status.append(note);}row.append(status);
       const action=document.createElement('td');action.className='directory-action-cell';
-      action.append(filingMenuButton(filing.reference,owner,filing.status,filing.can_cancel,filing.can_request_cancel,filing.archived));row.append(action);host.append(row);
+      const trigger=filingMenuButton(filing.reference,owner,filing.status,filing.can_cancel,filing.can_request_cancel,filing.archived);
+      action.append(trigger);row.append(action);
+      row.classList.add('aja-row-shortcut');
+      row.addEventListener('dblclick',event=>{
+        if(event.target.closest('.directory-action-cell,button,a,input,select,textarea,[contenteditable]'))return;
+        if(owner!==account||filingActionBusy||busyFiling||filingDeleteDialog.open||$('dtr-preview-dialog').open)return;
+        event.preventDefault();
+        void runFilingAction('view',{trigger,reference:filing.reference,owner});
+      });
+      row.addEventListener('mousedown',event=>{
+        if(event.button===0&&event.detail===2&&!event.target.closest('.directory-action-cell,button,a,input,select,textarea,[contenteditable]'))event.preventDefault();
+      });
+      host.append(row);
     }
   }catch(err){if(version===historyVersion&&owner===account&&!quiet){historyEmpty('Could not load filings.');historyMessage(err.message,true);}}
   finally{if(version===historyVersion)filingRefreshPending=false;}
