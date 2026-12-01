@@ -312,6 +312,26 @@ def test_approved_filing_cancellation_preserves_review_and_allows_refile(admin, 
     again=client.post("/api/employee-portal/aja/file",json=payload,headers=headers)
     assert again.status_code==200, again.text
     assert again.json()["filing"]["reference"]!=ref
+    archive_url=base+ref+"/archive"
+    assert client.post(archive_url,json={"archived":True}).status_code==403
+    assert client.post(base+again.json()["filing"]["reference"]+"/archive",json={"archived":True},headers=headers).status_code==409
+    other=login("cancel-test-2")
+    assert client.post(archive_url,json={"archived":True},headers=other).status_code==404
+    headers=login("cancel-test-1")
+    assert client.post(archive_url,json={"archived":True},headers=headers).status_code==200
+    personal=client.get("/api/employee-portal/aja/filings").json()["filings"]
+    assert next(f for f in personal if f["reference"]==ref)["archived"] is True
+    assert client.get(base+ref+"/document").status_code==200
+    assert client.get(base+ref+"/pdf").status_code==404
+    hr=client.get("/api/admin/aja/filings").json()["filings"]
+    assert next(f for f in hr if f["reference"]==ref)["status"]=="cancelled"
+    assert client.post(archive_url,json={"archived":False},headers=headers).status_code==200
+    personal=client.get("/api/employee-portal/aja/filings").json()["filings"]
+    assert next(f for f in personal if f["reference"]==ref)["archived"] is False
+    with closing(connect()) as con:
+        assert con.execute("SELECT COUNT(*) FROM aja_filing_cancellations").fetchone()[0]==1
+        assert con.execute("SELECT COUNT(*) FROM aja_employee_filing_archive").fetchone()[0]==0
+        assert con.execute("SELECT pdf FROM aja_filings WHERE reference=?",(ref,)).fetchone()[0]==b"saved-pdf"
 
 
 def test_late_cancellation_request_hr_decision(admin, monkeypatch):
