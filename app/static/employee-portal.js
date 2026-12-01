@@ -838,14 +838,58 @@ if(typeof ResizeObserver!=='undefined'){
   previewSizeObserver.observe($('aja-stage'));
 }
 $('dtr-preview-download').addEventListener('click',()=>{if(pdfUrl){const a=document.createElement('a');a.href=pdfUrl;a.download=(activeReference||'AJA-OB')+'.pdf';a.click();}});
-$('dtr-preview-print').addEventListener('click',()=>{
-  if(!account||!pdfUrl||!activeReference||$('dtr-preview-print').hidden)return;
-  // Print the vector PDF in Chrome's native PDF viewer, not raster preview
-  // images in an HTML document. The authenticated endpoint checks ownership
-  // and cancellation again, and provides actual-size Folio preferences.
-  const link=document.createElement('a');
-  link.href='/api/employee-portal/aja/filings/'+encodeURIComponent(activeReference)+'/pdf?print_ready=true';
-  link.target='_blank';link.rel='noopener noreferrer';
-  document.body.append(link);link.click();link.remove();
+// Print from a same-page HTML frame. Native PDF viewer printing is not
+// reliably scriptable across Chrome versions, and a new tab is not wanted.
+let ajaPrintJob=null;
+function releaseAjaPrint(job){
+  if(ajaPrintJob!==job)return;
+  ajaPrintJob=null;
+  job.controller.abort();
+  job.frame?.remove();
+  const button=$('dtr-preview-print');button.disabled=false;button.removeAttribute('aria-busy');
+}
+$('dtr-preview-dialog').addEventListener('close',()=>{
+  if(!$('dtr-preview-dialog').open&&ajaPrintJob)releaseAjaPrint(ajaPrintJob);
+});
+$('dtr-preview-print').addEventListener('click',async()=>{
+  const button=$('dtr-preview-print'),dialog=$('dtr-preview-dialog');
+  if(!account||!pdfUrl||!activeReference||!previewPages.length||!dialog.open||button.hidden||ajaPrintJob)return;
+  const owner=account,reference=activeReference,version=epoch,pages=previewPages.slice();
+  const job={controller:new AbortController(),frame:null};ajaPrintJob=job;
+  button.disabled=true;button.setAttribute('aria-busy','true');
+  const note=$('dtr-preview-note');note.hidden=true;
+  const current=()=>ajaPrintJob===job&&owner===account&&version===epoch&&reference===activeReference&&dialog.open;
+  try{
+    // Recheck the filing's ownership, cancellation status, and actual PDF
+    // dimensions using the server's existing validated print endpoint.
+    const response=await fetch('/api/employee-portal/aja/filings/'+encodeURIComponent(reference)+'/pdf?print_ready=true',{
+      credentials:'same-origin',cache:'no-store',signal:job.controller.signal
+    });
+    if(!response.ok||!response.headers.get('Content-Type')?.includes('application/pdf')){
+      await response.body?.cancel();
+      throw new Error('The filing is no longer available or is not a valid Folio PDF.');
+    }
+    await response.body?.cancel();
+    if(!current())return;
+    const frame=document.createElement('iframe');job.frame=frame;
+    frame.className='aja-print-frame';frame.title='Printable AJA forms';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
+    document.body.append(frame);
+    const doc=frame.contentDocument;
+    doc.open();
+    doc.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>AJA</title><style>@page{size:215.9mm 330.2mm;margin:0}html,body{margin:0;padding:0;background:#fff;width:215.9mm}*{box-sizing:border-box}img{display:block;width:215.9mm;height:330.2mm;object-fit:contain;break-inside:avoid;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}@media print{html,body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body></body></html>');
+    doc.close();
+    const images=pages.map(page=>{const image=doc.createElement('img');image.alt='';image.src='data:image/png;base64,'+page;doc.body.append(image);return image;});
+    await Promise.all(images.map(image=>image.decode()));
+    if(!current())return;
+    frame.contentWindow.addEventListener('afterprint',()=>releaseAjaPrint(job),{once:true});
+    frame.contentWindow.focus();
+    frame.contentWindow.print();
+  }catch(err){
+    if(current()){note.textContent='Unable to print this filing. '+err.message;note.hidden=false;}
+  }finally{
+    // Chromium's HTML print dialog blocks until dismissed; afterprint also
+    // handles the normal lifecycle. Never navigate the portal to a PDF tab.
+    releaseAjaPrint(job);
+  }
 });
 call('me').then(show).catch(()=>show(null));
