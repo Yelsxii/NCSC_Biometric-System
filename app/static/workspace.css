@@ -1532,11 +1532,11 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel .admin-aja-toolbar .search-box{display:flex;flex-direction:column;gap:6px;flex:0 1 370px;width:370px;min-width:160px;max-width:100%}
 .workspace #aja-filings-panel .employee-search-field{position:relative;display:flex;align-items:center;min-width:0}
 .workspace #aja-filings-panel .search-icon{position:absolute;left:12px;width:17px;height:17px;color:#6f86ae;pointer-events:none}
-.workspace #aja-filings-panel #admin-aja-search{width:100%;min-width:0;height:38px;min-height:38px;padding:0 12px 0 37px;border:1px solid #e0e7f3;border-radius:9px;color:#203b67;background:#f6f8fc;font-size:12px;box-sizing:border-box;transition:border-color .18s ease,background-color .18s ease,box-shadow .18s ease}
-.workspace #aja-filings-panel #admin-aja-search:focus{border-color:#7295ce;background:#fff;box-shadow:0 0 0 3px #244b9a12;outline:none}
+.workspace #aja-filings-panel :is(#admin-aja-search,#employee-aja-search){width:100%;min-width:0;height:38px;min-height:38px;padding:0 12px 0 37px;border:1px solid #e0e7f3;border-radius:9px;color:#203b67;background:#f6f8fc;font-size:12px;box-sizing:border-box;transition:border-color .18s ease,background-color .18s ease,box-shadow .18s ease}
+.workspace #aja-filings-panel :is(#admin-aja-search,#employee-aja-search):focus{border-color:#7295ce;background:#fff;box-shadow:0 0 0 3px #244b9a12;outline:none}
 .workspace #aja-filings-panel .admin-aja-filter-field{display:flex;flex-direction:column;gap:6px;position:relative;flex:0 1 200px;width:200px;max-width:100%;min-width:0}
-.workspace #aja-filings-panel :is(#admin-aja-status-filter,#admin-aja-filter-trigger){width:100%;height:38px;min-height:38px;padding:0 12px;box-sizing:border-box;border:1px solid #c4d3ec;border-radius:9px;background:#f8faff;color:#203b67;font:650 11.5px "Segoe UI",system-ui,sans-serif;box-shadow:none;transition:background-color .22s ease,border-color .22s ease,color .22s ease}
-.workspace #aja-filings-panel :is(#admin-aja-status-filter,#admin-aja-filter-trigger):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+.workspace #aja-filings-panel :is(:is(#admin-aja-status-filter,#employee-aja-status-filter),:is(#admin-aja-filter-trigger,#employee-aja-filter-trigger)){width:100%;height:38px;min-height:38px;padding:0 12px;box-sizing:border-box;border:1px solid #c4d3ec;border-radius:9px;background:#f8faff;color:#203b67;font:650 11.5px "Segoe UI",system-ui,sans-serif;box-shadow:none;transition:background-color .22s ease,border-color .22s ease,color .22s ease}
+.workspace #aja-filings-panel :is(:is(#admin-aja-status-filter,#employee-aja-status-filter),:is(#admin-aja-filter-trigger,#employee-aja-filter-trigger)):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
 .workspace #aja-filings-panel .admin-aja-table{min-width:930px}
 .workspace #aja-filings-panel .admin-aja-number{width:42px}
 .workspace #aja-filings-panel .admin-aja-number-cell{text-align:center;font-variant-numeric:tabular-nums}
@@ -1609,7 +1609,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 
 @media(max-width:740px){.workspace #aja-filings-panel .admin-aja-toolbar .search-box{flex:0 1 300px;width:300px;min-width:0}.workspace #aja-filings-panel .admin-aja-filter-field{flex:0 1 190px;width:190px;min-width:0}.workspace #aja-filings-panel .admin-aja-toolbar{gap:10px}}
 @media(max-width:460px){.workspace #aja-filings-panel .admin-aja-toolbar .search-box,.workspace #aja-filings-panel .admin-aja-filter-field{flex:1 1 100%;width:100%;max-width:100%}}
-@media(prefers-reduced-motion:reduce){#aja-filings-panel :is(.profile-select-trigger,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button,.admin-aja-review-action,#admin-aja-search){transition:none;transform:none!important}}
+@media(prefers-reduced-motion:reduce){#aja-filings-panel :is(.profile-select-trigger,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button,.admin-aja-review-action,:is(#admin-aja-search,#employee-aja-search)){transition:none;transform:none!important}}
 
 /* AJA row double-click is a shortcut; explicit menu and review buttons remain accessible. */
 .workspace #aja-filings-panel :is(.aja-row-shortcut,.admin-aja-table tbody tr:has([data-admin-aja-reference]))>td:not(.directory-action-cell){cursor:pointer}
