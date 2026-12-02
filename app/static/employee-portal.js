@@ -7,6 +7,20 @@ function filingStatusLabel(status,filing){return status==='cancelled'&&filing?(a
 function ajaCancellationKind(f){
   return f.status==='cancelled'?(f.cancellation_request?.decision==='confirmed'?'late':'early'):'';
 }
+function ajaAuthorizationMessage(f){
+  const decision=f.authorization?.decision;
+  if(f.status==='cancelled'||f.status==='plan_cancelled'){
+    return decision==='authorized'?'Authorization recorded before cancellation.':decision==='denied'?'Authorization was denied.':decision==='pending'?'Filing cancelled before authorization.':'';
+  }
+  if(f.status==='cancellation_pending')return 'Cancellation request awaiting HR review.';
+  return decision==='authorized'?'Prior authorization recorded':decision==='denied'?'Authorization denied':decision==='pending'?'Awaiting confirmation of authorization.':'';
+}
+function ajaDocumentNotice(f){
+  if(f.status==='cancelled'||f.status==='plan_cancelled')return 'Cancelled filing · For reference only.';
+  if(f.status==='cancellation_pending')return 'Preview only · Cancellation request under review.';
+  if(f.status==='authorization_denied')return 'Preview only · Authorization was denied.';
+  return f.is_plan?'Preview only · Actual times will be filled after completion.':'';
+}
 function renderAjaCancellation(f,formatDate){
   const late=ajaCancellationKind(f)==='late';
   const card=document.createElement('div');card.className='admin-aja-verified-result aja-cancellation-result is-new';
@@ -864,8 +878,8 @@ async function openFiledDocument(reference,owner=account){
   manage.hidden=!planned||!data.filing.can_complete;
   manage.textContent='Complete filing';
   activeReference=data.filing.reference;previewPages=data.previews;
-  $('dtr-preview-note').textContent=planned?'Preview only · Actual times will be filled after completion.':'';
-  $('dtr-preview-note').hidden=!planned;
+  $('dtr-preview-note').textContent=ajaDocumentNotice(data.filing);
+  $('dtr-preview-note').hidden=!$('dtr-preview-note').textContent;
   const filing=data.filing;
   previewFiling=filing;
   const cancel=$('aja-preview-cancel');
@@ -891,9 +905,11 @@ async function openFiledDocument(reference,owner=account){
   const review=$('aja-employee-review');review.replaceChildren();
   const reviewed=filing.status!=='awaiting_signatures';
   review.classList.toggle('hidden',!planned&&!filing.authorization&&(!reviewed||(!filing.reviewed_at&&!filing.review_remarks&&!filing.cancelled_at)));
-  if(filing.authorization&&filing.status!=='cancelled'){
-    const info=document.createElement('p');info.textContent=filing.authorization.decision==='authorized'?'Prior authorization recorded':filing.authorization.decision==='denied'?'Authorization denied':'Awaiting confirmation of authorization.';review.append(info);
-    if(filing.authorization.remarks){const note=document.createElement('p');note.textContent=filing.authorization.remarks;review.append(note);}
+  const authorizationMessage=ajaAuthorizationMessage(filing);
+  if(authorizationMessage){
+    review.classList.remove('hidden');
+    const info=document.createElement('p');info.textContent=authorizationMessage;review.append(info);
+    if(filing.authorization?.remarks){const note=document.createElement('p');note.textContent=filing.authorization.remarks;review.append(note);}
   }
   if(reviewed){
     if(filing.status==='approved'){

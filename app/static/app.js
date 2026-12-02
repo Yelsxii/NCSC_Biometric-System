@@ -1868,6 +1868,20 @@ function ajaStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaC
 function ajaCancellationKind(f){
   return f.status==='cancelled'?(f.cancellation_request?.decision==='confirmed'?'late':'early'):'';
 }
+function ajaAuthorizationMessage(f){
+  const decision=f.authorization?.decision;
+  if(f.status==='cancelled'||f.status==='plan_cancelled'){
+    return decision==='authorized'?'Authorization recorded before cancellation.':decision==='denied'?'Authorization was denied.':decision==='pending'?'Filing cancelled before authorization.':'';
+  }
+  if(f.status==='cancellation_pending')return 'Cancellation request awaiting HR review.';
+  return decision==='authorized'?'Prior authorization recorded':decision==='denied'?'Authorization denied':decision==='pending'?'Awaiting confirmation of authorization.':'';
+}
+function ajaDocumentNotice(f){
+  if(f.status==='cancelled'||f.status==='plan_cancelled')return 'Cancelled filing · For reference only.';
+  if(f.status==='cancellation_pending')return 'Preview only · Cancellation request under review.';
+  if(f.status==='authorization_denied')return 'Preview only · Authorization was denied.';
+  return f.is_plan?'Preview only · Actual times will be filled after completion.':'';
+}
 function renderAjaCancellation(f,formatDate){
   const late=ajaCancellationKind(f)==='late';
   const card=document.createElement('div');card.className='admin-aja-verified-result aja-cancellation-result is-new';
@@ -2055,10 +2069,12 @@ function displayAdminAjaReview(f,animateVerification=false){
     }
     details.append(line);
   }
-  const authorization=$('admin-aja-authorization-summary');authorization.replaceChildren();authorization.hidden=!f.authorization;
-  if(f.authorization){
-    const title=document.createElement('p');title.textContent=f.authorization.decision==='authorized'?'Prior authorization recorded':f.authorization.decision==='denied'?'Authorization denied':'Awaiting confirmation of authorization.';authorization.append(title);
-    if(f.authorization.remarks){const note=document.createElement('p');note.textContent=f.authorization.remarks;authorization.append(note);}
+  const notice=$('admin-aja-preview-note');notice.textContent=ajaDocumentNotice(f);notice.hidden=!notice.textContent;
+  const authorization=$('admin-aja-authorization-summary');authorization.replaceChildren();
+  const message=ajaAuthorizationMessage(f);authorization.hidden=!message;
+  if(message){
+    const title=document.createElement('p');title.textContent=message;authorization.append(title);
+    if(f.authorization?.remarks){const note=document.createElement('p');note.textContent=f.authorization.remarks;authorization.append(note);}
   }
   $('admin-aja-preview-details').replaceChildren(details);
   const pending=f.status==='awaiting_signatures',cancelPending=f.status==='cancellation_pending';
@@ -2114,8 +2130,6 @@ async function openAdminAjaDocument(reference,owner){
   const planned=!!data.filing.is_plan;
   $('admin-aja-paper').hidden=false;$('admin-aja-zoom-controls').hidden=false;
   $('admin-aja-page-nav').classList.toggle('hidden',adminAjaPages.length<2);
-  $('admin-aja-preview-note').textContent=planned?'Preview only · Actual times will be filled after completion.':'';
-  $('admin-aja-preview-note').hidden=!planned;
   displayAdminAjaReview(data.filing);
   adminAjaZoom=.75;adminAjaFit=false;showAdminAjaPage(0);
   // Acknowledge only a successfully opened version of the document.
