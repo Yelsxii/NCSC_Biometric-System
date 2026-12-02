@@ -1913,12 +1913,14 @@ function renderAdminAja(){
   const term=$('admin-aja-search').value.trim().toLowerCase();
   const filter=$('admin-aja-status-filter').value;
   const count=adminAjaRows.filter(f=>f.status==='cancellation_pending').length;
+  const unreadCount=adminAjaRows.filter(f=>f.unread).length;
+  $('admin-aja-unread-count').textContent=unreadCount?'Unread ('+unreadCount+')':'Unread';
   $('admin-aja-cancellation-count').textContent=count?'Cancellation requests ('+count+')':'Cancellation requests';
   adminAjaFilterControl?.refresh();
-  const rows=adminAjaRows.filter(f=>(filter==='all'||f.status===filter)&&(!term||[f.employee_name,f.employee_code,f.department,f.reference,f.destination,f.origin,f.purpose,ajaStatusLabel(f.status,f),adminAjaFiled(f.filed_at),...f.days.map(d=>adminAjaDate(d.date))].join(' ').toLowerCase().includes(term)));
-  const markup=rows.map((f,i)=>'<tr><td class="id-cell admin-aja-number-cell">'+(i+1)+'</td><td class="admin-aja-employee-cell"><strong>'+esc(f.employee_name)+'</strong><small>'+esc(f.department||'—')+'</small></td><td class="id-cell admin-aja-reference-cell">'+esc(f.reference)+'</td><td class="department-name">'+esc(adminAjaFiled(f.filed_at))+'</td><td class="department-name">'+esc(f.days.map(d=>adminAjaDate(d.date)).join('; '))+'</td><td class="department-name">'+esc(f.destination)+'</td><td><span class="admin-aja-status-chip" data-status="'+esc(f.status)+'" data-cancellation-kind="'+esc(ajaCancellationKind(f))+'" title="'+esc(ajaStatusLabel(f.status,f))+'">'+esc(ajaStatusLabel(f.status,f))+'</span></td><td class="directory-action-cell"><button type="button" class="button primary row-action admin-aja-review-action" data-admin-aja-reference="'+esc(f.reference)+'" aria-haspopup="dialog" aria-controls="admin-aja-preview-dialog" aria-label="Review filing '+esc(f.reference)+'">Review</button></td></tr>').join('');
+  const rows=adminAjaRows.filter(f=>(filter==='all'||(filter==='unread'?f.unread:filter==='read'?!f.unread:f.status===filter))&&(!term||[f.employee_name,f.employee_code,f.department,f.reference,f.destination,f.origin,f.purpose,ajaStatusLabel(f.status,f),adminAjaFiled(f.filed_at),...f.days.map(d=>adminAjaDate(d.date))].join(' ').toLowerCase().includes(term)));
+  const markup=rows.map((f,i)=>'<tr'+(f.unread?' class="admin-aja-unread"':'')+'><td class="id-cell admin-aja-number-cell">'+(i+1)+'</td><td class="admin-aja-employee-cell"><div class="admin-aja-employee-name"><strong>'+esc(f.employee_name)+'</strong>'+(f.unread?'<span class="admin-aja-new-label" title="Unread filing update"><span aria-hidden="true"></span>New</span>':'')+'</div><small>'+esc(f.department||'—')+'</small></td><td class="id-cell admin-aja-reference-cell">'+esc(f.reference)+'</td><td class="department-name">'+esc(adminAjaFiled(f.filed_at))+'</td><td class="department-name">'+esc(f.days.map(d=>adminAjaDate(d.date)).join('; '))+'</td><td class="department-name">'+esc(f.destination)+'</td><td><span class="admin-aja-status-chip" data-status="'+esc(f.status)+'" data-cancellation-kind="'+esc(ajaCancellationKind(f))+'" title="'+esc(ajaStatusLabel(f.status,f))+'">'+esc(ajaStatusLabel(f.status,f))+'</span></td><td class="directory-action-cell"><button type="button" class="button primary row-action admin-aja-review-action" data-admin-aja-reference="'+esc(f.reference)+'" aria-haspopup="dialog" aria-controls="admin-aja-preview-dialog" aria-label="Review filing '+esc(f.reference)+'">Review</button></td></tr>').join('');
   setHtmlIfChanged($('admin-aja-rows'),markup||'<tr><td colspan="8" class="table-empty">'+(term||filter!=='all'?'No matching filings.':'No AJA filings yet.')+'</td></tr>');
-  $('admin-aja-count').textContent=rows.length+' of '+adminAjaRows.length+' filings';
+  $('admin-aja-count').textContent=rows.length+' of '+adminAjaRows.length+' filings'+(unreadCount?' · '+unreadCount+' unread':'');
 }
 async function loadAdminAja(quiet=false){
   if(!adminAjaAllowed()||adminAjaLoading)return;
@@ -2097,6 +2099,16 @@ async function openAdminAjaDocument(reference,owner){
   $('admin-aja-preview-note').hidden=!planned;
   displayAdminAjaReview(data.filing);
   adminAjaZoom=.75;adminAjaFit=false;$('admin-aja-preview-dialog').showModal();showAdminAjaPage(0);
+  // Acknowledge only a successfully opened version of the document.
+  if(data.filing.event_version){
+    try{
+      const seen=await api(adminAjaApi+'/'+encodeURIComponent(reference)+'/seen',{method:'POST',body:JSON.stringify({event_version:data.filing.event_version})});
+      if(owner===session&&adminAjaAllowed()){
+        adminAjaRows=adminAjaRows.map(row=>row.reference===reference&&row.event_version===data.filing.event_version?{...row,...seen}:row);
+        renderAdminAja();
+      }
+    }catch(error){if(owner===session&&adminAjaAllowed())adminAjaMessage('Could not mark filing as read. '+error.message);}
+  }
 }
 async function submitAdminAjaReview(decision){
   const f=adminAjaReview,owner=session;

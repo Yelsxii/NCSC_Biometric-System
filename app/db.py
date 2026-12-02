@@ -239,6 +239,13 @@ CREATE TABLE IF NOT EXISTS aja_employee_filing_archive (
  archived_by INTEGER NOT NULL REFERENCES employee_portal_accounts(id),
  archived_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+-- Shared HR inbox state; opening a filing never changes its official decision.
+CREATE TABLE IF NOT EXISTS aja_hr_seen (
+ reference TEXT PRIMARY KEY,
+ event_version TEXT NOT NULL,
+ seen_by INTEGER NOT NULL REFERENCES users(id),
+ seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS aja_filing_deletions (
  filing_id INTEGER PRIMARY KEY REFERENCES aja_filings(id),
  original_fingerprint TEXT NOT NULL,
@@ -397,7 +404,8 @@ def initialize() -> None:
                  "aja-cancellation-requests" if "aja_cancellation_requests" not in tables else
                  "aja-employee-archive" if "aja_employee_filing_archive" not in tables else
                  "aja-plans" if "aja_plans" not in tables else
-                 "aja-plan-authorization" if "aja_plan_authorizations" not in tables or "aja_plan_cancellation_requests" not in tables or "aja_plan_archive" not in tables else None)
+                 "aja-plan-authorization" if "aja_plan_authorizations" not in tables or "aja_plan_cancellation_requests" not in tables or "aja_plan_archive" not in tables else
+                 "aja-hr-inbox" if "aja_hr_seen" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:

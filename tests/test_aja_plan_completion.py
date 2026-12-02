@@ -118,6 +118,15 @@ def test_advance_authorization_and_cancellation(admin, monkeypatch):
     auth={"decision":"authorized","permission_verified":True}
     assert client.post(admin_base+"/authorization",json=auth,headers=headers).status_code in (401,403)
     hr_headers=hr()
+    def inbox_row():
+        return next(f for f in client.get("/api/admin/aja/filings").json()["filings"] if f["reference"]==ref)
+    assert inbox_row()["unread"] is True
+    doc=client.get(admin_base+"/document")
+    assert doc.status_code==200
+    version=doc.json()["filing"]["event_version"]
+    assert client.post(admin_base+"/seen",json={"event_version":version}).status_code==403
+    assert client.post(admin_base+"/seen",json={"event_version":version},headers=hr_headers).json()["unread"] is False
+    assert inbox_row()["unread"] is False
     assert client.post(admin_base+"/authorization",json=dict(auth,permission_verified=False),headers=hr_headers).status_code==400
     response=client.post(admin_base+"/authorization",json=auth,headers=hr_headers)
     assert response.status_code==200,response.text
@@ -134,6 +143,13 @@ def test_advance_authorization_and_cancellation(admin, monkeypatch):
     assert pending["status"]=="cancellation_pending" and not pending["can_complete"]
     rid=pending["cancellation_request"]["id"]
     hr_headers=hr()
+    assert inbox_row()["unread"] is True
+    # An older preview cannot acknowledge a newer employee request.
+    assert client.post(admin_base+"/seen",json={"event_version":version},headers=hr_headers).json()["unread"] is True
+    latest=client.get(admin_base+"/document").json()["filing"]["event_version"]
+    assert latest!=version
+    assert client.post(admin_base+"/seen",json={"event_version":latest},headers=hr_headers).json()["unread"] is False
+    assert inbox_row()["unread"] is False
     assert client.post(admin_base+"/cancellation-review",json={"request_id":rid,"decision":"confirmed"},headers=hr_headers).status_code==422
     response=client.post(admin_base+"/cancellation-review",json={"request_id":rid,"decision":"confirmed","verified_no_activity":True},headers=hr_headers)
     assert response.status_code==200,response.text
@@ -148,3 +164,18 @@ def test_advance_authorization_and_cancellation(admin, monkeypatch):
     with closing(connect()) as con:
         assert con.execute("SELECT COUNT(*) FROM aja_filings WHERE employee_code=?",(code,)).fetchone()[0]==0
         assert con.execute("SELECT COUNT(*) FROM activity_records WHERE employee_code=?",(code,)).fetchone()[0]==0
+
+
+def test_hr_inbox_event_versions():
+    from app.main import admin_aja_inbox_metadata
+    plan={"is_plan":True,"status":"pending_authorization"}
+    assert admin_aja_inbox_metadata(plan)["unread"] is True
+    assert admin_aja_inbox_metadata(dict(plan,status="authorized"),"plan:0")["unread"] is False
+    assert admin_aja_inbox_metadata(dict(plan,status="awaiting_completion"),"plan:0")["unread"] is False
+    completed={"status":"awaiting_signatures","actual_evidence":[]}
+    assert admin_aja_inbox_metadata(completed,"plan:0")["unread"] is True
+    assert admin_aja_inbox_metadata(completed,"completed:0")["unread"] is False
+    requested=dict(completed,status="cancellation_pending",cancellation_request={"id":3})
+    assert admin_aja_inbox_metadata(requested,"completed:0")["unread"] is True
+    assert admin_aja_inbox_metadata(dict(requested,status="cancelled"),"completed:3")["unread"] is False
+    assert admin_aja_inbox_metadata({"status":"approved"})["unread"] is False

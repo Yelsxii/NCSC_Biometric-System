@@ -995,6 +995,26 @@ def monitor_official_activities(
 
 # HR monitoring reads the employee's original filing; unsigned applications
 # are deliberately not written into activity_records or attendance reviews.
+def admin_aja_event_version(filing):
+    """Only new employee submission, completion or cancellation request changes the inbox event."""
+    phase = "plan" if filing.get("is_plan") else "completed"
+    cancellation = filing.get("cancellation_request") or {}
+    return f"{phase}:{cancellation.get('id', 0)}"
+
+
+def admin_aja_inbox_metadata(filing, seen_version=None):
+    version = admin_aja_event_version(filing)
+    # There is no pre-deployment view history. Existing decided filings
+    # default to read; existing actionable/unreviewed submissions to unread.
+    if seen_version is None:
+        unread = (filing["status"] in ("pending_authorization", "awaiting_signatures", "cancellation_pending")
+                  or (filing["status"] == "awaiting_completion"
+                      and (filing.get("authorization") or {}).get("decision") == "pending"))
+    else:
+        unread = version != seen_version
+    return {"event_version": version, "unread": unread}
+
+
 @app.get("/api/admin/aja/filings")
 def admin_aja_filings(user: dict = Depends(require_admin)):
     with closing(connect()) as con:
@@ -1005,7 +1025,9 @@ def admin_aja_filings(user: dict = Depends(require_admin)):
         completed = [filing_metadata(con, row) | {
             key: row[key] for key in ("employee_code", "position", "department")
         } for row in rows]
-        return {"filings": sorted(completed+pending_plans(con),key=lambda f:f["filed_at"],reverse=True)}
+        seen = {row["reference"]: row["event_version"] for row in con.execute("SELECT reference,event_version FROM aja_hr_seen")}
+        filings = sorted(completed+pending_plans(con),key=lambda f:f["filed_at"],reverse=True)
+        return {"filings": [f | admin_aja_inbox_metadata(f, seen.get(f["reference"])) for f in filings]}
 
 
 def admin_aja_active_filing(con, reference):
@@ -1022,14 +1044,41 @@ def admin_aja_document(reference: str, user: dict = Depends(require_admin)):
     with closing(connect()) as con:
         planned = open_plan(con, reference)
         if planned:
-            return render_plan_preview(con, planned)
+            data = render_plan_preview(con, planned)
+            data["filing"]["event_version"] = admin_aja_event_version(data["filing"])
+            return data
         row = admin_aja_active_filing(con, reference)
         metadata = filing_metadata(con, row) | {
             key: row[key] for key in ("employee_code", "position", "department")
         }
         pdf = row["pdf"]
+    metadata["event_version"] = admin_aja_event_version(metadata)
     return {"filing": metadata, "previews": render_saved_pdf(pdf)["previews"]}
 
+
+
+class AdminAjaSeenInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    event_version: str = Field(pattern=r"^(plan|completed):[0-9]+$", max_length=40)
+
+
+@app.post("/api/admin/aja/filings/{reference}/seen")
+def admin_aja_seen(reference: str, payload: AdminAjaSeenInput, request: Request,
+                   user: dict = Depends(require_admin)):
+    require_csrf(request)
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        plan = open_plan(con, reference)
+        filing = plan_metadata(con, plan) if plan else filing_metadata(con, admin_aja_active_filing(con, reference))
+        version = admin_aja_event_version(filing)
+        if payload.event_version != version:
+            # A newer employee event must not be marked read by an older preview.
+            seen = con.execute("SELECT event_version FROM aja_hr_seen WHERE reference=?", (reference,)).fetchone()
+            return admin_aja_inbox_metadata(filing, seen["event_version"] if seen else None)
+        con.execute("""INSERT INTO aja_hr_seen(reference,event_version,seen_by) VALUES(?,?,?)
+            ON CONFLICT(reference) DO UPDATE SET event_version=excluded.event_version,
+            seen_by=excluded.seen_by,seen_at=CURRENT_TIMESTAMP""", (reference, version, user["id"]))
+        return {"event_version": version, "unread": False}
 
 
 class AdminAjaAuthorizationInput(BaseModel):
