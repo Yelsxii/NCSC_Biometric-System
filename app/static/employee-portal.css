@@ -1,6 +1,6 @@
 /* Employee content only: same profile field colors, month-picker styles and
    shared workspace controls; no independent portal theme. */
-.workspace .content-shell .page :is(#aja-pilot-panel,#travel-pilot-panel){flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.workspace .content-shell .page :is(#aja-pilot-panel,#travel-pilot-panel){flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;width:100%;max-width:none;align-self:stretch;margin-inline:0;box-sizing:border-box;overflow:hidden}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) .panel-header{flex:none;margin:0 0 12px}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) #aja-form{width:100%;max-width:none;min-width:0;min-height:0;flex:1;display:flex;flex-direction:column}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-form-body{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;padding:0 1px calc(14px + var(--aja-picker-space,0px));scrollbar-width:thin;scrollbar-color:#c1cfe3 transparent}
@@ -171,7 +171,7 @@
 @media(max-width:540px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-ticket-times strong{font-size:12px}.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-ticket-daily .aja-daily-summary{grid-template-columns:1fr 1fr}.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-ticket-daily .aja-daily-summary small{grid-column:2}}
 
 /* Filing history reuses the workspace records table, navigation and buttons. */
-.workspace .content-shell .page #aja-filings-panel{display:flex;flex:1;min-height:0;min-width:0;width:100%;max-width:1120px;box-sizing:border-box;align-self:center;margin-inline:auto;flex-direction:column;overflow:hidden;background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15}
+.workspace .content-shell .page #aja-filings-panel{display:flex;flex:1;min-height:0;min-width:0;width:100%;max-width:none;box-sizing:border-box;align-self:stretch;margin-inline:0;flex-direction:column;overflow:hidden;background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15}
 .workspace #aja-filings-panel .aja-filings-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px;flex:none;min-height:33px}
 .workspace #aja-filings-panel .aja-history-heading{display:flex;align-items:center;gap:7px;min-width:0}
 .workspace #aja-filings-panel #aja-archive-back{display:inline-grid;place-items:center;width:31px;height:31px;min-width:31px;padding:0;border:0;border-radius:9px;background:transparent;color:#345781;box-shadow:none;transition:background-color .22s ease,color .22s ease}
@@ -512,7 +512,7 @@
 @media(max-width:760px){#dtr-preview-dialog .aja-preview-action-stack{margin-top:0}}
 @media(prefers-reduced-motion:reduce){#dtr-preview-dialog.employee-aja-detail-dialog[open],.aja-preview-spinner{animation:none}}
 
-.workspace #travel-pilot-panel #travel-form{width:100%;min-width:0;min-height:0;flex:1;display:flex;flex-direction:column}
+.workspace #travel-pilot-panel #travel-form{width:100%;max-width:none;min-width:0;min-height:0;flex:1;display:flex;flex-direction:column}
 .workspace #travel-pilot-panel .travel-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;align-content:start}
 .workspace #travel-pilot-panel .travel-fields .aja-wide{grid-column:1/-1}
 .workspace #travel-pilot-panel .travel-date-control{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:33px;margin-top:4px;padding:5px 9px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;font-size:12px;font-weight:600;box-sizing:border-box;transition:background .2s,border-color .2s,box-shadow .2s}
@@ -547,7 +547,6 @@
 @media(prefers-reduced-motion:reduce){.travel-draft-dialog[open]{animation:none}.workspace #travel-pilot-panel .travel-date-control{transition:none}.workspace #travel-pilot-panel #travel-progress::-webkit-progress-value{transition:none}}
 
 /* Travel orders are date-based records: compact layout, distinct from the AJA itinerary. */
-.workspace #travel-pilot-panel{max-width:1120px;margin-inline:auto;width:100%;box-sizing:border-box}
 .workspace #travel-pilot-panel .travel-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);align-items:stretch;gap:14px;min-width:0}
 .workspace #travel-pilot-panel .travel-details{min-width:0;display:flex;flex-direction:column;padding:18px;box-sizing:border-box}
 .workspace #travel-pilot-panel .travel-fields{margin-top:0;gap:14px 12px;flex:1;align-content:stretch;grid-template-rows:auto auto minmax(125px,1fr)}
