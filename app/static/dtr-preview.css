@@ -313,3 +313,13 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 #dtr-preview-dialog:not(.employee-aja-detail-dialog) .preview-actions #dtr-preview-print{flex:1 1 72px}
 #dtr-preview-dialog:not(.employee-aja-detail-dialog) .preview-actions #dtr-preview-download{flex:1.2 1 112px}
 #dtr-preview-dialog:not(.employee-aja-detail-dialog) .preview-actions svg{width:15px;height:15px;flex:none}
+
+/* Align HR filing details with the employee viewer, keeping HR review controls separate. */
+#admin-aja-preview-dialog .admin-aja-review-heading{align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:7px}
+#admin-aja-preview-dialog .admin-aja-review-heading h3{font-size:12px;line-height:1.55}
+#admin-aja-preview-dialog .aja-review-chip{font-size:10px}
+#admin-aja-preview-dialog .admin-aja-review-field{gap:3px;line-height:1.45;min-width:0}
+#admin-aja-preview-dialog .admin-aja-schedule{gap:7px;padding-top:9px;font-size:11px;line-height:1.4;color:#52688a}
+#admin-aja-preview-dialog .admin-aja-authorization-summary{display:flex;flex:none;flex-direction:column;gap:7px;padding:8px 10px;border:1px solid #dce5f1;border-radius:8px;background:#ffffffa0;color:#52688a;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+#admin-aja-preview-dialog .admin-aja-authorization-summary p{margin:0;white-space:pre-wrap}
+#admin-aja-preview-dialog .admin-aja-authorization-summary[hidden]{display:none!important}

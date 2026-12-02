@@ -1979,7 +1979,7 @@ function initializeAdminAjaFilter(){
   adminAjaFilterControl={refresh,close,isOpen};refresh();
 }
 function clearAdminAjaPreview(){
-  adminAjaPages=[];adminAjaReview=null;$('admin-aja-paper').removeAttribute('src');$('admin-aja-preview-details').replaceChildren();$('admin-aja-review-result').replaceChildren();
+  adminAjaPages=[];adminAjaReview=null;$('admin-aja-paper').removeAttribute('src');$('admin-aja-preview-details').replaceChildren();$('admin-aja-authorization-summary').replaceChildren();$('admin-aja-authorization-summary').hidden=true;$('admin-aja-review-result').replaceChildren();
 }
 function closeAdminAjaPreview(){
   const dialog=$('admin-aja-preview-dialog');if(adminAjaReviewSaving&&session)return;if(dialog.open)dialog.close();clearAdminAjaPreview();
@@ -2030,6 +2030,7 @@ function displayAdminAjaReview(f,animateVerification=false){
   $('admin-aja-preview-reference').textContent=f.reference;
   $('admin-aja-preview-filed').textContent=adminAjaFiled(f.filed_at);
   const details=document.createElement('div');details.className='admin-aja-schedule';
+  const caption=document.createElement('span');caption.textContent='Official business date(s)';details.append(caption);
   for(const day of f.days){
     const line=document.createElement('div');line.className='admin-aja-review-field';
     const date=document.createElement('strong'),time=document.createElement('span');
@@ -2044,7 +2045,11 @@ function displayAdminAjaReview(f,animateVerification=false){
     }
     details.append(line);
   }
-  if(f.authorization){const line=document.createElement('div');line.className='admin-aja-review-field';const title=document.createElement('strong');title.textContent=f.authorization.decision==='authorized'?'Prior authorization recorded':f.authorization.decision==='denied'?'Authorization denied':'Prior authorization not yet recorded';line.append(title);if(f.authorization.remarks){const note=document.createElement('small');note.className='aja-evidence-detail';note.textContent=f.authorization.remarks;line.append(note);}details.append(line);}
+  const authorization=$('admin-aja-authorization-summary');authorization.replaceChildren();authorization.hidden=!f.authorization;
+  if(f.authorization){
+    const title=document.createElement('p');title.textContent=f.authorization.decision==='authorized'?'Prior authorization recorded':f.authorization.decision==='denied'?'Authorization denied':'Prior authorization not yet recorded';authorization.append(title);
+    if(f.authorization.remarks){const note=document.createElement('p');note.textContent=f.authorization.remarks;authorization.append(note);}
+  }
   $('admin-aja-preview-details').replaceChildren(details);
   const pending=f.status==='awaiting_signatures',cancelPending=f.status==='cancellation_pending';
   $('admin-aja-review-form').classList.toggle('hidden',!pending);

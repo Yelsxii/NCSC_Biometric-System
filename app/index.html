@@ -8,9 +8,9 @@
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/workspace.css?v=employees-183">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
-  <link rel="stylesheet" href="/static/dtr-preview.css?v=39">
+  <link rel="stylesheet" href="/static/dtr-preview.css?v=40">
   <script src="/static/dtr-preview.js?v=24" defer></script>
-  <script src="/static/app.js?v=employees-101" defer></script>
+  <script src="/static/app.js?v=employees-102" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -423,14 +423,15 @@
           <button type="button" id="admin-aja-zoom-fit" title="Fit page to preview" aria-label="Fit page to preview" aria-pressed="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><rect x="9" y="7" width="6" height="10" rx="1"/></svg><span>Fit Page</span></button>
         </div>
       </div>
-      <aside class="preview-controls admin-aja-review-panel" aria-label="Document verification">
-        <div class="admin-aja-review-heading"><span id="admin-aja-review-status" class="aja-review-chip" data-status="awaiting_signatures"></span></div>
+      <aside class="preview-controls admin-aja-review-panel" aria-labelledby="admin-aja-filing-heading">
+        <div class="admin-aja-review-heading"><h3 id="admin-aja-filing-heading">Filing details</h3><span id="admin-aja-review-status" class="aja-review-chip" data-status="awaiting_signatures"></span></div>
         <div class="admin-aja-review-summary">
           <div class="admin-aja-review-field"><span>Employee</span><strong id="admin-aja-preview-context"></strong></div>
           <div class="admin-aja-review-field"><span>Reference No.</span><strong id="admin-aja-preview-reference"></strong></div>
           <div class="admin-aja-review-field"><span>Date filed</span><strong id="admin-aja-preview-filed"></strong></div>
           <div id="admin-aja-preview-details"></div>
         </div>
+        <div id="admin-aja-authorization-summary" class="admin-aja-authorization-summary" hidden></div>
         <div id="admin-aja-page-nav" class="aja-page-nav hidden"><button type="button" class="button outline" id="admin-aja-page-prev" aria-label="Previous form page">‹</button><output id="admin-aja-page-count">1 / 1</output><button type="button" class="button outline" id="admin-aja-page-next" aria-label="Next form page">›</button></div>
         <div id="admin-aja-review-result" class="admin-aja-review-result hidden" role="status" aria-live="polite"></div>
         <div id="admin-aja-authorization-form" class="admin-aja-review-form hidden">
