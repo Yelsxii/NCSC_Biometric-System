@@ -892,7 +892,7 @@ async function openFiledDocument(reference,owner=account){
   const reviewed=filing.status!=='awaiting_signatures';
   review.classList.toggle('hidden',!planned&&!filing.authorization&&(!reviewed||(!filing.reviewed_at&&!filing.review_remarks&&!filing.cancelled_at)));
   if(filing.authorization&&filing.status!=='cancelled'){
-    const info=document.createElement('p');info.textContent=filing.authorization.decision==='authorized'?'Prior authorization recorded':filing.authorization.decision==='denied'?'Authorization denied':'Prior authorization not yet recorded';review.append(info);
+    const info=document.createElement('p');info.textContent=filing.authorization.decision==='authorized'?'Prior authorization recorded':filing.authorization.decision==='denied'?'Authorization denied':'Awaiting confirmation of authorization.';review.append(info);
     if(filing.authorization.remarks){const note=document.createElement('p');note.textContent=filing.authorization.remarks;review.append(note);}
   }
   if(reviewed){

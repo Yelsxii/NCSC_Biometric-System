@@ -2057,7 +2057,7 @@ function displayAdminAjaReview(f,animateVerification=false){
   }
   const authorization=$('admin-aja-authorization-summary');authorization.replaceChildren();authorization.hidden=!f.authorization;
   if(f.authorization){
-    const title=document.createElement('p');title.textContent=f.authorization.decision==='authorized'?'Prior authorization recorded':f.authorization.decision==='denied'?'Authorization denied':'Prior authorization not yet recorded';authorization.append(title);
+    const title=document.createElement('p');title.textContent=f.authorization.decision==='authorized'?'Prior authorization recorded':f.authorization.decision==='denied'?'Authorization denied':'Awaiting confirmation of authorization.';authorization.append(title);
     if(f.authorization.remarks){const note=document.createElement('p');note.textContent=f.authorization.remarks;authorization.append(note);}
   }
   $('admin-aja-preview-details').replaceChildren(details);
