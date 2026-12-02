@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let account=null, pdfUrl=null, epoch=0, zoom=1, fit=true, previewPages=[], previewIndex=0;
-let busyFiling=false, historyVersion=0, activeReference='', filingHistoryKey='', filingRefreshPending=false;
+let busyFiling=false, historyVersion=0, activeReference='', previewFiling=null, filingHistoryKey='', filingRefreshPending=false;
 const filingStatusLabels={pending_authorization:'Pending authorization',authorized:'Authorized',authorization_denied:'Not authorized',scheduled:'Scheduled',awaiting_completion:'Awaiting completion',plan_cancelled:'Plan cancelled',awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
 function filingStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(filingStatusLabels[status]||'For review');}
 function ajaCancellationKind(f){
@@ -56,7 +56,7 @@ function clearPreview(){
   epoch++;
   if($('dtr-preview-dialog').open)$('dtr-preview-dialog').close();
   if(pdfUrl)URL.revokeObjectURL(pdfUrl);
-  pdfUrl=null;previewPages=[];previewIndex=0;activeReference='';$('aja-paper').removeAttribute('src');
+  pdfUrl=null;previewPages=[];previewIndex=0;activeReference='';previewFiling=null;$('aja-paper').removeAttribute('src');
 }
 const ajaForm=$('aja-form'),timePicker=$('aja-time-picker');
 const timeNames=['departure','return_time'];
@@ -564,12 +564,12 @@ function closeFilingDelete(){
   if(filingDeleteDialog.open)filingDeleteDialog.close();
   if(context?.trigger.isConnected)context.trigger.focus({preventScroll:true});
 }
-$('profile-menu-delete').addEventListener('click',()=>{
-  const context=filingMenuContext;
-  if(!context||context.owner!==account||filingActionBusy)return;
-  const approved=context.trigger.dataset.canCancel==='true',late=context.trigger.dataset.canRequestCancel==='true';
-  if(!approved&&!late&&context.trigger.dataset.status!=='awaiting_signatures')return;
-  closeFilingMenu(true);filingDeleteContext={...context,approved,late,planned:context.trigger.dataset.isPlan==='true'};
+function openFilingCancellation(context){
+  if(!context||context.owner!==account||filingActionBusy||filingDeleteDialog.open)return;
+  const {approved,late,planned}=context;
+  if(!approved&&!late&&!(context.status==='awaiting_signatures'&&!planned))return;
+  if(filingMenuContext)closeFilingMenu(true);
+  filingDeleteContext=context;
   $('profile-archive-heading').textContent=late?'Request cancellation?':approved?'Cancel AJA filing?':'Delete AJA filing?';
   $('profile-archive-description').textContent=late?'Use this only if the entire official business did not proceed. HR will confirm your request. For a partially completed filing, contact HR.':approved?'This cancels the unused future application. HR can still see its authorization and cancellation history.':'Remove this filing? You can submit a corrected AJA afterward.';
   $('aja-cancel-reason-field').hidden=!late;$('aja-cancel-reason').value='';
@@ -578,6 +578,11 @@ $('profile-menu-delete').addEventListener('click',()=>{
   $('profile-archive-name').textContent=context.reference;
   setError('profile-archive-error','');
   filingDeleteDialog.showModal();$('cancel-profile-archive').focus({preventScroll:true});
+}
+$('profile-menu-delete').addEventListener('click',()=>{
+  const context=filingMenuContext;
+  if(!context)return;
+  openFilingCancellation({...context,approved:context.trigger.dataset.canCancel==='true',late:context.trigger.dataset.canRequestCancel==='true',planned:context.trigger.dataset.isPlan==='true',status:context.trigger.dataset.status});
 });
 $('aja-cancel-reason').addEventListener('input',()=>{
   if(filingDeleteContext?.late&&!filingActionBusy)$('confirm-profile-archive').disabled=!$('aja-cancel-reason').value.trim();
@@ -788,7 +793,6 @@ async function openPlanCompletion(reference,owner){
   $('aja-complete-purpose').textContent=plan.purpose;
   $('aja-complete-description').textContent=plan.can_complete?'Confirm actual times. If a scan is unavailable, enter the time manually.':(plan.cancellation_reason||'Complete actual times on or after the last scheduled date.');
   $('aja-complete-submit').hidden=!plan.can_complete;
-  $('aja-complete-cancel-plan').hidden=!plan.can_cancel_plan;
   setError('aja-complete-error','');
   const host=$('aja-complete-days');host.replaceChildren();
   for(const day of plan.days){
@@ -830,14 +834,6 @@ $('aja-completion-form').addEventListener('submit',async event=>{
   }catch(err){if(context.owner===account){if(completionDialog.open)setError('aja-complete-error',err.message);else historyMessage(err.message,true);}}
   finally{completionBusy=false;button.disabled=false;button.textContent='Complete filing';}
 });
-$('aja-complete-cancel-plan').addEventListener('click',async()=>{
-  const context=completionContext;if(!context||context.owner!==account||completionBusy||!context.plan.can_cancel_plan)return;
-  if(!window.confirm('Cancel this unused future plan? The record will remain visible to HR.'))return;
-  completionBusy=true;
-  try{await call('aja/plans/'+encodeURIComponent(context.reference)+'/cancel',{});if(context.owner===account){completionDialog.close();await loadFilings();historyMessage('Plan cancelled. HR history retained.');}}
-  catch(err){if(context.owner===account)setError('aja-complete-error',err.message);}
-  finally{completionBusy=false;}
-});
 async function openFiledDocument(reference,owner=account){
   const data=await call('aja/filings/'+encodeURIComponent(reference)+'/document');
   if(!owner||owner!==account)return;
@@ -852,12 +848,17 @@ async function openFiledDocument(reference,owner=account){
     button.title=planned?'Available after actual-time completion':(id==='dtr-preview-print'?'Print AJA on Folio paper':'Download PDF');
   }
   const manage=$('aja-preview-manage-plan');
-  manage.hidden=!planned||(!data.filing.can_complete&&!data.filing.can_cancel_plan);
-  manage.textContent=data.filing.can_complete?'Complete filing':'Plan options';
+  manage.hidden=!planned||!data.filing.can_complete;
+  manage.textContent='Complete filing';
   activeReference=data.filing.reference;previewPages=data.previews;
   $('dtr-preview-note').textContent=planned?'Preview only · Actual times will be filled after completion.':'';
   $('dtr-preview-note').hidden=!planned;
   const filing=data.filing;
+  previewFiling=filing;
+  const cancel=$('aja-preview-cancel');
+  const canDelete=filing.status==='awaiting_signatures'&&!planned&&!filing.can_cancel&&!filing.can_request_cancel;
+  cancel.hidden=!filing.can_cancel&&!filing.can_request_cancel&&!canDelete;
+  cancel.querySelector('span').textContent=filing.can_request_cancel?'Request cancellation':canDelete?'Delete filing':'Cancel filing';
   $('dtr-preview-context').textContent=filing.employee_name;
   $('aja-preview-reference').textContent=activeReference;
   $('aja-preview-filed').textContent=filedDate(filing.filed_at);
@@ -904,6 +905,11 @@ $('aja-preview-manage-plan').addEventListener('click',async()=>{
   const owner=account,reference=activeReference;filingActionBusy=true;
   $('dtr-preview-dialog').close();
   try{await openPlanCompletion(reference,owner);}catch(err){if(owner===account)historyMessage(err.message,true);}finally{filingActionBusy=false;}
+});
+$('aja-preview-cancel').addEventListener('click',()=>{
+  const filing=previewFiling;
+  if(!filing||!$('dtr-preview-dialog').open||filing.reference!==activeReference)return;
+  openFilingCancellation({reference:filing.reference,owner:account,trigger:$('aja-preview-cancel'),approved:!!filing.can_cancel,late:!!filing.can_request_cancel,planned:!!filing.is_plan,status:filing.status});
 });
 function show(user){
   clearPreview();if($('aja-completion-dialog').open)$('aja-completion-dialog').close();completionContext=null;account=user;cachedFilings=null;showArchivedFilings=false;updateArchiveNavigation();historyVersion++;filingRefreshPending=false;historyMessage('');historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
