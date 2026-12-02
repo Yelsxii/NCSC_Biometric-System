@@ -107,3 +107,16 @@ def test_unresolved_notes_are_not_promoted_to_full_day_live_status():
     assert live_status(day(is_weekend=True, **base), at("10:00:00"))["status"] == "offday"
     d = day([punch(1,"07:30:00",verified_slot="am_in")], **base)
     assert live_status(d,at("10:00:00"))["status"] == "in"
+
+def test_portal_filing_live_is_distinct_from_punches():
+    record = dict(state="scheduled",actual=False,departure="09:00",return_time="11:00")
+    d = day(aja_filing_records=[record])
+    assert live_status(d,at("10:00:00"))["label"]=="Scheduled AJA"
+    assert live_status(d,at("12:00:00"))["label"]=="AJA Awaiting Completion"
+    record = dict(record,state="verified",actual=True)
+    d = day(aja_filing_records=[record])
+    result = live_status(d,at("12:00:00"))
+    assert result["label"]=="AJA Completed" and result["at"] is None
+    d = day([punch(1,"11:30:00",verified_slot="pm_in")],aja_filing_records=[record])
+    assert live_status(d,at("12:00:00"))["status"]=="in"
+    assert live_status(day(aja_filing_records=[dict(record,state="pending_authorization",actual=False)]),at("10:00:00"))["status"]=="missing"

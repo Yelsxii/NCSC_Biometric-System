@@ -71,6 +71,12 @@ def test_plan_completion_without_scans(admin, monkeypatch):
     result=client.post(review,json={"decision":"approved","authorized_decision_verified":True,"prior_permission_verified":True},headers=hr_headers)
     assert result.status_code==200, result.text
     assert result.json()["filing"]["authorization"]["decision"]=="authorized"
+    from app.filing_attendance import filing_days
+    with closing(connect()) as con:
+        item = filing_days(con,"plan-test-1","2026-12-01","2026-12-02","2026-12-01")["2026-12-01"][0]
+        assert item["state"] == "verified" and item["actual"]
+        assert item["departure"] == "09:00" and item["return_time"] == "11:00"
+        assert con.execute("SELECT COUNT(*) FROM activity_records WHERE employee_code=?",("plan-test-1",)).fetchone()[0]==0
 
 
 def test_draft_preview_validation_keeps_final_times_required():
@@ -132,6 +138,10 @@ def test_advance_authorization_and_cancellation(admin, monkeypatch):
     assert response.status_code==200,response.text
     assert response.json()["filing"]["status"]=="authorized"
     assert response.json()["filing"]["authorization"]["remarks"]=="Authorized official's decision confirmed by HR."
+    from app.filing_attendance import filing_days
+    with closing(connect()) as con:
+        item = filing_days(con,code,"2026-12-02","2026-12-03","2026-12-01")["2026-12-02"][0]
+        assert item["state"]=="scheduled" and not item["actual"]
     headers=employee()
     assert client.get(base+"/pdf").status_code==404
     now[0]=datetime(2026,12,2,16,0)
@@ -154,6 +164,8 @@ def test_advance_authorization_and_cancellation(admin, monkeypatch):
     response=client.post(admin_base+"/cancellation-review",json={"request_id":rid,"decision":"confirmed","verified_no_activity":True},headers=hr_headers)
     assert response.status_code==200,response.text
     assert response.json()["filing"]["status"]=="cancelled"
+    with closing(connect()) as con:
+        assert filing_days(con,code,"2026-12-02","2026-12-03","2026-12-02")=={}
     assert response.json()["filing"]["authorization"]["decision"]=="authorized"
     headers=employee()
     assert client.post(base+"/archive",json={"archived":True},headers=headers).status_code==200

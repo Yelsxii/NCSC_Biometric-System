@@ -922,7 +922,9 @@ function editIcon(){
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
 }
 function activityScanCell(day){
-  const periods=day.aja_periods||[];
+  const original=day.aja_periods||[];
+  const filed=(day.aja_filing_records||[]).filter(f=>f.actual&&f.state==='verified'&&f.return_time&&day.date+' '+f.return_time+':00'<=manilaClock());
+  const periods=original.length?original:(!day.travel_order&&!day.leave_status&&!day.documented_status&&!(day.remark_issues||[]).length?filed.map(f=>({out:{time:f.departure,origin:'Verified AJA filing'},in:{time:f.return_time,origin:'Verified AJA filing'},review:false})):[]);
   return ['out','in'].map(key=>'<td class="activity-evidence aja-'+key+'">'+(periods.length?periods.map(period=>{
     const entry=period[key];
     return '<div class="aja-time '+(entry?'has-aja':'aja-missing')+'" title="'+esc((entry?.origin||'Missing entry')+(period.review?' · Needs review':''))+'">'+(entry?'<span class="time-value">'+esc(entry.time)+'</span>':period.review?'<span class="no-time">—</span>':'—')+'</div>';
@@ -1032,6 +1034,14 @@ function slotCell(day,key){
     '<span class="time-value">'+esc(event.happened_at.slice(11,19))+'</span>'+(departure?'<span class="aja-coverage-caption">AJA OUT</span>':aja.length?'<span class="aja-coverage-caption">AJA coverage</span>':''):
     '<span class="no-time">—</span>')+'</td>';
 }
+function filingAttendanceLabels(day){
+  const labels={scheduled:'Scheduled AJA',pending_authorization:'AJA pending authorization',awaiting_completion:'AJA awaiting completion',awaiting_verification:'AJA awaiting verification',verified:'AJA completed',document_verified:'AJA document verified',cancellation_pending:'AJA cancellation pending'};
+  return (day.aja_filing_records||[]).map(f=>{
+    const label=labels[f.state]||'AJA filing';
+    const times=[f.departure,f.return_time].filter(Boolean).join(' – ');
+    return '<span class="filing-attendance-note" title="'+esc([f.reference,label,times].filter(Boolean).join(' · '))+'">'+esc(label)+'</span>';
+  }).join('');
+}
 async function loadDetail({quiet=false}={}){
   if (!selectedEmployee) return;
   const serial=++detailRequest,month=$('detail-month').value||currentMonth(),code=selectedEmployee;
@@ -1076,7 +1086,7 @@ async function loadDetail({quiet=false}={}){
         '<td class="undertime-value '+utTone+'" title="'+esc(day.leave_status?'Not applicable on recorded leave':day.aja_covered_slots?.length&&ut==null?'AJA coverage recorded; hours not automatically credited':calendarLabel?'Not applicable on weekends and holidays':ut==null?'For review':estimatedUt?'Based on recorded hours; verify missing or unmatched punches before payroll':metrics.undertime_origin==='reviewed'?'Saved HR undertime override':metrics.undertime_origin==='template_recalculated'?'Recalculated from resolved DTR time entries':'Available DTR undertime')+'">'+(ut==null?'—':Math.floor(ut/3600))+'</td>'+
         '<td class="undertime-value '+utTone+'">'+(ut==null?'—':String(Math.floor(ut%3600/60)).padStart(2,'0'))+'</td>'+
         '<td class="overtime-value '+otTone+'" title="'+esc(metrics.metrics_origin==='template_recalculated'?'Recalculated DTR excess hours; not payroll overtime approval':'Manual DTR overtime result')+'">'+durationText(metrics.overtime_seconds)+'</td>'+
-        activityScanCell(day)+'<td class="day-activities">'+(visibleStatus?'<span title="'+esc(detail===visibleStatus||detail.startsWith(visibleStatus+' · ')?detail:[visibleStatus,detail].filter(Boolean).join(' · '))+'" class="monitor-remark remark-'+kind+'">'+esc(visibleStatus==='Undertime (provisional)'?'Undertime':visibleStatus)+'</span>':'<span class="empty-cell">—</span>')+'</td>'+
+        activityScanCell(day)+'<td class="day-activities">'+(visibleStatus?'<span title="'+esc(detail===visibleStatus||detail.startsWith(visibleStatus+' · ')?detail:[visibleStatus,detail].filter(Boolean).join(' · '))+'" class="monitor-remark remark-'+kind+'">'+esc(visibleStatus==='Undertime (provisional)'?'Undertime':visibleStatus)+'</span>':'<span class="empty-cell">—</span>')+filingAttendanceLabels(day)+'</td>'+
         '<td class="day-action"><button type="button" class="button outline edit-day" data-edit-day="'+esc(day.date)+'" aria-label="'+(session.role==='admin'?'Edit':'View')+' attendance for '+esc(day.date)+'">'+editIcon()+(session.role==='admin'?'Edit':'View')+'</button></td></tr>';
     }).join(''));
     if(changed)$('daily-table-wrap').scrollTop=scroll;

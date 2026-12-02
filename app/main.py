@@ -38,6 +38,7 @@ from app.attendance import DayReviewInput, CalendarInput, decorate_days, save_da
 from app.activity_mapping import activity_pairs, dtr_aja_periods
 from app.dtr_sources import present_day
 from app.live_attendance import live_status
+from app.filing_attendance import filing_days
 from app.bionet_roster import reconcile_workcodes
 from app.bionet_attendance import apply_evidence, active as bionet_active
 from app.manual_dtr import (MAX_MANUAL_BYTES, parse_package, preview_package, import_package,
@@ -701,6 +702,8 @@ def _monitor_days(employee_code: str, start: dt.date, end: dt.date):
             "WHERE employee_code=? AND status='recorded' AND start_at<? AND end_at>? ORDER BY start_at,id LIMIT 1001",
             (employee_code,end.isoformat(),start.isoformat() + " 00:00:00"),
         )]
+        today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
+        portal_records = filing_days(con, employee_code, start.isoformat(), end.isoformat(), today)
     if len(scans) > 10000 or len(activities) > 1000:
         raise HTTPException(400, "Too many records for one employee/month. Check the source records.")
     rows = []
@@ -727,6 +730,7 @@ def _monitor_days(employee_code: str, start: dt.date, end: dt.date):
             if any(p["review"] for p in day["aja_periods"]):
                 day["monitoring"]["aja_review"] = True
         present_day(day)
+        day["aja_filing_records"] = portal_records.get(day["date"], [])
     return employee, rows, scans, activities
 
 

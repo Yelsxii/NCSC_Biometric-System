@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from app.filing_attendance import filing_live
 
 LABELS = {"in": "Timed in", "out": "Timed out", "aja": "On AJA",
           "travel": "Travel Order", "missing": "No entry", "review": "For review",
@@ -136,6 +137,11 @@ def live_status(day, now, arrival_time=""):
             return result("leave", label=leave, reason="Documented full-day leave or work suspension; no live punch required.")
         if not leave and re.match(r'^\s*(?:S\.?\s*O\.?\s*(?:NO\.?|NUMBER)\b|SPECIAL\s+ORDER\b)', documented, re.I):
             return result("special_order", reason="Documented Special Order: " + documented + "; no precise event time.")
+    # Filing evidence is a separate, non-punch status; actual scans win above.
+    filing = filing_live(day, now)
+    if filing and not manual.get("notes") and not review.get("activity_type"):
+        kind, label, reason = filing
+        return result(kind, label=label, reason=reason)
     if manual.get("notes") or review.get("activity_type"):
         return result("review", reason="Documented activity or note without verified live timing.")
     if arrival_time and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", arrival_time):
