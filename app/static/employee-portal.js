@@ -590,19 +590,37 @@ async function runFilingAction(action,context=filingMenuContext){
 $('aja-menu-view').addEventListener('click',()=>runFilingAction('view'));
 $('aja-menu-complete').addEventListener('click',()=>runFilingAction('complete'));
 $('aja-menu-download').addEventListener('click',()=>runFilingAction('download'));
-$('aja-menu-archive').addEventListener('click',async()=>{
-  const context=filingMenuContext;if(!context||context.owner!==account||filingActionBusy)return;
+async function changeFilingArchive(context){
+  if(!context||context.owner!==account||filingActionBusy)return;
   const archived=context.trigger.dataset.archived!=='true';
-  closeFilingMenu(true);filingActionBusy=true;context.trigger.disabled=true;historyMessage('');
+  const previous=cachedFilings;
+  // Ignore any older list request that might still contain the previous archive state.
+  historyVersion++;filingRefreshPending=false;
+  closeFilingMenu(true);filingActionBusy=true;context.trigger.disabled=true;
   try{
-    await call('aja/filings/'+encodeURIComponent(context.reference)+'/archive',{archived});
-    if(context.owner!==account)return;
-    await loadFilings();
-    historyMessage(archived?'Filing moved to Archived filings. HR history is unchanged.':'Filing restored to My AJA Filings.');
+    if(previous!==null){
+      cachedFilings=previous.map(f=>f.reference===context.reference?{...f,archived}:f);
+      renderFilings(cachedFilings,context.owner);
+    }
+    historyMessage(archived?'Moving to Archived filings…':'Restoring filing…');
     $(showArchivedFilings?'aja-archive-back':'aja-archive-toggle').focus({preventScroll:true});
-  }catch(err){if(context.owner===account)historyMessage(err.message,true);}
-  finally{filingActionBusy=false;context.trigger.disabled=false;}
-});
+    const saved=await call('aja/filings/'+encodeURIComponent(context.reference)+'/archive',{archived});
+    if(context.owner!==account)return;
+    if(saved.archived!==archived)throw Error('The archive change could not be confirmed.');
+    historyMessage(archived?'Filing moved to Archived filings. HR history is unchanged.':'Filing restored to My AJA Filings.');
+  }catch(err){
+    if(context.owner===account){
+      cachedFilings=previous;
+      if(previous!==null)renderFilings(previous,context.owner);
+      historyMessage(err.message,true);
+    }
+  }finally{
+    filingActionBusy=false;context.trigger.disabled=false;
+    // The regular quiet polling reconciles with the server. No blocking list reload.
+    if(context.owner===account&&cachedFilings===null)void loadFilings(true);
+  }
+}
+$('aja-menu-archive').addEventListener('click',()=>void changeFilingArchive(filingMenuContext));
 function updateArchiveNavigation(){
   $('aja-history-title').textContent=showArchivedFilings?'Archived AJA Filings':'AJA Filings';
   $('aja-archive-back').hidden=!showArchivedFilings;
@@ -615,7 +633,8 @@ async function navigateFilingArchive(archived){
   closeEmployeeAjaFilter();showArchivedFilings=archived;updateArchiveNavigation();historyMessage('');
   const target=$(archived?'aja-archive-back':'aja-archive-toggle');
   target.focus({preventScroll:true});
-  await loadFilings();
+  if(cachedFilings!==null){renderFilings(cachedFilings,owner);void loadFilings(true);}
+  else await loadFilings();
   if(owner===account&&showArchivedFilings===archived&&document.activeElement===document.body)target.focus({preventScroll:true});
 }
 $('aja-archive-toggle').addEventListener('click',()=>void navigateFilingArchive(true));
