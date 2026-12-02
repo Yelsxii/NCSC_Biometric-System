@@ -1654,3 +1654,9 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel .admin-aja-new-label>span{width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
 .workspace #aja-filings-panel .admin-aja-table tr:is(:hover,:focus-within) .admin-aja-new-label{background:#315b96;color:#fff}
 @media(prefers-reduced-motion:reduce){.workspace #aja-filings-panel .admin-aja-new-label{transition:none}}
+
+/* HR action hierarchy: same footprint, distinct decision and read-only treatments. */
+.workspace #aja-filings-panel .admin-aja-table .directory-action-cell .admin-aja-review-action{width:66px;min-width:66px;box-sizing:border-box}
+.workspace #aja-filings-panel .admin-aja-table .directory-action-cell .admin-aja-review-action[data-action-kind=view]{background:#dce7f7;color:#315b96;border:0;box-shadow:none}
+.workspace #aja-filings-panel .admin-aja-table tbody tr:is(:hover,:focus-within) .directory-action-cell .admin-aja-review-action[data-action-kind=view]:not(:disabled){background:#cbdcf4;color:#244b9a}
+.workspace #aja-filings-panel .admin-aja-table tbody tr .directory-action-cell .admin-aja-review-action[data-action-kind=view]:not(:disabled):is(:hover,:focus-visible,:active){background:#b9d0ef;color:#173b80;box-shadow:none}
