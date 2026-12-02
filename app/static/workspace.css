@@ -1645,15 +1645,11 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 #admin-aja-auth-deny:not(:disabled){background:#fbe5ea;color:#a9233d}
 
 /* HR inbox: unread is independent of the official status chip. */
-/* Inbox rows: a visibly distinct blue fill and compact unread dot, without shifting names. */
+/* Inbox rows: distinct blue fill and left accent without extra markers or shifting columns. */
 .workspace #aja-filings-panel .admin-aja-table tbody tr.admin-aja-unread:not(:hover):not(:focus-within),.workspace #aja-filings-panel .admin-aja-table tbody tr.admin-aja-unread:not(:hover):not(:focus-within) .directory-action-cell{background:#d2e2fa}
 .workspace #aja-filings-panel .admin-aja-table tbody tr.admin-aja-unread:is(:hover,:focus-within),.workspace #aja-filings-panel .admin-aja-table tbody tr.admin-aja-unread:is(:hover,:focus-within) .directory-action-cell{background:#c3d8f6}
 .workspace #aja-filings-panel .admin-aja-table tbody tr.admin-aja-unread>td:first-child{box-shadow:inset 3px 0 #3268bd}
 .workspace #aja-filings-panel .admin-aja-table .admin-aja-unread .admin-aja-reference-cell,.workspace #aja-filings-panel .admin-aja-unread .admin-aja-employee-cell strong{font-weight:700}
-.workspace #aja-filings-panel .admin-aja-table tbody .admin-aja-reference-cell{position:relative;padding-right:24px}
-.workspace #aja-filings-panel .admin-aja-unread-dot{position:absolute;right:10px;top:50%;width:6px;height:6px;border-radius:50%;background:#245ab4;box-shadow:0 0 0 2px #245ab41a;transform:translateY(-50%);transition:background-color .2s ease,box-shadow .2s ease}
-.workspace #aja-filings-panel .admin-aja-table tr:is(:hover,:focus-within) .admin-aja-unread-dot{background:#173b80;box-shadow:0 0 0 3px #245ab425}
-@media(prefers-reduced-motion:reduce){.workspace #aja-filings-panel .admin-aja-unread-dot{transition:none}}
 
 /* HR action hierarchy: same footprint, distinct decision and read-only treatments. */
 .workspace #aja-filings-panel .admin-aja-table .directory-action-cell .admin-aja-review-action{width:66px;min-width:66px;box-sizing:border-box}
