@@ -248,9 +248,15 @@ def filing_metadata(con, row):
             result["status"] = "cancellation_pending"
     result["can_cancel"] = result["status"] == "approved" and can_cancel_approved(days)
     result["can_request_cancel"] = result["status"] == "approved" and bool(days) and not can_cancel_approved(days)
-    plan = con.execute("SELECT schedule_json,completion_json,filed_at FROM aja_plans WHERE completed_filing_id=?", (row["id"],)).fetchone()
+    plan = con.execute("SELECT id,schedule_json,completion_json,filed_at FROM aja_plans WHERE completed_filing_id=?", (row["id"],)).fetchone()
     if plan:
-        result.update(planned_days=json.loads(plan["schedule_json"]), actual_evidence=json.loads(plan["completion_json"]), filed_at=plan["filed_at"])
+        result.update(planned_days=json.loads(plan["schedule_json"]), actual_evidence=json.loads(plan["completion_json"]), filed_at=plan["filed_at"],
+                      authorization=plan_authorization(con,plan["id"]))
+        # A completed, unsigned document may need cancellation, not deletion.
+        if result["status"] == "awaiting_signatures":
+            result["can_request_cancel"] = True
+            if request and request["decision"] == "pending":
+                result.update(status="cancellation_pending",can_request_cancel=False)
     return result
 
 
@@ -282,25 +288,45 @@ class CompleteAjaInput(BaseModel):
     days: list[ActualAjaDay] = Field(min_length=1, max_length=14)
 
 
-def plan_metadata(row):
+def plan_authorization(con, plan_id):
+    row = con.execute("SELECT decision,remarks,recorded_at FROM aja_plan_authorizations WHERE plan_id=?", (plan_id,)).fetchone()
+    return dict(row) if row else {"decision": "pending"}
+
+
+def plan_metadata(con, row):
     days = json.loads(row["schedule_json"])
     today = local_aja_now().date().isoformat()
-    status = "plan_cancelled" if row["cancelled_at"] else "scheduled" if days[0]["date"] > today else "awaiting_completion"
+    authorization = plan_authorization(con, row["id"])
+    request = con.execute("""SELECT id,reason,requested_at,decision,decided_at
+        FROM aja_plan_cancellation_requests WHERE plan_id=? ORDER BY id DESC LIMIT 1""", (row["id"],)).fetchone()
+    pending = bool(request and request["decision"] == "pending")
+    cancelled = bool(row["cancelled_at"])
+    future = days[0]["date"] > today
+    status = ("cancelled" if cancelled else "cancellation_pending" if pending else
+              "authorization_denied" if authorization["decision"] == "denied" else
+              ("authorized" if authorization["decision"] == "authorized" else "pending_authorization") if future
+              else "awaiting_completion")
+    available = not cancelled and not pending
     return {k: row[k] for k in ("reference", "employee_code", "employee_name", "position", "department",
                                 "origin", "destination", "purpose", "filed_at")} | {
-        "days": days, "status": status, "is_plan": True, "archived": False,
+        "days": days, "status": status, "is_plan": True,
+        "archived": bool(con.execute("SELECT 1 FROM aja_plan_archive WHERE plan_id=?", (row["id"],)).fetchone()),
+        "authorization": authorization,
+        "cancellation_request": dict(request) if request else None,
         "cancelled_at": row["cancelled_at"], "cancellation_reason": row["cancellation_reason"],
-        "can_complete": not row["cancelled_at"] and days[-1]["date"] <= today,
-        "can_cancel_plan": not row["cancelled_at"] and days[0]["date"] > today}
+        "can_authorize": available and authorization["decision"] == "pending",
+        "can_complete": available and authorization["decision"] != "denied" and days[-1]["date"] <= today,
+        "can_cancel_plan": available and future, "can_cancel": available and future,
+        "can_request_cancel": available and not future}
 
 
-def render_plan_preview(row):
+def render_plan_preview(con, row):
     """Build the original form in memory. Never return draft PDF bytes."""
     payload = PlannedAjaInput(days=json.loads(row["schedule_json"]), origin=row["origin"],
                               destination=row["destination"], purpose=row["purpose"])
     identity = {"name": row["employee_name"], "position": row["position"], "department": row["department"]}
     pdf = build_aja_packet(payload, identity, ROOT / "aja-template.pdf", preview_only=True)
-    return {"filing": plan_metadata(row), "previews": render_saved_pdf(pdf)["previews"]}
+    return {"filing": plan_metadata(con, row), "previews": render_saved_pdf(pdf)["previews"]}
 
 
 def open_plan(con, reference, employee_code=None):
@@ -318,7 +344,7 @@ def pending_plans(con, employee_code=None):
     if employee_code is not None:
         sql += " AND employee_code=?"
         params = (employee_code,)
-    return [plan_metadata(row) for row in con.execute(sql, params)]
+    return [plan_metadata(con, row) for row in con.execute(sql, params)]
 
 
 def aja_scan_candidates(con, employee_code, day, include_linked=False):
@@ -365,13 +391,13 @@ def employee_aja_plan(payload: PlannedAjaInput, request: Request, response: Resp
             AND origin=? AND destination=? AND purpose=? AND completed_filing_id IS NULL AND cancelled_at IS NULL""",
             (user["employee_code"], schedule, payload.origin, payload.destination, payload.purpose)).fetchone()
         if existing:
-            return {"filing": plan_metadata(existing), "already_filed": True}
+            return {"filing": plan_metadata(con, existing), "already_filed": True}
         ref = "AJA-" + secrets.token_hex(8).upper()
         con.execute("""INSERT INTO aja_plans(reference,employee_code,employee_name,position,department,
             origin,destination,purpose,schedule_json) VALUES(?,?,?,?,?,?,?,?,?)""",
             (ref,user["employee_code"],user["name"],user["position"],user["department"],
              payload.origin,payload.destination,payload.purpose,schedule))
-        return {"filing": plan_metadata(open_plan(con, ref, user["employee_code"])), "already_filed": False}
+        return {"filing": plan_metadata(con, open_plan(con, ref, user["employee_code"])), "already_filed": False}
 
 
 @router.get("/api/employee-portal/aja/plans/{reference}")
@@ -381,11 +407,11 @@ def employee_aja_plan_detail(reference: str, response: Response, user=Depends(em
         row = open_plan(con, reference, user["employee_code"])
         if not row:
             raise HTTPException(404, "Planned filing not found.")
-        plan = plan_metadata(row)
+        plan = plan_metadata(con, row)
         plan["candidates"] = {day["date"]: aja_scan_candidates(con, user["employee_code"], day["date"])
                               for day in plan["days"]} if plan["can_complete"] else {}
         # Never preselect times when multiple potential filings compete on a date.
-        other_plans = [p for p in pending_plans(con,user["employee_code"]) if p["reference"] != reference and p["status"] != "plan_cancelled"]
+        other_plans = [p for p in pending_plans(con,user["employee_code"]) if p["reference"] != reference and p["status"] != "cancelled"]
         plan["suggestible_dates"] = [d["date"] for d in plan["days"] if not any(
             d["date"] in {other["date"] for other in p["days"]} for p in other_plans)
             and not con.execute("""SELECT 1 FROM aja_filing_days fd JOIN aja_filings f ON f.id=fd.filing_id
@@ -405,7 +431,7 @@ def employee_aja_plan_cancel(reference: str, request: Request, response: Respons
         row = open_plan(con, reference, user["employee_code"])
         if not row:
             raise HTTPException(404, "Planned filing not found.")
-        if not plan_metadata(row)["can_cancel_plan"]:
+        if not plan_metadata(con, row)["can_cancel_plan"]:
             raise HTTPException(409, "Only future unused plans can be cancelled directly. Contact HR for past plans.")
         con.execute("UPDATE aja_plans SET cancelled_at=CURRENT_TIMESTAMP,cancellation_reason=? WHERE id=?",
                     ("Employee cancelled future plan.", row["id"]))
@@ -421,7 +447,7 @@ def employee_aja_complete(reference: str, payload: CompleteAjaInput, request: Re
         row = open_plan(con, reference, user["employee_code"])
         if not row or row["cancelled_at"]:
             raise HTTPException(409, "The plan is no longer open.")
-        plan = plan_metadata(row)
+        plan = plan_metadata(con, row)
         if not plan["can_complete"]:
             raise HTTPException(409, "Complete actual times after the last scheduled date begins.")
         if sorted(d.date.isoformat() for d in payload.days) != [d["date"] for d in plan["days"]]:
@@ -550,6 +576,15 @@ def employee_aja_archive(reference: str, payload: AjaArchiveInput, request: Requ
     response.headers["Cache-Control"] = "no-store"
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
+        plan = open_plan(con, reference, user["employee_code"])
+        if plan:
+            if not plan["cancelled_at"]:
+                raise HTTPException(409, "Only cancelled plans can be archived.")
+            if payload.archived:
+                con.execute("INSERT OR IGNORE INTO aja_plan_archive(plan_id,archived_by) VALUES(?,?)",(plan["id"],user["id"]))
+            else:
+                con.execute("DELETE FROM aja_plan_archive WHERE plan_id=?", (plan["id"],))
+            return {"archived": payload.archived}
         row = con.execute("""SELECT * FROM aja_filings WHERE reference=? AND employee_code=?
             AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id)""",
             (reference, user["employee_code"])).fetchone()
@@ -571,7 +606,7 @@ def employee_aja_document(reference: str, response: Response, user=Depends(emplo
     with closing(connect()) as con:
         plan = open_plan(con, reference, user["employee_code"])
         if plan:
-            return render_plan_preview(plan)
+            return render_plan_preview(con, plan)
         row = con.execute("SELECT * FROM aja_filings WHERE reference=? AND employee_code=? AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id)",
                           (reference,user["employee_code"])).fetchone()
         if not row:
@@ -678,6 +713,16 @@ def employee_aja_request_cancellation(reference: str, payload: LateAjaCancellati
     response.headers["Cache-Control"] = "no-store"
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
+        plan = open_plan(con, reference, user["employee_code"])
+        if plan:
+            metadata = plan_metadata(con,plan)
+            if metadata["status"] == "cancellation_pending":
+                return {"filing":metadata}
+            if not metadata["can_request_cancel"]:
+                raise HTTPException(409, "This plan is not eligible for a cancellation request.")
+            con.execute("INSERT INTO aja_plan_cancellation_requests(plan_id,requested_by,reason) VALUES(?,?,?)",
+                        (plan["id"], user["id"], payload.reason))
+            return {"filing":plan_metadata(con,plan)}
         row = con.execute("""SELECT * FROM aja_filings WHERE reference=? AND employee_code=?
             AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id)""",
             (reference, user["employee_code"])).fetchone()
@@ -687,7 +732,7 @@ def employee_aja_request_cancellation(reference: str, payload: LateAjaCancellati
         if metadata["status"] == "cancellation_pending":
             return {"filing": metadata}
         if not metadata["can_request_cancel"]:
-            raise HTTPException(409, "Only approved filings whose departure has passed can request late cancellation.")
+            raise HTTPException(409, "This filing is not eligible for a cancellation request.")
         con.execute("""INSERT INTO aja_cancellation_requests(filing_id,requested_by,reason)
             VALUES(?,?,?)""", (row["id"], user["id"], payload.reason))
         return {"filing": filing_metadata(con, row)}
