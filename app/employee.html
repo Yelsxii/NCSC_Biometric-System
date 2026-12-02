@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#142650">
   <title>NCSC | Employee Portal</title>
   <link rel="stylesheet" href="/static/app.css">
-  <link rel="stylesheet" href="/static/workspace.css?v=employees-194">
+  <link rel="stylesheet" href="/static/workspace.css?v=employees-195">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=39">
-  <link rel="stylesheet" href="/static/employee-portal.css?v=65">
+  <link rel="stylesheet" href="/static/employee-portal.css?v=66">
   <script src="/static/employee-portal.js?v=54" defer></script>
 </head>
 <body>
@@ -166,8 +166,8 @@
     <div class="panel-header"><h2>File Travel Order</h2></div>
     <form id="travel-form" class="aja-entry-form" autocomplete="off">
       <div class="aja-form-body">
-        <div class="travel-layout">
-          <fieldset class="travel-details">
+        <div class="aja-layout travel-layout">
+          <div class="aja-main"><fieldset class="travel-details">
             <h3>Travel details</h3>
             <div class="aja-form-grid travel-fields">
               <label>Travel Order No. <span class="required-mark">*</span><input name="order_number" maxlength="100" placeholder="Official TO number" required></label>
@@ -175,18 +175,20 @@
               <div class="aja-wide"><label for="travel-date-trigger">Travel period <span class="required-mark">*</span></label><button type="button" class="travel-date-control" id="travel-date-trigger" aria-haspopup="dialog" aria-controls="travel-date-picker" aria-expanded="false"><span id="travel-date-display">Select travel date/s</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg></button></div>
               <label class="aja-wide aja-purpose-field"><span>Purpose of travel <span class="required-mark">*</span></span><textarea name="purpose" rows="4" maxlength="500" placeholder="Purpose of official travel" required></textarea></label>
             </div>
-            <p id="travel-error" class="form-error hidden" role="alert"></p>
           </fieldset>
-          <aside class="aja-summary-card travel-overview" aria-label="Travel Order summary">
-            <div class="travel-employee"><h3>Employee information</h3><div class="aja-person"><span class="name-avatar" id="travel-avatar" aria-hidden="true">—</span><div><strong id="travel-name">—</strong><span id="travel-position">—</span><span id="travel-department">—</span></div></div></div>
-            <div class="aja-summary-heading"><h3>Travel overview</h3><span id="travel-progress-label">0 of 4</span></div>
+          <p id="travel-error" class="form-error hidden" role="alert"></p></div>
+          <aside class="aja-side" aria-label="Travel Order summary">
+            <section class="aja-summary-card aja-employee-summary"><h3>Employee information</h3><div class="aja-person"><span class="name-avatar" id="travel-avatar" aria-hidden="true">—</span><strong id="travel-name">—</strong></div><dl class="aja-summary-list"><div><dt>Position</dt><dd id="travel-position">—</dd></div><div><dt>Department / unit</dt><dd id="travel-department">—</dd></div></dl></section>
+            <section class="aja-summary-card aja-live-summary travel-overview">
+            <div class="aja-summary-heading"><h3>Form summary</h3><span id="travel-progress-label">0 of 4</span></div>
             <progress id="travel-progress" max="4" value="0" aria-label="Completed required fields"></progress>
-            <div class="travel-period-card">
-              <div class="aja-ticket-date-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg><span class="aja-ticket-label">Travel period</span></div>
-              <strong id="travel-summary-dates">—</strong>
-              <div class="travel-duration-row"><span id="travel-day-count" class="aja-ticket-count" hidden></span><span>Full-day coverage</span></div>
+            <div class="aja-trip-ticket travel-ticket"><div class="aja-ticket-date">
+              <div class="aja-ticket-date-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg><span class="aja-ticket-label">Travel period</span><span id="travel-day-count" class="aja-ticket-count" hidden></span></div>
+              <div class="aja-ticket-date-values"><strong id="travel-summary-dates">—</strong></div>
             </div>
             <dl class="aja-summary-list travel-summary-fields"><div><dt>Travel Order No.</dt><dd id="travel-summary-number">—</dd></div><div><dt>Destination</dt><dd id="travel-summary-destination">—</dd></div><div class="travel-summary-purpose"><dt>Purpose</dt><dd id="travel-summary-purpose">—</dd></div></dl>
+            <div class="aja-ticket-footer"><span>Travel Order</span><span>Full-day coverage</span></div></div>
+            </section>
           </aside>
         </div>
       </div>
