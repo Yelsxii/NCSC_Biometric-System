@@ -1022,7 +1022,7 @@ def admin_aja_document(reference: str, user: dict = Depends(require_admin)):
     with closing(connect()) as con:
         planned = open_plan(con, reference)
         if planned:
-            return render_plan_preview(planned)
+            return render_plan_preview(con, planned)
         row = admin_aja_active_filing(con, reference)
         metadata = filing_metadata(con, row) | {
             key: row[key] for key in ("employee_code", "position", "department")
@@ -1032,10 +1032,34 @@ def admin_aja_document(reference: str, user: dict = Depends(require_admin)):
 
 
 
+class AdminAjaAuthorizationInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    decision: Literal["authorized", "denied"]
+    remarks: str = Field(min_length=1,max_length=600)
+    permission_verified: bool = Field(default=False,strict=True)
+
+
+@app.post("/api/admin/aja/filings/{reference}/authorization")
+def admin_aja_authorization(reference: str, payload: AdminAjaAuthorizationInput, request: Request,
+                            user: dict = Depends(require_admin)):
+    require_csrf(request)
+    if not payload.permission_verified or not payload.remarks.strip():
+        raise HTTPException(400, "Confirm the authorized official's decision and record its basis.")
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = open_plan(con,reference)
+        if not row or not plan_metadata(con,row)["can_authorize"]:
+            raise HTTPException(409, "This plan is not awaiting an authorization decision.")
+        con.execute("""INSERT INTO aja_plan_authorizations(plan_id,decision,remarks,recorded_by)
+                       VALUES(?,?,?,?)""", (row["id"],payload.decision,payload.remarks.strip(),user["id"]))
+        return {"filing":plan_metadata(con,row)}
+
+
 class AdminAjaReviewInput(BaseModel):
     decision: Literal["approved", "disapproved"]
     remarks: str = Field(default="", max_length=600)
     authorized_decision_verified: bool = Field(default=False, strict=True)
+    prior_permission_verified: bool = Field(default=False, strict=True)
 
     @model_validator(mode="after")
     def validate_review(self):
@@ -1055,6 +1079,19 @@ def admin_aja_review(reference: str, payload: AdminAjaReviewInput, request: Requ
         if row["status"] != "awaiting_signatures" or con.execute(
             "SELECT 1 FROM aja_filing_reviews WHERE filing_id=?", (row["id"],)).fetchone():
             raise HTTPException(409, "This filing has already been reviewed. Reopen the filing for its latest status.")
+        current = filing_metadata(con,row)
+        if current["status"] != "awaiting_signatures":
+            raise HTTPException(409, "Resolve the pending cancellation before verifying.")
+        plan = con.execute("SELECT id FROM aja_plans WHERE completed_filing_id=?", (row["id"],)).fetchone()
+        if plan and payload.decision == "approved":
+            if not payload.prior_permission_verified:
+                raise HTTPException(400, "Confirm prior permission and the completed signed documents.")
+            if current["authorization"]["decision"] == "denied":
+                raise HTTPException(409, "The original authorization was denied. Contact the authorized official.")
+            if current["authorization"]["decision"] == "pending":
+                con.execute("""INSERT INTO aja_plan_authorizations(plan_id,decision,remarks,recorded_by)
+                               VALUES(?,?,?,?)""", (plan["id"],"authorized",
+                               "Prior permission confirmed during final signed document verification.",user["id"]))
         con.execute("""INSERT INTO aja_filing_reviews(filing_id,decision,remarks,
             authorized_decision_verified,reviewed_by,original_fingerprint) VALUES(?,?,?,?,?,?)""",
             (row["id"], payload.decision, payload.remarks,
@@ -1088,6 +1125,20 @@ def admin_aja_cancellation_review(reference: str, payload: AdminAjaCancellationI
     require_csrf(request)
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
+        plan = open_plan(con,reference)
+        if plan:
+            metadata = plan_metadata(con,plan)
+            pending = metadata.get("cancellation_request") or {}
+            if metadata["status"] != "cancellation_pending" or pending.get("id") != payload.request_id:
+                raise HTTPException(409, "This cancellation request is no longer pending.")
+            con.execute("""UPDATE aja_plan_cancellation_requests SET decision=?,decided_by=?,decided_at=CURRENT_TIMESTAMP
+                           WHERE id=? AND plan_id=? AND decision='pending'""",
+                        (payload.decision,user["id"],payload.request_id,plan["id"]))
+            if payload.decision == "confirmed":
+                con.execute("UPDATE aja_plans SET cancelled_at=CURRENT_TIMESTAMP,cancellation_reason=? WHERE id=?",
+                            (pending["reason"],plan["id"]))
+                plan = open_plan(con,reference)
+            return {"filing":plan_metadata(con,plan)}
         row = admin_aja_active_filing(con, reference)
         metadata = filing_metadata(con, row)
         pending = metadata.get("cancellation_request", {})
