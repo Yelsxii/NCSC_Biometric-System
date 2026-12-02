@@ -166,6 +166,29 @@ CREATE TABLE IF NOT EXISTS aja_plans (
  cancellation_reason TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_aja_plans_employee ON aja_plans(employee_code,id DESC);
+CREATE TABLE IF NOT EXISTS aja_plan_authorizations (
+ plan_id INTEGER PRIMARY KEY REFERENCES aja_plans(id),
+ decision TEXT NOT NULL CHECK(decision IN ('authorized','denied')),
+ remarks TEXT NOT NULL CHECK(length(trim(remarks))>0),
+ recorded_by INTEGER NOT NULL REFERENCES users(id),
+ recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS aja_plan_cancellation_requests (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ plan_id INTEGER NOT NULL REFERENCES aja_plans(id),
+ requested_by INTEGER NOT NULL REFERENCES employee_portal_accounts(id),
+ reason TEXT NOT NULL CHECK(length(trim(reason)) BETWEEN 1 AND 600),
+ requested_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ decision TEXT NOT NULL DEFAULT 'pending' CHECK(decision IN ('pending','confirmed','declined')),
+ decided_by INTEGER REFERENCES users(id),
+ decided_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_aja_plan_pending_cancel ON aja_plan_cancellation_requests(plan_id) WHERE decision='pending';
+CREATE TABLE IF NOT EXISTS aja_plan_archive (
+ plan_id INTEGER PRIMARY KEY REFERENCES aja_plans(id),
+ archived_by INTEGER NOT NULL REFERENCES employee_portal_accounts(id),
+ archived_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS aja_plan_scan_links (
  punch_id INTEGER PRIMARY KEY REFERENCES punches(id),
  filing_id INTEGER NOT NULL REFERENCES aja_filings(id)
@@ -373,7 +396,8 @@ def initialize() -> None:
                  "aja-cancellations" if "aja_filing_cancellations" not in tables else
                  "aja-cancellation-requests" if "aja_cancellation_requests" not in tables else
                  "aja-employee-archive" if "aja_employee_filing_archive" not in tables else
-                 "aja-plans" if "aja_plans" not in tables else None)
+                 "aja-plans" if "aja_plans" not in tables else
+                 "aja-plan-authorization" if "aja_plan_authorizations" not in tables or "aja_plan_cancellation_requests" not in tables or "aja_plan_archive" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
