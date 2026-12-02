@@ -2027,7 +2027,7 @@ function updateAdminAjaReviewButtons(){
   $('admin-aja-cancel-verified').disabled=adminAjaReviewSaving;
   const authReady=!!adminAjaReview?.can_authorize&&$('admin-aja-auth-confirmed').checked&&!adminAjaReviewSaving;
   $('admin-aja-auth-approve').disabled=!authReady;$('admin-aja-auth-deny').disabled=!authReady;
-  $('admin-aja-auth-remarks').disabled=adminAjaReviewSaving;$('admin-aja-auth-confirmed').disabled=adminAjaReviewSaving;
+  $('admin-aja-auth-confirmed').disabled=adminAjaReviewSaving;
   $('admin-aja-preview-back').disabled=adminAjaReviewSaving;
 }
 function displayAdminAjaReview(f,animateVerification=false){
@@ -2061,7 +2061,7 @@ function displayAdminAjaReview(f,animateVerification=false){
   $('admin-aja-review-form').classList.toggle('hidden',!pending);
   $('admin-aja-verified-label').textContent=f.actual_evidence?'I verified prior permission and the completed signed documents.':'I have verified the signed document.';
   $('admin-aja-authorization-form').classList.toggle('hidden',!f.can_authorize);
-  $('admin-aja-auth-remarks').value='';$('admin-aja-auth-notes').open=false;$('admin-aja-auth-confirmed').checked=false;$('admin-aja-auth-error').classList.add('hidden');
+  $('admin-aja-auth-confirmed').checked=false;$('admin-aja-auth-error').classList.add('hidden');
   const cancelForm=$('admin-aja-cancel-form');cancelForm.classList.toggle('hidden',!cancelPending);
   $('admin-aja-cancel-verified').checked=false;$('admin-aja-cancel-error').classList.add('hidden');
   if(cancelPending){
@@ -2133,11 +2133,11 @@ async function submitAdminAjaReview(decision){
 async function submitAdminAjaAuthorization(decision){
   const f=adminAjaReview,owner=session;
   if(!f?.can_authorize||!adminAjaAllowed()||adminAjaReviewSaving)return;
-  const remarks=$('admin-aja-auth-remarks').value.trim(),confirmed=$('admin-aja-auth-confirmed').checked;
+  const confirmed=$('admin-aja-auth-confirmed').checked;
   if(!confirmed)return;
   const error=$('admin-aja-auth-error');error.classList.add('hidden');adminAjaReviewSaving=true;updateAdminAjaReviewButtons();
   try{
-    const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/authorization',{method:'POST',body:JSON.stringify({decision,remarks,permission_verified:confirmed})});
+    const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/authorization',{method:'POST',body:JSON.stringify({decision,permission_verified:confirmed})});
     if(owner!==session||!adminAjaAllowed())return;
     adminAjaRows=adminAjaRows.map(row=>row.reference===f.reference?{...row,...result.filing}:row);
     renderAdminAja();displayAdminAjaReview(result.filing);toast(decision==='authorized'?'Authorization recorded.':'Authorization denial recorded.');
@@ -2175,7 +2175,6 @@ function initializeAdminAja(){
   $('admin-aja-search').addEventListener('input',()=>{closeAdminAjaFilter();renderAdminAja();});
   $('admin-aja-status-filter').addEventListener('change',renderAdminAja);
   $('admin-aja-auth-confirmed').addEventListener('change',updateAdminAjaReviewButtons);
-  $('admin-aja-auth-remarks').addEventListener('input',updateAdminAjaReviewButtons);
   $('admin-aja-auth-approve').addEventListener('click',()=>submitAdminAjaAuthorization('authorized'));
   $('admin-aja-auth-deny').addEventListener('click',()=>submitAdminAjaAuthorization('denied'));
   $('admin-aja-cancel-verified').addEventListener('change',updateAdminAjaReviewButtons);
