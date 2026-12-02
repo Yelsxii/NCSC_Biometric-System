@@ -1188,7 +1188,13 @@ const travelForm=$('travel-form'),travelCalendar=$('travel-date-picker');
 let travelStart='',travelEnd='',travelDraftStart='',travelDraftEnd='',travelChoosingEnd=false,travelMonth=null;
 function travelToday(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function travelDuration(a,b){return a&&b&&b>=a?Math.round((Date.parse(b)-Date.parse(a))/86400000)+1:0;}
-function travelValues(){return Object.fromEntries(new FormData(travelForm));}
+function travelOrderSuffix(value){
+ return String(value||'').trim().replace(/^Travel\s+Order\s+No\.?\s*:?\s*/i,'').replace(/^RO\s*1(?=\s|$)\s*/i,'').trim();
+}
+function travelOrderReference(value){
+ const suffix=travelOrderSuffix(value);return suffix?'RO 1 '+suffix:'';
+}
+function travelValues(){const values=Object.fromEntries(new FormData(travelForm));values.order_number=travelOrderReference(values.order_number);return values;}
 function travelDateText(a,b){return a&&b?(a===b?dateLabel(a,true):rangeLabel(a,b)):'—';}
 function updateTravelSummary(){
  const v=travelValues(),duration=travelDuration(travelStart,travelEnd);
@@ -1229,6 +1235,7 @@ document.addEventListener('pointerdown',e=>{if(travelCalendar.matches(':popover-
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&travelCalendar.matches(':popover-open')){e.preventDefault();closeTravelCalendar(true);}});
 window.addEventListener('resize',()=>closeTravelCalendar());
 travelForm.querySelector('.aja-form-body').addEventListener('scroll',placeTravelCalendar,{passive:true});
+$('travel-order-number').addEventListener('change',()=>{const input=$('travel-order-number');input.value=travelOrderSuffix(input.value);updateTravelSummary();});
 travelForm.addEventListener('input',updateTravelSummary);
 travelForm.addEventListener('change',updateTravelSummary);
 travelForm.addEventListener('reset',()=>{travelStart=travelEnd='';closeTravelCalendar();setError('travel-error','');queueMicrotask(updateTravelSummary);});
