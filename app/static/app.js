@@ -1515,6 +1515,7 @@ function initializeAttendanceMonthPicker(){
     $('month-year-value').textContent=String(year);
     yearTrigger.setAttribute('aria-expanded',String(yearMode));
     yearTrigger.setAttribute('aria-label',yearMode?'Return to month selection':'Choose year: '+year);
+    yearTrigger.title=yearMode?'Double-click to return to months':'Double-click to choose year';
     $('month-year-prev').setAttribute('aria-label',yearMode?'Previous years':'Previous year');
     $('month-year-next').setAttribute('aria-label',yearMode?'Next years':'Next year');
     $('month-year-prev').disabled=yearMode?yearPage<=minYear:year<=minYear;
@@ -1563,7 +1564,16 @@ function initializeAttendanceMonthPicker(){
     yearMode=false;render();anchor.setAttribute('aria-expanded','true');dialog.showModal();position();
     focusGrid(grid);
   }));
-  yearTrigger.addEventListener('click',()=>switchMode(!yearMode));
+  // Mouse users double-click the plain year; keyboard and touch users
+  // retain an accessible single activation without a visible chevron.
+  let yearPointerType='mouse';
+  yearTrigger.addEventListener('pointerdown',e=>{yearPointerType=e.pointerType||'mouse';});
+  yearTrigger.addEventListener('click',e=>{
+    if(e.detail===0||(yearPointerType==='touch'&&e.detail===1))switchMode(!yearMode);
+  });
+  yearTrigger.addEventListener('dblclick',e=>{
+    if(yearPointerType!=='touch'){e.preventDefault();switchMode(!yearMode);}
+  });
   grid.addEventListener('click',e=>{const b=e.target.closest('[data-month-value]');if(b)choose(b.dataset.monthValue);});
   yearGrid.addEventListener('click',e=>{const b=e.target.closest('[data-year-value]');if(b){year=Number(b.dataset.yearValue);switchMode(false);}});
   for(const active of [grid,yearGrid])active.addEventListener('keydown',e=>{
