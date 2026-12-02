@@ -573,3 +573,8 @@
 .workspace #travel-pilot-panel .travel-order-number-control:focus-within{border-color:#6284ca;box-shadow:0 0 0 2px #244b9a12}
 .workspace #travel-pilot-panel .travel-order-number-control:focus-within .travel-order-prefix{background:#dbe7fa}
 @media(prefers-reduced-motion:reduce){.workspace #travel-pilot-panel :is(.travel-order-number-control,.travel-order-prefix){transition:none}}
+
+/* The reference date chooser shares the existing compact travel calendar. */
+.workspace #travel-pilot-panel .travel-order-number-control>.travel-reference-trigger{margin:0 3px 0 0;flex:0 0 27px}
+.workspace #travel-pilot-panel .travel-order-number-control:has(.travel-reference-trigger[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2}
+.workspace #travel-date-picker #travel-date-apply:disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed}

@@ -1185,7 +1185,7 @@ $('dtr-preview-print').addEventListener('click',async()=>{
 });
 // Travel Order form prototype: local draft only, never writes attendance or submits to HR.
 const travelForm=$('travel-form'),travelCalendar=$('travel-date-picker');
-let travelStart='',travelEnd='',travelDraftStart='',travelDraftEnd='',travelChoosingEnd=false,travelMonth=null;
+let travelStart='',travelEnd='',travelDraftStart='',travelDraftEnd='',travelChoosingEnd=false,travelMonth=null,travelPickerMode='period',travelReferenceTouched=false;
 function travelToday(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function travelDuration(a,b){return a&&b&&b>=a?Math.round((Date.parse(b)-Date.parse(a))/86400000)+1:0;}
 function travelOrderSuffix(value){
@@ -1193,6 +1193,15 @@ function travelOrderSuffix(value){
 }
 function travelOrderReference(value){
  const suffix=travelOrderSuffix(value);return suffix?'RO 1 '+suffix:'';
+}
+function travelReferenceDate(value){
+ const suffix=travelOrderSuffix(value);
+ const match=/^(\d{4})[- ](\d{2})-(\d{2})$/.exec(suffix);
+ if(!match)return '';
+ const [,year,month,day]=match,iso=year+'-'+month+'-'+day;
+ if(Number(year)<1900||Number(year)>2100)return '';
+ const parsed=new Date(iso+'T00:00:00Z');
+ return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===iso?iso:'';
 }
 function travelValues(){const values=Object.fromEntries(new FormData(travelForm));values.order_number=travelOrderReference(values.order_number);return values;}
 function travelDateText(a,b){return a&&b?(a===b?dateLabel(a,true):rangeLabel(a,b)):'—';}
@@ -1214,24 +1223,44 @@ function renderTravelCalendar(){
  for(let n=1;n<=last;n++){
   const date=isoDay(new Date(Date.UTC(y,m,n))),button=document.createElement('button');button.type='button';button.textContent=n;button.setAttribute('aria-label',dateLabel(date,true));
   button.setAttribute('aria-pressed',String(date===travelDraftStart||date===travelDraftEnd));
-  if(date>travelDraftStart&&date<travelDraftEnd)button.classList.add('is-range-middle');
+  if(travelPickerMode==='period'&&date>travelDraftStart&&date<travelDraftEnd)button.classList.add('is-range-middle');
   if(date===today){button.classList.add('is-current');button.setAttribute('aria-current','date');}
-  button.addEventListener('click',()=>{if(!travelChoosingEnd){travelDraftStart=date;travelDraftEnd=date;travelChoosingEnd=true;}else{[travelDraftStart,travelDraftEnd]=[travelDraftStart,date].sort();travelChoosingEnd=false;}renderTravelCalendar();grid.querySelectorAll('button')[n-1]?.focus({preventScroll:true});});grid.append(button);
+  button.addEventListener('click',()=>{if(travelPickerMode==='reference'){travelDraftStart=travelDraftEnd=date;travelReferenceTouched=true;}else if(!travelChoosingEnd){travelDraftStart=date;travelDraftEnd=date;travelChoosingEnd=true;}else{[travelDraftStart,travelDraftEnd]=[travelDraftStart,date].sort();travelChoosingEnd=false;}renderTravelCalendar();grid.querySelectorAll('button')[n-1]?.focus({preventScroll:true});});grid.append(button);
  }
  const count=travelDuration(travelDraftStart,travelDraftEnd);
- $('travel-calendar-status').textContent=travelChoosingEnd?'Choose end date, or Apply for one day.':count?count+' calendar '+(count===1?'day':'days')+' selected':'Choose start date.';
+ $('travel-calendar-status').textContent=travelPickerMode==='reference'?(travelDraftStart||'Select a date-format reference.'):travelChoosingEnd?'Choose end date, or Apply for one day.':count?count+' calendar '+(count===1?'day':'days')+' selected':'Choose start date.';
+ $('travel-date-apply').disabled=travelPickerMode==='reference'&&!travelReferenceTouched;
 }
 function placeTravelCalendar(){
  if(!travelCalendar.matches(':popover-open'))return;
- const r=$('travel-date-trigger').getBoundingClientRect(),gap=5,margin=8;travelCalendar.style.maxHeight='';const height=travelCalendar.offsetHeight,below=innerHeight-r.bottom-gap-margin,above=r.top-gap-margin,up=below<height&&above>below;
+ const r=(travelPickerMode==='reference'?$('travel-reference-trigger').closest('.travel-order-number-control'):$('travel-date-trigger')).getBoundingClientRect(),gap=5,margin=8;travelCalendar.style.maxHeight='';const height=travelCalendar.offsetHeight,below=innerHeight-r.bottom-gap-margin,above=r.top-gap-margin,up=below<height&&above>below;
  travelCalendar.style.left=Math.max(margin,Math.min(r.left,innerWidth-travelCalendar.offsetWidth-margin))+'px';travelCalendar.style.maxHeight=Math.max(40,up?above:below)+'px';travelCalendar.style.top=(up?Math.max(margin,r.top-gap-travelCalendar.offsetHeight):r.bottom+gap)+'px';
 }
-function closeTravelCalendar(restore=false){if(travelCalendar.matches(':popover-open'))travelCalendar.hidePopover();$('travel-date-trigger').setAttribute('aria-expanded','false');if(restore)$('travel-date-trigger').focus({preventScroll:true});}
-$('travel-date-trigger').addEventListener('click',()=>{if(travelCalendar.matches(':popover-open')){closeTravelCalendar(true);return;}closeCalendar();closeTimePicker();travelDraftStart=travelStart;travelDraftEnd=travelEnd;travelChoosingEnd=false;travelMonth=new Date((travelStart||travelToday()).slice(0,7)+'-01T00:00:00Z');renderTravelCalendar();travelCalendar.showPopover();placeTravelCalendar();$('travel-date-trigger').setAttribute('aria-expanded','true');});
+function travelPickerTrigger(){return $(travelPickerMode==='reference'?'travel-reference-trigger':'travel-date-trigger');}
+function closeTravelCalendar(restore=false){
+ if(travelCalendar.matches(':popover-open'))travelCalendar.hidePopover();
+ for(const id of ['travel-date-trigger','travel-reference-trigger'])$(id).setAttribute('aria-expanded','false');
+ if(restore)travelPickerTrigger().focus({preventScroll:true});
+}
+function openTravelCalendar(mode){
+ if(travelCalendar.matches(':popover-open')){
+  if(travelPickerMode===mode){closeTravelCalendar(true);return;}
+  closeTravelCalendar();
+ }
+ closeCalendar();closeTimePicker();travelPickerMode=mode;travelChoosingEnd=false;travelReferenceTouched=false;
+ if(mode==='reference'){travelDraftStart=travelDraftEnd=travelReferenceDate($('travel-order-number').value);}
+ else{travelDraftStart=travelStart;travelDraftEnd=travelEnd;}
+ $('travel-picker-title').textContent=mode==='reference'?'Travel Order reference':'Select travel period';
+ $('travel-calendar-days').setAttribute('aria-label',mode==='reference'?'Reference date':'Travel dates');
+ travelMonth=new Date((travelDraftStart||travelToday()).slice(0,7)+'-01T00:00:00Z');
+ renderTravelCalendar();travelCalendar.showPopover();placeTravelCalendar();travelPickerTrigger().setAttribute('aria-expanded','true');
+}
+$('travel-date-trigger').addEventListener('click',()=>openTravelCalendar('period'));
+$('travel-reference-trigger').addEventListener('click',()=>openTravelCalendar('reference'));
 for(const [id,delta] of [['travel-month-prev',-1],['travel-month-next',1]])$(id).addEventListener('click',()=>{const next=new Date(Date.UTC(travelMonth.getUTCFullYear(),travelMonth.getUTCMonth()+delta,1));if(next.getUTCFullYear()<1900||next.getUTCFullYear()>2100)return;travelMonth=next;renderTravelCalendar();placeTravelCalendar();});
-$('travel-date-clear').addEventListener('click',()=>{travelDraftStart=travelDraftEnd='';travelChoosingEnd=false;renderTravelCalendar();});
-$('travel-date-apply').addEventListener('click',()=>{travelStart=travelDraftStart;travelEnd=travelDraftEnd;closeTravelCalendar(true);updateTravelSummary();});
-document.addEventListener('pointerdown',e=>{if(travelCalendar.matches(':popover-open')&&!travelCalendar.contains(e.target)&&!$('travel-date-trigger').contains(e.target))closeTravelCalendar();});
+$('travel-date-clear').addEventListener('click',()=>{travelDraftStart=travelDraftEnd='';travelChoosingEnd=false;travelReferenceTouched=true;renderTravelCalendar();});
+$('travel-date-apply').addEventListener('click',()=>{if(travelPickerMode==='reference'){if(!travelReferenceTouched)return;$('travel-order-number').value=travelDraftStart;}else{travelStart=travelDraftStart;travelEnd=travelDraftEnd;}closeTravelCalendar(true);updateTravelSummary();});
+document.addEventListener('pointerdown',e=>{if(travelCalendar.matches(':popover-open')&&!travelCalendar.contains(e.target)&&!$('travel-date-trigger').contains(e.target)&&!$('travel-reference-trigger').contains(e.target))closeTravelCalendar();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&travelCalendar.matches(':popover-open')){e.preventDefault();closeTravelCalendar(true);}});
 window.addEventListener('resize',()=>closeTravelCalendar());
 travelForm.querySelector('.aja-form-body').addEventListener('scroll',placeTravelCalendar,{passive:true});
