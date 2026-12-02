@@ -1241,7 +1241,7 @@ function travelOrderReference(value){
 }
 function travelReferenceDate(value){
  const suffix=travelOrderSuffix(value);
- const match=/^(\d{4})[- ](\d{2})-(\d{2})$/.exec(suffix);
+ const match=/^(\d{4})[- /](\d{2})[-/](\d{2})$/.exec(suffix);
  if(!match)return '';
  const [,year,month,day]=match,iso=year+'-'+month+'-'+day;
  if(Number(year)<1900||Number(year)>2100)return '';
@@ -1305,7 +1305,7 @@ $('travel-date-trigger').addEventListener('click',()=>openTravelCalendar('period
 $('travel-reference-trigger').addEventListener('click',()=>openTravelCalendar('reference'));
 
 $('travel-date-clear').addEventListener('click',()=>{travelDraftStart=travelDraftEnd='';travelChoosingEnd=false;travelReferenceTouched=true;renderTravelCalendar();});
-$('travel-date-apply').addEventListener('click',()=>{if(travelPickerMode==='reference'){if(!travelReferenceTouched)return;$('travel-order-number').value=travelDraftStart;}else{travelStart=travelDraftStart;travelEnd=travelDraftEnd;}closeTravelCalendar(true);updateTravelSummary();});
+$('travel-date-apply').addEventListener('click',()=>{if(travelPickerMode==='reference'){if(!travelReferenceTouched)return;$('travel-order-number').value=travelDraftStart.replaceAll('-','/');}else{travelStart=travelDraftStart;travelEnd=travelDraftEnd;}closeTravelCalendar(true);updateTravelSummary();});
 document.addEventListener('pointerdown',e=>{if(travelCalendar.matches(':popover-open')&&!travelCalendar.contains(e.target)&&!$('travel-date-trigger').contains(e.target)&&!$('travel-reference-trigger').contains(e.target))closeTravelCalendar();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&travelCalendar.matches(':popover-open')){e.preventDefault();if(!travelPeriodNav.back())closeTravelCalendar(true);}});
 window.addEventListener('resize',()=>closeTravelCalendar());

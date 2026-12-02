@@ -62,8 +62,9 @@
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) :is(#aja-progress,#travel-progress)::-webkit-progress-value{background:#244b9a;border-radius:5px;transition:width .22s ease}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) :is(#aja-progress,#travel-progress)::-moz-progress-bar{background:#244b9a;border-radius:5px}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-form-footer{display:flex;justify-content:flex-end;flex:none;border-top:1px solid #cddbeb;padding:12px 0 0}
-.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions .button{height:33px;min-height:33px;border:0;border-radius:8px;padding:0 14px;font-size:11px;transition:background-color .22s ease,color .22s ease,transform .22s ease}
-.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions .button.outline{background:#eaf0fa;color:#31588e}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions .button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:38px;min-height:38px;border:0;border-radius:8px;padding:0 16px;font-size:12px;font-weight:650;line-height:1;transition:background-color .22s ease,color .22s ease,transform .22s ease}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions .button.outline{min-width:96px;background:#dce7f7;color:#31588e}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions .button.outline:is(:hover,:focus-visible){background:#dbe7fa;color:#244b9a}
 .workspace .aja-time-picker{width:min(248px,calc(100vw - 16px));padding:10px}
 .workspace .aja-time-picker .month-picker-heading{padding:0 0 8px;color:#385780}
@@ -209,7 +210,7 @@
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit):disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed;box-shadow:none;transform:none}
 
 /* Primary action sizing matches the shared register button hierarchy. */
-.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit){min-width:140px;height:38px;min-height:38px;padding:0 20px;font-size:12px;font-weight:700;border-radius:8px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit){min-width:140px;height:38px;min-height:38px;padding:0 20px;font-size:12px;font-weight:650;border-radius:8px}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit):disabled{background:#dce5f1;color:#8494ad;opacity:1;box-shadow:none;cursor:not-allowed}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit):disabled::before{opacity:0}
 .workspace #aja-filings-panel #aja-new-filing{display:inline-flex;align-items:center;gap:7px;min-height:33px;padding:0 13px;border-radius:8px;font-size:11px;font-weight:650}
@@ -590,3 +591,9 @@
 .workspace .aja-date-picker .calendar-period-grid[hidden]{display:none!important}
 .workspace .aja-date-picker:is([data-period-mode=months],[data-period-mode=years]) :is(.aja-calendar-week,.aja-calendar-days,.aja-date-modes,.aja-picker-actions,#aja-calendar-status,#travel-calendar-status){display:none}
 @media(prefers-reduced-motion:no-preference){.workspace .aja-date-picker .calendar-period-grid:not([hidden]){animation:calendar-period-enter .16s ease both}@keyframes calendar-period-enter{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}}
+
+/* Identical footer geometry in both employee document forms. */
+.workspace #travel-pilot-panel .travel-fields>.travel-order-number-field,.workspace #travel-pilot-panel .travel-fields>label:not(.aja-purpose-field){min-width:0;align-self:start}
+.workspace #travel-pilot-panel .travel-fields .travel-order-number-control,.workspace #travel-pilot-panel .travel-fields>label>input{box-sizing:border-box;height:33px;min-height:33px;margin-top:4px}
+.workspace #travel-pilot-panel .travel-order-number-control>input{font-variant-numeric:tabular-nums}
+@media(max-width:740px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions .button{flex:1 1 0;min-width:0}.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit){flex:1.45 1 0;min-width:0}}
