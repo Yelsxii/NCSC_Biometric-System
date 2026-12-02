@@ -921,12 +921,26 @@ async function saveProfile(event){
 function editIcon(){
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
 }
+function plannedAjaPeriods(day){
+  // Expected times are display-only; never fill regular attendance slots.
+  return (day.aja_filing_records||[])
+    .filter(f=>!f.actual&&['scheduled','awaiting_completion'].includes(f.state)&&(f.departure||f.return_time))
+    .map(f=>({planned:true,reference:f.reference,
+      out:f.departure?{time:f.departure,origin:'Expected departure'}:null,
+      in:f.return_time?{time:f.return_time,origin:'Expected return'}:null}));
+}
 function activityScanCell(day){
   const original=day.aja_periods||[];
   const filed=(day.aja_filing_records||[]).filter(f=>f.actual&&f.state==='verified'&&f.return_time&&day.date+' '+f.return_time+':00'<=manilaClock());
-  const periods=original.length?original:(!day.travel_order&&!day.leave_status&&!day.documented_status&&!(day.remark_issues||[]).length?filed.map(f=>({out:{time:f.departure,origin:'Verified AJA filing'},in:{time:f.return_time,origin:'Verified AJA filing'},review:false})):[]);
+  const allowed=!day.travel_order&&!day.leave_status&&!day.documented_status&&!(day.remark_issues||[]).length&&!(day.source_conflicts||[]).length;
+  const verified=allowed?filed.map(f=>({out:{time:f.departure,origin:'Verified AJA filing'},in:{time:f.return_time,origin:'Verified AJA filing'},review:false})):[];
+  const periods=original.length?original:verified.length?verified:allowed?plannedAjaPeriods(day):[];
   return ['out','in'].map(key=>'<td class="activity-evidence aja-'+key+'">'+(periods.length?periods.map(period=>{
     const entry=period[key];
+    if(period.planned){
+      const hint=[entry?.origin||'Expected time not specified',period.reference,'Schedule only — not an actual attendance punch'].filter(Boolean).join(' · ');
+      return '<div class="aja-time '+(entry?'aja-planned':'aja-missing')+'" title="'+esc(hint)+'">'+(entry?'<span class="time-value">'+esc(entry.time.slice(0,5))+'</span>':'<span class="no-time">—</span>')+'</div>';
+    }
     return '<div class="aja-time '+(entry?'has-aja':'aja-missing')+'" title="'+esc((entry?.origin||'Missing entry')+(period.review?' · Needs review':''))+'">'+(entry?'<span class="time-value">'+esc(entry.time)+'</span>':period.review?'<span class="no-time">—</span>':'—')+'</div>';
   }).join(''):'<span class="empty-cell">—</span>')+'</td>').join('');
 }

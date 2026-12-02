@@ -682,3 +682,7 @@
 .workspace .attendance-sheet .sheet-personnel #dtr-form-preview:not(:disabled):active{background:var(--liquid-fill);transform:none;box-shadow:none}
 .workspace .attendance-sheet .sheet-personnel #dtr-form-preview:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.workspace .attendance-sheet .sheet-personnel #dtr-form-preview::before{transition:none}}
+
+/* Planned AJA clocks use a quiet yellow tint, without the solid actual-coverage treatment. */
+.workspace .attendance-sheet .dtr-grid .activity-evidence .aja-time.aja-planned{background:#fbf5e7;color:#926b25;border-radius:4px}
+.workspace .attendance-sheet .dtr-grid .activity-evidence .aja-time.aja-planned .time-value{color:#926b25;font-size:11px;font-weight:550;font-variant-numeric:tabular-nums}
