@@ -599,6 +599,8 @@
 
 /* Reuse the HR glass toast in the top layer, including within employee dialogs. */
 #toast.toast[popover]{inset:auto 24px 22px auto;margin:0}
+#toast.toast[popover]:not(.hidden){gap:8px;padding:8px 10px 8px 14px}
+#toast.toast[popover][data-tone=error] #toast-message{color:#a12a45}
 #toast.toast[popover]::backdrop{background:transparent;pointer-events:none}
 @media(max-width:480px){#toast.toast[popover]{right:16px;bottom:16px}}
 @media print{#toast.toast[popover]{display:none!important}}
