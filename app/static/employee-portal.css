@@ -496,7 +496,7 @@
 #aja-completion-dialog .aja-actual-menu button[aria-selected=true]{background:#244b9a;color:#fff;border-color:#31599b}
 @media(prefers-reduced-motion:reduce){#aja-completion-dialog :is(.aja-actual-menu,.aja-actual-select,.aja-actual-select svg){transition:none}}
 
-.employee-aja-detail-status[data-status=authorized]{background:#e1ebfa;color:#315b96}
+.employee-aja-detail-status[data-status=authorized]{background:#c5daf8;color:#244f91}
 .employee-aja-detail-status[data-status=authorization_denied]{background:#fbe0e5;color:#9f203a}
 
 /* Show the employee preview shell immediately while its document is prepared. */
