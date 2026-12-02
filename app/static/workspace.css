@@ -1656,8 +1656,8 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #attendance-month-picker{width:min(204px,calc(100vw - 16px));padding:8px;border-radius:12px}
 .workspace .aja-date-picker .aja-calendar-week{gap:0;color:#657997;margin:6px 0 3px}
 .workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year{color:#244b9a;margin:3px 0 5px}
-.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year button{background:transparent;color:#52688a;border-radius:50%;transition:background .2s,color .2s,transform .2s}
-.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year button:not(:disabled):hover{background:#e7effc;color:#244b9a}
+.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year>button:not(#month-year-trigger){background:transparent;color:#52688a;border-radius:50%;transition:background .2s,color .2s,transform .2s}
+.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year>button:not(#month-year-trigger):not(:disabled):hover{background:#e7effc;color:#244b9a}
 .workspace #attendance-month-picker #month-year-trigger{border-radius:6px;color:#203b67;font-size:12px;font-weight:650;min-width:54px;height:24px;min-height:24px;padding:0 6px;user-select:none;cursor:pointer;touch-action:manipulation}
 .workspace #attendance-month-picker #month-year-trigger:is(:hover,[aria-expanded=true]){background:#e7effc;color:#244b9a}
 .workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button{background:transparent;color:#385780;border:0;border-radius:999px;box-shadow:none;font-weight:550;transition:background .2s,color .2s,transform .18s}
