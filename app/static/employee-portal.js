@@ -1188,19 +1188,17 @@ const travelForm=$('travel-form'),travelCalendar=$('travel-date-picker');
 let travelStart='',travelEnd='',travelDraftStart='',travelDraftEnd='',travelChoosingEnd=false,travelMonth=null;
 function travelToday(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function travelDuration(a,b){return a&&b&&b>=a?Math.round((Date.parse(b)-Date.parse(a))/86400000)+1:0;}
-function travelFileValid(file){return !!file&&/\.(pdf|jpe?g|png)$/i.test(file.name)&&file.size>0;}
 function travelValues(){return Object.fromEntries(new FormData(travelForm));}
 function travelDateText(a,b){return a&&b?(a===b?dateLabel(a,true):rangeLabel(a,b)):'—';}
 function updateTravelSummary(){
- const v=travelValues(),file=$('travel-attachment').files[0],duration=travelDuration(travelStart,travelEnd),validFile=travelFileValid(file);
- for(const [id,value] of [['travel-name',account?.name],['travel-position',account?.position],['travel-department',account?.department],['travel-avatar',$('aja-avatar').textContent],['travel-summary-number',v.order_number],['travel-summary-destination',v.destination],['travel-summary-purpose',v.purpose],['travel-summary-file',validFile?file.name:''],['travel-summary-dates',travelDateText(travelStart,travelEnd)]])$(id).textContent=String(value||'').trim()||'—';
- $('travel-file-label').textContent=file?file.name:'Choose document';
+ const v=travelValues(),duration=travelDuration(travelStart,travelEnd);
+ for(const [id,value] of [['travel-name',account?.name],['travel-position',account?.position],['travel-department',account?.department],['travel-avatar',$('aja-avatar').textContent],['travel-summary-number',v.order_number],['travel-summary-destination',v.destination],['travel-summary-purpose',v.purpose],['travel-summary-dates',travelDateText(travelStart,travelEnd)]])$(id).textContent=String(value||'').trim()||'—';
  $('travel-date-display').textContent=duration?travelDateText(travelStart,travelEnd):'Select travel date/s';
  $('travel-date-trigger').dataset.empty=String(!duration);
  $('travel-day-count').hidden=!duration;$('travel-day-count').textContent=duration+' '+(duration===1?'day':'days');
- const count=[duration,String(v.order_number||'').trim(),String(v.destination||'').trim(),String(v.purpose||'').trim(),validFile].filter(Boolean).length;
- $('travel-progress').value=count;$('travel-progress-label').textContent=count+' of 5';
- $('travel-submit').disabled=count!==5||!account||!['name','position','department'].every(k=>String(account[k]||'').trim());
+ const count=[duration,String(v.order_number||'').trim(),String(v.destination||'').trim(),String(v.purpose||'').trim()].filter(Boolean).length;
+ $('travel-progress').value=count;$('travel-progress-label').textContent=count+' of 4';
+ $('travel-submit').disabled=count!==4||!account||!['name','position','department'].every(k=>String(account[k]||'').trim());
 }
 function renderTravelCalendar(){
  const y=travelMonth.getUTCFullYear(),m=travelMonth.getUTCMonth(),grid=$('travel-calendar-days');
@@ -1232,9 +1230,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&travelCalendar.matc
 window.addEventListener('resize',()=>closeTravelCalendar());
 travelForm.querySelector('.aja-form-body').addEventListener('scroll',placeTravelCalendar,{passive:true});
 travelForm.addEventListener('input',updateTravelSummary);
-travelForm.addEventListener('change',()=>{const f=$('travel-attachment').files[0];setError('travel-error',f&&!travelFileValid(f)?'Choose a non-empty PDF, JPG or PNG file.':'');updateTravelSummary();});
+travelForm.addEventListener('change',updateTravelSummary);
 travelForm.addEventListener('reset',()=>{travelStart=travelEnd='';closeTravelCalendar();setError('travel-error','');queueMicrotask(updateTravelSummary);});
-travelForm.addEventListener('submit',e=>{e.preventDefault();updateTravelSummary();if($('travel-submit').disabled)return;const v=travelValues(),details=$('travel-draft-details');details.replaceChildren();for(const [label,value] of [['Employee',account.name],['Travel Order No.',v.order_number],['Travel period',travelDateText(travelStart,travelEnd)],['Duration',travelDuration(travelStart,travelEnd)+' calendar day(s)'],['Destination',v.destination],['Purpose',v.purpose],['Selected document',$('travel-attachment').files[0].name]]){const item=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;item.append(dt,dd);details.append(item);}$('travel-draft-dialog').showModal();});
+travelForm.addEventListener('submit',e=>{e.preventDefault();updateTravelSummary();if($('travel-submit').disabled)return;const v=travelValues(),details=$('travel-draft-details');details.replaceChildren();for(const [label,value] of [['Employee',account.name],['Travel Order No.',v.order_number],['Travel period',travelDateText(travelStart,travelEnd)],['Duration',travelDuration(travelStart,travelEnd)+' calendar day(s)'],['Destination',v.destination],['Purpose',v.purpose]]){const item=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;item.append(dt,dd);details.append(item);}$('travel-draft-dialog').showModal();});
 for(const id of ['travel-draft-close','travel-draft-back'])$(id).addEventListener('click',()=>$('travel-draft-dialog').close());
 
 call('me').then(show).catch(()=>show(null));
