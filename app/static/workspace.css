@@ -1634,6 +1634,12 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 #admin-aja-authorization-form .aja-auth-reason{display:grid;gap:5px;font-size:11px;color:#52688a;font-weight:650}
 #admin-aja-auth-remarks{box-sizing:border-box;max-width:100%;width:100%;resize:vertical;min-height:62px;border:1px solid #dce5f2;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.45;font-family:inherit;background:#f6f8fc;color:#243e68}
 #admin-aja-auth-remarks:focus{border-color:#6284ca;outline:none;box-shadow:0 0 0 2px #244b9a12}
-#admin-aja-authorization-form .admin-aja-review-actions{flex-wrap:wrap}
+#admin-aja-authorization-form .admin-aja-review-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-top:2px}
+#admin-aja-preview-dialog #admin-aja-authorization-form .admin-aja-review-actions .button{width:100%;min-width:0;padding-inline:6px;white-space:normal;height:33px;min-height:33px;font-size:11px;border-radius:8px}
+#admin-aja-auth-notes{margin:0;color:#526b8c;font-size:10.5px}
+#admin-aja-auth-notes summary{cursor:pointer;padding:3px 0;user-select:none;width:fit-content}
+#admin-aja-auth-notes[open] summary{margin-bottom:4px}
+#admin-aja-auth-notes textarea{min-height:44px;font-weight:500}
+#admin-aja-authorization-form{gap:7px}
 #admin-aja-auth-approve:not(:disabled){background:#244b9a;color:#fff}
 #admin-aja-auth-deny:not(:disabled){background:#fbe5ea;color:#a9233d}
