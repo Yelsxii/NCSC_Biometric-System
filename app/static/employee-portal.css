@@ -470,10 +470,15 @@
 #dtr-preview-dialog.employee-aja-detail-dialog .preview-actions button:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
 #dtr-preview-dialog .aja-preview-action-stack{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:0;padding-top:0;box-sizing:border-box}
 #dtr-preview-dialog .aja-preview-action-stack .preview-actions{padding-top:0}
-#dtr-preview-dialog .aja-preview-cancel{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:36px;padding:8px 10px;border:1px solid transparent;border-radius:8px;background:#fbe8ed;color:#a92c49;font:650 11px/1.3 Arial,sans-serif;box-sizing:border-box;cursor:pointer;transition:background-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease}
-#dtr-preview-dialog .aja-preview-cancel svg{flex:none;width:15px;height:15px;transition:transform .2s ease}
-#dtr-preview-dialog .aja-preview-cancel:is(:hover,:focus-visible){color:#92213e;background:#f5d7e0;transform:translateY(-1px);box-shadow:0 3px 8px #a92c491a}
-#dtr-preview-dialog .aja-preview-cancel:is(:hover,:focus-visible) svg{transform:scale(1.08)}
+/* Keep cancellation distinct from the primary document actions, without
+   pushing the entire action group to the bottom of the panel. */
+#dtr-preview-dialog .aja-preview-cancel-row{display:flex;justify-content:flex-end;align-items:center;min-width:0}
+#dtr-preview-dialog .aja-preview-cancel-row:has(>button[hidden]){display:none!important}
+#dtr-preview-dialog .aja-preview-action-stack:has(#aja-preview-export-actions:not([hidden]),#aja-preview-manage-plan:not([hidden])) .aja-preview-cancel-row{margin-top:5px;padding-top:10px;border-top:1px solid #dce5f0}
+#dtr-preview-dialog .aja-preview-cancel{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:auto;max-width:100%;min-height:34px;padding:7px 11px;border:1px solid transparent;border-radius:8px;background:transparent;color:#a92c49;font:650 11px/1.3 Arial,sans-serif;box-sizing:border-box;cursor:pointer;transition:background-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease}
+#dtr-preview-dialog .aja-preview-cancel svg{flex:none;width:16px;height:16px;transition:transform .2s ease}
+#dtr-preview-dialog .aja-preview-cancel:is(:hover,:focus-visible){color:#92213e;background:#fbe8ed;transform:translateY(-1px);box-shadow:0 3px 8px #a92c4914}
+#dtr-preview-dialog .aja-preview-cancel:is(:hover,:focus-visible) svg{transform:scale(1.06)}
 #dtr-preview-dialog .aja-preview-cancel:active{transform:scale(.98);box-shadow:none}
 #dtr-preview-dialog .aja-preview-cancel:focus-visible{outline:2px solid #cf6674;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){#dtr-preview-dialog .aja-preview-cancel,#dtr-preview-dialog .aja-preview-cancel svg{transition:none;transform:none!important}}
