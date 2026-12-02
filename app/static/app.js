@@ -2019,7 +2019,7 @@ function updateAdminAjaReviewButtons(){
   $('admin-aja-cancel-confirm').disabled=!cancelPending||!$('admin-aja-cancel-verified').checked||adminAjaReviewSaving;
   $('admin-aja-cancel-decline').disabled=!cancelPending||adminAjaReviewSaving;
   $('admin-aja-cancel-verified').disabled=adminAjaReviewSaving;
-  const authReady=!!adminAjaReview?.can_authorize&&$('admin-aja-auth-confirmed').checked&&!!$('admin-aja-auth-remarks').value.trim()&&!adminAjaReviewSaving;
+  const authReady=!!adminAjaReview?.can_authorize&&$('admin-aja-auth-confirmed').checked&&!adminAjaReviewSaving;
   $('admin-aja-auth-approve').disabled=!authReady;$('admin-aja-auth-deny').disabled=!authReady;
   $('admin-aja-auth-remarks').disabled=adminAjaReviewSaving;$('admin-aja-auth-confirmed').disabled=adminAjaReviewSaving;
   $('admin-aja-preview-back').disabled=adminAjaReviewSaving;
@@ -2050,15 +2050,15 @@ function displayAdminAjaReview(f,animateVerification=false){
   $('admin-aja-review-form').classList.toggle('hidden',!pending);
   $('admin-aja-verified-label').textContent=f.actual_evidence?'I verified prior permission and the completed signed documents.':'I have verified the signed document.';
   $('admin-aja-authorization-form').classList.toggle('hidden',!f.can_authorize);
-  $('admin-aja-auth-remarks').value='';$('admin-aja-auth-confirmed').checked=false;$('admin-aja-auth-error').classList.add('hidden');
+  $('admin-aja-auth-remarks').value='';$('admin-aja-auth-notes').open=false;$('admin-aja-auth-confirmed').checked=false;$('admin-aja-auth-error').classList.add('hidden');
   const cancelForm=$('admin-aja-cancel-form');cancelForm.classList.toggle('hidden',!cancelPending);
   $('admin-aja-cancel-verified').checked=false;$('admin-aja-cancel-error').classList.add('hidden');
   if(cancelPending){
     $('admin-aja-cancel-reason').textContent=f.cancellation_request.reason;
     $('admin-aja-cancel-date').textContent='Requested '+adminAjaFiled(f.cancellation_request.requested_at);
   }
-  const result=$('admin-aja-review-result');result.classList.toggle('hidden',pending||cancelPending);result.replaceChildren();
-  if(!pending&&!cancelPending){
+  const result=$('admin-aja-review-result');result.classList.toggle('hidden',pending||cancelPending||!!f.can_authorize);result.replaceChildren();
+  if(!pending&&!cancelPending&&!f.can_authorize){
     if(f.is_plan&&f.status!=='cancelled'){
       const info=document.createElement('p');info.textContent=f.status==='authorization_denied'?'Authorization denied. Contact the authorized official.':'Awaiting actual-time completion. Planned times are not credited as attendance.';result.append(info);
     }else if(f.status==='approved'){
@@ -2113,13 +2113,13 @@ async function submitAdminAjaAuthorization(decision){
   const f=adminAjaReview,owner=session;
   if(!f?.can_authorize||!adminAjaAllowed()||adminAjaReviewSaving)return;
   const remarks=$('admin-aja-auth-remarks').value.trim(),confirmed=$('admin-aja-auth-confirmed').checked;
-  if(!remarks||!confirmed)return;
+  if(!confirmed)return;
   const error=$('admin-aja-auth-error');error.classList.add('hidden');adminAjaReviewSaving=true;updateAdminAjaReviewButtons();
   try{
     const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/authorization',{method:'POST',body:JSON.stringify({decision,remarks,permission_verified:confirmed})});
     if(owner!==session||!adminAjaAllowed())return;
     adminAjaRows=adminAjaRows.map(row=>row.reference===f.reference?{...row,...result.filing}:row);
-    renderAdminAja();displayAdminAjaReview(result.filing);toast(decision==='authorized'?'Prior authorization recorded.':'Authorization denial recorded.');
+    renderAdminAja();displayAdminAjaReview(result.filing);toast(decision==='authorized'?'Authorization recorded.':'Authorization denial recorded.');
   }catch(err){if(owner===session){error.textContent=err.message;error.classList.remove('hidden');}}
   finally{adminAjaReviewSaving=false;updateAdminAjaReviewButtons();}
 }
