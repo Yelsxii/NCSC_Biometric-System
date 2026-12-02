@@ -1035,7 +1035,7 @@ def admin_aja_document(reference: str, user: dict = Depends(require_admin)):
 class AdminAjaAuthorizationInput(BaseModel):
     model_config = {"extra": "forbid"}
     decision: Literal["authorized", "denied"]
-    remarks: str = Field(min_length=1,max_length=600)
+    remarks: str = Field(default="",max_length=600)
     permission_verified: bool = Field(default=False,strict=True)
 
 
@@ -1043,15 +1043,15 @@ class AdminAjaAuthorizationInput(BaseModel):
 def admin_aja_authorization(reference: str, payload: AdminAjaAuthorizationInput, request: Request,
                             user: dict = Depends(require_admin)):
     require_csrf(request)
-    if not payload.permission_verified or not payload.remarks.strip():
-        raise HTTPException(400, "Confirm the authorized official's decision and record its basis.")
+    if not payload.permission_verified:
+        raise HTTPException(400, "Confirm the authorized official's decision first.")
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         row = open_plan(con,reference)
         if not row or not plan_metadata(con,row)["can_authorize"]:
             raise HTTPException(409, "This plan is not awaiting an authorization decision.")
         con.execute("""INSERT INTO aja_plan_authorizations(plan_id,decision,remarks,recorded_by)
-                       VALUES(?,?,?,?)""", (row["id"],payload.decision,payload.remarks.strip(),user["id"]))
+                       VALUES(?,?,?,?)""", (row["id"],payload.decision,payload.remarks.strip() or "Authorized official's decision confirmed by HR.",user["id"]))
         return {"filing":plan_metadata(con,row)}
 
 
