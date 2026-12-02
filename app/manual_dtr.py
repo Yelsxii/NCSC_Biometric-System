@@ -15,6 +15,7 @@ import time
 import unicodedata
 from contextlib import closing
 from pathlib import Path
+from functools import lru_cache
 
 from app.db import connect
 
@@ -360,6 +361,99 @@ def stop_local_source_sync():
         worker = _THREAD
     if worker is not None:
         worker.join(timeout=5)
+
+
+
+# Future Sheet rows are replaceable schedule evidence, not historical attendance.
+_SCHEDULE_LEAVE = re.compile(r'^(?:(?:MANDATORY FORCED|FORCED|SICK|VACATION|WELLNESS|SPECIAL PRIVILEGE|MATERNITY|PATERNITY|SOLO PARENT|BEREAVEMENT|EMERGENCY|CALAMITY|REHABILITATION|STUDY|TERMINAL|SERVICE INCENTIVE|COMPENSATORY|APPROVED) )?LEAVE(?:\s*\([^)]*\))?$|^(?:CTO|COMPENSATORY TIME OFF)$', re.I)
+_SCHEDULE_TRAVEL = re.compile(r'^TRAVEL\s+ORDER\b', re.I)
+_SCHEDULE_NEGATED = re.compile(r'\b(?:CANCELLED|CANCELED|PENDING|DRAFT|DENIED|TENTATIVE|DISAPPROVED|NOT APPROVED)\b', re.I)
+
+
+def future_schedule_note(values):
+    """Only explicit, unmixed Travel Order/leave notes; no clocks or formulas."""
+    if not isinstance(values, (list, tuple)) or not 3 <= len(values) <= 15:
+        return ''
+    values = list(values) + [None] * (15-len(values))
+    if any(v is not None and v != '' for v in values[12:15]):
+        return ''
+    notes = []
+    for value in values[2:6]:
+        if value is None or value == '':
+            continue
+        if not isinstance(value, str):
+            return ''
+        note = text(value)
+        if not note:
+            continue
+        if _SCHEDULE_NEGATED.search(note) or not (_SCHEDULE_TRAVEL.match(note) or _SCHEDULE_LEAVE.fullmatch(note)):
+            return ''
+        notes.append(note)
+    unique = list(dict.fromkeys(notes))
+    return unique[0] if len(unique) == 1 else ''
+
+
+@lru_cache(maxsize=2)
+def _future_snapshot(path, stamp, size, today):
+    # Cache only immutable file versions, with Manila day rollover.
+    if size > MAX_MANUAL_BYTES:
+        raise ValueError('Manual DTR source exceeds 10 MB.')
+    raw = Path(path).read_bytes()
+    if len(raw) > MAX_MANUAL_BYTES:
+        raise ValueError('Manual DTR source exceeds 10 MB.')
+    packet = parse_package(raw)
+    original = json.loads(raw.decode('utf-8-sig'))
+    by_key = {p['key']: p for p in original['people']}
+    result = []
+    count = 0
+    for group in packet['groups']:
+        rows = by_key[group['key']].get('scheduled_rows', [])
+        if not isinstance(rows, list):
+            raise ValueError('Invalid future schedule rows.')
+        for row in rows:
+            count += 1
+            if count > 40000:
+                raise ValueError('Too many future schedule rows.')
+            if not isinstance(row, dict):
+                continue
+            try:
+                values = row['values']
+                day = date_value(values[0])
+                number = row['row']
+                note = future_schedule_note(values)
+                if day <= today or not note or type(number) is not int or not 1 <= number <= 100000:
+                    continue
+            except (ValueError, TypeError, IndexError, KeyError, OverflowError):
+                continue
+            result.append((group['key'], day, note, number, group['name'], group['sheet']))
+    return packet, result
+
+
+def local_scheduled_days(employee_code, start, end):
+    """Read upcoming schedule evidence without writing to the attendance database."""
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
+    if end <= today or not raw_source_enabled():
+        return {}
+    try:
+        path = local_source_path()
+        stat = path.stat()
+        packet, rows = _future_snapshot(str(path), (stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino), stat.st_size, today)
+        if not rows:
+            return {}
+        mapping = automatic_mapping(packet)
+        matches = {}
+        for key, day, note, number, name, sheet in rows:
+            if mapping.get(key) != employee_code or not start <= day <= end:
+                continue
+            matches.setdefault(day, {})[note] = {
+                'name': name, 'sheet': sheet, 'row': number, 'scheduled': True,
+                'data': {'date': day, 'times': dict.fromkeys(SLOT_KEYS), 'notes': [note],
+                         'reported_total': None, 'reported_ut': None, 'reported_ot': None,
+                         'reported_status': '', 'aja': None}}
+        # Conflicting notes on the same day are not automatically selected.
+        return {day: next(iter(variants.values())) for day, variants in matches.items() if len(variants) == 1}
+    except (OSError, ValueError, UnicodeError, TypeError, KeyError, RecursionError, sqlite3.Error):
+        return {}
 
 
 def validate_mapping(mapping, packet, con):

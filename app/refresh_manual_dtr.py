@@ -21,7 +21,7 @@ from dotenv import load_dotenv
 
 from app.manual_dtr import (
     SLOT_KEYS, automatic_mapping, date_value, identity, local_source_path,
-    parse_package, preview_package, sync_local_source, raw_source_enabled,
+    parse_package, preview_package, sync_local_source, raw_source_enabled, future_schedule_note,
 )
 
 
@@ -73,6 +73,7 @@ def read_person(sheet, epoch, today):
     if not name or (normalized != required and not blank_date_header):
         return None
     rows = []
+    scheduled = []
     for index, raw in enumerate(sheet.iter_rows(min_row=7, max_col=15, values_only=True), 7):
         if not any(v is not None and v != "" for v in raw[2:6] + raw[12:15]):
             continue
@@ -81,13 +82,20 @@ def read_person(sheet, epoch, today):
         except (ValueError, TypeError, OverflowError):
             continue
         if day > today:
+            note = future_schedule_note(raw)
+            if note:
+                # Store only the documented schedule note, not future clock or formula values.
+                scheduled.append({'row': index, 'values': [day, str(raw[1] or ''), note]})
             continue
         values = [day, *[cell_value(v) for v in raw[1:]]]
         rows.append({"row": index, "values": values})
-    if blank_date_header and not rows:
+    if blank_date_header and not rows and not scheduled:
         return None
     key = "xlsx-" + hashlib.sha256(sheet.title.encode("utf-8")).hexdigest()[:24]
-    return {"key": key, "name": name, "sheet": sheet.title, "rows": rows}
+    result = {"key": key, "name": name, "sheet": sheet.title, "rows": rows}
+    if scheduled:
+        result["scheduled_rows"] = scheduled
+    return result
 
 
 def encoded(packet):
@@ -243,11 +251,18 @@ def refresh_snapshot(workbook_path, apply=False):
             continue
         i = matches[0]
         merged, conflicts = safe_merge(source, old_people[i], person)
+        # A successful, identity-matched Sheet refresh replaces only its upcoming
+        # schedule list. Removed/changed plans must not survive as stale attendance.
+        merged = {**merged}
+        merged.pop('scheduled_rows', None)
+        if person.get('scheduled_rows'):
+            merged['scheduled_rows'] = person['scheduled_rows']
         old_people[i] = merged
         counts["held_conflicting_rows"] += conflicts
         if conflicts:
             counts["held_tabs"].append({"sheet": person["sheet"], "rows": conflicts})
         counts["updated_tabs"] += 1
+    counts["scheduled_days"] = sum(len(p.get("scheduled_rows", [])) for p in old_people)
     new = {**old, "people": old_people}
     data = encoded(new)
     packet = parse_package(data)

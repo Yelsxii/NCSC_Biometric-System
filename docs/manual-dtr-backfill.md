@@ -122,3 +122,8 @@ python -m app.refresh_manual_dtr --live --audit --days 14
 The audit compares valid recent source slots to persisted manual source slots for each matched employee, and lists missing/different dates and slots. It is not a comparison against final displayed biometric/HR times and does not modify records. Invalid or conflicting rows are still held; no missing time is fabricated.
 
 When the temporary backfill is no longer needed, set `MANUAL_DTR_SYNC_ENABLED=false` and restart the site. This stops automatic/manual refresh imports via the temporary worker without deleting imported historical records or changing K14 syncing. Existing explicit administrator import APIs are unchanged.
+
+
+### Upcoming documented schedules
+
+The live XLSX refresh retains explicit, unmixed Travel Order and recognized leave notes on future Manila dates in a separate per-person `scheduled_rows` list inside the protected local snapshot. These are read-only scheduled display evidence, never imported to the historical attendance database or converted into punches, actual hours, undertime or overtime. A successful exact-tab refresh replaces that list (including removals). Future regular clock entries, blank templates, absence labels, pending/cancelled notes and mixed attendance rows remain excluded. On the scheduled date the next regular Sheet refresh handles the actual source row under the existing historical reconciliation policy. Until then the planned display expires automatically. If a live fetch fails, the previous local snapshot is retained; the live-source status reports the failure. The existing holiday/weekend precedence for leave is unchanged.

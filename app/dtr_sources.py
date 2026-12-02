@@ -361,7 +361,8 @@ def present_day(day):
     # Never hide actual scans, future dates, calendar days or conflicting entries.
     leave = next((n for n in source.get("notes", []) if re.search(r"\b(?:LEAVE|CTO|WORK SUSPENSION)\b", n, re.I)), "")
     day["leave_status"] = (leave if leave and not has_entries and not day["travel_order"]
-                           and not offday and not day["is_future"] and not day.get("source_conflicts") else "")
+                           and not offday and (not day["is_future"] or day.get("scheduled_sheet"))
+                            and not day.get("source_conflicts") else "")
     if day["leave_status"]:
         day["tone"] = "leave"
         metrics.update(remarks=leave, total_seconds=None, undertime_seconds=None,
@@ -457,9 +458,9 @@ def present_day(day):
     if status == "Manual DTR note" and has_entries:
         issues.append("DTR note for review")
     if not issues and day["leave_status"]:
-        text = day["leave_status"]
+        text = "Scheduled leave" if day.get("scheduled_sheet") else day["leave_status"]
     elif not issues and day["travel_order"]:
-        text = "Travel Order"
+        text = "Scheduled Travel Order" if day.get("scheduled_sheet") else "Travel Order"
     elif not issues and day["documented_status"]:
         text = day["documented_status"]
     elif issues:
@@ -491,4 +492,8 @@ def present_day(day):
             issues.append(text)
     day["remark_issues"] = issues
     day["missing_entries"] = missing if has_entries and not day["travel_order"] and status in ("Incomplete entries","Undertime","Undertime (provisional)","Undertime for review") and text!="In progress" else []
+    if day.get("scheduled_sheet"):
+        metrics.update(total_seconds=None, elapsed_seconds=None, undertime_seconds=None,
+                       overtime_seconds=None, complete=False, undertime_origin="not_applicable",
+                       metrics_origin="scheduled_sheet", remarks=text)
     day["display_remark"] = text

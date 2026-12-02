@@ -196,6 +196,8 @@ def decorate_days(employee_code: str, days: list[dict]) -> None:
         person = con.execute("SELECT display_name FROM employees WHERE employee_code=?", (employee_code,)).fetchone()
     if person:
         manual.update(local_reconciliation(employee_code, person["display_name"], days[0]["date"], days[-1]["date"]))
+    from app.manual_dtr import local_scheduled_days
+    scheduled = local_scheduled_days(employee_code, days[0]["date"], days[-1]["date"])
     # Manila uses UTC+08:00; do not depend on an optional Windows tzdata package.
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
     for day in days:
@@ -239,4 +241,10 @@ def decorate_days(employee_code: str, days: list[dict]) -> None:
             seconds = int(((stamp["am_out"] - stamp["am_in"]) +
                            (stamp["pm_out"] - stamp["pm_in"])).total_seconds())
         day["daily_total_seconds"] = seconds
-        resolve_day(day, manual.get(day["date"]))
+        evidence = manual.get(day["date"])
+        plan = scheduled.get(day["date"]) if day["is_future"] else None
+        # Explicit HR reviews, activities and existing actual evidence take priority.
+        if plan and not evidence and not review and not activities and not events:
+            evidence = plan
+        day["scheduled_sheet"] = bool(evidence and evidence.get("scheduled"))
+        resolve_day(day, evidence)

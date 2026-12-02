@@ -144,3 +144,81 @@ def test_live_export_accepts_real_xlsx_and_rejects_login_html(monkeypatch):
     with pytest.raises(ValueError, match="did not return an XLSX workbook"):
         live_workbook()
 
+
+
+def test_future_sheet_schedule_is_visible_but_not_imported_and_can_be_removed(admin, tmp_path, monkeypatch):
+    import datetime as dt
+    import json
+    from contextlib import closing
+    from openpyxl import Workbook
+    from app.db import connect
+    from app.refresh_manual_dtr import refresh_snapshot
+    from app.manual_dtr import local_scheduled_days, parse_package
+
+    client, _ = admin
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
+    future = [(today + dt.timedelta(days=n)).isoformat() for n in range(1, 6)]
+    with closing(connect()) as con, con:
+        con.execute("INSERT INTO employees(employee_code,display_name,name_source) VALUES('001','Example Person','device')")
+    target = tmp_path / "manual.json"
+    target.write_text(json.dumps({"format": "ncsc-manual-dtr-v1", "source": SOURCE,
+        "people": [person([])]}), encoding="utf-8")
+    monkeypatch.setenv("MANUAL_DTR_SOURCE_PATH", str(target))
+    monkeypatch.setenv("MANUAL_DTR_SYNC_ENABLED", "true")
+    workbook = tmp_path / "future.xlsx"
+
+    def write_book(notes):
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "EXAMPLE"
+        sheet["A1"] = "DAILY TIME RECORDS"
+        sheet["A3"] = "NAME:"
+        sheet["B3"] = "Example Person"
+        for i, label in enumerate(("DATE", "DAY", "AM TIME-IN", "AM TIME-OUT", "PM TIME-IN", "PM TIME-OUT"), 1):
+            sheet.cell(row=6, column=i, value=label)
+        for i, (day, values) in enumerate(zip(future, notes), 7):
+            sheet.cell(i, 1, day)
+            for j, value in enumerate(values, 3):
+                if value is not None:
+                    sheet.cell(i, j, value)
+            sheet.cell(i, 10, 8/24)
+        book.save(workbook)
+        book.close()
+
+    write_book([["Travel Order No.: RO 1 TEST"], ["MANDATORY FORCED LEAVE"],
+                ["08:00", "12:00", "13:00", "17:00"], ["ABSENT"],
+                ["Travel Order No.: TEST", "17:00"]])
+    report = refresh_snapshot(workbook, apply=True)
+    assert report["applied"] and report["refresh"]["scheduled_days"] == 2
+    assert parse_package(target.read_bytes())["groups"][0]["rows"] == []
+    entries = local_scheduled_days("001", future[0], future[-1])
+    assert set(entries) == set(future[:2])
+    with closing(connect()) as con:
+        assert con.execute("SELECT COUNT(*) FROM manual_dtr_entries WHERE employee_code='001'").fetchone()[0] == 0
+    for date, expected in zip(future[:2], ("Scheduled Travel Order", "Scheduled leave")):
+        response = client.get("/api/dtr/monitor", params={"employee_code": "001", "month": date[:7]})
+        assert response.status_code == 200
+        day = next(d for d in response.json()["days"] if d["date"] == date)
+        # Leave follows the existing weekend/holiday rule.
+        if expected == "Scheduled leave" and (day["is_weekend"] or day["calendar"]["holiday_name"]):
+            continue
+        assert day["display_remark"] == expected
+        assert day["scheduled_sheet"] and not day["monitoring"]["complete"]
+        assert all(day["monitoring"][k] is None for k in ("total_seconds", "undertime_seconds", "overtime_seconds"))
+
+    write_book([["Travel Order No.: RO 1 UPDATED"], [], [], [], []])
+    assert refresh_snapshot(workbook, apply=True)["refresh"]["scheduled_days"] == 1
+    entries = local_scheduled_days("001", future[0], future[-1])
+    assert set(entries) == {future[0]}
+    assert entries[future[0]]["data"]["notes"] == ["Travel Order No.: RO 1 UPDATED"]
+    write_book([[], [], [], [], []])
+    assert refresh_snapshot(workbook, apply=True)["refresh"]["scheduled_days"] == 0
+    assert local_scheduled_days("001", future[0], future[-1]) == {}
+
+
+def test_future_schedule_rejects_unconfirmed_and_mixed_values():
+    from app.manual_dtr import future_schedule_note
+    for values in (["Travel Order No.: TEST", "08:00"], ["SICK LEAVE CANCELLED"],
+                   ["PENDING LEAVE"], ["ABSENT"], ["08:00"], ["#REF!"]):
+        assert future_schedule_note(["2099-01-01", "", *values]) == ""
+    assert future_schedule_note(["2099-01-01", "", "SICK LEAVE"]) == "SICK LEAVE"
