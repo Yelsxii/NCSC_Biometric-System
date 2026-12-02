@@ -6,7 +6,7 @@ import re
 
 LABELS = {"in": "Timed in", "out": "Timed out", "aja": "On AJA",
           "travel": "Travel Order", "missing": "No entry", "review": "For review",
-          "offday": "Non-working day"}
+          "offday": "Non-working day", "leave": "On Leave", "special_order": "Special Order"}
 OFFICIAL = {"AJA", "Travel Order", "Fieldwork", "Official Business"}
 SLOT_LABELS = {"am_in": "AM IN", "am_out": "AM OUT", "pm_in": "PM IN", "pm_out": "PM OUT"}
 
@@ -122,6 +122,20 @@ def live_status(day, now, arrival_time=""):
         return result(latest[0][1], stamp, latest[0][2], update=update)
     if day.get("calendar", {}).get("holiday_name") or day.get("is_weekend"):
         return result("offday", reason=day.get("calendar", {}).get("holiday_name") or "Weekend")
+    # Full-day statuses are already resolved by the DTR presentation layer.
+    # They are not live punch events: leave the event timestamp empty.
+    # Do not let a note hide contradictory actual scans or unresolved evidence.
+    leave = day.get("leave_status") or ""
+    documented = day.get("documented_status") or ""
+    if (date == now.date().isoformat() and not day.get("is_future")
+            and not day.get("has_attendance_entries") and not day.get("scans")
+            and not any((day.get("display_slots") or {}).values())
+            and not activities and not review.get("activity_type")
+            and not day.get("remark_issues") and not day.get("source_conflicts")):
+        if leave and not documented:
+            return result("leave", label=leave, reason="Documented full-day leave or work suspension; no live punch required.")
+        if not leave and re.match(r'^\s*(?:S\.?\s*O\.?\s*(?:NO\.?|NUMBER)\b|SPECIAL\s+ORDER\b)', documented, re.I):
+            return result("special_order", reason="Documented Special Order: " + documented + "; no precise event time.")
     if manual.get("notes") or review.get("activity_type"):
         return result("review", reason="Documented activity or note without verified live timing.")
     if arrival_time and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", arrival_time):

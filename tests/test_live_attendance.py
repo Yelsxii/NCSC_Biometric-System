@@ -73,3 +73,37 @@ def test_last_update_travel_without_fabricated_time():
     result = live_status(day(review={"activity_type":"Travel Order"}),at("10:00:00"))
     assert result["last_update"] == "Travel Order"
     assert result["at"] is None
+
+
+def test_documented_leave_is_a_live_status_without_fabricated_punch():
+    for label in ("MANDATORY FORCED LEAVE", "SICK LEAVE", "WELLNESS LEAVE", "VACATION LEAVE", "CTO", "COMPENSATORY TIME OFF"):
+        d = day(leave_status=label, manual_source={"notes": [label]})
+        result = live_status(d, at("10:00:00"))
+        assert result["status"] == "leave"
+        assert result["label"] == label
+        assert result["at"] is None and result["last_update"] is None
+
+
+def test_documented_special_order_is_not_generic_review():
+    for label in ("SO No. RO 1 2026-12-01", "S.O. NUMBER 123", "SPECIAL ORDER 123"):
+        d = day(documented_status=label, manual_source={"notes": [label]})
+        result = live_status(d, at("10:00:00"))
+        assert result["status"] == "special_order"
+        assert result["label"] == "Special Order"
+        assert label in result["reason"]
+        assert result["at"] is None and result["last_update"] is None
+
+
+def test_unresolved_notes_are_not_promoted_to_full_day_live_status():
+    note = "MANDATORY FORCED LEAVE"
+    base = {"manual_source": {"notes": [note]}, "leave_status": note}
+    for fields in ({"remark_issues": ["Source conflict"]}, {"source_conflicts": ["order"]},
+                   {"is_future": True}, {"date": "2026-11-26"},
+                   {"documented_status": "SPECIAL ORDER 123"}, {"has_attendance_entries": True}):
+        d = {**day(**base), **fields}
+        assert live_status(d, at("10:00:00"))["status"] == "review"
+    assert live_status(day(manual_source={"notes": ["ABSENT"]}, documented_status="ABSENT"), at("10:00:00"))["status"] == "review"
+    assert live_status(day(manual_source={"notes": ["Unknown note"]}), at("10:00:00"))["status"] == "review"
+    assert live_status(day(is_weekend=True, **base), at("10:00:00"))["status"] == "offday"
+    d = day([punch(1,"07:30:00",verified_slot="am_in")], **base)
+    assert live_status(d,at("10:00:00"))["status"] == "in"

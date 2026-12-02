@@ -1674,3 +1674,9 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #attendance-month-picker .month-picker-grid button:active{transform:scale(.95)}
 @media(prefers-reduced-motion:reduce){.workspace #attendance-month-picker .month-picker-grid button:active{transform:none}}
 @media(prefers-reduced-motion:reduce){.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button,.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year button{transition:none;transform:none}}
+
+/* Documented full-day live statuses share the directory badge and hover treatment. */
+.workspace #attendance-register-panel .live-status.live-leave{background:#dcefea;color:#286c61;white-space:normal;text-align:center}
+.workspace #attendance-register-panel .live-status.live-special_order{background:#e0eafa;color:#31588e}
+.workspace #attendance-register-panel .attendance-directory tbody tr:is(:hover,:focus-within) .live-status.live-leave{background:#286c61;color:#fff}
+.workspace #attendance-register-panel .attendance-directory tbody tr:is(:hover,:focus-within) .live-status.live-special_order{background:#31588e;color:#fff}
