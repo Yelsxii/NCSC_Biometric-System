@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/workspace.css?v=employees-192">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=39">
-  <link rel="stylesheet" href="/static/employee-portal.css?v=62">
+  <link rel="stylesheet" href="/static/employee-portal.css?v=63">
   <script src="/static/employee-portal.js?v=54" defer></script>
 </head>
 <body>
@@ -178,6 +178,7 @@
             <p id="travel-error" class="form-error hidden" role="alert"></p>
           </fieldset>
           <aside class="aja-summary-card travel-overview" aria-label="Travel Order summary">
+            <div class="travel-employee"><h3>Employee information</h3><div class="aja-person"><span class="name-avatar" id="travel-avatar" aria-hidden="true">—</span><div><strong id="travel-name">—</strong><span id="travel-position">—</span><span id="travel-department">—</span></div></div></div>
             <div class="aja-summary-heading"><h3>Travel overview</h3><span id="travel-progress-label">0 of 4</span></div>
             <progress id="travel-progress" max="4" value="0" aria-label="Completed required fields"></progress>
             <div class="travel-period-card">
@@ -186,7 +187,6 @@
               <div class="travel-duration-row"><span id="travel-day-count" class="aja-ticket-count" hidden></span><span>Full-day coverage</span></div>
             </div>
             <dl class="aja-summary-list travel-summary-fields"><div><dt>Travel Order No.</dt><dd id="travel-summary-number">—</dd></div><div><dt>Destination</dt><dd id="travel-summary-destination">—</dd></div><div class="travel-summary-purpose"><dt>Purpose</dt><dd id="travel-summary-purpose">—</dd></div></dl>
-            <div class="travel-employee"><h3>Employee information</h3><div class="aja-person"><span class="name-avatar" id="travel-avatar" aria-hidden="true">—</span><div><strong id="travel-name">—</strong><span id="travel-position">—</span><span id="travel-department">—</span></div></div></div>
           </aside>
         </div>
       </div>
