@@ -872,7 +872,7 @@ async function openFiledDocument(reference,owner=account){
   const canDelete=filing.status==='awaiting_signatures'&&!planned&&!filing.can_cancel&&!filing.can_request_cancel;
   cancel.hidden=!filing.can_cancel&&!filing.can_request_cancel&&!canDelete;
   cancel.querySelector('span').textContent=filing.can_request_cancel?'Request cancellation':canDelete?'Delete filing':'Cancel filing';
-  $('aja-preview-action-stack').hidden=manage.hidden&&$('aja-preview-export-actions').hidden&&cancel.hidden;
+  $('aja-preview-action-stack').hidden=manage.hidden&&$('aja-preview-export-actions').hidden;
   $('dtr-preview-context').textContent=filing.employee_name;
   $('aja-preview-reference').textContent=activeReference;
   $('aja-preview-filed').textContent=filedDate(filing.filed_at);
