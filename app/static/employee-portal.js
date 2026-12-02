@@ -285,9 +285,56 @@ function commitDates(next,mode=committedDateMode){
 const calendar=$('aja-date-picker');
 let draftDates=[],dateMode='single',rangeStart=null,calendarMonth=new Date();
 function isoDay(d){return d.toISOString().slice(0,10);}
+// Shared month/year navigation for daily calendars. Browsing never changes selected dates.
+function calendarPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
+ const picker=$(prefix+'-date-picker'),monthButton=$(prefix+'-month-label'),yearButton=$(prefix+'-year-label'),grid=$(prefix+'-period-grid');
+ const prev=$(prefix+'-month-prev'),next=$(prefix+'-month-next');
+ let mode='days',yearPointer='mouse';
+ const months=Array.from({length:12},(_,i)=>new Intl.DateTimeFormat('en-US',{month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2000,i,1))));
+ function render(){
+  const date=getMonth(),y=date.getUTCFullYear(),m=date.getUTCMonth();
+  monthButton.textContent=new Intl.DateTimeFormat('en-US',{month:'long',timeZone:'UTC'}).format(date);
+  yearButton.textContent=String(y);
+  monthButton.setAttribute('aria-pressed',String(mode==='months'));yearButton.setAttribute('aria-pressed',String(mode==='years'));
+  picker.dataset.periodMode=mode;grid.hidden=mode==='days';
+  const step=mode==='years'?'12 years':mode==='months'?'year':'month';
+  prev.setAttribute('aria-label','Previous '+step);next.setAttribute('aria-label','Next '+step);
+  prev.disabled=mode==='days'?y===1900&&m===0:mode==='months'?y===1900:Math.floor(y/12)*12<=1900;
+  next.disabled=mode==='days'?y===2100&&m===11:mode==='months'?y===2100:Math.floor(y/12)*12+11>=2100;
+  grid.replaceChildren();
+  if(mode==='days')return false;
+  const first=Math.floor(y/12)*12;
+  grid.setAttribute('aria-label',mode==='years'?'Choose year':'Choose month');
+  for(let i=0;i<12;i++){
+   const value=mode==='years'?first+i:i,b=document.createElement('button');b.type='button';b.textContent=mode==='years'?String(value):months[i];
+   b.disabled=mode==='years'&&(value<1900||value>2100);
+   b.setAttribute('aria-pressed',String(value===(mode==='years'?y:m)));
+   b.addEventListener('click',()=>{
+    if(mode==='years'){setMonth(new Date(Date.UTC(value,m,1)));mode='months';}
+    else{setMonth(new Date(Date.UTC(y,value,1)));mode='days';}
+    refresh();(mode==='days'?monthButton:grid.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
+   });grid.append(b);
+  }
+  return true;
+ }
+ function refresh(){redraw();reposition();}
+ function toggle(target){mode=mode===target?'days':target;refresh();}
+ monthButton.addEventListener('click',()=>toggle('months'));
+ yearButton.addEventListener('pointerdown',e=>{yearPointer=e.pointerType||'mouse';});
+ yearButton.addEventListener('click',e=>{if(e.detail===0||(yearPointer==='touch'&&e.detail===1))toggle('years');});
+ yearButton.addEventListener('dblclick',e=>{if(yearPointer!=='touch'){e.preventDefault();toggle('years');}});
+ for(const [button,delta] of [[prev,-1],[next,1]])button.addEventListener('click',()=>{
+  const d=getMonth(),y=d.getUTCFullYear(),m=d.getUTCMonth();
+  const target=mode==='days'?new Date(Date.UTC(y,m+delta,1)):new Date(Date.UTC(Math.max(1900,Math.min(2100,y+delta*(mode==='years'?12:1))),m,1));
+  if(target.getUTCFullYear()<1900||target.getUTCFullYear()>2100)return;
+  setMonth(target);refresh();
+ });
+ return {render,reset(){mode='days';},back(){if(mode==='days')return false;mode='days';refresh();monthButton.focus({preventScroll:true});return true;}};
+}
+const ajaPeriodNav=calendarPeriodNavigator('aja',()=>calendarMonth,d=>{calendarMonth=d;},calendarRender,placeCalendar);
 function calendarRender(message=''){
   const y=calendarMonth.getUTCFullYear(),m=calendarMonth.getUTCMonth();
-  $('aja-month-label').textContent=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(calendarMonth);
+  if(ajaPeriodNav.render())return;
   const grid=$('aja-calendar-days');grid.replaceChildren();
   const first=new Date(Date.UTC(y,m,1)).getUTCDay(),last=new Date(Date.UTC(y,m+1,0)).getUTCDate();
   for(let n=0;n<first;n++)grid.append(document.createElement('span'));
@@ -333,7 +380,7 @@ $('aja-date-trigger').addEventListener('click',()=>{
   closeTimePicker();draftDates=[...dates];rangeStart=null;
   dateMode=committedDateMode;
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  calendarMonth=new Date((dates[0]||today).slice(0,7)+'-01T00:00:00Z');
+  calendarMonth=new Date((dates[0]||today).slice(0,7)+'-01T00:00:00Z');ajaPeriodNav.reset();
   calendarRender();calendar.style.maxHeight='';calendar.showPopover();
   const body=document.querySelector('.aja-form-body'),extra=Math.max(0,Math.ceil(calendar.offsetHeight-(innerHeight-$('aja-date-control').getBoundingClientRect().bottom-13)));
   if(extra){body.style.setProperty('--aja-picker-space',extra+'px');body.scrollTop+=extra;}
@@ -352,15 +399,13 @@ calendar.querySelectorAll('[data-date-mode]').forEach(b=>b.addEventListener('cli
   }
   dateMode=next;calendarRender();
 }));
-for(const [id,delta] of [['aja-month-prev',-1],['aja-month-next',1]])$(id).addEventListener('click',()=>{
-  calendarMonth=new Date(Date.UTC(calendarMonth.getUTCFullYear(),calendarMonth.getUTCMonth()+delta,1));calendarRender();
-});
+
 $('aja-date-clear').addEventListener('click',()=>{draftDates=[];rangeStart=null;calendarRender();});
 $('aja-date-apply').addEventListener('click',()=>{if(dateMode==='range'&&rangeStart){calendarRender('Choose the end date or switch to Single.');return;}closeCalendar(true);commitDates(draftDates,dateMode);});
 $('aja-date-close').addEventListener('click',()=>closeCalendar(true));
 calendar.addEventListener('cancel',e=>{e.preventDefault();closeCalendar(true);});
 document.addEventListener('pointerdown',e=>{if(calendar.matches(':popover-open')&&!calendar.contains(e.target)&&!$('aja-date-control').contains(e.target))closeCalendar();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&calendar.matches(':popover-open')){e.preventDefault();closeCalendar(true);}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&calendar.matches(':popover-open')){e.preventDefault();if(!ajaPeriodNav.back())closeCalendar(true);}});
 document.querySelector('.aja-form-body').addEventListener('scroll',placeCalendar,{passive:true});
 window.addEventListener('resize',()=>closeCalendar());
 ajaForm.querySelectorAll('[data-schedule-mode]').forEach(b=>b.addEventListener('click',()=>{
@@ -1215,9 +1260,10 @@ function updateTravelSummary(){
  $('travel-progress').value=count;$('travel-progress-label').textContent=count+' of 4';
  $('travel-submit').disabled=count!==4||!account||!['name','position','department'].every(k=>String(account[k]||'').trim());
 }
+const travelPeriodNav=calendarPeriodNavigator('travel',()=>travelMonth,d=>{travelMonth=d;},renderTravelCalendar,placeTravelCalendar);
 function renderTravelCalendar(){
  const y=travelMonth.getUTCFullYear(),m=travelMonth.getUTCMonth(),grid=$('travel-calendar-days');
- $('travel-month-label').textContent=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(travelMonth);
+ if(travelPeriodNav.render())return;
  grid.replaceChildren();const first=new Date(Date.UTC(y,m,1)).getUTCDay(),last=new Date(Date.UTC(y,m+1,0)).getUTCDate(),today=travelToday();
  for(let i=0;i<first;i++)grid.append(document.createElement('span'));
  for(let n=1;n<=last;n++){
@@ -1252,16 +1298,16 @@ function openTravelCalendar(mode){
  else{travelDraftStart=travelStart;travelDraftEnd=travelEnd;}
  $('travel-picker-title').textContent=mode==='reference'?'Travel Order reference':'Select travel period';
  $('travel-calendar-days').setAttribute('aria-label',mode==='reference'?'Reference date':'Travel dates');
- travelMonth=new Date((travelDraftStart||travelToday()).slice(0,7)+'-01T00:00:00Z');
+ travelMonth=new Date((travelDraftStart||travelToday()).slice(0,7)+'-01T00:00:00Z');travelPeriodNav.reset();
  renderTravelCalendar();travelCalendar.showPopover();placeTravelCalendar();travelPickerTrigger().setAttribute('aria-expanded','true');
 }
 $('travel-date-trigger').addEventListener('click',()=>openTravelCalendar('period'));
 $('travel-reference-trigger').addEventListener('click',()=>openTravelCalendar('reference'));
-for(const [id,delta] of [['travel-month-prev',-1],['travel-month-next',1]])$(id).addEventListener('click',()=>{const next=new Date(Date.UTC(travelMonth.getUTCFullYear(),travelMonth.getUTCMonth()+delta,1));if(next.getUTCFullYear()<1900||next.getUTCFullYear()>2100)return;travelMonth=next;renderTravelCalendar();placeTravelCalendar();});
+
 $('travel-date-clear').addEventListener('click',()=>{travelDraftStart=travelDraftEnd='';travelChoosingEnd=false;travelReferenceTouched=true;renderTravelCalendar();});
 $('travel-date-apply').addEventListener('click',()=>{if(travelPickerMode==='reference'){if(!travelReferenceTouched)return;$('travel-order-number').value=travelDraftStart;}else{travelStart=travelDraftStart;travelEnd=travelDraftEnd;}closeTravelCalendar(true);updateTravelSummary();});
 document.addEventListener('pointerdown',e=>{if(travelCalendar.matches(':popover-open')&&!travelCalendar.contains(e.target)&&!$('travel-date-trigger').contains(e.target)&&!$('travel-reference-trigger').contains(e.target))closeTravelCalendar();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&travelCalendar.matches(':popover-open')){e.preventDefault();closeTravelCalendar(true);}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&travelCalendar.matches(':popover-open')){e.preventDefault();if(!travelPeriodNav.back())closeTravelCalendar(true);}});
 window.addEventListener('resize',()=>closeTravelCalendar());
 travelForm.querySelector('.aja-form-body').addEventListener('scroll',placeTravelCalendar,{passive:true});
 $('travel-order-number').addEventListener('change',()=>{const input=$('travel-order-number');input.value=travelOrderSuffix(input.value);updateTravelSummary();});

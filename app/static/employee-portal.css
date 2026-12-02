@@ -578,3 +578,14 @@
 .workspace #travel-pilot-panel .travel-order-number-control>.travel-reference-trigger{margin:0 3px 0 0;flex:0 0 27px}
 .workspace #travel-pilot-panel .travel-order-number-control:has(.travel-reference-trigger[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2}
 .workspace #travel-date-picker #travel-date-apply:disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed}
+
+/* Month and year headings are interactive, with no dropdown chevron. */
+.workspace .aja-date-picker .calendar-period-heading{display:flex;justify-content:center;align-items:center;gap:2px;min-width:0}
+.workspace .aja-date-picker .month-picker-year .calendar-period-part{width:auto;min-width:0;height:24px;min-height:24px;padding:0 4px;border:0;border-radius:6px;font-size:12px;font-weight:650;line-height:1;color:#203b67;white-space:nowrap;user-select:none;touch-action:manipulation;cursor:pointer}
+.workspace .aja-date-picker .month-picker-year .calendar-period-part[aria-pressed=true]{background:#e7effc;color:#244b9a}
+.workspace .aja-date-picker .calendar-period-part:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+.workspace .aja-date-picker .calendar-period-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:5px 0}
+.workspace .aja-date-picker .calendar-period-grid button{height:31px;min-height:31px;padding:0;font-size:11px;border-radius:7px}
+.workspace .aja-date-picker .calendar-period-grid[hidden]{display:none!important}
+.workspace .aja-date-picker:is([data-period-mode=months],[data-period-mode=years]) :is(.aja-calendar-week,.aja-calendar-days,.aja-date-modes,.aja-picker-actions,#aja-calendar-status,#travel-calendar-status){display:none}
+@media(prefers-reduced-motion:no-preference){.workspace .aja-date-picker .calendar-period-grid:not([hidden]){animation:calendar-period-enter .16s ease both}@keyframes calendar-period-enter{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}}

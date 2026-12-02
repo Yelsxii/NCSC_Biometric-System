@@ -9,8 +9,8 @@
   <link rel="stylesheet" href="/static/workspace.css?v=employees-195">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=39">
-  <link rel="stylesheet" href="/static/employee-portal.css?v=68">
-  <script src="/static/employee-portal.js?v=56" defer></script>
+  <link rel="stylesheet" href="/static/employee-portal.css?v=69">
+  <script src="/static/employee-portal.js?v=57" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -100,13 +100,13 @@
       <div role="dialog" popover="manual" id="aja-date-picker" class="attendance-month-picker aja-date-picker" aria-labelledby="aja-date-title">
         <div class="month-picker-heading"><span id="aja-date-title">Select official business dates</span><button type="button" id="aja-date-close" class="aja-picker-close" aria-label="Close calendar">×</button></div>
         <div class="month-picker-grid aja-date-modes" role="group" aria-label="Date selection mode"><button type="button" data-date-mode="single" aria-pressed="true">Single</button><button type="button" data-date-mode="range" aria-pressed="false">Range</button><button type="button" data-date-mode="multiple" aria-pressed="false">Multiple</button></div>
-        <div class="month-picker-year"><button type="button" id="aja-month-prev" aria-label="Previous month">‹</button><strong id="aja-month-label"></strong><button type="button" id="aja-month-next" aria-label="Next month">›</button></div>
+        <div class="month-picker-year"><button type="button" id="aja-month-prev" aria-label="Previous month">‹</button><div class="calendar-period-heading"><button type="button" class="calendar-period-part" id="aja-month-label" aria-label="Choose month" aria-pressed="false"></button><button type="button" class="calendar-period-part" id="aja-year-label" aria-label="Choose year" aria-pressed="false" title="Double-click to choose year"></button></div><button type="button" id="aja-month-next" aria-label="Next month">›</button></div>
         <div class="aja-calendar-week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
         <div class="month-picker-grid aja-calendar-days" id="aja-calendar-days" role="group" aria-label="Calendar dates"></div>
-        <p id="aja-calendar-status" role="status"></p>
+        <div id="aja-period-grid" class="month-picker-grid calendar-period-grid" role="group" aria-label="Choose month or year" hidden></div><p id="aja-calendar-status" role="status"></p>
         <div class="aja-picker-actions"><button type="button" class="button outline" id="aja-date-clear">Clear</button><button type="button" class="button primary" id="aja-date-apply">Apply</button></div>
       </div>
-      <div role="dialog" popover="manual" id="travel-date-picker" class="attendance-month-picker aja-date-picker" aria-labelledby="travel-picker-title"><div class="month-picker-heading"><span id="travel-picker-title">Select travel period</span></div><div class="month-picker-year"><button type="button" id="travel-month-prev" aria-label="Previous month">‹</button><strong id="travel-month-label"></strong><button type="button" id="travel-month-next" aria-label="Next month">›</button></div><div class="aja-calendar-week" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div><div class="month-picker-grid aja-calendar-days" id="travel-calendar-days" role="group" aria-label="Travel dates"></div><p id="travel-calendar-status" role="status"></p><div class="aja-picker-actions"><button type="button" class="button outline" id="travel-date-clear">Clear</button><button type="button" class="button primary" id="travel-date-apply">Apply</button></div></div>
+      <div role="dialog" popover="manual" id="travel-date-picker" class="attendance-month-picker aja-date-picker" aria-labelledby="travel-picker-title"><div class="month-picker-heading"><span id="travel-picker-title">Select travel period</span></div><div class="month-picker-year"><button type="button" id="travel-month-prev" aria-label="Previous month">‹</button><div class="calendar-period-heading"><button type="button" class="calendar-period-part" id="travel-month-label" aria-label="Choose month" aria-pressed="false"></button><button type="button" class="calendar-period-part" id="travel-year-label" aria-label="Choose year" aria-pressed="false" title="Double-click to choose year"></button></div><button type="button" id="travel-month-next" aria-label="Next month">›</button></div><div class="aja-calendar-week" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div><div class="month-picker-grid aja-calendar-days" id="travel-calendar-days" role="group" aria-label="Travel dates"></div><div id="travel-period-grid" class="month-picker-grid calendar-period-grid" role="group" aria-label="Choose month or year" hidden></div><p id="travel-calendar-status" role="status"></p><div class="aja-picker-actions"><button type="button" class="button outline" id="travel-date-clear">Clear</button><button type="button" class="button primary" id="travel-date-apply">Apply</button></div></div>
       <main id="main-content">
         <section class="page" data-view="activities">
           <div class="panel records-panel" id="aja-pilot-panel">
