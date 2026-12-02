@@ -1626,3 +1626,14 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .aja-plan-details{width:min(460px,100%);box-sizing:border-box;margin:24px auto;padding:24px;border:1px solid #dce6f4;border-radius:14px;background:#fff;color:#243e68;display:grid;gap:16px}
 .aja-plan-details small,.aja-evidence-detail{display:block;font-size:11px;color:#526b8c;line-height:1.5;overflow-wrap:anywhere}
 .aja-plan-details p{margin:4px 0 0;overflow-wrap:anywhere}
+
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=authorized]{--aja-pill-bg:#e1ebfa;--aja-pill-ink:#315b96;--aja-pill-active:#315b96}
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=authorization_denied]{--aja-pill-bg:#fbe0e5;--aja-pill-ink:#9f203a;--aja-pill-active:#a82540}
+.aja-review-chip[data-status=authorized]{background:#e1ebfa;color:#315b96}
+.aja-review-chip[data-status=authorization_denied]{background:#fbe0e5;color:#9f203a}
+#admin-aja-authorization-form .aja-auth-reason{display:grid;gap:5px;font-size:11px;color:#52688a;font-weight:650}
+#admin-aja-auth-remarks{box-sizing:border-box;max-width:100%;width:100%;resize:vertical;min-height:62px;border:1px solid #dce5f2;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.45;font-family:inherit;background:#f6f8fc;color:#243e68}
+#admin-aja-auth-remarks:focus{border-color:#6284ca;outline:none;box-shadow:0 0 0 2px #244b9a12}
+#admin-aja-authorization-form .admin-aja-review-actions{flex-wrap:wrap}
+#admin-aja-auth-approve:not(:disabled){background:#244b9a;color:#fff}
+#admin-aja-auth-deny:not(:disabled){background:#fbe5ea;color:#a9233d}
