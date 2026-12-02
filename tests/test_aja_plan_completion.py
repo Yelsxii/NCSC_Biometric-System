@@ -65,6 +65,12 @@ def test_plan_completion_without_scans(admin, monkeypatch):
     assert hr_login.status_code==200
     rows=client.get("/api/admin/aja/filings").json()["filings"]
     assert next(r for r in rows if r["reference"]==ref)["actual_evidence"][0]["reason"]=="Device unavailable"
+    hr_headers={"X-CSRF-Token":hr_login.json()["csrf"]}
+    review="/api/admin/aja/filings/"+ref+"/review"
+    assert client.post(review,json={"decision":"approved","authorized_decision_verified":True},headers=hr_headers).status_code==400
+    result=client.post(review,json={"decision":"approved","authorized_decision_verified":True,"prior_permission_verified":True},headers=hr_headers)
+    assert result.status_code==200, result.text
+    assert result.json()["filing"]["authorization"]["decision"]=="authorized"
 
 
 def test_draft_preview_validation_keeps_final_times_required():
@@ -79,3 +85,65 @@ def test_draft_preview_validation_keeps_final_times_required():
         AjaPrintInput(**data)
     with pytest.raises(ValidationError):
         AjaDraftPreviewInput(**dict(data,departure="09:00"))
+
+
+def test_advance_authorization_and_cancellation(admin, monkeypatch):
+    import app.employee_portal as portal
+    client, hr_headers=admin
+    now=[datetime(2026,12,1,16,0)]
+    monkeypatch.setattr(portal,"local_aja_now",lambda:now[0])
+    monkeypatch.setattr(portal,"build_aja_packet",lambda *args,**kwargs:b"test-pdf")
+    monkeypatch.setattr(portal,"render_saved_pdf",lambda pdf:{"pdf":"test","previews":["test"]})
+    with closing(connect()) as con, con:
+        code="plan-authorize-test"
+        con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(code,"Test Employee","Division"))
+        con.execute("""INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by)
+                      VALUES(?,?,?,?,?,(SELECT id FROM users ORDER BY id LIMIT 1))""",(code,"Test","Employee","COS","Officer"))
+        con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",(code,code,hash_password("local-test-password")))
+    def employee():
+        result=client.post("/api/employee-portal/login",json={"username":code,"password":"local-test-password"})
+        assert result.status_code==200
+        return {"X-CSRF-Token":result.json()["csrf"]}
+    def hr():
+        result=client.post("/api/login",json={"username":"workspace-test","password":"local-workspace-test-password"})
+        assert result.status_code==200
+        return {"X-CSRF-Token":result.json()["csrf"]}
+    headers=employee()
+    payload={"days":[{"date":"2026-12-02"}],"origin":"Office","destination":"Venue","purpose":"Test meeting"}
+    plan=client.post("/api/employee-portal/aja/plan",json=payload,headers=headers).json()["filing"]
+    assert plan["status"]=="pending_authorization" and not plan["can_complete"] and plan["can_cancel"]
+    ref=plan["reference"]
+    base="/api/employee-portal/aja/filings/"+ref
+    admin_base="/api/admin/aja/filings/"+ref
+    auth={"decision":"authorized","remarks":"Test authorization by supervisor","permission_verified":True}
+    assert client.post(admin_base+"/authorization",json=auth,headers=headers).status_code in (401,403)
+    hr_headers=hr()
+    assert client.post(admin_base+"/authorization",json=dict(auth,permission_verified=False),headers=hr_headers).status_code==400
+    response=client.post(admin_base+"/authorization",json=auth,headers=hr_headers)
+    assert response.status_code==200,response.text
+    assert response.json()["filing"]["status"]=="authorized"
+    headers=employee()
+    assert client.get(base+"/pdf").status_code==404
+    now[0]=datetime(2026,12,2,16,0)
+    plan=client.get("/api/employee-portal/aja/plans/"+ref).json()
+    assert plan["status"]=="awaiting_completion" and plan["can_request_cancel"] and not plan["can_cancel"]
+    request=client.post(base+"/request-cancellation",json={"reason":"Test meeting cancelled"},headers=headers)
+    assert request.status_code==200,request.text
+    pending=request.json()["filing"]
+    assert pending["status"]=="cancellation_pending" and not pending["can_complete"]
+    rid=pending["cancellation_request"]["id"]
+    hr_headers=hr()
+    assert client.post(admin_base+"/cancellation-review",json={"request_id":rid,"decision":"confirmed"},headers=hr_headers).status_code==422
+    response=client.post(admin_base+"/cancellation-review",json={"request_id":rid,"decision":"confirmed","verified_no_activity":True},headers=hr_headers)
+    assert response.status_code==200,response.text
+    assert response.json()["filing"]["status"]=="cancelled"
+    assert response.json()["filing"]["authorization"]["decision"]=="authorized"
+    headers=employee()
+    assert client.post(base+"/archive",json={"archived":True},headers=headers).status_code==200
+    assert client.get("/api/employee-portal/aja/filings").json()["filings"][0]["archived"] is True
+    # Direct future cancellation retains the plan without an HR request.
+    future=client.post("/api/employee-portal/aja/plan",json=dict(payload,days=[{"date":"2026-12-03"}]),headers=headers).json()["filing"]
+    assert client.post("/api/employee-portal/aja/plans/"+future["reference"]+"/cancel",json={},headers=headers).status_code==200
+    with closing(connect()) as con:
+        assert con.execute("SELECT COUNT(*) FROM aja_filings WHERE employee_code=?",(code,)).fetchone()[0]==0
+        assert con.execute("SELECT COUNT(*) FROM activity_records WHERE employee_code=?",(code,)).fetchone()[0]==0
