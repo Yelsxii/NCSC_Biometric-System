@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#142650">
   <title>NCSC | Employee Portal</title>
   <link rel="stylesheet" href="/static/app.css">
-  <link rel="stylesheet" href="/static/workspace.css?v=employees-191">
+  <link rel="stylesheet" href="/static/workspace.css?v=employees-192">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=39">
-  <link rel="stylesheet" href="/static/employee-portal.css?v=60">
-  <script src="/static/employee-portal.js?v=52" defer></script>
+  <link rel="stylesheet" href="/static/employee-portal.css?v=61">
+  <script src="/static/employee-portal.js?v=53" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -70,12 +70,12 @@
           </div>
         </div>
         <div class="employee-doc-group" data-doc-group="travel">
-          <button class="nav-item employee-doc-toggle" type="button" data-doc-toggle="travel" aria-expanded="false" aria-controls="employee-doc-travel" aria-label="Travel Order (coming soon)" data-tooltip="Travel Order — coming soon"><i class="nav-edge-highlight" aria-hidden="true"></i><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18M3 17h18M7 3l-4 4 4 4m10 2 4 4-4 4"/></svg><span>Travel Order</span><svg class="employee-doc-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>
+          <button class="nav-item employee-doc-toggle" type="button" data-doc-toggle="travel" aria-expanded="false" aria-controls="employee-doc-travel" aria-label="Travel Order" data-tooltip="Travel Order"><i class="nav-edge-highlight" aria-hidden="true"></i><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18M3 17h18M7 3l-4 4 4 4m10 2 4 4-4 4"/></svg><span>Travel Order</span><svg class="employee-doc-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>
           <div id="employee-doc-travel" class="employee-doc-submenu" inert>
             <div class="employee-doc-items">
-          <button class="nav-item employee-doc-child" type="button" disabled aria-label="New Travel Order (coming soon)"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New Travel Order</span></button>
+          <button class="nav-item employee-doc-child" type="button" data-page="travel" aria-label="File Travel Order"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>File Travel Order</span></button>
           <button class="nav-item employee-doc-child" type="button" disabled aria-label="My Travel Orders (coming soon)"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>My Travel Orders</span></button>
-              <div class="employee-doc-upcoming">Coming soon</div>
+              <div class="employee-doc-upcoming">Filing history coming soon</div>
             </div>
           </div>
         </div>
@@ -107,6 +107,7 @@
         <p id="aja-calendar-status" role="status"></p>
         <div class="aja-picker-actions"><button type="button" class="button outline" id="aja-date-clear">Clear</button><button type="button" class="button primary" id="aja-date-apply">Apply</button></div>
       </div>
+      <div role="dialog" popover="manual" id="travel-date-picker" class="attendance-month-picker aja-date-picker" aria-labelledby="travel-month-label"><div class="month-picker-year"><button type="button" id="travel-month-prev" aria-label="Previous month">‹</button><strong id="travel-month-label"></strong><button type="button" id="travel-month-next" aria-label="Next month">›</button></div><div class="aja-calendar-week" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div><div class="month-picker-grid aja-calendar-days" id="travel-calendar-days" role="group" aria-label="Travel dates"></div><p id="travel-calendar-status" role="status"></p><div class="aja-picker-actions"><button type="button" class="button outline" id="travel-date-clear">Clear</button><button type="button" class="button primary" id="travel-date-apply">Apply</button></div></div>
       <main id="main-content">
         <section class="page" data-view="activities">
           <div class="panel records-panel" id="aja-pilot-panel">
@@ -161,6 +162,13 @@
             </form>
           </div>
         </section>
+        <section class="page hidden" data-view="travel"><div class="panel records-panel" id="travel-pilot-panel"><div class="panel-header"><h2>File Travel Order</h2></div>
+<form id="travel-form" class="aja-entry-form" autocomplete="off"><div class="aja-form-body"><div class="aja-layout"><div class="aja-main"><fieldset><h3>Travel details</h3><div class="aja-form-grid aja-schedule-grid"><div class="aja-wide"><label for="travel-date-trigger">Travel period <span class="required-mark">*</span></label><button type="button" class="travel-date-control" id="travel-date-trigger" aria-haspopup="dialog" aria-controls="travel-date-picker" aria-expanded="false"><span id="travel-date-display">Select travel date/s</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg></button></div></div>
+<div class="aja-form-grid travel-fields"><label>Travel Order No. <span class="required-mark">*</span><input name="order_number" maxlength="100" placeholder="Official TO number" required></label><label>Destination <span class="required-mark">*</span><input name="destination" maxlength="200" placeholder="Destination" required></label><label class="aja-wide aja-purpose-field"><span>Purpose of travel <span class="required-mark">*</span></span><textarea name="purpose" rows="3" maxlength="500" placeholder="Purpose of official travel" required></textarea></label>
+<div class="aja-wide travel-attachment"><label for="travel-attachment">Issued Travel Order <span class="required-mark">*</span></label><label class="travel-upload" for="travel-attachment"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg><span><strong id="travel-file-label">Choose document</strong><small>Signed PDF or scanned JPG / PNG</small></span></label><input id="travel-attachment" type="file" accept="application/pdf,image/jpeg,image/png" required></div></div></fieldset><p id="travel-error" class="form-error hidden" role="alert"></p></div>
+<aside class="aja-side" aria-label="Travel Order summary"><section class="aja-summary-card aja-employee-summary"><h3>Employee information</h3><div class="aja-person"><span class="name-avatar" id="travel-avatar" aria-hidden="true">—</span><strong id="travel-name">—</strong></div><dl class="aja-summary-list"><div><dt>Position</dt><dd id="travel-position">—</dd></div><div><dt>Department / unit</dt><dd id="travel-department">—</dd></div></dl></section>
+<section class="aja-summary-card aja-live-summary"><div class="aja-summary-heading"><h3>Form summary</h3><span id="travel-progress-label">0 of 5</span></div><progress id="travel-progress" max="5" value="0" aria-label="Completed required fields"></progress><div class="aja-trip-ticket"><div class="aja-ticket-date"><div class="aja-ticket-date-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg><span class="aja-ticket-label">Travel period</span><span id="travel-day-count" class="aja-ticket-count" hidden></span></div><div class="aja-ticket-date-values"><span class="aja-ticket-date-chip" id="travel-summary-dates">—</span></div></div><div class="travel-summary-fields"><dl class="aja-summary-list"><div><dt>Travel Order No.</dt><dd id="travel-summary-number">—</dd></div><div><dt>Destination</dt><dd id="travel-summary-destination">—</dd></div><div><dt>Purpose</dt><dd id="travel-summary-purpose">—</dd></div><div><dt>Document</dt><dd id="travel-summary-file">—</dd></div></dl></div><div class="aja-ticket-footer"><span>Travel Order</span><span>Full-day coverage</span></div></div></section></aside></div></div>
+<div class="aja-form-footer"><span class="aja-filing-note">Draft preview only. No filing or attendance record is created yet.</span><div class="aja-actions"><button type="reset" class="button outline">Clear form</button><button id="travel-submit" type="submit" class="button primary record-create-action" disabled>Preview draft</button></div></div></form></div></section>
         <section class="page hidden" data-view="filings">
           <div class="panel records-panel list-panel" id="aja-filings-panel">
             <div class="panel-header aja-filings-heading"><div class="aja-history-heading"><button type="button" id="aja-archive-back" aria-label="Back to My AJA Filings" title="Back to My AJA Filings" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg></button><h2 id="aja-history-title">AJA Filings</h2></div><button type="button" id="aja-new-filing" class="button primary record-create-action"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New AJA</button></div>
@@ -177,7 +185,7 @@
             <div class="list-footer aja-history-footer"><span id="aja-history-count" role="status"></span><button type="button" id="aja-archive-toggle" class="aja-archive-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v12h14V8M10 12h4"/></svg><span>Archived</span></button></div>
           </div>
         </section>
-      </main>
+      </main><dialog id="travel-draft-dialog" class="travel-draft-dialog" aria-labelledby="travel-draft-title"><div class="travel-draft-header"><h3 id="travel-draft-title">Travel Order draft</h3><button type="button" id="travel-draft-close" aria-label="Close preview">×</button></div><p>For review only. Not submitted to HR.</p><dl id="travel-draft-details"></dl><div class="travel-draft-footer"><button type="button" id="travel-draft-back" class="button primary">Back to form</button></div></dialog>
     </div>
   </div>
   <div id="profile-action-menu" popover="manual" role="group" aria-label="AJA filing actions">

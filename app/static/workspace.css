@@ -1650,3 +1650,21 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel .admin-aja-table .directory-action-cell .admin-aja-review-action[data-action-kind=view]{background:#dce7f7;color:#315b96;border:0;box-shadow:none}
 .workspace #aja-filings-panel .admin-aja-table tbody tr:is(:hover,:focus-within) .directory-action-cell .admin-aja-review-action[data-action-kind=view]:not(:disabled){background:#cbdcf4;color:#244b9a}
 .workspace #aja-filings-panel .admin-aja-table tbody tr .directory-action-cell .admin-aja-review-action[data-action-kind=view]:not(:disabled):is(:hover,:focus-visible,:active){background:#b9d0ef;color:#173b80;box-shadow:none}
+
+/* Minimal month and date picker styling, without changing the selected value or animation. */
+.workspace #attendance-month-picker,.workspace .aja-date-picker{border-radius:18px;border:1px solid #e4e7ec;background:#fff;color:#20242b;box-shadow:0 9px 25px #18243c1c;padding:12px}
+.workspace #attendance-month-picker{width:min(250px,calc(100vw - 16px))}
+.workspace .aja-date-picker .aja-calendar-week{gap:0;color:#71757e;margin:10px 0 5px}
+.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year{color:#20242b;margin:3px 0 9px}
+.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year button{background:transparent;color:#444a55;border-radius:50%;transition:background .2s,color .2s,transform .2s}
+.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year button:not(:disabled):hover{background:#edf0f4;color:#1c2432}
+.workspace #attendance-month-picker #month-year-trigger{border-radius:8px;color:#20242b}
+.workspace #attendance-month-picker #month-year-trigger:is(:hover,[aria-expanded=true]){background:#edf0f4;color:#20242b}
+.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button{background:transparent;color:#292d35;border:0;border-radius:999px;box-shadow:none;font-weight:550;transition:background .2s,color .2s,transform .18s}
+.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button:not(:disabled):hover{background:#edf0f4;color:#20242b}
+.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button[aria-pressed=true]{background:#20242b;color:#fff;box-shadow:none}
+.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button[aria-pressed=true]:hover{background:#353d49;color:#fff}
+.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button::after{content:none}
+.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button.is-current:not([aria-pressed=true])::after{content:"";width:3px;height:3px;bottom:2px;background:#20242b;opacity:1;box-shadow:none}
+.workspace #attendance-month-picker .month-picker-grid button{height:34px}
+@media(prefers-reduced-motion:reduce){.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button,.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year button{transition:none;transform:none}}
