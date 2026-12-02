@@ -54,7 +54,9 @@ async function call(path,body){
 }
 function clearPreview(){
   epoch++;
-  if($('dtr-preview-dialog').open)$('dtr-preview-dialog').close();
+  const dialog=$('dtr-preview-dialog');
+  dialog.classList.remove('is-loading');dialog.removeAttribute('aria-busy');$('aja-preview-loading').hidden=true;
+  if(dialog.open)dialog.close();
   if(pdfUrl)URL.revokeObjectURL(pdfUrl);
   pdfUrl=null;previewPages=[];previewIndex=0;activeReference='';previewFiling=null;$('aja-paper').removeAttribute('src');
 }
@@ -835,9 +837,19 @@ $('aja-completion-form').addEventListener('submit',async event=>{
   finally{completionBusy=false;button.disabled=false;button.textContent='Complete filing';}
 });
 async function openFiledDocument(reference,owner=account){
-  const data=await call('aja/filings/'+encodeURIComponent(reference)+'/document');
   if(!owner||owner!==account)return;
   clearPreview();
+  const dialog=$('dtr-preview-dialog'),version=epoch;
+  dialog.classList.add('is-loading');dialog.setAttribute('aria-busy','true');
+  $('aja-preview-loading').hidden=false;
+  $('aja-preview-cancel').hidden=true;
+  $('aja-preview-manage-plan').hidden=true;
+  for(const id of ['dtr-preview-print','dtr-preview-download'])$(id).disabled=true;
+  dialog.showModal();
+  // Open the shell before requesting the server-rendered document.
+  try{
+    const data=await call('aja/filings/'+encodeURIComponent(reference)+'/document');
+    if(owner!==account||version!==epoch||!dialog.open)return;
   if(data.pdf){
     const bytes=Uint8Array.from(atob(data.pdf),char=>char.charCodeAt(0));
     pdfUrl=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
@@ -900,7 +912,16 @@ async function openFiledDocument(reference,owner=account){
       if(request.decision==='pending'||request.decision==='confirmed'){const reason=document.createElement('p');reason.textContent=request.reason;review.append(reason);}
     }
   }
-  zoom=.75;fit=false;$('dtr-preview-dialog').showModal();showPreviewPage(0);
+    zoom=.75;fit=false;
+    dialog.classList.remove('is-loading');dialog.removeAttribute('aria-busy');$('aja-preview-loading').hidden=true;
+    showPreviewPage(0);
+  }catch(err){
+    if(owner!==account||version!==epoch||!dialog.open)return;
+    clearPreview();
+    throw err;
+  }finally{
+    if(version===epoch){dialog.classList.remove('is-loading');dialog.removeAttribute('aria-busy');$('aja-preview-loading').hidden=true;}
+  }
 }
 $('aja-preview-manage-plan').addEventListener('click',async()=>{
   if(!account||!activeReference||filingActionBusy||completionBusy)return;
@@ -1016,7 +1037,10 @@ function releaseAjaPrint(job){
   const button=$('dtr-preview-print');button.disabled=false;button.removeAttribute('aria-busy');
 }
 $('dtr-preview-dialog').addEventListener('close',()=>{
-  if(!$('dtr-preview-dialog').open&&ajaPrintJob)releaseAjaPrint(ajaPrintJob);
+  const dialog=$('dtr-preview-dialog');
+  if(dialog.open)return;
+  if(dialog.classList.contains('is-loading'))clearPreview();
+  if(ajaPrintJob)releaseAjaPrint(ajaPrintJob);
 });
 $('dtr-preview-print').addEventListener('click',async()=>{
   const button=$('dtr-preview-print'),dialog=$('dtr-preview-dialog');
