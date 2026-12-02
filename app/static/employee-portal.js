@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 let account=null, pdfUrl=null, epoch=0, zoom=1, fit=true, previewPages=[], previewIndex=0;
 let busyFiling=false, historyVersion=0, activeReference='', filingHistoryKey='', filingRefreshPending=false;
-const filingStatusLabels={scheduled:'Scheduled',awaiting_completion:'Awaiting completion',plan_cancelled:'Plan cancelled',awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
+const filingStatusLabels={pending_authorization:'Pending authorization',authorized:'Authorized',authorization_denied:'Not authorized',scheduled:'Scheduled',awaiting_completion:'Awaiting completion',plan_cancelled:'Plan cancelled',awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
 function filingStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(filingStatusLabels[status]||'For review');}
 function ajaCancellationKind(f){
   return f.status==='cancelled'?(f.cancellation_request?.decision==='confirmed'?'late':'early'):'';
@@ -499,8 +499,8 @@ function openFilingMenu(trigger,reference,owner){
   filingMenuContext={trigger,reference,owner};
   const cancelApproved=trigger.dataset.canCancel==='true',late=trigger.dataset.canRequestCancel==='true';
   const planned=trigger.dataset.isPlan==='true';
-  const available=planned?{download:false,modify:false}:filingActions(trigger.dataset.status,cancelApproved,late);
-  if(trigger.dataset.hasActual==='true'&&trigger.dataset.status==='awaiting_signatures')available.modify=false;
+  const available=planned?{download:false,modify:cancelApproved||late}:filingActions(trigger.dataset.status,cancelApproved,late);
+  if(trigger.dataset.hasActual==='true'&&trigger.dataset.status==='awaiting_signatures')available.modify=late;
   $('aja-menu-complete').hidden=!planned||trigger.dataset.canComplete!=='true';
   $('aja-menu-view').querySelector('span').textContent='View';
   $('profile-menu-delete').hidden=!available.modify;
@@ -569,9 +569,9 @@ $('profile-menu-delete').addEventListener('click',()=>{
   if(!context||context.owner!==account||filingActionBusy)return;
   const approved=context.trigger.dataset.canCancel==='true',late=context.trigger.dataset.canRequestCancel==='true';
   if(!approved&&!late&&context.trigger.dataset.status!=='awaiting_signatures')return;
-  closeFilingMenu(true);filingDeleteContext={...context,approved,late};
+  closeFilingMenu(true);filingDeleteContext={...context,approved,late,planned:context.trigger.dataset.isPlan==='true'};
   $('profile-archive-heading').textContent=late?'Request cancellation?':approved?'Cancel AJA filing?':'Delete AJA filing?';
-  $('profile-archive-description').textContent=late?'Use this only if the entire official business did not proceed. HR will confirm your request. For a partially completed filing, contact HR.':approved?'This cancels the approved application. HR can still see its original approval and cancellation history.':'Remove this filing? You can submit a corrected AJA afterward.';
+  $('profile-archive-description').textContent=late?'Use this only if the entire official business did not proceed. HR will confirm your request. For a partially completed filing, contact HR.':approved?'This cancels the unused future application. HR can still see its authorization and cancellation history.':'Remove this filing? You can submit a corrected AJA afterward.';
   $('aja-cancel-reason-field').hidden=!late;$('aja-cancel-reason').value='';
   $('confirm-profile-archive').disabled=late;
   $('confirm-profile-archive').textContent=late?'Send request':approved?'Cancel filing':'Delete';
@@ -594,7 +594,7 @@ $('confirm-profile-archive').addEventListener('click',async()=>{
   confirm.disabled=cancel.disabled=true;$('aja-cancel-reason').disabled=true;confirm.textContent=context.late?'Sending…':context.approved?'Cancelling…':'Deleting…';
   setError('profile-archive-error','');
   try{
-    await call('aja/filings/'+encodeURIComponent(context.reference)+(context.late?'/request-cancellation':context.approved?'/cancel':'/delete'),context.late?{reason}:{});
+    await call((context.planned&&context.approved?'aja/plans/':'aja/filings/')+encodeURIComponent(context.reference)+(context.late?'/request-cancellation':context.approved?'/cancel':'/delete'),context.late?{reason}:{});
     if(context.owner!==account)return;
     filingDeleteContext=null;filingDeleteDialog.close();clearPreview();
     await loadFilings();
@@ -875,8 +875,12 @@ async function openFiledDocument(reference,owner=account){
   }
   const review=$('aja-employee-review');review.replaceChildren();
   const reviewed=filing.status!=='awaiting_signatures';
-  review.classList.toggle('hidden',planned||!reviewed||(!filing.reviewed_at&&!filing.review_remarks&&!filing.cancelled_at));
-  if(reviewed&&!planned){
+  review.classList.toggle('hidden',!planned&&!filing.authorization&&(!reviewed||(!filing.reviewed_at&&!filing.review_remarks&&!filing.cancelled_at)));
+  if(filing.authorization&&filing.status!=='cancelled'){
+    const info=document.createElement('p');info.textContent=filing.authorization.decision==='authorized'?'Prior authorization recorded':filing.authorization.decision==='denied'?'Authorization denied':'Prior authorization not yet recorded';review.append(info);
+    if(filing.authorization.remarks){const note=document.createElement('p');note.textContent=filing.authorization.remarks;review.append(note);}
+  }
+  if(reviewed){
     if(filing.status==='approved'){
       const mark=document.createElement('div');mark.className='admin-aja-verified-result';
       mark.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="admin-aja-verified-copy"><strong>Verified</strong><span></span></div>';
@@ -973,7 +977,7 @@ $('aja-form').addEventListener('submit',async e=>{
     selectPage('filings');
     historyMessage((data.already_filed?'Plan already filed: ':'AJA plan saved: ')+data.filing.reference);
     await loadFilings();
-    if(data.filing.status==='awaiting_completion')await openPlanCompletion(data.filing.reference,owner);
+    if(data.filing.can_complete)await openPlanCompletion(data.filing.reference,owner);
   }catch(err){
     if(owner===account){
       if(filed)historyMessage('AJA saved. Refresh My AJA Filings to see your application. '+err.message,true);
