@@ -527,7 +527,7 @@
 .workspace #travel-pilot-panel #travel-submit:disabled{background:#dce5f1;color:#8494ad;opacity:1;box-shadow:none;cursor:not-allowed}
 .workspace #travel-pilot-panel #travel-day-count[hidden]{display:none!important}
 .workspace #travel-calendar-status{font-size:10px;color:#52688a;margin:8px 0 0;min-height:15px}
-.workspace #travel-date-picker .aja-calendar-days button.is-range-middle{background:#e5eaf2;color:#27354a;border-radius:5px}
+.workspace #travel-date-picker .aja-calendar-days button.is-range-middle{background:#dce8fa;color:#244b9a;border-radius:5px}
 .travel-draft-dialog{width:min(420px,calc(100vw - 28px));box-sizing:border-box;padding:18px;border:1px solid #fff;border-radius:16px;background:#f5f8fc;color:#243e68;box-shadow:0 18px 60px #17254e35;max-height:85vh;overflow:auto}
 .travel-draft-dialog::backdrop{background:#273d5c66}
 .travel-draft-dialog[open]{animation:aja-complete-enter .2s ease both}
@@ -537,12 +537,12 @@
 .travel-draft-dialog p,.travel-draft-dialog dt{font-size:11px;color:#657997}
 .travel-draft-dialog dd{margin:4px 0 12px;font-size:12px;font-weight:600;overflow-wrap:anywhere}
 .travel-draft-footer{display:flex;justify-content:flex-end}
-.workspace .aja-date-picker{width:min(286px,calc(100vw - 16px));padding:12px;border-radius:18px}
-.workspace .aja-date-picker .aja-calendar-days{gap:2px}
-.workspace .aja-date-picker .aja-calendar-days button{height:auto;aspect-ratio:1;max-height:35px;width:100%;font-size:11.5px}
-.workspace .aja-date-picker .aja-date-modes{gap:3px;background:#f2f3f5;border-radius:9px;padding:3px}
-.workspace .aja-date-picker .aja-date-modes button{border-radius:7px}
-.workspace .aja-date-picker .month-picker-year strong{font-size:12px;font-weight:650;color:#20242b}
+.workspace .aja-date-picker{width:min(244px,calc(100vw - 16px));padding:9px;border-radius:12px}
+.workspace .aja-date-picker .aja-calendar-days{gap:2px;grid-auto-rows:28px;justify-items:center;align-items:center}
+.workspace .aja-date-picker .aja-calendar-days button{height:27px;min-height:27px;max-height:27px;width:27px;min-width:0;max-width:100%;padding:0;aspect-ratio:1;font-size:11px;line-height:1}
+.workspace .aja-date-picker .aja-date-modes{gap:3px;background:#edf2fa;border-radius:8px;padding:3px;margin:5px 0}
+.workspace .aja-date-picker .aja-date-modes button{border-radius:6px;height:24px;min-height:24px;font-size:10.5px;padding:0 2px}
+.workspace .aja-date-picker .month-picker-year strong{font-size:12px;font-weight:650;color:#203b67}
 @media(max-width:740px){.workspace #travel-pilot-panel .travel-fields{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.travel-draft-dialog[open]{animation:none}.workspace #travel-pilot-panel .travel-date-control{transition:none}.workspace #travel-pilot-panel #travel-progress::-webkit-progress-value{transition:none}}
 
@@ -571,3 +571,13 @@
 @media(max-width:920px){.workspace #travel-pilot-panel .travel-layout{grid-template-columns:minmax(0,1fr)}.workspace #travel-pilot-panel .travel-fields{grid-template-rows:auto}}
 @media(max-width:740px){.workspace #travel-pilot-panel .travel-fields{grid-template-columns:minmax(0,1fr)}.workspace #travel-pilot-panel :is(.travel-details,.travel-overview){padding:14px}}
 @media(max-width:540px){.workspace #travel-pilot-panel .travel-summary-fields{grid-template-columns:1fr}}
+
+/* Scope compact calendar controls to date pickers only; time pickers retain their layout. */
+.workspace .aja-date-picker .month-picker-heading{font-size:10.5px;min-height:22px;padding:0;color:#52688a}
+.workspace .aja-date-picker .aja-picker-close{height:22px;min-height:22px;width:22px;padding:0;font-size:16px;line-height:1}
+.workspace .aja-date-picker .aja-picker-actions{margin-top:6px;gap:5px}
+.workspace .aja-date-picker .aja-picker-actions .button{height:27px;min-height:27px;padding:0 10px;font-size:10.5px}
+.workspace .aja-date-picker :is(#aja-calendar-status,#travel-calendar-status){margin:5px 0 0;min-height:13px;line-height:1.3}
+.workspace .aja-date-picker .aja-calendar-days button.is-current:not([aria-pressed=true])::after{bottom:2px}
+.workspace .aja-date-picker .aja-calendar-days button:active{transform:scale(.94)}
+@media(prefers-reduced-motion:reduce){.workspace .aja-date-picker .aja-calendar-days button:active{transform:none}}
