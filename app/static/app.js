@@ -1034,13 +1034,22 @@ function slotCell(day,key){
     '<span class="time-value">'+esc(event.happened_at.slice(11,19))+'</span>'+(departure?'<span class="aja-coverage-caption">AJA OUT</span>':aja.length?'<span class="aja-coverage-caption">AJA coverage</span>':''):
     '<span class="no-time">—</span>')+'</td>';
 }
-function filingAttendanceLabels(day){
+function filingAttendanceRemark(day, baseStatus){
   const labels={scheduled:'Scheduled AJA',pending_authorization:'AJA pending authorization',awaiting_completion:'AJA awaiting completion',awaiting_verification:'AJA awaiting verification',verified:'AJA completed',document_verified:'AJA document verified',cancellation_pending:'AJA cancellation pending'};
-  return (day.aja_filing_records||[]).map(f=>{
-    const label=labels[f.state]||'AJA filing';
-    const times=[f.departure,f.return_time].filter(Boolean).join(' – ');
-    return '<span class="filing-attendance-note" title="'+esc([f.reference,label,times].filter(Boolean).join(' · '))+'">'+esc(label)+'</span>';
-  }).join('');
+  const records=day.aja_filing_records||[];
+  if(!records.length)return {label:baseStatus,kind:'',hint:'',indicator:false};
+  const hint=records.map(f=>[f.reference,labels[f.state]||'AJA filing',[f.departure,f.return_time].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')).join(' | ');
+  const hasEvidence=day.has_attendance_entries||(day.scans||[]).length||Object.values(day.display_slots||{}).some(Boolean);
+  const preserve=day.travel_order||day.leave_status||day.documented_status||day.calendar?.holiday_name||day.is_weekend||(day.remark_issues||[]).length||(day.source_conflicts||[]).length;
+  const generic=['Upcoming','No entry','AJA'].includes(baseStatus);
+  const states=[...new Set(records.map(f=>f.state))];
+  const state=states[0];
+  const canReplace=!preserve&&generic&&(!hasEvidence||baseStatus==='AJA')&&(baseStatus!=='No entry'||!states.includes('pending_authorization'));
+  if(canReplace){
+    const label=states.length===1?(labels[state]||'AJA filing'):'AJA filings ('+records.length+')';
+    return {label,kind:states.length===1&&state==='cancellation_pending'?'conflict':'aja',hint,indicator:false};
+  }
+  return {label:baseStatus,kind:'',hint,indicator:true};
 }
 async function loadDetail({quiet=false}={}){
   if (!selectedEmployee) return;
@@ -1065,9 +1074,11 @@ async function loadDetail({quiet=false}={}){
       const utTone=ut==null?'duration-muted':ut>0?'duration-positive':'duration-muted';
       const otTone=metrics.overtime_seconds>0?'duration-positive':'duration-muted';
       const status=metrics.remarks;
-      const visibleStatus=day.travel_order
+      const baseStatus=day.travel_order
         ? (day.display_remark||(['Source difference','Future entry'].includes(status)?'Review':'Travel Order'))
         : (day.display_remark||(!day.has_attendance_entries&&calendarLabel?calendarLabel:status==='Source difference'?'Review':status));
+      const filingRemark=filingAttendanceRemark(day,baseStatus);
+      const visibleStatus=filingRemark.label;
       const unassigned=day.display_unassigned_count??day.unassigned_count;
       const assignedIds=new Set(Object.values(day.display_slots||{}).filter(Boolean).map(x=>x.id));
       const rawHint=day.scans.filter(x=>!assignedIds.has(x.id)&&!['AJA','Travel Order','Fieldwork','Official Business'].includes(x.activity_type)).map(x=>x.happened_at.slice(11,19)+(x.k14_punch_type!=null?' · State '+x.k14_punch_type:'')).join(' | ');
@@ -1077,8 +1088,8 @@ async function loadDetail({quiet=false}={}){
         (day.missing_entries||[]).length?'Missing: '+day.missing_entries.join(', '):'',
         differences.length?'Biometric preferred over sheet: '+differences.join(', '):'',
         day.calendar.holiday_name,day.is_weekend?(day.day==='Sat'?'Saturday':'Sunday'):'',day.review.remark,
-        unassigned?'Unassigned punches: '+(rawHint||unassigned):''].filter(Boolean).join(' · ');
-      const kind=day.documented_status?(day.documented_status==='ABSENT'?'missing':'leave'):day.leave_status?'leave':['Complete','Present'].includes(visibleStatus)?'complete':['Undertime','Undertime (provisional)'].includes(visibleStatus)?'undertime':visibleStatus==='Undertime for review'?'conflict':visibleStatus==='Overtime'?'overtime':['Travel Order','Scheduled Travel Order'].includes(visibleStatus)?'travel':visibleStatus==='AJA'?'aja':visibleStatus==='In progress'?'progress':visibleStatus==='Invalid time sequence'?'missing':visibleStatus==='Incomplete AJA'?'aja':visibleStatus==='Travel Order conflict'?'travel':visibleStatus==='Hours for review'?'pending':(day.remark_issues||[]).length||/^(Missing |Incomplete|Review|Future entry|For review)/.test(visibleStatus)?'conflict':visibleStatus==='No entry'?'missing':!day.has_attendance_entries&&day.calendar.holiday_name?'holiday':['Saturday','Sunday','Weekend'].includes(visibleStatus)?'weekend':'pending';
+        unassigned?'Unassigned punches: '+(rawHint||unassigned):'',filingRemark.hint].filter(Boolean).join(' · ');
+      const kind=filingRemark.kind|| (day.documented_status?(day.documented_status==='ABSENT'?'missing':'leave'):day.leave_status?'leave':['Complete','Present'].includes(visibleStatus)?'complete':['Undertime','Undertime (provisional)'].includes(visibleStatus)?'undertime':visibleStatus==='Undertime for review'?'conflict':visibleStatus==='Overtime'?'overtime':['Travel Order','Scheduled Travel Order'].includes(visibleStatus)?'travel':visibleStatus==='AJA'?'aja':visibleStatus==='In progress'?'progress':visibleStatus==='Invalid time sequence'?'missing':visibleStatus==='Incomplete AJA'?'aja':visibleStatus==='Travel Order conflict'?'travel':visibleStatus==='Hours for review'?'pending':(day.remark_issues||[]).length||/^(Missing |Incomplete|Review|Future entry|For review)/.test(visibleStatus)?'conflict':visibleStatus==='No entry'?'missing':!day.has_attendance_entries&&day.calendar.holiday_name?'holiday':['Saturday','Sunday','Weekend'].includes(visibleStatus)?'weekend':'pending');
       return '<tr class="day-row day-'+esc(day.tone)+'" data-date="'+esc(day.date)+'">'+
         '<td class="dtr-date'+(day.is_weekend&&!day.calendar.holiday_name?' calendar-weekend':'')+'"'+(calendarLabel?' title="'+esc(calendarLabel)+'"':'')+'><strong>'+esc(day.date.slice(8))+'</strong><span>'+esc(day.day)+'</span></td>'+
         attendanceTimeCells(day)+
@@ -1086,7 +1097,7 @@ async function loadDetail({quiet=false}={}){
         '<td class="undertime-value '+utTone+'" title="'+esc(day.leave_status?'Not applicable on recorded leave':day.aja_covered_slots?.length&&ut==null?'AJA coverage recorded; hours not automatically credited':calendarLabel?'Not applicable on weekends and holidays':ut==null?'For review':estimatedUt?'Based on recorded hours; verify missing or unmatched punches before payroll':metrics.undertime_origin==='reviewed'?'Saved HR undertime override':metrics.undertime_origin==='template_recalculated'?'Recalculated from resolved DTR time entries':'Available DTR undertime')+'">'+(ut==null?'—':Math.floor(ut/3600))+'</td>'+
         '<td class="undertime-value '+utTone+'">'+(ut==null?'—':String(Math.floor(ut%3600/60)).padStart(2,'0'))+'</td>'+
         '<td class="overtime-value '+otTone+'" title="'+esc(metrics.metrics_origin==='template_recalculated'?'Recalculated DTR excess hours; not payroll overtime approval':'Manual DTR overtime result')+'">'+durationText(metrics.overtime_seconds)+'</td>'+
-        activityScanCell(day)+'<td class="day-activities">'+(visibleStatus?'<span title="'+esc(detail===visibleStatus||detail.startsWith(visibleStatus+' · ')?detail:[visibleStatus,detail].filter(Boolean).join(' · '))+'" class="monitor-remark remark-'+kind+'">'+esc(visibleStatus==='Undertime (provisional)'?'Undertime':visibleStatus)+'</span>':'<span class="empty-cell">—</span>')+filingAttendanceLabels(day)+'</td>'+
+        activityScanCell(day)+'<td class="day-activities">'+(visibleStatus?'<span title="'+esc(detail===visibleStatus||detail.startsWith(visibleStatus+' · ')?detail:[visibleStatus,detail].filter(Boolean).join(' · '))+'" class="monitor-remark remark-'+kind+'">' +esc(visibleStatus==='Undertime (provisional)'?'Undertime':visibleStatus)+(filingRemark.indicator?'<svg class="filing-remark-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="10" height="9" rx="2"/><path d="M6 4V2.5h4V4M3 8h10"/></svg>':'')+'</span>':'<span class="empty-cell">—</span>')+'</td>'+
         '<td class="day-action"><button type="button" class="button outline edit-day" data-edit-day="'+esc(day.date)+'" aria-label="'+(session.role==='admin'?'Edit':'View')+' attendance for '+esc(day.date)+'">'+editIcon()+(session.role==='admin'?'Edit':'View')+'</button></td></tr>';
     }).join(''));
     if(changed)$('daily-table-wrap').scrollTop=scroll;

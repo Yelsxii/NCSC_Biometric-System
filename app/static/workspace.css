@@ -1686,4 +1686,4 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #attendance-register-panel .live-status.live-aja_completed{background:#dcefea;color:#286c61;white-space:normal;text-align:center}
 .workspace #attendance-register-panel .attendance-directory tbody tr:is(:hover,:focus-within) .live-status.live-aja_scheduled{background:#805d18;color:#fff}
 .workspace #attendance-register-panel .attendance-directory tbody tr:is(:hover,:focus-within) .live-status.live-aja_completed{background:#286c61;color:#fff}
-.workspace .dtr-grid .filing-attendance-note{display:block;margin-top:3px;color:#805d18;font-weight:650;line-height:1.35;white-space:normal}
+.workspace .attendance-sheet .monitor-remark .filing-remark-icon{display:inline-block;width:12px;height:12px;margin-left:4px;vertical-align:-2px;opacity:.8}
