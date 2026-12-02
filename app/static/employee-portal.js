@@ -844,9 +844,10 @@ async function openFiledDocument(reference,owner=account){
   }
   const planned=!!data.filing.is_plan;
   for(const id of ['dtr-preview-print','dtr-preview-download']){
-    const button=$(id);button.hidden=data.filing.status==='cancelled';button.disabled=planned||!pdfUrl;
+    const button=$(id);button.hidden=planned||data.filing.status==='cancelled';button.disabled=!pdfUrl;
     button.title=planned?'Available after actual-time completion':(id==='dtr-preview-print'?'Print AJA on Folio paper':'Download PDF');
   }
+  $('aja-preview-export-actions').hidden=planned||data.filing.status==='cancelled';
   const manage=$('aja-preview-manage-plan');
   manage.hidden=!planned||!data.filing.can_complete;
   manage.textContent='Complete filing';
@@ -859,6 +860,7 @@ async function openFiledDocument(reference,owner=account){
   const canDelete=filing.status==='awaiting_signatures'&&!planned&&!filing.can_cancel&&!filing.can_request_cancel;
   cancel.hidden=!filing.can_cancel&&!filing.can_request_cancel&&!canDelete;
   cancel.querySelector('span').textContent=filing.can_request_cancel?'Request cancellation':canDelete?'Delete filing':'Cancel filing';
+  $('aja-preview-action-stack').hidden=manage.hidden&&$('aja-preview-export-actions').hidden&&cancel.hidden;
   $('dtr-preview-context').textContent=filing.employee_name;
   $('aja-preview-reference').textContent=activeReference;
   $('aja-preview-filed').textContent=filedDate(filing.filed_at);
