@@ -359,7 +359,7 @@ def present_day(day):
     offday = day["is_weekend"] or bool(day["calendar"]["holiday_name"])
     # A recorded full-day leave is a documented status, not missing punches.
     # Never hide actual scans, future dates, calendar days or conflicting entries.
-    leave = next((n for n in source.get("notes", []) if re.search(r"\b(?:LEAVE|CTO|WORK SUSPENSION)\b", n, re.I)), "")
+    leave = next((n for n in source.get("notes", []) if re.search(r"\b(?:LEAVE|CTO|COMPENSATORY TIME OFF|WORK SUSPENSION)\b", n, re.I)), "")
     day["leave_status"] = (leave if leave and not has_entries and not day["travel_order"]
                            and not offday and (not day["is_future"] or day.get("scheduled_sheet"))
                             and not day.get("source_conflicts") else "")
@@ -486,7 +486,7 @@ def present_day(day):
         text = "Upcoming"
     else:
         notes = source.get("notes", [])
-        leave = next((n for n in notes if re.search(r"\b(?:LEAVE|CTO|WORK SUSPENSION)\b",n,re.I)), "")
+        leave = next((n for n in notes if re.search(r"\b(?:LEAVE|CTO|COMPENSATORY TIME OFF|WORK SUSPENSION)\b",n,re.I)), "")
         text = leave or ("DTR note for review" if status in ("Manual DTR note","AJA") else status)
         if text == "DTR note for review":
             issues.append(text)
