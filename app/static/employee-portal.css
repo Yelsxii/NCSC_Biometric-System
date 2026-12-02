@@ -200,8 +200,7 @@
 @media(prefers-reduced-motion:reduce){.workspace #aja-filings-panel :is(.aja-archive-button,#aja-archive-back,#aja-archive-back svg){transition:none;transform:none!important}}
 .workspace #aja-filings-panel .aja-filings-table .aja-reference-cell{font-size:10.5px;white-space:normal;overflow-wrap:anywhere}
 .workspace #aja-filings-panel .aja-filing-action:disabled{opacity:.45;cursor:wait}
-.workspace #aja-filings-panel .aja-filings-message{margin:0 0 10px;font-size:11px;font-weight:600;color:#385780;overflow-wrap:anywhere}
-.workspace #aja-filings-panel .aja-filings-message.is-error{color:#a12a45}
+
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-form-footer{justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-filing-note{font-size:11px;color:#52688a;font-weight:550}
 .aja-print-frame{position:fixed;left:-10000px;top:0;width:816px;height:1248px;border:0;pointer-events:none}
@@ -597,3 +596,9 @@
 .workspace #travel-pilot-panel .travel-fields .travel-order-number-control,.workspace #travel-pilot-panel .travel-fields>label>input{box-sizing:border-box;height:33px;min-height:33px;margin-top:4px}
 .workspace #travel-pilot-panel .travel-order-number-control>input{font-variant-numeric:tabular-nums}
 @media(max-width:740px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions .button{flex:1 1 0;min-width:0}.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit){flex:1.45 1 0;min-width:0}}
+
+/* Reuse the HR glass toast in the top layer, including within employee dialogs. */
+#toast.toast[popover]{inset:auto 24px 22px auto;margin:0}
+#toast.toast[popover]::backdrop{background:transparent;pointer-events:none}
+@media(max-width:480px){#toast.toast[popover]{right:16px;bottom:16px}}
+@media print{#toast.toast[popover]{display:none!important}}
