@@ -115,13 +115,14 @@ def test_advance_authorization_and_cancellation(admin, monkeypatch):
     ref=plan["reference"]
     base="/api/employee-portal/aja/filings/"+ref
     admin_base="/api/admin/aja/filings/"+ref
-    auth={"decision":"authorized","remarks":"Test authorization by supervisor","permission_verified":True}
+    auth={"decision":"authorized","permission_verified":True}
     assert client.post(admin_base+"/authorization",json=auth,headers=headers).status_code in (401,403)
     hr_headers=hr()
     assert client.post(admin_base+"/authorization",json=dict(auth,permission_verified=False),headers=hr_headers).status_code==400
     response=client.post(admin_base+"/authorization",json=auth,headers=hr_headers)
     assert response.status_code==200,response.text
     assert response.json()["filing"]["status"]=="authorized"
+    assert response.json()["filing"]["authorization"]["remarks"]=="Authorized official's decision confirmed by HR."
     headers=employee()
     assert client.get(base+"/pdf").status_code==404
     now[0]=datetime(2026,12,2,16,0)
