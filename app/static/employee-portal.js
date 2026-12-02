@@ -856,10 +856,10 @@ async function openFiledDocument(reference,owner=account){
   }
   const planned=!!data.filing.is_plan;
   for(const id of ['dtr-preview-print','dtr-preview-download']){
-    const button=$(id);button.hidden=planned||data.filing.status==='cancelled';button.disabled=!pdfUrl;
+    const button=$(id);button.hidden=data.filing.status==='cancelled';button.disabled=planned||!pdfUrl||button.hidden;
     button.title=planned?'Available after actual-time completion':(id==='dtr-preview-print'?'Print AJA on Folio paper':'Download PDF');
   }
-  $('aja-preview-export-actions').hidden=planned||data.filing.status==='cancelled';
+  $('aja-preview-export-actions').hidden=data.filing.status==='cancelled';
   const manage=$('aja-preview-manage-plan');
   manage.hidden=!planned||!data.filing.can_complete;
   manage.textContent='Complete filing';
