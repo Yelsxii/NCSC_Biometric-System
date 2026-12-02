@@ -334,3 +334,12 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 #admin-aja-preview-dialog .admin-aja-authorization-summary{display:flex;flex:none;flex-direction:column;gap:7px;padding:8px 10px;border:1px solid #dce5f1;border-radius:8px;background:#ffffffa0;color:#52688a;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
 #admin-aja-preview-dialog .admin-aja-authorization-summary p{margin:0;white-space:pre-wrap}
 #admin-aja-preview-dialog .admin-aja-authorization-summary[hidden]{display:none!important}
+
+/* Open HR filing viewer before the server finishes rendering the document. */
+#admin-aja-preview-dialog.is-loading .admin-aja-review-panel > :not(.admin-aja-review-heading),#admin-aja-preview-dialog.is-loading #admin-aja-review-status,#admin-aja-preview-dialog.is-loading #admin-aja-paper,#admin-aja-preview-dialog.is-loading #admin-aja-zoom-controls,#admin-aja-preview-dialog.is-loading #admin-aja-preview-note{display:none!important}
+#admin-aja-preview-dialog.is-loading #admin-aja-stage{display:grid;place-items:center;padding:16px}
+#admin-aja-loading[hidden]{display:none!important}
+.admin-aja-loading{display:flex;align-items:center;justify-content:center;gap:9px;color:#526b8c;font-size:12px;font-weight:600}
+.admin-aja-loading>span{width:17px;height:17px;border:2px solid #c6d6ee;border-top-color:#315b96;border-radius:50%;box-sizing:border-box;animation:admin-aja-loading-spin .75s linear infinite}
+@keyframes admin-aja-loading-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.admin-aja-loading>span{animation:none}}

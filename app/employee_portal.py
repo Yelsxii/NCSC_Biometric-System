@@ -3,6 +3,7 @@ from base64 import b64encode
 from contextlib import closing
 from datetime import date as CalendarDate, datetime, timedelta, timezone
 from io import BytesIO
+from functools import lru_cache
 from pathlib import Path
 import secrets
 import threading
@@ -192,8 +193,9 @@ def employee_logout(request: Request, user=Depends(employee_user)):
     request.session.clear()
     return {"ok": True}
 
-def render_saved_pdf(pdf):
-    # Render the original saved PDF, not an independent HTML reconstruction.
+@lru_cache(maxsize=8)
+def _render_pdf_images(pdf):
+    # Immutable PDF bytes are the cache key; preserve original resolution.
     import pypdfium2 as pdfium
     with _PDF_RENDER_LOCK:
         doc = pdfium.PdfDocument(pdf)
@@ -213,7 +215,11 @@ def render_saved_pdf(pdf):
                     page.close()
         finally:
             doc.close()
-    return {"pdf": b64encode(pdf).decode("ascii"), "previews": previews}
+    return tuple(previews)
+
+
+def render_saved_pdf(pdf):
+    return {"pdf": b64encode(pdf).decode("ascii"), "previews": list(_render_pdf_images(pdf))}
 
 
 def local_aja_now():
@@ -320,13 +326,25 @@ def plan_metadata(con, row):
         "can_request_cancel": available and not future}
 
 
+@lru_cache(maxsize=8)
+def _plan_preview_images(schedule_json, origin, destination, purpose, name, position, department,
+                         template_stamp):
+    # Only immutable printable fields are cached. The stamp invalidates a changed template.
+    payload = PlannedAjaInput(days=json.loads(schedule_json), origin=origin,
+                              destination=destination, purpose=purpose)
+    identity = {"name": name, "position": position, "department": department}
+    pdf = build_aja_packet(payload, identity, ROOT / "aja-template.pdf", preview_only=True)
+    return tuple(render_saved_pdf(pdf)["previews"])
+
+
 def render_plan_preview(con, row):
     """Build the original form in memory. Never return draft PDF bytes."""
-    payload = PlannedAjaInput(days=json.loads(row["schedule_json"]), origin=row["origin"],
-                              destination=row["destination"], purpose=row["purpose"])
-    identity = {"name": row["employee_name"], "position": row["position"], "department": row["department"]}
-    pdf = build_aja_packet(payload, identity, ROOT / "aja-template.pdf", preview_only=True)
-    return {"filing": plan_metadata(con, row), "previews": render_saved_pdf(pdf)["previews"]}
+    template = ROOT / "aja-template.pdf"
+    info = template.stat()
+    previews = _plan_preview_images(row["schedule_json"], row["origin"], row["destination"],
+                                    row["purpose"], row["employee_name"], row["position"],
+                                    row["department"], (str(template), info.st_mtime_ns, info.st_size))
+    return {"filing": plan_metadata(con, row), "previews": list(previews)}
 
 
 def open_plan(con, reference, employee_code=None):

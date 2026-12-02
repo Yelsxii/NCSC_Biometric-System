@@ -8,9 +8,9 @@
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/workspace.css?v=employees-190">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
-  <link rel="stylesheet" href="/static/dtr-preview.css?v=41">
+  <link rel="stylesheet" href="/static/dtr-preview.css?v=42">
   <script src="/static/dtr-preview.js?v=24" defer></script>
-  <script src="/static/app.js?v=employees-108" defer></script>
+  <script src="/static/app.js?v=employees-109" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -414,7 +414,7 @@
     <div class="dtr-workspace">
       <div class="dtr-document-area">
         <div class="export-preview-note" id="admin-aja-preview-note" role="status" hidden></div>
-        <div id="admin-aja-stage" class="export-preview-stage"><img id="admin-aja-paper" alt="Generated AJA form including Certificate of Appearance"></div>
+        <div id="admin-aja-stage" class="export-preview-stage"><div id="admin-aja-loading" class="admin-aja-loading" role="status" hidden><span aria-hidden="true"></span>Preparing document…</div><img id="admin-aja-paper" alt="Generated AJA form including Certificate of Appearance"></div>
         <div class="preview-zoom-bar" id="admin-aja-zoom-controls" role="group" aria-label="Paper preview zoom">
           <button type="button" id="admin-aja-zoom-out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
           <output id="admin-aja-zoom-value" aria-live="polite">100%</output>

@@ -116,7 +116,7 @@ function showLogin(){
   clearProfileUndoNotices();
   stopDeviceRefresh();
   stopAttendanceRefresh();
-  requestSerial++;registerInFlight=null;registerReady=false;lastEmployeeRows=[];registerLiveAsOf='';
+  cancelRegisterSearch();registerReady=false;lastEmployeeRows=[];registerLiveAsOf='';
   profileRequest++;profileRows=null;profileSummary=null;
   selectedEmployee=null;activeDtr=null;dayReviewContext=null;detailRequest++;
   document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
@@ -173,7 +173,7 @@ function navigate(page){
   if (page==='activities') {startAdminAjaRefresh();return loadAdminAja();}
   if (page==='staff') {startDeviceRefresh();return loadDevice();}
 }
-function cancelRegisterSearch(){requestSerial++;}
+function cancelRegisterSearch(){requestSerial++;registerInFlight?.controller.abort();registerInFlight=null;}
 function updateRegisterSearchControl(){$('clear-employee-search').hidden=!$('employee-search').value;}
 function applyRegisterFilters(){
   updateRegisterSearchControl();
@@ -190,35 +190,37 @@ async function loadRegister({quiet=false}={}){
   const account=session;
   const month=$('register-month').value||currentMonth();
   if(registerInFlight&&registerInFlight.account===account&&registerInFlight.serial===requestSerial&&registerInFlight.month===month)return;
-  const serial=++requestSerial;
-  const job={account,serial,month};registerInFlight=job;
+  registerInFlight?.controller.abort();
+  const serial=++requestSerial,controller=new AbortController();
+  const job={account,serial,month,controller};registerInFlight=job;
   const valid=()=>serial===requestSerial&&session===account&&currentPage==='employees'&&!selectedEmployee&&month===($('register-month').value||currentMonth());
   if(registerLiveAsOf&&registerLiveAsOf.slice(0,10)!==registerDate()){
     lastEmployeeRows=lastEmployeeRows.map(({live,...row})=>row);registerLiveAsOf='';
     if(registerReady)renderRegister();
   }
   try{
-    // One request supplies the directory and live KPI values together.
-    if(!registerReady)$('register-rows').innerHTML='<tr><td colspan="6" class="table-empty">Loading employees…</td></tr>';
+    const getRegister=live=>api('/api/employee-register?'+new URLSearchParams({month,live:String(live)}),{signal:controller.signal,cache:'no-store'});
+    // First visit: render the lightweight directory before resolving today's evidence.
+    // Later visits and periodic refreshes keep the existing rows visible.
+    if(!registerReady){
+      $('register-rows').innerHTML='<tr><td colspan="6" class="table-empty">Loading employees…</td></tr>';
+      const directory=await getRegister(false);
+      if(!valid())return;
+      lastEmployeeRows=directory.items;registerReady=true;renderRegister();
+    }
     if(!registerLiveAsOf){
       $('live-refresh-note').textContent='Updating live status…';$('live-refresh-note').hidden=false;
     }
-    const result=await api('/api/employee-register?'+new URLSearchParams({month,live:'true'}));
+    const result=await getRegister(true);
     if(!valid())return;
     lastEmployeeRows=result.items;registerReady=true;
     registerLiveAsOf=result.live_as_of||'';
     $('live-refresh-note').hidden=true;renderRegister();
   }catch(error){
-    if(!valid())return;
-    $('live-refresh-note').textContent='Attendance refresh failed';$('live-refresh-note').hidden=false;
-    if(!registerReady){
-      try{
-        const directory=await api('/api/employee-register?'+new URLSearchParams({month,live:'false'}));
-        if(!valid())return;
-        lastEmployeeRows=directory.items;registerReady=true;renderRegister();
-      }catch(_){if(valid())$('register-rows').innerHTML='<tr><td colspan="6" class="table-empty">Unable to load employee attendance.</td></tr>';}
-    }
-    if(valid()&&!quiet&&!registerReady)toast(error.message,true);
+    if(!valid()||controller.signal.aborted)return;
+    $('live-refresh-note').textContent=registerLiveAsOf?'Refresh failed · Showing last available status':'Attendance refresh failed';$('live-refresh-note').hidden=false;
+    if(!registerReady)$('register-rows').innerHTML='<tr><td colspan="6" class="table-empty">Unable to load employee attendance.</td></tr>';
+    if(!quiet&&!registerReady)toast(error.message,true);
   }finally{
     if(registerInFlight===job)registerInFlight=null;
   }
@@ -1033,7 +1035,7 @@ function slotCell(day,key){
 async function loadDetail({quiet=false}={}){
   if (!selectedEmployee) return;
   const serial=++detailRequest,month=$('detail-month').value||currentMonth(),code=selectedEmployee;
-  if(!quiet)$('daily-rows').innerHTML='<tr><td colspan="13" class="table-empty">Loading attendance…</td></tr>';
+  if(!quiet&&(!activeDtr||activeDtr.employee_code!==code||activeDtr.month!==month))$('daily-rows').innerHTML='<tr><td colspan="13" class="table-empty">Loading attendance…</td></tr>';
   try{
     const data=await api('/api/dtr/monitor?'+new URLSearchParams({employee_code:code,month}));
     if(serial!==detailRequest || code!==selectedEmployee || month!==$('detail-month').value || currentPage!=='employees' || !session)return;
@@ -1284,9 +1286,9 @@ function startAttendanceRefresh(){
       }else if(selectedEmployee)await loadDetail({quiet:true});else await loadRegister({quiet:true});
     }
     if(epoch===attendanceRefreshEpoch && ['employees','profiles'].includes(currentPage) && session && !document.hidden)
-      attendanceRefreshTimer=setTimeout(tick,currentPage==='profiles'?60000:10000);
+      attendanceRefreshTimer=setTimeout(tick,60000);
   };
-  if(['employees','profiles'].includes(currentPage) && session && !document.hidden)attendanceRefreshTimer=setTimeout(tick,currentPage==='profiles'?60000:10000);
+  if(['employees','profiles'].includes(currentPage) && session && !document.hidden)attendanceRefreshTimer=setTimeout(tick,60000);
 }
 function deviceRefreshAllowed(){
   return Boolean(session && currentPage==='staff' && !document.hidden);
@@ -1859,7 +1861,7 @@ async function initialize(){
 
 /* Admin-only employee AJA monitor. No unsigned filing is posted to attendance. */
 let adminAjaRows=[],adminAjaReady=false,adminAjaTimer=null,adminAjaRequest=0,adminAjaLoading=false,adminAjaFilterControl=null,adminAjaBusy=false;
-let adminAjaPages=[],adminAjaPage=0,adminAjaZoom=1,adminAjaFit=true,adminAjaReview=null,adminAjaReviewSaving=false;
+let adminAjaPages=[],adminAjaPage=0,adminAjaZoom=1,adminAjaFit=true,adminAjaReview=null,adminAjaReviewSaving=false,adminAjaPreviewRequest=null;
 const adminAjaApi='/api/admin/aja/filings';
 const ajaStatusLabels={pending_authorization:'Pending authorization',authorized:'Authorized',authorization_denied:'Not authorized',scheduled:'Scheduled',awaiting_completion:'Awaiting completion',plan_cancelled:'Plan cancelled',awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
 function ajaStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(ajaStatusLabels[status]||'For review');}
@@ -1985,6 +1987,8 @@ function initializeAdminAjaFilter(){
   adminAjaFilterControl={refresh,close,isOpen};refresh();
 }
 function clearAdminAjaPreview(){
+  adminAjaPreviewRequest?.abort();adminAjaPreviewRequest=null;
+  const dialog=$('admin-aja-preview-dialog');dialog.classList.remove('is-loading');dialog.removeAttribute('aria-busy');$('admin-aja-loading').hidden=true;
   adminAjaPages=[];adminAjaReview=null;$('admin-aja-paper').removeAttribute('src');$('admin-aja-preview-details').replaceChildren();$('admin-aja-authorization-summary').replaceChildren();$('admin-aja-authorization-summary').hidden=true;$('admin-aja-review-result').replaceChildren();
 }
 function closeAdminAjaPreview(){
@@ -2092,9 +2096,20 @@ function displayAdminAjaReview(f,animateVerification=false){
   $('admin-aja-verified').checked=false;adminAjaReviewError('');updateAdminAjaReviewButtons();
 }
 async function openAdminAjaDocument(reference,owner){
-  const data=await api(adminAjaApi+'/'+encodeURIComponent(reference)+'/document');
-  if(owner!==session||!adminAjaAllowed())return;
   clearAdminAjaPreview();
+  const dialog=$('admin-aja-preview-dialog'),controller=new AbortController();
+  adminAjaPreviewRequest=controller;dialog.classList.add('is-loading');dialog.setAttribute('aria-busy','true');$('admin-aja-loading').hidden=false;
+  dialog.showModal();
+  let data;
+  try{
+    data=await api(adminAjaApi+'/'+encodeURIComponent(reference)+'/document',{signal:controller.signal,cache:'no-store'});
+    if(controller!==adminAjaPreviewRequest||!dialog.open||owner!==session||!adminAjaAllowed())return;
+  }catch(error){
+    if(controller.signal.aborted||controller!==adminAjaPreviewRequest||!dialog.open)return;
+    closeAdminAjaPreview();throw error;
+  }finally{
+    if(controller===adminAjaPreviewRequest){adminAjaPreviewRequest=null;dialog.classList.remove('is-loading');dialog.removeAttribute('aria-busy');$('admin-aja-loading').hidden=true;}
+  }
   adminAjaPages=data.previews;$('admin-aja-preview-context').textContent=data.filing.employee_name;
   const planned=!!data.filing.is_plan;
   $('admin-aja-paper').hidden=false;$('admin-aja-zoom-controls').hidden=false;
@@ -2102,7 +2117,7 @@ async function openAdminAjaDocument(reference,owner){
   $('admin-aja-preview-note').textContent=planned?'Preview only · Actual times will be filled after completion.':'';
   $('admin-aja-preview-note').hidden=!planned;
   displayAdminAjaReview(data.filing);
-  adminAjaZoom=.75;adminAjaFit=false;$('admin-aja-preview-dialog').showModal();showAdminAjaPage(0);
+  adminAjaZoom=.75;adminAjaFit=false;showAdminAjaPage(0);
   // Acknowledge only a successfully opened version of the document.
   if(data.filing.event_version){
     try{
