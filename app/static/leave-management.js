@@ -40,7 +40,7 @@
     const isOpen=()=>menu.matches(":popover-open");
     function close(restore=false){if(isOpen())menu.hidePopover();trigger.setAttribute("aria-expanded","false");if(restore&&!trigger.disabled)trigger.focus({preventScroll:true});}
     function refresh(){
-      const source=[...select.options],next=JSON.stringify(source.map(o=>[o.value,o.textContent,o.disabled]));
+      const source=[...select.options].filter(o=>select.name!=="leave_type"||o.value),next=JSON.stringify(source.map(o=>[o.value,o.textContent,o.disabled]));
       if(next!==signature){
         signature=next;
         buttons=source.map(o=>{
@@ -63,7 +63,7 @@
       menu.style.width=width+"px";menu.style.left=Math.max(margin,Math.min(r.left,innerWidth-width-margin))+"px";
       menu.style.maxHeight="none";
       const below=Math.max(0,innerHeight-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin);
-      const desired=Math.min(menu.scrollHeight+2,300),up=desired>below&&above>below;
+      const desired=Math.min(menu.scrollHeight+2,select.name==="leave_type"?320:300),up=desired>below&&above>below;
       const height=Math.min(desired,up?above:below);
       menu.dataset.direction=up?"up":"down";menu.style.maxHeight=height+"px";
       menu.style.top=Math.max(margin,up?r.top-gap-height:r.bottom+gap)+"px";
@@ -87,6 +87,54 @@
     select.addEventListener("invalid",e=>{e.preventDefault();trigger.focus({preventScroll:true});});
     field.append(trigger,menu);field.classList.add("enhanced");select.tabIndex=-1;label.htmlFor=trigger.id;
     pickerControls.push({refresh,close});refresh();
+  }
+  // Short sets remain visible, with the native select as the single source
+  // of submitted values. Use roving focus and arrow keys for radio groups.
+  function enhanceChoice(select,modeFor){
+    const field=select.closest(".profile-select-field"),label=field.querySelector("label");
+    const group=document.createElement("div"),indicator=document.createElement("span");
+    group.className="leave-choice-group";group.setAttribute("role","radiogroup");
+    group.setAttribute("aria-labelledby",label.id);group.id=select.id+"-choices";
+    indicator.className="leave-choice-indicator";indicator.setAttribute("aria-hidden","true");
+    let signature="",buttons=[];
+    function choose(button){
+      if(!button||button.disabled||select.disabled)return;
+      select.value=button.dataset.value;
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+    }
+    function refresh(){
+      const mode=modeFor(),source=[...select.options].filter(o=>o.value!==""),
+        next=JSON.stringify([mode,...source.map(o=>[o.value,o.textContent,o.disabled])]);
+      if(next!==signature){
+        signature=next;group.dataset.mode=mode;group.dataset.count=String(source.length);
+        group.style.setProperty("--choice-count",String(Math.max(1,source.length)));
+        buttons=source.map(o=>{
+          const b=document.createElement("button");b.type="button";b.className="leave-choice";
+          b.dataset.value=o.value;b.setAttribute("role","radio");b.textContent=o.textContent;
+          b.addEventListener("click",()=>choose(b));return b;
+        });
+        group.replaceChildren(indicator,...buttons);
+      }
+      const index=buttons.findIndex(b=>b.dataset.value===select.value);
+      group.dataset.selected=String(index>=0);group.style.setProperty("--choice-index",String(Math.max(0,index)));
+      group.setAttribute("aria-required",String(select.required));group.setAttribute("aria-disabled",String(select.disabled));
+      buttons.forEach(b=>{b.disabled=select.disabled||source.find(o=>o.value===b.dataset.value)?.disabled===true;});
+      const focusable=buttons.find(b=>b.dataset.value===select.value&&!b.disabled)||buttons.find(b=>!b.disabled);
+      buttons.forEach(b=>{b.setAttribute("aria-checked",String(b.dataset.value===select.value));b.tabIndex=b===focusable?0:-1;});
+    }
+    group.addEventListener("keydown",e=>{
+      const enabled=buttons.filter(b=>!b.disabled);
+      if(!enabled.length||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(e.key))return;
+      e.preventDefault();
+      const i=enabled.indexOf(document.activeElement),delta=["ArrowLeft","ArrowUp"].includes(e.key)?-1:1;
+      const n=e.key==="Home"?0:e.key==="End"?enabled.length-1:(Math.max(0,i)+delta+enabled.length)%enabled.length;
+      const target=enabled[n];choose(target);target.focus({preventScroll:true});
+    });
+    select.addEventListener("change",refresh);
+    select.addEventListener("invalid",e=>{e.preventDefault();buttons.find(b=>b.tabIndex===0)?.focus({preventScroll:true});});
+    field.append(group);field.classList.add("enhanced");select.tabIndex=-1;
+    label.removeAttribute("for");
+    pickerControls.push({refresh,close(){}});refresh();
   }
   function enhanceDates(){
     const menu=$("leave-date-picker");
@@ -185,6 +233,10 @@
     field.replaceChildren(...(values.length?[new Option("Select details",""),...values.map(v=>new Option(v,v))]:[new Option("","")]));
     if(values.includes(prior))field.value=prior;
     $("leave-option-field").hidden=!values.length;field.required=!!values.length;
+    const details=$("leave-details-field"),grid=details.parentElement,option=$("leave-option-field");
+    const contextual=["Vacation Leave","Special Privilege Leave","Sick Leave"].includes(type);
+    if(contextual&&option.nextElementSibling!==details)option.after(details);
+    else if(!contextual&&grid.lastElementChild!==details)grid.append(details);
     const medical=type==="Sick Leave"||type==="Special Leave Benefits for Women";
     $("leave-details-label").textContent=type==="Others"?"Specify other leave type":medical?"Illness details (confidential, optional)":type==="Vacation Leave"||type==="Special Privilege Leave"?"Location (if applicable)":"Additional details (optional)";
     form.elements.details.required=type==="Others";
@@ -264,7 +316,14 @@
       else if(page==="leave-history"||page==="leave-management")void load();
     }
   };
-  if(form){updateOptions();for(const select of form.querySelectorAll("select"))enhanceSelect(select);dateControl=enhanceDates();refreshForm();}
+  if(form){
+    updateOptions();
+    enhanceSelect(form.elements.leave_type);
+    enhanceChoice(form.elements.session,()=>"segments");
+    enhanceChoice(form.elements.commutation,()=>"radio");
+    enhanceChoice(form.elements.detail_option,()=>form.elements.leave_type.value==="Study Leave"?"radio-stack":"segments");
+    dateControl=enhanceDates();refreshForm();
+  }
   enhanceSelect($("leave-filter"));
   window.addEventListener("resize",closePickers);
   $("leave-list-panel").querySelector(".table-wrap").addEventListener("scroll",closePickers,{passive:true});
