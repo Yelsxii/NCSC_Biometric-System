@@ -515,7 +515,7 @@ function setEmployeeDocumentGroup(group){
   });
 }
 function selectPage(page){
-  closeTimePicker();closeCalendar();closeFilingMenu();closeEmployeeAjaFilter();closeTravelCalendar();
+  closeTimePicker();closeCalendar();closeFilingMenu();closeEmployeeAjaFilter();closeTravelCalendar();travelReferenceMonthPicker.close();
   document.querySelectorAll('#workspace .page[data-view]').forEach(node=>node.classList.toggle('hidden',node.dataset.view!==page));
   document.querySelectorAll('#workspace .nav-item[data-page]').forEach(button=>{
     const active=button.dataset.page===page;
@@ -1326,6 +1326,61 @@ function inspectTravelReferenceParts(year,month,sequence){
  return {reference,errors};
 }
 const travelReferenceControls={year:$('travel-order-year'),month:$('travel-order-month'),sequence:$('travel-order-sequence')};
+
+/* Reference month uses the same top-layer picker and month grid as the date calendars. */
+function initializeTravelReferenceMonth(){
+ const select=travelReferenceControls.month,field=select.closest('.travel-reference-month-field');
+ const trigger=document.createElement('button'),picker=document.createElement('div');
+ if(typeof picker.showPopover!=='function')return {refresh(){},close(){}};
+ trigger.type='button';trigger.id='travel-reference-month-trigger';trigger.className='travel-reference-month-trigger';
+ trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-expanded','false');
+ trigger.setAttribute('aria-labelledby','travel-order-month-label travel-reference-month-value');
+ trigger.setAttribute('aria-describedby','travel-order-number-hint');
+ trigger.setAttribute('aria-controls','travel-reference-month-picker');
+ trigger.innerHTML='<span id="travel-reference-month-value">Select</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+ picker.id='travel-reference-month-picker';picker.className='attendance-month-picker aja-date-picker';picker.setAttribute('popover','manual');picker.setAttribute('role','dialog');picker.setAttribute('aria-labelledby','travel-reference-month-title');
+ picker.innerHTML='<div class="month-picker-heading"><span id="travel-reference-month-title">Select month</span></div><div class="month-picker-grid calendar-period-grid" role="group" aria-label="Months"></div>';
+ const grid=picker.querySelector('.calendar-period-grid');
+ const buttons=[...select.options].filter(o=>o.value).map(option=>{
+  const button=document.createElement('button');button.type='button';button.dataset.value=option.value;button.textContent=option.textContent.slice(0,3);button.setAttribute('aria-label',option.textContent);button.setAttribute('aria-pressed','false');
+  button.addEventListener('click',()=>{select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));close(true);});grid.append(button);return button;
+ });
+ function isOpen(){return picker.matches(':popover-open');}
+ function refresh(){
+  const selected=select.value;
+  trigger.querySelector('span').textContent=select.selectedOptions[0]?.textContent||'Select';
+  trigger.dataset.empty=String(!selected);
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===selected)));
+  if(select.getAttribute('aria-invalid')==='true')trigger.setAttribute('aria-invalid','true');else trigger.removeAttribute('aria-invalid');
+ }
+ function close(restore=false){if(isOpen())picker.hidePopover();trigger.setAttribute('aria-expanded','false');if(restore)trigger.focus({preventScroll:true});}
+ function open(){
+  if(isOpen())return;
+  closeTravelCalendar();closeCalendar();closeTimePicker();refresh();picker.showPopover();
+  placeEmployeeAjaFilterMenu(trigger,picker,{viewport:true,maxHeight:230,preferBelow:true});
+  trigger.setAttribute('aria-expanded','true');
+  (buttons.find(b=>b.dataset.value===select.value)||buttons[0]).focus({preventScroll:true});
+ }
+ trigger.addEventListener('click',()=>isOpen()?close(true):open());
+ trigger.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();open();}});
+ picker.addEventListener('keydown',e=>{
+  const i=buttons.indexOf(document.activeElement);
+  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-3,ArrowDown:3}[e.key];
+  if(delta!==undefined||e.key==='Home'||e.key==='End'){e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?11:Math.max(0,Math.min(11,i+delta));buttons[next].focus({preventScroll:true});}
+  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true);}
+  else if(e.key==='Tab'){close(true);}
+ });
+ document.addEventListener('pointerdown',e=>{if(isOpen()&&!picker.contains(e.target)&&!trigger.contains(e.target))close();},true);
+ window.addEventListener('resize',()=>close());
+ travelForm.querySelector('.aja-form-body').addEventListener('scroll',()=>close(),{passive:true});
+ select.addEventListener('change',refresh);
+ select.addEventListener('invalid',e=>{e.preventDefault();refresh();trigger.focus({preventScroll:true});});
+ field.append(trigger,picker);field.classList.add('month-picker-enhanced');select.tabIndex=-1;
+ $('travel-order-month-label').htmlFor=trigger.id;
+ refresh();return {refresh,close};
+}
+const travelReferenceMonthPicker=initializeTravelReferenceMonth();
+
 function currentTravelReference(){
  return inspectTravelReferenceParts(travelReferenceControls.year.value,travelReferenceControls.month.value,travelReferenceControls.sequence.value);
 }
@@ -1334,6 +1389,7 @@ function resetTravelReferenceDefaults(){
  year.defaultValue=travelToday().slice(0,4);year.value=year.defaultValue;
  travelReferenceControls.month.value='';travelReferenceControls.sequence.value='';
  for(const control of Object.values(travelReferenceControls)){control.removeAttribute('aria-invalid');control.setCustomValidity('');}
+ travelReferenceMonthPicker.close();travelReferenceMonthPicker.refresh();
 }
 function validateTravelReference(result){
  const hint=$('travel-order-number-hint');let message='';
@@ -1346,6 +1402,7 @@ function validateTravelReference(result){
  }
  if(hint.textContent!==message)hint.textContent=message;
  hint.hidden=!message;hint.classList.toggle('is-invalid',!!message);
+ travelReferenceMonthPicker.refresh();
 }
 function travelValues(){
  const values=Object.fromEntries(new FormData(travelForm));
@@ -1395,7 +1452,7 @@ function closeTravelCalendar(restore=false){
 }
 function openTravelCalendar(){
  if(travelCalendar.matches(':popover-open')){closeTravelCalendar(true);return;}
- closeCalendar();closeTimePicker();travelChoosingEnd=false;
+ closeCalendar();closeTimePicker();travelReferenceMonthPicker.close();travelChoosingEnd=false;
  travelDraftStart=travelStart;travelDraftEnd=travelEnd;
  travelMonth=new Date((travelDraftStart||travelToday()).slice(0,7)+'-01T00:00:00Z');travelPeriodNav.reset();
  renderTravelCalendar();travelCalendar.showPopover();placeTravelCalendar();travelPickerTrigger().setAttribute('aria-expanded','true');

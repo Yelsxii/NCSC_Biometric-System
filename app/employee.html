@@ -9,9 +9,9 @@
   <link rel="stylesheet" href="/static/workspace.css?v=employees-206">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=44">
-  <link rel="stylesheet" href="/static/employee-portal.css?v=77">
+  <link rel="stylesheet" href="/static/employee-portal.css?v=78">
   <script src="/static/aja-archive-selection.js?v=2" defer></script>
-  <script src="/static/employee-portal.js?v=70" defer></script>
+  <script src="/static/employee-portal.js?v=71" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -175,7 +175,7 @@
                 <span class="travel-reference-label" id="travel-order-number-label">Travel Order No. <span class="required-mark">*</span></span>
                 <div class="travel-reference-parts">
                   <div class="travel-reference-part"><label for="travel-order-year">Year</label><div class="travel-order-number-control"><span class="travel-order-prefix" aria-hidden="true">RO 1</span><input id="travel-order-year" type="text" inputmode="numeric" maxlength="4" placeholder="YYYY" aria-describedby="travel-order-number-hint" autocomplete="off" required></div></div>
-                  <div class="travel-reference-part"><label for="travel-order-month">Month</label><select id="travel-order-month" aria-describedby="travel-order-number-hint" required><option value="">Select</option><option value="01">January</option><option value="02">February</option><option value="03">March</option><option value="04">April</option><option value="05">May</option><option value="06">June</option><option value="07">July</option><option value="08">August</option><option value="09">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></div>
+                  <div class="travel-reference-part travel-reference-month-field"><label id="travel-order-month-label" for="travel-order-month">Month</label><select id="travel-order-month" aria-describedby="travel-order-number-hint" required><option value="">Select</option><option value="01">January</option><option value="02">February</option><option value="03">March</option><option value="04">April</option><option value="05">May</option><option value="06">June</option><option value="07">July</option><option value="08">August</option><option value="09">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></div>
                   <div class="travel-reference-part"><label for="travel-order-sequence">Sequence No.</label><input id="travel-order-sequence" type="text" inputmode="numeric" maxlength="92" placeholder="e.g., 58" aria-describedby="travel-order-number-hint" autocomplete="off" required></div>
                 </div>
                 <small id="travel-order-number-hint" class="travel-reference-hint" aria-live="polite" hidden></small>
