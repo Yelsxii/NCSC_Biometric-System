@@ -1354,7 +1354,7 @@ function renderTravelCalendar(){
   button.addEventListener('click',()=>{if(travelPickerMode==='reference'){travelDraftStart=travelDraftEnd=date;travelReferenceTouched=true;}else if(!travelChoosingEnd){travelDraftStart=date;travelDraftEnd=date;travelChoosingEnd=true;}else{[travelDraftStart,travelDraftEnd]=[travelDraftStart,date].sort();travelChoosingEnd=false;}renderTravelCalendar();grid.querySelectorAll('button')[n-1]?.focus({preventScroll:true});});grid.append(button);
  }
  const count=travelDuration(travelDraftStart,travelDraftEnd);
- $('travel-calendar-status').textContent=travelPickerMode==='reference'?(travelDraftStart||'Select a date-format reference.'):travelChoosingEnd?'Choose end date, or Apply for one day.':count?count+' calendar '+(count===1?'day':'days')+' selected':'Choose start date.';
+ $('travel-calendar-status').textContent=travelPickerMode==='reference'?(travelDraftStart||'Select a date-format reference.'):travelChoosingEnd?'Choose end date, or Apply for one day.':count?count+' '+(count===1?'day':'days')+' selected':'Choose start date.';
  $('travel-date-apply').disabled=travelPickerMode==='reference'&&!travelReferenceTouched;
 }
 function placeTravelCalendar(){
@@ -1403,7 +1403,7 @@ function resetTravelHistory(){
 }
 function travelDetailFields(record){
   const days=travelDuration(record.start_date,record.end_date);
-  return [['Employee',record.employee_name],['Travel Order No.',record.order_number],['Travel period',travelDateText(record.start_date,record.end_date)],['Duration',days+' '+(days===1?'calendar day':'calendar days')],['Destination',record.destination],['Purpose',record.purpose]];
+  return [['Employee',record.employee_name],['Travel Order No.',record.order_number],['Travel period',travelDateText(record.start_date,record.end_date)],['Duration',days+' '+(days===1?'day':'days')],['Destination',record.destination],['Purpose',record.purpose]];
 }
 function openTravelDetails(record=null){
   travelModalRecord=record;
@@ -1426,7 +1426,7 @@ function renderTravelHistory(){
   if(!rows.length){const tr=host.insertRow(),td=tr.insertCell();td.colSpan=7;td.className='table-empty';td.textContent=travelHistoryReady?(term||filter!=='all'?'No matching Travel Orders.':'No Travel Orders yet.'):'Loading Travel Orders…';}
   rows.forEach((r,i)=>{
     const tr=host.insertRow();
-    for(const value of [i+1,r.order_number,filedDate(r.filed_at),travelDateText(r.start_date,r.end_date),r.destination])tr.insertCell().textContent=value;
+    [i+1,r.order_number,filedDate(r.filed_at),travelDateText(r.start_date,r.end_date),r.destination].forEach((value,index)=>{const cell=tr.insertCell();cell.className=index===0?'id-cell travel-row-number':index===1?'id-cell travel-reference-cell':'profile-position-cell';cell.textContent=value;});
     const badge=document.createElement('span');badge.className='travel-status';badge.dataset.status=r.status;badge.textContent=travelStatusLabels[r.status]||r.status;tr.insertCell().append(badge);
     const action=tr.insertCell(),btn=document.createElement('button');action.className='directory-action-cell';btn.type='button';btn.className='button outline row-action';btn.textContent='View';btn.addEventListener('click',()=>openTravelDetails(r));action.append(btn);tr.addEventListener('dblclick',e=>{if(!e.target.closest('button')&&!$('travel-draft-dialog').open)openTravelDetails(r);});
   });
