@@ -77,20 +77,19 @@
 .workspace :is(#leave-pilot-panel,#leave-list-panel) .profile-select-menu button:focus-visible{outline:2px solid #7295ce;outline-offset:-2px}
 .workspace #leave-pilot-panel .leave-choice-group{position:relative;box-sizing:border-box;max-width:100%;min-width:0;margin-top:4px}
 .workspace #leave-pilot-panel .leave-choice-group[data-mode=segments]{
-  display:grid;grid-template-columns:repeat(var(--choice-count,2),minmax(0,1fr));gap:0;
-  width:min(100%,330px);padding:3px;border-radius:11px;background:rgba(203,217,236,.48);
-  box-shadow:inset 0 0 0 1px rgba(155,178,211,.16),inset 0 1px 2px rgba(36,75,154,.05);
-  isolation:isolate;
+  display:grid;grid-template-columns:repeat(var(--choice-count,2),minmax(0,1fr));gap:3px;
+  width:min(100%,330px);padding:4px;border:0;border-radius:20px;background:rgba(203,217,236,.48);
+  box-shadow:none;isolation:isolate;
 }
 .workspace #leave-pilot-panel .leave-choice-indicator{
-  display:none;position:absolute;left:3px;top:3px;bottom:3px;
-  width:calc((100% - 6px)/var(--choice-count,2));border-radius:8px;
+  display:none;position:absolute;left:4px;top:4px;bottom:4px;
+  width:calc((100% - 8px - (var(--choice-count,2) - 1)*3px)/var(--choice-count,2));border-radius:999px;
   box-sizing:border-box;
-  background:linear-gradient(155deg,#c9e1ff 0%,#a8ccff 55%,#94bfff 100%);
-  border:1px solid rgba(120,157,214,.48);
-  box-shadow:0 2px 5px rgba(36,75,154,.17),inset 0 1px 0 rgba(255,255,255,.8);
-  pointer-events:none;z-index:0;opacity:0;transform:translateX(calc(var(--choice-index,0)*100%));
-  transition:transform .34s cubic-bezier(.25,.7,.25,1),opacity .18s ease;
+  /* Same flat All employees capsule palette as the directory category filter. */
+  background:color-mix(in srgb,#d3e3fb 86%,#2458b4);
+  border:0;box-shadow:none;
+  pointer-events:none;z-index:0;opacity:0;transform:translate3d(calc(var(--choice-index,0)*(100% + 3px)),0,0);
+  transition:transform .36s cubic-bezier(.22,.8,.25,1),width .36s cubic-bezier(.22,.8,.25,1),opacity .18s ease;
 }
 .workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice-indicator{display:block}
 .workspace #leave-pilot-panel .leave-choice-group[data-selected=true] .leave-choice-indicator{opacity:1}
@@ -132,9 +131,9 @@
 }
 .workspace #leave-pilot-panel .leave-hint{margin-top:10px}
 .workspace #leave-pilot-panel .leave-duration-field .leave-choice{font-size:10.5px}
-.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice{border-radius:8px}
-.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice[aria-checked=true]{color:#1948a4;font-weight:700}
-.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice:not([aria-checked=true]):not(:disabled):is(:hover,:focus-visible){color:var(--picker-selected,#2563eb)}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice{border-radius:999px;min-height:25px;font-weight:650;transition:color .22s ease}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice[aria-checked=true]{color:color-mix(in srgb,#2458b4 74%,#172b49);font-weight:650;background:transparent;box-shadow:none}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice:not([aria-checked=true]):not(:disabled):is(:hover,:focus-visible){color:#344760}
 @media(max-width:1000px){
   .workspace #leave-pilot-panel .aja-layout{grid-template-columns:minmax(0,1fr);min-height:0}
   .workspace #leave-pilot-panel .aja-side{grid-template-rows:auto}
