@@ -390,3 +390,46 @@ def test_late_cancellation_request_hr_decision(admin, monkeypatch):
         assert [r[0] for r in con.execute("SELECT decision FROM aja_cancellation_requests ORDER BY id")]==["declined","confirmed"]
         assert con.execute("SELECT COUNT(*) FROM aja_filing_cancellations").fetchone()[0]==1
         assert con.execute("SELECT COUNT(*) FROM activity_records WHERE employee_code='late-test-1'").fetchone()[0]==0
+
+
+def test_travel_submission_history_and_hr_review(admin):
+    client, headers = admin
+    with closing(connect()) as con, con:
+        con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES('travel-test','Travel Test','Operations')")
+        con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",
+                    ("travel-test","travel-test",hash_password("local-travel-test-password")))
+    # Use the established employee identity boundary; incomplete profile must be rejected.
+    assert client.post("/api/logout",headers=headers).status_code == 200
+    login = client.post("/api/employee-portal/login",json={"username":"travel-test","password":"local-travel-test-password"})
+    assert login.status_code == 200
+    eheaders = {"X-CSRF-Token":login.json()["csrf"]}
+    base = "/api/employee-portal/travel/orders"
+    payload = {"order_number":"RO 1 2026/12/10","start_date":"2026-12-17","end_date":"2026-12-19","destination":"Venue","purpose":"Meeting"}
+    assert client.post(base,json=payload).status_code == 403
+    assert client.post(base,json=payload,headers=eheaders).status_code == 400
+    assert client.post(base,json=dict(payload,end_date="2026-12-16"),headers=eheaders).status_code == 422
+    assert client.post(base,json=dict(payload,employee_code="other"),headers=eheaders).status_code == 422
+    assert client.get(base).json() == {"orders":[]}
+    assert client.get("/api/admin/travel/orders").status_code == 401
+
+
+def test_hr_archive_requires_resolved_filing_and_is_independent(admin):
+    client, headers = admin
+    with closing(connect()) as con, con:
+        con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES('hr-archive-test','Archive Test','Operations')")
+        con.execute("""INSERT INTO aja_plans(reference,employee_code,employee_name,position,department,
+            origin,destination,purpose,schedule_json) VALUES(?,?,?,?,?,?,?,?,?)""",
+            ("AJA-HR-ARCHIVE","hr-archive-test","Archive Test","Officer","Operations","Office","Venue","Meeting",
+             '[{"date":"2099-01-01","departure":"09:00","return_time":"11:00"}]'))
+    base = "/api/admin/aja/filings"
+    route = base + "/AJA-HR-ARCHIVE/archive"
+    assert client.post(route,json={"archived":True}).status_code == 403
+    assert client.post(route,json={"archived":True},headers=headers).status_code == 409
+    with closing(connect()) as con, con:
+        con.execute("UPDATE aja_plans SET cancelled_at=CURRENT_TIMESTAMP WHERE reference='AJA-HR-ARCHIVE'")
+    assert client.post(route,json={"archived":True},headers=headers).json() == {"archived":True}
+    assert client.get(base).json()["filings"][0]["archived"] is True
+    with closing(connect()) as con:
+        assert con.execute("SELECT COUNT(*) FROM aja_plan_archive").fetchone()[0] == 0
+    assert client.post(route,json={"archived":False},headers=headers).json() == {"archived":False}
+    assert client.get(base).json()["filings"][0]["archived"] is False

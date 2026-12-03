@@ -131,6 +131,32 @@ CREATE TABLE IF NOT EXISTS employee_portal_accounts (
  enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS travel_orders (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ reference TEXT NOT NULL UNIQUE,
+ employee_code TEXT NOT NULL REFERENCES employees(employee_code),
+ employee_name TEXT NOT NULL,
+ position TEXT NOT NULL,
+ department TEXT NOT NULL,
+ order_number TEXT NOT NULL,
+ start_date TEXT NOT NULL,
+ end_date TEXT NOT NULL,
+ destination TEXT NOT NULL,
+ purpose TEXT NOT NULL,
+ filed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','disapproved','cancelled')),
+ reviewed_by INTEGER REFERENCES users(id),
+ reviewed_at TEXT,
+ cancelled_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_travel_orders_employee ON travel_orders(employee_code,id DESC);
+CREATE TABLE IF NOT EXISTS aja_hr_archive (
+ reference TEXT PRIMARY KEY,
+ event_version TEXT NOT NULL,
+ archived_by INTEGER NOT NULL REFERENCES users(id),
+ archived_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS aja_filings (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  employee_code TEXT NOT NULL REFERENCES employees(employee_code),
@@ -405,7 +431,8 @@ def initialize() -> None:
                  "aja-employee-archive" if "aja_employee_filing_archive" not in tables else
                  "aja-plans" if "aja_plans" not in tables else
                  "aja-plan-authorization" if "aja_plan_authorizations" not in tables or "aja_plan_cancellation_requests" not in tables or "aja_plan_archive" not in tables else
-                 "aja-hr-inbox" if "aja_hr_seen" not in tables else None)
+                 "aja-hr-inbox" if "aja_hr_seen" not in tables else
+                 "travel-orders-and-hr-archive" if "travel_orders" not in tables or "aja_hr_archive" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:

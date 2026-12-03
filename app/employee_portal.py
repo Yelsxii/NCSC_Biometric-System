@@ -754,3 +754,86 @@ def employee_aja_request_cancellation(reference: str, payload: LateAjaCancellati
         con.execute("""INSERT INTO aja_cancellation_requests(filing_id,requested_by,reason)
             VALUES(?,?,?)""", (row["id"], user["id"], payload.reason))
         return {"filing": filing_metadata(con, row)}
+
+
+class TravelOrderInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    order_number: str = Field(min_length=6, max_length=105, pattern=r"^RO 1 \S.*$")
+    start_date: CalendarDate
+    end_date: CalendarDate
+    destination: str = Field(min_length=1, max_length=200)
+    purpose: str = Field(min_length=1, max_length=500)
+
+    @field_validator("order_number", "destination", "purpose", mode="before")
+    @classmethod
+    def tidy(cls, value):
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def validate_period(self):
+        if self.end_date < self.start_date:
+            raise ValueError("Travel end date must not precede the start date.")
+        if (self.end_date - self.start_date).days > 365:
+            raise ValueError("Travel period cannot exceed 366 calendar days.")
+        if not 1900 <= self.start_date.year <= self.end_date.year <= 2100:
+            raise ValueError("Select a valid travel period.")
+        return self
+
+
+def travel_order_metadata(row):
+    return {key: row[key] for key in (
+        "reference", "employee_name", "position", "department", "order_number",
+        "start_date", "end_date", "destination", "purpose", "filed_at",
+        "status", "reviewed_at", "cancelled_at")}
+
+
+@router.get("/api/employee-portal/travel/orders")
+def employee_travel_orders(response: Response, user=Depends(employee_user)):
+    response.headers["Cache-Control"] = "no-store"
+    with closing(connect()) as con:
+        return {"orders": [travel_order_metadata(row) for row in con.execute(
+            "SELECT * FROM travel_orders WHERE employee_code=? ORDER BY id DESC",
+            (user["employee_code"],))]}
+
+
+@router.post("/api/employee-portal/travel/orders")
+def employee_travel_submit(payload: TravelOrderInput, request: Request,
+                           response: Response, user=Depends(employee_user)):
+    check_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    if not all(user[k].strip() for k in ("name", "position", "department")):
+        raise HTTPException(400, "Ask HR to complete your employee profile first.")
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        values = (user["employee_code"], payload.order_number, payload.start_date.isoformat(),
+                  payload.end_date.isoformat(), payload.destination, payload.purpose)
+        existing = con.execute("""SELECT * FROM travel_orders WHERE employee_code=? AND order_number=?
+            AND start_date=? AND end_date=? AND destination=? AND purpose=?
+            AND status NOT IN ('cancelled','disapproved')""", values).fetchone()
+        if existing:
+            return {"order": travel_order_metadata(existing), "already_filed": True}
+        ref = "TO-" + secrets.token_hex(8).upper()
+        con.execute("""INSERT INTO travel_orders(reference,employee_code,order_number,start_date,end_date,
+            destination,purpose,employee_name,position,department) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (ref, *values, user["name"], user["position"], user["department"]))
+        row = con.execute("SELECT * FROM travel_orders WHERE reference=?", (ref,)).fetchone()
+        return {"order": travel_order_metadata(row), "already_filed": False}
+
+
+@router.post("/api/employee-portal/travel/orders/{reference}/cancel")
+def employee_travel_cancel(reference: str, request: Request, response: Response,
+                           user=Depends(employee_user)):
+    check_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("SELECT * FROM travel_orders WHERE reference=? AND employee_code=?",
+                          (reference, user["employee_code"])).fetchone()
+        if row is None:
+            raise HTTPException(404, "Travel Order not found.")
+        if row["status"] != "pending":
+            raise HTTPException(409, "Only pending Travel Orders can be cancelled here. Contact HR for reviewed orders.")
+        con.execute("UPDATE travel_orders SET status='cancelled',cancelled_at=CURRENT_TIMESTAMP WHERE id=?",
+                    (row["id"],))
+        return {"order": travel_order_metadata(con.execute(
+            "SELECT * FROM travel_orders WHERE id=?", (row["id"],)).fetchone())}

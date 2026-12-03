@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from fastapi.responses import FileResponse, JSONResponse, Response
-from app.employee_portal import router as employee_portal_router, filing_metadata, render_saved_pdf, pending_plans, open_plan, plan_metadata, render_plan_preview
+from app.employee_portal import router as employee_portal_router, filing_metadata, render_saved_pdf, pending_plans, open_plan, plan_metadata, render_plan_preview, travel_order_metadata
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.middleware.sessions import SessionMiddleware
@@ -1031,7 +1031,11 @@ def admin_aja_filings(user: dict = Depends(require_admin)):
         } for row in rows]
         seen = {row["reference"]: row["event_version"] for row in con.execute("SELECT reference,event_version FROM aja_hr_seen")}
         filings = sorted(completed+pending_plans(con),key=lambda f:f["filed_at"],reverse=True)
-        return {"filings": [f | admin_aja_inbox_metadata(f, seen.get(f["reference"])) for f in filings]}
+        archived = {r["reference"]: r["event_version"] for r in con.execute("SELECT reference,event_version FROM aja_hr_archive")}
+        # Employee archive metadata is deliberately overwritten by independent HR state.
+        return {"filings": [f | admin_aja_inbox_metadata(f, seen.get(f["reference"])) | {
+            "archived": hr_aja_archive_allowed(f) and archived.get(f["reference"]) == admin_aja_event_version(f),
+            "can_archive": hr_aja_archive_allowed(f)} for f in filings]}
 
 
 def admin_aja_active_filing(con, reference):
@@ -1041,6 +1045,68 @@ def admin_aja_active_filing(con, reference):
     if row is None:
         raise HTTPException(404, "AJA filing not found or deleted.")
     return row
+
+
+
+def hr_aja_archive_allowed(filing):
+    return filing["status"] in ("approved", "cancelled", "plan_cancelled",
+                                 "authorization_denied", "disapproved", "returned")
+
+
+class AdminAjaArchiveInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    archived: bool = Field(strict=True)
+
+
+@app.post("/api/admin/aja/filings/{reference}/archive")
+def admin_aja_archive(reference: str, payload: AdminAjaArchiveInput, request: Request,
+                      user: dict = Depends(require_admin)):
+    require_csrf(request)
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        plan = open_plan(con, reference)
+        filing = plan_metadata(con, plan) if plan else filing_metadata(con, admin_aja_active_filing(con, reference))
+        version = admin_aja_event_version(filing)
+        if payload.archived:
+            if not hr_aja_archive_allowed(filing):
+                raise HTTPException(409, "Resolve pending filing actions before archiving.")
+            con.execute("""INSERT INTO aja_hr_archive(reference,event_version,archived_by) VALUES(?,?,?)
+                ON CONFLICT(reference) DO UPDATE SET event_version=excluded.event_version,
+                archived_by=excluded.archived_by,archived_at=CURRENT_TIMESTAMP""",
+                (reference, version, user["id"]))
+        else:
+            con.execute("DELETE FROM aja_hr_archive WHERE reference=?", (reference,))
+        return {"archived": payload.archived}
+
+
+@app.get("/api/admin/travel/orders")
+def admin_travel_orders(response: Response, user: dict = Depends(require_admin)):
+    response.headers["Cache-Control"] = "no-store"
+    with closing(connect()) as con:
+        return {"orders": [travel_order_metadata(row) for row in con.execute(
+            "SELECT * FROM travel_orders ORDER BY id DESC")]}
+
+
+class AdminTravelReviewInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    decision: Literal["approved", "disapproved"]
+
+
+@app.post("/api/admin/travel/orders/{reference}/review")
+def admin_travel_review(reference: str, payload: AdminTravelReviewInput, request: Request,
+                        user: dict = Depends(require_admin)):
+    require_csrf(request)
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("SELECT * FROM travel_orders WHERE reference=?", (reference,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Travel Order not found.")
+        if row["status"] != "pending":
+            raise HTTPException(409, "Travel Order has already been resolved.")
+        con.execute("""UPDATE travel_orders SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP
+            WHERE id=?""", (payload.decision, user["id"], row["id"]))
+        return {"order": travel_order_metadata(con.execute(
+            "SELECT * FROM travel_orders WHERE id=?", (row["id"],)).fetchone())}
 
 
 @app.get("/api/admin/aja/filings/{reference}/document")
