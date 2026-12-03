@@ -1847,6 +1847,11 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 /* Employee directory category filters: neutral inactive counts and one sliding capsule. */
 .workspace #employee-profile-panel .category-tabs{
   position:relative;isolation:isolate;
+  box-sizing:border-box;max-width:100%;
+  gap:3px;padding:4px;
+  border:0;border-radius:20px;
+  background:rgba(203,217,236,.48);
+  box-shadow:none;
 }
 .workspace #employee-profile-panel .category-tabs::before{
   content:"";position:absolute;left:0;top:0;z-index:0;pointer-events:none;
