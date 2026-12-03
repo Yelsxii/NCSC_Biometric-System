@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.db import connect, initialize, register_scan_metadata
+from app.leave_management import LeaveReview, list_leaves, get_leave, review_leave
 from app.parser import MAX_BYTES, digest, parse_attlog
 from app.ingestion import insert_punches
 from app.k14_sync import run_sync, safe_error, start_background_sync, status_view, stop_background_sync
@@ -1290,3 +1291,20 @@ def admin_aja_cancellation_review(reference: str, payload: AdminAjaCancellationI
                         ("cancelled:" + reference + ":" + row["fingerprint"], row["id"]))
         # Neither confirmation nor denial rewrites attendance or the original approval.
         return {"filing": filing_metadata(con, row)}
+
+
+@app.get("/api/leave/applications")
+def admin_leave_list(response: Response,user=Depends(require_admin)):
+    response.headers["Cache-Control"] = "no-store"
+    return list_leaves()
+
+@app.get("/api/leave/applications/{reference}")
+def admin_leave_detail(reference: str,response: Response,user=Depends(require_admin)):
+    response.headers["Cache-Control"] = "no-store"
+    return get_leave(reference)
+
+@app.post("/api/leave/applications/{reference}/review")
+def admin_leave_review(reference: str,payload: LeaveReview,request: Request,response: Response,user=Depends(require_admin)):
+    require_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    return review_leave(reference,payload,user["id"])
