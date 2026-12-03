@@ -254,6 +254,8 @@
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0);
     text("leave-summary-type",d.leave_type);
     text("leave-summary-start",dateText(s));text("leave-summary-end",dateText(e));
+    // Reuse the AJA route animation. Do not replay it on unrelated edits.
+    $("leave-route-connector").classList.toggle("is-ready",!busy&&valid);
     const sessionLabel=d.session==="am"?"Half-day AM":d.session==="pm"?"Half-day PM":"";
     $("leave-summary-session").textContent=sessionLabel;
     $("leave-summary-session").hidden=!sessionLabel;
