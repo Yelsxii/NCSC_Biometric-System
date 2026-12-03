@@ -217,15 +217,15 @@ def test_registration_rejects_missing_middle_name(admin):
 
 
 @pytest.mark.parametrize("source", ["device_discovered", "device"])
-def test_single_device_name_prefills_surname(admin, source):
+def test_short_device_name_remains_editable(admin, source):
     client, headers = admin
     with closing(connect()) as con, con:
         con.execute("INSERT INTO employees(employee_code,display_name,name_source) VALUES(?,?,?)",
-                    ("92", "Sample", source))
+                    ("92", "Li", source))
     actual = client.get("/api/employee-profiles/92").json()
     assert not actual["profile_complete"]
     assert actual["suggested_name"] == {
-        "first_name": "", "middle_name": "", "last_name": "Sample",
+        "first_name": "", "middle_name": "", "last_name": "Li",
         "suffix": "", "needs_review": True}
     assert client.post("/api/employee-profiles", json=profile("92"), headers=headers).status_code == 201
     verified = client.get("/api/employee-profiles/92").json()
@@ -235,7 +235,7 @@ def test_single_device_name_prefills_surname(admin, source):
 
 
 @pytest.mark.parametrize("source", ["device_discovered", "device", "bionet"])
-@pytest.mark.parametrize("alias", ["CCASILLA", "C CASILLA"])
+@pytest.mark.parametrize("alias", ["CCASILLA", "ccasilla", "Ccasilla", "cCasilla", "CCasilla", "C CASILLA", "c casilla", "C Casilla"])
 def test_joined_k14_alias_prefills_surname_and_initial_hint(admin, source, alias):
     client, headers = admin
     with closing(connect()) as con, con:
@@ -248,8 +248,10 @@ def test_joined_k14_alias_prefills_surname_and_initial_hint(admin, source, alias
     assert actual["suggested_name"] == {
         "first_name": "", "first_initial": "C", "middle_name": "",
         "last_name": "CASILLA", "suffix": "", "needs_review": True}
-    assert client.post("/api/employee-profiles", json=profile("93"), headers=headers).status_code == 201
+    assert client.post("/api/employee-profiles", json=profile("93", first_name="Chris", last_name="Casilla"), headers=headers).status_code == 201
     verified = client.get("/api/employee-profiles/93").json()
-    assert verified["first_name"] == "Example"
-    assert verified["last_name"] == "Employee"
+    assert verified["first_name"] == "Chris"
+    assert verified["last_name"] == "Casilla"
+    assert verified["employee_code"] == "93"
+    assert verified["display_name"] == "Chris A. Casilla"
     assert "suggested_name" not in verified
