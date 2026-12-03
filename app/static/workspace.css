@@ -194,7 +194,7 @@
 /* Shared workspace chrome: dark institutional navy, restrained red accents,
    a responsive icon rail, and a single Manila clock. Login is unaffected. */
 .workspace .sidebar{
-  --rail-bg:#14284e;--rail-hover:rgba(220,235,255,.08);--rail-active:#f4f7fc;--rail-inset:12px;
+  --rail-bg:#14284e;--rail-hover:rgba(255,255,255,.26);--rail-active:#f4f7fc;--rail-inset:12px;
   width:252px;min-width:252px;height:100%;flex:0 0 252px;
   display:flex;flex-direction:column;position:relative;z-index:15;
   background-color:var(--rail-bg);
@@ -245,7 +245,7 @@
 .workspace .sidebar .nav-icon{width:22px;height:22px;flex:0 0 22px}
 .workspace .sidebar .nav-item:hover,.workspace .sidebar .nav-item:focus-visible{
   color:#fff;background-color:var(--rail-hover);border-color:transparent;
-  box-shadow:0 0 8px #ff769d0a,inset 0 0 7px #ff9fb40d;
+  box-shadow:none;
 }
 .workspace .sidebar .nav-item.active{
   /* Desktop: soft inward blue illumination, without an outline or outer halo. */
@@ -256,7 +256,7 @@
 }
 .workspace .sidebar .nav-item::before{
   content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
-  background:radial-gradient(ellipse 46px 34px at var(--nav-glow-position,21px) 50%,#ff9fba26,transparent 100%);
+  background:transparent;
   opacity:0;transition:opacity .28s cubic-bezier(.4,0,.2,1);
 }
 .workspace .sidebar .nav-item:is(:hover,:focus-visible)::before{opacity:1}
