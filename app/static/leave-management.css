@@ -110,10 +110,18 @@
 }
 .workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice::before{
   content:"";box-sizing:border-box;flex:0 0 15px;width:15px;height:15px;
-  border-radius:50%;border:1px solid #94a8c5;background:#f6f8fc;transition:border-color .18s ease,background .18s ease;
+  border-radius:50%;border:1px solid #94a8c5;background:#f6f8fc;transition:border-color .24s ease,background-color .24s ease;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice::after{
+  content:"";position:absolute;left:5.5px;top:50%;width:8px;height:8px;border-radius:50%;
+  background:#2563eb;pointer-events:none;opacity:0;transform:translateY(-50%) scale(.35);
+  transition:transform .28s cubic-bezier(.22,.8,.25,1),opacity .2s ease;
 }
 .workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice[aria-checked=true]::before{
-  border-color:#2563eb;background:radial-gradient(circle,#2563eb 0 4px,transparent 4.5px),#f6f8fc;
+  border-color:#2563eb;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice[aria-checked=true]::after{
+  opacity:1;transform:translateY(-50%) scale(1);
 }
 .workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice:hover::before{border-color:#2563eb}
 .workspace #leave-pilot-panel #leave-details-field{display:flex;flex:1 0 auto;flex-direction:column;min-height:0}
@@ -132,7 +140,7 @@
 .workspace #leave-pilot-panel .leave-hint{margin-top:10px}
 .workspace #leave-pilot-panel .leave-duration-field .leave-choice{font-size:10.5px}
 .workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice{border-radius:999px;min-height:25px;font-weight:650;transition:color .22s ease}
-.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice[aria-checked=true]{color:color-mix(in srgb,#2458b4 74%,#172b49);font-weight:650;background:transparent;box-shadow:none}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice[aria-checked=true]{color:#124fce;font-weight:650;background:transparent;box-shadow:none}
 .workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice:not([aria-checked=true]):not(:disabled):is(:hover,:focus-visible){color:#344760}
 @media(max-width:1000px){
   .workspace #leave-pilot-panel .aja-layout{grid-template-columns:minmax(0,1fr);min-height:0}
@@ -141,4 +149,9 @@
 }
 @media(max-width:740px){.workspace #leave-pilot-panel .aja-side{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:460px){.workspace #leave-pilot-panel :is(.leave-top-row,.leave-period-row){grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.workspace #leave-pilot-panel :is(.leave-choice-indicator,.leave-choice,.leave-choice::before){transition:none}}
+@media(prefers-reduced-motion:reduce){
+  .workspace #leave-pilot-panel .leave-choice-indicator,
+  .workspace #leave-pilot-panel .leave-choice,
+  .workspace #leave-pilot-panel .leave-choice::before,
+  .workspace #leave-pilot-panel .leave-choice::after{transition:none}
+}
