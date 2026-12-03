@@ -71,13 +71,14 @@
     function open(){
       if(trigger.disabled||field.hidden)return;
       closePickers();refresh();menu.showPopover();place();trigger.setAttribute("aria-expanded","true");
-      (buttons.find(b=>!b.disabled&&b.dataset.value===select.value)||buttons.find(b=>!b.disabled))?.focus({preventScroll:true});
+      const selectedButton=buttons.find(b=>!b.disabled&&b.dataset.value===select.value)||buttons.find(b=>!b.disabled);
+      selectedButton?.focus({preventScroll:true});selectedButton?.scrollIntoView({block:"nearest",inline:"nearest"});
     }
     trigger.addEventListener("click",()=>isOpen()?close(true):open());
     trigger.addEventListener("keydown",e=>{if(["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();open();}});
     menu.addEventListener("keydown",e=>{
       const enabled=buttons.filter(b=>!b.disabled),i=enabled.indexOf(document.activeElement);
-      if(["ArrowDown","ArrowUp","Home","End"].includes(e.key)){e.preventDefault();const next=e.key==="Home"?0:e.key==="End"?enabled.length-1:Math.max(0,Math.min(enabled.length-1,i+(e.key==="ArrowDown"?1:-1)));enabled[next]?.focus({preventScroll:true});}
+      if(["ArrowDown","ArrowUp","Home","End"].includes(e.key)){e.preventDefault();const next=e.key==="Home"?0:e.key==="End"?enabled.length-1:Math.max(0,Math.min(enabled.length-1,i+(e.key==="ArrowDown"?1:-1)));enabled[next]?.focus({preventScroll:true});enabled[next]?.scrollIntoView({block:"nearest",inline:"nearest"});}
       else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close(true);}
       else if(e.key==="Tab"){close(true);}
     });
@@ -202,11 +203,11 @@
     form.querySelector(".aja-form-body").addEventListener("scroll",()=>{if(isOpen())place();},{passive:true});
     refresh();return {refresh,close};
   }
-  function setBusy(value){busy=value;dialog.querySelectorAll("button").forEach(b=>b.disabled=value);if(form){form.querySelectorAll("input,select,textarea").forEach(b=>b.disabled=value);refreshForm();}}
+  function setBusy(value){busy=value;dialog.querySelectorAll("button").forEach(b=>b.disabled=value);if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
   function reset(){
     closePickers();generation++;rows=[];selected=null;busy=false;writing=false;if(dialog.open)dialog.close();
     rowsNode.replaceChildren();$("leave-search").value="";$("leave-filter").value="all";text("leave-count","0 applications");refreshPickers();
-    if(form){form.reset();form.querySelectorAll("input,select,textarea").forEach(b=>b.disabled=false);error("leave-form-error","");updateOptions();refreshForm();}
+    if(form){form.reset();form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=false);error("leave-form-error","");updateOptions();refreshForm();}
   }
   function render(){
     const q=$("leave-search").value.trim().toLowerCase(),filter=$("leave-filter").value;
@@ -234,11 +235,7 @@
     field.replaceChildren(...(values.length?[new Option("Select details",""),...values.map(v=>new Option(v,v))]:[new Option("","")]));
     if(values.includes(prior))field.value=prior;
     $("leave-option-field").hidden=!values.length;field.required=!!values.length;
-    const details=$("leave-details-field"),grid=details.parentElement,option=$("leave-option-field");
-    const contextual=["Vacation Leave","Special Privilege Leave","Sick Leave"].includes(type);
-    const heading=$("leave-period-heading");
-    if(contextual&&details.nextElementSibling!==heading)heading.before(details);
-    else if(!contextual&&grid.lastElementChild!==details)grid.append(details);
+    const details=$("leave-details-field"),grid=details.parentElement;
     grid.dataset.leaveType=type;
     grid.dataset.hasOptions=String(!!values.length);
     details.dataset.compact=String(type==="Vacation Leave"||type==="Special Privilege Leave");
@@ -262,6 +259,7 @@
   if(form){
     form.elements.leave_type.addEventListener("change",()=>{updateOptions();refreshForm()});
     form.addEventListener("input",refreshForm);form.addEventListener("change",refreshForm);
+    form.addEventListener("reset",()=>{closePickers();queueMicrotask(()=>{error("leave-form-error","");updateOptions();refreshForm();});});
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(busy||$("leave-submit").disabled)return;
       const owner=identity(),payload=Object.fromEntries(new FormData(form)),token=generation;
@@ -318,7 +316,7 @@
       closePickers();
       if(before||!["leave-history","leave-management"].includes(page)){generation++;if(!writing){setBusy(false);if(dialog.open)dialog.close();}}
       if(before||!["leave","leave-history","leave-management"].includes(page))return;
-      if(page==="leave"&&form){const user=identity();if(user){text("leave-employee-name",user.name);text("leave-employee-position",user.position);text("leave-employee-department",user.department);}refreshForm();}
+      if(page==="leave"&&form){const user=identity();if(user){text("leave-employee-name",user.name);text("leave-avatar",user.name?.split(",").map(part=>part.trim()[0]||"").join("").toUpperCase());text("leave-employee-position",user.position);text("leave-employee-department",user.department);}refreshForm();}
       else if(page==="leave-history"||page==="leave-management")void load();
     }
   };
