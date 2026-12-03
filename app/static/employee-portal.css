@@ -436,7 +436,6 @@
 .aja-actual-reason textarea{display:block;width:100%;box-sizing:border-box;padding:8px 9px;border:1px solid #dce5f2;border-radius:7px;margin-top:5px;resize:vertical;min-height:45px;font-size:11px;line-height:1.45;font-family:inherit;color:#243e68;background:#f6f8fc;transition:border-color .18s ease,box-shadow .18s ease}
 .aja-actual-reason textarea:focus{border-color:#6284ca;outline:none;box-shadow:0 0 0 2px #244b9a12}
 .aja-complete-footer{justify-content:flex-end;flex-wrap:wrap;border-top:1px solid #e4eaf5}
-#aja-completion-dialog .aja-complete-footer .button{height:34px;min-height:34px;border-radius:8px;font-size:11px;font-weight:650;padding-inline:13px}
 #aja-completion-dialog #aja-complete-cancel-plan{margin-right:auto;color:#a9233d}
 #aja-completion-dialog [hidden]{display:none!important}
 @media(max-width:460px){.aja-actual-grid{grid-template-columns:1fr}.aja-complete-heading,.aja-complete-body,.aja-complete-footer{padding:11px}.aja-complete-route{grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr)}}

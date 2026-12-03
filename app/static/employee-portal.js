@@ -949,7 +949,6 @@ let completionContext=null,completionBusy=false;
 const completionDialog=$('aja-completion-dialog');
 function closeCompletion(){if(!completionBusy&&completionDialog.open){closeTimePicker();completionDialog.close();}}
 $('aja-complete-close').addEventListener('click',closeCompletion);
-$('aja-complete-dismiss').addEventListener('click',closeCompletion);
 completionDialog.addEventListener('cancel',event=>{if(completionBusy||timePicker.matches(':popover-open')){event.preventDefault();if(!completionBusy)closeTimePicker(true);}});
 completionDialog.addEventListener('close',()=>{if(!completionDialog.open){closeTimePicker();timePickerHome.append(timePicker);completionContext=null;$('aja-complete-days').replaceChildren();}});
 completionDialog.querySelector('.aja-complete-body').addEventListener('scroll',placeTimePicker,{passive:true});
@@ -1416,7 +1415,6 @@ function openTravelDetails(record=null){
   $('travel-draft-title').textContent=record?'Travel Order details':'Review Travel Order';
   $('travel-draft-dialog-notice').textContent=record?'Filed '+filedDate(record.filed_at):'Confirm the details before submitting to HR.';
   const status=$('travel-draft-dialog-status');status.hidden=!record;status.dataset.status=record?.status||'';status.textContent=record?travelStatusLabels[record.status]:'';
-  $('travel-draft-back').hidden=!!record;
   $('employee-travel-footer').hidden=!!record&&record.status!=='pending';
   $('travel-draft-submit').hidden=!!record;$('travel-draft-cancel').hidden=record?.status!=='pending';
   $('travel-draft-dialog').showModal();placeFilingToast();
@@ -1466,6 +1464,6 @@ $('employee-travel-search').addEventListener('input',renderTravelHistory);
 $('employee-travel-filter').addEventListener('change',renderTravelHistory);
 setInterval(()=>{if(account&&!document.hidden&&!travelSaveBusy&&!$('travel-draft-dialog').open&&!document.querySelector('[data-view=travel-history]').classList.contains('hidden'))void loadTravelHistory(true);},15000);
 
-for(const id of ['travel-draft-close','travel-draft-back'])$(id).addEventListener('click',()=>{if(!travelSaveBusy)$('travel-draft-dialog').close();});
+$('travel-draft-close').addEventListener('click',()=>{if(!travelSaveBusy)$('travel-draft-dialog').close();});
 
 call('me').then(show).catch(()=>show(null));
