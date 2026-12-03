@@ -60,3 +60,50 @@
 .workspace #leave-date-picker .aja-calendar-days button:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:460px){.workspace #leave-list-panel .profile-select-field{flex:1 1 100%;width:100%}}
 @media(prefers-reduced-motion:reduce){.workspace :is(#leave-pilot-panel,#leave-list-panel) :is(.profile-select-trigger,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button,.travel-date-control){transition:none}}
+
+/* Leave choices are sized to their content rather than the panel width.
+   Keep the left form and the right summary panels in their existing layout. */
+.workspace #leave-pilot-panel .leave-fields{grid-template-columns:repeat(2,minmax(0,1fr));max-width:620px;gap:13px 14px;align-items:start}
+.workspace #leave-pilot-panel .leave-type-field{width:100%;max-width:350px}
+.workspace #leave-pilot-panel .leave-type-field .profile-select-menu{scrollbar-width:thin;scrollbar-color:#bdcbe1 transparent}
+.workspace #leave-pilot-panel .leave-choice-group{position:relative;box-sizing:border-box;max-width:100%;min-width:0;margin-top:4px}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments]{
+  display:grid;grid-template-columns:repeat(var(--choice-count,2),minmax(0,1fr));gap:0;
+  width:min(100%,420px);padding:3px;border-radius:10px;background:rgba(203,217,236,.48);
+  isolation:isolate;
+}
+.workspace #leave-pilot-panel .leave-choice-indicator{
+  display:none;position:absolute;left:3px;top:3px;bottom:3px;
+  width:calc((100% - 6px)/var(--choice-count,2));border-radius:7px;
+  background:linear-gradient(135deg,#dce8fa,#bfd4ef);box-shadow:0 1px 3px #284e8620;
+  pointer-events:none;z-index:0;opacity:0;transform:translateX(calc(var(--choice-index,0)*100%));
+  transition:transform .32s cubic-bezier(.25,.7,.25,1),opacity .18s ease;
+}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice-indicator{display:block}
+.workspace #leave-pilot-panel .leave-choice-group[data-selected=true] .leave-choice-indicator{opacity:1}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice{
+  position:relative;z-index:1;box-sizing:border-box;min-width:0;min-height:30px;padding:5px 8px;
+  border:0;border-radius:7px;background:transparent;color:#52647f;box-shadow:none;
+  font:600 11.5px/1.35 "Segoe UI",system-ui,sans-serif;white-space:normal;
+  cursor:pointer;transition:color .18s ease;
+}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice:is(:hover,:focus-visible):not(:disabled){color:#1555d6;background:transparent;box-shadow:none}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice[aria-checked=true]{color:#244b9a;font-weight:700}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice:focus-visible{outline:2px solid #7295ce;outline-offset:-2px}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice:disabled{opacity:.6;cursor:not-allowed}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=radio]{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=radio-stack]{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice{
+  display:flex;align-items:center;gap:8px;text-align:left;padding:4px 2px;min-height:28px;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice::before{
+  content:"";box-sizing:border-box;flex:0 0 15px;width:15px;height:15px;
+  border-radius:50%;border:1px solid #94a8c5;background:#f6f8fc;transition:border-color .18s ease,background .18s ease;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice[aria-checked=true]::before{
+  border-color:#2563eb;background:radial-gradient(circle,#2563eb 0 4px,transparent 4.5px),#f6f8fc;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice:hover::before{border-color:#2563eb}
+.workspace #leave-pilot-panel #leave-details-field textarea{display:block;min-height:68px;height:68px}
+@media(max-width:740px){.workspace #leave-pilot-panel .leave-fields{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.workspace #leave-pilot-panel :is(.leave-choice-indicator,.leave-choice,.leave-choice::before){transition:none}}
