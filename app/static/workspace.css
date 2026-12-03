@@ -1843,3 +1843,43 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace :is(.attendance-directory,.profile-table,.activity-table) tbody :is(button,a,[role=button]):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
 
 .workspace :is(#aja-filings-panel,#employee-travel-panel) input.aja-selection-check.aja-selection-ineligible:disabled{opacity:.38;cursor:not-allowed}
+
+/* Employee directory category filters: neutral inactive counts and one sliding capsule. */
+.workspace #employee-profile-panel .category-tabs{
+  position:relative;isolation:isolate;
+}
+.workspace #employee-profile-panel .category-tabs::before{
+  content:"";position:absolute;left:0;top:0;z-index:0;pointer-events:none;
+  width:var(--profile-indicator-w,0px);height:var(--profile-indicator-h,0px);
+  transform:translate3d(var(--profile-indicator-x,0px),var(--profile-indicator-y,0px),0);
+  border-radius:999px;
+  background:color-mix(in srgb,var(--profile-indicator-tint,#d3e3fb) 86%,var(--profile-indicator-accent,#2458b4));
+  opacity:0;
+}
+.workspace #employee-profile-panel .category-tabs.indicator-ready::before{opacity:1}
+.workspace #employee-profile-panel .category-tabs.indicator-animate::before{
+  transition:transform .36s cubic-bezier(.22,.8,.25,1),width .36s cubic-bezier(.22,.8,.25,1),height .36s cubic-bezier(.22,.8,.25,1),background-color .28s ease;
+}
+.workspace #employee-profile-panel .category-tab{
+  position:relative;z-index:1;
+  transition:background-color .22s ease,color .22s ease;
+}
+.workspace #employee-profile-panel .category-tab:not(.active),
+.workspace #employee-profile-panel .category-tab:not(.active):is(:hover,:focus-visible){
+  background:transparent;color:#52647f;box-shadow:none;
+}
+.workspace #employee-profile-panel .category-tab:not(.active):is(:hover,:focus-visible){color:#344760}
+.workspace #employee-profile-panel .category-tab:not(.active) span,
+.workspace #employee-profile-panel .category-tab:not(.active):is(:hover,:focus-visible) span{
+  background:#f1f3f6;color:#52647f;box-shadow:none;
+}
+.workspace #employee-profile-panel .category-tab span::before{content:none}
+.workspace #employee-profile-panel .category-tabs.indicator-ready .category-tab,
+.workspace #employee-profile-panel .category-tabs.indicator-ready .category-tab.active:is(:hover,:focus-visible){
+  background:transparent;
+}
+@media(prefers-reduced-motion:reduce){
+  .workspace #employee-profile-panel .category-tabs.indicator-animate::before,
+  .workspace #employee-profile-panel .category-tab,
+  .workspace #employee-profile-panel .category-tab span{transition:none}
+}
