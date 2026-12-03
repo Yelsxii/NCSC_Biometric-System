@@ -1267,7 +1267,7 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 @media(prefers-reduced-motion:reduce){#profile-dialog :is(.profile-close,.app-dialog-footer .button,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button){transition:none;transform:none!important}}
 
 /* Employee archive confirmation and reversible five-second notification. */
-#profile-archive-dialog{--confirm-accent:#e83b51;--confirm-hover:#cb2b40;--confirm-soft:#fff3f5;width:min(330px,calc(100vw - 24px));height:fit-content;max-height:calc(100dvh - 24px);border:1px solid #fff;border-radius:16px;background:#fff;box-shadow:0 18px 64px #17254e25;overflow:hidden}
+#profile-archive-dialog{--confirm-accent:var(--filing-danger);--confirm-hover:var(--filing-danger-hover);--confirm-soft:#fff3f5;width:min(330px,calc(100vw - 24px));height:fit-content;max-height:calc(100dvh - 24px);border:1px solid #fff;border-radius:16px;background:#fff;box-shadow:0 18px 64px #17254e25;overflow:hidden}
 #profile-archive-dialog[data-action=restore]{--confirm-accent:#244b9a;--confirm-hover:#173b83;--confirm-soft:#edf3fc}
 #profile-archive-dialog .app-dialog-body{padding:18px 22px 15px;text-align:center;overflow:auto;min-height:0}
 #profile-archive-dialog .profile-archive-art{display:flex;justify-content:center;align-items:center;margin:0 auto 14px;width:118px;height:101px}
@@ -1636,7 +1636,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 #admin-aja-preview-dialog #admin-aja-authorization-form .admin-aja-review-actions .button{width:100%;min-width:0;padding-inline:6px;white-space:normal;height:33px;min-height:33px;font-size:11px;border-radius:8px}
 #admin-aja-authorization-form{gap:7px}
 #admin-aja-auth-approve:not(:disabled){background:#244b9a;color:#fff}
-#admin-aja-auth-deny:not(:disabled){background:#fbe5ea;color:#a9233d}
+
 
 /* HR inbox: unread is independent of the official status chip. */
 /* Inbox rows: distinct blue fill and left accent without extra markers or shifting columns. */
@@ -1840,3 +1840,6 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel.aja-selection-mode .profile-table tbody tr:has(.aja-selection-check) :is(.id-cell,.profile-position-cell,.department-name,.admin-aja-employee-cell strong){color:#334d73;text-shadow:none}
 .workspace #aja-filings-panel.aja-selection-mode .profile-table tbody tr:has(.aja-selection-check) :is(.admin-aja-status-chip,.aja-filing-status){background-color:var(--aja-pill-bg);color:var(--aja-pill-ink);text-shadow:none;box-shadow:none}
 .workspace #aja-filings-panel.aja-selection-mode .profile-table tbody tr.aja-selection-selected>td{background:#d7e5fa!important}
+
+/* Shared destructive-action palette, distinct from dismissal and restoration. */
+:root{--filing-danger:#b32648;--filing-danger-hover:#921e3a;--filing-danger-active:#7e1932;--filing-danger-disabled-bg:#f3e8ed;--filing-danger-disabled-ink:#9a7582;--filing-danger-focus:#cf6674;--filing-danger-shadow:#b3264826}

@@ -217,12 +217,10 @@ body.print-document{box-sizing:border-box;margin:0;padding:var(--paper-margin);w
 :is(#admin-aja-preview-dialog .admin-aja-review-actions,#admin-travel-dialog .travel-draft-footer,#travel-draft-dialog .travel-draft-footer,#aja-completion-dialog .aja-complete-footer) .button{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:0;flex:0 0 auto;height:33px;min-height:33px;padding:0 14px;border:0;border-radius:8px;font-size:11px;font-weight:650;line-height:1.2;white-space:nowrap;box-shadow:none;cursor:pointer;transition:background-color .22s ease,color .22s ease,transform .22s ease,box-shadow .22s ease}
 :is(#admin-aja-approve,#admin-travel-approve,#travel-draft-submit,#aja-complete-submit){background:#244b9a;color:#fff}
 :is(#admin-aja-approve,#admin-travel-approve,#travel-draft-submit,#aja-complete-submit):not(:disabled):is(:hover,:focus-visible){background:#173b83;transform:translateY(-1px);box-shadow:0 3px 8px #244b9a22}
-:is(#admin-aja-disapprove,#admin-travel-decline,#travel-draft-cancel){background:#fbe8ed;color:#b32648}
-:is(#admin-aja-disapprove,#admin-travel-decline,#travel-draft-cancel):not(:disabled):is(:hover,:focus-visible){background:#f5d7e0;color:#99213d;transform:translateY(-1px)}
 :is(#admin-aja-preview-dialog .admin-aja-review-actions,#admin-travel-dialog .travel-draft-footer,#travel-draft-dialog .travel-draft-footer,#aja-completion-dialog .aja-complete-footer) .button:focus-visible{outline:2px solid #7095d1;outline-offset:2px}
 :is(#admin-aja-preview-dialog .admin-aja-review-actions,#admin-travel-dialog .travel-draft-footer,#travel-draft-dialog .travel-draft-footer,#aja-completion-dialog .aja-complete-footer) .button:not(:disabled):active{transform:scale(.98)}
 :is(#admin-aja-preview-dialog .admin-aja-review-actions,#admin-travel-dialog .travel-draft-footer,#travel-draft-dialog .travel-draft-footer,#aja-completion-dialog .aja-complete-footer) .button:disabled{background:#e1e8f3;color:#8293b0;opacity:1;cursor:not-allowed;transform:none;box-shadow:none}
-:is(#admin-aja-preview-dialog #admin-aja-disapprove,#admin-travel-dialog #admin-travel-decline,#travel-draft-dialog #travel-draft-cancel):disabled{background:#f3e8ed;color:#ad8f9b}
+
 .admin-aja-review-error{font-size:11px;color:#b32638;background:#fbe2e7;padding:8px;border-radius:7px;overflow-wrap:anywhere}
 .admin-aja-review-result{display:flex;flex-direction:column;gap:6px;border-top:1px solid #dce5f1;padding-top:9px;color:#52688a;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
 .admin-aja-review-result p{margin:0;white-space:pre-wrap}
@@ -267,8 +265,6 @@ body.print-document{box-sizing:border-box;margin:0;padding:var(--paper-margin);w
 #admin-aja-cancel-reason{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#243e68;line-height:1.45}
 #admin-aja-cancel-decline{background:#eaf0fa;color:#31588e}
 #admin-aja-cancel-decline:not(:disabled):is(:hover,:focus-visible){background:#dbe7fa;color:#244b9a;transform:translateY(-1px)}
-#admin-aja-cancel-confirm{background:#244b9a;color:#fff}
-#admin-aja-cancel-confirm:not(:disabled):is(:hover,:focus-visible){background:#173b83;transform:translateY(-1px)}
 #admin-aja-cancel-form .admin-aja-review-actions{flex-wrap:wrap}
 
 
@@ -345,3 +341,11 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 @media(prefers-reduced-motion:reduce){.admin-aja-loading>span{animation:none}}
 
 /* Draft review and AJA completion use the header X for dismissal. */
+
+/* Shared cancellation and decline actions in both portals. */
+:is(#admin-aja-preview-dialog #admin-aja-disapprove,#admin-aja-preview-dialog #admin-aja-auth-deny,#admin-aja-preview-dialog #admin-aja-cancel-confirm,#admin-travel-dialog #admin-travel-decline,#travel-draft-dialog #travel-draft-cancel,#dtr-preview-dialog #aja-preview-cancel){background:var(--filing-danger);color:#fff;border-color:transparent;box-shadow:none}
+:is(#admin-aja-preview-dialog #admin-aja-disapprove,#admin-aja-preview-dialog #admin-aja-auth-deny,#admin-aja-preview-dialog #admin-aja-cancel-confirm,#admin-travel-dialog #admin-travel-decline,#travel-draft-dialog #travel-draft-cancel,#dtr-preview-dialog #aja-preview-cancel):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-hover);color:#fff;transform:translateY(-1px);box-shadow:0 3px 8px var(--filing-danger-shadow)}
+:is(#admin-aja-preview-dialog #admin-aja-disapprove,#admin-aja-preview-dialog #admin-aja-auth-deny,#admin-aja-preview-dialog #admin-aja-cancel-confirm,#admin-travel-dialog #admin-travel-decline,#travel-draft-dialog #travel-draft-cancel,#dtr-preview-dialog #aja-preview-cancel):not(:disabled):active{background:var(--filing-danger-active);transform:scale(.98);box-shadow:none}
+:is(#admin-aja-preview-dialog #admin-aja-disapprove,#admin-aja-preview-dialog #admin-aja-auth-deny,#admin-aja-preview-dialog #admin-aja-cancel-confirm,#admin-travel-dialog #admin-travel-decline,#travel-draft-dialog #travel-draft-cancel,#dtr-preview-dialog #aja-preview-cancel):focus-visible{outline:2px solid var(--filing-danger-focus);outline-offset:2px}
+:is(#admin-aja-preview-dialog #admin-aja-disapprove,#admin-aja-preview-dialog #admin-aja-auth-deny,#admin-aja-preview-dialog #admin-aja-cancel-confirm,#admin-travel-dialog #admin-travel-decline,#travel-draft-dialog #travel-draft-cancel,#dtr-preview-dialog #aja-preview-cancel):disabled{background:var(--filing-danger-disabled-bg);color:var(--filing-danger-disabled-ink);opacity:1;cursor:not-allowed;transform:none;box-shadow:none}
+@media(prefers-reduced-motion:reduce){:is(#admin-aja-preview-dialog #admin-aja-disapprove,#admin-aja-preview-dialog #admin-aja-auth-deny,#admin-aja-preview-dialog #admin-aja-cancel-confirm,#admin-travel-dialog #admin-travel-decline,#travel-draft-dialog #travel-draft-cancel,#dtr-preview-dialog #aja-preview-cancel){transition:none;transform:none!important}}
