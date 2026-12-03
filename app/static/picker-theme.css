@@ -23,7 +23,7 @@
 #aja-completion-dialog :is(#aja-time-picker,.aja-actual-menu),
 :is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu,
 #day-review-dialog #clock-picker,
-:is(#profile-action-menu,#admin-aja-action-menu){
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu){
   background:var(--picker-surface);
   border:1px solid var(--picker-edge);
   border-radius:var(--picker-radius);
