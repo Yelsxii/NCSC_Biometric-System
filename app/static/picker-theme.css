@@ -19,9 +19,9 @@
   --rail-popover-hover:#ffffff;
   --rail-popover-selected:#ffffff;
 }
-.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#aja-time-picker),
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker),
 #aja-completion-dialog :is(#aja-time-picker,.aja-actual-menu),
-:is(#profile-dialog,#aja-filings-panel) .profile-select-menu,
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu,
 #day-review-dialog #clock-picker,
 :is(#profile-action-menu,#admin-aja-action-menu){
   background:var(--picker-surface);
@@ -35,19 +35,19 @@
   :root{--picker-surface:rgba(255,255,255,.88);--rail-popover-surface:#14284e}
 }
 /* Calendar and time grids keep filled selections for clear multi-date/range feedback. */
-.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#aja-time-picker) .month-picker-grid button,
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button,
 #aja-completion-dialog #aja-time-picker .aja-time-list button{
   transition:color .18s ease,background-color .18s ease,border-color .18s ease;
 }
-.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#aja-time-picker) .month-picker-grid button:not(:disabled):not([aria-pressed=true]):not(.is-range-middle):is(:hover,:focus-visible),
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button:not(:disabled):not([aria-pressed=true]):not(.is-range-middle):is(:hover,:focus-visible),
 #aja-completion-dialog #aja-time-picker .aja-time-list button:not(:disabled):not([aria-pressed=true]):is(:hover,:focus-visible){
   background:var(--picker-hover-tint);color:var(--picker-hover);box-shadow:none;
 }
-.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#aja-time-picker) .month-picker-grid button[aria-pressed=true],
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button[aria-pressed=true],
 #aja-completion-dialog #aja-time-picker .aja-time-list button[aria-pressed=true]{
   background:var(--picker-choice-bg);color:#fff;box-shadow:none;
 }
-.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#aja-time-picker) .month-picker-grid button[aria-pressed=true]:not(:disabled):is(:hover,:focus-visible),
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button[aria-pressed=true]:not(:disabled):is(:hover,:focus-visible),
 #aja-completion-dialog #aja-time-picker .aja-time-list button[aria-pressed=true]:not(:disabled):is(:hover,:focus-visible){
   background:var(--picker-selected);color:#fff;
 }
@@ -55,14 +55,14 @@
   background:#cddff8;color:var(--picker-hover);
 }
 /* Year/month navigation, close controls and time steppers remain stationary on hover. */
-.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker) .month-picker-year button:not(:disabled):is(:hover,:focus-visible),
-.workspace :is(#aja-date-picker,#travel-date-picker) .month-picker-year .calendar-period-part:not(:disabled):is(:hover,:focus-visible),
-.workspace :is(#aja-date-picker,#travel-date-picker,#aja-time-picker) :is(.aja-picker-close,#aja-time-close):not(:disabled):is(:hover,:focus-visible),
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker) .month-picker-year button:not(:disabled):is(:hover,:focus-visible),
+.workspace :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .month-picker-year .calendar-period-part:not(:disabled):is(:hover,:focus-visible),
+.workspace :is(#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) :is(.aja-picker-close,#aja-time-close):not(:disabled):is(:hover,:focus-visible),
 #aja-completion-dialog #aja-time-picker #aja-time-close:not(:disabled):is(:hover,:focus-visible),
 #day-review-dialog #clock-picker :is(.clock-part button,#clock-picker-close):not(:disabled):is(:hover,:focus-visible){
   background:var(--picker-hover-tint);color:var(--picker-hover);transform:none;
 }
-.workspace :is(#aja-date-picker,#travel-date-picker) .aja-date-modes{
+.workspace :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-date-modes{
   background:rgba(203,217,236,.45);
 }
 #day-review-dialog #clock-picker .clock-part input{
@@ -72,21 +72,21 @@
   transition:background-color .18s ease,color .18s ease;
 }
 /* List-style dropdowns: brighter text, no filled selection row. */
-:is(#profile-dialog,#aja-filings-panel) .profile-select-menu button,
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu button,
 #aja-completion-dialog .aja-actual-menu button{
   background:transparent;border-color:transparent;color:var(--picker-ink);box-shadow:none;
   transition:color .18s ease;
 }
-:is(#profile-dialog,#aja-filings-panel) .profile-select-menu button:not([aria-selected=true]):not(:disabled):is(:hover,:focus-visible),
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu button:not([aria-selected=true]):not(:disabled):is(:hover,:focus-visible),
 #profile-dialog .profile-position-menu button[data-keyboard-active]:not([aria-selected=true]),
 #aja-completion-dialog .aja-actual-menu button:not([aria-selected=true]):not(:disabled):is(:hover,:focus-visible){
   background:transparent;border-color:transparent;color:var(--picker-hover);
 }
-:is(#profile-dialog,#aja-filings-panel) .profile-select-menu button[aria-selected=true],
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu button[aria-selected=true],
 #aja-completion-dialog .aja-actual-menu button[aria-selected=true]{
   background:transparent;border-color:transparent;color:var(--picker-selected);font-weight:700;box-shadow:none;
 }
-:is(#profile-dialog,#aja-filings-panel) .profile-select-menu button[aria-selected=true]:is(:hover,:focus-visible),
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu button[aria-selected=true]:is(:hover,:focus-visible),
 #aja-completion-dialog .aja-actual-menu button[aria-selected=true]:is(:hover,:focus-visible){
   background:transparent;border-color:transparent;color:var(--picker-hover);
 }
@@ -109,20 +109,20 @@
   }
 }
 /* Keep Apply distinct from Clear and retain keyboard outlines and disabled states. */
-.workspace :is(#aja-date-picker,#travel-date-picker,#aja-time-picker) .aja-picker-actions .button.outline:not(:disabled):is(:hover,:focus-visible),
+.workspace :is(#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .aja-picker-actions .button.outline:not(:disabled):is(:hover,:focus-visible),
 #aja-completion-dialog #aja-time-picker .aja-picker-actions .button.outline:not(:disabled):is(:hover,:focus-visible),
 #day-review-dialog #clock-picker .clock-picker-actions .button.outline:not(:disabled):is(:hover,:focus-visible){
   background:var(--picker-hover-tint);color:var(--picker-hover);transform:none;
 }
-.workspace :is(#aja-date-picker,#travel-date-picker,#aja-time-picker) .aja-picker-actions .button.primary:not(:disabled):is(:hover,:focus-visible),
+.workspace :is(#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .aja-picker-actions .button.primary:not(:disabled):is(:hover,:focus-visible),
 #aja-completion-dialog #aja-time-picker .aja-picker-actions .button.primary:not(:disabled):is(:hover,:focus-visible),
 #day-review-dialog #clock-picker .clock-picker-actions .button.primary:not(:disabled):is(:hover,:focus-visible){
   background:var(--picker-hover);color:#fff;transform:none;
 }
 @media(prefers-reduced-motion:reduce){
-  .workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#aja-time-picker) button,
+  .workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) button,
   #aja-completion-dialog :is(#aja-time-picker,.aja-actual-menu) button,
-  :is(#profile-dialog,#aja-filings-panel) .profile-select-menu button,
+  :is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu button,
   #day-review-dialog #clock-picker button{transition:none}
 }
 
