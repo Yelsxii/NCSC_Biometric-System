@@ -436,13 +436,13 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 /* Filing status pickers only: flat, text-led selection across HR and employee portals.
    The AJA custom popover and Travel Order native picker retain their existing behavior. */
 #aja-filings-panel .profile-select-menu {
-  background:rgba(255,255,255,.52);
+  background:rgba(255,255,255,.44);
   backdrop-filter:blur(7px) saturate(115%);
   -webkit-backdrop-filter:blur(7px) saturate(115%);
-  border:1px solid rgba(193,211,237,.9);
+  border:1px solid rgba(255,255,255,.25);
   border-radius:12px;
   padding:5px 7px;
-  box-shadow:0 10px 26px rgba(24,43,73,.12),inset 0 1px 0 rgba(255,255,255,.55);
+  box-shadow:0 8px 24px rgba(24,43,73,.12);
 }
 #aja-filings-panel .profile-select-menu button {
   min-height:31px;
@@ -484,13 +484,13 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 }
 @supports (appearance:base-select) and selector(::picker(select)) {
   :is(#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter)::picker(select) {
-    background:rgba(255,255,255,.52);
+    background:rgba(255,255,255,.44);
     backdrop-filter:blur(7px) saturate(115%);
     -webkit-backdrop-filter:blur(7px) saturate(115%);
-    border:1px solid rgba(193,211,237,.9);
+    border:1px solid rgba(255,255,255,.25);
     border-radius:12px;
     padding:5px 7px;
-    box-shadow:0 10px 26px rgba(24,43,73,.12),inset 0 1px 0 rgba(255,255,255,.55);
+    box-shadow:0 8px 24px rgba(24,43,73,.12);
   }
   :is(#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter) option {
     min-height:31px;
