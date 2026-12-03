@@ -42,3 +42,21 @@
 .leave-review-dialog textarea,.leave-review-dialog input{display:block;box-sizing:border-box;width:100%;margin-top:4px;background:#f6f8fc;border:1px solid #dce5f2;border-radius:8px;padding:9px;color:#243e68}
 .leave-review-dialog .app-dialog-footer{flex-wrap:wrap}
 @media(max-width:740px){.workspace #leave-pilot-panel .leave-fields,.leave-review-data{grid-template-columns:1fr}.workspace .leave-toolbar{flex-wrap:wrap}}
+
+/* Native controls remain a fallback, and carry the original form values.
+   Enhanced triggers follow the existing employee profile and travel fields. */
+.workspace #leave-pilot-panel .profile-select-field,.workspace #leave-pilot-panel .leave-date-field{position:relative;min-width:0}
+.workspace #leave-pilot-panel .leave-date-field.enhanced input[type=date]{position:absolute!important;inset:auto!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
+.workspace #leave-pilot-panel .profile-select-trigger{box-sizing:border-box;width:100%;min-width:0;height:33px;min-height:33px;margin-top:4px;padding:5px 9px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;font:600 12px "Segoe UI",system-ui,sans-serif;box-shadow:none;transition:background-color .18s ease,border-color .18s ease,color .18s ease}
+.workspace #leave-pilot-panel .profile-select-trigger[data-empty=true]{color:#8698b3;font-weight:500}
+.workspace #leave-pilot-panel .profile-select-trigger:is(:hover,[aria-expanded=true]):not(:disabled){background:#e3edfc;border-color:#a5bce2;color:#244b9a}
+.workspace #leave-pilot-panel .profile-select-trigger:focus-visible,.workspace #leave-pilot-panel .travel-date-control:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+.workspace #leave-pilot-panel :is(.profile-select-trigger,.travel-date-control):disabled{opacity:.6;cursor:not-allowed}
+.workspace #leave-list-panel .profile-select-field{position:relative;flex:0 1 200px;width:200px;min-width:0}
+.workspace #leave-list-panel .profile-select-trigger{box-sizing:border-box;width:100%;height:38px;min-height:38px;margin-top:4px;padding:0 12px;border:1px solid #c4d3ec;border-radius:9px;background:#f8faff;color:#203b67;font:650 11.5px "Segoe UI",system-ui,sans-serif;box-shadow:none;transition:background-color .22s ease,border-color .22s ease,color .22s ease}
+.workspace #leave-list-panel .profile-select-trigger:is(:hover,[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2;color:#244b9a}
+.workspace #leave-list-panel .profile-select-trigger:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+.workspace #leave-date-picker .aja-picker-actions .button:disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed}
+.workspace #leave-date-picker .aja-calendar-days button:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:460px){.workspace #leave-list-panel .profile-select-field{flex:1 1 100%;width:100%}}
+@media(prefers-reduced-motion:reduce){.workspace :is(#leave-pilot-panel,#leave-list-panel) :is(.profile-select-trigger,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button,.travel-date-control){transition:none}}
