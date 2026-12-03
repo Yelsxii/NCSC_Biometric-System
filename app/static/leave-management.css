@@ -178,26 +178,27 @@
 }
 .workspace #leave-pilot-panel .leave-summary-ticket{
   display:grid;flex:1 0 auto;grid-template-rows:auto auto minmax(min-content,1fr);
-  align-content:start;gap:14px;padding:13px 12px 0;
+  align-content:start;gap:16px;padding:14px 14px 12px;
   background:#f2f5fa;border:0;border-radius:10px;
 }
 .workspace #leave-pilot-panel .leave-summary-ticket dl{margin:0;min-width:0}
 .workspace #leave-pilot-panel .leave-summary-ticket dt,
 .workspace #leave-pilot-panel .leave-summary-caption{
-  margin:0 0 4px;color:#657997;font-size:10px;font-weight:600;line-height:1.4;
+  margin:0 0 5px;color:#657997;font-size:11px;font-weight:600;line-height:1.4;
 }
 .workspace #leave-pilot-panel .leave-summary-ticket dd{
-  margin:0;min-width:0;color:#243e68;font-size:12px;font-weight:600;
+  margin:0;min-width:0;color:#243e68;font-size:13px;font-weight:600;
   line-height:1.4;overflow-wrap:anywhere;
 }
-.workspace #leave-pilot-panel #leave-summary-type{color:#244b9a;font-size:13px;font-weight:700}
-.workspace #leave-pilot-panel .leave-summary-period{min-width:0}
+.workspace #leave-pilot-panel #leave-summary-type{color:#244b9a;font-size:15px;font-weight:700;line-height:1.35}
+.workspace #leave-pilot-panel :is(#leave-summary-start,#leave-summary-end){font-size:15px;font-weight:700;line-height:1.35}
+.workspace #leave-pilot-panel .leave-summary-period{min-width:0;padding-top:2px}
 .workspace #leave-pilot-panel .leave-summary-route{
-  display:grid;grid-template-columns:minmax(0,auto) minmax(18px,1fr) minmax(0,auto);
-  align-items:center;gap:9px;
+  display:grid;grid-template-columns:minmax(0,auto) minmax(24px,1fr) minmax(0,auto);
+  align-items:end;gap:10px;
 }
 .workspace #leave-pilot-panel .leave-summary-route>dl:last-child{text-align:right}
-.workspace #leave-pilot-panel .leave-summary-route dt{font-size:10px;font-weight:500}
+.workspace #leave-pilot-panel .leave-summary-route dt{font-size:11px;font-weight:500;margin-bottom:4px}
 .workspace #leave-pilot-panel .leave-summary-route .aja-ticket-connector{
   align-self:end;min-width:24px;margin:0 0 2px;
 }
@@ -210,14 +211,19 @@
 }
 .workspace #leave-pilot-panel .leave-summary-ticket .leave-summary-metrics{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
-  align-items:center;align-content:center;align-self:stretch;min-height:64px;
-  margin:0 -12px;padding:12px;
-  background:#e5edf9;border:0;border-radius:0 0 10px 10px;
+  align-items:start;align-content:start;align-self:stretch;min-height:76px;
+  box-sizing:border-box;margin:0;padding:14px 16px;
+  background:#e5edf9;border:0;border-radius:9px;
 }
+.workspace #leave-pilot-panel .leave-summary-metrics>div{
+  display:grid;grid-template-rows:auto minmax(24px,auto);align-content:start;min-width:0;
+}
+.workspace #leave-pilot-panel .leave-summary-metrics dt{margin:0 0 6px;font-size:11px;line-height:1.35}
+.workspace #leave-pilot-panel .leave-summary-metrics dd{align-self:start;margin:0;font-size:13px;line-height:1.4}
 .workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-days{
-  font-size:23px;color:#2458b4;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums;
+  font-size:20px;color:#2458b4;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;
 }
-.workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-commutation{color:#244b9a;font-weight:650}
+.workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-commutation{color:#244b9a;font-weight:650;line-height:24px}
 .workspace #leave-pilot-panel .leave-application-summary .leave-hint{margin:10px 0 0;flex:none}
 @media(max-width:460px){
   .workspace #leave-pilot-panel .aja-side .leave-employee-meta{grid-template-columns:minmax(0,1fr);gap:9px}
@@ -225,4 +231,7 @@
   .workspace #leave-pilot-panel .aja-side .leave-employee-meta>div:last-child{padding:9px 0 0;border-top:1px solid #dce5f2}
   .workspace #leave-pilot-panel .aja-side .leave-employee-meta>div+div::before{content:none}
   .workspace #leave-pilot-panel .leave-summary-route{gap:5px}
+  .workspace #leave-pilot-panel :is(#leave-summary-start,#leave-summary-end){font-size:13px}
+  .workspace #leave-pilot-panel .leave-summary-ticket{padding:12px;gap:12px}
+  .workspace #leave-pilot-panel .leave-summary-ticket .leave-summary-metrics{padding:12px;gap:10px}
 }
