@@ -952,13 +952,15 @@ employeeCompactRail.addEventListener('change',()=>{
   employeeOpenFlyout='';
   renderEmployeeDocumentGroups();
 });
-document.addEventListener('pointerdown',event=>{
-  if(employeeCompactRail.matches&&!event.target.closest('#workspace [data-doc-group]'))setEmployeeDocumentGroup('');
+// Keep pointer dismissal separate from selection. Moving focus between rail
+// buttons must not collapse an item's flyout before its click is dispatched.
+const employeeNav=document.querySelector('#workspace .sidebar .nav');
+document.addEventListener('click',event=>{
+  if(employeeCompactRail.matches&&!employeeNav.contains(event.target))setEmployeeDocumentGroup('');
 });
 document.addEventListener('focusin',event=>{
-  if(!employeeCompactRail.matches)return;
-  const open=document.querySelector('#workspace [data-doc-group].is-open');
-  if(open&&!open.contains(event.target))setEmployeeDocumentGroup('');
+  if(!employeeCompactRail.matches||employeeNav.contains(event.target))return;
+  if(document.querySelector('#workspace [data-doc-group].is-open'))setEmployeeDocumentGroup('');
 });
 document.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||!employeeCompactRail.matches)return;
@@ -968,15 +970,22 @@ document.addEventListener('keydown',event=>{
   setEmployeeDocumentGroup('');
   open.querySelector('[data-doc-toggle]').focus({preventScroll:true});
 });
-document.querySelectorAll('#workspace [data-doc-toggle]').forEach(button=>button.addEventListener('click',()=>{
-  if(busyFiling||filingActionBusy)return;
-  setEmployeeDocumentGroup(button.dataset.docToggle,button.getAttribute('aria-expanded')!=='true');
-}));
-document.querySelectorAll('#workspace .nav-item[data-page]').forEach(button=>button.addEventListener('click',()=>{
+employeeNav.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button||!employeeNav.contains(button)||button.disabled||!account)return;
+  if(button.matches('[data-doc-toggle]')){
+    setEmployeeDocumentGroup(button.dataset.docToggle,button.getAttribute('aria-expanded')!=='true');
+    return;
+  }
+  if(!button.matches('.nav-item[data-page]'))return;
   if(busyFiling||filingActionBusy||window.NcscLeave?.busy())return;
-  if(employeeCompactRail.matches)button.closest('[data-doc-group]')?.querySelector('[data-doc-toggle]')?.focus({preventScroll:true});
-  selectPage(button.dataset.page);historyMessage('');if(button.dataset.page==='filings')loadFilings();
-}));
+  const page=button.dataset.page;
+  const parent=button.closest('[data-doc-group]')?.querySelector('[data-doc-toggle]');
+  // Select first, then restore focus to the visible parent of the closed flyout.
+  selectPage(page);
+  if(employeeCompactRail.matches)parent?.focus({preventScroll:true});
+  if(page==='filings')void loadFilings();
+});
 $('aja-new-filing').addEventListener('click',()=>{if(!busyFiling&&!filingActionBusy){selectPage('activities');$('aja-date-trigger').focus({preventScroll:true});}});
 const completionDialog=$('aja-completion-dialog');
 function closeCompletion(){if(!completionBusy&&completionDialog.open){closeTimePicker();completionDialog.close();}}
