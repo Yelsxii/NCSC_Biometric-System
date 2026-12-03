@@ -205,24 +205,76 @@
   }
   function setBusy(value){busy=value;dialog.querySelectorAll("button").forEach(b=>b.disabled=value);if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
   function reset(){
-    closePickers();generation++;rows=[];selected=null;busy=false;writing=false;if(dialog.open)dialog.close();
+    closePickers();closeActionMenu();generation++;rows=[];selected=null;busy=false;writing=false;if(dialog.open)dialog.close();
     rowsNode.replaceChildren();$("leave-search").value="";$("leave-filter").value="all";text("leave-count","0 applications");refreshPickers();
     if(form){form.reset();form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=false);error("leave-form-error","");updateOptions();refreshForm();}
   }
+  const actionMenu=$("leave-action-menu");
+  let menuContext=null,confirmCancel=false;
+  function closeActionMenu(restore=false){
+    const context=menuContext;menuContext=null;
+    if(actionMenu?.matches(":popover-open"))actionMenu.hidePopover();
+    if(context){context.trigger.setAttribute("aria-expanded","false");if(restore&&context.trigger.isConnected)context.trigger.focus({preventScroll:true});}
+  }
+  function showActionMenu(trigger,row){
+    if(!actionMenu||busy||!identity())return;
+    if(menuContext?.trigger===trigger){closeActionMenu(true);return;}
+    closePickers();closeActionMenu();
+    if(typeof actionMenu.showPopover!=="function"){void open(row.reference);return;}
+    menuContext={trigger,row,owner:identity()};
+    actionMenu.querySelector('[data-action="cancel"]').hidden=row.status!=="pending";
+    actionMenu.showPopover();
+    const r=trigger.getBoundingClientRect(),w=actionMenu.offsetWidth,h=actionMenu.offsetHeight;
+    actionMenu.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+"px";
+    actionMenu.style.top=Math.max(8,r.bottom+h+14<=innerHeight?r.bottom+6:r.top-h-6)+"px";
+    trigger.setAttribute("aria-expanded","true");actionMenu.querySelector('[data-action="view"]').focus({preventScroll:true});
+  }
+  actionMenu?.addEventListener("click",e=>{
+    const action=e.target.closest("button[data-action]")?.dataset.action,context=menuContext;
+    if(!action||!context||context.owner!==identity())return;
+    closeActionMenu();void open(context.row.reference,action==="cancel");
+  });
+  actionMenu?.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeActionMenu(true);}
+    if(["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();const buttons=[...actionMenu.querySelectorAll("button:not([hidden])")],i=buttons.indexOf(document.activeElement);buttons[(i+(e.key==="ArrowDown"?1:-1)+buttons.length)%buttons.length]?.focus();}
+    if(e.key==="Tab")closeActionMenu(true);
+  });
+  document.addEventListener("pointerdown",e=>{if(menuContext&&!actionMenu.contains(e.target)&&!menuContext.trigger.contains(e.target))closeActionMenu();},true);
+  function filedText(value){
+    if(!value)return "—";
+    const normalized=String(value).replace(" ","T");
+    const date=new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(normalized)?normalized:normalized+"Z");
+    return Number.isNaN(+date)?dateText(String(value).slice(0,10)):new Intl.DateTimeFormat("en-PH",{month:"short",day:"numeric",year:"numeric",timeZone:"Asia/Manila"}).format(date);
+  }
   function render(){
+    closeActionMenu();
     const q=$("leave-search").value.trim().toLowerCase(),filter=$("leave-filter").value;
-    const scoped=rows.filter(r=>(filter==="all"||r.status===filter)&&[r.reference,r.employee_name,r.leave_type,r.start_date,r.end_date].some(v=>String(v||"").toLowerCase().includes(q)));
+    const scoped=rows.filter(r=>(filter==="all"||r.status===filter)&&[r.reference,r.employee_name,r.department,r.leave_type,r.start_date,r.end_date].some(v=>String(v||"").toLowerCase().includes(q)));
     rowsNode.replaceChildren();
-    if(!scoped.length){const tr=rowsNode.insertRow(),td=tr.insertCell();td.colSpan=admin?7:6;td.className="table-empty";td.textContent=rows.length?"No matching applications.":"No leave applications yet.";}
+    if(!scoped.length){const tr=rowsNode.insertRow(),td=tr.insertCell();td.colSpan=admin?8:7;td.className="table-empty";td.textContent=rows.length?"No matching applications.":"No leave applications yet.";}
     for(const [i,r] of scoped.entries()){
       const tr=rowsNode.insertRow();
-      for(const v of [i+1,r.reference,...(admin?[r.employee_name]:[]),r.leave_type,period(r)])tr.insertCell().textContent=v;
-      const status=tr.insertCell(),badge=document.createElement("span");badge.className="leave-status";badge.dataset.status=r.status;badge.textContent=labels[r.status]||"For review";status.append(badge);
+      const addCell=(value,cls)=>{const td=tr.insertCell();td.className=cls;td.textContent=value??"—";return td};
+      addCell(i+1,"id-cell leave-number");
+      if(admin){const td=tr.insertCell(),name=document.createElement("strong"),dep=document.createElement("small");td.className="admin-aja-employee-cell";name.textContent=r.employee_name;dep.textContent=r.department||"—";td.append(name,dep);}
+      addCell(r.reference,"id-cell leave-reference");
+      addCell(filedText(r.filed_at),"department-name");
+      addCell(period(r),"department-name");
+      addCell(r.leave_type,"profile-position-cell");
+      const status=tr.insertCell(),badge=document.createElement("span");badge.className=admin?"admin-aja-status-chip":"aja-filing-status";badge.dataset.status=r.status;badge.textContent=labels[r.status]||"For review";badge.title=badge.textContent;status.append(badge);
       const cell=tr.insertCell();cell.className="directory-action-cell";
-      const button=document.createElement("button");button.type="button";button.className="button outline leave-row-action";button.textContent=admin&&["pending","recommended"].includes(r.status)?"Review":"View";button.addEventListener("click",()=>open(r.reference));cell.append(button);
-      tr.addEventListener("dblclick",e=>{if(!e.target.closest("button"))void open(r.reference)});
+      const button=document.createElement("button");button.type="button";button.dataset.leaveReference=r.reference;
+      if(admin){
+        const review=["pending","recommended"].includes(r.status);button.className="button "+(review?"primary":"outline")+" row-action admin-aja-review-action";button.dataset.actionKind=review?"review":"view";button.textContent=review?"Review":"View";
+        button.setAttribute("aria-label",button.textContent+" "+r.reference);button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","leave-review-dialog");
+        button.addEventListener("click",()=>open(r.reference));
+      }else{
+        button.className="profile-more aja-filing-action";button.setAttribute("aria-label","Actions for "+r.reference);button.setAttribute("aria-haspopup","menu");button.setAttribute("aria-controls","leave-action-menu");button.setAttribute("aria-expanded","false");
+        button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';button.addEventListener("click",()=>showActionMenu(button,r));
+      }
+      cell.append(button);tr.addEventListener("dblclick",e=>{if(!e.target.closest("button")){closeActionMenu();void open(r.reference);}});
     }
-    text("leave-count",scoped.length+" of "+rows.length+" applications");
+    text("leave-count","Showing "+scoped.length+" of "+rows.length+" applications");
   }
   async function load(){
     const owner=identity(),token=++generation;if(!owner)return;
@@ -280,20 +332,20 @@
     $("leave-new").addEventListener("click",()=>selectPage("leave"));
   }
   function addDetail(list,label,value){
-    const div=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value||"—";div.append(dt,dd);list.append(div);
+    const div=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");div.dataset.field=label;dt.textContent=label;dd.textContent=value||"—";div.append(dt,dd);list.append(div);
   }
-  async function open(reference){
+  async function open(reference,focusCancel=false){
     if(busy||!identity())return;
     const owner=identity(),token=++generation;setBusy(true);
     try{
       const r=await request(listPath+"/"+encodeURIComponent(reference));
       if(!isCurrent(owner,token)||!["leave-history","leave-management"].includes(activePage()))return;
-      selected=r;const list=$("leave-review-data");list.replaceChildren();
+      selected=r;confirmCancel=false;if(!admin){$("leave-cancel-confirm").hidden=true;dialog.querySelector("[data-leave-action=cancel]").textContent="Cancel filing";}const list=$("leave-review-data");list.replaceChildren();
       for(const [label,value] of [["Reference",r.reference],["Employee",r.employee_name],["Position",r.position],["Department",r.department],["Type of leave",r.leave_type],["Inclusive dates",period(r)],["Estimated weekdays",String(r.estimated_weekdays)],["Details of leave",r.detail_option],["Additional details",r.details],["Commutation",r.commutation==="requested"?"Requested":"Not requested"],["Status",labels[r.status]],["Review remarks",r.review_note],["Signed decision reference",r.decision_reference]])addDetail(list,label,value);
       error("leave-review-error","");
       if(admin){$("leave-review-controls").hidden=!["pending","recommended"].includes(r.status);$("leave-decision-field").hidden=r.status!=="recommended";$("leave-review-note").value="";$("leave-decision-reference").value="";}
       dialog.querySelectorAll("[data-leave-action]").forEach(b=>{const action=b.dataset.leaveAction;b.hidden=admin?(r.status==="pending"?!["recommend","return"].includes(action):r.status==="recommended"?!action.startsWith("record_"):true):r.status!=="pending";});
-      dialog.showModal();
+      dialog.showModal();if(focusCancel&&!admin&&r.status==="pending")dialog.querySelector("[data-leave-action=cancel]").focus({preventScroll:true});
     }catch(e){if(isCurrent(owner,token))text("leave-count",e.message)}
     finally{if(isCurrent(owner,token))setBusy(false)}
   }
@@ -308,7 +360,7 @@
     const payload=admin?{action,note:$("leave-review-note").value.trim(),decision_reference:$("leave-decision-reference").value.trim()}:{};
     if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason for returning this application.");return;}
     if(action.startsWith("record_")&&!payload.decision_reference){error("leave-review-error","Enter the signed decision reference.");return;}
-    if(action==="cancel"&&!window.confirm("Cancel this pending leave application?"))return;
+    if(action==="cancel"&&!confirmCancel){confirmCancel=true;$("leave-cancel-confirm").hidden=false;b.textContent="Confirm cancellation";return;}
     error("leave-review-error","");writing=true;setBusy(true);
     try{await request(listPath+"/"+encodeURIComponent(ref)+(admin?"/review":"/cancel"),payload);if(isCurrent(owner,token)){dialog.close();notify(admin?"Leave review recorded.":"Leave application cancelled.");void load();}}
     catch(e){if(isCurrent(owner,token))error("leave-review-error",e.message)}
@@ -320,7 +372,7 @@
     busy:()=>writing,
     reset,
     enter(page,before=false){
-      closePickers();
+      closePickers();closeActionMenu();
       if(before||!["leave-history","leave-management"].includes(page)){generation++;if(!writing){setBusy(false);if(dialog.open)dialog.close();}}
       if(before||!["leave","leave-history","leave-management"].includes(page))return;
       if(page==="leave"&&form){const user=identity();if(user){text("leave-employee-name",user.name);text("leave-avatar",user.name?.split(",").map(part=>part.trim()[0]||"").join("").toUpperCase());text("leave-employee-position",user.position);text("leave-employee-department",user.department);}refreshForm();}
@@ -336,7 +388,7 @@
     dateControl=enhanceDates();refreshForm();
   }
   enhanceSelect($("leave-filter"));
-  window.addEventListener("resize",closePickers);
-  $("leave-list-panel").querySelector(".table-wrap").addEventListener("scroll",closePickers,{passive:true});
+  window.addEventListener("resize",()=>{closePickers();closeActionMenu();});
+  $("leave-list-panel").querySelector(".table-wrap").addEventListener("scroll",()=>{closePickers();closeActionMenu();},{passive:true});
   form?.querySelector(".aja-form-body").addEventListener("scroll",()=>pickerControls.forEach(c=>c.close()),{passive:true});
 })();
