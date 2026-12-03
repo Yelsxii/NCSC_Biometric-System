@@ -151,6 +151,11 @@ CREATE TABLE IF NOT EXISTS travel_orders (
  cancelled_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_travel_orders_employee ON travel_orders(employee_code,id DESC);
+CREATE TABLE IF NOT EXISTS travel_employee_archive (
+ order_id INTEGER PRIMARY KEY REFERENCES travel_orders(id),
+ archived_by INTEGER NOT NULL REFERENCES users(id),
+ archived_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS aja_hr_archive (
  reference TEXT PRIMARY KEY,
  event_version TEXT NOT NULL,
@@ -432,7 +437,8 @@ def initialize() -> None:
                  "aja-plans" if "aja_plans" not in tables else
                  "aja-plan-authorization" if "aja_plan_authorizations" not in tables or "aja_plan_cancellation_requests" not in tables or "aja_plan_archive" not in tables else
                  "aja-hr-inbox" if "aja_hr_seen" not in tables else
-                 "travel-orders-and-hr-archive" if "travel_orders" not in tables or "aja_hr_archive" not in tables else None)
+                 "travel-orders-and-hr-archive" if "travel_orders" not in tables or "aja_hr_archive" not in tables else
+                 "travel-employee-archive" if "travel_employee_archive" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:

@@ -1,7 +1,7 @@
 'use strict';
 // Shared selection for AJA histories; active-list archiving is opt-in.
 function createAjaArchiveSelection({host,archived,busy,reference,restore,archive=null,eligible=()=>true}){
-  const panel=host.closest('#aja-filings-panel'),toolbar=panel.querySelector('.admin-aja-toolbar');
+  const panel=host.closest('#aja-filings-panel,#employee-travel-panel'),toolbar=panel.querySelector('.admin-aja-toolbar');
   const header=host.closest('table').tHead.rows[0].cells[0];
   const controls=document.createElement('div');controls.className='aja-selection-controls';controls.hidden=true;
   const count=document.createElement('span');count.className='aja-selection-count';count.setAttribute('role','status');
@@ -24,7 +24,7 @@ function createAjaArchiveSelection({host,archived,busy,reference,restore,archive
     const inArchive=archived(),enabled=inArchive||!!archive,allRows=rows(),list=allRows.filter(x=>inArchive||eligible(x.ref)),available=new Set(list.map(x=>x.ref));
     if(lastScope!==inArchive||!enabled){mode=false;selected.clear();lastScope=inArchive;}
     if(!working)selected=new Set([...selected].filter(ref=>available.has(ref)));
-    controls.hidden=!enabled;toggle.hidden=!mode&&!list.length;toggle.disabled=!enabled||working||busy();
+    controls.hidden=!enabled;toggle.hidden=!mode&&!allRows.length;toggle.disabled=!enabled||working||busy();
     toggle.textContent=mode?'Cancel':'Select';toggle.setAttribute('aria-pressed',String(mode));
     action.hidden=!mode;action.disabled=!enabled||!mode||working||!selected.size||busy();action.textContent=working?(inArchive?'Restoring…':'Archiving…'):(inArchive?'Restore':'Archive')+(selected.size?' ('+selected.size+')':'');
     count.hidden=!mode;count.textContent=mode?selected.size+' selected':'';
@@ -39,7 +39,7 @@ function createAjaArchiveSelection({host,archived,busy,reference,restore,archive
       row.classList.toggle('aja-selection-selected',mode&&canSelect&&selected.has(ref));
       if(!mode){uncheck(row.cells[0]);continue;}
       const input=checkbox(row.cells[0],canSelect?'Select filing '+ref:'Filing '+ref+' is not eligible for archiving');input.checked=canSelect&&selected.has(ref);input.disabled=working||!canSelect;
-      input.title=canSelect?'':'Only eligible reviewed filings can be archived.';
+      input.title=canSelect?'':'This filing cannot be archived in its current status.';
       input.classList.toggle('aja-selection-ineligible',!canSelect);
       input.onchange=()=>{if(working||!canSelect)return;if(input.checked)selected.add(ref);else selected.delete(ref);sync();};
     }

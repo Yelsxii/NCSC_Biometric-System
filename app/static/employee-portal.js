@@ -608,11 +608,12 @@ function closeFilingMenu(restore=false){
 function filingActions(status,canCancel,canRequestCancel){
   return {download:status!=='cancelled',modify:status!=='cancelled'&&(status==='awaiting_signatures'||!!canCancel||!!canRequestCancel)};
 }
-function openFilingMenu(trigger,reference,owner){
+function openFilingMenu(trigger,reference,owner,travel=null){
   if(!owner||owner!==account||filingActionBusy)return;
   if(filingMenuContext?.trigger===trigger){closeFilingMenu(true);return;}
   closeFilingMenu();
-  filingMenuContext={trigger,reference,owner};
+  filingMenuContext={trigger,reference,owner,travel};
+  filingMenu.setAttribute('aria-label',travel?'Travel Order actions':'AJA filing actions');
   const cancelApproved=trigger.dataset.canCancel==='true',late=trigger.dataset.canRequestCancel==='true';
   const planned=trigger.dataset.isPlan==='true';
   const available=planned?{download:false,modify:cancelApproved||late}:filingActions(trigger.dataset.status,cancelApproved,late);
@@ -623,6 +624,7 @@ function openFilingMenu(trigger,reference,owner){
   $('profile-menu-delete').querySelector('span').textContent=late?'Request cancellation':cancelApproved?'Cancel filing':'Delete';
   $('aja-menu-download').hidden=!available.download;
   const archive=$('aja-menu-archive');archive.hidden=trigger.dataset.status!=='cancelled'&&trigger.dataset.archived!=='true';archive.querySelector('span').textContent=trigger.dataset.archived==='true'?'Restore':'Archive';
+  if(travel){$('aja-menu-complete').hidden=true;$('aja-menu-download').hidden=true;$('profile-menu-delete').hidden=true;archive.hidden=!travel.archived&&!travelArchiveEligible(travel);archive.querySelector('span').textContent=travel.archived?'Restore':'Archive';}
   filingMenu.showPopover();
   const r=trigger.getBoundingClientRect(),w=filingMenu.offsetWidth,h=filingMenu.offsetHeight;
   filingMenu.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';
@@ -631,6 +633,7 @@ function openFilingMenu(trigger,reference,owner){
   $('aja-menu-view').focus({preventScroll:true});
 }
 async function runFilingAction(action,context=filingMenuContext){
+  if(context?.travel){if(action==='view'&&context.owner===account&&!travelSaveBusy&&!$('travel-draft-dialog').open){closeFilingMenu();openTravelDetails(context.travel);}return;}
   if(!context||context.owner!==account||filingActionBusy||busyFiling||$('dtr-preview-dialog').open||filingDeleteDialog.open)return;
   closeFilingMenu(true);filingActionBusy=true;context.trigger.disabled=true;context.trigger.setAttribute('aria-busy','true');historyMessage('');
   try{
@@ -672,7 +675,7 @@ async function changeFilingArchive(context){
     if(context.owner===account)void loadFilings(true);
   }
 }
-$('aja-menu-archive').addEventListener('click',()=>void changeFilingArchive(filingMenuContext));
+$('aja-menu-archive').addEventListener('click',()=>{const context=filingMenuContext;if(context?.travel){closeFilingMenu();void changeSelectedTravel([context.reference],!context.travel.archived);}else void changeFilingArchive(context);});
 function updateArchiveNavigation(){
   employeeArchiveSelection?.sync();
   $('aja-history-title').textContent=showArchivedFilings?'Archived AJA Filings':'AJA Filings';
@@ -692,24 +695,25 @@ async function navigateFilingArchive(archived){
 }
 $('aja-archive-toggle').addEventListener('click',()=>void navigateFilingArchive(true));
 $('aja-archive-back').addEventListener('click',()=>void navigateFilingArchive(false));
-employeeArchiveSelection=createAjaArchiveSelection({host:$('aja-filings-rows'),archived:()=>showArchivedFilings,busy:()=>filingActionBusy||busyFiling||completionBusy,reference:row=>row.querySelector('.aja-reference-cell')?.textContent,restore:restoreSelectedEmployeeAja});
-async function restoreSelectedEmployeeAja(references){
-  if(!account||!showArchivedFilings||filingActionBusy||busyFiling||completionBusy||cachedFilings===null)return references;
-  const owner=account,previous=cachedFilings,targets=new Set(references.filter(ref=>previous.some(f=>f.reference===ref&&f.archived)));
+employeeArchiveSelection=createAjaArchiveSelection({host:$('aja-filings-rows'),archived:()=>showArchivedFilings,busy:()=>filingActionBusy||busyFiling||completionBusy,reference:row=>row.querySelector('.aja-reference-cell')?.textContent,restore:refs=>changeSelectedEmployeeAja(refs,false),archive:refs=>changeSelectedEmployeeAja(refs,true),eligible:ref=>!!cachedFilings?.some(f=>f.reference===ref&&!f.archived&&f.status==='cancelled')});
+async function changeSelectedEmployeeAja(references,archived){
+  if(!account||showArchivedFilings===archived||filingActionBusy||busyFiling||completionBusy||cachedFilings===null)return references;
+  const owner=account,previous=cachedFilings,targets=new Set(references.filter(ref=>previous.some(f=>f.reference===ref&&!!f.archived!==archived&&(!archived||f.status==='cancelled'))));
+  const verb=archived?'archived':'restored';
   const failed=references.filter(ref=>!targets.has(ref));
   closeFilingMenu();filingActionBusy=true;employeeAjaBulkRestoring=true;historyVersion++;filingRefreshPending=false;
-  cachedFilings=previous.map(f=>targets.has(f.reference)?{...f,archived:false}:f);renderFilings(cachedFilings,owner);
+  cachedFilings=previous.map(f=>targets.has(f.reference)?{...f,archived}:f);renderFilings(cachedFilings,owner);
   try{
     for(const ref of targets){
       if(owner!==account)return references;
-      try{const saved=await call('aja/filings/'+encodeURIComponent(ref)+'/archive',{archived:false});if(saved.archived!==false)throw Error('Restore not confirmed.');}
+      try{const saved=await call('aja/filings/'+encodeURIComponent(ref)+'/archive',{archived});if(saved.archived!==archived)throw Error('Archive change not confirmed.');}
       catch(error){failed.push(ref);}
     }
     if(owner!==account)return references;
     const failedSet=new Set(failed);
-    cachedFilings=cachedFilings.map(f=>failedSet.has(f.reference)&&targets.has(f.reference)?{...f,archived:true}:f);
+    cachedFilings=cachedFilings.map(f=>failedSet.has(f.reference)&&targets.has(f.reference)?previous.find(old=>old.reference===f.reference):f);
     const count=references.length-failed.length;
-    historyMessage(failed.length?(count?count+' restored. '+failed.length+' could not be restored.':'Could not restore selected filings.'):count===1?'Filing restored.':count+' filings restored.',!!failed.length);
+    historyMessage(failed.length?count+' '+verb+'. '+failed.length+' could not be '+verb+'.':count===1?'Filing '+verb+'.':count+' filings '+verb+'.',!!failed.length);
     return failed;
   }finally{
     if(owner===account){filingActionBusy=false;employeeAjaBulkRestoring=false;renderFilings(cachedFilings,owner);void loadFilings(true);}
@@ -782,12 +786,12 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',()=>closeFilingMenu());
 document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',()=>closeFilingMenu(),{passive:true});
-function filingMenuButton(reference,owner,status,canCancel,canRequestCancel,archived,isPlan,canComplete,hasActual){
+function filingMenuButton(reference,owner,status,canCancel,canRequestCancel,archived,isPlan,canComplete,hasActual,travel=null){
   const button=document.createElement('button');button.type='button';button.dataset.archived=String(!!archived);button.dataset.isPlan=String(!!isPlan);button.dataset.canComplete=String(!!canComplete);button.dataset.hasActual=String(!!hasActual);
   button.className='profile-more aja-filing-action';
   button.dataset.filingMenu='';button.dataset.status=status;button.dataset.canCancel=String(!!canCancel);button.dataset.canRequestCancel=String(!!canRequestCancel);button.setAttribute('aria-haspopup','true');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','profile-action-menu');button.setAttribute('aria-label','Actions for '+reference);
   button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
-  button.addEventListener('click',()=>openFilingMenu(button,reference,owner));
+  button.addEventListener('click',()=>openFilingMenu(button,reference,owner,travel));
   return button;
 }
 async function downloadFiledPdf(reference,owner){
@@ -1507,10 +1511,12 @@ travelForm.addEventListener('input',updateTravelSummary);
 travelForm.addEventListener('change',updateTravelSummary);
 travelForm.addEventListener('reset',()=>{travelStart=travelEnd='';closeTravelCalendar();setError('travel-error','');queueMicrotask(()=>{resetTravelReferenceDefaults();updateTravelSummary();});});
 
-let travelHistoryRows=[],travelHistoryVersion=0,travelModalRecord=null,travelSaveBusy=false,travelHistoryReady=false;
+let travelHistoryRows=[],travelHistoryVersion=0,travelModalRecord=null,travelSaveBusy=false,travelHistoryReady=false,showArchivedTravel=false,travelArchiveBusy=false;
+let travelSelection=null;
+function travelArchiveEligible(r){return ['cancelled','disapproved'].includes(r.status);}
 const travelStatusLabels={pending:'Pending verification',approved:'Verified',disapproved:'Declined',cancelled:'Cancelled'};
 function resetTravelHistory(){
-  travelHistoryVersion++;travelHistoryRows=[];travelHistoryReady=false;travelModalRecord=null;
+  travelHistoryVersion++;travelHistoryRows=[];travelHistoryReady=false;travelModalRecord=null;showArchivedTravel=false;travelArchiveBusy=false;travelSelection?.reset();employeeArchiveSelection?.reset();
   $('employee-travel-search').value='';$('employee-travel-filter').value='all';renderTravelHistory();
 }
 function travelDetailFields(record){
@@ -1547,22 +1553,26 @@ function openTravelDetails(record=null){
 }
 function renderTravelHistory(){
   const host=$('employee-travel-rows'),term=$('employee-travel-search').value.trim().toLowerCase(),filter=$('employee-travel-filter').value;
-  const rows=travelHistoryRows.filter(r=>(filter==='all'||r.status===filter)&&[r.order_number,formatTravelOrderNumber(r.order_number),r.reference,r.destination,r.purpose,r.start_date,r.end_date].join(' ').toLowerCase().includes(term));
-  host.replaceChildren();
-  if(!rows.length){const tr=host.insertRow(),td=tr.insertCell();td.colSpan=7;td.className='table-empty';td.textContent=travelHistoryReady?(term||filter!=='all'?'No matching Travel Orders.':'No Travel Orders yet.'):'Loading Travel Orders…';}
+  const scoped=travelHistoryRows.filter(r=>!!r.archived===showArchivedTravel);
+  const rows=scoped.filter(r=>(filter==='all'||r.status===filter)&&[r.order_number,formatTravelOrderNumber(r.order_number),r.reference,r.destination,r.purpose,r.start_date,r.end_date].join(' ').toLowerCase().includes(term));
+  closeFilingMenu();host.replaceChildren();
+  if(!rows.length){const tr=host.insertRow(),td=tr.insertCell();td.colSpan=7;td.className='table-empty';td.textContent=travelHistoryReady?(term||filter!=='all'?'No matching Travel Orders.':showArchivedTravel?'No archived Travel Orders.':'No Travel Orders yet.'):'Loading Travel Orders…';}
   rows.forEach((r,i)=>{
     const tr=host.insertRow();
     [i+1,formatTravelOrderNumber(r.order_number),filedDate(r.filed_at),travelDateText(r.start_date,r.end_date),r.destination].forEach((value,index)=>{const cell=tr.insertCell();cell.className=index===0?'id-cell travel-row-number':index===1?'id-cell travel-reference-cell':'profile-position-cell';cell.textContent=value;});
     const badge=document.createElement('span');badge.className='travel-status';badge.dataset.status=r.status;badge.textContent=travelStatusLabels[r.status]||r.status;tr.insertCell().append(badge);
-    const action=tr.insertCell(),btn=document.createElement('button');action.className='directory-action-cell';btn.type='button';btn.className='button outline row-action';btn.textContent='View';btn.addEventListener('click',()=>openTravelDetails(r));action.append(btn);tr.addEventListener('dblclick',e=>{if(!e.target.closest('button')&&!$('travel-draft-dialog').open)openTravelDetails(r);});
+    tr.dataset.travelReference=r.reference;
+    const action=tr.insertCell(),btn=filingMenuButton(r.reference,account,r.status,false,false,r.archived,false,false,false,r);action.className='directory-action-cell';action.append(btn);tr.addEventListener('dblclick',e=>{if(!e.target.closest('button,input')&&!travelSaveBusy&&!travelArchiveBusy&&!$('travel-draft-dialog').open){closeFilingMenu();openTravelDetails(r);}});
   });
-  $('employee-travel-count').textContent=rows.length+' of '+travelHistoryRows.length+' filings';
+  $('employee-travel-count').textContent=rows.length+' of '+scoped.length+' filings';
+  $('travel-history-title').textContent=showArchivedTravel?'Archived Travel Orders':'My Travel Orders';$('travel-archive-back').hidden=!showArchivedTravel;$('travel-archive-toggle').hidden=showArchivedTravel;$('employee-travel-new').hidden=showArchivedTravel;
+  travelSelection?.sync();
 }
 async function loadTravelHistory(quiet=false){
-  const owner=account;if(!owner)return;
+  const owner=account;if(!owner||travelArchiveBusy||(quiet&&filingMenuContext?.travel))return;
   const version=++travelHistoryVersion;
   if(!quiet||!travelHistoryReady)renderTravelHistory();
-  try{const data=await call('travel/orders');if(owner!==account||version!==travelHistoryVersion)return;travelHistoryRows=data.orders;travelHistoryReady=true;renderTravelHistory();}
+  try{const data=await call('travel/orders');if(owner!==account||version!==travelHistoryVersion||travelArchiveBusy||(quiet&&filingMenuContext?.travel))return;travelHistoryRows=data.orders;travelHistoryReady=true;renderTravelHistory();}
   catch(err){if(owner===account&&version===travelHistoryVersion){travelHistoryReady=true;renderTravelHistory();if(!quiet){if(!travelHistoryRows.length)$('employee-travel-rows').querySelector('td').textContent='Could not load Travel Orders.';historyMessage(err.message,true);}}}
 }
 travelForm.addEventListener('submit',e=>{e.preventDefault();updateTravelSummary();if(!$('travel-submit').disabled&&!travelSaveBusy)openTravelDetails();});
@@ -1573,7 +1583,7 @@ $('travel-draft-submit').addEventListener('click',async()=>{
   const feedback=beginActionFeedback(btn,'Submitting…','Submitted',false,true);
   try{const result=await call('travel/orders',{...travelValues(),start_date:travelStart,end_date:travelEnd});if(owner!==account)return;
     await feedback.success(result.already_filed?'Already filed':'Submitted');if(owner!==account)return;feedback.reset();
-    $('travel-draft-dialog').close();travelHistoryVersion++;travelHistoryRows=[result.order,...travelHistoryRows.filter(r=>r.reference!==result.order.reference)];travelHistoryReady=true;travelForm.reset();selectPage('travel-history');historyMessage(result.already_filed?'Travel Order already filed.':'Travel Order submitted successfully.');
+    $('travel-draft-dialog').close();showArchivedTravel=false;travelHistoryVersion++;travelHistoryRows=[result.order,...travelHistoryRows.filter(r=>r.reference!==result.order.reference)];travelHistoryReady=true;travelForm.reset();selectPage('travel-history');historyMessage(result.already_filed?'Travel Order already filed.':'Travel Order submitted successfully.');
   }catch(err){if(owner===account)historyMessage(err.message,true);}
   finally{feedback.reset();travelSaveBusy=false;btn.disabled=false;btn.textContent='Submit';}
 });
@@ -1599,6 +1609,34 @@ $('travel-draft-cancel').addEventListener('click',async()=>{
 });
 $('travel-draft-dialog').addEventListener('cancel',e=>{if(travelSaveBusy)e.preventDefault();});
 $('travel-draft-dialog').addEventListener('close',()=>{const b=$('travel-draft-cancel');b.textContent='Cancel filing';delete b.dataset.confirm;});
+async function changeSelectedTravel(references,archived){
+  if(!account||travelArchiveBusy||travelSaveBusy||showArchivedTravel===archived)return references;
+  const owner=account,previous=travelHistoryRows,targets=new Set(references.filter(ref=>previous.some(r=>r.reference===ref&&!!r.archived!==archived&&(!archived||travelArchiveEligible(r)))));
+  const failed=references.filter(ref=>!targets.has(ref)),verb=archived?'archived':'restored';
+  travelArchiveBusy=true;travelHistoryVersion++;closeFilingMenu();
+  travelHistoryRows=previous.map(r=>targets.has(r.reference)?{...r,archived}:r);renderTravelHistory();
+  try{
+    for(const ref of targets){
+      if(owner!==account)return references;
+      try{const saved=await call('travel/orders/'+encodeURIComponent(ref)+'/archive',{archived});if(saved.archived!==archived)throw Error('Archive change not confirmed.');}
+      catch(error){failed.push(ref);}
+    }
+    if(owner!==account)return references;
+    const failedSet=new Set(failed);
+    travelHistoryRows=travelHistoryRows.map(r=>targets.has(r.reference)&&failedSet.has(r.reference)?previous.find(old=>old.reference===r.reference):r);
+    const count=references.length-failed.length;
+    historyMessage(failed.length?count+' '+verb+'. '+failed.length+' could not be '+verb+'.':count===1?'Travel Order '+verb+'.':count+' Travel Orders '+verb+'.',!!failed.length);
+    return failed;
+  }finally{if(owner===account){travelArchiveBusy=false;renderTravelHistory();void loadTravelHistory(true);}}
+}
+function navigateTravelArchive(archived){
+  if(travelArchiveBusy||travelSaveBusy||showArchivedTravel===archived)return;
+  showArchivedTravel=archived;closeFilingMenu();$('employee-travel-search').value='';$('employee-travel-filter').value='all';renderTravelHistory();void loadTravelHistory(true);
+}
+$('travel-archive-toggle').addEventListener('click',()=>navigateTravelArchive(true));
+$('travel-archive-back').addEventListener('click',()=>navigateTravelArchive(false));
+document.querySelector('#employee-travel-panel .table-wrap').addEventListener('scroll',()=>closeFilingMenu(),{passive:true});
+travelSelection=createAjaArchiveSelection({host:$('employee-travel-rows'),archived:()=>showArchivedTravel,busy:()=>travelSaveBusy||travelArchiveBusy,reference:row=>row.dataset.travelReference,restore:refs=>changeSelectedTravel(refs,false),archive:refs=>changeSelectedTravel(refs,true),eligible:ref=>travelHistoryRows.some(r=>r.reference===ref&&!r.archived&&travelArchiveEligible(r))});
 $('employee-travel-new').addEventListener('click',()=>{if(!travelSaveBusy)selectPage('travel');});
 $('employee-travel-toolbar').addEventListener('submit',e=>e.preventDefault());
 $('employee-travel-search').addEventListener('input',renderTravelHistory);

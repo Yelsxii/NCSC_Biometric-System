@@ -826,9 +826,32 @@ def travel_order_metadata(row):
 def employee_travel_orders(response: Response, user=Depends(employee_user)):
     response.headers["Cache-Control"] = "no-store"
     with closing(connect()) as con:
-        return {"orders": [travel_order_metadata(row) for row in con.execute(
-            "SELECT * FROM travel_orders WHERE employee_code=? ORDER BY id DESC",
+        return {"orders": [{**travel_order_metadata(row), "archived": bool(row["employee_archived"])} for row in con.execute(
+            """SELECT t.*, EXISTS (SELECT 1 FROM travel_employee_archive a WHERE a.order_id=t.id) AS employee_archived
+            FROM travel_orders t WHERE t.employee_code=? ORDER BY t.id DESC""",
             (user["employee_code"],))]}
+
+
+@router.post("/api/employee-portal/travel/orders/{reference}/archive")
+def employee_travel_archive(reference: str, payload: AjaArchiveInput, request: Request,
+                            response: Response, user=Depends(employee_user)):
+    """Organize personal history without changing official review or attendance."""
+    check_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("SELECT id,status FROM travel_orders WHERE reference=? AND employee_code=?",
+                          (reference, user["employee_code"])).fetchone()
+        if row is None:
+            raise HTTPException(404, "Travel Order not found.")
+        if payload.archived:
+            if row["status"] not in ("cancelled", "disapproved"):
+                raise HTTPException(409, "Only cancelled or declined Travel Orders can be archived.")
+            con.execute("INSERT OR IGNORE INTO travel_employee_archive(order_id,archived_by) VALUES(?,?)",
+                        (row["id"], user["id"]))
+        else:
+            con.execute("DELETE FROM travel_employee_archive WHERE order_id=?", (row["id"],))
+        return {"archived": payload.archived}
 
 
 @router.post("/api/employee-portal/travel/orders")
