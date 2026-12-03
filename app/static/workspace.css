@@ -1710,12 +1710,8 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .travel-dialog-details>div[data-field="Duration"]{grid-column:1/-1}
 .travel-dialog-details>div[data-field="Travel period"],.travel-dialog-details>div[data-field="Duration"]{grid-column:auto}
 .travel-review-dialog .travel-draft-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px 14px;border-top:1px solid #dce5f2}
-.travel-review-dialog .travel-draft-footer .button{min-height:34px;height:auto;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:650}
-.travel-review-dialog .travel-draft-footer .button.outline{background:#dce7f7;color:#31588e}
-.travel-review-dialog .travel-draft-footer .button.travel-danger{background:#fbe5e9;color:#a9233d}
-.travel-review-dialog .travel-draft-footer [hidden],.travel-review-dialog [hidden]{display:none!important}
-.travel-verify-check{display:flex;align-items:center;gap:8px;padding:10px 12px;margin-top:10px;border:1px solid #dce5f2;border-radius:8px;background:#f7faff;font-size:12px;font-weight:600}
-.travel-verify-check input{accent-color:#244b9a}
+.travel-review-dialog .travel-draft-footer[hidden],.travel-review-dialog [hidden]{display:none!important}
+.travel-verify-check{margin-top:10px}
 .travel-status{display:inline-block;padding:4px 9px;border-radius:999px;background:#fff0c8;color:#765012;font-size:10px;font-weight:700;white-space:nowrap}
 .travel-status[data-status=approved]{background:#d9f2e2;color:#205f3a}
 .travel-status:is([data-status=cancelled],[data-status=disapproved]){background:#fbe0e5;color:#9f203a}

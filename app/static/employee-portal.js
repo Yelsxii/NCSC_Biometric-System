@@ -1416,7 +1416,8 @@ function openTravelDetails(record=null){
   $('travel-draft-title').textContent=record?'Travel Order details':'Review Travel Order';
   $('travel-draft-dialog-notice').textContent=record?'Filed '+filedDate(record.filed_at):'Confirm the details before submitting to HR.';
   const status=$('travel-draft-dialog-status');status.hidden=!record;status.dataset.status=record?.status||'';status.textContent=record?travelStatusLabels[record.status]:'';
-  $('travel-draft-back').textContent=record?'Close':'Back to form';
+  $('travel-draft-back').hidden=!!record;
+  $('employee-travel-footer').hidden=!!record&&record.status!=='pending';
   $('travel-draft-submit').hidden=!!record;$('travel-draft-cancel').hidden=record?.status!=='pending';
   $('travel-draft-dialog').showModal();placeFilingToast();
 }

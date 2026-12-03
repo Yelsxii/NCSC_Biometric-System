@@ -2347,22 +2347,22 @@ function openAdminTravel(r){
   $('admin-travel-dialog-notice').textContent='Filed '+adminAjaFiled(r.filed_at);
   const status=$('admin-travel-dialog-status');status.hidden=false;status.dataset.status=r.status;status.textContent=adminTravelLabels[r.status];
   const pending=r.status==='pending';$('admin-travel-confirm-wrap').hidden=!pending;$('admin-travel-confirm').checked=false;
-  $('admin-travel-approve').hidden=!pending;$('admin-travel-approve').disabled=true;$('admin-travel-decline').hidden=!pending;
+  $('admin-travel-footer').hidden=!pending;$('admin-travel-approve').hidden=!pending;$('admin-travel-approve').disabled=true;$('admin-travel-decline').hidden=!pending;
   $('admin-travel-dialog').showModal();
 }
 async function reviewAdminTravel(decision){
   const r=adminTravelSelected,owner=session;if(!r||r.status!=='pending'||adminTravelBusy||decision==='approved'&&!$('admin-travel-confirm').checked)return;
-  adminTravelBusy=true;$('admin-travel-approve').disabled=true;$('admin-travel-decline').disabled=true;
+  adminTravelBusy=true;$('admin-travel-confirm').disabled=true;$('admin-travel-approve').disabled=true;$('admin-travel-decline').disabled=true;
   try{const result=await api('/api/admin/travel/orders/'+encodeURIComponent(r.reference)+'/review',{method:'POST',body:JSON.stringify({decision,issued_order_verified:$('admin-travel-confirm').checked})});if(owner!==session)return;adminTravelVersion++;adminTravelRows=adminTravelRows.map(x=>x.reference===r.reference?result.order:x);$('admin-travel-dialog').close();renderAdminTravel();toast(decision==='approved'?'Travel Order verified.':'Travel Order declined.');}
   catch(err){if(owner===session){$('admin-travel-dialog').close();toast(err.message,true);void loadAdminTravel();}}
-  finally{adminTravelBusy=false;$('admin-travel-approve').disabled=!$('admin-travel-confirm').checked;$('admin-travel-decline').disabled=false;}
+  finally{adminTravelBusy=false;$('admin-travel-confirm').disabled=false;$('admin-travel-approve').disabled=!$('admin-travel-confirm').checked;$('admin-travel-decline').disabled=false;}
 }
 function initializeAdminTravel(){
   $('admin-travel-toolbar').addEventListener('submit',e=>e.preventDefault());
   $('admin-travel-search').addEventListener('input',renderAdminTravel);$('admin-travel-filter').addEventListener('change',renderAdminTravel);
-  for(const id of ['admin-travel-dialog-close','admin-travel-dialog-back'])$(id).addEventListener('click',()=>{if(!adminTravelBusy)$('admin-travel-dialog').close();});
+  $('admin-travel-dialog-close').addEventListener('click',()=>{if(!adminTravelBusy)$('admin-travel-dialog').close();});
   $('admin-travel-dialog').addEventListener('cancel',e=>{if(adminTravelBusy)e.preventDefault();});
-  $('admin-travel-confirm').addEventListener('change',()=>{$('admin-travel-approve').disabled=!$('admin-travel-confirm').checked;});
+  $('admin-travel-confirm').addEventListener('change',()=>{$('admin-travel-approve').disabled=adminTravelBusy||!$('admin-travel-confirm').checked;});
   $('admin-travel-approve').addEventListener('click',()=>reviewAdminTravel('approved'));
   $('admin-travel-decline').addEventListener('click',()=>reviewAdminTravel('disapproved'));
   setInterval(()=>{if(!document.hidden&&!adminTravelBusy&&!$('admin-travel-dialog').open)void loadAdminTravel(true);},15000);
