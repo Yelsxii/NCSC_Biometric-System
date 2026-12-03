@@ -1,13 +1,13 @@
 'use strict';
 // Shared, scoped archive selection for the HR and employee AJA histories.
 function createAjaArchiveSelection({host,archived,busy,reference,restore}){
-  const panel=host.closest('#aja-filings-panel'),heading=panel.querySelector('.panel-header');
+  const panel=host.closest('#aja-filings-panel'),toolbar=panel.querySelector('.admin-aja-toolbar');
   const header=host.closest('table').tHead.rows[0].cells[0];
   const controls=document.createElement('div');controls.className='aja-selection-controls';controls.hidden=true;
   const count=document.createElement('span');count.className='aja-selection-count';count.setAttribute('role','status');
   const toggle=document.createElement('button');toggle.type='button';toggle.className='button outline aja-selection-toggle';toggle.textContent='Select';toggle.setAttribute('aria-pressed','false');
   const action=document.createElement('button');action.type='button';action.className='button primary aja-selection-restore';action.textContent='Restore';action.hidden=true;
-  controls.append(count,toggle,action);heading.append(controls);
+  controls.append(count,toggle,action);toolbar.append(controls);
   let mode=false,working=false,selected=new Set();
   function rows(){return [...host.rows].map(row=>({row,ref:reference(row)})).filter(x=>x.ref);}
   function checkbox(cell,label){
