@@ -87,6 +87,26 @@ def suggest_name_parts(name: str) -> dict:
                 suffix=suffix, needs_review=True)
 
 
+def suggest_device_alias(name: str) -> dict | None:
+    """K14 office format: uppercase first initial + surname, without a space.
+
+    Retain the original device name and require HR to supply the full given
+    name. Older spaced initial aliases remain supported. A mixed-case single
+    word is treated as a legacy surname, not split automatically.
+    """
+    alias = " ".join((name or "").split())
+    words = alias.split()
+    initial = surname = ""
+    if len(words) == 1 and len(alias) >= 3 and alias.isalpha() and alias.isupper():
+        initial, surname = alias[0], alias[1:]
+    elif len(words) >= 2 and len(words[0].rstrip(".")) == 1 and words[0].rstrip(".").isalpha():
+        initial, surname = words[0].rstrip(".").upper(), " ".join(words[1:])
+    if not initial:
+        return None
+    return dict(first_name="", first_initial=initial, middle_name="", last_name=surname,
+                suffix="", needs_review=True)
+
+
 def get_profile(code: str) -> dict:
     with closing(connect()) as con:
         row = con.execute(PROFILE_SELECT + " WHERE e.employee_code=?", (code,)).fetchone()
@@ -100,9 +120,9 @@ def get_profile(code: str) -> dict:
     result["sync_authorized"] = bool(result["sync_authorized"])
     if not result["profile_complete"]:
         suggested = suggest_name_parts(result["display_name"])
-        # A single-token K14 alias is a surname by office convention, not
-        # a verified given name. Leave the first/middle names for HR to fill.
-        if result["name_source"] in ("device_discovered", "device"):
+        # Legacy surname-only aliases remain editable; joined uppercase K14
+        # aliases are interpreted below after considering vendor name columns.
+        if result["name_source"] in ("device_discovered", "device", "bionet"):
             alias = result["display_name"].strip()
             if len(alias.split()) == 1 and "," not in alias:
                 suggested = dict(first_name="", middle_name="", last_name=alias,
@@ -118,6 +138,14 @@ def get_profile(code: str) -> dict:
             middle = first.pop() if len(first) > 1 and len(first[-1].rstrip(".")) == 1 else ""
             suggested = dict(first_name=" ".join(first), middle_name=middle, last_name=" ".join(last),
                              suffix=suffix, needs_review=True)
+        if result["name_source"] in ("device_discovered", "device", "bionet"):
+            alias_suggestion = suggest_device_alias(result["display_name"])
+            # Explicit full vendor names take priority over the alias convention.
+            full_vendor_name = (parts and parts["display_name"] == result["display_name"]
+                                and len(parts["first_name"].strip().rstrip(".")) > 1
+                                and bool(parts["last_name"].strip()))
+            if alias_suggestion and not full_vendor_name:
+                suggested = alias_suggestion
         result["suggested_name"] = suggested
     return result
 
