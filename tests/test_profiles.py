@@ -232,3 +232,24 @@ def test_single_device_name_prefills_surname(admin, source):
     assert verified["first_name"] == "Example"
     assert verified["last_name"] == "Employee"
     assert "suggested_name" not in verified
+
+
+@pytest.mark.parametrize("source", ["device_discovered", "device", "bionet"])
+@pytest.mark.parametrize("alias", ["CCASILLA", "C CASILLA"])
+def test_joined_k14_alias_prefills_surname_and_initial_hint(admin, source, alias):
+    client, headers = admin
+    with closing(connect()) as con, con:
+        con.execute("INSERT INTO employees(employee_code,display_name,name_source) VALUES(?,?,?)",
+                    ("93", alias, source))
+    actual = client.get("/api/employee-profiles/93").json()
+    assert actual["employee_code"] == "93"
+    assert actual["display_name"] == alias
+    assert not actual["profile_complete"]
+    assert actual["suggested_name"] == {
+        "first_name": "", "first_initial": "C", "middle_name": "",
+        "last_name": "CASILLA", "suffix": "", "needs_review": True}
+    assert client.post("/api/employee-profiles", json=profile("93"), headers=headers).status_code == 201
+    verified = client.get("/api/employee-profiles/93").json()
+    assert verified["first_name"] == "Example"
+    assert verified["last_name"] == "Employee"
+    assert "suggested_name" not in verified
