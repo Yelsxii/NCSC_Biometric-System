@@ -1,0 +1,61 @@
+"""Leave pilot: ownership, CSRF, state transitions and no attendance mutation."""
+from contextlib import closing
+
+from app.db import connect
+from app.security import hash_password
+
+
+def test_leave_filing_and_hr_review(admin):
+    client, admin_headers = admin
+    with closing(connect()) as con, con:
+        for code in ("leave-test-1", "leave-test-2"):
+            con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",
+                        (code, "Test Employee", "Test Division"))
+            con.execute("""INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by)
+                VALUES(?,?,?,?,?,(SELECT id FROM users ORDER BY id LIMIT 1))""",
+                (code,"Test","Employee","Permanent","Officer"))
+            con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",
+                        (code,code,hash_password("local-test-password")))
+        before = list(map(tuple, con.execute("SELECT * FROM punches")))
+    def login(code):
+        r = client.post("/api/employee-portal/login",json={"username":code,"password":"local-test-password"})
+        assert r.status_code == 200
+        return {"X-CSRF-Token":r.json()["csrf"]}
+    employee = "/api/employee-portal/leave/applications"
+    hr = "/api/leave/applications"
+    payload = {"leave_type":"Vacation Leave","start_date":"2026-12-09","end_date":"2026-12-11",
+               "detail_option":"Within the Philippines","details":"Private sample","commutation":"not_requested"}
+    headers = login("leave-test-1")
+    assert client.post(employee,json=payload).status_code == 403
+    assert client.post(employee,json=dict(payload,employee_code="leave-test-2"),headers=headers).status_code == 422
+    assert client.post(employee,json=dict(payload,session="am"),headers=headers).status_code == 422
+    r = client.post(employee,json=payload,headers=headers)
+    assert r.status_code == 201, r.text
+    ref = r.json()["reference"]
+    assert r.json()["estimated_weekdays"] == 3
+    assert r.json()["status"] == "pending"
+    assert client.post(employee,json=payload,headers=headers).status_code == 409
+    assert "details" not in client.get(employee).json()["applications"][0]
+    assert client.get(employee+"/"+ref).json()["details"] == "Private sample"
+    second_headers = login("leave-test-2")
+    assert client.get(employee+"/"+ref).status_code == 404
+    assert client.post(employee+"/"+ref+"/cancel",json={},headers=second_headers).status_code == 404
+    assert client.get(employee).json()["applications"] == []
+    # The HR session remains separately authenticated.
+    assert client.get(hr+"/"+ref).status_code == 200
+    action = hr+"/"+ref+"/review"
+    assert client.post(action,json={"action":"recommend"}).status_code == 403
+    assert client.post(action,json={"action":"record_approved","decision_reference":"Signed sample"},headers=admin_headers).status_code == 409
+    assert client.post(action,json={"action":"recommend"},headers=admin_headers).json()["status"] == "recommended"
+    assert client.post(action,json={"action":"record_approved"},headers=admin_headers).status_code == 422
+    assert client.post(action,json={"action":"record_approved","decision_reference":"Signed sample"},headers=admin_headers).json()["status"] == "approval_recorded"
+    headers = login("leave-test-1")
+    assert client.post(employee+"/"+ref+"/cancel",json={},headers=headers).status_code == 409
+    second = dict(payload,start_date="2026-12-14",end_date="2026-12-14",session="am")
+    r = client.post(employee,json=second,headers=headers)
+    assert r.status_code == 201
+    assert r.json()["estimated_weekdays"] == 0.5
+    assert client.post(employee+"/"+r.json()["reference"]+"/cancel",json={},headers=headers).json()["status"] == "cancelled"
+    with closing(connect()) as con:
+        assert list(map(tuple,con.execute("SELECT * FROM punches"))) == before
+        assert con.execute("SELECT COUNT(*) FROM leave_application_events WHERE reference=?",(ref,)).fetchone()[0] == 3
