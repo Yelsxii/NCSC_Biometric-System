@@ -1841,3 +1841,5 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 /* Row highlights follow the pointer, not the focus restored by a closed dialog.
    Keep an explicit keyboard focus indicator on table action controls. */
 .workspace :is(.attendance-directory,.profile-table,.activity-table) tbody :is(button,a,[role=button]):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+
+.workspace #aja-filings-panel input.aja-selection-check.aja-selection-ineligible:disabled{opacity:.38;cursor:not-allowed}

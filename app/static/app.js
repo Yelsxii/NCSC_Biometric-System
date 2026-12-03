@@ -1959,7 +1959,7 @@ function startAdminAjaRefresh(){
 function resetAdminAja(){
   stopAdminAjaRefresh();closeAdminAjaFilter();closeAdminAjaPreview();
   adminAjaArchived=false;updateHrArchiveNavigation();
-  adminAjaRows=[];adminAjaReady=false;adminAjaBusy=false;adminAjaReviewSaving=false;hrAjaBulkRestoring=false;
+  adminAjaRows=[];adminAjaReady=false;adminAjaBusy=false;adminAjaReviewSaving=false;hrAjaBulkRestoring=false;hrArchiveSelection?.reset();
   $('admin-aja-search').value='';$('admin-aja-status-filter').value='all';$('admin-aja-rows').replaceChildren();$('admin-aja-count').textContent='';adminAjaMessage('');
 }
 function adminAjaMessage(message){const node=$('admin-aja-message');node.textContent=message;node.classList.toggle('hidden',!message);}
@@ -2303,23 +2303,23 @@ async function runAdminAjaAction(trigger){
   finally{adminAjaBusy=false;trigger.disabled=false;trigger.removeAttribute('aria-busy');}
 }
 
-async function restoreSelectedHrAja(references){
-  if(!adminAjaAllowed()||!adminAjaArchived||adminAjaBusy||adminAjaReviewSaving)return references;
-  const owner=session,previous=adminAjaRows,targets=new Set(references.filter(ref=>previous.some(f=>f.reference===ref&&f.archived)));
-  const failed=references.filter(ref=>!targets.has(ref));
+async function changeSelectedHrAja(references,archived){
+  if(!adminAjaAllowed()||adminAjaArchived===archived||adminAjaBusy||adminAjaReviewSaving)return references;
+  const owner=session,previous=adminAjaRows,targets=new Set(references.filter(ref=>previous.some(f=>f.reference===ref&&!!f.archived!==archived&&(!archived||hrModalArchiveState(f).allowed))));
+  const failed=references.filter(ref=>!targets.has(ref)),verb=archived?'archived':'restored',action=archived?'archive':'restore';
   adminAjaBusy=true;hrAjaBulkRestoring=true;adminAjaRequest++;adminAjaLoading=false;
-  adminAjaRows=previous.map(f=>targets.has(f.reference)?{...f,archived:false}:f);renderAdminAja();
+  adminAjaRows=previous.map(f=>targets.has(f.reference)?{...f,archived,hr_archived:archived}:f);renderAdminAja();
   try{
     for(const ref of targets){
       if(owner!==session)return references;
-      try{const saved=await api(adminAjaApi+'/'+encodeURIComponent(ref)+'/archive',{method:'POST',body:JSON.stringify({archived:false})});if(saved.archived!==false)throw Error('Restore not confirmed.');}
+      try{const saved=await api(adminAjaApi+'/'+encodeURIComponent(ref)+'/archive',{method:'POST',body:JSON.stringify({archived})});if(saved.archived!==archived)throw Error('Archive change not confirmed.');}
       catch(error){failed.push(ref);}
     }
     if(owner!==session)return references;
     const failedSet=new Set(failed);
-    adminAjaRows=adminAjaRows.map(f=>failedSet.has(f.reference)&&targets.has(f.reference)?{...f,archived:true}:f);
+    adminAjaRows=adminAjaRows.map(f=>failedSet.has(f.reference)&&targets.has(f.reference)?previous.find(old=>old.reference===f.reference):f);
     const count=references.length-failed.length;
-    toast(failed.length?(count?count+' restored. '+failed.length+' could not be restored.':'Could not restore selected filings.'):count===1?'Filing restored.':count+' filings restored.',!!failed.length);
+    toast(failed.length?(count?count+' '+verb+'. '+failed.length+' could not be '+verb+'.':'Could not '+action+' selected filings.'):count===1?'Filing '+verb+'.':count+' filings '+verb+'.',!!failed.length);
     return failed;
   }finally{
     if(owner===session){adminAjaBusy=false;hrAjaBulkRestoring=false;renderAdminAja();if(adminAjaAllowed())void loadAdminAja(true);}
@@ -2422,7 +2422,7 @@ function initializeAdminTravel(){
   setInterval(()=>{if(!document.hidden&&!adminTravelBusy&&!$('admin-travel-dialog').open)void loadAdminTravel(true);},15000);
 }
 function initializeAdminAja(){
-  hrArchiveSelection=createAjaArchiveSelection({host:$('admin-aja-rows'),archived:()=>adminAjaArchived,busy:()=>adminAjaBusy||adminAjaReviewSaving,reference:row=>row.querySelector('[data-admin-aja-reference]')?.dataset.adminAjaReference,restore:restoreSelectedHrAja});
+  hrArchiveSelection=createAjaArchiveSelection({host:$('admin-aja-rows'),archived:()=>adminAjaArchived,busy:()=>adminAjaBusy||adminAjaReviewSaving,reference:row=>row.querySelector('[data-admin-aja-reference]')?.dataset.adminAjaReference,restore:refs=>changeSelectedHrAja(refs,false),archive:refs=>changeSelectedHrAja(refs,true),eligible:ref=>{const f=adminAjaRows.find(row=>row.reference===ref);return !!f&&!f.archived&&hrModalArchiveState(f).allowed;}});
   initializeAdminTravel();
   $('admin-aja-archive-toggle').addEventListener('click',()=>navigateHrArchive(true));
   $('admin-aja-archive-back').addEventListener('click',()=>navigateHrArchive(false));
