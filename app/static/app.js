@@ -970,7 +970,7 @@ async function openProfile(code=null){
           const node=$('profile-'+field);node.value=field==='middle'?profileMiddleInitialFromStored(data.suggested_name[key]):(data.suggested_name[key]||'');
         }
         if(data.suggested_name.first_initial){
-          $('profile-first').placeholder='Full first name (starts with '+data.suggested_name.first_initial+')';
+          $('profile-first').placeholder='Enter first name';
         }
       }
       $('profile-heading').textContent=data.profile_complete?'Edit employee profile':'Complete employee profile';
