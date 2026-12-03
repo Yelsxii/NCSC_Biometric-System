@@ -565,9 +565,11 @@
 .workspace #travel-pilot-panel .travel-order-number-control:focus-within .travel-order-prefix{background:#dbe7fa}
 @media(prefers-reduced-motion:reduce){.workspace #travel-pilot-panel :is(.travel-order-number-control,.travel-order-prefix){transition:none}}
 
-/* The reference date chooser shares the existing compact travel calendar. */
-.workspace #travel-pilot-panel .travel-order-number-control>.travel-reference-trigger{margin:0 3px 0 0;flex:0 0 27px}
-.workspace #travel-pilot-panel .travel-order-number-control:has(.travel-reference-trigger[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2}
+/* A Travel Order reference is a year/month/sequence, not a calendar date. */
+.workspace #travel-pilot-panel .travel-reference-hint{display:block;margin-top:4px;font-size:10px;line-height:1.35;color:#657997;font-weight:500}
+.workspace #travel-pilot-panel .travel-reference-hint.is-invalid{color:#a9233d}
+.workspace #travel-pilot-panel .travel-order-number-control:has(input[aria-invalid=true]){border-color:#dca5b2}
+.workspace #travel-pilot-panel .travel-order-number-control:has(input[aria-invalid=true]):focus-within{border-color:#b32648;box-shadow:0 0 0 2px #b3264812}
 .workspace #travel-date-picker #travel-date-apply:disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed}
 
 /* Month and year headings are interactive, with no dropdown chevron. */

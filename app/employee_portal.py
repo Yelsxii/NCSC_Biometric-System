@@ -9,6 +9,7 @@ import secrets
 import threading
 import hashlib
 import json
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
@@ -758,13 +759,27 @@ def employee_aja_request_cancellation(reference: str, payload: LateAjaCancellati
 
 class TravelOrderInput(BaseModel):
     model_config = {"extra": "forbid"}
-    order_number: str = Field(min_length=6, max_length=105, pattern=r"^RO 1 \S.*$")
+    order_number: str = Field(min_length=6, max_length=105)
     start_date: CalendarDate
     end_date: CalendarDate
     destination: str = Field(min_length=1, max_length=200)
     purpose: str = Field(min_length=1, max_length=500)
 
-    @field_validator("order_number", "destination", "purpose", mode="before")
+    @field_validator("order_number", mode="before")
+    @classmethod
+    def validate_order_number(cls, value):
+        if not isinstance(value, str):
+            raise ValueError("Enter a Travel Order number.")
+        match = re.fullmatch(r"RO\s*1\s+([0-9]{4})[-/]([0-9]{1,2})[-/]([0-9]+)", value.strip(), re.IGNORECASE)
+        if not match:
+            raise ValueError("Use RO 1 YYYY-MM-NO, for example RO 1 2026-12-58.")
+        year, month, sequence = match.groups()
+        if not 1900 <= int(year) <= 2100 or not 1 <= int(month) <= 12 or not any(c != "0" for c in sequence):
+            raise ValueError("Use a valid year (1900–2100), month (01–12), and positive sequence number.")
+        # Preserve issued sequence digits; normalize separator and month only.
+        return f"RO 1 {year}-{int(month):02d}-{sequence}"
+
+    @field_validator("destination", "purpose", mode="before")
     @classmethod
     def tidy(cls, value):
         return " ".join(value.split()) if isinstance(value, str) else value

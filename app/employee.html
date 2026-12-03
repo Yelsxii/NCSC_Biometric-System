@@ -9,9 +9,9 @@
   <link rel="stylesheet" href="/static/workspace.css?v=employees-206">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=44">
-  <link rel="stylesheet" href="/static/employee-portal.css?v=75">
+  <link rel="stylesheet" href="/static/employee-portal.css?v=76">
   <script src="/static/aja-archive-selection.js?v=2" defer></script>
-  <script src="/static/employee-portal.js?v=67" defer></script>
+  <script src="/static/employee-portal.js?v=68" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -171,7 +171,7 @@
           <div class="aja-main"><fieldset class="travel-details">
             <h3>Travel details</h3>
             <div class="aja-form-grid travel-fields">
-              <div class="travel-order-number-field"><label for="travel-order-number">Travel Order No. <span class="required-mark">*</span></label><div class="travel-order-number-control"><span class="travel-order-prefix" aria-hidden="true">RO 1</span><input id="travel-order-number" name="order_number" maxlength="100" placeholder="YYYY/MM/DD" aria-label="Travel Order number after RO 1" autocomplete="off" spellcheck="false" required><button type="button" class="aja-date-trigger travel-reference-trigger" id="travel-reference-trigger" aria-label="Choose a date-format Travel Order reference" aria-haspopup="dialog" aria-controls="travel-date-picker" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg></button></div></div>
+              <div class="travel-order-number-field"><label for="travel-order-number">Travel Order No. <span class="required-mark">*</span></label><div class="travel-order-number-control"><span class="travel-order-prefix" aria-hidden="true">RO 1</span><input id="travel-order-number" name="order_number" maxlength="105" placeholder="YYYY-MM-NO" aria-label="Travel Order number after RO 1" aria-describedby="travel-order-number-hint" autocomplete="off" spellcheck="false" required></div><small id="travel-order-number-hint" class="travel-reference-hint" aria-live="polite">Year – month – sequence no. (e.g., 2026-12-58)</small></div>
               <label>Destination <span class="required-mark">*</span><input name="destination" maxlength="200" placeholder="Destination" required></label>
               <div class="aja-wide"><label for="travel-date-trigger">Travel period <span class="required-mark">*</span></label><button type="button" class="travel-date-control" id="travel-date-trigger" aria-haspopup="dialog" aria-controls="travel-date-picker" aria-expanded="false"><span id="travel-date-display">Select travel date/s</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg></button></div>
               <label class="aja-wide aja-purpose-field"><span>Purpose of travel <span class="required-mark">*</span></span><textarea name="purpose" rows="4" maxlength="500" placeholder="Purpose of official travel" required></textarea></label>

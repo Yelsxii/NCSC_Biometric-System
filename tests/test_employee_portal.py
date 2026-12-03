@@ -419,9 +419,12 @@ def test_travel_submission_history_and_hr_review(admin):
         con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES('travel-other','Other Employee','Operations')")
         con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",
                     ("travel-other","travel-other",hash_password("local-travel-test-password")))
+    for invalid_number in ("RO 1 t", "RO 1 2026-13-58", "RO 1 2026-00-58", "RO 1 2026-12-0", "RO 1 2026-12-000", "RO 1 2026-12-abc", "RO 1 26-12-58", "RO 1 2026-12", "RO 1 2026-12-1.5"):
+        assert client.post(base,json=dict(payload,order_number=invalid_number),headers=eheaders).status_code == 422
     created = client.post(base,json=payload,headers=eheaders)
     assert created.status_code == 200, created.text
     order = created.json()["order"]
+    assert order["order_number"] == "RO 1 2026-12-10"
     ref = order["reference"]
     assert order["status"] == "pending"
     assert order["start_date"] == "2026-12-17"
@@ -447,7 +450,13 @@ def test_travel_submission_history_and_hr_review(admin):
     eheaders = {"X-CSRF-Token":own.json()["csrf"]}
     assert client.get(base).json()["orders"][0]["status"] == "approved"
     assert client.post(base+"/"+ref+"/cancel",json={},headers=eheaders).status_code == 409
-    second = client.post(base,json=dict(payload,order_number="RO 1 2026/12/11"),headers=eheaders).json()["order"]
+    second_response = client.post(base,json=dict(payload,order_number="RO 1 2026-12-58"),headers=eheaders)
+    assert second_response.status_code == 200, second_response.text
+    second = second_response.json()["order"]
+    assert second["order_number"] == "RO 1 2026-12-58"
+    third_response = client.post(base,json=dict(payload,order_number="RO 1 2026/3/011"),headers=eheaders)
+    assert third_response.status_code == 200, third_response.text
+    assert third_response.json()["order"]["order_number"] == "RO 1 2026-03-011"
     assert client.post(base+"/"+second["reference"]+"/cancel",json={},headers=eheaders).json()["order"]["status"] == "cancelled"
     with closing(connect()) as con:
         assert con.execute("SELECT COUNT(*) FROM activity_records WHERE employee_code='travel-test'").fetchone()[0] == 0

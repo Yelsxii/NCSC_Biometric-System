@@ -1310,28 +1310,37 @@ $('dtr-preview-print').addEventListener('click',async()=>{
 });
 // Travel Order form and persistent HR-verification inbox; no attendance credit yet.
 const travelForm=$('travel-form'),travelCalendar=$('travel-date-picker');
-let travelStart='',travelEnd='',travelDraftStart='',travelDraftEnd='',travelChoosingEnd=false,travelMonth=null,travelPickerMode='period',travelReferenceTouched=false;
+let travelStart='',travelEnd='',travelDraftStart='',travelDraftEnd='',travelChoosingEnd=false,travelMonth=null;
 function travelToday(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function travelDuration(a,b){return a&&b&&b>=a?Math.round((Date.parse(b)-Date.parse(a))/86400000)+1:0;}
 function travelOrderSuffix(value){
  return String(value||'').trim().replace(/^Travel\s+Order\s+No\.?\s*:?\s*/i,'').replace(/^RO\s*1(?=\s|$)\s*/i,'').trim();
 }
 function travelOrderReference(value){
- const suffix=travelOrderSuffix(value);return suffix?'RO 1 '+suffix:'';
-}
-function travelReferenceDate(value){
  const suffix=travelOrderSuffix(value);
- const match=/^(\d{4})[- /](\d{2})[-/](\d{2})$/.exec(suffix);
+ const match=/^([0-9]{4})[-/]([0-9]{1,2})[-/]([0-9]+)$/.exec(suffix);
  if(!match)return '';
- const [,year,month,day]=match,iso=year+'-'+month+'-'+day;
- if(Number(year)<1900||Number(year)>2100)return '';
- const parsed=new Date(iso+'T00:00:00Z');
- return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===iso?iso:'';
+ const [,year,month,sequence]=match;
+ if(Number(year)<1900||Number(year)>2100||Number(month)<1||Number(month)>12||!/[1-9]/.test(sequence))return '';
+ // The last component is an issued sequence number, not a calendar day.
+ // Retain its original digit spelling, including leading zeros.
+ const reference='RO 1 '+year+'-'+month.padStart(2,'0')+'-'+sequence;
+ return reference.length<=105?reference:'';
+}
+function validateTravelReference(reference){
+ const input=$('travel-order-number'),hint=$('travel-order-number-hint');
+ const invalid=!!input.value.trim()&&!reference;
+ input.setCustomValidity(invalid?'Enter year, month (01–12), and a positive sequence number. Example: 2026-12-58.':'');
+ if(invalid)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
+ const message=invalid?'Use YYYY-MM-NO; month 01–12, sequence 1 or higher.':'Year – month – sequence no. (e.g., 2026-12-58)';
+ if(hint.textContent!==message)hint.textContent=message;
+ hint.classList.toggle('is-invalid',invalid);
 }
 function travelValues(){const values=Object.fromEntries(new FormData(travelForm));values.order_number=travelOrderReference(values.order_number);return values;}
 function travelDateText(a,b){return a&&b?(a===b?dateLabel(a,true):rangeLabel(a,b)):'—';}
 function updateTravelSummary(){
  const v=travelValues(),duration=travelDuration(travelStart,travelEnd);
+ validateTravelReference(v.order_number);
  for(const [id,value] of [['travel-name',account?.name],['travel-position',account?.position],['travel-department',account?.department],['travel-avatar',$('aja-avatar').textContent],['travel-summary-number',v.order_number],['travel-summary-destination',v.destination],['travel-summary-purpose',v.purpose],['travel-summary-dates',travelDateText(travelStart,travelEnd)]])$(id).textContent=String(value||'').trim()||'—';
  $('travel-date-display').textContent=duration?travelDateText(travelStart,travelEnd):'Select travel date/s';
  $('travel-date-trigger').dataset.empty=String(!duration);
@@ -1349,48 +1358,41 @@ function renderTravelCalendar(){
  for(let n=1;n<=last;n++){
   const date=isoDay(new Date(Date.UTC(y,m,n))),button=document.createElement('button');button.type='button';button.textContent=n;button.setAttribute('aria-label',dateLabel(date,true));
   button.setAttribute('aria-pressed',String(date===travelDraftStart||date===travelDraftEnd));
-  if(travelPickerMode==='period'&&date>travelDraftStart&&date<travelDraftEnd)button.classList.add('is-range-middle');
+  if(date>travelDraftStart&&date<travelDraftEnd)button.classList.add('is-range-middle');
   if(date===today){button.classList.add('is-current');button.setAttribute('aria-current','date');}
-  button.addEventListener('click',()=>{if(travelPickerMode==='reference'){travelDraftStart=travelDraftEnd=date;travelReferenceTouched=true;}else if(!travelChoosingEnd){travelDraftStart=date;travelDraftEnd=date;travelChoosingEnd=true;}else{[travelDraftStart,travelDraftEnd]=[travelDraftStart,date].sort();travelChoosingEnd=false;}renderTravelCalendar();grid.querySelectorAll('button')[n-1]?.focus({preventScroll:true});});grid.append(button);
+  button.addEventListener('click',()=>{if(!travelChoosingEnd){travelDraftStart=date;travelDraftEnd=date;travelChoosingEnd=true;}else{[travelDraftStart,travelDraftEnd]=[travelDraftStart,date].sort();travelChoosingEnd=false;}renderTravelCalendar();grid.querySelectorAll('button')[n-1]?.focus({preventScroll:true});});grid.append(button);
  }
  const count=travelDuration(travelDraftStart,travelDraftEnd);
- $('travel-calendar-status').textContent=travelPickerMode==='reference'?(travelDraftStart||'Select a date-format reference.'):travelChoosingEnd?'Choose end date, or Apply for one day.':count?count+' '+(count===1?'day':'days')+' selected':'Choose start date.';
- $('travel-date-apply').disabled=travelPickerMode==='reference'&&!travelReferenceTouched;
+ $('travel-calendar-status').textContent=travelChoosingEnd?'Choose end date, or Apply for one day.':count?count+' '+(count===1?'day':'days')+' selected':'Choose start date.';
+ $('travel-date-apply').disabled=false;
 }
 function placeTravelCalendar(){
  if(!travelCalendar.matches(':popover-open'))return;
- const r=(travelPickerMode==='reference'?$('travel-reference-trigger').closest('.travel-order-number-control'):$('travel-date-trigger')).getBoundingClientRect(),gap=5,margin=8;travelCalendar.style.maxHeight='';const height=travelCalendar.offsetHeight,below=innerHeight-r.bottom-gap-margin,above=r.top-gap-margin,up=below<height&&above>below;
+ const r=$('travel-date-trigger').getBoundingClientRect(),gap=5,margin=8;travelCalendar.style.maxHeight='';const height=travelCalendar.offsetHeight,below=innerHeight-r.bottom-gap-margin,above=r.top-gap-margin,up=below<height&&above>below;
  travelCalendar.style.left=Math.max(margin,Math.min(r.left,innerWidth-travelCalendar.offsetWidth-margin))+'px';travelCalendar.style.maxHeight=Math.max(40,up?above:below)+'px';travelCalendar.style.top=(up?Math.max(margin,r.top-gap-travelCalendar.offsetHeight):r.bottom+gap)+'px';
 }
-function travelPickerTrigger(){return $(travelPickerMode==='reference'?'travel-reference-trigger':'travel-date-trigger');}
+function travelPickerTrigger(){return $('travel-date-trigger');}
 function closeTravelCalendar(restore=false){
  if(travelCalendar.matches(':popover-open'))travelCalendar.hidePopover();
- for(const id of ['travel-date-trigger','travel-reference-trigger'])$(id).setAttribute('aria-expanded','false');
+ $('travel-date-trigger').setAttribute('aria-expanded','false');
  if(restore)travelPickerTrigger().focus({preventScroll:true});
 }
-function openTravelCalendar(mode){
- if(travelCalendar.matches(':popover-open')){
-  if(travelPickerMode===mode){closeTravelCalendar(true);return;}
-  closeTravelCalendar();
- }
- closeCalendar();closeTimePicker();travelPickerMode=mode;travelChoosingEnd=false;travelReferenceTouched=false;
- if(mode==='reference'){travelDraftStart=travelDraftEnd=travelReferenceDate($('travel-order-number').value);}
- else{travelDraftStart=travelStart;travelDraftEnd=travelEnd;}
- $('travel-picker-title').textContent=mode==='reference'?'Travel Order reference':'Select travel period';
- $('travel-calendar-days').setAttribute('aria-label',mode==='reference'?'Reference date':'Travel dates');
+function openTravelCalendar(){
+ if(travelCalendar.matches(':popover-open')){closeTravelCalendar(true);return;}
+ closeCalendar();closeTimePicker();travelChoosingEnd=false;
+ travelDraftStart=travelStart;travelDraftEnd=travelEnd;
  travelMonth=new Date((travelDraftStart||travelToday()).slice(0,7)+'-01T00:00:00Z');travelPeriodNav.reset();
  renderTravelCalendar();travelCalendar.showPopover();placeTravelCalendar();travelPickerTrigger().setAttribute('aria-expanded','true');
 }
-$('travel-date-trigger').addEventListener('click',()=>openTravelCalendar('period'));
-$('travel-reference-trigger').addEventListener('click',()=>openTravelCalendar('reference'));
+$('travel-date-trigger').addEventListener('click',openTravelCalendar);
 
-$('travel-date-clear').addEventListener('click',()=>{travelDraftStart=travelDraftEnd='';travelChoosingEnd=false;travelReferenceTouched=true;renderTravelCalendar();});
-$('travel-date-apply').addEventListener('click',()=>{if(travelPickerMode==='reference'){if(!travelReferenceTouched)return;$('travel-order-number').value=travelDraftStart.replaceAll('-','/');}else{travelStart=travelDraftStart;travelEnd=travelDraftEnd;}closeTravelCalendar(true);updateTravelSummary();});
-document.addEventListener('pointerdown',e=>{if(travelCalendar.matches(':popover-open')&&!travelCalendar.contains(e.target)&&!$('travel-date-trigger').contains(e.target)&&!$('travel-reference-trigger').contains(e.target))closeTravelCalendar();});
+$('travel-date-clear').addEventListener('click',()=>{travelDraftStart=travelDraftEnd='';travelChoosingEnd=false;renderTravelCalendar();});
+$('travel-date-apply').addEventListener('click',()=>{travelStart=travelDraftStart;travelEnd=travelDraftEnd;closeTravelCalendar(true);updateTravelSummary();});
+document.addEventListener('pointerdown',e=>{if(travelCalendar.matches(':popover-open')&&!travelCalendar.contains(e.target)&&!$('travel-date-trigger').contains(e.target))closeTravelCalendar();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&travelCalendar.matches(':popover-open')){e.preventDefault();if(!travelPeriodNav.back())closeTravelCalendar(true);}});
 window.addEventListener('resize',()=>closeTravelCalendar());
 travelForm.querySelector('.aja-form-body').addEventListener('scroll',placeTravelCalendar,{passive:true});
-$('travel-order-number').addEventListener('change',()=>{const input=$('travel-order-number');input.value=travelOrderSuffix(input.value);updateTravelSummary();});
+$('travel-order-number').addEventListener('change',()=>{const input=$('travel-order-number'),reference=travelOrderReference(input.value);input.value=reference?reference.slice(5):travelOrderSuffix(input.value);updateTravelSummary();});
 travelForm.addEventListener('input',updateTravelSummary);
 travelForm.addEventListener('change',updateTravelSummary);
 travelForm.addEventListener('reset',()=>{travelStart=travelEnd='';closeTravelCalendar();setError('travel-error','');queueMicrotask(updateTravelSummary);});
@@ -1442,6 +1444,7 @@ async function loadTravelHistory(quiet=false){
 travelForm.addEventListener('submit',e=>{e.preventDefault();updateTravelSummary();if(!$('travel-submit').disabled&&!travelSaveBusy)openTravelDetails();});
 $('travel-draft-submit').addEventListener('click',async()=>{
   if(travelSaveBusy||travelModalRecord||!account)return;
+  updateTravelSummary();if($('travel-submit').disabled||!travelForm.checkValidity()){$('travel-draft-dialog').close();travelForm.reportValidity();return;}
   const owner=account,btn=$('travel-draft-submit');travelSaveBusy=true;btn.disabled=true;btn.textContent='Submitting…';
   try{const result=await call('travel/orders',{...travelValues(),start_date:travelStart,end_date:travelEnd});if(owner!==account)return;
     $('travel-draft-dialog').close();travelHistoryVersion++;travelHistoryRows=[result.order,...travelHistoryRows.filter(r=>r.reference!==result.order.reference)];travelHistoryReady=true;travelForm.reset();selectPage('travel-history');historyMessage(result.already_filed?'Travel Order already filed.':'Travel Order submitted successfully.');
