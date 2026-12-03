@@ -275,7 +275,7 @@
   transition:color .28s cubic-bezier(.4,0,.2,1),transform .32s cubic-bezier(.4,0,.2,1);
 }
 .workspace .sidebar .nav-item:is(:hover,:focus-visible) .nav-icon{
-  color:#ff8caf;filter:none;
+  color:#850032;filter:none;
   transform:none;
 }
 .workspace .sidebar .nav-item:is(:hover,:focus-visible)>span{transform:translateX(2px)}
