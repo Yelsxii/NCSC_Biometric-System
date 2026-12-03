@@ -628,9 +628,8 @@
 .workspace #travel-pilot-panel .travel-reference-month-trigger[aria-expanded=true] svg{transform:rotate(180deg)}
 .workspace #travel-pilot-panel .travel-reference-month-trigger:focus-visible{border-color:#6284ca;outline:none;box-shadow:0 0 0 2px #244b9a12}
 .workspace #travel-pilot-panel .travel-reference-month-trigger[aria-invalid=true]{border-color:#dca5b2}
-.workspace #travel-reference-month-picker{width:min(244px,calc(100vw - 16px))}
+.workspace #travel-reference-month-picker .travel-reference-picker-year{justify-content:center;min-height:24px}
 .workspace #travel-reference-month-picker[data-direction=up]{transform-origin:bottom center}
 .workspace #travel-reference-month-picker:not(:popover-open)[data-direction=up]{transform:translateY(9px)}
 @starting-style{.workspace #travel-reference-month-picker:popover-open[data-direction=up]{opacity:0;transform:translateY(9px)}}
-.workspace #travel-reference-month-picker .calendar-period-grid button:active{transform:scale(.95)}
-@media(prefers-reduced-motion:reduce){.workspace #travel-pilot-panel .travel-reference-month-trigger,.workspace #travel-pilot-panel .travel-reference-month-trigger svg,.workspace #travel-reference-month-picker,.workspace #travel-reference-month-picker .calendar-period-grid button{transition:none;transform:none!important}}
+@media(prefers-reduced-motion:reduce){.workspace #travel-pilot-panel .travel-reference-month-trigger,.workspace #travel-pilot-panel .travel-reference-month-trigger svg,.workspace #travel-reference-month-picker,.workspace #travel-reference-month-picker .month-picker-grid button{transition:none;transform:none!important}}

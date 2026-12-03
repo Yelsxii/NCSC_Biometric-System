@@ -1327,7 +1327,7 @@ function inspectTravelReferenceParts(year,month,sequence){
 }
 const travelReferenceControls={year:$('travel-order-year'),month:$('travel-order-month'),sequence:$('travel-order-sequence')};
 
-/* Reference month uses the same top-layer picker and month grid as the date calendars. */
+/* Reference month shares the compact Reporting month grid and visual rules. */
 function initializeTravelReferenceMonth(){
  const select=travelReferenceControls.month,field=select.closest('.travel-reference-month-field');
  const trigger=document.createElement('button'),picker=document.createElement('div');
@@ -1339,8 +1339,8 @@ function initializeTravelReferenceMonth(){
  trigger.setAttribute('aria-controls','travel-reference-month-picker');
  trigger.innerHTML='<span id="travel-reference-month-value">Select</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
  picker.id='travel-reference-month-picker';picker.className='attendance-month-picker aja-date-picker';picker.setAttribute('popover','manual');picker.setAttribute('role','dialog');picker.setAttribute('aria-labelledby','travel-reference-month-title');
- picker.innerHTML='<div class="month-picker-heading"><span id="travel-reference-month-title">Select month</span></div><div class="month-picker-grid calendar-period-grid" role="group" aria-label="Months"></div>';
- const grid=picker.querySelector('.calendar-period-grid');
+ picker.innerHTML='<div class="month-picker-heading"><span id="travel-reference-month-title">Select month</span></div><div class="month-picker-year travel-reference-picker-year"><strong id="travel-reference-picker-year-value"></strong></div><div class="month-picker-grid" role="group" aria-label="Months"></div>';
+ const grid=picker.querySelector('.month-picker-grid');
  const buttons=[...select.options].filter(o=>o.value).map(option=>{
   const button=document.createElement('button');button.type='button';button.dataset.value=option.value;button.textContent=option.textContent.slice(0,3);button.setAttribute('aria-label',option.textContent);button.setAttribute('aria-pressed','false');
   button.addEventListener('click',()=>{select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));close(true);});grid.append(button);return button;
@@ -1350,6 +1350,7 @@ function initializeTravelReferenceMonth(){
   const selected=select.value;
   trigger.querySelector('span').textContent=select.selectedOptions[0]?.textContent||'Select';
   trigger.dataset.empty=String(!selected);
+  const year=travelReferenceControls.year.value;picker.querySelector('#travel-reference-picker-year-value').textContent=/^[0-9]{4}$/.test(year)?year:'';
   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===selected)));
   if(select.getAttribute('aria-invalid')==='true')trigger.setAttribute('aria-invalid','true');else trigger.removeAttribute('aria-invalid');
  }
@@ -1357,7 +1358,13 @@ function initializeTravelReferenceMonth(){
  function open(){
   if(isOpen())return;
   closeTravelCalendar();closeCalendar();closeTimePicker();refresh();picker.showPopover();
-  placeEmployeeAjaFilterMenu(trigger,picker,{viewport:true,maxHeight:230,preferBelow:true});
+  const r=trigger.getBoundingClientRect(),margin=8,gap=5;
+  picker.style.maxHeight='';const h=picker.offsetHeight,w=picker.offsetWidth;
+  const below=Math.max(0,innerHeight-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin),up=h>below&&above>below;
+  picker.dataset.direction=up?'up':'down';
+  picker.style.left=Math.max(margin,Math.min(r.left,innerWidth-w-margin))+'px';
+  picker.style.maxHeight=Math.max(0,up?above:below)+'px';
+  picker.style.top=(up?Math.max(margin,r.top-gap-picker.offsetHeight):r.bottom+gap)+'px';
   trigger.setAttribute('aria-expanded','true');
   (buttons.find(b=>b.dataset.value===select.value)||buttons[0]).focus({preventScroll:true});
  }
@@ -1365,7 +1372,7 @@ function initializeTravelReferenceMonth(){
  trigger.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();open();}});
  picker.addEventListener('keydown',e=>{
   const i=buttons.indexOf(document.activeElement);
-  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-3,ArrowDown:3}[e.key];
+  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[e.key];
   if(delta!==undefined||e.key==='Home'||e.key==='End'){e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?11:Math.max(0,Math.min(11,i+delta));buttons[next].focus({preventScroll:true});}
   else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true);}
   else if(e.key==='Tab'){close(true);}

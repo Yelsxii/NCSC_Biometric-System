@@ -1652,28 +1652,28 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel .admin-aja-table tbody tr .directory-action-cell .admin-aja-review-action[data-action-kind=view]:not(:disabled):is(:hover,:focus-visible,:active){background:#b9d0ef;color:#173b80;box-shadow:none}
 
 /* Compact calendar surfaces in the shared NCSC blue palette. */
-.workspace #attendance-month-picker,.workspace .aja-date-picker{border-radius:12px;border:1px solid #dce5f2;background:#fff;color:#244b9a;box-shadow:0 9px 25px #18243c1c;padding:9px}
-.workspace #attendance-month-picker{width:min(204px,calc(100vw - 16px));padding:8px;border-radius:12px}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker),.workspace .aja-date-picker{border-radius:12px;border:1px solid #dce5f2;background:#fff;color:#244b9a;box-shadow:0 9px 25px #18243c1c;padding:9px}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker){width:min(204px,calc(100vw - 16px));padding:8px;border-radius:12px}
 .workspace .aja-date-picker .aja-calendar-week{gap:0;color:#657997;margin:6px 0 3px}
-.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year{color:#244b9a;margin:3px 0 5px}
-.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year>button:not(#month-year-trigger){background:transparent;color:#52688a;border-radius:50%;transition:background .2s,color .2s,transform .2s}
-.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year>button:not(#month-year-trigger):not(:disabled):hover{background:#e7effc;color:#244b9a}
-.workspace #attendance-month-picker #month-year-trigger{border-radius:6px;color:#203b67;font-size:12px;font-weight:650;min-width:54px;height:24px;min-height:24px;padding:0 6px;user-select:none;cursor:pointer;touch-action:manipulation}
-.workspace #attendance-month-picker #month-year-trigger:is(:hover,[aria-expanded=true]){background:#e7effc;color:#244b9a}
-.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button{background:transparent;color:#385780;border:0;border-radius:999px;box-shadow:none;font-weight:550;transition:background .2s,color .2s,transform .18s}
-.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button:not(:disabled):hover{background:#e7effc;color:#244b9a}
-.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button[aria-pressed=true]{background:#244b9a;color:#fff;box-shadow:none}
-.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button[aria-pressed=true]:hover{background:#173b80;color:#fff}
-.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button::after{content:none}
-.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button.is-current:not([aria-pressed=true])::after{content:"";width:3px;height:3px;bottom:2px;background:#244b9a;opacity:1;box-shadow:none}
-.workspace #attendance-month-picker .month-picker-heading{font-size:10.5px;min-height:16px;padding:0 1px;color:#52688a}
-.workspace #attendance-month-picker .month-picker-year{margin:3px 0 5px}
-.workspace #attendance-month-picker .month-picker-year>button:not(#month-year-trigger){width:24px;height:24px;min-height:24px;font-size:15px;padding:0}
-.workspace #attendance-month-picker .month-picker-grid{gap:3px}
-.workspace #attendance-month-picker .month-picker-grid button{height:26px;min-height:26px;padding:0 2px;font-size:10.5px;line-height:1}
-.workspace #attendance-month-picker .month-picker-grid button:active{transform:scale(.95)}
-@media(prefers-reduced-motion:reduce){.workspace #attendance-month-picker .month-picker-grid button:active{transform:none}}
-@media(prefers-reduced-motion:reduce){.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-grid button,.workspace :is(#attendance-month-picker,.aja-date-picker) .month-picker-year button{transition:none;transform:none}}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,.aja-date-picker) .month-picker-year{color:#244b9a;margin:3px 0 5px}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,.aja-date-picker) .month-picker-year>button:not(#month-year-trigger){background:transparent;color:#52688a;border-radius:50%;transition:background .2s,color .2s,transform .2s}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,.aja-date-picker) .month-picker-year>button:not(#month-year-trigger):not(:disabled):hover{background:#e7effc;color:#244b9a}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker) #month-year-trigger{border-radius:6px;color:#203b67;font-size:12px;font-weight:650;min-width:54px;height:24px;min-height:24px;padding:0 6px;user-select:none;cursor:pointer;touch-action:manipulation}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker) #month-year-trigger:is(:hover,[aria-expanded=true]){background:#e7effc;color:#244b9a}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,.aja-date-picker) .month-picker-grid button{background:transparent;color:#385780;border:0;border-radius:999px;box-shadow:none;font-weight:550;transition:background .2s,color .2s,transform .18s}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,.aja-date-picker) .month-picker-grid button:not(:disabled):hover{background:#e7effc;color:#244b9a}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,.aja-date-picker) .month-picker-grid button[aria-pressed=true]{background:#244b9a;color:#fff;box-shadow:none}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,.aja-date-picker) .month-picker-grid button[aria-pressed=true]:hover{background:#173b80;color:#fff}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,.aja-date-picker) .month-picker-grid button::after{content:none}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,.aja-date-picker) .month-picker-grid button.is-current:not([aria-pressed=true])::after{content:"";width:3px;height:3px;bottom:2px;background:#244b9a;opacity:1;box-shadow:none}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker) .month-picker-heading{font-size:10.5px;min-height:16px;padding:0 1px;color:#52688a}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker) .month-picker-year{margin:3px 0 5px}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker) .month-picker-year>button:not(#month-year-trigger){width:24px;height:24px;min-height:24px;font-size:15px;padding:0}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker) .month-picker-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker) .month-picker-grid button{height:26px;min-height:26px;padding:0 2px;font-size:10.5px;line-height:1}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker) .month-picker-grid button:active{transform:scale(.95)}
+@media(prefers-reduced-motion:reduce){.workspace :is(#attendance-month-picker,#travel-reference-month-picker) .month-picker-grid button:active{transform:none}}
+@media(prefers-reduced-motion:reduce){.workspace :is(#attendance-month-picker,#travel-reference-month-picker,.aja-date-picker) .month-picker-grid button,.workspace :is(#attendance-month-picker,#travel-reference-month-picker,.aja-date-picker) .month-picker-year button{transition:none;transform:none}}
 
 /* Documented full-day live statuses share the directory badge and hover treatment. */
 .workspace #attendance-register-panel .live-status.live-leave{background:#dcefea;color:#286c61;white-space:normal;text-align:center}
