@@ -11,9 +11,10 @@
   <link rel="stylesheet" href="/static/dtr-preview.css?v=60">
   <script src="/static/dtr-preview.js?v=24" defer></script>
   <script src="/static/aja-archive-selection.js?v=4" defer></script>
+  <script src="/static/aja-status-filter.js?v=1" defer></script>
   <script src="/static/travel-order-display.js?v=1" defer></script>
   <script src="/static/action-feedback.js?v=1" defer></script>
-  <script src="/static/app.js?v=employees-129" defer></script>
+  <script src="/static/app.js?v=employees-130" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -161,7 +162,7 @@
             <div class="panel-header admin-aja-heading"><div class="aja-history-heading"><button type="button" id="admin-aja-archive-back" class="hr-archive-back" aria-label="Back to AJA filings" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg></button><h2 id="admin-aja-history-title">AJA / Official Business</h2></div></div>
             <form class="toolbar admin-aja-toolbar" id="admin-aja-toolbar" role="search" aria-label="AJA filing filters" autocomplete="off">
               <div class="search-box"><label for="admin-aja-search">Search filings</label><div class="employee-search-field"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="admin-aja-search" type="search" placeholder="Search employee, reference or destination" maxlength="100" autocomplete="off"></div></div>
-              <div class="profile-select-field admin-aja-filter-field"><label id="admin-aja-filter-label" for="admin-aja-status-filter">Filing status</label><select id="admin-aja-status-filter" aria-label="Filter filing status"><option value="all">All filings</option><option value="unread" id="admin-aja-unread-count">Unread</option><option value="read">Read</option><option value="pending_authorization">Pending authorization</option><option value="authorized">Authorized</option><option value="authorization_denied">Not authorized</option><option value="awaiting_completion">Awaiting completion</option><option value="awaiting_signatures">Awaiting signatures</option><option value="plan_cancelled">Plan cancelled</option><option value="approved">Approved</option><option value="cancellation_pending" id="admin-aja-cancellation-count">Cancellation requests</option><option value="cancelled">Cancelled</option><option value="disapproved">Disapproved</option><option value="returned">Returned</option></select></div>
+              <div class="profile-select-field admin-aja-filter-field"><label id="admin-aja-filter-label" for="admin-aja-status-filter">Filing status</label><select id="admin-aja-status-filter" aria-label="Filter filing status"><option value="all">All filings</option></select></div>
             </form>
             <p id="admin-aja-message" class="admin-aja-message hidden" role="status"></p>
             <div class="table-wrap"><table class="records-table profile-table admin-aja-table">

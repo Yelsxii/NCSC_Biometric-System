@@ -816,17 +816,15 @@ async function loadFilings(quiet=false){
   finally{if(version===historyVersion)filingRefreshPending=false;}
 }
 function matchesEmployeeAjaFilter(f,filter,term){
-  const statusMatch=filter==='all'||(filter==='cancelled_early'?ajaCancellationKind(f)==='early':filter==='cancelled_late'?ajaCancellationKind(f)==='late':filter==='cancelled'?['cancelled','plan_cancelled'].includes(f.status):f.status===filter);
+  const statusMatch=matchesAjaStatusFilter(f,filter,filingStatusLabel);
   if(!statusMatch)return false;
   if(!term)return true;
   return [f.reference,f.destination,f.origin,f.purpose,filingStatusLabel(f.status,f),filedDate(f.filed_at),f.filed_at,...(f.days||[]).flatMap(d=>[d.date,dateLabel(d.date,true)])].join(' ').toLowerCase().includes(term);
 }
 function renderFilings(filings,owner){
     const scoped=filings.filter(f=>!!f.archived===showArchivedFilings);
-    const term=$('employee-aja-search').value.trim().toLowerCase(),filter=$('employee-aja-status-filter').value;
+    const term=$('employee-aja-search').value.trim().toLowerCase(),filter=syncAjaStatusFilter($('employee-aja-status-filter'),scoped,filingStatusLabel);
     const visible=scoped.filter(f=>matchesEmployeeAjaFilter(f,filter,term));
-    const count=scoped.filter(f=>f.status==='cancellation_pending').length;
-    $('employee-aja-cancellation-count').textContent=count?'Cancellation requests ('+count+')':'Cancellation requests';
     employeeAjaFilterControl?.refresh();
     updateArchiveNavigation();
     $('aja-history-count').textContent=term||filter!=='all'?visible.length+' of '+scoped.length+' filings':scoped.length+(scoped.length===1?' filing':' filings');
@@ -888,16 +886,26 @@ function initializeEmployeeAjaFilter(){
   trigger.innerHTML='<span id="employee-aja-filter-value"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   menu.id='employee-aja-filter-menu';menu.className='profile-select-menu';menu.setAttribute('popover','manual');
   menu.setAttribute('role','listbox');menu.setAttribute('aria-labelledby','employee-aja-filter-label');
-  const options=[...select.options].map(option=>{
-    const button=document.createElement('button');button.type='button';button.tabIndex=-1;button.dataset.value=option.value;
-    button.setAttribute('role','option');menu.append(button);
-    button.addEventListener('click',()=>{
-      select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));close(true);
+  let options=[],optionSignature='';
+  function refreshOptions(){
+    const source=[...select.options];
+    const signature=JSON.stringify(source.map(o=>[o.value,o.textContent]));
+    if(signature===optionSignature)return;
+    if(isOpen())close(true);
+    optionSignature=signature;
+    options=source.map(option=>{
+      const button=document.createElement('button');button.type='button';button.tabIndex=-1;button.dataset.value=option.value;
+      button.setAttribute('role','option');button.textContent=option.textContent;
+      button.addEventListener('click',()=>{
+        select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));close(true);
+      });
+      return button;
     });
-    return button;
-  });
+    menu.replaceChildren(...options);
+  }
   function isOpen(){return menu.matches(':popover-open');}
   function refresh(){
+    refreshOptions();
     const value=select.selectedOptions[0]?.textContent||'All filings';
     if(trigger.querySelector('span').textContent!==value)trigger.querySelector('span').textContent=value;
     options.forEach((button,i)=>{if(button.textContent!==select.options[i].textContent)button.textContent=select.options[i].textContent;button.setAttribute('aria-selected',String(button.dataset.value===select.value));});
@@ -1180,7 +1188,7 @@ $('aja-preview-cancel').addEventListener('click',()=>{
 });
 function show(user){
   employeeExpandedGroups.clear();employeeExpandedGroups.add('aja');employeeOpenFlyout='';
-  clearPreview();if($('aja-completion-dialog').open)$('aja-completion-dialog').close();completionContext=null;account=user;cachedFilings=null;employeeAjaBulkRestoring=false;$('employee-aja-search').value='';$('employee-aja-status-filter').value='all';employeeAjaFilterControl?.refresh();showArchivedFilings=false;updateArchiveNavigation();historyVersion++;filingRefreshPending=false;lastFilingRefreshError='';clearFilingToast();historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
+  clearPreview();if($('aja-completion-dialog').open)$('aja-completion-dialog').close();completionContext=null;account=user;cachedFilings=null;employeeAjaBulkRestoring=false;$('employee-aja-search').value='';syncAjaStatusFilter($('employee-aja-status-filter'),[],filingStatusLabel);employeeAjaFilterControl?.refresh();showArchivedFilings=false;updateArchiveNavigation();historyVersion++;filingRefreshPending=false;lastFilingRefreshError='';clearFilingToast();historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
   if($('travel-draft-dialog').open)$('travel-draft-dialog').close();travelForm.reset();$('travel-draft-details').replaceChildren();resetTravelHistory();
   $('aja-form').reset();identity();updateTravelSummary();
   setError('aja-error','');updateFileButton();
