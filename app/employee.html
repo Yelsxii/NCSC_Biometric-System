@@ -11,14 +11,14 @@
   <link rel="stylesheet" href="/static/dtr-preview.css?v=62">
   <link rel="stylesheet" href="/static/employee-portal.css?v=88">
   <link rel="stylesheet" href="/static/picker-theme.css?v=8">
-  <link rel="stylesheet" href="/static/leave-management.css?v=3">
+  <link rel="stylesheet" href="/static/leave-management.css?v=4">
   <script src="/static/aja-archive-selection.js?v=5" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
   <script src="/static/travel-order-display.js?v=1" defer></script>
   <script src="/static/action-feedback.js?v=1" defer></script>
   <script src="/static/employee-portal.js?v=84" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=4" defer></script>
+  <script src="/static/leave-management.js?v=5" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -236,12 +236,13 @@
 <form id="leave-form" class="aja-entry-form" autocomplete="off">
   <div class="aja-form-body"><div class="aja-layout"><div class="aja-main"><fieldset>
     <h3>Details of application</h3><div class="aja-form-grid leave-fields">
-      <div class="profile-select-field leave-wide leave-type-field"><label id="leave-field-leave_type-label" for="leave-field-leave_type">Type of leave <span class="required-mark">*</span></label><select id="leave-field-leave_type" name="leave_type" required><option value="">Select leave type</option><option>Vacation Leave</option><option>Mandatory/Forced Leave</option><option>Sick Leave</option><option>Maternity Leave</option><option>Paternity Leave</option><option>Special Privilege Leave</option><option>Solo Parent Leave</option><option>Study Leave</option><option>10-Day VAWC Leave</option><option>Rehabilitation Privilege</option><option>Special Leave Benefits for Women</option><option>Special Emergency (Calamity) Leave</option><option>Adoption Leave</option><option>Others</option></select></div>
-      <div class="profile-select-field leave-wide" id="leave-option-field" hidden><label id="leave-option-label" for="leave-field-detail_option">Details of leave</label><select id="leave-field-detail_option" name="detail_option"></select></div>
+      <div class="profile-select-field leave-type-field"><label id="leave-field-leave_type-label" for="leave-field-leave_type">Type of leave <span class="required-mark">*</span></label><select id="leave-field-leave_type" name="leave_type" required><option value="">Select leave type</option><option>Vacation Leave</option><option>Mandatory/Forced Leave</option><option>Sick Leave</option><option>Maternity Leave</option><option>Paternity Leave</option><option>Special Privilege Leave</option><option>Solo Parent Leave</option><option>Study Leave</option><option>10-Day VAWC Leave</option><option>Rehabilitation Privilege</option><option>Special Leave Benefits for Women</option><option>Special Emergency (Calamity) Leave</option><option>Adoption Leave</option><option>Others</option></select></div>
+      <div class="profile-select-field" id="leave-option-field" hidden><label id="leave-option-label" for="leave-field-detail_option"><span id="leave-option-caption">Details of leave</span> <span class="required-mark">*</span></label><select id="leave-field-detail_option" name="detail_option"></select></div>
+      <div class="leave-wide leave-section-heading" id="leave-period-heading">Leave period</div>
       <div class="leave-date-field"><label id="leave-field-start_date-label" for="leave-field-start_date">From <span class="required-mark">*</span></label><input id="leave-field-start_date" name="start_date" type="date" min="2000-01-01" max="2100-12-31" required></div>
       <div class="leave-date-field"><label id="leave-field-end_date-label" for="leave-field-end_date">To <span class="required-mark">*</span></label><input id="leave-field-end_date" name="end_date" type="date" min="2000-01-01" max="2100-12-31" required></div>
-      <div class="profile-select-field leave-wide leave-duration-field"><label id="leave-field-session-label" for="leave-field-session">Duration</label><select id="leave-field-session" name="session"><option value="full">Full day</option><option value="am">Half day (AM)</option><option value="pm">Half day (PM)</option></select></div>
-      <div class="profile-select-field leave-wide leave-commutation-field"><label id="leave-field-commutation-label" for="leave-field-commutation">Commutation</label><select id="leave-field-commutation" name="commutation"><option value="not_requested">Not requested</option><option value="requested">Requested</option></select></div>
+      <div class="profile-select-field leave-duration-field"><label id="leave-field-session-label" for="leave-field-session">Duration</label><select id="leave-field-session" name="session"><option value="full">Full day</option><option value="am">Half day (AM)</option><option value="pm">Half day (PM)</option></select></div>
+      <div class="profile-select-field leave-commutation-field"><label id="leave-field-commutation-label" for="leave-field-commutation">Commutation</label><select id="leave-field-commutation" name="commutation"><option value="not_requested">Not requested</option><option value="requested">Requested</option></select></div>
       
       <label class="leave-wide" id="leave-details-field"><span id="leave-details-label">Additional details (optional)</span><textarea name="details" maxlength="500" placeholder="Specify applicable details"></textarea></label>
     </div><p class="leave-hint">Leave eligibility, holidays, supporting documents and chargeable days are subject to HR verification.</p>
