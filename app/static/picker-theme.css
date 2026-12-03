@@ -15,8 +15,9 @@
   --rail-popover-edge:rgba(183,207,245,.24);
   --rail-popover-shadow:0 8px 24px rgba(15,32,61,.20);
   --rail-popover-ink:#f0f5fc;
-  --rail-popover-hover:#c6e3ff;
-  --rail-popover-selected:#9fcaff;
+  --rail-popover-item-ink:#c6d2e3;
+  --rail-popover-hover:#ffffff;
+  --rail-popover-selected:#ffffff;
 }
 .workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#aja-time-picker),
 #aja-completion-dialog :is(#aja-time-picker,.aja-actual-menu),
