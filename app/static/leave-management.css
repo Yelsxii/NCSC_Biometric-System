@@ -177,7 +177,8 @@
   display:flex;flex-direction:column;min-width:0;padding-bottom:16px;
 }
 .workspace #leave-pilot-panel .leave-summary-ticket{
-  display:grid;flex:1 0 auto;align-content:start;gap:14px;padding:13px 12px;
+  display:grid;flex:1 0 auto;grid-template-rows:auto auto minmax(min-content,1fr);
+  align-content:start;gap:14px;padding:13px 12px 0;
   background:#f2f5fa;border:0;border-radius:10px;
 }
 .workspace #leave-pilot-panel .leave-summary-ticket dl{margin:0;min-width:0}
@@ -198,14 +199,20 @@
 .workspace #leave-pilot-panel .leave-summary-route>dl:last-child{text-align:right}
 .workspace #leave-pilot-panel .leave-summary-route dt{font-size:10px;font-weight:500}
 .workspace #leave-pilot-panel .leave-summary-route .aja-ticket-connector{
-  align-self:end;min-width:18px;margin:0 0 2px;
+  align-self:end;min-width:24px;margin:0 0 2px;
 }
+/* Retain the shared AJA route timing and head dimensions, with a clearer stroke. */
+.workspace #leave-pilot-panel .leave-summary-route .aja-route-track{background-size:calc(100% - 4px) 1.5px}
+.workspace #leave-pilot-panel .leave-summary-route .aja-route-trail{background-size:calc(100% - 4px) 2px}
+.workspace #leave-pilot-panel .leave-summary-route .aja-route-head{stroke-width:1.8}
 .workspace #leave-pilot-panel .leave-summary-session{
   display:block;margin-top:6px;color:#52647f;font-size:10px;
 }
-.workspace #leave-pilot-panel .leave-summary-metrics{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:center;
-  padding:10px 11px;background:#e5edf9;border:0;border-radius:7px;
+.workspace #leave-pilot-panel .leave-summary-ticket .leave-summary-metrics{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  align-items:center;align-content:center;align-self:stretch;min-height:64px;
+  margin:0 -12px;padding:12px;
+  background:#e5edf9;border:0;border-radius:0 0 10px 10px;
 }
 .workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-days{
   font-size:23px;color:#2458b4;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums;
