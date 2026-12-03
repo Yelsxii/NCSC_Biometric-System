@@ -78,15 +78,19 @@
 .workspace #leave-pilot-panel .leave-choice-group{position:relative;box-sizing:border-box;max-width:100%;min-width:0;margin-top:4px}
 .workspace #leave-pilot-panel .leave-choice-group[data-mode=segments]{
   display:grid;grid-template-columns:repeat(var(--choice-count,2),minmax(0,1fr));gap:0;
-  width:min(100%,330px);padding:3px;border-radius:9px;background:rgba(203,217,236,.48);
+  width:min(100%,330px);padding:3px;border-radius:11px;background:rgba(203,217,236,.48);
+  box-shadow:inset 0 0 0 1px rgba(155,178,211,.16),inset 0 1px 2px rgba(36,75,154,.05);
   isolation:isolate;
 }
 .workspace #leave-pilot-panel .leave-choice-indicator{
   display:none;position:absolute;left:3px;top:3px;bottom:3px;
-  width:calc((100% - 6px)/var(--choice-count,2));border-radius:7px;
-  background:linear-gradient(135deg,#dce8fa,#bfd4ef);box-shadow:0 1px 3px #284e8620;
+  width:calc((100% - 6px)/var(--choice-count,2));border-radius:8px;
+  box-sizing:border-box;
+  background:linear-gradient(155deg,#e6efff 0%,#c9ddf8 55%,#b8d0f2 100%);
+  border:1px solid rgba(120,157,214,.48);
+  box-shadow:0 2px 5px rgba(36,75,154,.17),inset 0 1px 0 rgba(255,255,255,.8);
   pointer-events:none;z-index:0;opacity:0;transform:translateX(calc(var(--choice-index,0)*100%));
-  transition:transform .32s cubic-bezier(.25,.7,.25,1),opacity .18s ease;
+  transition:transform .34s cubic-bezier(.25,.7,.25,1),opacity .18s ease;
 }
 .workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice-indicator{display:block}
 .workspace #leave-pilot-panel .leave-choice-group[data-selected=true] .leave-choice-indicator{opacity:1}
@@ -128,6 +132,9 @@
 }
 .workspace #leave-pilot-panel .leave-hint{margin-top:10px}
 .workspace #leave-pilot-panel .leave-duration-field .leave-choice{font-size:10.5px}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice{border-radius:8px}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice[aria-checked=true]{color:#1948a4;font-weight:700}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice:not([aria-checked=true]):not(:disabled):is(:hover,:focus-visible){color:var(--picker-selected,#2563eb)}
 @media(max-width:1000px){
   .workspace #leave-pilot-panel .aja-layout{grid-template-columns:minmax(0,1fr);min-height:0}
   .workspace #leave-pilot-panel .aja-side{grid-template-rows:auto}
