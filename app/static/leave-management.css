@@ -102,15 +102,15 @@
 .workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice{border-radius:999px;min-height:25px;font-weight:650;transition:color .22s ease}
 .workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice[aria-checked=true]{color:#124fce;font-weight:650;background:transparent;box-shadow:none}
 .workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice:not([aria-checked=true]):not(:disabled):is(:hover,:focus-visible){color:#344760}
-/* Duration: a brighter blue track and a clearly defined sliding selection.
-   Inset edge keeps the original grid and indicator geometry unchanged. */
+/* Duration: flat, matte colors with the existing sliding indicator.
+   No gradient, raised edge, inset shadow or drop shadow. */
 .workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments]{
-  background:linear-gradient(180deg,#e6effe 0%,#dce8fa 100%);
-  box-shadow:inset 0 0 0 1px #cbdcf4,inset 0 1px 2px #244b9a0a;
+  background:#e3edfc;
+  border:0;box-shadow:none;
 }
 .workspace #leave-pilot-panel .leave-duration-field .leave-choice-indicator{
-  background:linear-gradient(180deg,#4478c7 0%,#305daa 100%);
-  box-shadow:inset 0 1px 0 #ffffff30,0 2px 5px #244b9a30;
+  background:#2e5eae;
+  border:0;box-shadow:none;
 }
 .workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments] .leave-choice{
   color:#405b80;
