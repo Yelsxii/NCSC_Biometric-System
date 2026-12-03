@@ -376,7 +376,8 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 .travel-review-dialog .travel-dialog-notice{margin:0}
 #admin-travel-dialog .travel-verify-check{margin: auto 0 0;padding:7px 9px;gap:8px;min-height:34px;box-sizing:border-box}
 .travel-review-dialog .travel-preview-panel .travel-draft-footer{border:0;padding:0;gap:7px;flex-wrap:wrap;justify-content:flex-end;margin-top:0}
-.travel-review-dialog .travel-preview-panel:not(:has(.travel-verify-check:not([hidden]))) .travel-draft-footer{margin-top:4px}
+/* Without a verification checkbox, the footer itself anchors the actions to the panel bottom. */
+.travel-review-dialog .travel-preview-panel:not(:has(.travel-verify-check:not([hidden]))) .travel-draft-footer{margin-top:auto}
 @media(max-width:700px){
  :is(#admin-travel-dialog,#travel-draft-dialog) .travel-preview-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:8px;padding:8px}
  .travel-review-dialog .travel-preview-document{grid-row:1;padding:0}
