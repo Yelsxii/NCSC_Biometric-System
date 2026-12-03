@@ -1053,6 +1053,14 @@ def hr_aja_archive_allowed(filing):
                                  "authorization_denied", "disapproved", "returned")
 
 
+def hr_aja_document_archived(con, filing):
+    if not hr_aja_archive_allowed(filing):
+        return False
+    row = con.execute("SELECT event_version FROM aja_hr_archive WHERE reference=?",
+                      (filing["reference"],)).fetchone()
+    return bool(row and row["event_version"] == admin_aja_event_version(filing))
+
+
 class AdminAjaArchiveInput(BaseModel):
     model_config = {"extra": "forbid"}
     archived: bool = Field(strict=True)
@@ -1119,13 +1127,15 @@ def admin_aja_document(reference: str, user: dict = Depends(require_admin)):
         if planned:
             data = render_plan_preview(con, planned)
             data["filing"]["event_version"] = admin_aja_event_version(data["filing"])
+            data["filing"]["hr_archived"] = hr_aja_document_archived(con, data["filing"])
             return data
         row = admin_aja_active_filing(con, reference)
         metadata = filing_metadata(con, row) | {
             key: row[key] for key in ("employee_code", "position", "department")
         }
         pdf = row["pdf"]
-    metadata["event_version"] = admin_aja_event_version(metadata)
+        metadata["event_version"] = admin_aja_event_version(metadata)
+        metadata["hr_archived"] = hr_aja_document_archived(con, metadata)
     return {"filing": metadata, "previews": render_saved_pdf(pdf)["previews"]}
 
 
