@@ -1783,3 +1783,28 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 @media(max-width:760px){#admin-aja-preview-dialog .hr-modal-archive-row{margin-top:0}}
 @media(max-width:460px){.workspace :is(#admin-travel-panel,#employee-travel-panel) .travel-history-toolbar :is(.search-box,.admin-aja-filter-field){flex:1 1 100%;width:100%;min-width:0}}
 @media(prefers-reduced-motion:reduce){.workspace .travel-history-toolbar :is(input,select),#admin-aja-preview-dialog .hr-modal-archive-button{transition:none}}
+
+/* Shared AJA archive selection: reuse the number column, so table widths stay stable. */
+.workspace #aja-filings-panel .aja-selection-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto;flex-wrap:wrap}
+.workspace #aja-filings-panel .aja-selection-controls[hidden],.workspace #aja-filings-panel .aja-selection-controls [hidden]{display:none!important}
+.workspace #aja-filings-panel .aja-selection-controls .button{min-height:32px;height:32px;min-width:74px;padding:0 12px;border-radius:8px;font-size:11px;box-shadow:none;transition:background-color .2s,color .2s,opacity .2s,transform .2s}
+.workspace #aja-filings-panel .aja-selection-controls .button:not(:disabled):active{transform:scale(.97)}
+.workspace #aja-filings-panel .aja-selection-count{font-size:11px;color:#526d92;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.workspace #aja-filings-panel .aja-selection-mode .directory-action-cell button{visibility:hidden}
+.workspace #aja-filings-panel.aja-selection-mode .directory-action-cell button{visibility:hidden}
+.workspace #aja-filings-panel.aja-selection-mode tbody tr:has(.aja-selection-check)>td{cursor:pointer;transition:background-color .2s ease}
+.workspace #aja-filings-panel.aja-selection-mode tbody tr.aja-selection-selected>td{background:#d7e5fa!important}
+.workspace #aja-filings-panel .aja-selection-number{display:none}
+.workspace #aja-filings-panel .aja-selection-check{appearance:none;display:inline-grid;place-content:center;vertical-align:middle;width:17px;height:17px;margin:0;border:1px solid #8da8ce;border-radius:5px;background:#f6f9fe;cursor:pointer;transition:background-color .18s,border-color .18s,transform .18s;animation:aja-selection-in .2s ease both}
+.workspace #aja-filings-panel .aja-selection-check::before{content:'';width:8px;height:5px;border-left:2px solid white;border-bottom:2px solid white;transform:rotate(-45deg) scale(0);transition:transform .16s ease}
+.workspace #aja-filings-panel .aja-selection-check:checked,.workspace #aja-filings-panel .aja-selection-check:indeterminate{background:#3263ad;border-color:#3263ad}
+.workspace #aja-filings-panel .aja-selection-check:checked::before{transform:rotate(-45deg) scale(1)}
+.workspace #aja-filings-panel .aja-selection-check:indeterminate::before{height:0;width:8px;border-left:0;transform:scale(1)}
+.workspace #aja-filings-panel .aja-selection-check:focus-visible{outline:2px solid #7295ce;outline-offset:3px}
+.workspace #aja-filings-panel .aja-selection-check:disabled{opacity:.6;cursor:wait}
+@keyframes aja-selection-in{from{opacity:0;transform:scale(.75)}to{opacity:1;transform:scale(1)}}
+/* Same compact icon-free glass toast in both portals. */
+#toast.toast:not(.hidden){gap:8px;padding:8px 10px 8px 14px}
+#toast[data-tone=error] #toast-message{color:#a12a45}
+#toast .toast-symbol{display:none!important}
+@media(prefers-reduced-motion:reduce){.workspace #aja-filings-panel .aja-selection-check,.workspace #aja-filings-panel .aja-selection-check::before,.workspace #aja-filings-panel .aja-selection-controls .button,.workspace #aja-filings-panel.aja-selection-mode tbody tr>td{animation:none!important;transition:none!important}}

@@ -580,7 +580,7 @@ function filedDate(value){
 }
 // Same popover and circular action styling as the Employees directory.
 const filingMenu=$('profile-action-menu');
-let filingMenuContext=null, filingActionBusy=false, filingDeleteContext=null, showArchivedFilings=false, cachedFilings=null;
+let filingMenuContext=null, filingActionBusy=false, filingDeleteContext=null, showArchivedFilings=false, cachedFilings=null, employeeArchiveSelection=null;
 function closeFilingMenu(restore=false){
   const context=filingMenuContext;filingMenuContext=null;
   if(filingMenu.matches(':popover-open'))filingMenu.hidePopover();
@@ -658,6 +658,7 @@ async function changeFilingArchive(context){
 }
 $('aja-menu-archive').addEventListener('click',()=>void changeFilingArchive(filingMenuContext));
 function updateArchiveNavigation(){
+  employeeArchiveSelection?.sync();
   $('aja-history-title').textContent=showArchivedFilings?'Archived AJA Filings':'AJA Filings';
   $('aja-archive-back').hidden=!showArchivedFilings;
   $('aja-archive-toggle').hidden=showArchivedFilings;
@@ -675,6 +676,29 @@ async function navigateFilingArchive(archived){
 }
 $('aja-archive-toggle').addEventListener('click',()=>void navigateFilingArchive(true));
 $('aja-archive-back').addEventListener('click',()=>void navigateFilingArchive(false));
+employeeArchiveSelection=createAjaArchiveSelection({host:$('aja-filings-rows'),archived:()=>showArchivedFilings,busy:()=>filingActionBusy||busyFiling||completionBusy||filingRefreshPending,reference:row=>row.querySelector('.aja-reference-cell')?.textContent,restore:restoreSelectedEmployeeAja});
+async function restoreSelectedEmployeeAja(references){
+  if(!account||!showArchivedFilings||filingActionBusy||busyFiling||completionBusy||cachedFilings===null)return references;
+  const owner=account,previous=cachedFilings,targets=new Set(references.filter(ref=>previous.some(f=>f.reference===ref&&f.archived)));
+  const failed=references.filter(ref=>!targets.has(ref));
+  closeFilingMenu();filingActionBusy=true;historyVersion++;filingRefreshPending=false;
+  cachedFilings=previous.map(f=>targets.has(f.reference)?{...f,archived:false}:f);renderFilings(cachedFilings,owner);
+  try{
+    for(const ref of targets){
+      if(owner!==account)return references;
+      try{const saved=await call('aja/filings/'+encodeURIComponent(ref)+'/archive',{archived:false});if(saved.archived!==false)throw Error('Restore not confirmed.');}
+      catch(error){failed.push(ref);}
+    }
+    if(owner!==account)return references;
+    const failedSet=new Set(failed);
+    cachedFilings=cachedFilings.map(f=>failedSet.has(f.reference)&&targets.has(f.reference)?{...f,archived:true}:f);
+    const count=references.length-failed.length;
+    historyMessage(failed.length?(count?count+' restored. '+failed.length+' could not be restored.':'Could not restore selected filings.'):count===1?'Filing restored.':count+' filings restored.',!!failed.length);
+    return failed;
+  }finally{
+    if(owner===account){filingActionBusy=false;renderFilings(cachedFilings,owner);void loadFilings(true);}
+  }
+}
 const filingDeleteDialog=$('profile-archive-dialog');
 function closeFilingDelete(){
   if(filingActionBusy)return;
@@ -787,9 +811,9 @@ function renderFilings(filings,owner){
     employeeAjaFilterControl?.refresh();
     updateArchiveNavigation();
     $('aja-history-count').textContent=term||filter!=='all'?visible.length+' of '+scoped.length+' filings':scoped.length+(scoped.length===1?' filing':' filings');
-    const key=JSON.stringify([showArchivedFilings,filter,term,filings]);if(key===filingHistoryKey)return;
+    const key=JSON.stringify([showArchivedFilings,filter,term,filings]);if(key===filingHistoryKey){employeeArchiveSelection?.sync();return;}
     const host=$('aja-filings-rows');host.replaceChildren();filingHistoryKey=key;
-    if(!visible.length){historyEmpty(term||filter!=='all'?'No matching filings.':showArchivedFilings?'No archived filings.':'No AJA filings yet.');filingHistoryKey=key;return;}
+    if(!visible.length){historyEmpty(term||filter!=='all'?'No matching filings.':showArchivedFilings?'No archived filings.':'No AJA filings yet.');filingHistoryKey=key;employeeArchiveSelection?.sync();return;}
     for(const [index,filing] of visible.entries()){
       const row=document.createElement('tr');
       const number=document.createElement('td');number.className='id-cell aja-row-number';number.textContent=String(index+1);row.append(number);
@@ -813,6 +837,7 @@ function renderFilings(filings,owner){
       });
       host.append(row);
     }
+    employeeArchiveSelection?.sync();
 }
 let employeeAjaFilterControl=null;
 function closeEmployeeAjaFilter(){employeeAjaFilterControl?.close();}

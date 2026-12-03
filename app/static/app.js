@@ -1908,7 +1908,7 @@ async function initialize(){
 }
 
 /* Admin-only employee AJA monitor. No unsigned filing is posted to attendance. */
-let adminAjaArchived=false;
+let adminAjaArchived=false,hrArchiveSelection=null;
 let adminAjaRows=[],adminAjaReady=false,adminAjaTimer=null,adminAjaRequest=0,adminAjaLoading=false,adminAjaFilterControl=null,adminAjaBusy=false;
 let adminAjaPages=[],adminAjaPage=0,adminAjaZoom=1,adminAjaFit=true,adminAjaReview=null,adminAjaReviewSaving=false,adminAjaPreviewRequest=null;
 const adminAjaApi='/api/admin/aja/filings';
@@ -1992,6 +1992,7 @@ function renderAdminAja(){
   const markup=rows.map((f,i)=>{const action=adminAjaActionLabel(f);return '<tr'+(f.unread?' class="admin-aja-unread"':'')+'><td class="id-cell admin-aja-number-cell">'+(i+1)+'</td><td class="admin-aja-employee-cell"><strong>'+esc(f.employee_name)+'</strong><small>'+esc(f.department||'—')+'</small></td><td class="id-cell admin-aja-reference-cell">'+esc(f.reference)+'</td><td class="department-name">'+esc(adminAjaFiled(f.filed_at))+'</td><td class="department-name">'+esc(f.days.map(d=>adminAjaDate(d.date)).join('; '))+'</td><td class="department-name">'+esc(f.destination)+'</td><td><span class="admin-aja-status-chip" data-status="'+esc(f.status)+'" data-cancellation-kind="'+esc(ajaCancellationKind(f))+'" title="'+esc(ajaStatusLabel(f.status,f))+'">'+esc(ajaStatusLabel(f.status,f))+'</span></td><td class="directory-action-cell"><button type="button" class="button '+(action==='Review'?'primary':'outline')+' row-action admin-aja-review-action" data-action-kind="'+action.toLowerCase()+'" data-admin-aja-reference="'+esc(f.reference)+'" aria-haspopup="dialog" aria-controls="admin-aja-preview-dialog" aria-label="'+action+' '+(f.unread?'unread ':'')+'filing '+esc(f.reference)+'">' +action+'</button></td></tr>';}).join('');
   setHtmlIfChanged($('admin-aja-rows'),markup||'<tr><td colspan="8" class="table-empty">'+(term||filter!=='all'?'No matching filings.':(adminAjaArchived?'No archived filings.':'No AJA filings yet.'))+'</td></tr>');
   $('admin-aja-count').textContent=rows.length+' of '+scoped.length+' filings'+(unreadCount?' · '+unreadCount+' unread':'');
+  hrArchiveSelection?.sync();
 }
 async function loadAdminAja(quiet=false){
   if(!adminAjaAllowed()||adminAjaLoading)return;
@@ -2252,7 +2253,30 @@ async function runAdminAjaAction(trigger){
   finally{adminAjaBusy=false;trigger.disabled=false;trigger.removeAttribute('aria-busy');}
 }
 
+async function restoreSelectedHrAja(references){
+  if(!adminAjaAllowed()||!adminAjaArchived||adminAjaBusy||adminAjaReviewSaving)return references;
+  const owner=session,previous=adminAjaRows,targets=new Set(references.filter(ref=>previous.some(f=>f.reference===ref&&f.archived)));
+  const failed=references.filter(ref=>!targets.has(ref));
+  adminAjaBusy=true;adminAjaRequest++;adminAjaLoading=false;
+  adminAjaRows=previous.map(f=>targets.has(f.reference)?{...f,archived:false}:f);renderAdminAja();
+  try{
+    for(const ref of targets){
+      if(owner!==session)return references;
+      try{const saved=await api(adminAjaApi+'/'+encodeURIComponent(ref)+'/archive',{method:'POST',body:JSON.stringify({archived:false})});if(saved.archived!==false)throw Error('Restore not confirmed.');}
+      catch(error){failed.push(ref);}
+    }
+    if(owner!==session)return references;
+    const failedSet=new Set(failed);
+    adminAjaRows=adminAjaRows.map(f=>failedSet.has(f.reference)&&targets.has(f.reference)?{...f,archived:true}:f);
+    const count=references.length-failed.length;
+    toast(failed.length?(count?count+' restored. '+failed.length+' could not be restored.':'Could not restore selected filings.'):count===1?'Filing restored.':count+' filings restored.',!!failed.length);
+    return failed;
+  }finally{
+    if(owner===session){adminAjaBusy=false;renderAdminAja();if(adminAjaAllowed())void loadAdminAja(true);}
+  }
+}
 function updateHrArchiveNavigation(){
+  hrArchiveSelection?.sync();
   $('admin-aja-archive-back').hidden=!adminAjaArchived;
   $('admin-aja-archive-toggle').hidden=adminAjaArchived;
   $('admin-aja-history-title').textContent=adminAjaArchived?'Archived AJA Filings':'AJA / Official Business';
@@ -2344,6 +2368,7 @@ function initializeAdminTravel(){
   setInterval(()=>{if(!document.hidden&&!adminTravelBusy&&!$('admin-travel-dialog').open)void loadAdminTravel(true);},15000);
 }
 function initializeAdminAja(){
+  hrArchiveSelection=createAjaArchiveSelection({host:$('admin-aja-rows'),archived:()=>adminAjaArchived,busy:()=>adminAjaBusy||adminAjaReviewSaving||adminAjaLoading,reference:row=>row.querySelector('[data-admin-aja-reference]')?.dataset.adminAjaReference,restore:restoreSelectedHrAja});
   initializeAdminTravel();
   $('admin-aja-archive-toggle').addEventListener('click',()=>navigateHrArchive(true));
   $('admin-aja-archive-back').addEventListener('click',()=>navigateHrArchive(false));
