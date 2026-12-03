@@ -2265,7 +2265,7 @@ function hrModalArchiveState(f){
 function updateHrModalArchive(f){
   const state=hrModalArchiveState(f),row=$('admin-aja-archive-row'),button=$('admin-aja-modal-archive');
   row.hidden=!state.allowed;
-  button.querySelector('span').textContent=state.archived?'Restore filing':'Archive filing';
+  button.querySelector('span').textContent=state.archived?'Restore':'Archive';
 }
 function navigateHrArchive(archived){
   if(adminAjaBusy||adminAjaReviewSaving)return;
