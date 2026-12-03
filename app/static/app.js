@@ -2355,6 +2355,7 @@ function hrModalArchiveState(f){
 function updateHrModalArchive(f){
   const state=hrModalArchiveState(f),row=$('admin-aja-archive-row'),button=$('admin-aja-modal-archive');
   row.hidden=!state.allowed;
+  button.dataset.action=state.archived?'restore':'archive';
   button.querySelector('span').textContent=state.archived?'Restore':'Archive';
 }
 function navigateHrArchive(archived){
