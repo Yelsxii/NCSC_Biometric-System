@@ -115,3 +115,16 @@
   :is(#profile-dialog,#aja-filings-panel) .profile-select-menu button,
   #day-review-dialog #clock-picker button{transition:none}
 }
+
+/* The reference month opens over a nearly white form. Use a slightly cooler,
+   more transparent surface and lighter blur so the background remains visible. */
+.workspace #travel-reference-month-picker[popover]{
+  background:rgba(238,245,255,.34);
+  -webkit-backdrop-filter:blur(4px) saturate(115%);
+  backdrop-filter:blur(4px) saturate(115%);
+  border:1px solid var(--picker-edge);
+  box-shadow:var(--picker-shadow);
+}
+@supports not (backdrop-filter:blur(4px)){
+  .workspace #travel-reference-month-picker[popover]{background:rgba(238,245,255,.88)}
+}
