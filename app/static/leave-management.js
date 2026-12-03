@@ -110,7 +110,8 @@
         group.style.setProperty("--choice-count",String(Math.max(1,source.length)));
         buttons=source.map(o=>{
           const b=document.createElement("button");b.type="button";b.className="leave-choice";
-          b.dataset.value=o.value;b.setAttribute("role","radio");b.textContent=o.textContent;
+          b.dataset.value=o.value;b.setAttribute("role","radio");b.textContent=select.name==="session"?({full:"Full day",am:"Half-day AM",pm:"Half-day PM"}[o.value]||o.textContent):o.textContent;
+          if(select.name==="session")b.setAttribute("aria-label",o.textContent);
           b.addEventListener("click",()=>choose(b));return b;
         });
         group.replaceChildren(indicator,...buttons);
@@ -235,12 +236,17 @@
     $("leave-option-field").hidden=!values.length;field.required=!!values.length;
     const details=$("leave-details-field"),grid=details.parentElement,option=$("leave-option-field");
     const contextual=["Vacation Leave","Special Privilege Leave","Sick Leave"].includes(type);
-    if(contextual&&option.nextElementSibling!==details)option.after(details);
+    const heading=$("leave-period-heading");
+    if(contextual&&details.nextElementSibling!==heading)heading.before(details);
     else if(!contextual&&grid.lastElementChild!==details)grid.append(details);
+    grid.dataset.leaveType=type;
+    grid.dataset.hasOptions=String(!!values.length);
+    details.dataset.compact=String(type==="Vacation Leave"||type==="Special Privilege Leave");
+    $("leave-option-caption").textContent=type==="Sick Leave"?"Classification":type==="Study Leave"?"Purpose of study leave":"Location";
     const medical=type==="Sick Leave"||type==="Special Leave Benefits for Women";
     $("leave-details-label").textContent=type==="Others"?"Specify other leave type":medical?"Illness details (confidential, optional)":type==="Vacation Leave"||type==="Special Privilege Leave"?"Location (if applicable)":"Additional details (optional)";
     form.elements.details.required=type==="Others";
-    form.elements.details.placeholder=medical?"Enter only details required by HR":"Specify applicable details";
+    form.elements.details.placeholder=medical?"Enter only details required by HR":details.dataset.compact==="true"?"Specify place, if applicable":type==="Others"?"Enter leave type":"Enter additional details, if any";
   }
   function refreshForm(){
     if(!form)return;
@@ -321,7 +327,7 @@
     enhanceSelect(form.elements.leave_type);
     enhanceChoice(form.elements.session,()=>"segments");
     enhanceChoice(form.elements.commutation,()=>"radio");
-    enhanceChoice(form.elements.detail_option,()=>form.elements.leave_type.value==="Study Leave"?"radio-stack":"segments");
+    enhanceChoice(form.elements.detail_option,()=>form.elements.leave_type.value==="Study Leave"?"radio-stack":"radio");
     dateControl=enhanceDates();refreshForm();
   }
   enhanceSelect($("leave-filter"));
