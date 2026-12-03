@@ -206,12 +206,12 @@
 .aja-print-frame{position:fixed;left:-10000px;top:0;width:816px;height:1248px;border:0;pointer-events:none}
 #aja-preview-reference{font-size:11px;overflow-wrap:anywhere}
 
-.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit):disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed;box-shadow:none;transform:none}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit,#leave-submit):disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed;box-shadow:none;transform:none}
 
 /* Primary action sizing matches the shared register button hierarchy. */
-.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit){min-width:140px;height:38px;min-height:38px;padding:0 20px;font-size:12px;font-weight:650;border-radius:8px}
-.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit):disabled{background:#dce5f1;color:#8494ad;opacity:1;box-shadow:none;cursor:not-allowed}
-.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit):disabled::before{opacity:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit,#leave-submit){min-width:140px;height:38px;min-height:38px;padding:0 20px;font-size:12px;font-weight:650;border-radius:8px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit,#leave-submit):disabled{background:#dce5f1;color:#8494ad;opacity:1;box-shadow:none;cursor:not-allowed}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit,#leave-submit):disabled::before{opacity:0}
 .workspace #aja-filings-panel #aja-new-filing{display:inline-flex;align-items:center;gap:7px;min-height:33px;padding:0 13px;border-radius:8px;font-size:11px;font-weight:650}
 @media(prefers-reduced-motion:reduce){.workspace #aja-filings-panel .aja-filing-status{transition:none}}
 
@@ -579,7 +579,7 @@
 .workspace #travel-pilot-panel .travel-fields>.travel-order-number-field,.workspace #travel-pilot-panel .travel-fields>label:not(.aja-purpose-field){min-width:0;align-self:start}
 .workspace #travel-pilot-panel .travel-fields .travel-order-number-control,.workspace #travel-pilot-panel .travel-fields>label>input{box-sizing:border-box;height:33px;min-height:33px;margin-top:4px}
 .workspace #travel-pilot-panel .travel-order-number-control>input{font-variant-numeric:tabular-nums}
-@media(max-width:740px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions .button{flex:1 1 0;min-width:0}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit){flex:1.45 1 0;min-width:0}}
+@media(max-width:740px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions .button{flex:1 1 0;min-width:0}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit,#leave-submit){flex:1.45 1 0;min-width:0}}
 
 /* Reuse the HR glass toast in the top layer, including within employee dialogs. */
 #toast.toast[popover]{inset:auto 24px 22px auto;margin:0}
