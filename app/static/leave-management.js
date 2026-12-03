@@ -196,8 +196,13 @@
       b.addEventListener("click",()=>open(input));input.addEventListener("invalid",e=>{e.preventDefault();b.focus({preventScroll:true});});
       input.tabIndex=-1;field.append(b);field.classList.add("enhanced");label.htmlFor=b.id;triggers.set(input,b);
     }
-    $("leave-date-clear").addEventListener("click",()=>{draft="";render();});
-    $("leave-date-apply").addEventListener("click",()=>{if(!active||draft&&!allowed(draft))return;const input=active;input.value=draft;close(true);input.dispatchEvent(new Event("change",{bubbles:true}));});
+    function commitDate(value){
+      if(!active||value&&!allowed(value))return;
+      const input=active;input.value=value;close(true);
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+    }
+    $("leave-date-clear").addEventListener("click",()=>{draft="";commitDate("");});
+    $("leave-date-apply").addEventListener("click",()=>commitDate(draft));
     document.addEventListener("pointerdown",e=>{if(isOpen()&&!menu.contains(e.target)&&![...triggers.values()].some(b=>b.contains(e.target)))close();},true);
     menu.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();if(!nav.back())close(true);}else if(e.key==="Tab"){close(true);}});
     form.querySelector(".aja-form-body").addEventListener("scroll",()=>{if(isOpen())place();},{passive:true});

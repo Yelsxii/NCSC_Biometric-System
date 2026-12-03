@@ -402,7 +402,10 @@ calendar.querySelectorAll('[data-date-mode]').forEach(b=>b.addEventListener('cli
   dateMode=next;calendarRender();
 }));
 
-$('aja-date-clear').addEventListener('click',()=>{draftDates=[];rangeStart=null;calendarRender();});
+$('aja-date-clear').addEventListener('click',()=>{
+  draftDates=[];rangeStart=null;closeCalendar(true);commitDates([]);
+  dailyTimes.clear();
+});
 $('aja-date-apply').addEventListener('click',()=>{if(dateMode==='range'&&rangeStart){calendarRender('Choose the end date or switch to Single.');return;}closeCalendar(true);commitDates(draftDates,dateMode);});
 $('aja-date-close').addEventListener('click',()=>closeCalendar(true));
 calendar.addEventListener('cancel',e=>{e.preventDefault();closeCalendar(true);});
@@ -1513,8 +1516,11 @@ function openTravelCalendar(){
 }
 $('travel-date-trigger').addEventListener('click',openTravelCalendar);
 
-$('travel-date-clear').addEventListener('click',()=>{travelDraftStart=travelDraftEnd='';travelChoosingEnd=false;renderTravelCalendar();});
-$('travel-date-apply').addEventListener('click',()=>{travelStart=travelDraftStart;travelEnd=travelDraftEnd;closeTravelCalendar(true);updateTravelSummary();});
+function commitTravelDates(){
+ travelStart=travelDraftStart;travelEnd=travelDraftEnd;closeTravelCalendar(true);updateTravelSummary();
+}
+$('travel-date-clear').addEventListener('click',()=>{travelDraftStart=travelDraftEnd='';travelChoosingEnd=false;commitTravelDates();});
+$('travel-date-apply').addEventListener('click',commitTravelDates);
 document.addEventListener('pointerdown',e=>{if(travelCalendar.matches(':popover-open')&&!travelCalendar.contains(e.target)&&!$('travel-date-trigger').contains(e.target))closeTravelCalendar();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&travelCalendar.matches(':popover-open')){e.preventDefault();if(!travelPeriodNav.back())closeTravelCalendar(true);}});
 window.addEventListener('resize',()=>closeTravelCalendar());
