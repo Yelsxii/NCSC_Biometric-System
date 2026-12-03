@@ -336,11 +336,51 @@ async function openEmployee(code){
   $('main-content').scrollTop=0;
 }
 
+// One moving selection surface; resize tracking keeps it aligned after counts,
+// responsive wrapping, or the directory being shown again.
+let profileTabIndicatorObserver=null;
+let profileTabIndicatorFrame=0;
+function positionProfileTabIndicator(){
+  const tabs=document.querySelector('#employee-profile-panel .category-tabs');
+  const active=tabs?.querySelector('.category-tab.active');
+  if(!tabs||!active||!tabs.getClientRects().length||!active.offsetWidth){
+    if(tabs)tabs.classList.remove('indicator-ready','indicator-animate');
+    return;
+  }
+  const style=getComputedStyle(active);
+  tabs.style.setProperty('--profile-indicator-x',active.offsetLeft+'px');
+  tabs.style.setProperty('--profile-indicator-y',active.offsetTop+'px');
+  tabs.style.setProperty('--profile-indicator-w',active.offsetWidth+'px');
+  tabs.style.setProperty('--profile-indicator-h',active.offsetHeight+'px');
+  tabs.style.setProperty('--profile-indicator-accent',style.getPropertyValue('--filter-accent').trim());
+  tabs.style.setProperty('--profile-indicator-tint',style.getPropertyValue('--filter-hover').trim());
+  if(!tabs.classList.contains('indicator-ready')){
+    tabs.classList.add('indicator-ready');
+    // Commit the initial position before allowing subsequent movement.
+    void tabs.offsetWidth;
+    tabs.classList.add('indicator-animate');
+  }
+}
+function queueProfileTabIndicator(){
+  if(profileTabIndicatorFrame)return;
+  profileTabIndicatorFrame=requestAnimationFrame(()=>{
+    profileTabIndicatorFrame=0;
+    positionProfileTabIndicator();
+  });
+}
 function updateProfileTabs(){
-  document.querySelectorAll('[data-profile-category]').forEach(node=>{
+  const tabs=document.querySelector('#employee-profile-panel .category-tabs');
+  const buttons=tabs?.querySelectorAll('[data-profile-category]')||[];
+  buttons.forEach(node=>{
     const active=node.dataset.profileCategory===profileCategory;
     node.classList.toggle('active',active);node.setAttribute('aria-pressed',String(active));
   });
+  if(tabs&&!profileTabIndicatorObserver&&typeof ResizeObserver==='function'){
+    profileTabIndicatorObserver=new ResizeObserver(queueProfileTabIndicator);
+    profileTabIndicatorObserver.observe(tabs);
+    buttons.forEach(node=>profileTabIndicatorObserver.observe(node));
+  }
+  queueProfileTabIndicator();
 }
 // Shared directory and attendance presentation. Keep stored full names and
 // profile fields intact for editing, identity matching and official documents.
