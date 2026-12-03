@@ -2344,7 +2344,7 @@ function openAdminTravel(r){
   for(const [label,value] of [['Employee',r.employee_name],['Travel Order No.',r.order_number],['Travel period',adminTravelPeriod(r)],['Duration',days+' '+(days===1?'day':'days')],['Destination',r.destination],['Purpose',r.purpose]]){
     const item=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');item.dataset.field=label;dt.textContent=label;dd.textContent=value;item.append(dt,dd);details.append(item);
   }
-  $('admin-travel-dialog-notice').textContent='Filed '+adminAjaFiled(r.filed_at);
+  $('admin-travel-dialog-filed').textContent=adminAjaFiled(r.filed_at);
   const status=$('admin-travel-dialog-status');status.hidden=false;status.dataset.status=r.status;status.textContent=adminTravelLabels[r.status];
   const pending=r.status==='pending';$('admin-travel-confirm-wrap').hidden=!pending;$('admin-travel-confirm').checked=false;
   $('admin-travel-footer').hidden=!pending;$('admin-travel-approve').hidden=!pending;$('admin-travel-approve').disabled=true;$('admin-travel-decline').hidden=!pending;

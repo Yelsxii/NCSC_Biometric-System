@@ -1698,17 +1698,23 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .travel-review-dialog .travel-dialog-close:hover{background:#f3ced8;color:#8f1b36}
 .travel-review-dialog .travel-dialog-close svg{width:16px;height:16px}
 .travel-dialog-body{padding:12px 16px}
-.travel-dialog-context{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#52688a;font-size:11px;margin-bottom:10px}
+.travel-dialog-notice{font-size:11px;line-height:1.5;color:#52688a;margin:0 0 10px}
+.travel-dialog-context{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:12px;margin:0 0 12px;padding:2px 12px 10px;border-bottom:1px solid #dce5f2}
+.travel-dialog-context>div{min-width:0}
+.travel-dialog-context dt,.travel-dialog-details dt{font-size:10.5px;font-weight:500;line-height:1.4;color:#657997;margin:0 0 4px}
+.travel-dialog-context dd{font-size:11.5px;font-weight:650;line-height:1.45;color:#243e68;margin:0;overflow-wrap:anywhere}
+.travel-review-dialog .travel-dialog-context .travel-status{display:inline-flex;align-items:baseline;gap:6px;padding:0;border-radius:0;background:transparent;color:#385780;font-size:11.5px;font-weight:650;line-height:1.45;white-space:normal}
+.travel-review-dialog .travel-dialog-context .travel-status::before{content:"";display:inline-block;flex:0 0 6px;width:6px;height:6px;border-radius:50%;background:#889ab3;align-self:center}
+.travel-review-dialog .travel-dialog-context .travel-status[data-status=pending]::before{background:#ac893b}
+.travel-review-dialog .travel-dialog-context .travel-status[data-status=approved]::before{background:#54896a}
+.travel-review-dialog .travel-dialog-context .travel-status:is([data-status=cancelled],[data-status=disapproved])::before{background:#b85a70}
 .travel-dialog-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;padding:0;border:1px solid #dce5f2;background:#fbfdff;border-radius:10px;overflow:hidden}
-.travel-dialog-details>div{padding:10px 12px;min-width:0;border-bottom:1px solid #e1e8f2}
-.travel-dialog-details>div[data-field="Employee"],.travel-dialog-details>div[data-field="Destination"],.travel-dialog-details>div[data-field="Purpose"]{grid-column:1/-1}
-.travel-dialog-details>div[data-field="Travel period"]{grid-column:1/-1;background:#f1f6fc}
+.travel-dialog-details>div{padding:10px 12px;min-width:0;border-bottom:1px solid #e1e8f2;align-content:start}
+.travel-dialog-details>div[data-field="Destination"],.travel-dialog-details>div[data-field="Purpose"]{grid-column:1/-1}
 .travel-dialog-details>div[data-field="Purpose"]{border-bottom:0}
-.travel-dialog-details dt{font-size:10.5px;color:#657997;margin:0 0 4px}
-.travel-dialog-details dd{font-size:12px;font-weight:650;color:#243e68;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.travel-dialog-details>div[data-field="Travel Order No."]{grid-column:1/-1}
-.travel-dialog-details>div[data-field="Duration"]{grid-column:1/-1}
-.travel-dialog-details>div[data-field="Travel period"],.travel-dialog-details>div[data-field="Duration"]{grid-column:auto}
+.travel-dialog-details dd{font-size:12px;font-weight:650;line-height:1.5;color:#243e68;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.travel-dialog-details>div[data-field="Purpose"] dd{font-weight:500}
+@media(max-width:360px){.travel-dialog-context,.travel-dialog-details{grid-template-columns:minmax(0,1fr)}}
 .travel-review-dialog .travel-draft-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px 14px;border-top:1px solid #dce5f2}
 .travel-review-dialog .travel-draft-footer[hidden],.travel-review-dialog [hidden]{display:none!important}
 .travel-verify-check{margin-top:10px}
@@ -1736,7 +1742,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel :is(.hr-archive-back,#admin-aja-archive-toggle)[hidden]{display:none!important}
 .workspace #aja-filings-panel .admin-aja-actions,.workspace #aja-filings-panel .admin-aja-table .actions-column{width:90px;min-width:90px;max-width:90px}
 @media(prefers-reduced-motion:reduce){.travel-review-dialog[open]{animation:none}.travel-review-dialog button,.hr-archive-row,.hr-archive-back{transition:none!important}}
-@media(max-width:480px){.travel-review-dialog .travel-draft-footer{flex-wrap:wrap}.travel-dialog-context{flex-wrap:wrap}}
+@media(max-width:480px){.travel-review-dialog .travel-draft-footer{flex-wrap:wrap}}
 
 /* Travel history reuses the compact filing controls on both portals. */
 .workspace :is(#admin-travel-panel,#employee-travel-panel) .travel-history-toolbar{display:flex;align-items:flex-end;justify-content:flex-start;flex-wrap:wrap;gap:12px;margin:0 0 14px;flex:0 0 auto;min-width:0}
