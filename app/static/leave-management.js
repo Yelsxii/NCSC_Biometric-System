@@ -313,9 +313,8 @@
     text("leave-summary-start",dateText(s));text("leave-summary-end",dateText(e));
     // Reuse the AJA route animation. Do not replay it on unrelated edits.
     $("leave-route-connector").classList.toggle("is-ready",!busy&&valid);
-    const sessionLabel=d.session==="am"?"Half-day AM":d.session==="pm"?"Half-day PM":"";
+    const sessionLabel=d.session==="am"?"Half-day AM":d.session==="pm"?"Half-day PM":"Full day";
     $("leave-summary-session").textContent=sessionLabel;
-    $("leave-summary-session").hidden=!sessionLabel;
     text("leave-summary-days",valid?String(days*(d.session==="full"?1:.5)):"—");
     text("leave-summary-commutation",d.commutation==="requested"?"Requested":"Not requested");
     $("leave-submit").disabled=busy||!identity()||!valid||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshPickers();

@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=63">
   <link rel="stylesheet" href="/static/employee-portal.css?v=89">
-  <link rel="stylesheet" href="/static/leave-management.css?v=18">
+  <link rel="stylesheet" href="/static/leave-management.css?v=19">
   <link rel="stylesheet" href="/static/picker-theme.css?v=11">
   <script src="/static/aja-archive-selection.js?v=5" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
@@ -18,7 +18,7 @@
   <script src="/static/action-feedback.js?v=1" defer></script>
   <script src="/static/employee-portal.js?v=85" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=10" defer></script>
+  <script src="/static/leave-management.js?v=11" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -248,13 +248,12 @@
       <div class="aja-trip-ticket leave-summary-ticket">
         <dl class="leave-summary-overview"><div><dt>Type of leave</dt><dd id="leave-summary-type">—</dd></div></dl>
         <div class="leave-summary-period">
-          <div class="leave-summary-caption">Inclusive dates</div>
+          <div class="leave-summary-caption"><span>Inclusive dates</span><span id="leave-summary-session" class="leave-summary-session">Full day</span></div>
           <div class="leave-summary-route">
             <dl><dt>From</dt><dd id="leave-summary-start">—</dd></dl>
             <div class="aja-ticket-connector" id="leave-route-connector" aria-hidden="true"><span class="aja-route-track"></span><span class="aja-route-trail"><svg class="aja-route-head" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 2 4 4-4 4"/></svg></span></div>
             <dl><dt>To</dt><dd id="leave-summary-end">—</dd></dl>
           </div>
-          <span id="leave-summary-session" class="leave-summary-session" hidden></span>
         </div>
         <dl class="leave-summary-metrics"><div><dt>Estimated weekdays</dt><dd id="leave-summary-days" class="leave-day-total">—</dd></div><div><dt>Commutation</dt><dd id="leave-summary-commutation">Not requested</dd></div></dl>
       </div><p class="leave-hint">Estimate only. No automatic deduction from leave credits.</p>
