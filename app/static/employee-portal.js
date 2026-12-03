@@ -2,6 +2,8 @@
 const $=id=>document.getElementById(id);
 let account=null, pdfUrl=null, epoch=0, zoom=1, fit=true, previewPages=[], previewIndex=0;
 let busyFiling=false, historyVersion=0, activeReference='', previewFiling=null, filingHistoryKey='', filingRefreshPending=false;
+// Archive selection reads completionBusy during its initial synchronous sync.
+let completionContext=null,completionBusy=false;
 const filingStatusLabels={pending_authorization:'Pending authorization',authorized:'Authorized',authorization_denied:'Not authorized',scheduled:'Scheduled',awaiting_completion:'Awaiting completion',plan_cancelled:'Plan cancelled',awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
 function filingStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(filingStatusLabels[status]||'For review');}
 function ajaCancellationKind(f){
@@ -945,7 +947,6 @@ document.querySelectorAll('#workspace .nav-item[data-page]').forEach(button=>but
   selectPage(button.dataset.page);historyMessage('');if(button.dataset.page==='filings')loadFilings();
 }));
 $('aja-new-filing').addEventListener('click',()=>{if(!busyFiling&&!filingActionBusy){selectPage('activities');$('aja-date-trigger').focus({preventScroll:true});}});
-let completionContext=null,completionBusy=false;
 const completionDialog=$('aja-completion-dialog');
 function closeCompletion(){if(!completionBusy&&completionDialog.open){closeTimePicker();completionDialog.close();}}
 $('aja-complete-close').addEventListener('click',closeCompletion);
@@ -1167,8 +1168,8 @@ function show(user){
   setError('aja-error','');updateFileButton();
 }
 $('login-form').addEventListener('submit',async e=>{
-  e.preventDefault();setError('login-error','');const b=$('login-submit');b.disabled=true;
-  try{const data=await call('login',Object.fromEntries(new FormData(e.target)));e.target.reset();show(data);}
+  e.preventDefault();const b=$('login-submit');if(b.disabled)return;setError('login-error','');b.disabled=true;
+  try{const data=await call('login',Object.fromEntries(new FormData(e.target)));show(data);e.target.reset();}
   catch(err){setError('login-error',err.message);}finally{b.disabled=false;}
 });
 $('logout-sidebar').addEventListener('click',async()=>{if(busyFiling||filingActionBusy)return;try{await call('logout',{});show(null);}catch(err){if(document.querySelector('[data-view=filings]').classList.contains('hidden'))setError('aja-error',err.message);else historyMessage(err.message,true);}});
@@ -1557,4 +1558,4 @@ setInterval(()=>{if(account&&!document.hidden&&!travelSaveBusy&&!$('travel-draft
 
 $('travel-draft-close').addEventListener('click',()=>{if(!travelSaveBusy)$('travel-draft-dialog').close();});
 
-call('me').then(show).catch(()=>show(null));
+call('me').then(show).catch(()=>show(null)).finally(()=>{$('login-submit').disabled=false;});

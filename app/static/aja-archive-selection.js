@@ -24,9 +24,9 @@ function createAjaArchiveSelection({host,archived,busy,reference,restore,archive
     const inArchive=archived(),enabled=inArchive||!!archive,allRows=rows(),list=allRows.filter(x=>inArchive||eligible(x.ref)),available=new Set(list.map(x=>x.ref));
     if(lastScope!==inArchive||!enabled){mode=false;selected.clear();lastScope=inArchive;}
     if(!working)selected=new Set([...selected].filter(ref=>available.has(ref)));
-    controls.hidden=!enabled;toggle.hidden=!mode&&!list.length;toggle.disabled=working||busy();
+    controls.hidden=!enabled;toggle.hidden=!mode&&!list.length;toggle.disabled=!enabled||working||busy();
     toggle.textContent=mode?'Cancel':'Select';toggle.setAttribute('aria-pressed',String(mode));
-    action.hidden=!mode;action.disabled=working||busy()||!selected.size;action.textContent=working?(inArchive?'Restoring…':'Archiving…'):(inArchive?'Restore':'Archive')+(selected.size?' ('+selected.size+')':'');
+    action.hidden=!mode;action.disabled=!enabled||!mode||working||!selected.size||busy();action.textContent=working?(inArchive?'Restoring…':'Archiving…'):(inArchive?'Restore':'Archive')+(selected.size?' ('+selected.size+')':'');
     count.hidden=!mode;count.textContent=mode?selected.size+' selected':'';
     panel.classList.toggle('aja-selection-mode',mode);
     if(mode){
