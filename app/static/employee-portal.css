@@ -567,6 +567,7 @@
 
 /* A Travel Order reference is a year/month/sequence, not a calendar date. */
 .workspace #travel-pilot-panel .travel-reference-hint{display:block;margin-top:4px;font-size:10px;line-height:1.35;color:#657997;font-weight:500}
+.workspace #travel-pilot-panel .travel-reference-hint[hidden]{display:none!important}
 .workspace #travel-pilot-panel .travel-reference-hint.is-invalid{color:#a9233d}
 .workspace #travel-pilot-panel .travel-order-number-control:has(input[aria-invalid=true]){border-color:#dca5b2}
 .workspace #travel-pilot-panel .travel-order-number-control:has(input[aria-invalid=true]):focus-within{border-color:#b32648;box-shadow:0 0 0 2px #b3264812}
@@ -597,3 +598,22 @@
 #toast.toast[popover]::backdrop{background:transparent;pointer-events:none}
 @media(max-width:480px){#toast.toast[popover]{right:16px;bottom:16px}}
 @media print{#toast.toast[popover]{display:none!important}}
+
+/* Compact issued-reference parts, using the same form and dropdown language as Travel Orders. */
+.workspace #travel-pilot-panel .travel-reference-label{display:block;font-size:11px;font-weight:650;color:#334d73}
+.workspace #travel-pilot-panel .travel-reference-parts{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1.06fr) minmax(0,.9fr);align-items:end;gap:7px;margin-top:5px}
+.workspace #travel-pilot-panel .travel-reference-part{min-width:0}
+.workspace #travel-pilot-panel .travel-reference-part>label{display:block;font-size:10px;line-height:1.3;font-weight:550;color:#657997;white-space:nowrap}
+.workspace #travel-pilot-panel .travel-reference-parts .travel-order-prefix{padding:0 6px;font-size:10px}
+.workspace #travel-pilot-panel .aja-form-grid .travel-reference-parts .travel-order-number-control>input{padding-inline:5px;font-variant-numeric:tabular-nums}
+.workspace #travel-pilot-panel .travel-reference-part>select{display:block;width:100%;min-width:0;height:33px;min-height:33px;margin-top:4px;padding:0 21px 0 7px;box-sizing:border-box;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23365895' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 7px center;color:#243e68;font:600 12px "Segoe UI",system-ui,sans-serif;appearance:none;cursor:pointer;text-overflow:ellipsis;transition:border-color .18s ease,background-color .18s ease,box-shadow .18s ease}
+.workspace #travel-pilot-panel .travel-reference-part>select:invalid{color:#8698b3;font-weight:500}
+.workspace #travel-pilot-panel .travel-reference-part>select:hover{border-color:#a5bce2;background-color:#edf3fb}
+.workspace #travel-pilot-panel .travel-reference-part>select:focus-visible{border-color:#6284ca;outline:none;box-shadow:0 0 0 2px #244b9a12}
+.workspace #travel-pilot-panel .travel-reference-part>input{font-variant-numeric:tabular-nums}
+.workspace #travel-pilot-panel .travel-reference-part>:is(input,select)[aria-invalid=true]{border-color:#dca5b2}
+.workspace #travel-pilot-panel .travel-reference-part>:is(input,select)[aria-invalid=true]:focus{border-color:#b32648;box-shadow:0 0 0 2px #b3264812}
+@media(min-width:741px){.workspace #travel-pilot-panel .travel-fields>.travel-destination-field{padding-top:18px}}
+@media(min-width:741px) and (max-width:1200px){.workspace #travel-pilot-panel .travel-fields>.travel-order-number-field,.workspace #travel-pilot-panel .travel-fields>.travel-destination-field{grid-column:1/-1}.workspace #travel-pilot-panel .travel-fields>.travel-destination-field{padding-top:0}.workspace #travel-pilot-panel .travel-fields{grid-template-rows:auto auto auto minmax(118px,1fr)}}
+@media(max-width:380px){.workspace #travel-pilot-panel .travel-reference-parts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.workspace #travel-pilot-panel .travel-reference-part:last-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.workspace #travel-pilot-panel .travel-reference-part>select{transition:none}}

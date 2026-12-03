@@ -1313,43 +1313,50 @@ const travelForm=$('travel-form'),travelCalendar=$('travel-date-picker');
 let travelStart='',travelEnd='',travelDraftStart='',travelDraftEnd='',travelChoosingEnd=false,travelMonth=null;
 function travelToday(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function travelDuration(a,b){return a&&b&&b>=a?Math.round((Date.parse(b)-Date.parse(a))/86400000)+1:0;}
-function travelOrderSuffix(value){
- return String(value||'').trim().replace(/^Travel\s+Order\s+No\.?\s*:?\s*/i,'').replace(/^RO\s*1(?=\s|$)\s*/i,'').trim();
+function inspectTravelReferenceParts(year,month,sequence){
+ const errors={year:'',month:'',sequence:''};
+ if(!/^[0-9]{4}$/.test(year))errors.year=year?'Enter a four-digit year.':'Enter the year.';
+ else if(Number(year)<1900||Number(year)>2100)errors.year='Enter a year from 1900 to 2100.';
+ if(!/^(0[1-9]|1[0-2])$/.test(month))errors.month=month?'Enter a valid month from 01 to 12.':'Select the month.';
+ if(!sequence)errors.sequence='Enter the sequence number.';
+ else if(!/^[0-9]+$/.test(sequence))errors.sequence='The sequence number must contain digits only.';
+ else if(!/[1-9]/.test(sequence))errors.sequence='The sequence number must be greater than zero.';
+ else if(sequence.length>92)errors.sequence='The sequence number is too long.';
+ const reference=Object.values(errors).some(Boolean)?'':'RO 1 '+year+'-'+month+'-'+sequence;
+ return {reference,errors};
 }
-function inspectTravelReference(value){
- const suffix=travelOrderSuffix(value);
- const fail=error=>({reference:'',error});
- const parts=suffix.split(/[-/]/);
- if(!suffix)return fail('Enter the Travel Order number.');
- if(parts.length>3)return fail('Use the format YYYY-MM-NO.');
- const [year,month,sequence]=parts;
- if(!/^[0-9]{4}$/.test(year))return fail('Enter a four-digit year.');
- if(Number(year)<1900||Number(year)>2100)return fail('Enter a year from 1900 to 2100.');
- if(!month)return fail('Enter the month.');
- if(!/^[0-9]{1,2}$/.test(month)||Number(month)<1||Number(month)>12)return fail('Enter a valid month from 01 to 12.');
- if(!sequence)return fail('Enter the sequence number.');
- if(!/^[0-9]+$/.test(sequence))return fail('The sequence number must contain digits only.');
- if(!/[1-9]/.test(sequence))return fail('The sequence number must be greater than zero.');
- const reference='RO 1 '+year+'-'+month.padStart(2,'0')+'-'+sequence;
- if(reference.length>105)return fail('The Travel Order number is too long.');
- return {reference,error:''};
+const travelReferenceControls={year:$('travel-order-year'),month:$('travel-order-month'),sequence:$('travel-order-sequence')};
+function currentTravelReference(){
+ return inspectTravelReferenceParts(travelReferenceControls.year.value,travelReferenceControls.month.value,travelReferenceControls.sequence.value);
 }
-function travelOrderReference(value){return inspectTravelReference(value).reference;}
-function validateTravelReference(reference){
- const input=$('travel-order-number'),hint=$('travel-order-number-hint');
- const error=reference?'':inspectTravelReference(input.value).error;
- const invalid=!!input.value.trim()&&!!error;
- input.setCustomValidity(invalid?error:'');
- if(invalid)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
- const message=invalid?error:'Enter the year, month, and sequence number (e.g., 2026-12-58).';
+function resetTravelReferenceDefaults(){
+ const year=travelReferenceControls.year;
+ year.defaultValue=travelToday().slice(0,4);year.value=year.defaultValue;
+ travelReferenceControls.month.value='';travelReferenceControls.sequence.value='';
+ for(const control of Object.values(travelReferenceControls)){control.removeAttribute('aria-invalid');control.setCustomValidity('');}
+}
+function validateTravelReference(result){
+ const hint=$('travel-order-number-hint');let message='';
+ for(const [part,control] of Object.entries(travelReferenceControls)){
+  const error=result.errors[part];
+  control.setCustomValidity(error);
+  const showError=!!control.value&&!!error;
+  if(showError){control.setAttribute('aria-invalid','true');if(!message)message=error;}
+  else control.removeAttribute('aria-invalid');
+ }
  if(hint.textContent!==message)hint.textContent=message;
- hint.classList.toggle('is-invalid',invalid);
+ hint.hidden=!message;hint.classList.toggle('is-invalid',!!message);
 }
-function travelValues(){const values=Object.fromEntries(new FormData(travelForm));values.order_number=travelOrderReference(values.order_number);return values;}
+function travelValues(){
+ const values=Object.fromEntries(new FormData(travelForm));
+ values.order_number=currentTravelReference().reference;
+ return values;
+}
+resetTravelReferenceDefaults();
 function travelDateText(a,b){return a&&b?(a===b?dateLabel(a,true):rangeLabel(a,b)):'—';}
 function updateTravelSummary(){
  const v=travelValues(),duration=travelDuration(travelStart,travelEnd);
- validateTravelReference(v.order_number);
+ validateTravelReference(currentTravelReference());
  for(const [id,value] of [['travel-name',account?.name],['travel-position',account?.position],['travel-department',account?.department],['travel-avatar',$('aja-avatar').textContent],['travel-summary-number',v.order_number],['travel-summary-destination',v.destination],['travel-summary-purpose',v.purpose],['travel-summary-dates',travelDateText(travelStart,travelEnd)]])$(id).textContent=String(value||'').trim()||'—';
  $('travel-date-display').textContent=duration?travelDateText(travelStart,travelEnd):'Select travel date/s';
  $('travel-date-trigger').dataset.empty=String(!duration);
@@ -1401,10 +1408,9 @@ document.addEventListener('pointerdown',e=>{if(travelCalendar.matches(':popover-
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&travelCalendar.matches(':popover-open')){e.preventDefault();if(!travelPeriodNav.back())closeTravelCalendar(true);}});
 window.addEventListener('resize',()=>closeTravelCalendar());
 travelForm.querySelector('.aja-form-body').addEventListener('scroll',placeTravelCalendar,{passive:true});
-$('travel-order-number').addEventListener('change',()=>{const input=$('travel-order-number'),reference=travelOrderReference(input.value);input.value=reference?reference.slice(5):travelOrderSuffix(input.value);updateTravelSummary();});
 travelForm.addEventListener('input',updateTravelSummary);
 travelForm.addEventListener('change',updateTravelSummary);
-travelForm.addEventListener('reset',()=>{travelStart=travelEnd='';closeTravelCalendar();setError('travel-error','');queueMicrotask(updateTravelSummary);});
+travelForm.addEventListener('reset',()=>{travelStart=travelEnd='';closeTravelCalendar();setError('travel-error','');queueMicrotask(()=>{resetTravelReferenceDefaults();updateTravelSummary();});});
 
 let travelHistoryRows=[],travelHistoryVersion=0,travelModalRecord=null,travelSaveBusy=false,travelHistoryReady=false;
 const travelStatusLabels={pending:'Pending verification',approved:'Verified',disapproved:'Declined',cancelled:'Cancelled'};
