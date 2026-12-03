@@ -138,7 +138,7 @@ function showApp(){
     .forEach(el=>el.disabled=!canWrite);
   $('open-attendance-import').disabled=!canWrite;
   $('open-user-import').disabled=!canWrite;
-  $('profile-archive-toggle').hidden=!canWrite;
+  updateProfileArchiveNavigation();
   setAttendanceMonth('register-month',currentMonth());
   setAttendanceMonth('detail-month',currentMonth());
   navigate('employees');
@@ -436,11 +436,17 @@ function renderNewProfiles(){
   }).join('');
   if(setHtmlIfChanged(list,markup||'<div class="profile-new-empty">'+(profileRows?'No new employees.':'Waiting for employee directory…')+'</div>'))positionNewProfiles();
 }
+function updateProfileArchiveNavigation(){
+  const admin=session?.role==='admin';
+  $('profile-archive-back').hidden=!admin||!profileArchived;
+  $('profile-archive-toggle').hidden=!admin||profileArchived;
+  $('profile-archive-toggle').setAttribute('aria-pressed',String(profileArchived));
+  $('profile-directory-title').textContent=profileArchived?'Archived employees':'Employee directory';
+}
 function renderProfiles(){
   closeProfileMenu();
   updateProfileTabs();
-  $('profile-archive-toggle').setAttribute('aria-pressed',String(profileArchived));
-  $('profile-archive-toggle').textContent=profileArchived?'Back to employees':'Archived employees';
+  updateProfileArchiveNavigation();
   renderNewProfiles();
   if(!profileRows||!profileSummary)return;
   const directory=profileArchived?profileRows:profileRows.filter(row=>row.profile_complete);
@@ -453,14 +459,21 @@ function renderProfiles(){
     setHtmlIfChanged($('profile-rows'),rows.length?rows.map(row=>
       '<tr><td class="id-cell">'+esc(row.directory_id)+'</td><td class="employee-name-cell"><div class="register-identity"><span class="name-avatar" aria-hidden="true">'+esc(registerInitials(profileDirectoryName(row)))+'</span><span><strong>'+esc(profileDirectoryName(row))+'</strong></span></div></td><td class="profile-position-cell">'+(String(row.position||'').trim()?esc(row.position):'<span class="position-unset">—</span>')+'</td><td>'+categoryBadge(row.employment_type)+'</td><td>'+departmentCell(row.department)+'</td>'+
       '<td class="directory-action-cell">'+(session.role==='admin'?'<button type="button" class="profile-more" data-profile-more="'+esc(row.employee_code)+'" aria-haspopup="true" aria-expanded="false" aria-controls="profile-action-menu" aria-label="Actions for '+esc(profileDirectoryName(row))+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>':'—')+'</td></tr>'
-    ).join(''):'<tr><td colspan="6" class="table-empty">No matching employees.</td></tr>');
+    ).join(''):'<tr><td colspan="6" class="table-empty">'+(profileArchived&&!directory.length?'No archived employees.':'No matching employees.')+'</td></tr>');
 }
 async function loadProfiles({quiet=false}={}){
   const serial=++profileRequest,account=session,archived=profileArchived;
   const valid=()=>serial===profileRequest&&currentPage==='profiles'&&session===account&&archived===profileArchived;
+  updateProfileArchiveNavigation();
   updateProfileTabs();
   if(profileRows){if(!quiet)renderProfiles();}
-  else {renderNewProfiles();$('profile-rows').innerHTML='<tr><td colspan="6" class="table-empty">Loading employees…</td></tr>';}
+  else {
+    renderNewProfiles();
+    $('profile-summary').textContent=profileArchived?'Loading archived employees…':'Loading employees…';
+    $('profile-count').textContent='— employees';
+    for(const kind of ['total','cos','permanent','gip','ojt'])$('profile-'+kind+'-badge').textContent='0';
+    $('profile-rows').innerHTML='<tr><td colspan="6" class="table-empty">Loading employees…</td></tr>';
+  }
   try{
     const getPage=page=>api('/api/employee-profiles?'+new URLSearchParams({q:'',category:'All',status:'All',archived:String(archived),page:String(page),limit:String(PROFILE_BATCH_SIZE)}));
     const first=await getPage(1);
@@ -1895,10 +1908,14 @@ async function initialize(){
   $('cancel-profile-archive').addEventListener('click',()=>{if(!profileArchiveBusy)archiveDialog.close();});
   archiveDialog.addEventListener('cancel',event=>{if(profileArchiveBusy)event.preventDefault();});
   archiveDialog.addEventListener('close',()=>{profileArchiveContext=null;});
-  $('profile-archive-toggle').addEventListener('click',()=>{
-    if(session?.role!=='admin'||profileArchiveBusy)return;
-    closeProfileMenu();closeNewProfiles();profileArchived=!profileArchived;profileRows=null;profileSummary=null;profileCategory='All';$('profile-search').value='';loadProfiles();
-  });
+  function navigateProfileArchive(archived){
+    if(session?.role!=='admin'||profileArchiveBusy||profileShortcutBusy||profileArchived===archived)return;
+    closeProfileMenu();closeNewProfiles();profileArchived=archived;profileRows=null;profileSummary=null;profileCategory='All';$('profile-search').value='';
+    updateProfileArchiveNavigation();
+    void loadProfiles();
+  }
+  $('profile-archive-toggle').addEventListener('click',()=>navigateProfileArchive(true));
+  $('profile-archive-back').addEventListener('click',()=>navigateProfileArchive(false));
   document.addEventListener('pointerdown',event=>{if(profileMenuTrigger&&!event.target.closest('#profile-action-menu,[data-profile-more]'))closeProfileMenu();});
   document.addEventListener('keydown',event=>{
     if(!profileMenuTrigger)return;
