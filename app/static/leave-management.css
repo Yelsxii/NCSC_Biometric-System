@@ -86,7 +86,7 @@
   display:none;position:absolute;left:3px;top:3px;bottom:3px;
   width:calc((100% - 6px)/var(--choice-count,2));border-radius:8px;
   box-sizing:border-box;
-  background:linear-gradient(155deg,#e6efff 0%,#c9ddf8 55%,#b8d0f2 100%);
+  background:linear-gradient(155deg,#c9e1ff 0%,#a8ccff 55%,#94bfff 100%);
   border:1px solid rgba(120,157,214,.48);
   box-shadow:0 2px 5px rgba(36,75,154,.17),inset 0 1px 0 rgba(255,255,255,.8);
   pointer-events:none;z-index:0;opacity:0;transform:translateX(calc(var(--choice-index,0)*100%));
