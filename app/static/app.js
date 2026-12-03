@@ -942,7 +942,7 @@ async function openProfile(code=null){
   profileReturn={page:currentPage,employee:selectedEmployee,month:$('detail-month').value};
   profileEditing=null;profileVersion=null;profileSyncAuthorized=true;profileLockedCode=null;profileBaseline=null;profileOriginalMiddleName='';
   $('profile-dialog').dataset.profileMode=code?'edit':'register';
-  $('profile-form').reset();$('profile-id').readOnly=false;$('profile-id-display').textContent='';
+  $('profile-form').reset();$('profile-first').placeholder='';$('profile-id').readOnly=false;$('profile-id-display').textContent='';
   resetProfileValidation();
   $('profile-error').classList.add('hidden');setProfileSaving(false);
   $('profile-heading').textContent='Register employee';$('save-profile').textContent='Register employee';
@@ -968,6 +968,9 @@ async function openProfile(code=null){
       if(!data.profile_complete && data.suggested_name){
         for(const [field,key] of [['first','first_name'],['middle','middle_name'],['last','last_name'],['suffix','suffix']]){
           const node=$('profile-'+field);node.value=field==='middle'?profileMiddleInitialFromStored(data.suggested_name[key]):(data.suggested_name[key]||'');
+        }
+        if(data.suggested_name.first_initial){
+          $('profile-first').placeholder='Full first name (starts with '+data.suggested_name.first_initial+')';
         }
       }
       $('profile-heading').textContent=data.profile_complete?'Edit employee profile':'Complete employee profile';
