@@ -71,6 +71,7 @@ const titles = {
   profiles:'Employees',
   activities:'AJA / Official Business',
   'travel-orders':'Travel Orders',
+  'leave-management':'Leave Management',
   staff:'Users & Work Codes'
 };
 let activityRequest = 0;
@@ -112,6 +113,7 @@ async function api(path,options={}) {
   return data;
 }
 function showLogin(){
+  window.NcscLeave?.reset();
   resetAdminTravel();resetAdminAja();
   closeProfileMenu();closeNewProfiles();profileArchived=false;profileArchiveBusy=false;profileArchiveContext=null;
   clearProfileUndoNotices();
@@ -134,6 +136,7 @@ function showApp(){
   const canWrite=session.role==='admin';
   document.querySelector('[data-page="activities"]').hidden=!canWrite;
   document.querySelector('[data-page="travel-orders"]').hidden=!canWrite;
+  document.querySelector('[data-page="leave-management"]').hidden=!canWrite;
   document.querySelectorAll('#usb-form button,#roster-form button')
     .forEach(el=>el.disabled=!canWrite);
   $('open-attendance-import').disabled=!canWrite;
@@ -144,7 +147,9 @@ function showApp(){
   navigate('employees');
 }
 function navigate(page){
-  if (!session || !titles[page] || (['activities','travel-orders'].includes(page)&&session.role!=='admin')) return;
+  if(window.NcscLeave?.busy())return;
+  window.NcscLeave?.enter(page, true);
+  if (!session || !titles[page] || (['activities','travel-orders','leave-management'].includes(page)&&session.role!=='admin')) return;
   stopAdminAjaRefresh();closeAdminAjaFilter();
   closeProfileMenu();closeNewProfiles();
   cancelRegisterSearch();
@@ -173,6 +178,7 @@ function navigate(page){
   if (page==='profiles') {startAttendanceRefresh();return loadProfiles();}
   if (page==='activities') {startAdminAjaRefresh();return loadAdminAja();}
   if (page==='travel-orders') return loadAdminTravel();
+  if (page==='leave-management') return window.NcscLeave?.enter(page);
   if (page==='staff') {startDeviceRefresh();return loadDevice();}
 }
 function cancelRegisterSearch(){requestSerial++;registerInFlight?.controller.abort();registerInFlight=null;}
