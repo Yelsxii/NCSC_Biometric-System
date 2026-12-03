@@ -432,3 +432,98 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 #travel-draft-dialog.is-submit-review .travel-submit-review-footer .travel-draft-footer{flex:0 0 144px;min-width:0;max-width:100%;border:0;padding:0;margin:0;justify-content:flex-end}
 #travel-draft-dialog.is-submit-review .travel-submit-review-footer #travel-draft-submit{min-width:88px}
 @media(max-width:420px){#travel-draft-dialog.is-submit-review .travel-submit-review-footer{gap:8px}#travel-draft-dialog.is-submit-review .travel-submit-review-footer .travel-draft-footer{flex:1 1 144px}}
+
+/* Filing status pickers only: flat, text-led selection across HR and employee portals.
+   The AJA custom popover and Travel Order native picker retain their existing behavior. */
+#aja-filings-panel .profile-select-menu {
+  background:#fff;
+  border:1px solid #dce5ef;
+  border-radius:10px;
+  padding:5px 7px;
+  box-shadow:0 8px 22px #182b491a;
+}
+#aja-filings-panel .profile-select-menu button {
+  min-height:31px;
+  margin:0;
+  padding:6px 8px;
+  border:1px solid transparent;
+  background:transparent;
+  color:#52647f;
+  font-weight:550;
+  box-shadow:none;
+  transition:color .18s ease;
+}
+#aja-filings-panel .profile-select-menu button:not([aria-selected=true]):is(:hover,:focus-visible),
+#aja-filings-panel .profile-select-menu button[aria-selected=true],
+#aja-filings-panel .profile-select-menu button[aria-selected=true]:is(:hover,:focus-visible) {
+  background:transparent;
+  border-color:transparent;
+  box-shadow:none;
+}
+#aja-filings-panel .profile-select-menu button:not([aria-selected=true]):is(:hover,:focus-visible) {
+  color:#2761bd;
+}
+#aja-filings-panel .profile-select-menu button[aria-selected=true] {
+  color:#244b9a;
+  font-weight:700;
+}
+#aja-filings-panel .profile-select-menu button[aria-selected=true]:is(:hover,:focus-visible) {
+  color:#17418f;
+}
+#aja-filings-panel .profile-select-menu button:focus-visible {
+  outline:2px solid #7295ce;
+  outline-offset:-2px;
+}
+.workspace #aja-filings-panel :is(#admin-aja-filter-trigger,#employee-aja-filter-trigger):is(:hover,[aria-expanded=true]),
+.workspace :is(#admin-travel-panel,#employee-travel-panel) .admin-aja-filter-field select:is(:hover,:open) {
+  background-color:#f8faff;
+  border-color:#a5bce2;
+  color:#244b9a;
+}
+@supports (appearance:base-select) and selector(::picker(select)) {
+  :is(#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter)::picker(select) {
+    background:#fff;
+    border:1px solid #dce5ef;
+    border-radius:10px;
+    padding:5px 7px;
+    box-shadow:0 8px 22px #182b491a;
+  }
+  :is(#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter) option {
+    min-height:31px;
+    margin:0;
+    padding:6px 8px;
+    border:1px solid transparent;
+    background:transparent;
+    color:#52647f;
+    font-weight:550;
+    box-shadow:none;
+    transition:color .18s ease;
+  }
+  :is(#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter) option:not(:checked):is(:hover,:focus-visible),
+  :is(#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter) option:checked,
+  :is(#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter) option:checked:is(:hover,:focus-visible) {
+    background:transparent;
+    border-color:transparent;
+    box-shadow:none;
+  }
+  :is(#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter) option:not(:checked):is(:hover,:focus-visible) {
+    color:#2761bd;
+  }
+  :is(#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter) option:checked {
+    color:#244b9a;
+    font-weight:700;
+  }
+  :is(#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter) option:checked:is(:hover,:focus-visible) {
+    color:#17418f;
+  }
+  :is(#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter) option::checkmark {
+    display:none;
+    content:none;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  #aja-filings-panel .profile-select-menu button,
+  :is(#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter) option {
+    transition:none;
+  }
+}
