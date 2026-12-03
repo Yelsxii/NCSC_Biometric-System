@@ -629,3 +629,13 @@
 .workspace #employee-travel-panel .travel-history-table tr:has(.aja-filing-action)>td:not(.directory-action-cell){cursor:pointer}
 
 @media(max-width:1100px) and (prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-submenu .employee-doc-child,.workspace .sidebar .employee-doc-submenu .employee-doc-child .nav-icon{transition:none}}
+
+/* Keep the compact flyout hit targets above the decorative rail surfaces.
+   Closed flyouts and their children must never intercept clicks. */
+@media(max-width:1100px){
+  .workspace .sidebar .employee-doc-group:not(.is-open)>.employee-doc-submenu,
+  .workspace .sidebar .employee-doc-group:not(.is-open)>.employee-doc-submenu *{pointer-events:none}
+  .workspace .sidebar .employee-doc-group.is-open>.employee-doc-submenu .employee-doc-child{pointer-events:auto;cursor:pointer}
+  .workspace .sidebar .employee-doc-group.is-open>.employee-doc-submenu .employee-doc-child:disabled{cursor:not-allowed}
+  .workspace .sidebar .employee-doc-toggle{pointer-events:auto}
+}
