@@ -1703,11 +1703,10 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .travel-dialog-context>div{min-width:0}
 .travel-dialog-context dt,.travel-dialog-details dt{font-size:10.5px;font-weight:500;line-height:1.4;color:#657997;margin:0 0 4px}
 .travel-dialog-context dd{font-size:11.5px;font-weight:650;line-height:1.45;color:#243e68;margin:0;overflow-wrap:anywhere}
-.travel-review-dialog .travel-dialog-context .travel-status{display:inline-flex;align-items:baseline;gap:6px;padding:0;border-radius:0;background:transparent;color:#385780;font-size:11.5px;font-weight:650;line-height:1.45;white-space:normal}
-.travel-review-dialog .travel-dialog-context .travel-status::before{content:"";display:inline-block;flex:0 0 6px;width:6px;height:6px;border-radius:50%;background:#889ab3;align-self:center}
-.travel-review-dialog .travel-dialog-context .travel-status[data-status=pending]::before{background:#ac893b}
-.travel-review-dialog .travel-dialog-context .travel-status[data-status=approved]::before{background:#54896a}
-.travel-review-dialog .travel-dialog-context .travel-status:is([data-status=cancelled],[data-status=disapproved])::before{background:#b85a70}
+.travel-dialog-context dd{min-height:21px;display:flex;align-items:center}
+.travel-review-dialog .travel-dialog-context .travel-status{display:inline-flex;align-items:center;max-width:100%;box-sizing:border-box;padding:3px 8px;border:0;border-radius:5px;background:#f4e9d2;color:#79551c;font-size:10.5px;font-weight:650;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.travel-review-dialog .travel-dialog-context .travel-status[data-status=approved]{background:#e0eee5;color:#285f40}
+.travel-review-dialog .travel-dialog-context .travel-status:is([data-status=cancelled],[data-status=disapproved]){background:#f5dce3;color:#99233f}
 .travel-dialog-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;padding:0;border:1px solid #dce5f2;background:#fbfdff;border-radius:10px;overflow:hidden}
 .travel-dialog-details>div{padding:10px 12px;min-width:0;border-bottom:1px solid #e1e8f2;align-content:start}
 .travel-dialog-details>div[data-field="Destination"],.travel-dialog-details>div[data-field="Purpose"]{grid-column:1/-1}

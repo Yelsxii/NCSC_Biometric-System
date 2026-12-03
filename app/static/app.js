@@ -2320,9 +2320,9 @@ const adminTravelLabels={pending:'Pending verification',approved:'Verified',disa
 function adminTravelPeriod(r){return r.start_date===r.end_date?adminAjaDate(r.start_date):adminAjaDate(r.start_date)+' – '+adminAjaDate(r.end_date);}
 function renderAdminTravel(){
   const host=$('admin-travel-rows'),term=$('admin-travel-search').value.trim().toLowerCase(),filter=$('admin-travel-filter').value;
-  const rows=adminTravelRows.filter(r=>(filter==='all'||r.status===filter)&&[r.employee_name,r.order_number,r.reference,r.destination,r.purpose].join(' ').toLowerCase().includes(term));
+  const rows=adminTravelRows.filter(r=>(filter==='all'||r.status===filter)&&[r.employee_name,r.order_number,formatTravelOrderNumber(r.order_number),r.reference,r.destination,r.purpose].join(' ').toLowerCase().includes(term));
   host.replaceChildren();if(!rows.length){const td=host.insertRow().insertCell();td.colSpan=8;td.className='table-empty';td.textContent=adminTravelReady?'No matching Travel Orders.':'Loading Travel Orders…';}
-  rows.forEach((r,i)=>{const tr=host.insertRow();[i+1,r.employee_name,r.order_number,adminAjaFiled(r.filed_at),adminTravelPeriod(r),r.destination].forEach((value,index)=>{const cell=tr.insertCell();cell.className=index===0?'id-cell travel-row-number':index===2?'id-cell travel-reference-cell':'profile-position-cell';cell.textContent=value;});
+  rows.forEach((r,i)=>{const tr=host.insertRow();[i+1,r.employee_name,formatTravelOrderNumber(r.order_number),adminAjaFiled(r.filed_at),adminTravelPeriod(r),r.destination].forEach((value,index)=>{const cell=tr.insertCell();cell.className=index===0?'id-cell travel-row-number':index===2?'id-cell travel-reference-cell':'profile-position-cell';cell.textContent=value;});
     const badge=document.createElement('span');badge.className='travel-status';badge.dataset.status=r.status;badge.textContent=adminTravelLabels[r.status]||r.status;tr.insertCell().append(badge);
     const cell=tr.insertCell(),btn=document.createElement('button');cell.className='directory-action-cell';btn.type='button';btn.className='button '+(r.status==='pending'?'primary':'outline')+' row-action';btn.textContent=r.status==='pending'?'Review':'View';btn.addEventListener('click',()=>openAdminTravel(r));cell.append(btn);tr.addEventListener('dblclick',e=>{if(!e.target.closest('button')&&!$('admin-travel-dialog').open)openAdminTravel(r);});
   });$('admin-travel-count').textContent=rows.length+' of '+adminTravelRows.length+' filings';
@@ -2341,7 +2341,7 @@ function openAdminTravel(r){
   if(adminTravelBusy)return;adminTravelSelected=r;
   const details=$('admin-travel-dialog-details');details.replaceChildren();
   const days=Math.round((Date.parse(r.end_date)-Date.parse(r.start_date))/86400000)+1;
-  for(const [label,value] of [['Employee',r.employee_name],['Travel Order No.',r.order_number],['Travel period',adminTravelPeriod(r)],['Duration',days+' '+(days===1?'day':'days')],['Destination',r.destination],['Purpose',r.purpose]]){
+  for(const [label,value] of [['Employee',r.employee_name],['Travel Order No.',formatTravelOrderNumber(r.order_number)],['Travel period',adminTravelPeriod(r)],['Duration',days+' '+(days===1?'day':'days')],['Destination',r.destination],['Purpose',r.purpose]]){
     const item=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');item.dataset.field=label;dt.textContent=label;dd.textContent=value;item.append(dt,dd);details.append(item);
   }
   $('admin-travel-dialog-filed').textContent=adminAjaFiled(r.filed_at);

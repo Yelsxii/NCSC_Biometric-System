@@ -1484,7 +1484,7 @@ function resetTravelHistory(){
 }
 function travelDetailFields(record){
   const days=travelDuration(record.start_date,record.end_date);
-  return [['Employee',record.employee_name],['Travel Order No.',record.order_number],['Travel period',travelDateText(record.start_date,record.end_date)],['Duration',days+' '+(days===1?'day':'days')],['Destination',record.destination],['Purpose',record.purpose]];
+  return [['Employee',record.employee_name],['Travel Order No.',formatTravelOrderNumber(record.order_number)],['Travel period',travelDateText(record.start_date,record.end_date)],['Duration',days+' '+(days===1?'day':'days')],['Destination',record.destination],['Purpose',record.purpose]];
 }
 function openTravelDetails(record=null){
   travelModalRecord=record;
@@ -1505,12 +1505,12 @@ function openTravelDetails(record=null){
 }
 function renderTravelHistory(){
   const host=$('employee-travel-rows'),term=$('employee-travel-search').value.trim().toLowerCase(),filter=$('employee-travel-filter').value;
-  const rows=travelHistoryRows.filter(r=>(filter==='all'||r.status===filter)&&[r.order_number,r.reference,r.destination,r.purpose,r.start_date,r.end_date].join(' ').toLowerCase().includes(term));
+  const rows=travelHistoryRows.filter(r=>(filter==='all'||r.status===filter)&&[r.order_number,formatTravelOrderNumber(r.order_number),r.reference,r.destination,r.purpose,r.start_date,r.end_date].join(' ').toLowerCase().includes(term));
   host.replaceChildren();
   if(!rows.length){const tr=host.insertRow(),td=tr.insertCell();td.colSpan=7;td.className='table-empty';td.textContent=travelHistoryReady?(term||filter!=='all'?'No matching Travel Orders.':'No Travel Orders yet.'):'Loading Travel Orders…';}
   rows.forEach((r,i)=>{
     const tr=host.insertRow();
-    [i+1,r.order_number,filedDate(r.filed_at),travelDateText(r.start_date,r.end_date),r.destination].forEach((value,index)=>{const cell=tr.insertCell();cell.className=index===0?'id-cell travel-row-number':index===1?'id-cell travel-reference-cell':'profile-position-cell';cell.textContent=value;});
+    [i+1,formatTravelOrderNumber(r.order_number),filedDate(r.filed_at),travelDateText(r.start_date,r.end_date),r.destination].forEach((value,index)=>{const cell=tr.insertCell();cell.className=index===0?'id-cell travel-row-number':index===1?'id-cell travel-reference-cell':'profile-position-cell';cell.textContent=value;});
     const badge=document.createElement('span');badge.className='travel-status';badge.dataset.status=r.status;badge.textContent=travelStatusLabels[r.status]||r.status;tr.insertCell().append(badge);
     const action=tr.insertCell(),btn=document.createElement('button');action.className='directory-action-cell';btn.type='button';btn.className='button outline row-action';btn.textContent='View';btn.addEventListener('click',()=>openTravelDetails(r));action.append(btn);tr.addEventListener('dblclick',e=>{if(!e.target.closest('button')&&!$('travel-draft-dialog').open)openTravelDetails(r);});
   });
