@@ -3,6 +3,8 @@
 :root{
   --picker-surface:rgba(255,255,255,.44);
   --picker-edge:rgba(255,255,255,.25);
+  --picker-radius:12px;
+  --picker-backdrop:blur(7px) saturate(115%);
   --picker-shadow:0 8px 24px rgba(24,43,73,.12);
   --picker-ink:#52647f;
   --picker-hover:#1555d6;
@@ -13,13 +15,14 @@
 .workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#aja-time-picker),
 #aja-completion-dialog :is(#aja-time-picker,.aja-actual-menu),
 :is(#profile-dialog,#aja-filings-panel) .profile-select-menu,
-#day-review-dialog #clock-picker{
+#day-review-dialog #clock-picker,
+:is(#profile-action-menu,#admin-aja-action-menu){
   background:var(--picker-surface);
   border:1px solid var(--picker-edge);
-  border-radius:12px;
+  border-radius:var(--picker-radius);
   box-shadow:var(--picker-shadow);
-  -webkit-backdrop-filter:blur(7px) saturate(115%);
-  backdrop-filter:blur(7px) saturate(115%);
+  -webkit-backdrop-filter:var(--picker-backdrop);
+  backdrop-filter:var(--picker-backdrop);
 }
 @supports not (backdrop-filter:blur(7px)){
   :root{--picker-surface:rgba(255,255,255,.88)}
@@ -82,8 +85,8 @@
 }
 @supports (appearance:base-select) and selector(::picker(select)){
   :is(.preview-controls select,#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter,#calendar-dialog #calendar-date,#code-dialog #code-activity,#code-dialog #code-direction)::picker(select){
-    background:var(--picker-surface);border:1px solid var(--picker-edge);border-radius:12px;
-    box-shadow:var(--picker-shadow);-webkit-backdrop-filter:blur(7px) saturate(115%);backdrop-filter:blur(7px) saturate(115%);
+    background:var(--picker-surface);border:1px solid var(--picker-edge);border-radius:var(--picker-radius);
+    box-shadow:var(--picker-shadow);-webkit-backdrop-filter:var(--picker-backdrop);backdrop-filter:var(--picker-backdrop);
   }
   :is(.preview-controls select,#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter,#calendar-dialog #calendar-date,#code-dialog #code-activity,#code-dialog #code-direction) option{
     background:transparent;border-color:transparent;color:var(--picker-ink);box-shadow:none;transition:color .18s ease;
@@ -114,17 +117,4 @@
   #aja-completion-dialog :is(#aja-time-picker,.aja-actual-menu) button,
   :is(#profile-dialog,#aja-filings-panel) .profile-select-menu button,
   #day-review-dialog #clock-picker button{transition:none}
-}
-
-/* The reference month opens over a nearly white form. Use a slightly cooler,
-   more transparent surface and lighter blur so the background remains visible. */
-.workspace #travel-reference-month-picker[popover]{
-  background:rgba(238,245,255,.34);
-  -webkit-backdrop-filter:blur(4px) saturate(115%);
-  backdrop-filter:blur(4px) saturate(115%);
-  border:1px solid var(--picker-edge);
-  box-shadow:var(--picker-shadow);
-}
-@supports not (backdrop-filter:blur(4px)){
-  .workspace #travel-reference-month-picker[popover]{background:rgba(238,245,255,.88)}
 }
