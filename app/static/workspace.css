@@ -1138,9 +1138,6 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel) .profile-table tbody tr .directory-action-cell .profile-more:is(:hover,:focus-visible,:active,[aria-expanded=true])::before{background:#173b80}
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel) .profile-more:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
 @media(prefers-reduced-motion:reduce){.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel) .profile-more,.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel) .profile-more::before{transition:none}}
-.workspace #employee-profile-panel .directory-archive-toggle{border:0;background:transparent;color:#536e94;font-size:10px;padding:4px 7px;border-radius:999px}
-.workspace #employee-profile-panel .directory-archive-toggle[hidden]{display:none}
-.workspace #employee-profile-panel .directory-archive-toggle:hover{background:#d8e5f7;color:#244b9a}
 :is(#profile-action-menu,#admin-aja-action-menu){position:fixed;inset:auto;margin:0;padding:4px;width:140px;max-width:calc(100vw - 16px);border:1px solid rgba(255,255,255,.25);border-radius:12px;background:rgba(255,255,255,.44);-webkit-backdrop-filter:blur(7px) saturate(115%);backdrop-filter:blur(7px) saturate(115%);box-shadow:0 8px 24px rgba(24,43,73,.12);opacity:0;transform:translateY(-4px) scale(.98);transition:opacity .18s ease,transform .18s ease,display .18s allow-discrete,overlay .18s allow-discrete}
 :is(#profile-action-menu,#admin-aja-action-menu):popover-open{opacity:1;transform:none}
 @starting-style{:is(#profile-action-menu,#admin-aja-action-menu):popover-open{opacity:0;transform:translateY(-4px) scale(.98)}}
@@ -1713,15 +1710,15 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace .travel-history-toolbar .profile-select-field{width:190px}
 .workspace .travel-history-panel .list-footer{flex:none;padding:10px 1px 0;color:#607a9e;font-size:10px}
 .workspace [data-page="travel-orders"][hidden]{display:none!important}
-.workspace #aja-filings-panel .hr-archive-footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.workspace #aja-filings-panel .aja-history-heading{display:flex;align-items:center;gap:7px}
-.workspace :is(#aja-filings-panel,#employee-travel-panel) .aja-archive-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:30px;padding:0 9px;border:1px solid #d1deef;border-radius:8px;background:#f5f8fd;color:#365985;font-size:10.5px;font-weight:650;cursor:pointer;transition:background-color .22s,border-color .22s,color .22s}
-.workspace :is(#aja-filings-panel,#employee-travel-panel) .aja-archive-button svg{width:14px;height:14px}
-.workspace :is(#aja-filings-panel,#employee-travel-panel) .aja-archive-button:hover{background:#dce8fa;border-color:#b7cbe8;color:#244b9a}
-.workspace #aja-filings-panel .hr-archive-back{display:grid;place-items:center;width:31px;height:31px;padding:0;border:0;background:transparent;color:#345781;border-radius:9px;cursor:pointer;transition:background .2s,color .2s}
-.workspace #aja-filings-panel .hr-archive-back svg{width:19px;height:19px}
-.workspace #aja-filings-panel .hr-archive-back:hover{background:#dbe7f7;color:#244b9a}
-.workspace #aja-filings-panel :is(.hr-archive-back,#admin-aja-archive-toggle)[hidden]{display:none!important}
+.workspace :is(#aja-filings-panel,#employee-profile-panel) .hr-archive-footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.workspace :is(#aja-filings-panel,#employee-profile-panel) .aja-history-heading{display:flex;align-items:center;gap:7px}
+.workspace :is(#aja-filings-panel,#employee-travel-panel,#employee-profile-panel) .aja-archive-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:30px;padding:0 9px;border:1px solid #d1deef;border-radius:8px;background:#f5f8fd;color:#365985;font-size:10.5px;font-weight:650;cursor:pointer;transition:background-color .22s,border-color .22s,color .22s}
+.workspace :is(#aja-filings-panel,#employee-travel-panel,#employee-profile-panel) .aja-archive-button svg{width:14px;height:14px}
+.workspace :is(#aja-filings-panel,#employee-travel-panel,#employee-profile-panel) .aja-archive-button:hover{background:#dce8fa;border-color:#b7cbe8;color:#244b9a}
+.workspace :is(#aja-filings-panel,#employee-profile-panel) .hr-archive-back{display:grid;place-items:center;width:31px;height:31px;padding:0;border:0;background:transparent;color:#345781;border-radius:9px;cursor:pointer;transition:background .2s,color .2s}
+.workspace :is(#aja-filings-panel,#employee-profile-panel) .hr-archive-back svg{width:19px;height:19px}
+.workspace :is(#aja-filings-panel,#employee-profile-panel) .hr-archive-back:hover{background:#dbe7f7;color:#244b9a}
+.workspace :is(#aja-filings-panel,#employee-profile-panel) :is(.hr-archive-back,#admin-aja-archive-toggle,#profile-archive-toggle)[hidden]{display:none!important}
 .workspace #aja-filings-panel .admin-aja-actions,.workspace #aja-filings-panel .admin-aja-table .actions-column{width:90px;min-width:90px;max-width:90px}
 @media(prefers-reduced-motion:reduce){.travel-review-dialog[open]{animation:none}.travel-review-dialog button,.hr-archive-row,.hr-archive-back{transition:none!important}}
 @media(max-width:480px){.travel-review-dialog .travel-draft-footer{flex-wrap:wrap}}
