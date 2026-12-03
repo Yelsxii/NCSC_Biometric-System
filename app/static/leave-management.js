@@ -1,0 +1,131 @@
+/* Shared employee/HR leave pilot. Sensitive application details are fetched
+   only when the authenticated owner or administrator opens a record. */
+(() => {
+  "use strict";
+  const $=id=>document.getElementById(id), form=$("leave-form"), admin=!form;
+  const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
+  const labels={"pending":"Pending review","recommended":"For approval","returned":"Returned","approval_recorded":"Approval recorded","disapproval_recorded":"Disapproval recorded","cancelled":"Cancelled"};
+  const options={"Vacation Leave":["Within the Philippines","Abroad"],"Special Privilege Leave":["Within the Philippines","Abroad"],"Sick Leave":["In Hospital","Out Patient"],"Study Leave":["Completion of Master's Degree","BAR/Board Examination Review"]};
+  const identity=()=>admin?session:account;
+  const activePage=()=>document.querySelector("#workspace .nav-item[data-page].active")?.dataset.page;
+  let rows=[], selected=null, generation=0, busy=false;
+  const listPath="leave/applications";
+  const request=(path,body)=>admin?api("/api/"+path,{cache:"no-store",...(body===undefined?{}:{method:"POST",body:JSON.stringify(body)})}):call(path,body);
+  const text=(id,value)=>{$(id).textContent=value||"—"};
+  const error=(id,message)=>{const node=$(id);node.textContent=message||"";node.classList.toggle("hidden",!message)};
+  const notify=message=>admin?toast(message):historyMessage(message);
+  const isCurrent=(owner,token)=>owner===identity()&&token===generation;
+  function dateText(value){if(!value)return "—";const d=new Date(value+"T00:00:00Z");return Number.isNaN(+d)?value:new Intl.DateTimeFormat("en-PH",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(d)}
+  function period(row){return dateText(row.start_date)+(row.end_date!==row.start_date?" – "+dateText(row.end_date):"")+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"")}
+  function setBusy(value){busy=value;dialog.querySelectorAll("button").forEach(b=>b.disabled=value);if(form){form.querySelectorAll("input,select,textarea").forEach(b=>b.disabled=value);refreshForm();}}
+  function reset(){
+    generation++;rows=[];selected=null;busy=false;if(dialog.open)dialog.close();
+    rowsNode.replaceChildren();$("leave-search").value="";$("leave-filter").value="all";text("leave-count","0 applications");
+    if(form){form.reset();form.querySelectorAll("input,select,textarea").forEach(b=>b.disabled=false);error("leave-form-error","");updateOptions();refreshForm();}
+  }
+  function render(){
+    const q=$("leave-search").value.trim().toLowerCase(),filter=$("leave-filter").value;
+    const scoped=rows.filter(r=>(filter==="all"||r.status===filter)&&[r.reference,r.employee_name,r.leave_type,r.start_date,r.end_date].some(v=>String(v||"").toLowerCase().includes(q)));
+    rowsNode.replaceChildren();
+    if(!scoped.length){const tr=rowsNode.insertRow(),td=tr.insertCell();td.colSpan=admin?7:6;td.className="table-empty";td.textContent=rows.length?"No matching applications.":"No leave applications yet.";}
+    for(const [i,r] of scoped.entries()){
+      const tr=rowsNode.insertRow();
+      for(const v of [i+1,r.reference,...(admin?[r.employee_name]:[]),r.leave_type,period(r)])tr.insertCell().textContent=v;
+      const status=tr.insertCell(),badge=document.createElement("span");badge.className="leave-status";badge.dataset.status=r.status;badge.textContent=labels[r.status]||"For review";status.append(badge);
+      const cell=tr.insertCell();cell.className="directory-action-cell";
+      const button=document.createElement("button");button.type="button";button.className="button outline leave-row-action";button.textContent=admin&&["pending","recommended"].includes(r.status)?"Review":"View";button.addEventListener("click",()=>open(r.reference));cell.append(button);
+      tr.addEventListener("dblclick",e=>{if(!e.target.closest("button"))void open(r.reference)});
+    }
+    text("leave-count",scoped.length+" of "+rows.length+" applications");
+  }
+  async function load(){
+    const owner=identity(),token=++generation;if(!owner)return;
+    try{const result=await request(listPath);if(isCurrent(owner,token)){rows=result.applications||[];render();}}
+    catch(e){if(isCurrent(owner,token)){rows=[];render();text("leave-count","Unable to load applications: "+e.message);}}
+  }
+  function updateOptions(){
+    if(!form)return;
+    const field=form.elements.detail_option,type=form.elements.leave_type.value,values=options[type]||[],prior=field.value;
+    field.replaceChildren(...(values.length?[new Option("Select details",""),...values.map(v=>new Option(v,v))]:[new Option("","")]));
+    if(values.includes(prior))field.value=prior;
+    $("leave-option-field").hidden=!values.length;field.required=!!values.length;
+    const medical=type==="Sick Leave"||type==="Special Leave Benefits for Women";
+    $("leave-details-label").textContent=type==="Others"?"Specify other leave type":medical?"Illness details (confidential, optional)":type==="Vacation Leave"||type==="Special Privilege Leave"?"Location (if applicable)":"Additional details (optional)";
+    form.elements.details.required=type==="Others";
+    form.elements.details.placeholder=medical?"Enter only details required by HR":"Specify applicable details";
+  }
+  function refreshForm(){
+    if(!form)return;
+    const d=Object.fromEntries(new FormData(form)),s=d.start_date,e=d.end_date;
+    form.elements.end_date.min=s||"";
+    const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
+    let days=0;if(Number.isFinite(span)&&span>=0&&span<=365)for(let n=0;n<=span;n++){const day=new Date(Date.parse(s)+n*86400000).getUTCDay();if(day!==0&&day!==6)days++}
+    const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0);
+    text("leave-summary-type",d.leave_type);text("leave-summary-dates",s&&e?period(d):"—");text("leave-summary-days",valid?String(days*(d.session==="full"?1:.5)):"—");
+    text("leave-summary-commutation",d.commutation==="requested"?"Requested":"Not requested");
+    $("leave-submit").disabled=busy||!identity()||!valid||!form.checkValidity();
+  }
+  if(form){
+    form.elements.leave_type.addEventListener("change",()=>{updateOptions();refreshForm()});
+    form.addEventListener("input",refreshForm);form.addEventListener("change",refreshForm);
+    form.addEventListener("submit",async e=>{
+      e.preventDefault();if(busy||$("leave-submit").disabled)return;
+      const owner=identity(),payload=Object.fromEntries(new FormData(form)),token=generation;
+      error("leave-form-error","");setBusy(true);
+      try{
+        await request(listPath,payload);
+        if(isCurrent(owner,token)){form.reset();updateOptions();setBusy(false);selectPage("leave-history");notify("Leave application submitted.");}
+      }catch(e){if(isCurrent(owner,token))error("leave-form-error",e.message)}
+      finally{if(owner===identity())setBusy(false);}
+    });
+    $("leave-new").addEventListener("click",()=>selectPage("leave"));
+  }
+  function addDetail(list,label,value){
+    const div=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value||"—";div.append(dt,dd);list.append(div);
+  }
+  async function open(reference){
+    if(busy||!identity())return;
+    const owner=identity(),token=++generation;setBusy(true);
+    try{
+      const r=await request(listPath+"/"+encodeURIComponent(reference));
+      if(!isCurrent(owner,token)||!["leave-history","leave-management"].includes(activePage()))return;
+      selected=r;const list=$("leave-review-data");list.replaceChildren();
+      for(const [label,value] of [["Reference",r.reference],["Employee",r.employee_name],["Position",r.position],["Department",r.department],["Type of leave",r.leave_type],["Inclusive dates",period(r)],["Estimated weekdays",String(r.estimated_weekdays)],["Details of leave",r.detail_option],["Additional details",r.details],["Commutation",r.commutation==="requested"?"Requested":"Not requested"],["Status",labels[r.status]],["Review remarks",r.review_note],["Signed decision reference",r.decision_reference]])addDetail(list,label,value);
+      error("leave-review-error","");
+      if(admin){$("leave-review-controls").hidden=!["pending","recommended"].includes(r.status);$("leave-decision-field").hidden=r.status!=="recommended";$("leave-review-note").value="";$("leave-decision-reference").value="";}
+      dialog.querySelectorAll("[data-leave-action]").forEach(b=>{const action=b.dataset.leaveAction;b.hidden=admin?(r.status==="pending"?!["recommend","return"].includes(action):r.status==="recommended"?!action.startsWith("record_"):true):r.status!=="pending";});
+      dialog.showModal();
+    }catch(e){if(isCurrent(owner,token))text("leave-count",e.message)}
+    finally{if(owner===identity())setBusy(false)}
+  }
+  function close(){if(!busy&&dialog.open)dialog.close()}
+  $("leave-close").addEventListener("click",close);$("leave-review-cancel").addEventListener("click",close);
+  dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
+  dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
+  dialog.addEventListener("close",()=>{selected=null;$("leave-review-data").replaceChildren();if(admin){$("leave-review-note").value="";$("leave-decision-reference").value=""}});
+  dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.addEventListener("click",async()=>{
+    if(busy||!selected)return;
+    const action=b.dataset.leaveAction,owner=identity(),token=generation,ref=selected.reference;
+    const payload=admin?{action,note:$("leave-review-note").value.trim(),decision_reference:$("leave-decision-reference").value.trim()}:{};
+    if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason for returning this application.");return;}
+    if(action.startsWith("record_")&&!payload.decision_reference){error("leave-review-error","Enter the signed decision reference.");return;}
+    if(action==="cancel"&&!window.confirm("Cancel this pending leave application?"))return;
+    error("leave-review-error","");setBusy(true);
+    try{await request(listPath+"/"+encodeURIComponent(ref)+(admin?"/review":"/cancel"),payload);if(isCurrent(owner,token)){dialog.close();notify(admin?"Leave review recorded.":"Leave application cancelled.");void load();}}
+    catch(e){if(isCurrent(owner,token))error("leave-review-error",e.message)}
+    finally{if(owner===identity())setBusy(false)}
+  }));
+  $("leave-filter-form").addEventListener("submit",e=>e.preventDefault());
+  $("leave-search").addEventListener("input",render);$("leave-filter").addEventListener("change",render);
+  window.NcscLeave={
+    busy:()=>busy,
+    reset,
+    enter(page,before=false){
+      if(before){if(!["leave","leave-history","leave-management"].includes(page)){generation++;if(dialog.open)dialog.close();}return;}
+      if(!["leave","leave-history","leave-management"].includes(page)){generation++;return;}
+      if(page==="leave"&&form){const user=identity();if(user){text("leave-employee-name",user.name);text("leave-employee-position",user.position);text("leave-employee-department",user.department);}refreshForm();}
+      else if(page==="leave-history"||page==="leave-management")void load();
+    }
+  };
+  if(form){updateOptions();refreshForm();}
+})();
