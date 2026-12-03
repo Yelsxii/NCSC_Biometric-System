@@ -906,9 +906,11 @@ async function saveProfile(event){
   const editing=profileEditing;
   if(editing)payload.version=profileVersion;else payload.employee_code=code;
   setProfileSaving(true);$('profile-error').classList.add('hidden');
+  const feedback=beginActionFeedback('save-profile',editing?'Saving…':'Registering…',editing?'Saved':'Registered');
   try{
     await api('/api/employee-profiles'+(editing?'/'+encodeURIComponent(editing):''),{method:editing?'PUT':'POST',body:JSON.stringify(payload)});
     if(session!==account)return;
+    await feedback.success();if(session!==account)return;feedback.reset();
     $('profile-dialog').close();
     toast(editing?'Employee profile updated.':'Employee profile registered.');
     if(!editing){profileCategory='All';profileArchived=false;profileRows=null;profileSummary=null;$('profile-search').value='';}
@@ -919,7 +921,7 @@ async function saveProfile(event){
     }else await navigate('profiles');
   }catch(error){
     if(session===account){$('profile-error').textContent=error.message;$('profile-error').classList.remove('hidden');}
-  }finally{setProfileSaving(false);}
+  }finally{feedback.reset();setProfileSaving(false);}
 }
 function editIcon(){
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
@@ -1243,7 +1245,7 @@ function useHistoricalSuggestions(){
 async function saveDayReview(event){
   event.preventDefault();
   const context=dayReviewContext;
-  if(!context || context.account!==session || session.role!=='admin')return;
+  if(!context || context.account!==session || session.role!=='admin'||$('save-day-review').disabled)return;
   const payload={version:context.day.review.version};
   for(const key of REVIEW_CLOCKS.slice(0,4))payload[key]=context.day.slots[key]?.id||null;
   let regularChanged=false;
@@ -1282,13 +1284,15 @@ async function saveDayReview(event){
   }
   payload.remark=context.day.review.remark;
   $('save-day-review').disabled=true;$('day-review-error').classList.add('hidden');
+  const feedback=beginActionFeedback('save-day-review','Saving…','Saved');
   try{
     await api('/api/attendance/'+encodeURIComponent(context.code)+'/'+context.day.date,{method:'PUT',body:JSON.stringify(payload)});
     if(context.account!==session)return;
+    await feedback.success();if(context.account!==session)return;feedback.reset();
     $('day-review-dialog').close();toast('Attendance review saved.');
     if(selectedEmployee===context.code && $('detail-month').value===context.month)await loadDetail({quiet:true});
   }catch(error){if(context.account===session){$('day-review-error').textContent=error.message;$('day-review-error').classList.remove('hidden');}}
-  finally{$('save-day-review').disabled=false;}
+  finally{feedback.reset();$('save-day-review').disabled=false;}
 }
 function calendarDateChanged(){
   const day=activeDtr?.days.find(x=>x.date===$('calendar-date').value);
@@ -1301,16 +1305,18 @@ function openCalendar(){
 }
 async function saveCalendar(event){
   event.preventDefault();
-  if(!activeDtr || session?.role!=='admin')return;
+  if(!activeDtr || session?.role!=='admin'||$('save-calendar').disabled)return;
   const day=activeDtr.days.find(x=>x.date===$('calendar-date').value),account=session;
   if(!day)return;
   $('save-calendar').disabled=true;$('calendar-error').classList.add('hidden');
+  const feedback=beginActionFeedback('save-calendar','Saving…','Saved');
   try{
     await api('/api/attendance-calendar/'+day.date,{method:'PUT',body:JSON.stringify({version:day.calendar.version,holiday_name:$('calendar-name').value.trim()})});
     if(session!==account)return;
+    await feedback.success();if(session!==account)return;feedback.reset();
     $('calendar-dialog').close();toast('Attendance calendar updated.');await loadDetail({quiet:true});
   }catch(error){if(session===account){$('calendar-error').textContent=error.message;$('calendar-error').classList.remove('hidden');}}
-  finally{$('save-calendar').disabled=false;}
+  finally{feedback.reset();$('save-calendar').disabled=false;}
 }
 function stopAttendanceRefresh(){attendanceRefreshEpoch++;clearTimeout(attendanceRefreshTimer);attendanceRefreshTimer=null;}
 function startAttendanceRefresh(){
@@ -1454,6 +1460,7 @@ async function processUsb(previewOnly){
   const busyDialog=$('attendance-import-dialog');
   if(busyDialog.getAttribute('aria-busy')==='true')return;
   busyDialog.setAttribute('aria-busy','true');
+  const owner=session,feedback=previewOnly?null:beginActionFeedback($('usb-form').querySelector('button[type=submit]'),'Merging…','Merged');
   try{
     const result=await api(previewOnly?'/api/imports/preview':'/api/imports',
       {method:'POST',body:uploadBody(file)});
@@ -1470,10 +1477,11 @@ async function processUsb(previewOnly){
     }else{
       output.textContent='Merge complete · '+result.inserted+' new scans added · '+result.duplicates+' duplicate scans skipped.';
       usbPreviewOkay=false;
+      if(owner===session)await feedback?.success();if(owner!==session)return;feedback?.reset();
       toast('Attendance import completed.');loadRegister();
     }
   }catch(error){toast(error.message,true);}
-  finally{busyDialog.removeAttribute('aria-busy');}
+  finally{feedback?.reset();busyDialog.removeAttribute('aria-busy');}
 }
 async function processRoster(previewOnly){
   const file=$('roster-file').files[0];
@@ -1483,6 +1491,7 @@ async function processRoster(previewOnly){
   const busyDialog=$('user-import-dialog');
   if(busyDialog.getAttribute('aria-busy')==='true')return;
   busyDialog.setAttribute('aria-busy','true');
+  const owner=session,feedback=previewOnly?null:beginActionFeedback($('roster-form').querySelector('button[type=submit]'),'Synchronizing…','Synchronized');
   try{
     const result=await api(previewOnly?'/api/employees/import/preview':'/api/employees/import',
       {method:'POST',body:uploadBody(file)});
@@ -1493,9 +1502,9 @@ async function processRoster(previewOnly){
     output.textContent=(previewOnly?'Preview':'User sync complete')+': '+result.total+
       ' staff · New '+result.counts.new+' · Fill '+result.counts.fill+
       ' · Conflicts '+result.counts.conflict+' (not overwritten)';
-    if(!previewOnly){rosterPreviewOkay=false;toast('Device user names synchronized from file.');}
+    if(!previewOnly){rosterPreviewOkay=false;if(owner===session)await feedback?.success();if(owner!==session)return;feedback?.reset();toast('Device user names synchronized from file.');}
   }catch(error){toast(error.message,true);}
-  finally{busyDialog.removeAttribute('aria-busy');}
+  finally{feedback?.reset();busyDialog.removeAttribute('aria-busy');}
 }
 function updateCodeDirectionVisibility(){
   const permitted=['AJA','Travel Order'].includes($('code-activity').value);
@@ -1516,9 +1525,10 @@ function openCodeEditor(device,code){
 async function saveCode(event){
   event.preventDefault();
   const device=$('code-device').value,code=$('code-number').value;
-  const busyDialog=$('code-dialog');
+  const busyDialog=$('code-dialog'),owner=session;
   if(busyDialog.getAttribute('aria-busy')==='true')return;
   busyDialog.setAttribute('aria-busy','true');
+  const feedback=beginActionFeedback($('code-form').querySelector('button[type=submit]'),'Saving…','Saved');
   try{
     await api('/api/work-codes/'+encodeURIComponent(device)+'/'+encodeURIComponent(code),{
       method:'PUT',body:JSON.stringify({
@@ -1527,10 +1537,11 @@ async function saveCode(event){
         direction:$('code-direction').value
       })
     });
+    if(owner!==session)return;await feedback.success();if(owner!==session)return;feedback.reset();
     $('code-dialog').close();toast('IN/OUT code mapping saved locally. K14 device unchanged.');loadDevice();
     if(selectedEmployee && currentPage==='employees')void loadDetail({quiet:true});
   }catch(error){toast(error.message,true);}
-  finally{busyDialog.removeAttribute('aria-busy');}
+  finally{feedback.reset();busyDialog.removeAttribute('aria-busy');}
 }
 const attendanceMonthNames=Array.from({length:12},(_,i)=>new Intl.DateTimeFormat('en-US',{month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2020,i,1))));
 const attendanceMonthFull=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
@@ -2198,48 +2209,6 @@ async function openAdminAjaDocument(reference,owner){
   }
 }
 
-/* A shared, non-interactive decision surface over the original button pair.
-   Original buttons retain their layout and disabled state throughout the request. */
-function beginHrDecisionFeedback(buttonId,loadingText,successText,negative=false){
-  const button=$(buttonId),group=button.parentElement;
-  const bounds=group.getBoundingClientRect(),start=button.getBoundingClientRect();
-  const pair=[...group.querySelectorAll(':scope > button')].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());
-  if(!pair.length||!bounds.width||!start.width)return {async success(){},reset(){}};
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const now=performance.now();
-  const surface=document.createElement('div');surface.className='hr-decision-feedback';
-  if(negative)surface.dataset.tone='negative';
-  surface.setAttribute('role','status');surface.setAttribute('aria-live','polite');surface.setAttribute('aria-atomic','true');
-  const icon=document.createElement('span');icon.className='hr-decision-icon';icon.setAttribute('aria-hidden','true');
-  icon.innerHTML='<span class="hr-decision-spinner"></span>';
-  const label=document.createElement('span');label.textContent=loadingText;
-  surface.append(icon,label);
-  const left=Math.min(...pair.map(r=>r.left))-bounds.left,top=Math.min(...pair.map(r=>r.top))-bounds.top;
-  const right=Math.max(...pair.map(r=>r.right))-bounds.left,bottom=Math.max(...pair.map(r=>r.bottom))-bounds.top;
-  const box={left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'};
-  Object.assign(surface.style,box);
-  group.classList.add('hr-decision-running');group.append(surface);
-  let motion=null,ended=false;
-  if(!reduced&&typeof surface.animate==='function'){
-    motion=surface.animate([{left:(start.left-bounds.left)+'px',top:(start.top-bounds.top)+'px',width:start.width+'px',height:start.height+'px'},{...box}],{duration:340,easing:'cubic-bezier(.22,.75,.25,1)'});
-  }
-  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  return {
-    async success(){
-      if(ended||!surface.isConnected)return;
-      if(!reduced)await delay(Math.max(0,360-(performance.now()-now)));
-      if(ended||!surface.isConnected)return;
-      surface.classList.add('is-success');
-      icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="hr-decision-ring" cx="12" cy="12" r="9.5" pathLength="1"/><path class="hr-decision-check" d="m7.5 12 3 3 6-6" pathLength="1"/></svg>';
-      label.textContent=successText;
-      await delay(reduced?250:760);
-    },
-    reset(){
-      ended=true;motion?.cancel();surface.remove();group.classList.remove('hr-decision-running');
-    }
-  };
-}
-
 async function submitAdminAjaReview(decision){
   const f=adminAjaReview,owner=session;
   if(!f||f.status!=='awaiting_signatures'||!adminAjaAllowed()||adminAjaReviewSaving)return;
@@ -2248,7 +2217,7 @@ async function submitAdminAjaReview(decision){
   if(!verified){adminAjaReviewError('Confirm the signed document first.');return;}
   adminAjaReviewSaving=true;adminAjaReviewError('');
   const dialog=$('admin-aja-preview-dialog');dialog.setAttribute('aria-busy','true');updateAdminAjaReviewButtons();
-  const feedback=beginHrDecisionFeedback(decision==='approved'?'admin-aja-approve':'admin-aja-disapprove',decision==='approved'?'Verifying…':'Recording…',decision==='approved'?'Verified':'Disapproved',decision!=='approved');
+  const feedback=beginActionFeedback(decision==='approved'?'admin-aja-approve':'admin-aja-disapprove',decision==='approved'?'Verifying…':'Recording…',decision==='approved'?'Verified':'Disapproved',decision!=='approved');
   try{
     const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/review',{method:'POST',body:JSON.stringify({decision,authorized_decision_verified:verified,prior_permission_verified:!!f.actual_evidence&&verified})});
     if(owner!==session||!adminAjaAllowed())return;
@@ -2265,7 +2234,7 @@ async function submitAdminAjaAuthorization(decision){
   if(!confirmed)return;
   const error=$('admin-aja-auth-error');error.classList.add('hidden');adminAjaReviewSaving=true;updateAdminAjaReviewButtons();
   const dialog=$('admin-aja-preview-dialog');dialog.setAttribute('aria-busy','true');
-  const feedback=beginHrDecisionFeedback(decision==='authorized'?'admin-aja-auth-approve':'admin-aja-auth-deny',decision==='authorized'?'Authorizing…':'Recording…',decision==='authorized'?'Authorized':'Declined',decision!=='authorized');
+  const feedback=beginActionFeedback(decision==='authorized'?'admin-aja-auth-approve':'admin-aja-auth-deny',decision==='authorized'?'Authorizing…':'Recording…',decision==='authorized'?'Authorized':'Declined',decision!=='authorized');
   try{
     const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/authorization',{method:'POST',body:JSON.stringify({decision,permission_verified:confirmed})});
     if(owner!==session||!adminAjaAllowed())return;
@@ -2284,7 +2253,7 @@ async function submitAdminAjaCancellation(decision){
   const errorNode=$('admin-aja-cancel-error');
   adminAjaReviewSaving=true;errorNode.classList.add('hidden');
   const dialog=$('admin-aja-preview-dialog');dialog.setAttribute('aria-busy','true');updateAdminAjaReviewButtons();
-  const feedback=beginHrDecisionFeedback(decision==='confirmed'?'admin-aja-cancel-confirm':'admin-aja-cancel-decline',decision==='confirmed'?'Confirming…':'Recording…',decision==='confirmed'?'Cancellation confirmed':'Cancellation declined',decision==='confirmed');
+  const feedback=beginActionFeedback(decision==='confirmed'?'admin-aja-cancel-confirm':'admin-aja-cancel-decline',decision==='confirmed'?'Confirming…':'Recording…',decision==='confirmed'?'Cancellation confirmed':'Cancellation declined',decision==='confirmed');
   try{
     const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/cancellation-review',{method:'POST',body:JSON.stringify({request_id:f.cancellation_request.id,decision,verified_no_activity:verified})});
     if(owner!==session||!adminAjaAllowed())return;
@@ -2404,7 +2373,7 @@ async function reviewAdminTravel(decision){
   const r=adminTravelSelected,owner=session;if(!r||r.status!=='pending'||adminTravelBusy||decision==='approved'&&!$('admin-travel-confirm').checked)return;
   adminTravelBusy=true;$('admin-travel-confirm').disabled=true;$('admin-travel-approve').disabled=true;$('admin-travel-decline').disabled=true;
   const dialog=$('admin-travel-dialog');dialog.setAttribute('aria-busy','true');
-  const feedback=beginHrDecisionFeedback(decision==='approved'?'admin-travel-approve':'admin-travel-decline',decision==='approved'?'Verifying…':'Recording…',decision==='approved'?'Verified':'Declined',decision!=='approved');
+  const feedback=beginActionFeedback(decision==='approved'?'admin-travel-approve':'admin-travel-decline',decision==='approved'?'Verifying…':'Recording…',decision==='approved'?'Verified':'Declined',decision!=='approved');
   try{const result=await api('/api/admin/travel/orders/'+encodeURIComponent(r.reference)+'/review',{method:'POST',body:JSON.stringify({decision,issued_order_verified:$('admin-travel-confirm').checked})});if(owner!==session)return;adminTravelVersion++;adminTravelRows=adminTravelRows.map(x=>x.reference===r.reference?result.order:x);adminTravelSelected=result.order;renderAdminTravel();
     await feedback.success();if(owner!==session)return;
     feedback.reset();dialog.close();toast(decision==='approved'?'Travel Order verified.':'Travel Order declined.');}

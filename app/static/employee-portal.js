@@ -1049,14 +1049,16 @@ $('aja-completion-form').addEventListener('submit',async event=>{
     reason:section.querySelector('[data-reason]').value.trim()
   }));
   if(days.some(d=>!d.departure||!d.return_time||d.return_time<=d.departure)){setError('aja-complete-error','Enter actual departure and return in chronological order.');return;}
-  completionBusy=true;const button=$('aja-complete-submit');button.disabled=true;button.textContent='Completing…';setError('aja-complete-error','');
+  completionBusy=true;const button=$('aja-complete-submit');button.disabled=true;setError('aja-complete-error','');
+  const feedback=beginActionFeedback(button,'Completing…','Completed',false,true);
   try{
     await call('aja/plans/'+encodeURIComponent(context.reference)+'/complete',{days});
     if(context.owner!==account)return;
+    await feedback.success();if(context.owner!==account)return;feedback.reset();
     completionDialog.close();await loadFilings();historyMessage('Actual times saved. Print the completed form for signatures.');
     await openFiledDocument(context.reference,context.owner);
   }catch(err){if(context.owner===account)historyMessage(err.message,true);}
-  finally{completionBusy=false;button.disabled=false;button.textContent='Complete filing';}
+  finally{feedback.reset();completionBusy=false;button.disabled=false;button.textContent='Complete filing';}
 });
 async function openFiledDocument(reference,owner=account){
   if(!owner||owner!==account)return;
@@ -1221,12 +1223,14 @@ $('aja-form').addEventListener('submit',async e=>{
   if(!filingReady(values,days,account,busyFiling)){updateFileButton();return;}
   const payload={days,origin:values.origin,destination:values.destination,purpose:values.purpose};
   clearPreview();const owner=account;
-  busyFiling=true;ajaForm.inert=true;$('aja-submit').disabled=true;$('aja-submit').textContent='Submitting…';setError('aja-error','');
+  busyFiling=true;ajaForm.inert=true;$('aja-submit').disabled=true;setError('aja-error','');
+  const feedback=beginActionFeedback('aja-submit','Submitting…','Submitted');
   let filed=false;
   try{
     const data=await call('aja/plan',payload);
     if(owner!==account)return;
     filed=true;
+    await feedback.success(data.already_filed?'Already filed':'Submitted');if(owner!==account)return;feedback.reset();
     ajaForm.reset();
     selectPage('filings');
     historyMessage(data.already_filed?'AJA already filed.':'AJA submitted successfully.');
@@ -1238,7 +1242,7 @@ $('aja-form').addEventListener('submit',async e=>{
       else historyMessage(err.message,true);
     }
   }finally{
-    busyFiling=false;ajaForm.inert=false;$('aja-submit').textContent='Submit';updateFileButton();
+    feedback.reset();busyFiling=false;ajaForm.inert=false;$('aja-submit').textContent='Submit';updateFileButton();
   }
 });
 $('dtr-preview-back').addEventListener('click',()=>$('dtr-preview-dialog').close());
@@ -1527,11 +1531,13 @@ travelForm.addEventListener('submit',e=>{e.preventDefault();updateTravelSummary(
 $('travel-draft-submit').addEventListener('click',async()=>{
   if(travelSaveBusy||travelModalRecord||!account)return;
   updateTravelSummary();if($('travel-submit').disabled||!travelForm.checkValidity()){$('travel-draft-dialog').close();travelForm.reportValidity();return;}
-  const owner=account,btn=$('travel-draft-submit');travelSaveBusy=true;btn.disabled=true;btn.textContent='Submitting…';
+  const owner=account,btn=$('travel-draft-submit');travelSaveBusy=true;btn.disabled=true;
+  const feedback=beginActionFeedback(btn,'Submitting…','Submitted',false,true);
   try{const result=await call('travel/orders',{...travelValues(),start_date:travelStart,end_date:travelEnd});if(owner!==account)return;
+    await feedback.success(result.already_filed?'Already filed':'Submitted');if(owner!==account)return;feedback.reset();
     $('travel-draft-dialog').close();travelHistoryVersion++;travelHistoryRows=[result.order,...travelHistoryRows.filter(r=>r.reference!==result.order.reference)];travelHistoryReady=true;travelForm.reset();selectPage('travel-history');historyMessage(result.already_filed?'Travel Order already filed.':'Travel Order submitted successfully.');
   }catch(err){if(owner===account)historyMessage(err.message,true);}
-  finally{travelSaveBusy=false;btn.disabled=false;btn.textContent='Submit';}
+  finally{feedback.reset();travelSaveBusy=false;btn.disabled=false;btn.textContent='Submit';}
 });
 $('travel-draft-cancel').addEventListener('click',async()=>{
   const record=travelModalRecord,owner=account,btn=$('travel-draft-cancel');if(!record||record.status!=='pending'||travelSaveBusy)return;
