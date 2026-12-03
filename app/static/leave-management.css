@@ -155,3 +155,57 @@
   .workspace #leave-pilot-panel .leave-choice::before,
   .workspace #leave-pilot-panel .leave-choice::after{transition:none}
 }
+
+
+/* Borderless employee metadata and grouped leave summary.
+   Reuse AJA's ticket surface; no repeated rules between individual values. */
+.workspace #leave-pilot-panel .aja-side .leave-employee-meta{
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;
+}
+.workspace #leave-pilot-panel .aja-side .leave-employee-meta>div{
+  border:0;padding:0;
+}
+.workspace #leave-pilot-panel .leave-application-summary{
+  display:flex;flex-direction:column;min-width:0;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket{
+  display:grid;align-content:start;gap:14px;padding:13px 12px;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket dl{margin:0;min-width:0}
+.workspace #leave-pilot-panel .leave-summary-ticket dt,
+.workspace #leave-pilot-panel .leave-summary-caption{
+  margin:0 0 4px;color:#657997;font-size:10px;font-weight:600;line-height:1.4;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket dd{
+  margin:0;min-width:0;color:#243e68;font-size:12px;font-weight:600;
+  line-height:1.4;overflow-wrap:anywhere;
+}
+.workspace #leave-pilot-panel #leave-summary-type{color:#244b9a;font-size:13px;font-weight:700}
+.workspace #leave-pilot-panel .leave-summary-period{min-width:0}
+.workspace #leave-pilot-panel .leave-summary-route{
+  display:grid;grid-template-columns:minmax(0,auto) minmax(18px,1fr) minmax(0,auto);
+  align-items:center;gap:9px;
+}
+.workspace #leave-pilot-panel .leave-summary-route>dl:last-child{text-align:right}
+.workspace #leave-pilot-panel .leave-summary-route dt{font-size:10px;font-weight:500}
+.workspace #leave-pilot-panel .leave-summary-connector{
+  display:flex;align-items:center;color:#a5b8d2;min-width:0;margin-top:14px;
+}
+.workspace #leave-pilot-panel .leave-summary-connector::before{
+  content:"";flex:1;border-top:1px dashed currentColor;
+}
+.workspace #leave-pilot-panel .leave-summary-connector svg{width:10px;height:10px;flex:none}
+.workspace #leave-pilot-panel .leave-summary-session{
+  display:block;margin-top:6px;color:#52647f;font-size:10px;
+}
+.workspace #leave-pilot-panel .leave-summary-metrics{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;
+}
+.workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-days{
+  font-size:23px;color:#2458b4;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums;
+}
+.workspace #leave-pilot-panel .leave-application-summary .leave-hint{margin-top:10px}
+@media(max-width:460px){
+  .workspace #leave-pilot-panel .aja-side .leave-employee-meta{grid-template-columns:minmax(0,1fr)}
+  .workspace #leave-pilot-panel .leave-summary-route{gap:5px}
+}
