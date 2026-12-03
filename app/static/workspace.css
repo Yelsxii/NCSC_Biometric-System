@@ -1842,4 +1842,4 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel.aja-selection-mode .profile-table tbody tr.aja-selection-selected>td{background:#d7e5fa!important}
 
 /* Shared destructive-action palette, distinct from dismissal and restoration. */
-:root{--filing-danger:#b32648;--filing-danger-hover:#921e3a;--filing-danger-active:#7e1932;--filing-danger-disabled-bg:#f3e8ed;--filing-danger-disabled-ink:#9a7582;--filing-danger-focus:#cf6674;--filing-danger-shadow:#b3264826}
+:root{--filing-danger:#c13e58;--filing-danger-hover:#ac304a;--filing-danger-active:#9c2942;--filing-danger-soft:#f5d5dd;--filing-danger-soft-hover:#edc2ce;--filing-danger-soft-active:#e8b5c4;--filing-danger-ink:#99233f;--filing-danger-border:#e6b2c0;--filing-danger-disabled-bg:#f3e8ed;--filing-danger-disabled-ink:#9a7582;--filing-danger-focus:#cf6674;--filing-danger-shadow:#b3264818}
