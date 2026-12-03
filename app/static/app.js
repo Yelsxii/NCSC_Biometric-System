@@ -113,7 +113,7 @@ async function api(path,options={}) {
 }
 function showLogin(){
   resetAdminTravel();resetAdminAja();
-  closeProfileMenu();profileArchived=false;profileArchiveBusy=false;profileArchiveContext=null;
+  closeProfileMenu();closeNewProfiles();profileArchived=false;profileArchiveBusy=false;profileArchiveContext=null;
   clearProfileUndoNotices();
   stopDeviceRefresh();
   stopAttendanceRefresh();
@@ -146,7 +146,7 @@ function showApp(){
 function navigate(page){
   if (!session || !titles[page] || (['activities','travel-orders'].includes(page)&&session.role!=='admin')) return;
   stopAdminAjaRefresh();closeAdminAjaFilter();
-  closeProfileMenu();
+  closeProfileMenu();closeNewProfiles();
   cancelRegisterSearch();
   stopDeviceRefresh();
   stopAttendanceRefresh();
@@ -394,17 +394,47 @@ function profileDirectoryName(row){
   const suffix=clean(row.suffix);
   return (last+', '+[first,middle?middle+'.':'',suffix].filter(Boolean).join(' ')).toUpperCase();
 }
+function closeNewProfiles(restoreFocus=false){
+  const panel=$('profile-new-section'),trigger=$('profile-new-trigger');
+  if(panel.matches(':popover-open'))panel.hidePopover();
+  trigger.setAttribute('aria-expanded','false');
+  if(restoreFocus&&!trigger.hidden)trigger.focus({preventScroll:true});
+}
+function positionNewProfiles(){
+  const panel=$('profile-new-section'),trigger=$('profile-new-trigger');
+  if(!panel.matches(':popover-open'))return;
+  const r=trigger.getBoundingClientRect(),margin=8,gap=7;
+  const below=Math.max(0,innerHeight-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin);
+  panel.style.maxHeight='';
+  const up=panel.offsetHeight>below&&above>below;
+  panel.dataset.direction=up?'up':'down';
+  panel.style.maxHeight=Math.max(0,up?above:below)+'px';
+  panel.style.left=Math.max(margin,Math.min(r.right-panel.offsetWidth,innerWidth-panel.offsetWidth-margin))+'px';
+  panel.style.top=Math.max(margin,up?r.top-gap-panel.offsetHeight:r.bottom+gap)+'px';
+}
+function toggleNewProfiles(){
+  const panel=$('profile-new-section'),trigger=$('profile-new-trigger');
+  if(currentPage!=='profiles'||profileArchived||!session)return;
+  if(panel.matches(':popover-open')){closeNewProfiles(true);return;}
+  closeProfileMenu();panel.showPopover();positionNewProfiles();
+  trigger.setAttribute('aria-expanded','true');
+  (panel.querySelector('[data-profile-complete]')||$('profile-new-close')).focus({preventScroll:true});
+}
 function renderNewProfiles(){
-  const section=$('profile-new-section'),list=$('profile-new-list');
+  const panel=$('profile-new-section'),list=$('profile-new-list'),trigger=$('profile-new-trigger');
   const pending=profileArchived?[]:(profileRows||[]).filter(row=>!row.profile_complete);
-  section.hidden=!pending.length;
-  $('profile-new-count').textContent=pending.length;
-  setHtmlIfChanged(list,pending.map(row=>{
+  trigger.hidden=profileArchived;
+  if(profileArchived)closeNewProfiles();
+  $('profile-new-dot').hidden=!pending.length;
+  setTextIfChanged($('profile-new-count'),String(pending.length));
+  setAttrIfChanged(trigger,'aria-label','New employees, '+pending.length+' awaiting profile completion');
+  trigger.classList.toggle('has-new',pending.length>0);
+  const markup=pending.map(row=>{
     const name=profileDirectoryName(row),code=esc(row.employee_code);
-    return '<article class="profile-new-card"><div class="profile-new-identity"><span class="profile-new-avatar" aria-hidden="true">'+esc(registerInitials(name))+'</span><div class="profile-new-copy"><strong>'+esc(name)+'</strong><small>Biometric ID: '+code+'</small></div></div>'+
-      '<div class="profile-new-actions"><span class="profile-new-status"><i aria-hidden="true"></i>Needs details</span>'+
-      (session?.role==='admin'?'<button type="button" class="profile-new-complete" data-profile-complete="'+code+'" aria-label="Complete profile for '+esc(name)+'">Complete profile</button><button type="button" class="profile-new-more" data-profile-more="'+code+'" aria-haspopup="true" aria-expanded="false" aria-controls="profile-action-menu" aria-label="Actions for '+esc(name)+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>':'')+'</div></article>';
-  }).join(''));
+    const identity='<span class="profile-new-avatar" aria-hidden="true">'+esc(registerInitials(name))+'</span><span class="profile-new-copy"><strong>'+esc(name)+'</strong><small>Biometric ID: '+code+'</small></span>';
+    return '<article class="profile-new-card">'+(session?.role==='admin'?'<button type="button" class="profile-new-entry" data-profile-complete="'+code+'" aria-label="Complete profile for '+esc(name)+'">'+identity+'<svg class="profile-new-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button type="button" class="profile-new-more" data-profile-more="'+code+'" aria-haspopup="true" aria-expanded="false" aria-controls="profile-action-menu" aria-label="Actions for '+esc(name)+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>':'<div class="profile-new-entry">'+identity+'</div>')+'</article>';
+  }).join('');
+  if(setHtmlIfChanged(list,markup||'<div class="profile-new-empty">'+(profileRows?'No new employees.':'Waiting for employee directory…')+'</div>'))positionNewProfiles();
 }
 function renderProfiles(){
   closeProfileMenu();
@@ -485,7 +515,7 @@ function openProfileMenu(trigger){
 function changeProfileArchive(){
   const row=profileMenuRow,archived=profileArchived,account=session;
   if(!row||account?.role!=='admin'||profileArchiveBusy)return;
-  closeProfileMenu(true);
+  closeProfileMenu(true);closeNewProfiles();
   profileArchiveContext={row,archived,account};
   const dialog=$('profile-archive-dialog');
   dialog.dataset.action=archived?'restore':'delete';
@@ -1839,9 +1869,18 @@ async function initialize(){
   });
   async function editDirectoryProfile(code){
     if(!code||session?.role!=='admin'||currentPage!=='profiles'||profileArchived||profileArchiveBusy||profileShortcutBusy||$('profile-dialog').open||$('profile-archive-dialog').open)return;
-    closeProfileMenu();profileShortcutBusy=true;
+    closeProfileMenu();closeNewProfiles();profileShortcutBusy=true;
     try{await openProfile(code);}finally{profileShortcutBusy=false;}
   }
+  $('profile-new-trigger').addEventListener('click',toggleNewProfiles);
+  $('profile-new-close').addEventListener('click',()=>closeNewProfiles(true));
+  document.addEventListener('pointerdown',event=>{
+    if(!event.target.closest('#profile-new-section,#profile-new-trigger,#profile-action-menu'))closeNewProfiles();
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!profileMenuTrigger&&$('profile-new-section').matches(':popover-open')){event.preventDefault();closeNewProfiles(true);}
+  });
+  window.addEventListener('resize',()=>{closeProfileMenu();closeNewProfiles();});
   $('profile-new-list').addEventListener('click',event=>{
     const complete=event.target.closest('[data-profile-complete]');
     if(complete){void editDirectoryProfile(complete.dataset.profileComplete);return;}
@@ -1858,7 +1897,7 @@ async function initialize(){
   archiveDialog.addEventListener('close',()=>{profileArchiveContext=null;});
   $('profile-archive-toggle').addEventListener('click',()=>{
     if(session?.role!=='admin'||profileArchiveBusy)return;
-    closeProfileMenu();profileArchived=!profileArchived;profileRows=null;profileSummary=null;profileCategory='All';$('profile-search').value='';loadProfiles();
+    closeProfileMenu();closeNewProfiles();profileArchived=!profileArchived;profileRows=null;profileSummary=null;profileCategory='All';$('profile-search').value='';loadProfiles();
   });
   document.addEventListener('pointerdown',event=>{if(profileMenuTrigger&&!event.target.closest('#profile-action-menu,[data-profile-more]'))closeProfileMenu();});
   document.addEventListener('keydown',event=>{
