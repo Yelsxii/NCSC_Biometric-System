@@ -11,14 +11,14 @@
   <link rel="stylesheet" href="/static/dtr-preview.css?v=62">
   <link rel="stylesheet" href="/static/employee-portal.css?v=88">
   <link rel="stylesheet" href="/static/picker-theme.css?v=8">
-  <link rel="stylesheet" href="/static/leave-management.css?v=9">
+  <link rel="stylesheet" href="/static/leave-management.css?v=10">
   <script src="/static/aja-archive-selection.js?v=5" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
   <script src="/static/travel-order-display.js?v=1" defer></script>
   <script src="/static/action-feedback.js?v=1" defer></script>
   <script src="/static/employee-portal.js?v=84" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=6" defer></script>
+  <script src="/static/leave-management.js?v=7" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -243,8 +243,22 @@
       <label class="leave-wide" id="leave-details-field"><span id="leave-details-label">Additional details (optional)</span><textarea name="details" maxlength="500" placeholder="Specify applicable details"></textarea></label>
     </div><p class="leave-hint">Leave eligibility, holidays, supporting documents and chargeable days are subject to HR verification.</p>
   </fieldset></div><aside class="aja-side">
-    <section class="aja-summary-card aja-employee-summary"><h3>Employee information</h3><div class="aja-person"><span class="name-avatar" id="leave-avatar" aria-hidden="true">—</span><strong id="leave-employee-name">—</strong></div><dl class="aja-summary-list"><div><dt>Position</dt><dd id="leave-employee-position">—</dd></div><div><dt>Department / unit</dt><dd id="leave-employee-department">—</dd></div></dl></section>
-    <section class="aja-summary-card"><h3>Application summary</h3><dl class="aja-summary-list"><div><dt>Type of leave</dt><dd id="leave-summary-type">—</dd></div><div><dt>Inclusive dates</dt><dd id="leave-summary-dates">—</dd></div><div><dt>Estimated weekdays</dt><dd id="leave-summary-days" class="leave-day-total">—</dd></div><div><dt>Commutation</dt><dd id="leave-summary-commutation">Not requested</dd></div></dl><p class="leave-hint">Estimate only. No automatic deduction from leave credits.</p></section>
+    <section class="aja-summary-card aja-employee-summary"><h3>Employee information</h3><div class="aja-person"><span class="name-avatar" id="leave-avatar" aria-hidden="true">—</span><strong id="leave-employee-name">—</strong></div><dl class="aja-summary-list leave-employee-meta"><div><dt>Position</dt><dd id="leave-employee-position">—</dd></div><div><dt>Department / unit</dt><dd id="leave-employee-department">—</dd></div></dl></section>
+    <section class="aja-summary-card leave-application-summary"><h3>Application summary</h3>
+      <div class="aja-trip-ticket leave-summary-ticket">
+        <dl class="leave-summary-overview"><div><dt>Type of leave</dt><dd id="leave-summary-type">—</dd></div></dl>
+        <div class="leave-summary-period">
+          <div class="leave-summary-caption">Inclusive dates</div>
+          <div class="leave-summary-route">
+            <dl><dt>From</dt><dd id="leave-summary-start">—</dd></dl>
+            <span class="leave-summary-connector" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="m3 3 4 3-4 3"/></svg></span>
+            <dl><dt>To</dt><dd id="leave-summary-end">—</dd></dl>
+          </div>
+          <span id="leave-summary-session" class="leave-summary-session" hidden></span>
+        </div>
+        <dl class="leave-summary-metrics"><div><dt>Estimated weekdays</dt><dd id="leave-summary-days" class="leave-day-total">—</dd></div><div><dt>Commutation</dt><dd id="leave-summary-commutation">Not requested</dd></div></dl>
+      </div><p class="leave-hint">Estimate only. No automatic deduction from leave credits.</p>
+    </section>
   </aside></div></div>
   <p id="leave-form-error" class="form-error hidden" role="alert"></p><div class="aja-form-footer"><span class="aja-filing-note">Submit your leave application for HR review.</span><div class="aja-actions"><button type="reset" class="button outline" id="leave-clear">Clear form</button><button type="submit" class="button primary record-create-action" id="leave-submit" disabled>Submit</button></div></div>
 </form></div></section><section class="page hidden" data-view="leave-history"><div class="panel list-panel records-panel leave-list-panel" id="leave-list-panel"><div class="panel-header"><h2>My Leave Applications</h2><button type="button" class="button primary record-create-action" id="leave-new"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New Leave</button></div>
