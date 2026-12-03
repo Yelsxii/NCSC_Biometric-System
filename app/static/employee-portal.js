@@ -740,17 +740,19 @@ $('confirm-profile-archive').addEventListener('click',async()=>{
   if(context.late&&!reason)return;
   filingActionBusy=true;
   const confirm=$('confirm-profile-archive'),cancel=$('cancel-profile-archive');
-  confirm.disabled=cancel.disabled=true;$('aja-cancel-reason').disabled=true;confirm.textContent=context.late?'Sending…':context.approved?'Cancelling…':'Deleting…';
+  confirm.disabled=cancel.disabled=true;$('aja-cancel-reason').disabled=true;
+  const feedback=beginActionFeedback(confirm,context.late?'Sending…':context.approved?'Cancelling…':'Deleting…',context.late?'Request sent':context.approved?'Cancelled':'Deleted',!context.late);
   setError('profile-archive-error','');
   try{
     await call((context.planned&&context.approved?'aja/plans/':'aja/filings/')+encodeURIComponent(context.reference)+(context.late?'/request-cancellation':context.approved?'/cancel':'/delete'),context.late?{reason}:{});
     if(context.owner!==account)return;
-    filingDeleteContext=null;filingDeleteDialog.close();clearPreview();
+    await feedback.success();if(context.owner!==account)return;
+    feedback.reset();filingDeleteContext=null;filingDeleteDialog.close();clearPreview();
     await loadFilings();
     historyMessage(context.late?'Cancellation request sent to HR.':context.approved?'AJA filing cancelled.':'AJA filing deleted.');
     $('aja-new-filing').focus({preventScroll:true});
   }catch(err){if(context.owner===account)historyMessage(err.message,true);}
-  finally{filingActionBusy=false;cancel.disabled=false;$('aja-cancel-reason').disabled=false;confirm.disabled=context.late&&!$('aja-cancel-reason').value.trim();confirm.textContent=context.late?'Send request':context.approved?'Cancel filing':'Delete';}
+  finally{feedback.reset();filingActionBusy=false;cancel.disabled=false;$('aja-cancel-reason').disabled=false;confirm.disabled=context.late&&!$('aja-cancel-reason').value.trim();confirm.textContent=context.late?'Send request':context.approved?'Cancel filing':'Delete';}
 });
 document.addEventListener('pointerdown',e=>{
   if(filingMenuContext&&!filingMenu.contains(e.target)&&!e.target.closest('[data-filing-menu]'))closeFilingMenu();
@@ -1555,9 +1557,21 @@ $('travel-draft-cancel').addEventListener('click',async()=>{
   const record=travelModalRecord,owner=account,btn=$('travel-draft-cancel');if(!record||record.status!=='pending'||travelSaveBusy)return;
   if(btn.dataset.confirm!==record.reference){btn.dataset.confirm=record.reference;btn.textContent='Confirm cancellation';return;}
   travelSaveBusy=true;btn.disabled=true;
-  try{const result=await call('travel/orders/'+encodeURIComponent(record.reference)+'/cancel',{});if(owner!==account)return;travelHistoryVersion++;travelHistoryRows=travelHistoryRows.map(r=>r.reference===record.reference?result.order:r);$('travel-draft-dialog').close();renderTravelHistory();historyMessage('Travel Order cancelled.');}
+  const feedback=beginActionFeedback(btn,'Cancelling…','Cancelled',true,true);
+  let cancelled=false;
+  try{
+    const result=await call('travel/orders/'+encodeURIComponent(record.reference)+'/cancel',{});
+    if(owner!==account)return;
+    travelHistoryVersion++;travelHistoryRows=travelHistoryRows.map(r=>r.reference===record.reference?result.order:r);
+    cancelled=true;
+    await feedback.success();if(owner!==account)return;
+    feedback.reset();$('travel-draft-dialog').close();renderTravelHistory();historyMessage('Travel Order cancelled.');
+  }
   catch(err){if(owner===account)historyMessage(err.message,true);}
-  finally{travelSaveBusy=false;btn.disabled=false;btn.textContent='Cancel filing';delete btn.dataset.confirm;}
+  finally{
+    feedback.reset();travelSaveBusy=false;btn.disabled=false;
+    if(cancelled||owner!==account||!$('travel-draft-dialog').open){btn.textContent='Cancel filing';delete btn.dataset.confirm;}
+  }
 });
 $('travel-draft-dialog').addEventListener('cancel',e=>{if(travelSaveBusy)e.preventDefault();});
 $('travel-draft-dialog').addEventListener('close',()=>{const b=$('travel-draft-cancel');b.textContent='Cancel filing';delete b.dataset.confirm;});
