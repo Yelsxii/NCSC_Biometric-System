@@ -1920,3 +1920,26 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
     background-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;
   }
 }
+
+/* A single moving surface preserves the connected edge during page changes.
+   Static highlights remain the fallback and the final resting state. */
+.workspace .sidebar.nav-motion-ready .nav .nav-edge-highlight{
+  transition:none;transform:none;
+}
+.workspace .sidebar.nav-motion-ready .nav{
+  position:relative;z-index:1;
+}
+.workspace .sidebar .nav-moving-highlight{
+  position:absolute;inset:auto;z-index:0;opacity:0;transform:none;
+  transition:none;visibility:hidden;pointer-events:none;
+}
+.workspace .sidebar.nav-motion-running .nav .nav-edge-highlight{
+  opacity:0!important;
+}
+.workspace .sidebar.nav-motion-running .nav-moving-highlight{
+  opacity:1;visibility:visible;
+}
+@media(prefers-reduced-motion:reduce){
+  .workspace .sidebar .nav-moving-highlight{display:none}
+  .workspace .sidebar.nav-motion-running .nav .nav-item.active .nav-edge-highlight{opacity:1!important}
+}
