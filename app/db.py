@@ -132,6 +132,39 @@ CREATE TABLE IF NOT EXISTS employee_portal_accounts (
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS leave_applications (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ reference TEXT NOT NULL UNIQUE,
+ employee_code TEXT NOT NULL REFERENCES employees(employee_code),
+ employee_name TEXT NOT NULL,
+ position TEXT NOT NULL,
+ department TEXT NOT NULL,
+ leave_type TEXT NOT NULL,
+ start_date TEXT NOT NULL,
+ end_date TEXT NOT NULL,
+ session TEXT NOT NULL CHECK(session IN ('full','am','pm')),
+ detail_option TEXT NOT NULL DEFAULT '',
+ details TEXT NOT NULL DEFAULT '',
+ commutation TEXT NOT NULL CHECK(commutation IN ('not_requested','requested')),
+ estimated_weekdays REAL NOT NULL,
+ status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','recommended','returned','approval_recorded','disapproval_recorded','cancelled')),
+ review_note TEXT NOT NULL DEFAULT '',
+ decision_reference TEXT NOT NULL DEFAULT '',
+ filed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_leave_employee_period ON leave_applications(employee_code,start_date,end_date);
+CREATE TABLE IF NOT EXISTS leave_application_events (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ reference TEXT NOT NULL REFERENCES leave_applications(reference),
+ actor_kind TEXT NOT NULL CHECK(actor_kind IN ('employee','hr')),
+ actor_id INTEGER NOT NULL,
+ action TEXT NOT NULL,
+ note TEXT NOT NULL DEFAULT '',
+ decision_reference TEXT NOT NULL DEFAULT '',
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS travel_orders (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  reference TEXT NOT NULL UNIQUE,
@@ -438,7 +471,8 @@ def initialize() -> None:
                  "aja-plan-authorization" if "aja_plan_authorizations" not in tables or "aja_plan_cancellation_requests" not in tables or "aja_plan_archive" not in tables else
                  "aja-hr-inbox" if "aja_hr_seen" not in tables else
                  "travel-orders-and-hr-archive" if "travel_orders" not in tables or "aja_hr_archive" not in tables else
-                 "travel-employee-archive" if "travel_employee_archive" not in tables else None)
+                 "travel-employee-archive" if "travel_employee_archive" not in tables else
+                 "leave-applications" if "leave_applications" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
