@@ -1412,7 +1412,7 @@ async function loadTravelHistory(quiet=false){
   const version=++travelHistoryVersion;
   if(!quiet||!travelHistoryReady)renderTravelHistory();
   try{const data=await call('travel/orders');if(owner!==account||version!==travelHistoryVersion)return;travelHistoryRows=data.orders;travelHistoryReady=true;renderTravelHistory();}
-  catch(err){if(owner===account&&version===travelHistoryVersion){travelHistoryReady=true;renderTravelHistory();if(!quiet)historyMessage(err.message,true);}}
+  catch(err){if(owner===account&&version===travelHistoryVersion){travelHistoryReady=true;renderTravelHistory();if(!quiet){if(!travelHistoryRows.length)$('employee-travel-rows').querySelector('td').textContent='Could not load Travel Orders.';historyMessage(err.message,true);}}}
 }
 travelForm.addEventListener('submit',e=>{e.preventDefault();updateTravelSummary();if(!$('travel-submit').disabled&&!travelSaveBusy)openTravelDetails();});
 $('travel-draft-submit').addEventListener('click',async()=>{
@@ -1433,7 +1433,7 @@ $('travel-draft-cancel').addEventListener('click',async()=>{
 });
 $('travel-draft-dialog').addEventListener('cancel',e=>{if(travelSaveBusy)e.preventDefault();});
 $('travel-draft-dialog').addEventListener('close',()=>{const b=$('travel-draft-cancel');b.textContent='Cancel filing';delete b.dataset.confirm;});
-$('employee-travel-new').addEventListener('click',()=>selectPage('travel'));
+$('employee-travel-new').addEventListener('click',()=>{if(!travelSaveBusy)selectPage('travel');});
 $('employee-travel-toolbar').addEventListener('submit',e=>e.preventDefault());
 $('employee-travel-search').addEventListener('input',renderTravelHistory);
 $('employee-travel-filter').addEventListener('change',renderTravelHistory);

@@ -2313,7 +2313,7 @@ function openAdminTravel(r){
 async function reviewAdminTravel(decision){
   const r=adminTravelSelected,owner=session;if(!r||r.status!=='pending'||adminTravelBusy||decision==='approved'&&!$('admin-travel-confirm').checked)return;
   adminTravelBusy=true;$('admin-travel-approve').disabled=true;$('admin-travel-decline').disabled=true;
-  try{const result=await api('/api/admin/travel/orders/'+encodeURIComponent(r.reference)+'/review',{method:'POST',body:JSON.stringify({decision})});if(owner!==session)return;adminTravelVersion++;adminTravelRows=adminTravelRows.map(x=>x.reference===r.reference?result.order:x);$('admin-travel-dialog').close();renderAdminTravel();toast(decision==='approved'?'Travel Order verified.':'Travel Order declined.');}
+  try{const result=await api('/api/admin/travel/orders/'+encodeURIComponent(r.reference)+'/review',{method:'POST',body:JSON.stringify({decision,issued_order_verified:$('admin-travel-confirm').checked})});if(owner!==session)return;adminTravelVersion++;adminTravelRows=adminTravelRows.map(x=>x.reference===r.reference?result.order:x);$('admin-travel-dialog').close();renderAdminTravel();toast(decision==='approved'?'Travel Order verified.':'Travel Order declined.');}
   catch(err){if(owner===session){$('admin-travel-dialog').close();toast(err.message,true);void loadAdminTravel();}}
   finally{adminTravelBusy=false;$('admin-travel-approve').disabled=!$('admin-travel-confirm').checked;$('admin-travel-decline').disabled=false;}
 }

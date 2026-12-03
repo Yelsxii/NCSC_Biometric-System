@@ -1090,12 +1090,15 @@ def admin_travel_orders(response: Response, user: dict = Depends(require_admin))
 class AdminTravelReviewInput(BaseModel):
     model_config = {"extra": "forbid"}
     decision: Literal["approved", "disapproved"]
+    issued_order_verified: bool = Field(default=False, strict=True)
 
 
 @app.post("/api/admin/travel/orders/{reference}/review")
 def admin_travel_review(reference: str, payload: AdminTravelReviewInput, request: Request,
                         user: dict = Depends(require_admin)):
     require_csrf(request)
+    if payload.decision == "approved" and not payload.issued_order_verified:
+        raise HTTPException(400, "Confirm the issued Travel Order first.")
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         row = con.execute("SELECT * FROM travel_orders WHERE reference=?", (reference,)).fetchone()

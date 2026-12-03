@@ -412,6 +412,46 @@ def test_travel_submission_history_and_hr_review(admin):
     assert client.get(base).json() == {"orders":[]}
     assert client.get("/api/admin/travel/orders").status_code == 401
 
+    with closing(connect()) as con, con:
+        con.execute("""INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by)
+            VALUES(?,?,?,?,?,(SELECT id FROM users ORDER BY id LIMIT 1))""",
+            ("travel-test","Travel","Test","COS","Officer"))
+        con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES('travel-other','Other Employee','Operations')")
+        con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",
+                    ("travel-other","travel-other",hash_password("local-travel-test-password")))
+    created = client.post(base,json=payload,headers=eheaders)
+    assert created.status_code == 200, created.text
+    order = created.json()["order"]
+    ref = order["reference"]
+    assert order["status"] == "pending"
+    assert order["start_date"] == "2026-12-17"
+    assert client.post(base,json=payload,headers=eheaders).json()["already_filed"] is True
+    assert len(client.get(base).json()["orders"]) == 1
+    other = client.post("/api/employee-portal/login",json={"username":"travel-other","password":"local-travel-test-password"})
+    assert other.status_code == 200
+    assert client.get(base).json() == {"orders":[]}
+    assert client.post(base+"/"+ref+"/cancel",json={},headers={"X-CSRF-Token":other.json()["csrf"]}).status_code == 404
+    hr = client.post("/api/login",json={"username":"workspace-test","password":"local-workspace-test-password"})
+    assert hr.status_code == 200
+    hr_headers = {"X-CSRF-Token":hr.json()["csrf"]}
+    assert client.get("/api/admin/travel/orders").json()["orders"][0]["reference"] == ref
+    review = "/api/admin/travel/orders/"+ref+"/review"
+    assert client.post(review,json={"decision":"approved"},headers=hr_headers).status_code == 400
+    assert client.post(review,json={"decision":"approved","issued_order_verified":True}).status_code == 403
+    verified = client.post(review,json={"decision":"approved","issued_order_verified":True},headers=hr_headers)
+    assert verified.status_code == 200, verified.text
+    assert verified.json()["order"]["status"] == "approved"
+    assert client.post(review,json={"decision":"disapproved"},headers=hr_headers).status_code == 409
+    assert client.post("/api/logout",headers=hr_headers).status_code == 200
+    own = client.post("/api/employee-portal/login",json={"username":"travel-test","password":"local-travel-test-password"})
+    eheaders = {"X-CSRF-Token":own.json()["csrf"]}
+    assert client.get(base).json()["orders"][0]["status"] == "approved"
+    assert client.post(base+"/"+ref+"/cancel",json={},headers=eheaders).status_code == 409
+    second = client.post(base,json=dict(payload,order_number="RO 1 2026/12/11"),headers=eheaders).json()["order"]
+    assert client.post(base+"/"+second["reference"]+"/cancel",json={},headers=eheaders).json()["order"]["status"] == "cancelled"
+    with closing(connect()) as con:
+        assert con.execute("SELECT COUNT(*) FROM activity_records WHERE employee_code='travel-test'").fetchone()[0] == 0
+
 
 def test_hr_archive_requires_resolved_filing_and_is_independent(admin):
     client, headers = admin
