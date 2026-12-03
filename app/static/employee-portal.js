@@ -1491,8 +1491,19 @@ function travelDetailFields(record){
   const days=travelDuration(record.start_date,record.end_date);
   return [['Employee',record.employee_name],['Travel Order No.',formatTravelOrderNumber(record.order_number)],['Travel period',travelDateText(record.start_date,record.end_date)],['Duration',days+' '+(days===1?'day':'days')],['Destination',record.destination],['Purpose',record.purpose]];
 }
+function configureTravelReviewLayout(record){
+  const dialog=$('travel-draft-dialog'),panel=dialog.querySelector('.travel-preview-panel');
+  const draftFooter=$('travel-submit-review-footer'),notice=$('travel-draft-dialog-notice'),actions=$('employee-travel-footer'),meta=$('travel-draft-dialog-meta');
+  const draft=!record;
+  dialog.classList.toggle('is-submit-review',draft);
+  panel.hidden=draft;draftFooter.hidden=!draft;
+  dialog.querySelector('.travel-record-heading').hidden=draft;
+  if(draft)draftFooter.append(notice,actions);
+  else{panel.insertBefore(notice,meta);panel.append(actions);}
+}
 function openTravelDetails(record=null){
   travelModalRecord=record;
+  configureTravelReviewLayout(record);
   const v=record||{...travelValues(),employee_name:account.name,start_date:travelStart,end_date:travelEnd};
   const details=$('travel-draft-details');details.replaceChildren();
   for(const [label,value] of travelDetailFields(v)){
