@@ -1836,3 +1836,11 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 #toast[data-tone=error] #toast-message{color:#a12a45}
 #toast .toast-symbol{display:none!important}
 @media(prefers-reduced-motion:reduce){.workspace #aja-filings-panel .aja-selection-check,.workspace #aja-filings-panel .aja-selection-check::before,.workspace #aja-filings-panel .aja-selection-controls .button,.workspace #aja-filings-panel.aja-selection-mode tbody tr>td{animation:none!important;transition:none!important}}
+
+/* Selection is driven by checked state, not a retained hover/focus highlight. */
+.workspace #aja-filings-panel.aja-selection-mode .profile-table tbody tr:has(.aja-selection-check){--selection-row-bg:#fff;background:var(--selection-row-bg);transition:none}
+.workspace #aja-filings-panel.aja-selection-mode .profile-table tbody tr:nth-child(even):has(.aja-selection-check){--selection-row-bg:#f7f9fc}
+.workspace #aja-filings-panel.aja-selection-mode .profile-table tbody tr:has(.aja-selection-check):not(.aja-selection-selected)>td{background:var(--selection-row-bg)!important;transition:none!important}
+.workspace #aja-filings-panel.aja-selection-mode .profile-table tbody tr:has(.aja-selection-check) :is(.id-cell,.profile-position-cell,.department-name,.admin-aja-employee-cell strong){color:#334d73;text-shadow:none}
+.workspace #aja-filings-panel.aja-selection-mode .profile-table tbody tr:has(.aja-selection-check) :is(.admin-aja-status-chip,.aja-filing-status){background-color:var(--aja-pill-bg);color:var(--aja-pill-ink);text-shadow:none;box-shadow:none}
+.workspace #aja-filings-panel.aja-selection-mode .profile-table tbody tr.aja-selection-selected>td{background:#d7e5fa!important}
