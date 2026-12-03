@@ -11,7 +11,7 @@
   --picker-selected:#2563eb;
   --picker-choice-bg:#244b9a;
   --picker-hover-tint:rgba(195,218,252,.38);
-  --rail-popover-surface:rgba(20,40,78,.84);
+  --rail-popover-surface:rgba(20,40,78,.96);
   --rail-popover-edge:rgba(183,207,245,.24);
   --rail-popover-shadow:0 8px 24px rgba(15,32,61,.20);
   --rail-popover-ink:#f0f5fc;
@@ -31,7 +31,7 @@
   backdrop-filter:var(--picker-backdrop);
 }
 @supports not (backdrop-filter:blur(7px)){
-  :root{--picker-surface:rgba(255,255,255,.88);--rail-popover-surface:rgba(20,40,78,.96)}
+  :root{--picker-surface:rgba(255,255,255,.88);--rail-popover-surface:#14284e}
 }
 /* Calendar and time grids keep filled selections for clear multi-date/range feedback. */
 .workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#aja-time-picker) .month-picker-grid button,
