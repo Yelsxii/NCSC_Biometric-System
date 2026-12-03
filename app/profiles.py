@@ -88,19 +88,21 @@ def suggest_name_parts(name: str) -> dict:
 
 
 def suggest_device_alias(name: str) -> dict | None:
-    """K14 office format: uppercase first initial + surname, without a space.
+    """K14 office format: first initial + surname, without a space.
 
-    Retain the original device name and require HR to supply the full given
-    name. Older spaced initial aliases remain supported. A mixed-case single
-    word is treated as a legacy surname, not split automatically.
+    Accept any capitalization. Preserve the original device name, normalize
+    only the editable suggestion, and require HR to supply the full given
+    name. Older spaced initial aliases remain supported. A single alphabetic
+    token is interpreted as a joined alias by office convention, subject to
+    HR review, since a surname-only token cannot be distinguished reliably.
     """
     alias = " ".join((name or "").split())
     words = alias.split()
     initial = surname = ""
-    if len(words) == 1 and len(alias) >= 3 and alias.isalpha() and alias.isupper():
-        initial, surname = alias[0], alias[1:]
+    if len(words) == 1 and len(alias) >= 3 and alias.isalpha():
+        initial, surname = alias[0].upper(), alias[1:].upper()
     elif len(words) >= 2 and len(words[0].rstrip(".")) == 1 and words[0].rstrip(".").isalpha():
-        initial, surname = words[0].rstrip(".").upper(), " ".join(words[1:])
+        initial, surname = words[0].rstrip(".").upper(), " ".join(words[1:]).upper()
     if not initial:
         return None
     return dict(first_name="", first_initial=initial, middle_name="", last_name=surname,
@@ -120,8 +122,8 @@ def get_profile(code: str) -> dict:
     result["sync_authorized"] = bool(result["sync_authorized"])
     if not result["profile_complete"]:
         suggested = suggest_name_parts(result["display_name"])
-        # Legacy surname-only aliases remain editable; joined uppercase K14
-        # aliases are interpreted below after considering vendor name columns.
+        # Unrecognized device aliases remain editable; joined K14 aliases
+        # are interpreted below after considering vendor name columns.
         if result["name_source"] in ("device_discovered", "device", "bionet"):
             alias = result["display_name"].strip()
             if len(alias.split()) == 1 and "," not in alias:
