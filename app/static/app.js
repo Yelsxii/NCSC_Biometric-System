@@ -2197,6 +2197,49 @@ async function openAdminAjaDocument(reference,owner){
     }catch(error){if(owner===session&&adminAjaAllowed())adminAjaMessage('Could not mark filing as read. '+error.message);}
   }
 }
+
+/* A shared, non-interactive decision surface over the original button pair.
+   Original buttons retain their layout and disabled state throughout the request. */
+function beginHrDecisionFeedback(buttonId,loadingText,successText,negative=false){
+  const button=$(buttonId),group=button.parentElement;
+  const bounds=group.getBoundingClientRect(),start=button.getBoundingClientRect();
+  const pair=[...group.querySelectorAll(':scope > button')].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());
+  if(!pair.length||!bounds.width||!start.width)return {async success(){},reset(){}};
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const now=performance.now();
+  const surface=document.createElement('div');surface.className='hr-decision-feedback';
+  if(negative)surface.dataset.tone='negative';
+  surface.setAttribute('role','status');surface.setAttribute('aria-live','polite');surface.setAttribute('aria-atomic','true');
+  const icon=document.createElement('span');icon.className='hr-decision-icon';icon.setAttribute('aria-hidden','true');
+  icon.innerHTML='<span class="hr-decision-spinner"></span>';
+  const label=document.createElement('span');label.textContent=loadingText;
+  surface.append(icon,label);
+  const left=Math.min(...pair.map(r=>r.left))-bounds.left,top=Math.min(...pair.map(r=>r.top))-bounds.top;
+  const right=Math.max(...pair.map(r=>r.right))-bounds.left,bottom=Math.max(...pair.map(r=>r.bottom))-bounds.top;
+  const box={left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'};
+  Object.assign(surface.style,box);
+  group.classList.add('hr-decision-running');group.append(surface);
+  let motion=null,ended=false;
+  if(!reduced&&typeof surface.animate==='function'){
+    motion=surface.animate([{left:(start.left-bounds.left)+'px',top:(start.top-bounds.top)+'px',width:start.width+'px',height:start.height+'px'},{...box}],{duration:340,easing:'cubic-bezier(.22,.75,.25,1)'});
+  }
+  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  return {
+    async success(){
+      if(ended||!surface.isConnected)return;
+      if(!reduced)await delay(Math.max(0,360-(performance.now()-now)));
+      if(ended||!surface.isConnected)return;
+      surface.classList.add('is-success');
+      icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="hr-decision-ring" cx="12" cy="12" r="9.5" pathLength="1"/><path class="hr-decision-check" d="m7.5 12 3 3 6-6" pathLength="1"/></svg>';
+      label.textContent=successText;
+      await delay(reduced?250:760);
+    },
+    reset(){
+      ended=true;motion?.cancel();surface.remove();group.classList.remove('hr-decision-running');
+    }
+  };
+}
+
 async function submitAdminAjaReview(decision){
   const f=adminAjaReview,owner=session;
   if(!f||f.status!=='awaiting_signatures'||!adminAjaAllowed()||adminAjaReviewSaving)return;
@@ -2205,13 +2248,15 @@ async function submitAdminAjaReview(decision){
   if(!verified){adminAjaReviewError('Confirm the signed document first.');return;}
   adminAjaReviewSaving=true;adminAjaReviewError('');
   const dialog=$('admin-aja-preview-dialog');dialog.setAttribute('aria-busy','true');updateAdminAjaReviewButtons();
+  const feedback=beginHrDecisionFeedback(decision==='approved'?'admin-aja-approve':'admin-aja-disapprove',decision==='approved'?'Verifying…':'Recording…',decision==='approved'?'Verified':'Disapproved',decision!=='approved');
   try{
     const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/review',{method:'POST',body:JSON.stringify({decision,authorized_decision_verified:verified,prior_permission_verified:!!f.actual_evidence&&verified})});
     if(owner!==session||!adminAjaAllowed())return;
     adminAjaRows=adminAjaRows.map(row=>row.reference===f.reference?{...row,...result.filing}:row);
-    renderAdminAja();displayAdminAjaReview(result.filing,decision==='approved');toast(decision==='approved'?'Signed AJA verified.':'Disapproval recorded.');
+    renderAdminAja();await feedback.success();if(owner!==session||!adminAjaAllowed())return;
+    feedback.reset();displayAdminAjaReview(result.filing);toast(decision==='approved'?'Signed AJA verified.':'Disapproval recorded.');
   }catch(error){if(owner===session)adminAjaReviewError(error.message);}
-  finally{adminAjaReviewSaving=false;dialog.removeAttribute('aria-busy');updateAdminAjaReviewButtons();}
+  finally{feedback.reset();adminAjaReviewSaving=false;dialog.removeAttribute('aria-busy');updateAdminAjaReviewButtons();}
 }
 async function submitAdminAjaAuthorization(decision){
   const f=adminAjaReview,owner=session;
@@ -2219,13 +2264,16 @@ async function submitAdminAjaAuthorization(decision){
   const confirmed=$('admin-aja-auth-confirmed').checked;
   if(!confirmed)return;
   const error=$('admin-aja-auth-error');error.classList.add('hidden');adminAjaReviewSaving=true;updateAdminAjaReviewButtons();
+  const dialog=$('admin-aja-preview-dialog');dialog.setAttribute('aria-busy','true');
+  const feedback=beginHrDecisionFeedback(decision==='authorized'?'admin-aja-auth-approve':'admin-aja-auth-deny',decision==='authorized'?'Authorizing…':'Recording…',decision==='authorized'?'Authorized':'Declined',decision!=='authorized');
   try{
     const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/authorization',{method:'POST',body:JSON.stringify({decision,permission_verified:confirmed})});
     if(owner!==session||!adminAjaAllowed())return;
     adminAjaRows=adminAjaRows.map(row=>row.reference===f.reference?{...row,...result.filing}:row);
-    renderAdminAja();displayAdminAjaReview(result.filing);toast(decision==='authorized'?'Authorization recorded.':'Authorization denial recorded.');
+    renderAdminAja();await feedback.success();if(owner!==session||!adminAjaAllowed())return;
+    feedback.reset();displayAdminAjaReview(result.filing);toast(decision==='authorized'?'Authorization recorded.':'Authorization denial recorded.');
   }catch(err){if(owner===session){error.textContent=err.message;error.classList.remove('hidden');}}
-  finally{adminAjaReviewSaving=false;updateAdminAjaReviewButtons();}
+  finally{feedback.reset();adminAjaReviewSaving=false;dialog.removeAttribute('aria-busy');updateAdminAjaReviewButtons();}
 }
 async function submitAdminAjaCancellation(decision){
   const f=adminAjaReview,owner=session;
@@ -2236,13 +2284,15 @@ async function submitAdminAjaCancellation(decision){
   const errorNode=$('admin-aja-cancel-error');
   adminAjaReviewSaving=true;errorNode.classList.add('hidden');
   const dialog=$('admin-aja-preview-dialog');dialog.setAttribute('aria-busy','true');updateAdminAjaReviewButtons();
+  const feedback=beginHrDecisionFeedback(decision==='confirmed'?'admin-aja-cancel-confirm':'admin-aja-cancel-decline',decision==='confirmed'?'Confirming…':'Recording…',decision==='confirmed'?'Cancellation confirmed':'Cancellation declined',decision==='confirmed');
   try{
     const result=await api(adminAjaApi+'/'+encodeURIComponent(f.reference)+'/cancellation-review',{method:'POST',body:JSON.stringify({request_id:f.cancellation_request.id,decision,verified_no_activity:verified})});
     if(owner!==session||!adminAjaAllowed())return;
     adminAjaRows=adminAjaRows.map(row=>row.reference===f.reference?{...row,...result.filing}:row);
-    renderAdminAja();displayAdminAjaReview(result.filing);toast(decision==='confirmed'?'AJA cancellation confirmed.':'Cancellation request declined.');
+    renderAdminAja();await feedback.success();if(owner!==session||!adminAjaAllowed())return;
+    feedback.reset();displayAdminAjaReview(result.filing);toast(decision==='confirmed'?'AJA cancellation confirmed.':'Cancellation request declined.');
   }catch(error){if(owner===session){errorNode.textContent=error.message;errorNode.classList.remove('hidden');}}
-  finally{adminAjaReviewSaving=false;dialog.removeAttribute('aria-busy');updateAdminAjaReviewButtons();}
+  finally{feedback.reset();adminAjaReviewSaving=false;dialog.removeAttribute('aria-busy');updateAdminAjaReviewButtons();}
 }
 async function runAdminAjaAction(trigger){
   if(!adminAjaAllowed()||adminAjaBusy||trigger.disabled||$('admin-aja-preview-dialog').open)return;
@@ -2353,9 +2403,13 @@ function openAdminTravel(r){
 async function reviewAdminTravel(decision){
   const r=adminTravelSelected,owner=session;if(!r||r.status!=='pending'||adminTravelBusy||decision==='approved'&&!$('admin-travel-confirm').checked)return;
   adminTravelBusy=true;$('admin-travel-confirm').disabled=true;$('admin-travel-approve').disabled=true;$('admin-travel-decline').disabled=true;
-  try{const result=await api('/api/admin/travel/orders/'+encodeURIComponent(r.reference)+'/review',{method:'POST',body:JSON.stringify({decision,issued_order_verified:$('admin-travel-confirm').checked})});if(owner!==session)return;adminTravelVersion++;adminTravelRows=adminTravelRows.map(x=>x.reference===r.reference?result.order:x);$('admin-travel-dialog').close();renderAdminTravel();toast(decision==='approved'?'Travel Order verified.':'Travel Order declined.');}
-  catch(err){if(owner===session){$('admin-travel-dialog').close();toast(err.message,true);void loadAdminTravel();}}
-  finally{adminTravelBusy=false;$('admin-travel-confirm').disabled=false;$('admin-travel-approve').disabled=!$('admin-travel-confirm').checked;$('admin-travel-decline').disabled=false;}
+  const dialog=$('admin-travel-dialog');dialog.setAttribute('aria-busy','true');
+  const feedback=beginHrDecisionFeedback(decision==='approved'?'admin-travel-approve':'admin-travel-decline',decision==='approved'?'Verifying…':'Recording…',decision==='approved'?'Verified':'Declined',decision!=='approved');
+  try{const result=await api('/api/admin/travel/orders/'+encodeURIComponent(r.reference)+'/review',{method:'POST',body:JSON.stringify({decision,issued_order_verified:$('admin-travel-confirm').checked})});if(owner!==session)return;adminTravelVersion++;adminTravelRows=adminTravelRows.map(x=>x.reference===r.reference?result.order:x);adminTravelSelected=result.order;renderAdminTravel();
+    await feedback.success();if(owner!==session)return;
+    feedback.reset();dialog.close();toast(decision==='approved'?'Travel Order verified.':'Travel Order declined.');}
+  catch(err){if(owner===session){toast(err.message,true);void loadAdminTravel(true);}}
+  finally{feedback.reset();dialog.removeAttribute('aria-busy');adminTravelBusy=false;$('admin-travel-confirm').disabled=false;$('admin-travel-approve').disabled=!$('admin-travel-confirm').checked;$('admin-travel-decline').disabled=false;}
 }
 function initializeAdminTravel(){
   $('admin-travel-toolbar').addEventListener('submit',e=>e.preventDefault());

@@ -393,3 +393,20 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 .travel-review-dialog .travel-dialog-context dd{display:block;min-height:0;font-size:11px;font-weight:650;line-height:1.45;color:#243e68}
 .travel-review-dialog .travel-record-sheet{flex:1 0 auto}
 @media(max-width:700px){#admin-travel-dialog .travel-verify-check{margin-top:0}.travel-review-dialog .travel-preview-panel .travel-draft-footer{margin-top:0}}
+
+/* HR decision animation: the clicked action expands into the other action's space. */
+.hr-decision-running{position:relative}
+.hr-decision-running>button{opacity:0!important;pointer-events:none!important}
+.hr-decision-feedback{position:absolute;z-index:2;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 8px;border-radius:8px;background:#244b9a;color:#fff;font-size:11px;font-weight:650;line-height:1.2;text-align:center;overflow:hidden;pointer-events:none;transition:background-color .22s ease,color .22s ease}
+.hr-decision-feedback[data-tone=negative]{background:#ac304a}
+.hr-decision-feedback.is-success{background:#dceee5;color:#276443}
+.hr-decision-feedback[data-tone=negative].is-success{background:#f1d5de;color:#92213f}
+.hr-decision-icon{display:grid;place-items:center;flex:0 0 19px;width:19px;height:19px}
+.hr-decision-spinner{width:14px;height:14px;box-sizing:border-box;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:hr-decision-spin .7s linear infinite}
+.hr-decision-icon svg{display:block;width:19px;height:19px;animation:hr-decision-pop .28s cubic-bezier(.2,.8,.3,1) both}
+.hr-decision-ring,.hr-decision-check{stroke-dasharray:1;stroke-dashoffset:1;animation:hr-decision-draw .25s ease-out forwards}
+.hr-decision-check{animation-delay:.16s;animation-duration:.28s}
+@keyframes hr-decision-spin{to{transform:rotate(360deg)}}
+@keyframes hr-decision-draw{to{stroke-dashoffset:0}}
+@keyframes hr-decision-pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.hr-decision-feedback{transition:none}.hr-decision-spinner,.hr-decision-icon svg,.hr-decision-ring,.hr-decision-check{animation:none;stroke-dashoffset:0;opacity:1;transform:none}}
