@@ -625,6 +625,7 @@ function openFilingMenu(trigger,reference,owner,travel=null){
   $('aja-menu-download').hidden=!available.download;
   const archive=$('aja-menu-archive');archive.hidden=trigger.dataset.status!=='cancelled'&&trigger.dataset.archived!=='true';archive.querySelector('span').textContent=trigger.dataset.archived==='true'?'Restore':'Archive';
   if(travel){$('aja-menu-complete').hidden=true;$('aja-menu-download').hidden=true;$('profile-menu-delete').hidden=true;archive.hidden=!travel.archived&&!travelArchiveEligible(travel);archive.querySelector('span').textContent=travel.archived?'Restore':'Archive';}
+  archive.dataset.action=(travel?travel.archived:trigger.dataset.archived==='true')?'restore':'archive';
   filingMenu.showPopover();
   const r=trigger.getBoundingClientRect(),w=filingMenu.offsetWidth,h=filingMenu.offsetHeight;
   filingMenu.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';
