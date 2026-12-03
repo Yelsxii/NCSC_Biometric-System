@@ -1944,37 +1944,55 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
   .workspace .sidebar.nav-motion-running .nav .nav-item.active .nav-edge-highlight{opacity:1!important}
 }
 
-/* Device-first onboarding queue: visible only when a roster record needs HR details. */
-.workspace #employee-profile-panel .profile-new-section[hidden]{display:none}
+/* Device-first onboarding inbox. No additional directory row or filter. */
+.workspace #employee-profile-panel .panel-header{justify-content:space-between}
+.workspace #employee-profile-panel #profile-new-trigger[hidden],
+.workspace #employee-profile-panel #profile-new-dot[hidden]{display:none!important}
+.workspace #employee-profile-panel .profile-new-trigger{
+  display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 11px;
+  border:0;border-radius:9px;background:rgba(255,255,255,.44);color:#526781;
+  font-size:11.5px;font-weight:650;white-space:nowrap;box-shadow:none;
+  transition:color .2s ease,background-color .2s ease;
+}
+.workspace #employee-profile-panel .profile-new-trigger:is(:hover,:focus-visible,[aria-expanded=true]){background:rgba(255,255,255,.72);color:#1555d6}
+.workspace #employee-profile-panel .profile-new-icon{position:relative;width:19px;height:19px;display:grid;place-items:center}
+.workspace #employee-profile-panel .profile-new-icon svg{width:19px;height:19px}
+.workspace #employee-profile-panel #profile-new-dot{position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:#e51e42;box-shadow:0 0 0 2px #edf3fb;pointer-events:none}
 .workspace #employee-profile-panel .profile-new-section{
-  flex:0 1 auto;min-height:0;margin:0 0 15px;padding:12px 14px;
-  border-radius:12px;background:rgba(255,255,255,.44);border:1px solid rgba(255,255,255,.55);
+  position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(310px,calc(100vw - 16px));overflow:auto;
+  padding:11px;background:var(--picker-surface,rgba(255,255,255,.44));
+  border:1px solid var(--picker-edge,rgba(255,255,255,.25));border-radius:var(--picker-radius,12px);
+  box-shadow:var(--picker-shadow,0 8px 24px rgba(24,43,73,.12));
+  -webkit-backdrop-filter:var(--picker-backdrop,blur(7px) saturate(115%));
+  backdrop-filter:var(--picker-backdrop,blur(7px) saturate(115%));
+  color:#20375f;opacity:0;transform:translateY(-6px);transition:opacity .22s ease,transform .26s cubic-bezier(.22,.75,.25,1),display .26s allow-discrete,overlay .26s allow-discrete;
 }
-.workspace #employee-profile-panel .profile-new-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 9px}
-.workspace #employee-profile-panel .profile-new-heading h3{display:flex;align-items:center;gap:7px;margin:0;color:#203b66;font-size:13px;font-weight:700}
-.workspace #employee-profile-panel .profile-new-heading p{margin:4px 0 0;color:#657997;font-size:10.5px;line-height:1.4}
-.workspace #employee-profile-panel .profile-new-count{display:inline-grid;place-items:center;min-width:21px;height:21px;padding:0 5px;border-radius:999px;background:#e8edf5;color:#536781;font-size:11px}
-.workspace #employee-profile-panel .profile-new-list{
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:7px;
-  max-height:144px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent;
+.workspace #employee-profile-panel .profile-new-section[data-direction=up]{transform:translateY(6px)}
+.workspace #employee-profile-panel .profile-new-section:popover-open{opacity:1;transform:none}
+@starting-style{
+  .workspace #employee-profile-panel .profile-new-section:popover-open{opacity:0;transform:translateY(-6px)}
+  .workspace #employee-profile-panel .profile-new-section:popover-open[data-direction=up]{transform:translateY(6px)}
 }
-.workspace #employee-profile-panel .profile-new-card{
-  min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;
-  padding:8px 10px;border-radius:8px;background:rgba(234,241,250,.8);
-}
-.workspace #employee-profile-panel .profile-new-identity{display:flex;align-items:center;gap:8px;min-width:0}
-.workspace #employee-profile-panel .profile-new-avatar{display:grid;place-items:center;flex:0 0 29px;height:29px;border-radius:8px;background:#dce8fa;color:#31598e;font-size:10px;font-weight:700}
-.workspace #employee-profile-panel .profile-new-copy{display:grid;gap:2px;min-width:0}
-.workspace #employee-profile-panel .profile-new-copy strong{color:#20375f;font-size:11.5px;overflow-wrap:anywhere}
-.workspace #employee-profile-panel .profile-new-copy small{color:#657997;font-size:10px}
-.workspace #employee-profile-panel .profile-new-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
-.workspace #employee-profile-panel .profile-new-status{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:#866025;font-size:10px;font-weight:600}
-.workspace #employee-profile-panel .profile-new-status i{width:5px;height:5px;border-radius:50%;background:#b47a24}
-.workspace #employee-profile-panel .profile-new-complete{border:0;border-radius:7px;background:#dce8fa;color:#2458b4;padding:6px 9px;font-size:10.5px;font-weight:650;white-space:nowrap;transition:color .18s ease,background-color .18s ease}
-.workspace #employee-profile-panel .profile-new-complete:is(:hover,:focus-visible){background:#d4e3fb;color:#1555d6}
-.workspace #employee-profile-panel .profile-new-more{display:grid;place-items:center;width:24px;height:24px;min-width:24px;border:0;border-radius:50%;background:#e3ebf8;color:#294d85;padding:0;transition:background-color .18s ease,color .18s ease}
+.workspace #employee-profile-panel .profile-new-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:2px 2px 9px}
+.workspace #employee-profile-panel .profile-new-heading h3{display:flex;align-items:center;gap:6px;margin:0;color:#203b66;font-size:13px;font-weight:700}
+.workspace #employee-profile-panel .profile-new-heading p{margin:3px 0 0;color:#657997;font-size:10.5px}
+.workspace #employee-profile-panel .profile-new-count{font-size:11px;color:#657997;font-weight:600}
+.workspace #employee-profile-panel #profile-new-close{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;background:transparent;color:#657997;border-radius:6px}
+.workspace #employee-profile-panel #profile-new-close svg{width:15px;height:15px}
+.workspace #employee-profile-panel #profile-new-close:hover{color:#1555d6}
+.workspace #employee-profile-panel .profile-new-list{display:flex;flex-direction:column;max-height:240px;overflow:auto;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+.workspace #employee-profile-panel .profile-new-card{display:flex;align-items:center;gap:2px;min-width:0;padding:5px 0;border-top:1px solid #91a9c72b}
+.workspace #employee-profile-panel .profile-new-entry{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:5px 3px;border:0;background:transparent;color:#344f76;text-align:left;box-shadow:none;transition:color .18s ease}
+.workspace #employee-profile-panel button.profile-new-entry{cursor:pointer}
+.workspace #employee-profile-panel button.profile-new-entry:is(:hover,:focus-visible){color:#1555d6;background:transparent;transform:none}
+.workspace #employee-profile-panel .profile-new-avatar{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:8px;background:#dce8fa;color:inherit;font-size:10px;font-weight:700}
+.workspace #employee-profile-panel .profile-new-copy{display:grid;gap:3px;min-width:0;flex:1}
+.workspace #employee-profile-panel .profile-new-copy strong{font-size:11.5px;color:inherit;overflow-wrap:anywhere}
+.workspace #employee-profile-panel .profile-new-copy small{font-size:10px;color:#657997}
+.workspace #employee-profile-panel .profile-new-chevron{width:14px;height:14px;flex:none;color:inherit}
+.workspace #employee-profile-panel .profile-new-more{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border:0;border-radius:6px;background:transparent;color:#657997;padding:0;transition:color .18s ease}
 .workspace #employee-profile-panel .profile-new-more svg{width:13px;height:13px}
-.workspace #employee-profile-panel .profile-new-more:is(:hover,:focus-visible),.workspace #employee-profile-panel .profile-new-more[aria-expanded=true]{background:#244b9a;color:#fff}
-.workspace #employee-profile-panel :is(.profile-new-complete,.profile-new-more):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
-@media(max-width:740px){.workspace #employee-profile-panel .profile-new-section{padding:9px}.workspace #employee-profile-panel .profile-new-card{flex-wrap:wrap}.workspace #employee-profile-panel .profile-new-actions{justify-content:flex-start}}
-@media(prefers-reduced-motion:reduce){.workspace #employee-profile-panel :is(.profile-new-complete,.profile-new-more){transition:none}}
+.workspace #employee-profile-panel .profile-new-more:is(:hover,:focus-visible,[aria-expanded=true]){color:#1555d6;background:transparent}
+.workspace #employee-profile-panel .profile-new-empty{padding:15px 3px;text-align:center;font-size:11.5px;color:#657997}
+.workspace #employee-profile-panel :is(.profile-new-trigger,.profile-new-entry,.profile-new-more,#profile-new-close):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.workspace #employee-profile-panel :is(.profile-new-section,.profile-new-trigger,.profile-new-entry,.profile-new-more){transition:none;transform:none}}
