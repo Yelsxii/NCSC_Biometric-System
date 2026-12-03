@@ -351,11 +351,11 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 :is(#admin-aja-preview-dialog #admin-aja-cancel-confirm,#travel-draft-dialog #travel-draft-cancel[data-confirm]):not(:disabled):active{background:var(--filing-danger-active);color:#fff}
 
 /* Travel Orders use the AJA preview workspace, not a replica of an official issued document. */
-:is(#admin-travel-dialog,#travel-draft-dialog){box-sizing:border-box;width:min(820px,calc(100vw - 28px));max-width:calc(100vw - 28px);height:fit-content;min-height:0;max-height:calc(100dvh - 28px);inset:0;margin:auto;overflow:auto;background:#e5edf7;border:1px solid #dce6f4}
+:is(#admin-travel-dialog,#travel-draft-dialog){box-sizing:border-box;width:min(700px,calc(100vw - 28px));max-width:calc(100vw - 28px);height:fit-content;min-height:0;max-height:calc(100dvh - 28px);inset:0;margin:auto;overflow:auto;background:#e5edf7;border:1px solid #dce6f4}
 :is(#admin-travel-dialog,#travel-draft-dialog)[open]{display:flex;flex-direction:column}
 :is(#admin-travel-dialog,#travel-draft-dialog) .travel-preview-workspace{flex:0 0 auto;height:auto;min-height:0;grid-template-rows:auto}
 .travel-review-dialog .export-preview-toolbar{padding:10px 17px;gap:12px;background:#f8faff;border-bottom:1px solid #dae5f3}
-.travel-review-dialog .travel-preview-workspace{grid-template-columns:minmax(0,1fr) minmax(220px,252px);gap:12px;padding:12px;align-items:stretch;overflow:visible}
+.travel-review-dialog .travel-preview-workspace{grid-template-columns:minmax(0,1fr) minmax(0,220px);gap:10px;padding:10px;align-items:stretch;overflow:visible}
 .travel-review-dialog .travel-preview-document{padding:0;overflow:visible;background:transparent;grid-row:auto}
 .travel-record-sheet{box-sizing:border-box;min-width:0;background:#fff;border:1px solid #e0e7f2;border-radius:12px;padding:14px;box-shadow:0 3px 12px #243e6b0b}
 .travel-record-heading{margin:0 0 9px}
@@ -369,7 +369,7 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 .travel-review-dialog .travel-dialog-details>div[data-field="Purpose"] dd{min-height:33px;font-weight:500}
 .travel-review-dialog .travel-dialog-details>div>dd{flex:1 0 auto}
 .travel-review-dialog .travel-dialog-details>div[data-field="Destination"],.travel-review-dialog .travel-dialog-details>div[data-field="Purpose"]{grid-column:auto}
-.travel-review-dialog .travel-preview-panel{gap:9px;padding:12px;border-radius:12px;overflow:visible;max-height:none;align-self:stretch;grid-row:auto}
+.travel-review-dialog .travel-preview-panel{box-sizing:border-box;min-width:0;gap:9px;padding:11px;border-radius:12px;overflow:visible;max-height:none;align-self:stretch;grid-row:auto}
 .travel-review-dialog .travel-preview-panel h3{font-size:12px;line-height:1.55}
 .travel-review-dialog .travel-dialog-context{grid-template-columns:minmax(0,1fr);gap:0;padding:8px 10px;margin:0;background:#ffffffa0;border:1px solid #dce5f1;border-radius:9px}
 .travel-review-dialog .travel-dialog-context>div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 8px;padding:0}
@@ -388,7 +388,7 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 
 /* Travel review metadata follows the AJA filing-details hierarchy. */
 .travel-review-dialog .travel-preview-heading{align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 7px}
-.travel-review-dialog .travel-preview-heading .travel-status[data-status]{font-size:10px;line-height:1.4;padding:4px 10px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.travel-review-dialog .travel-preview-heading .travel-status[data-status]{font-size:10px;line-height:1.4;padding:4px 10px;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .travel-review-dialog .travel-dialog-context dt{font-size:11px;font-weight:400;line-height:1.45;color:#52688a;margin:0}
 .travel-review-dialog .travel-dialog-context dd{display:block;min-height:0;font-size:11px;font-weight:650;line-height:1.45;color:#243e68}
 .travel-review-dialog .travel-record-sheet{flex:1 0 auto}
