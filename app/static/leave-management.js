@@ -252,7 +252,12 @@
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
     let days=0;if(Number.isFinite(span)&&span>=0&&span<=365)for(let n=0;n<=span;n++){const day=new Date(Date.parse(s)+n*86400000).getUTCDay();if(day!==0&&day!==6)days++}
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0);
-    text("leave-summary-type",d.leave_type);text("leave-summary-dates",s&&e?period(d):"—");text("leave-summary-days",valid?String(days*(d.session==="full"?1:.5)):"—");
+    text("leave-summary-type",d.leave_type);
+    text("leave-summary-start",dateText(s));text("leave-summary-end",dateText(e));
+    const sessionLabel=d.session==="am"?"Half-day AM":d.session==="pm"?"Half-day PM":"";
+    $("leave-summary-session").textContent=sessionLabel;
+    $("leave-summary-session").hidden=!sessionLabel;
+    text("leave-summary-days",valid?String(days*(d.session==="full"?1:.5)):"—");
     text("leave-summary-commutation",d.commutation==="requested"?"Requested":"Not requested");
     $("leave-submit").disabled=busy||!identity()||!valid||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshPickers();
   }
