@@ -17,10 +17,146 @@
   const isCurrent=(owner,token)=>owner===identity()&&token===generation;
   function dateText(value){if(!value)return "—";const d=new Date(value+"T00:00:00Z");return Number.isNaN(+d)?value:new Intl.DateTimeFormat("en-PH",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(d)}
   function period(row){return dateText(row.start_date)+(row.end_date!==row.start_date?" – "+dateText(row.end_date):"")+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"")}
+
+  // Keep the original select/date inputs as the only submitted values.
+  // Use the same profile-select menu classes as AJA's filing status control.
+  const pickerControls=[];
+  let dateControl=null;
+  const closePickers=()=>{pickerControls.forEach(c=>c.close());dateControl?.close();};
+  const refreshPickers=()=>{pickerControls.forEach(c=>c.refresh());dateControl?.refresh();};
+  function enhanceSelect(select){
+    const field=select.closest(".profile-select-field"),label=field.querySelector("label");
+    const trigger=document.createElement("button"),menu=document.createElement("div");
+    if(typeof menu.showPopover!=="function")return;
+    trigger.type="button";trigger.className="profile-select-trigger";trigger.id=select.id+"-trigger";
+    trigger.innerHTML='<span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    const value=trigger.querySelector("span");value.id=select.id+"-value";
+    label.id=label.id||select.id+"-label";
+    trigger.setAttribute("aria-labelledby",label.id+" "+value.id);
+    trigger.setAttribute("aria-haspopup","listbox");trigger.setAttribute("aria-expanded","false");
+    menu.id=select.id+"-menu";menu.className="profile-select-menu";menu.setAttribute("popover","manual");
+    menu.setAttribute("role","listbox");menu.setAttribute("aria-labelledby",label.id);trigger.setAttribute("aria-controls",menu.id);
+    let signature="",buttons=[];
+    const isOpen=()=>menu.matches(":popover-open");
+    function close(restore=false){if(isOpen())menu.hidePopover();trigger.setAttribute("aria-expanded","false");if(restore&&!trigger.disabled)trigger.focus({preventScroll:true});}
+    function refresh(){
+      const source=[...select.options],next=JSON.stringify(source.map(o=>[o.value,o.textContent,o.disabled]));
+      if(next!==signature){
+        signature=next;
+        buttons=source.map(o=>{
+          const b=document.createElement("button");b.type="button";b.tabIndex=-1;b.dataset.value=o.value;
+          b.setAttribute("role","option");b.textContent=o.textContent;b.disabled=o.disabled;
+          b.addEventListener("click",()=>{if(select.disabled||b.disabled)return;select.value=o.value;close(true);select.dispatchEvent(new Event("change",{bubbles:true}));});
+          return b;
+        });menu.replaceChildren(...buttons);
+      }
+      value.textContent=select.selectedOptions[0]?.textContent||"Select";
+      trigger.dataset.empty=String(!select.value);trigger.disabled=select.disabled;
+      trigger.setAttribute("aria-required",String(select.required));
+      buttons.forEach(b=>b.setAttribute("aria-selected",String(b.dataset.value===select.value)));
+      if(select.disabled||field.hidden)close();
+    }
+    function place(){
+      if(!isOpen())return;
+      const r=trigger.getBoundingClientRect(),margin=8,gap=5;
+      const width=Math.min(r.width,innerWidth-2*margin);
+      menu.style.width=width+"px";menu.style.left=Math.max(margin,Math.min(r.left,innerWidth-width-margin))+"px";
+      menu.style.maxHeight="none";
+      const below=Math.max(0,innerHeight-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin);
+      const desired=Math.min(menu.scrollHeight+2,300),up=desired>below&&above>below;
+      const height=Math.min(desired,up?above:below);
+      menu.dataset.direction=up?"up":"down";menu.style.maxHeight=height+"px";
+      menu.style.top=Math.max(margin,up?r.top-gap-height:r.bottom+gap)+"px";
+    }
+    function open(){
+      if(trigger.disabled||field.hidden)return;
+      closePickers();refresh();menu.showPopover();place();trigger.setAttribute("aria-expanded","true");
+      (buttons.find(b=>!b.disabled&&b.dataset.value===select.value)||buttons.find(b=>!b.disabled))?.focus({preventScroll:true});
+    }
+    trigger.addEventListener("click",()=>isOpen()?close(true):open());
+    trigger.addEventListener("keydown",e=>{if(["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();open();}});
+    menu.addEventListener("keydown",e=>{
+      const enabled=buttons.filter(b=>!b.disabled),i=enabled.indexOf(document.activeElement);
+      if(["ArrowDown","ArrowUp","Home","End"].includes(e.key)){e.preventDefault();const next=e.key==="Home"?0:e.key==="End"?enabled.length-1:Math.max(0,Math.min(enabled.length-1,i+(e.key==="ArrowDown"?1:-1)));enabled[next]?.focus({preventScroll:true});}
+      else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close(true);}
+      else if(e.key==="Tab"){close(true);}
+    });
+    document.addEventListener("pointerdown",e=>{if(isOpen()&&!trigger.contains(e.target)&&!menu.contains(e.target))close();},true);
+    menu.addEventListener("toggle",()=>trigger.setAttribute("aria-expanded",String(isOpen())));
+    select.addEventListener("change",refresh);
+    select.addEventListener("invalid",e=>{e.preventDefault();trigger.focus({preventScroll:true});});
+    field.append(trigger,menu);field.classList.add("enhanced");select.tabIndex=-1;label.htmlFor=trigger.id;
+    pickerControls.push({refresh,close});refresh();
+  }
+  function enhanceDates(){
+    const menu=$("leave-date-picker");
+    if(!menu||typeof menu.showPopover!=="function"||typeof calendarPeriodNavigator!=="function")return null;
+    const inputs=[form.elements.start_date,form.elements.end_date],triggers=new Map();
+    const today=()=>new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Manila"}).format(new Date());
+    // ISO date via formatToParts, independent of locale punctuation.
+    function currentDay(){const p=new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Manila"}).formatToParts(new Date());return ["year","month","day"].map(k=>p.find(x=>x.type===k).value).join("-");}
+    let active=null,draft="",month=new Date(currentDay().slice(0,7)+"-01T00:00:00Z");
+    const isOpen=()=>menu.matches(":popover-open");
+    function place(){
+      if(!isOpen()||!active)return;
+      const r=triggers.get(active).getBoundingClientRect(),margin=8,gap=5;
+      menu.style.maxHeight="";const height=menu.offsetHeight,below=innerHeight-r.bottom-gap-margin,above=r.top-gap-margin,up=below<height&&above>below;
+      menu.style.left=Math.max(margin,Math.min(r.left,innerWidth-menu.offsetWidth-margin))+"px";
+      menu.style.maxHeight=Math.max(40,up?above:below)+"px";menu.style.top=Math.max(margin,up?r.top-gap-menu.offsetHeight:r.bottom+gap)+"px";
+    }
+    function close(restore=false){
+      const trigger=triggers.get(active);
+      if(isOpen())menu.hidePopover();
+      for(const b of triggers.values())b.setAttribute("aria-expanded","false");
+      active=null;if(restore&&trigger&&!trigger.disabled)trigger.focus({preventScroll:true});
+    }
+    function refresh(){
+      for(const input of inputs){const trigger=triggers.get(input);trigger.querySelector("span").textContent=input.value?dateText(input.value):"Select date";trigger.dataset.empty=String(!input.value);trigger.disabled=input.disabled;}
+      if(active?.disabled)close();
+    }
+    const nav=calendarPeriodNavigator("leave",()=>month,d=>{month=d;},render,place);
+    function allowed(day){return day>=(active?.min||"2000-01-01")&&day<=(active?.max||"2100-12-31");}
+    function render(){
+      if(nav.render())return;
+      const grid=$("leave-calendar-days"),y=month.getUTCFullYear(),m=month.getUTCMonth();
+      grid.replaceChildren();
+      for(let i=0;i<new Date(Date.UTC(y,m,1)).getUTCDay();i++)grid.append(document.createElement("span"));
+      for(let n=1;n<=new Date(Date.UTC(y,m+1,0)).getUTCDate();n++){
+        const day=new Date(Date.UTC(y,m,n)).toISOString().slice(0,10),b=document.createElement("button");b.type="button";b.textContent=n;b.disabled=!allowed(day);
+        b.setAttribute("aria-label",dateText(day));b.setAttribute("aria-pressed",String(day===draft));
+        if(day===currentDay()){b.classList.add("is-current");b.setAttribute("aria-current","date");}
+        b.addEventListener("click",()=>{draft=day;render();grid.querySelectorAll("button")[n-1]?.focus({preventScroll:true});});grid.append(b);
+      }
+      $("leave-calendar-status").textContent=draft?dateText(draft):"Choose a date.";
+      $("leave-date-apply").disabled=!!draft&&!allowed(draft);
+    }
+    function open(input){
+      if(input.disabled)return;
+      if(active===input&&isOpen()){close(true);return;}
+      closePickers();active=input;draft=input.value;
+      month=new Date((draft||input.min&&input.name==="end_date"&&input.min!=="2000-01-01"&&input.min||currentDay()).slice(0,7)+"-01T00:00:00Z");
+      nav.reset();$("leave-picker-title").textContent=input.name==="start_date"?"Select start date":"Select end date";
+      render();menu.showPopover();place();triggers.get(input).setAttribute("aria-expanded","true");
+      (menu.querySelector(".aja-calendar-days [aria-pressed=true]:not(:disabled)")||menu.querySelector(".aja-calendar-days button:not(:disabled)"))?.focus({preventScroll:true});
+    }
+    for(const input of inputs){
+      const field=input.closest(".leave-date-field"),label=field.querySelector("label"),b=document.createElement("button");
+      b.type="button";b.id=input.id+"-trigger";b.className="travel-date-control";b.innerHTML='<span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg>';
+      b.querySelector("span").id=b.id+"-value";b.setAttribute("aria-labelledby",label.id+" "+b.id+"-value");b.setAttribute("aria-haspopup","dialog");b.setAttribute("aria-controls",menu.id);b.setAttribute("aria-expanded","false");b.setAttribute("aria-required","true");
+      b.addEventListener("click",()=>open(input));input.addEventListener("invalid",e=>{e.preventDefault();b.focus({preventScroll:true});});
+      input.tabIndex=-1;field.append(b);field.classList.add("enhanced");label.htmlFor=b.id;triggers.set(input,b);
+    }
+    $("leave-date-clear").addEventListener("click",()=>{draft="";render();});
+    $("leave-date-apply").addEventListener("click",()=>{if(!active||draft&&!allowed(draft))return;const input=active;input.value=draft;close(true);input.dispatchEvent(new Event("change",{bubbles:true}));});
+    document.addEventListener("pointerdown",e=>{if(isOpen()&&!menu.contains(e.target)&&![...triggers.values()].some(b=>b.contains(e.target)))close();},true);
+    menu.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();if(!nav.back())close(true);}else if(e.key==="Tab"){close(true);}});
+    form.querySelector(".aja-form-body").addEventListener("scroll",()=>{if(isOpen())place();},{passive:true});
+    refresh();return {refresh,close};
+  }
   function setBusy(value){busy=value;dialog.querySelectorAll("button").forEach(b=>b.disabled=value);if(form){form.querySelectorAll("input,select,textarea").forEach(b=>b.disabled=value);refreshForm();}}
   function reset(){
-    generation++;rows=[];selected=null;busy=false;writing=false;if(dialog.open)dialog.close();
-    rowsNode.replaceChildren();$("leave-search").value="";$("leave-filter").value="all";text("leave-count","0 applications");
+    closePickers();generation++;rows=[];selected=null;busy=false;writing=false;if(dialog.open)dialog.close();
+    rowsNode.replaceChildren();$("leave-search").value="";$("leave-filter").value="all";text("leave-count","0 applications");refreshPickers();
     if(form){form.reset();form.querySelectorAll("input,select,textarea").forEach(b=>b.disabled=false);error("leave-form-error","");updateOptions();refreshForm();}
   }
   function render(){
@@ -57,13 +193,13 @@
   function refreshForm(){
     if(!form)return;
     const d=Object.fromEntries(new FormData(form)),s=d.start_date,e=d.end_date;
-    form.elements.end_date.min=s||"";
+    form.elements.end_date.min=s||"2000-01-01";
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
     let days=0;if(Number.isFinite(span)&&span>=0&&span<=365)for(let n=0;n<=span;n++){const day=new Date(Date.parse(s)+n*86400000).getUTCDay();if(day!==0&&day!==6)days++}
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0);
     text("leave-summary-type",d.leave_type);text("leave-summary-dates",s&&e?period(d):"—");text("leave-summary-days",valid?String(days*(d.session==="full"?1:.5)):"—");
     text("leave-summary-commutation",d.commutation==="requested"?"Requested":"Not requested");
-    $("leave-submit").disabled=busy||!identity()||!valid||!form.checkValidity();
+    $("leave-submit").disabled=busy||!identity()||!valid||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshPickers();
   }
   if(form){
     form.elements.leave_type.addEventListener("change",()=>{updateOptions();refreshForm()});
@@ -121,11 +257,16 @@
     busy:()=>writing,
     reset,
     enter(page,before=false){
+      closePickers();
       if(before||!["leave-history","leave-management"].includes(page)){generation++;if(!writing){setBusy(false);if(dialog.open)dialog.close();}}
       if(before||!["leave","leave-history","leave-management"].includes(page))return;
       if(page==="leave"&&form){const user=identity();if(user){text("leave-employee-name",user.name);text("leave-employee-position",user.position);text("leave-employee-department",user.department);}refreshForm();}
       else if(page==="leave-history"||page==="leave-management")void load();
     }
   };
-  if(form){updateOptions();refreshForm();}
+  if(form){updateOptions();for(const select of form.querySelectorAll("select"))enhanceSelect(select);dateControl=enhanceDates();refreshForm();}
+  enhanceSelect($("leave-filter"));
+  window.addEventListener("resize",closePickers);
+  $("leave-list-panel").querySelector(".table-wrap").addEventListener("scroll",closePickers,{passive:true});
+  form?.querySelector(".aja-form-body").addEventListener("scroll",()=>pickerControls.forEach(c=>c.close()),{passive:true});
 })();
