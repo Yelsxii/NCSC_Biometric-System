@@ -1316,23 +1316,32 @@ function travelDuration(a,b){return a&&b&&b>=a?Math.round((Date.parse(b)-Date.pa
 function travelOrderSuffix(value){
  return String(value||'').trim().replace(/^Travel\s+Order\s+No\.?\s*:?\s*/i,'').replace(/^RO\s*1(?=\s|$)\s*/i,'').trim();
 }
-function travelOrderReference(value){
+function inspectTravelReference(value){
  const suffix=travelOrderSuffix(value);
- const match=/^([0-9]{4})[-/]([0-9]{1,2})[-/]([0-9]+)$/.exec(suffix);
- if(!match)return '';
- const [,year,month,sequence]=match;
- if(Number(year)<1900||Number(year)>2100||Number(month)<1||Number(month)>12||!/[1-9]/.test(sequence))return '';
- // The last component is an issued sequence number, not a calendar day.
- // Retain its original digit spelling, including leading zeros.
+ const fail=error=>({reference:'',error});
+ const parts=suffix.split(/[-/]/);
+ if(!suffix)return fail('Enter the Travel Order number.');
+ if(parts.length>3)return fail('Use the format YYYY-MM-NO.');
+ const [year,month,sequence]=parts;
+ if(!/^[0-9]{4}$/.test(year))return fail('Enter a four-digit year.');
+ if(Number(year)<1900||Number(year)>2100)return fail('Enter a year from 1900 to 2100.');
+ if(!month)return fail('Enter the month.');
+ if(!/^[0-9]{1,2}$/.test(month)||Number(month)<1||Number(month)>12)return fail('Enter a valid month from 01 to 12.');
+ if(!sequence)return fail('Enter the sequence number.');
+ if(!/^[0-9]+$/.test(sequence))return fail('The sequence number must contain digits only.');
+ if(!/[1-9]/.test(sequence))return fail('The sequence number must be greater than zero.');
  const reference='RO 1 '+year+'-'+month.padStart(2,'0')+'-'+sequence;
- return reference.length<=105?reference:'';
+ if(reference.length>105)return fail('The Travel Order number is too long.');
+ return {reference,error:''};
 }
+function travelOrderReference(value){return inspectTravelReference(value).reference;}
 function validateTravelReference(reference){
  const input=$('travel-order-number'),hint=$('travel-order-number-hint');
- const invalid=!!input.value.trim()&&!reference;
- input.setCustomValidity(invalid?'Enter year, month (01–12), and a positive sequence number. Example: 2026-12-58.':'');
+ const error=reference?'':inspectTravelReference(input.value).error;
+ const invalid=!!input.value.trim()&&!!error;
+ input.setCustomValidity(invalid?error:'');
  if(invalid)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
- const message=invalid?'Use YYYY-MM-NO; month 01–12, sequence 1 or higher.':'Year – month – sequence no. (e.g., 2026-12-58)';
+ const message=invalid?error:'Enter the year, month, and sequence number (e.g., 2026-12-58).';
  if(hint.textContent!==message)hint.textContent=message;
  hint.classList.toggle('is-invalid',invalid);
 }

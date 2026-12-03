@@ -768,16 +768,36 @@ class TravelOrderInput(BaseModel):
     @field_validator("order_number", mode="before")
     @classmethod
     def validate_order_number(cls, value):
-        if not isinstance(value, str):
-            raise ValueError("Enter a Travel Order number.")
-        match = re.fullmatch(r"RO\s*1\s+([0-9]{4})[-/]([0-9]{1,2})[-/]([0-9]+)", value.strip(), re.IGNORECASE)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Enter the Travel Order number.")
+        match = re.fullmatch(r"RO\s*1(?:\s+(.*))?", value.strip(), re.IGNORECASE)
         if not match:
-            raise ValueError("Use RO 1 YYYY-MM-NO, for example RO 1 2026-12-58.")
-        year, month, sequence = match.groups()
-        if not 1900 <= int(year) <= 2100 or not 1 <= int(month) <= 12 or not any(c != "0" for c in sequence):
-            raise ValueError("Use a valid year (1900–2100), month (01–12), and positive sequence number.")
-        # Preserve issued sequence digits; normalize separator and month only.
-        return f"RO 1 {year}-{int(month):02d}-{sequence}"
+            raise ValueError("Use the format RO 1 YYYY-MM-NO.")
+        suffix = (match.group(1) or "").strip()
+        if not suffix:
+            raise ValueError("Enter the Travel Order number.")
+        parts = re.split(r"[-/]", suffix)
+        if len(parts) > 3:
+            raise ValueError("Use the format YYYY-MM-NO.")
+        year, month, sequence = (parts + [""] * (3 - len(parts)))
+        if not re.fullmatch(r"[0-9]{4}", year):
+            raise ValueError("Enter a four-digit year.")
+        if not 1900 <= int(year) <= 2100:
+            raise ValueError("Enter a year from 1900 to 2100.")
+        if not month:
+            raise ValueError("Enter the month.")
+        if not re.fullmatch(r"[0-9]{1,2}", month) or not 1 <= int(month) <= 12:
+            raise ValueError("Enter a valid month from 01 to 12.")
+        if not sequence:
+            raise ValueError("Enter the sequence number.")
+        if not re.fullmatch(r"[0-9]+", sequence):
+            raise ValueError("The sequence number must contain digits only.")
+        if not any(c != "0" for c in sequence):
+            raise ValueError("The sequence number must be greater than zero.")
+        reference = f"RO 1 {year}-{int(month):02d}-{sequence}"
+        if len(reference) > 105:
+            raise ValueError("The Travel Order number is too long.")
+        return reference
 
     @field_validator("destination", "purpose", mode="before")
     @classmethod

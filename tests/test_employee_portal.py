@@ -419,8 +419,24 @@ def test_travel_submission_history_and_hr_review(admin):
         con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES('travel-other','Other Employee','Operations')")
         con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",
                     ("travel-other","travel-other",hash_password("local-travel-test-password")))
-    for invalid_number in ("RO 1 t", "RO 1 2026-13-58", "RO 1 2026-00-58", "RO 1 2026-12-0", "RO 1 2026-12-000", "RO 1 2026-12-abc", "RO 1 26-12-58", "RO 1 2026-12", "RO 1 2026-12-1.5"):
-        assert client.post(base,json=dict(payload,order_number=invalid_number),headers=eheaders).status_code == 422
+    for invalid_number, message in (
+        ("RO 1 t", "Enter a four-digit year."),
+        ("RO 1 26-12-58", "Enter a four-digit year."),
+        ("RO 1 2101-12-58", "Enter a year from 1900 to 2100."),
+        ("RO 1 2026", "Enter the month."),
+        ("RO 1 2026-13-58", "Enter a valid month from 01 to 12."),
+        ("RO 1 2026-00-58", "Enter a valid month from 01 to 12."),
+        ("RO 1 2026-12", "Enter the sequence number."),
+        ("RO 1 2026-12-", "Enter the sequence number."),
+        ("RO 1 2026-12-00", "The sequence number must be greater than zero."),
+        ("RO 1 2026-12-000", "The sequence number must be greater than zero."),
+        ("RO 1 2026-12-abc", "The sequence number must contain digits only."),
+        ("RO 1 2026-12-1.5", "The sequence number must contain digits only."),
+        ("RO 1 2026-12-1-2", "Use the format YYYY-MM-NO."),
+    ):
+        invalid = client.post(base,json=dict(payload,order_number=invalid_number),headers=eheaders)
+        assert invalid.status_code == 422
+        assert any(message in item["msg"] for item in invalid.json()["detail"])
     created = client.post(base,json=payload,headers=eheaders)
     assert created.status_code == 200, created.text
     order = created.json()["order"]
