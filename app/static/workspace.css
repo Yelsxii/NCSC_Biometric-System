@@ -1151,8 +1151,8 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 :is(#profile-action-menu,#admin-aja-action-menu) button:focus-visible{outline:2px solid #a4bde5;outline-offset:-2px}
 :is(#profile-action-menu,#admin-aja-action-menu) #profile-menu-delete{color:#a13b4e}
 :is(#profile-action-menu,#admin-aja-action-menu) #profile-menu-delete:is(:hover,:focus-visible){background:transparent;color:#d0183d}
-:is(#profile-action-menu,#admin-aja-action-menu) #profile-menu-delete.restore-action{color:#536781}
-:is(#profile-action-menu,#admin-aja-action-menu) #profile-menu-delete.restore-action:is(:hover,:focus-visible){background:transparent;color:#1555d6}
+:is(#profile-action-menu,#admin-aja-action-menu) #profile-menu-delete.restore-action{color:#39745a}
+:is(#profile-action-menu,#admin-aja-action-menu) #profile-menu-delete.restore-action:is(:hover,:focus-visible){background:transparent;color:#087446}
 @media(prefers-reduced-motion:reduce){:is(#profile-action-menu,#admin-aja-action-menu),:is(#profile-action-menu,#admin-aja-action-menu) button,.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel) .profile-more{transition:none}}
 /* Make text and icon hover cues readable on the translucent action surface. */
 :is(#profile-action-menu,#admin-aja-action-menu) button :is(svg,span){color:inherit;transition:transform .18s cubic-bezier(.22,.8,.25,1),color .16s ease}
@@ -1894,3 +1894,14 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
   .workspace #employee-profile-panel .category-tab,
   .workspace #employee-profile-panel .category-tab span{transition:none}
 }
+
+/* Archive moves a record out of the active list; restore returns it.
+   Use semantic colors on actions only, not on archive navigation links. */
+:is(#profile-action-menu,#admin-aja-action-menu) #aja-menu-archive{color:#866025}
+:is(#profile-action-menu,#admin-aja-action-menu) #aja-menu-archive:is(:hover,:focus-visible){background:transparent;color:#a65308}
+:is(#profile-action-menu,#admin-aja-action-menu) #aja-menu-archive[data-action=restore]{color:#39745a}
+:is(#profile-action-menu,#admin-aja-action-menu) #aja-menu-archive[data-action=restore]:is(:hover,:focus-visible){color:#087446}
+#admin-aja-preview-dialog .hr-modal-archive-button{background:#f4e8d2;color:#866025}
+#admin-aja-preview-dialog .hr-modal-archive-button:not(:disabled):is(:hover,:focus-visible){background:#f3e0c0;color:#a65308;box-shadow:0 3px 8px #a6530814}
+#admin-aja-preview-dialog .hr-modal-archive-button[data-action=restore]{background:#e1eee7;color:#39745a}
+#admin-aja-preview-dialog .hr-modal-archive-button[data-action=restore]:not(:disabled):is(:hover,:focus-visible){background:#d5ebdd;color:#087446;box-shadow:0 3px 8px #08744614}
