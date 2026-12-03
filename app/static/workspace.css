@@ -1154,10 +1154,8 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 :is(#profile-action-menu,#admin-aja-action-menu) #profile-menu-delete.restore-action{color:#39745a}
 :is(#profile-action-menu,#admin-aja-action-menu) #profile-menu-delete.restore-action:is(:hover,:focus-visible){background:transparent;color:#087446}
 @media(prefers-reduced-motion:reduce){:is(#profile-action-menu,#admin-aja-action-menu),:is(#profile-action-menu,#admin-aja-action-menu) button,.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel) .profile-more{transition:none}}
-/* Make text and icon hover cues readable on the translucent action surface. */
-:is(#profile-action-menu,#admin-aja-action-menu) button :is(svg,span){color:inherit;transition:transform .18s cubic-bezier(.22,.8,.25,1),color .16s ease}
-:is(#profile-action-menu,#admin-aja-action-menu) button:not(:disabled):is(:hover,:focus-visible) :is(svg,span){transform:translateX(2px)}
-:is(#profile-action-menu,#admin-aja-action-menu) button:not(:disabled):is(:hover,:focus-visible) svg[stroke="currentColor"]{stroke-width:2}
+/* Keep action labels and icons stationary; use color-only hover feedback. */
+:is(#profile-action-menu,#admin-aja-action-menu) button :is(svg,span){color:inherit;transition:color .16s ease}
 @media(prefers-reduced-motion:reduce){:is(#profile-action-menu,#admin-aja-action-menu) button :is(svg,span){transition:none;transform:none!important}}
 
 
