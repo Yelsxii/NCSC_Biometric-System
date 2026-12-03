@@ -1,0 +1,44 @@
+/* Leave pilot follows the same panel, form, table and modal design tokens. */
+.workspace #leave-pilot-panel #leave-form{display:flex;flex:1;flex-direction:column;min-height:0;width:100%;min-width:0}
+.workspace #leave-pilot-panel .leave-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.workspace #leave-pilot-panel .leave-wide{grid-column:1/-1}
+.workspace #leave-pilot-panel .leave-fields select{display:block;width:100%;margin-top:4px;height:33px;min-height:33px;background:#f6f8fc;color:#243e68;border:1px solid #dce5f2;font-size:12px;font-weight:600}
+.workspace #leave-pilot-panel [hidden],.leave-review-dialog [hidden]{display:none!important}
+.workspace #leave-pilot-panel .leave-day-total{font-size:23px;color:#244b9a}
+.leave-hint{font-size:11px;color:#657997;line-height:1.5;margin:12px 0 0}
+.workspace .leave-list-panel{background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15}
+.workspace .leave-list-panel .panel-header{justify-content:space-between;align-items:center}
+.workspace .leave-list-panel .panel-header h2,.workspace #leave-pilot-panel .panel-header h2{font-size:15px;color:#20375f;font-weight:700}
+.workspace .leave-toolbar{display:flex;gap:12px;align-items:flex-end}
+.workspace .leave-toolbar .search-box{flex:1;min-width:0}
+.workspace .leave-toolbar label{font-size:11px;color:#657997}
+.workspace .leave-toolbar .employee-search-field{position:relative;display:flex;align-items:center;margin-top:4px}
+.workspace .leave-toolbar .search-icon{position:absolute;left:12px;width:17px;height:17px;color:#6f86ae;pointer-events:none}
+.workspace .leave-toolbar input{width:100%;padding-left:36px;height:38px;background:#f6f8fc}
+.workspace .leave-toolbar select{display:block;min-width:150px;margin-top:4px;height:38px}
+.workspace .leave-table{width:100%;min-width:700px;font-size:11.5px}
+.workspace .leave-table th{background:#dce6f2;color:#435975;font-weight:600;text-align:left;padding:10px}
+.workspace .leave-table td{height:44px;padding:7px 10px;vertical-align:middle}
+.workspace .leave-table tbody tr:nth-child(even){background:#f7f9fc}
+.workspace .leave-table tbody tr:hover{background:#dbe7f7}
+.workspace .leave-table .actions-column{text-align:center}
+.workspace .leave-table .directory-action-cell{text-align:center}
+.workspace .leave-row-action{min-width:55px;color:#2458b4}
+.leave-status{display:inline-block;border-radius:999px;padding:4px 8px;font-size:10px;font-weight:650;white-space:nowrap;color:#536781;background:#e0e8f4}
+.leave-status[data-status=pending]{color:#926019;background:#f9e8ca}
+.leave-status[data-status=recommended]{color:#2458b4;background:#dbe8fc}
+.leave-status[data-status=approval_recorded]{color:#28734d;background:#dcefe4}
+.leave-status[data-status=returned],.leave-status[data-status=disapproval_recorded]{color:#a13b4e;background:#f8e0e5}
+.leave-review-dialog{width:min(660px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}
+.leave-review-dialog .app-dialog-header{display:flex;justify-content:space-between;align-items:center}
+.leave-dialog-close{background:transparent;border:0;color:#a13b4e;width:30px;height:30px;border-radius:8px;display:grid;place-items:center}
+.leave-dialog-close svg{width:18px;height:18px}
+.leave-review-body{padding:16px 20px}
+.leave-review-data{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+.leave-review-data>div{min-width:0;border-bottom:1px solid #e6edf5;padding-bottom:8px}
+.leave-review-data dt{font-size:10px;color:#657997;font-weight:600}
+.leave-review-data dd{margin:4px 0 0;font-size:12px;font-weight:600;color:#243e68;white-space:pre-wrap;overflow-wrap:anywhere}
+.leave-review-dialog label{display:block;margin:10px 0 0;font-size:11px;color:#52688a}
+.leave-review-dialog textarea,.leave-review-dialog input{display:block;box-sizing:border-box;width:100%;margin-top:4px;background:#f6f8fc;border:1px solid #dce5f2;border-radius:8px;padding:9px;color:#243e68}
+.leave-review-dialog .app-dialog-footer{flex-wrap:wrap}
+@media(max-width:740px){.workspace #leave-pilot-panel .leave-fields,.leave-review-data{grid-template-columns:1fr}.workspace .leave-toolbar{flex-wrap:wrap}}
