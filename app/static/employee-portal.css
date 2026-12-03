@@ -243,10 +243,7 @@
 .employee-aja-detail-dialog .employee-aja-detail-panel{gap:13px;padding:15px;border-radius:12px}
 .employee-aja-detail-heading{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:7px}
 .employee-aja-detail-heading h3{font-size:12px;line-height:1.55}
-.employee-aja-detail-status{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#fff0c8;color:#765012;font-size:10px;font-weight:700;line-height:1.4}
-.employee-aja-detail-status[data-status=approved]{background:#d9f2e2;color:#205f3a}
-.employee-aja-detail-status[data-status=returned]{background:#fce8d6;color:#854512}
-.employee-aja-detail-status[data-status=disapproved]{background:#fbe0e5;color:#9f203a}
+.employee-aja-detail-status{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:var(--filing-status-bg);color:var(--filing-status-ink);font-size:10px;font-weight:700;line-height:1.4}
 .employee-aja-detail-card{display:flex;flex-direction:column;gap:10px;padding:11px;border:1px solid #dce5f1;border-radius:9px;background:#ffffffa0;min-width:0}
 .employee-aja-detail-field{display:flex;flex-direction:column;gap:3px;font-size:11px;line-height:1.45;color:#52688a;overflow-wrap:anywhere;min-width:0}
 .employee-aja-detail-field strong{color:#243e68;font-weight:650;font-size:11px}
@@ -270,19 +267,16 @@
 
 .employee-aja-detail-dialog .aja-employee-review:has(.admin-aja-verified-result){padding:0;border:0;background:transparent}
 .employee-aja-detail-dialog .admin-aja-verified-result strong{color:#287449;font-size:11px}
-.employee-aja-detail-status[data-status=cancelled]{background:#fce1e5;color:#a51f35}
 .employee-aja-detail-dialog .preview-actions button[hidden],#profile-action-menu button[hidden]{display:none!important}
 
 #aja-cancel-reason-field{display:flex;flex-direction:column;gap:5px;text-align:left;font-size:11px;color:#385780;font-weight:650;margin-top:12px}
 #aja-cancel-reason-field[hidden]{display:none}
 #aja-cancel-reason{box-sizing:border-box;width:100%;resize:vertical;min-height:60px;padding:8px 10px;border:1px solid #dce5f1;border-radius:8px;background:#f8faff;color:#243e68;font:12px/1.45 Arial,sans-serif}
 #aja-cancel-reason:focus{outline:2px solid #a5bce2;outline-offset:-1px}
-.employee-aja-detail-status[data-status=cancellation_pending]{background:#ffedcb;color:#855411}
 .employee-aja-detail-dialog .aja-employee-review:has(.admin-aja-verified-result) p{padding:5px 8px}
 
 .employee-aja-detail-dialog .aja-cancellation-result .aja-cancellation-copy strong{color:inherit}
 .employee-aja-detail-dialog .aja-employee-review:has(.aja-cancellation-result) .aja-cancellation-reason p{padding:0}
-.employee-aja-detail-status[data-status=cancelled][data-cancellation-kind=late]{background:#ffe5cd;color:#8b4814}
 
 /* Employee-only document accordion. Use a smaller connected active tab on
    the full rail, and a self-contained highlight in compact flyouts. */
@@ -401,8 +395,6 @@
 @keyframes aja-complete-enter{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:none}}
 .aja-complete-heading,.aja-complete-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 18px;background:#ffffffb8;flex:none}
 .aja-complete-heading{border-bottom:1px solid #e0e8f4}.aja-complete-heading h2{font-size:15px;font-weight:700;margin:0;color:#243e68;letter-spacing:-.025em}.aja-complete-heading p{font-size:10px;color:#647997;margin:4px 0 0;overflow-wrap:anywhere}
-#aja-complete-close{display:grid;place-items:center;width:32px;height:32px;min-width:32px;padding:0;border:1px solid #fff9;border-radius:50%;background:linear-gradient(145deg,#fff1f3,#f8dce5);color:#b42d4e;cursor:pointer;transition:background .18s ease,transform .18s ease,box-shadow .18s ease}
-#aja-complete-close:hover{background:#f5c5d2;transform:translateY(-1px);box-shadow:0 4px 12px #b42d4e15}
 .aja-complete-body{overflow:auto;min-height:0;padding:13px 18px;scrollbar-width:thin!important}
 .aja-complete-trip{display:grid;gap:9px;padding:12px 13px;border:1px solid #fff;border-radius:11px;background:#ffffffc9;box-shadow:0 3px 12px #254b8210}
 .aja-complete-route{display:grid;grid-template-columns:minmax(0,1fr) minmax(25px,64px) minmax(0,1fr);align-items:center;gap:9px}
@@ -462,8 +454,6 @@
 #aja-completion-dialog .aja-picker-actions .button.primary{background:#244b9a;color:#fff}
 @media(prefers-reduced-motion:reduce){#aja-completion-dialog #aja-time-picker{transition:none;transform:none}}
 
-.employee-aja-detail-status[data-status=scheduled]{background:#e1ebfa;color:#315b96}
-.employee-aja-detail-status[data-status=plan_cancelled]{background:#fce1e5;color:#a51f35}
 #aja-preview-manage-plan{width:100%;box-sizing:border-box;min-height:36px;border-radius:8px;font-size:11px}
 #aja-preview-manage-plan[hidden]{display:none!important}
 #dtr-preview-dialog.employee-aja-detail-dialog .preview-actions button:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
@@ -492,8 +482,6 @@
 #aja-completion-dialog .aja-actual-menu button[aria-selected=true]{background:#244b9a;color:#fff;border-color:#31599b}
 @media(prefers-reduced-motion:reduce){#aja-completion-dialog :is(.aja-actual-menu,.aja-actual-select,.aja-actual-select svg){transition:none}}
 
-.employee-aja-detail-status[data-status=authorized]{background:#c5daf8;color:#244f91}
-.employee-aja-detail-status[data-status=authorization_denied]{background:#fbe0e5;color:#9f203a}
 
 /* Show the employee preview shell immediately while its document is prepared. */
 #dtr-preview-dialog.employee-aja-detail-dialog[open]{animation:aja-complete-enter .18s cubic-bezier(.2,.75,.25,1) both}

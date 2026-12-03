@@ -1558,13 +1558,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel .admin-aja-employee-cell small{display:block;color:#657997;font-size:10px;margin-top:3px}
 .workspace #aja-filings-panel .admin-aja-table tr:is(:hover,:focus-within) .admin-aja-employee-cell strong{color:#0755c5;text-shadow:0 0 7px #1966e729}
 /* Shared AJA status pills: use the same solid-fill row-hover interaction as employment chips. */
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status){--aja-pill-bg:#fff0c8;--aja-pill-ink:#765012;--aja-pill-active:#886014;display:inline-block;vertical-align:middle;box-sizing:border-box;min-height:23px;max-width:100%;padding:4px 10px;border:0;border-radius:999px;font-size:10px;font-weight:700;line-height:15px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;background-color:var(--aja-pill-bg);color:var(--aja-pill-ink);box-shadow:none;transition:background-color .22s ease,color .22s ease,text-shadow .22s ease}
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="approved"]{--aja-pill-bg:#d9f2e2;--aja-pill-ink:#205f3a;--aja-pill-active:#227043}
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="returned"]{--aja-pill-bg:#fce8d6;--aja-pill-ink:#854512;--aja-pill-active:#93501d}
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status="disapproved"]{--aja-pill-bg:#fbe0e5;--aja-pill-ink:#9f203a;--aja-pill-active:#a82540}
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancelled]{--aja-pill-bg:#fce1e5;--aja-pill-ink:#a51f35;--aja-pill-active:#b1263d}
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancellation_pending]{--aja-pill-bg:#ffedcb;--aja-pill-ink:#855411;--aja-pill-active:#916018}
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=cancelled][data-cancellation-kind=late]{--aja-pill-bg:#ffe5cd;--aja-pill-ink:#8b4814;--aja-pill-active:#9b521c}
+.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status){--aja-pill-bg:var(--filing-status-bg);--aja-pill-ink:var(--filing-status-ink);--aja-pill-active:var(--filing-status-active);display:inline-block;vertical-align:middle;box-sizing:border-box;min-height:23px;max-width:100%;padding:4px 10px;border:0;border-radius:999px;font-size:10px;font-weight:700;line-height:15px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;background-color:var(--aja-pill-bg);color:var(--aja-pill-ink);box-shadow:none;transition:background-color .22s ease,color .22s ease,text-shadow .22s ease}
 .workspace #aja-filings-panel :is(.admin-aja-table,.aja-filings-table) tr:is(:hover,:focus-within) :is(.admin-aja-status-chip,.aja-filing-status){background-color:var(--aja-pill-active);color:#fff;text-shadow:0 0 4px #ffffff30;box-shadow:none}
 .workspace #aja-filings-panel .admin-aja-message{margin:0 0 10px;font-size:11px;color:#a12a45}
 .workspace #aja-filings-panel .admin-aja-footer{padding:10px 1px 0;color:#607a9e;font-size:10px;flex:none}
@@ -1618,19 +1612,11 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #attendance-register-panel #register-rows tr:has([data-employee])>td:not(.directory-action-cell),.workspace #employee-profile-panel #profile-rows tr:has([data-profile-more])>td:not(.directory-action-cell){cursor:pointer}
 .workspace #employee-profile-panel:has(#profile-archive-toggle[aria-pressed=true]) #profile-rows tr>td:not(.directory-action-cell){cursor:default}
 
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=scheduled]{--aja-pill-bg:#e1ebfa;--aja-pill-ink:#315b96;--aja-pill-active:#315b96}
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=plan_cancelled]{--aja-pill-bg:#fce1e5;--aja-pill-ink:#a51f35;--aja-pill-active:#b1263d}
-.aja-review-chip[data-status=scheduled]{background:#e1ebfa;color:#315b96}
-.aja-review-chip[data-status=plan_cancelled]{background:#fce1e5;color:#a51f35}
 #admin-aja-paper[hidden],#admin-aja-plan-details[hidden]{display:none!important}
 .aja-plan-details{width:min(460px,100%);box-sizing:border-box;margin:24px auto;padding:24px;border:1px solid #dce6f4;border-radius:14px;background:#fff;color:#243e68;display:grid;gap:16px}
 .aja-plan-details small,.aja-evidence-detail{display:block;font-size:11px;color:#526b8c;line-height:1.5;overflow-wrap:anywhere}
 .aja-plan-details p{margin:4px 0 0;overflow-wrap:anywhere}
 
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=authorized]{--aja-pill-bg:#c5daf8;--aja-pill-ink:#244f91;--aja-pill-active:#315b96}
-.workspace #aja-filings-panel :is(.admin-aja-status-chip,.aja-filing-status)[data-status=authorization_denied]{--aja-pill-bg:#fbe0e5;--aja-pill-ink:#9f203a;--aja-pill-active:#a82540}
-.aja-review-chip[data-status=authorized]{background:#c5daf8;color:#244f91}
-.aja-review-chip[data-status=authorization_denied]{background:#fbe0e5;color:#9f203a}
 #admin-aja-authorization-form .aja-auth-reason{display:grid;gap:5px;font-size:11px;color:#52688a;font-weight:650}
 #admin-aja-authorization-form .admin-aja-review-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-top:2px}
 #admin-aja-preview-dialog #admin-aja-authorization-form .admin-aja-review-actions .button{width:100%;min-width:0;padding-inline:6px;white-space:normal;height:33px;min-height:33px;font-size:11px;border-radius:8px}
@@ -1694,32 +1680,25 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .travel-review-dialog[open]{animation:workspace-toast-enter .22s ease both}
 .travel-review-dialog .travel-draft-header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;background:#f7faff;border-bottom:1px solid #dce5f2}
 .travel-review-dialog h3{margin:0;font-size:15px;font-weight:700;color:#20375f}
-.travel-review-dialog .travel-dialog-close{display:grid;place-items:center;width:29px;height:29px;padding:0;border:0;background:#fbe8ed;color:#a92c49;border-radius:8px;cursor:pointer;transition:background .18s,color .18s}
-.travel-review-dialog .travel-dialog-close:hover{background:#f3ced8;color:#8f1b36}
-.travel-review-dialog .travel-dialog-close svg{width:16px;height:16px}
 .travel-dialog-body{padding:12px 16px}
 .travel-dialog-notice{font-size:11px;line-height:1.5;color:#52688a;margin:0 0 10px}
-.travel-dialog-context{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:12px;margin:0 0 12px;padding:2px 12px 10px;border-bottom:1px solid #dce5f2}
-.travel-dialog-context>div{min-width:0}
+.travel-dialog-context{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px;margin:0 0 12px;padding:2px 0 0}
+.travel-dialog-context>div{min-width:0;padding:0 10px}
 .travel-dialog-context dt,.travel-dialog-details dt{font-size:10.5px;font-weight:500;line-height:1.4;color:#657997;margin:0 0 4px}
 .travel-dialog-context dd{font-size:11.5px;font-weight:650;line-height:1.45;color:#243e68;margin:0;overflow-wrap:anywhere}
 .travel-dialog-context dd{min-height:21px;display:flex;align-items:center}
-.travel-review-dialog .travel-dialog-context .travel-status{display:inline-flex;align-items:center;max-width:100%;box-sizing:border-box;padding:3px 8px;border:0;border-radius:5px;background:#f4e9d2;color:#79551c;font-size:10.5px;font-weight:650;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
-.travel-review-dialog .travel-dialog-context .travel-status[data-status=approved]{background:#e0eee5;color:#285f40}
-.travel-review-dialog .travel-dialog-context .travel-status:is([data-status=cancelled],[data-status=disapproved]){background:#f5dce3;color:#99233f}
-.travel-dialog-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;padding:0;border:1px solid #dce5f2;background:#fbfdff;border-radius:10px;overflow:hidden}
-.travel-dialog-details>div{padding:10px 12px;min-width:0;border-bottom:1px solid #e1e8f2;align-content:start}
+.travel-review-dialog .travel-dialog-context .travel-status{display:inline-flex;align-items:center;max-width:100%;box-sizing:border-box;padding:4px 10px;border:0;border-radius:999px;background:var(--filing-status-bg);color:var(--filing-status-ink);font-size:10px;font-weight:700;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.travel-dialog-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;margin:0;padding:0;border:0;background:transparent;overflow:visible}
+.travel-dialog-details>div{padding:9px 11px;min-width:0;min-height:49px;box-sizing:border-box;border:0;border-radius:8px;background:#f8fbfe;align-content:start}
 .travel-dialog-details>div[data-field="Destination"],.travel-dialog-details>div[data-field="Purpose"]{grid-column:1/-1}
-.travel-dialog-details>div[data-field="Purpose"]{border-bottom:0}
+.travel-dialog-details>div[data-field="Purpose"]{min-height:65px}
 .travel-dialog-details dd{font-size:12px;font-weight:650;line-height:1.5;color:#243e68;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .travel-dialog-details>div[data-field="Purpose"] dd{font-weight:500}
 @media(max-width:360px){.travel-dialog-context,.travel-dialog-details{grid-template-columns:minmax(0,1fr)}}
 .travel-review-dialog .travel-draft-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px 14px;border-top:1px solid #dce5f2}
 .travel-review-dialog .travel-draft-footer[hidden],.travel-review-dialog [hidden]{display:none!important}
 .travel-verify-check{margin-top:10px}
-.travel-status{display:inline-block;padding:4px 9px;border-radius:999px;background:#fff0c8;color:#765012;font-size:10px;font-weight:700;white-space:nowrap}
-.travel-status[data-status=approved]{background:#d9f2e2;color:#205f3a}
-.travel-status:is([data-status=cancelled],[data-status=disapproved]){background:#fbe0e5;color:#9f203a}
+.travel-status[data-status]{display:inline-flex;align-items:center;justify-content:center;padding:4px 10px;border-radius:999px;background:var(--filing-status-bg);color:var(--filing-status-ink);font-size:10px;font-weight:700;white-space:nowrap}
 .workspace .content-shell .page .travel-history-panel{display:flex;flex:1;min-height:0;min-width:0;width:100%;max-width:none;box-sizing:border-box;align-self:stretch;flex-direction:column;overflow:hidden;background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15}
 .workspace .travel-history-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px;gap:10px}
 .workspace .travel-history-heading h2{margin:0;font-size:15px;font-weight:700;color:#20375f}
@@ -1848,3 +1827,9 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 
 /* Shared destructive-action palette, distinct from dismissal and restoration. */
 :root{--filing-danger:#c13e58;--filing-danger-hover:#ac304a;--filing-danger-active:#9c2942;--filing-danger-soft:#f5d5dd;--filing-danger-soft-hover:#edc2ce;--filing-danger-soft-active:#e8b5c4;--filing-danger-ink:#99233f;--filing-danger-border:#e6b2c0;--filing-danger-disabled-bg:#f3e8ed;--filing-danger-disabled-ink:#9a7582;--filing-danger-focus:#cf6674;--filing-danger-shadow:#b3264818}
+
+/* Filing statuses share a single semantic palette. Attendance event badges are separate. */
+:is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status,.travel-status[data-status]){--filing-status-bg:#e9e0f6;--filing-status-ink:#604184;--filing-status-active:#73539b}
+:is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status,.travel-status[data-status]):is([data-status=authorized],[data-status=approved],[data-status=scheduled],[data-status=verified]){--filing-status-bg:#dbe8f9;--filing-status-ink:#31558b;--filing-status-active:#315b96}
+:is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status,.travel-status[data-status]):is([data-status=authorization_denied],[data-status=disapproved],[data-status=cancelled],[data-status=plan_cancelled]){--filing-status-bg:#f5dce3;--filing-status-ink:#99233f;--filing-status-active:#a82540}
+:is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status,.travel-status[data-status])[data-status=returned]{--filing-status-bg:#f7ead5;--filing-status-ink:#80531f;--filing-status-active:#80531f}
