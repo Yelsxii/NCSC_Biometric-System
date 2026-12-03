@@ -542,9 +542,10 @@ function selectPage(page){
   if(group)employeeExpandedGroups.add(group);
   employeeOpenFlyout='';
   renderEmployeeDocumentGroups();
-  $('section-name').textContent=page==='filings'?'My AJA Filings':page==='travel-history'?'My Travel Orders':page==='travel'?'Travel Order':'AJA / Official Business';
+  $('section-name').textContent=page==='filings'?'My AJA Filings':page==='travel-history'?'My Travel Orders':page==='travel'?'Travel Order':page==='leave'?'Leave Management':page==='leave-history'?'My Leave Applications':'AJA / Official Business';
   if(page==='travel')updateTravelSummary();
   if(page==='travel-history')void loadTravelHistory();
+  window.NcscLeave?.enter(page);
 }
 let filingToastTimer=null, lastFilingRefreshError='';
 function clearFilingToast(){
@@ -972,7 +973,7 @@ document.querySelectorAll('#workspace [data-doc-toggle]').forEach(button=>button
   setEmployeeDocumentGroup(button.dataset.docToggle,button.getAttribute('aria-expanded')!=='true');
 }));
 document.querySelectorAll('#workspace .nav-item[data-page]').forEach(button=>button.addEventListener('click',()=>{
-  if(busyFiling||filingActionBusy)return;
+  if(busyFiling||filingActionBusy||window.NcscLeave?.busy())return;
   if(employeeCompactRail.matches)button.closest('[data-doc-group]')?.querySelector('[data-doc-toggle]')?.focus({preventScroll:true});
   selectPage(button.dataset.page);historyMessage('');if(button.dataset.page==='filings')loadFilings();
 }));
@@ -1192,6 +1193,7 @@ $('aja-preview-cancel').addEventListener('click',()=>{
   openFilingCancellation({reference:filing.reference,owner:account,trigger:$('aja-preview-cancel'),approved:!!filing.can_cancel,late:!!filing.can_request_cancel,planned:!!filing.is_plan,status:filing.status});
 });
 function show(user){
+  window.NcscLeave?.reset();
   employeeExpandedGroups.clear();employeeExpandedGroups.add('aja');employeeOpenFlyout='';
   clearPreview();if($('aja-completion-dialog').open)$('aja-completion-dialog').close();completionContext=null;account=user;cachedFilings=null;employeeAjaBulkRestoring=false;$('employee-aja-search').value='';syncAjaStatusFilter($('employee-aja-status-filter'),[],filingStatusLabel);employeeAjaFilterControl?.refresh();showArchivedFilings=false;updateArchiveNavigation();historyVersion++;filingRefreshPending=false;lastFilingRefreshError='';clearFilingToast();historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
   if($('travel-draft-dialog').open)$('travel-draft-dialog').close();travelForm.reset();$('travel-draft-details').replaceChildren();resetTravelHistory();
