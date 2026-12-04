@@ -64,7 +64,7 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
     if calculation["mode"] == "working" and working == 0:
         raise ValueError("Select a period with at least one scheduled working day.")
     cap = STRICT_WORK_LIMITS.get(leave_type)
-    if cap is not None and working is not None and working > cap and not calculation.get("working_days_provisional"):
+    if cap is not None and working is not None and working > cap:
         raise ValueError(f"{leave_type} allows up to {cap} working days per standard request.")
     calculation["version"] = VALIDATION_VERSION
     return calculation
