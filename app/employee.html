@@ -9,14 +9,14 @@
   <link rel="stylesheet" href="/static/workspace.css?v=employees-233">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=63">
-  <link rel="stylesheet" href="/static/employee-portal.css?v=91">
-  <link rel="stylesheet" href="/static/leave-management.css?v=20">
+  <link rel="stylesheet" href="/static/employee-portal.css?v=92">
+  <link rel="stylesheet" href="/static/leave-management.css?v=21">
   <link rel="stylesheet" href="/static/picker-theme.css?v=11">
   <script src="/static/aja-archive-selection.js?v=5" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
   <script src="/static/travel-order-display.js?v=1" defer></script>
   <script src="/static/action-feedback.js?v=1" defer></script>
-  <script src="/static/employee-portal.js?v=85" defer></script>
+  <script src="/static/employee-portal.js?v=86" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=12" defer></script>
 </head>
@@ -158,11 +158,11 @@
                       <div class="aja-summary-heading"><h3>Application summary</h3><span id="aja-completion">0 of 4</span></div>
                       <progress id="aja-progress" max="4" value="0" aria-label="Completed required fields"></progress>
                       <div class="aja-trip-ticket filing-summary-ticket aja-filing-ticket">
-                        <div class="aja-ticket-date"><div class="aja-ticket-date-heading"><span class="aja-ticket-label">Date/s</span><span id="aja-ticket-date-count" class="aja-ticket-count hidden"></span></div><div id="summary-dates" class="aja-ticket-date-values"><span class="aja-ticket-date-empty">—</span></div></div>
+                        <div class="aja-ticket-date"><div class="aja-ticket-date-heading"><span class="aja-ticket-label">Date/s</span><span id="aja-ticket-date-count" class="aja-ticket-count filing-summary-pill hidden"></span></div><div id="summary-dates" class="aja-ticket-date-values"><span class="aja-ticket-date-empty">—</span></div></div>
                         <div class="aja-ticket-route"><div class="aja-ticket-stop"><span class="aja-ticket-label">From</span><strong id="summary-origin">—</strong></div><div class="aja-ticket-connector" id="aja-route-connector" aria-hidden="true"><span class="aja-route-track"></span><span class="aja-route-trail"><svg class="aja-route-head" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 2 4 4-4 4"/></svg></span></div><div class="aja-ticket-stop"><span class="aja-ticket-label">To</span><strong id="summary-destination">—</strong></div></div>
-                        <div class="filing-summary-metrics aja-schedule-metrics"><div class="aja-ticket-times" id="aja-summary-shared"><div><span class="aja-ticket-label">Departure</span><strong id="summary-departure">—</strong></div><div class="aja-ticket-duration"><span id="aja-ticket-duration">—</span></div><div><span class="aja-ticket-label">Return</span><strong id="summary-return_time">—</strong></div></div>
+                        <div class="filing-summary-metrics aja-schedule-metrics"><div class="aja-ticket-times" id="aja-summary-shared"><div><span class="aja-ticket-label">Departure</span><strong id="summary-departure">—</strong></div><div class="aja-ticket-duration"><span id="aja-ticket-duration" class="filing-summary-pill is-empty">—</span></div><div><span class="aja-ticket-label">Return</span><strong id="summary-return_time">—</strong></div></div>
                         <div id="aja-summary-individual" class="hidden aja-ticket-daily"><span class="aja-ticket-label">Daily schedules</span><div id="aja-summary-days"></div></div>
-                        <div class="aja-ticket-footer"><span>Official business</span><span id="aja-ticket-forms">—</span></div></div>
+                        <div class="aja-ticket-footer"><span>Official business</span><span id="aja-ticket-forms" class="filing-summary-pill is-empty">—</span></div></div>
                       </div>
                     </section>
                   </aside>
@@ -204,11 +204,11 @@
             <div class="aja-summary-heading"><h3>Application summary</h3><span id="travel-progress-label">0 of 4</span></div>
             <progress id="travel-progress" max="4" value="0" aria-label="Completed required fields"></progress>
             <div class="aja-trip-ticket filing-summary-ticket travel-ticket"><div class="aja-ticket-date">
-              <div class="aja-ticket-date-heading"><span class="aja-ticket-label">Travel period</span><span id="travel-day-count" class="aja-ticket-count" hidden></span></div>
+              <div class="aja-ticket-date-heading"><span class="aja-ticket-label">Travel period</span><span id="travel-day-count" class="aja-ticket-count filing-summary-pill" hidden></span></div>
               <div class="aja-ticket-date-values"><strong id="travel-summary-dates">—</strong></div>
             </div>
             <div class="filing-summary-metrics travel-detail-metrics"><dl class="aja-summary-list travel-summary-fields"><div><dt>Travel Order No.</dt><dd id="travel-summary-number">—</dd></div><div><dt>Destination</dt><dd id="travel-summary-destination">—</dd></div><div class="travel-summary-purpose"><dt>Purpose</dt><dd id="travel-summary-purpose">—</dd></div></dl>
-            <div class="aja-ticket-footer"><span>Travel Order</span><span>Full-day coverage</span></div></div></div>
+            <div class="aja-ticket-footer"><span>Travel Order</span><span class="filing-summary-pill">Full-day coverage</span></div></div></div>
             </section>
           </aside>
         </div>
@@ -250,7 +250,7 @@
       <div class="aja-trip-ticket filing-summary-ticket leave-summary-ticket">
         <dl class="leave-summary-overview"><div><dt>Type of leave</dt><dd id="leave-summary-type">—</dd></div></dl>
         <div class="leave-summary-period">
-          <div class="leave-summary-caption"><span>Inclusive dates</span><span id="leave-summary-session" class="leave-summary-session">Full day</span></div>
+          <div class="leave-summary-caption"><span>Inclusive dates</span><span id="leave-summary-session" class="leave-summary-session filing-summary-pill">Full day</span></div>
           <div class="leave-summary-route">
             <dl><dt>From</dt><dd id="leave-summary-start">—</dd></dl>
             <div class="aja-ticket-connector" id="leave-route-connector" aria-hidden="true"><span class="aja-route-track"></span><span class="aja-route-trail"><svg class="aja-route-head" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 2 4 4-4 4"/></svg></span></div>

@@ -177,10 +177,13 @@ function updateSummary(){
   $('aja-summary-individual').classList.toggle('hidden',!individual);
   const dateCount=$('aja-ticket-date-count');
   dateCount.textContent=dates.length+' '+(dates.length===1?'day':'days');dateCount.classList.toggle('hidden',!dates.length);
-  $('aja-ticket-duration').textContent=tripDuration($('departure').value,$('return_time').value)||'—';
+  const duration=tripDuration($('departure').value,$('return_time').value);
+  $('aja-ticket-duration').textContent=duration||'—';
+  $('aja-ticket-duration').classList.toggle('is-empty',!duration);
   const formCount=expectedForms(days);
   const schedulesReady=days.length>0&&days.every(day=>tripDuration(day.departure,day.return_time));
   $('aja-ticket-forms').textContent=schedulesReady?(formCount===1?'1 form expected':formCount+' forms expected'):'—';
+  $('aja-ticket-forms').classList.toggle('is-empty',!schedulesReady);
   $('aja-summary-days').replaceChildren();
   if(individual)for(const day of days){
     const row=document.createElement('div');row.className='aja-daily-summary';

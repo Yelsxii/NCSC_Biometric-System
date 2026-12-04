@@ -678,9 +678,17 @@
   min-height:16px;gap:6px;
 }
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket .aja-ticket-date-heading .aja-ticket-label{margin:0}
-.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket .aja-ticket-count{
-  padding:0;background:transparent;border:0;border-radius:0;color:#52647f;font-size:10px;font-weight:600;
+/* Reserve the heading height even while the optional day count is hidden. */
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket .aja-ticket-date-heading{min-height:20px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .filing-summary-ticket .filing-summary-pill{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  box-sizing:border-box;min-height:20px;max-width:100%;padding:2px 8px;
+  border:0;border-radius:999px;background:#dce8fa;color:#244b9a;
+  font-size:10px;font-weight:650;line-height:1.4;white-space:nowrap;box-shadow:none;
 }
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .filing-summary-ticket .filing-summary-pill:is(.hidden,[hidden]){display:none}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .filing-summary-ticket .filing-summary-pill.is-empty{background:transparent;padding-inline:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket .filing-summary-metrics .filing-summary-pill:not(.is-empty){background:#d4e2f7}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket :is(.aja-ticket-date-empty,.aja-ticket-date-chip:only-child,#travel-summary-dates){
   display:block;padding:0;background:transparent;border:0;color:#244b9a;
   font-size:15px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;

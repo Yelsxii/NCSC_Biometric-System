@@ -173,12 +173,9 @@
 /* Duration lives on the existing Inclusive dates heading line. All three
    options share exactly the same row height, so the form never reflows. */
 .workspace #leave-pilot-panel .leave-summary-caption{
-  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:20px;
 }
-.workspace #leave-pilot-panel .leave-summary-session{
-  display:block;flex:0 0 84px;margin:0;text-align:right;white-space:nowrap;
-  color:#52647f;font-size:10px;font-weight:600;line-height:1.4;
-}
+.workspace #leave-pilot-panel .leave-summary-session{margin:0}
 .workspace #leave-pilot-panel .leave-summary-ticket .leave-summary-metrics{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
   align-items:start;align-content:start;align-self:stretch;min-height:76px;
