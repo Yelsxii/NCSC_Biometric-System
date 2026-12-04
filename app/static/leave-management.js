@@ -7,7 +7,7 @@
   const labels={"pending":"Pending review","recommended":"For decision","returned":"Returned","approval_recorded":"Approval recorded","disapproval_recorded":"Disapproval recorded","cancelled":"Cancelled"};
   const statusLabel=r=>r.status==="recommended"?(r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"For decision"):(labels[r.status]||"For review");
   const mappedDetailTypes=new Set(["Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Others"]);
-  const options={"Maternity Leave":["105-day entitlement","120-day solo parent entitlement","60-day entitlement","30-day extension","Other HR-verified arrangement"],"Vacation Leave":["Within the Philippines","Abroad"],"Special Privilege Leave":["Within the Philippines","Abroad"],"Sick Leave":["In Hospital","Out Patient"],"Study Leave":["Completion of Master's Degree","BAR/Board Examination Review"]};
+  const options={"Vacation Leave":["Within the Philippines","Abroad"],"Special Privilege Leave":["Within the Philippines","Abroad"],"Sick Leave":["In Hospital","Out Patient"],"Study Leave":["Completion of Master's Degree","BAR/Board Examination Review"]};
   const identity=()=>admin?session:account;
   const activePage=()=>document.querySelector("#workspace .nav-item[data-page].active")?.dataset.page;
   let rows=[], selected=null, generation=0, busy=false, writing=false, showArchived=false, archiveBusy=false, leaveSelection=null;
@@ -339,7 +339,7 @@
     grid.dataset.leaveType=type;
     grid.dataset.hasOptions=String(!!values.length);
     details.dataset.compact=String(type==="Vacation Leave"||type==="Special Privilege Leave");
-    $("leave-option-caption").textContent=type==="Maternity Leave"?"Maternity entitlement":type==="Sick Leave"?"Classification":type==="Study Leave"?"Purpose of study leave":"Location";
+    $("leave-option-caption").textContent=type==="Sick Leave"?"Classification":type==="Study Leave"?"Purpose of study leave":"Location";
     const medical=type==="Sick Leave"||type==="Special Leave Benefits for Women";
     const applicable=mappedDetailTypes.has(type);
     if(details.dataset.type!==type)form.elements.details.value="";
@@ -377,13 +377,13 @@
   }
   let quoteKey="",quoteResult=null,quotePending=false,quoteTimer=null,quoteEpoch=0;
   function refreshQuote(d,valid){
-    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,d.allocated_days].join("|"):"";
+    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option].join("|"):"";
     if(key!==quoteKey){
       quoteKey=key;quoteResult=null;quotePending=!!key;
       clearTimeout(quoteTimer);const epoch=++quoteEpoch,owner=identity();
       if(key)quoteTimer=setTimeout(async()=>{
         try{
-          const params=new URLSearchParams({leave_type:d.leave_type,start_date:d.start_date,end_date:d.end_date,session:d.session,detail_option:d.detail_option||"",allocated_days:d.allocated_days||"0"});
+          const params=new URLSearchParams({leave_type:d.leave_type,start_date:d.start_date,end_date:d.end_date,session:d.session,detail_option:d.detail_option||""});
           const result=await request("leave/computation?"+params);
           if(epoch!==quoteEpoch||owner!==identity())return;
           quoteResult=result;
@@ -416,13 +416,10 @@
     const fullOnly=fields.leave_type.value==="Maternity Leave";
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
-    const allocationAllowed=fullOnly&&["105-day entitlement","120-day solo parent entitlement"].includes(fields.detail_option.value);
-    $("leave-allocation-field").hidden=!allocationAllowed;
-    if(!allocationAllowed)fields.allocated_days.value="0";
     const d=Object.fromEntries([...form.querySelectorAll("input,select,textarea")].filter(el=>el.name).map(el=>[el.name,el.value])),s=d.start_date,e=d.end_date;
     form.elements.end_date.min=s||"2000-01-01";
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
-    const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0)&&(!fullOnly||!!d.detail_option);
+    const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0);
     text("leave-summary-type",d.leave_type);
     text("leave-summary-start",dateText(s));text("leave-summary-end",dateText(e));
     // Reuse the AJA route animation. Do not replay it on unrelated edits.
@@ -496,6 +493,7 @@
     const history=$("leave-review-history");history.replaceChildren();
     function field(label,value){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;div.append(name,data);history.append(div);}
     if(r.leave_type==="Maternity Leave"&&r.calculation?.maternity_basis){field("Maternity entitlement",r.calculation.maternity_basis);if(r.calculation.allocated_days)field("Allocated days",String(r.calculation.allocated_days));}
+    else if(r.leave_type==="Maternity Leave"&&r.calculation?.possible_allocated_days){field("Possible allocation",r.calculation.possible_allocated_days+" day(s) · unverified");}
     field("Recommendation",r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"");
     if(r.status==="returned")field("Reason for return",r.review_note);
     field("Previous office reference",r.decision_reference);
@@ -781,8 +779,7 @@
     enhanceSelect(form.elements.leave_type);
     enhanceChoice(form.elements.session,()=>"segments");
     enhanceChoice(form.elements.commutation,()=>"radio");
-    enhanceChoice(form.elements.detail_option,()=>["Study Leave","Maternity Leave"].includes(form.elements.leave_type.value)?"radio-stack":"radio");
-    enhanceSelect(form.elements.allocated_days);
+    enhanceChoice(form.elements.detail_option,()=>form.elements.leave_type.value==="Study Leave"?"radio-stack":"radio");
     dateControl=enhanceDates();refreshForm();
   }
   enhanceSelect($("leave-filter"));
