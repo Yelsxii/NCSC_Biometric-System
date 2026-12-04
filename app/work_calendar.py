@@ -162,29 +162,50 @@ def work_plan(rules,code,day,holiday=False):
 def anomaly_dates(con,start,end):
     # Only recent completed office days. Never infer a suspension from silence.
     today = now_local().date()
-    first = max(date.fromisoformat(start),today-timedelta(days=14),date(2026,12,4))
-    last = min(date.fromisoformat(end),today)
+    first = max(date.fromisoformat(start),date(2026,12,4))
+    last = min(date.fromisoformat(end),today+timedelta(days=1))
     codes = sorted(authorized_ids(con))
     if len(codes)<3 or first>=last:
         return set()
     seen = {r[0] for r in con.execute("SELECT DISTINCT substr(happened_at,1,10) FROM active_punches WHERE happened_at>=? AND happened_at<? AND employee_code IN ("+",".join("?" for _ in codes)+")",(first.isoformat(),last.isoformat(),*codes))}
     overrides = {r[0]:r[1] for r in con.execute("SELECT attendance_date,holiday_name FROM attendance_calendar WHERE attendance_date>=? AND attendance_date<?",(first.isoformat(),last.isoformat()))}
-    return {d.isoformat() for i in range((last-first).days) if (d:=first+timedelta(days=i)).weekday()<5 and not overrides.get(d.isoformat(),national_holiday(d.isoformat())) and d.isoformat() not in seen}
+    rules = load_rules(con,first.isoformat(),last.isoformat())
+    gaps = set()
+    for i in range((last-first).days):
+        d = first+timedelta(days=i)
+        key = d.isoformat()
+        if key in seen or overrides.get(key,national_holiday(key)):
+            continue
+        plans = [work_plan(rules,code,d) for code in codes]
+        expected = [p for p in plans if p["required_minutes"] and not p["wfh"]]
+        if len(expected)<3:
+            continue
+        if d==today and minute(now_local().strftime("%H:%M"))<max(b for p in expected for a,b in p["required"]):
+            continue
+        gaps.add(key)
+    return gaps
 
 def calendar_data():
     today = now_local().date()
     with closing(connect()) as con:
         rows = [dict(r)|{"employees":json.loads(r["employee_codes"])} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,reference,remarks FROM work_arrangements ORDER BY start_at DESC,id DESC LIMIT 250")]
         employees = [dict(r) for r in con.execute("SELECT employee_code,display_name,department FROM employees ORDER BY display_name")]
-        anomalies = sorted(anomaly_dates(con,(today-timedelta(days=14)).isoformat(),today.isoformat()),reverse=True)
+        anomalies = sorted(anomaly_dates(con,(today-timedelta(days=14)).isoformat(),(today+timedelta(days=1)).isoformat()),reverse=True)
     return {"arrangements":rows,"employees":employees,"anomalies":anomalies,"now":now_local().isoformat(sep=" ")}
 
 def apply_day(day,plan,anomaly=False):
     """Modify derived monitoring only; no fake time slots or automatic credit."""
     day["work_plan"] = plan
-    if day["is_future"]:
+    if day.get("calendar",{}).get("holiday_name"):
         return
     metrics = day["monitoring"]
+    if day["is_future"] and plan["rules"]:
+        if not plan["required_minutes"] and (plan["suspended_minutes"] or plan["modified"]):
+            day["work_offday"] = True
+            day["work_calendar_remark"] = day["display_remark"] = "Scheduled suspension" if plan["suspended_minutes"] else "Scheduled rest day"
+        return
+    if day["is_future"]:
+        return
     label = ""
     if plan["rules"] and (plan["modified"] or plan["suspended_minutes"] or plan["wfh"]):
         if not plan["required_minutes"] and (plan["suspended_minutes"] or plan["modified"]):
