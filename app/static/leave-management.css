@@ -240,8 +240,8 @@
 #leave-review-dialog .admin-aja-review-actions:not(:has(button:not([hidden]))){display:none}
 #leave-review-dialog .admin-aja-review-actions .button.primary:not(:disabled){background:#244b9a;color:#fff}
 #leave-review-dialog .admin-aja-review-actions .button.primary:not(:disabled):is(:hover,:focus-visible){background:#3065c4;box-shadow:0 3px 9px #3065c42c;transform:translateY(-1px)}
-#leave-review-dialog .admin-aja-review-actions :is([data-leave-action=cancel],[data-leave-action=return],[data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
-#leave-review-dialog .admin-aja-review-actions :is([data-leave-action=cancel],[data-leave-action=return],[data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft-hover,#f1c7d3);color:var(--filing-danger-ink,#92213f);transform:translateY(-1px);box-shadow:0 3px 8px var(--filing-danger-shadow,#92213f18)}
+#leave-review-dialog .admin-aja-review-actions :is([data-leave-action=cancel],[data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
+#leave-review-dialog .admin-aja-review-actions :is([data-leave-action=cancel],[data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft-hover,#f1c7d3);color:var(--filing-danger-ink,#92213f);transform:translateY(-1px);box-shadow:0 3px 8px var(--filing-danger-shadow,#92213f18)}
 #leave-review-dialog .admin-aja-review-actions [data-leave-action=cancel][data-confirm]:not(:disabled){background:var(--filing-danger,#ac304a);color:#fff}
 #leave-review-dialog .leave-cancel-confirm{margin:0;padding:8px;border-radius:7px;background:#fbe2e7;color:#92213f;font-size:11px;line-height:1.45}
 #leave-review-dialog.is-loading #leave-form-preview-stage,#leave-review-dialog.preview-failed #leave-form-preview-stage{display:grid;place-items:center;padding:16px}
@@ -273,10 +273,8 @@
 #leave-review-dialog .leave-hr-actions .button{width:100%;min-width:0;min-height:33px;height:auto;padding:7px 5px;line-height:1.25;white-space:normal;text-align:center;overflow-wrap:break-word}
 #leave-review-dialog .leave-return-footer{display:flex;flex:0 0 auto;justify-content:flex-end;align-items:center;margin-top:auto;padding-top:12px}
 #leave-review-dialog .leave-return-footer:not(:has(button:not([hidden]))){display:none}
-#leave-review-dialog .leave-return-footer .leave-return-action{flex:0 0 auto;width:auto;min-height:28px;height:28px;padding:4px 12px;font-weight:600}
-#leave-review-dialog .leave-return-footer .leave-return-action:not(:disabled){background:transparent;color:#526b8b;box-shadow:none}
-#leave-review-dialog .leave-return-footer .leave-return-action:not(:disabled):is(:hover,:focus-visible){background:#e4edf9;color:#244b9a;box-shadow:none;transform:none}
-#leave-review-dialog .leave-return-footer .leave-return-action:disabled{background:transparent;color:#8293b0}
-#leave-review-dialog .leave-return-footer .leave-return-action[data-reason-active=true]:not(:disabled){background:#e4edf9;color:#244b9a;outline-color:#9fb9de}
+#leave-review-dialog .leave-return-footer .leave-return-action{flex:0 0 auto;width:auto;min-height:33px;height:33px;padding:0 14px;font-weight:650}
 #leave-review-dialog .leave-hr-actions :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled){background:#f7edf1;color:var(--filing-danger-ink,#92213f)}
 #leave-review-dialog .leave-hr-actions :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
+
+#leave-review-dialog .leave-return-footer .leave-return-action[data-reason-active=true]:not(:disabled){outline-color:var(--filing-danger-focus)}
