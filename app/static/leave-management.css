@@ -198,8 +198,7 @@
 /* Leave list uses the same profile-table, filing toolbar, chips and row actions as AJA. */
 .workspace #leave-list-panel .panel-header{justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
 .workspace #leave-list-panel .panel-header h2{font-size:15px;color:#20375f;font-weight:700}
-.workspace #leave-list-panel .leave-table{table-layout:fixed;width:100%;min-width:830px}
-.workspace #leave-list-panel .leave-table.admin-aja-table{min-width:1060px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table){table-layout:fixed;width:100%;min-width:830px}
 .workspace #leave-list-panel .leave-col-number{width:42px}
 .workspace #leave-list-panel .leave-col-employee{width:21%}
 .workspace #leave-list-panel .leave-col-reference{width:132px}
@@ -211,14 +210,10 @@
 .workspace #leave-list-panel .admin-aja-table :is(.leave-col-actions,.actions-column){width:90px;min-width:90px;max-width:90px}
 .workspace #leave-list-panel .leave-number{text-align:center;font-variant-numeric:tabular-nums;padding-inline:4px}
 .workspace #leave-list-panel .leave-reference{font-size:10.5px;overflow-wrap:anywhere}
-.workspace #leave-list-panel .leave-table :is(.leave-filed,.leave-period-cell){font-size:10.5px;white-space:normal;word-break:normal;overflow-wrap:normal;font-variant-numeric:tabular-nums}
+.workspace #leave-list-panel .leave-table :is(.leave-filed,.leave-period-cell){white-space:normal;word-break:normal;overflow-wrap:normal}
 .workspace #leave-list-panel .leave-table .leave-filed{white-space:nowrap}
 .workspace #leave-list-panel .leave-table .leave-type-cell{white-space:normal;word-break:normal;overflow-wrap:break-word}
 .workspace #leave-list-panel .leave-table th{white-space:nowrap}
-.workspace #leave-list-panel .leave-table tbody tr:not(:hover) .directory-action-cell{background:#eaf1fa;box-shadow:none}
-.workspace #leave-list-panel .leave-table tbody tr:nth-child(even):not(:hover) .directory-action-cell{background:#f7f9fc}
-.workspace #leave-list-panel .leave-table tbody tr:hover .directory-action-cell{box-shadow:none}
-.workspace #leave-list-panel .leave-table .actions-column{box-shadow:none}
 .workspace #leave-list-panel .leave-table tr:has(button[data-leave-reference])>td:not(.directory-action-cell){cursor:pointer}
 .workspace #leave-list-panel .directory-action-cell{padding-inline:4px}
 .workspace #leave-list-panel .leave-table td .aja-filing-status,.workspace #leave-list-panel .leave-table td .admin-aja-status-chip{max-width:100%}

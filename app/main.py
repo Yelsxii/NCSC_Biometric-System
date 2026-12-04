@@ -1092,8 +1092,24 @@ def admin_aja_archive(reference: str, payload: AdminAjaArchiveInput, request: Re
 def admin_travel_orders(response: Response, user: dict = Depends(require_admin)):
     response.headers["Cache-Control"] = "no-store"
     with closing(connect()) as con:
-        return {"orders": [travel_order_metadata(row) for row in con.execute(
-            "SELECT * FROM travel_orders ORDER BY id DESC")]}
+        return {"orders": [travel_order_metadata(row) | {"unread": bool(row["unread"])} for row in con.execute(
+            """SELECT t.*, (t.status='pending' AND NOT EXISTS
+                (SELECT 1 FROM filing_hr_seen s WHERE s.kind='travel' AND s.reference=t.reference)) AS unread
+                FROM travel_orders t ORDER BY t.id DESC""")]}
+
+
+@app.post("/api/admin/filings/{kind}/{reference}/seen")
+def admin_filing_seen(kind: Literal["travel", "leave"], reference: str, request: Request,
+                      user: dict = Depends(require_admin)):
+    require_csrf(request)
+    table = "travel_orders" if kind == "travel" else "leave_applications"
+    with closing(connect()) as con, con:
+        if con.execute(f"SELECT 1 FROM {table} WHERE reference=?", (reference,)).fetchone() is None:
+            raise HTTPException(404, "Filing not found.")
+        con.execute("""INSERT INTO filing_hr_seen(kind,reference,seen_by) VALUES(?,?,?)
+            ON CONFLICT(kind,reference) DO UPDATE SET seen_by=excluded.seen_by,seen_at=CURRENT_TIMESTAMP""",
+            (kind, reference, user["id"]))
+    return {"unread": False}
 
 
 class AdminTravelReviewInput(BaseModel):
@@ -1296,7 +1312,12 @@ def admin_aja_cancellation_review(reference: str, payload: AdminAjaCancellationI
 @app.get("/api/leave/applications")
 def admin_leave_list(response: Response,user=Depends(require_admin)):
     response.headers["Cache-Control"] = "no-store"
-    return list_leaves()
+    result = list_leaves()
+    with closing(connect()) as con:
+        seen = {row["reference"] for row in con.execute("SELECT reference FROM filing_hr_seen WHERE kind='leave'")}
+    for row in result["applications"]:
+        row["unread"] = row["status"] == "pending" and row["reference"] not in seen
+    return result
 
 @app.get("/api/leave/applications/{reference}")
 def admin_leave_detail(reference: str,response: Response,user=Depends(require_admin)):

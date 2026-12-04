@@ -259,10 +259,11 @@
     if(!scoped.length){const tr=rowsNode.insertRow(),td=tr.insertCell();td.colSpan=admin?8:7;td.className="table-empty";td.textContent=rows.length?"No matching applications.":"No leave applications yet.";}
     for(const [i,r] of scoped.entries()){
       const tr=rowsNode.insertRow();
+      if(admin&&r.unread)tr.classList.add("admin-aja-unread");
       const addCell=(value,cls)=>{const td=tr.insertCell();td.className=cls;td.textContent=value??"—";return td};
       addCell(i+1,"id-cell leave-number");
       if(admin){const td=tr.insertCell(),name=document.createElement("strong"),dep=document.createElement("small");td.className="admin-aja-employee-cell";name.textContent=r.employee_name;dep.textContent=r.department||"—";td.append(name,dep);}
-      addCell(r.reference,"id-cell leave-reference");
+      addCell(r.reference,"id-cell leave-reference"+(admin?" admin-aja-reference-cell":""));
       addCell(filedText(r.filed_at),"department-name leave-filed");
       addCell(period(r),"department-name leave-period-cell");
       addCell(r.leave_type,"profile-position-cell leave-type-cell");
@@ -279,7 +280,8 @@
       }
       cell.append(button);tr.addEventListener("dblclick",e=>{if(!e.target.closest("button")){closeActionMenu();void open(r.reference);}});
     }
-    text("leave-count","Showing "+scoped.length+" of "+rows.length+" applications");
+    const unread=admin?rows.filter(r=>r.unread).length:0;
+    text("leave-count",scoped.length+" of "+rows.length+" applications"+(unread?" · "+unread+" unread":""));
   }
   async function load(){
     const owner=identity(),token=++generation;if(!owner)return;
@@ -369,6 +371,11 @@
       if(admin){$("leave-review-controls").hidden=!["pending","recommended"].includes(r.status);$("leave-decision-field").hidden=r.status!=="recommended";$("leave-review-note").value="";$("leave-decision-reference").value="";}
       dialog.querySelectorAll("[data-leave-action]").forEach(b=>{const action=b.dataset.leaveAction;b.hidden=admin?(r.status==="pending"?!["recommend","return"].includes(action):r.status==="recommended"?!action.startsWith("record_"):true):r.status!=="pending";});
       dialog.showModal();if(focusCancel&&!admin&&r.status==="pending")dialog.querySelector("[data-leave-action=cancel]").focus({preventScroll:true});
+      if(admin&&rows.some(row=>row.reference===reference&&row.unread)){
+        try{await api("/api/admin/filings/leave/"+encodeURIComponent(reference)+"/seen",{method:"POST",body:JSON.stringify({})});
+          if(isCurrent(owner,token)){rows=rows.map(row=>row.reference===reference?{...row,unread:false}:row);render();}
+        }catch(e){if(isCurrent(owner,token))notify(e.message);}
+      }
     }catch(e){if(isCurrent(owner,token))text("leave-count",e.message)}
     finally{if(isCurrent(owner,token))setBusy(false)}
   }

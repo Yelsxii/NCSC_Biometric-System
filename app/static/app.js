@@ -2473,10 +2473,13 @@ function renderAdminTravel(){
   const host=$('admin-travel-rows'),term=$('admin-travel-search').value.trim().toLowerCase(),filter=$('admin-travel-filter').value;
   const rows=adminTravelRows.filter(r=>(filter==='all'||r.status===filter)&&[r.employee_name,r.order_number,formatTravelOrderNumber(r.order_number),r.reference,r.destination,r.purpose].join(' ').toLowerCase().includes(term));
   host.replaceChildren();if(!rows.length){const td=host.insertRow().insertCell();td.colSpan=8;td.className='table-empty';td.textContent=adminTravelReady?'No matching Travel Orders.':'Loading Travel Orders…';}
-  rows.forEach((r,i)=>{const tr=host.insertRow();[i+1,r.employee_name,formatTravelOrderNumber(r.order_number),adminAjaFiled(r.filed_at),adminTravelPeriod(r),r.destination].forEach((value,index)=>{const cell=tr.insertCell();cell.className=index===0?'id-cell travel-row-number':index===2?'id-cell travel-reference-cell':'profile-position-cell';cell.textContent=value;});
+  rows.forEach((r,i)=>{const tr=host.insertRow();tr.classList.toggle('admin-aja-unread',!!r.unread);
+    const number=tr.insertCell();number.className='id-cell admin-aja-number-cell';number.textContent=i+1;
+    const employee=tr.insertCell(),name=document.createElement('strong'),dept=document.createElement('small');employee.className='admin-aja-employee-cell';name.textContent=r.employee_name;dept.textContent=r.department||'—';employee.append(name,dept);
+    [formatTravelOrderNumber(r.order_number),adminAjaFiled(r.filed_at),adminTravelPeriod(r),r.destination].forEach((value,index)=>{const cell=tr.insertCell();cell.className=index===0?'id-cell admin-aja-reference-cell':'department-name';cell.textContent=value;});
     const badge=document.createElement('span');badge.className='travel-status';badge.dataset.status=r.status;badge.textContent=adminTravelLabels[r.status]||r.status;tr.insertCell().append(badge);
-    const cell=tr.insertCell(),btn=document.createElement('button');cell.className='directory-action-cell';btn.type='button';btn.className='button '+(r.status==='pending'?'primary':'outline')+' row-action';btn.textContent=r.status==='pending'?'Review':'View';btn.addEventListener('click',()=>openAdminTravel(r));cell.append(btn);tr.addEventListener('dblclick',e=>{if(!e.target.closest('button')&&!$('admin-travel-dialog').open)openAdminTravel(r);});
-  });$('admin-travel-count').textContent=rows.length+' of '+adminTravelRows.length+' filings';
+    const cell=tr.insertCell(),btn=document.createElement('button');cell.className='directory-action-cell';btn.type='button';btn.className='button '+(r.status==='pending'?'primary':'outline')+' row-action admin-aja-review-action';btn.dataset.actionKind=r.status==='pending'?'review':'view';btn.textContent=r.status==='pending'?'Review':'View';btn.addEventListener('click',()=>openAdminTravel(r));cell.append(btn);tr.addEventListener('dblclick',e=>{if(!e.target.closest('button')&&!$('admin-travel-dialog').open)openAdminTravel(r);});
+  });const unread=adminTravelRows.filter(r=>r.unread).length;$('admin-travel-count').textContent=rows.length+' of '+adminTravelRows.length+' filings'+(unread?' · '+unread+' unread':'');
 }
 async function loadAdminTravel(quiet=false){
   if(session?.role!=='admin'||currentPage!=='travel-orders')return;
@@ -2500,6 +2503,13 @@ function openAdminTravel(r){
   const pending=r.status==='pending';$('admin-travel-confirm-wrap').hidden=!pending;$('admin-travel-confirm').checked=false;
   $('admin-travel-footer').hidden=!pending;$('admin-travel-approve').hidden=!pending;$('admin-travel-approve').disabled=true;$('admin-travel-decline').hidden=!pending;
   $('admin-travel-dialog').showModal();
+  if(r.unread){
+    const owner=session;
+    void api('/api/admin/filings/travel/'+encodeURIComponent(r.reference)+'/seen',{method:'POST',body:JSON.stringify({})}).then(()=>{
+      if(owner!==session)return;
+      adminTravelVersion++;adminTravelRows=adminTravelRows.map(row=>row.reference===r.reference?{...row,unread:false}:row);renderAdminTravel();
+    }).catch(err=>{if(owner===session)toast(err.message,true);});
+  }
 }
 async function reviewAdminTravel(decision){
   const r=adminTravelSelected,owner=session;if(!r||r.status!=='pending'||adminTravelBusy||decision==='approved'&&!$('admin-travel-confirm').checked)return;

@@ -310,6 +310,13 @@ CREATE TABLE IF NOT EXISTS aja_hr_seen (
  seen_by INTEGER NOT NULL REFERENCES users(id),
  seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS filing_hr_seen (
+ kind TEXT NOT NULL CHECK(kind IN ('travel','leave')),
+ reference TEXT NOT NULL,
+ seen_by INTEGER NOT NULL REFERENCES users(id),
+ seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(kind,reference)
+);
 CREATE TABLE IF NOT EXISTS aja_filing_deletions (
  filing_id INTEGER PRIMARY KEY REFERENCES aja_filings(id),
  original_fingerprint TEXT NOT NULL,
@@ -472,7 +479,8 @@ def initialize() -> None:
                  "aja-hr-inbox" if "aja_hr_seen" not in tables else
                  "travel-orders-and-hr-archive" if "travel_orders" not in tables or "aja_hr_archive" not in tables else
                  "travel-employee-archive" if "travel_employee_archive" not in tables else
-                 "leave-applications" if "leave_applications" not in tables else None)
+                 "leave-applications" if "leave_applications" not in tables else
+                 "filing-hr-inbox" if "filing_hr_seen" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
