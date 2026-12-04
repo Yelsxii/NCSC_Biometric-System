@@ -381,8 +381,20 @@
     const note=$("leave-computation-note");
     text("leave-summary-days-label",quoteResult?.summary_label||"Working days");
     text("leave-summary-days",quotePending?"…":quoteResult?.summary_days==null?"—":String(quoteResult.summary_days));
-    const message=quoteResult?.error||[quoteResult?.instruction,...(quoteResult?.warnings||[])].filter(Boolean).join(" ");
-    note.textContent=message;note.hidden=!message;
+    const items=quoteResult?.error?[{kind:"error",message:quoteResult.error}]:[
+      {kind:"guidance",message:quoteResult?.instruction},
+      ...(quoteResult?.warnings||[]).map(message=>({kind:"warning",message}))
+    ].filter(item=>item.message);
+    // Separate advisory lines without hiding any of the computation warnings.
+    const signature=JSON.stringify(items);
+    if(note.dataset.signature!==signature){
+      note.dataset.signature=signature;
+      note.replaceChildren(...items.map(({kind,message})=>{
+        const line=document.createElement("p");line.className="leave-computation-line";line.dataset.kind=kind;
+        line.textContent=message;return line;
+      }));
+    }
+    note.hidden=!items.length;
     return !!key&&!quotePending&&!!quoteResult&&!quoteResult.error;
   }
   function refreshForm(){
@@ -582,7 +594,9 @@
         return w;
       });
       const notice=$("leave-form-preview-warnings");
-      notice.textContent=exceptions.join(" ");notice.hidden=!exceptions.length;
+      notice.replaceChildren(...exceptions.map(message=>{
+        const line=document.createElement("span");line.className="leave-preview-warning-line";line.textContent=message;return line;
+      }));notice.hidden=!exceptions.length;
       formCanExport=!admin&&result.can_export===true;
       showLeavePages();
     }catch(e){if(epoch===formPreviewEpoch&&preview.open){formPages=[];pagesHost.hidden=true;preview.classList.remove("is-loading");preview.classList.add("preview-failed");loading.hidden=false;loading.textContent="Document preview unavailable";$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;$("leave-form-retry").hidden=false;}}
