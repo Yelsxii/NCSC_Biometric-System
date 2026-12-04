@@ -187,7 +187,10 @@ def calibrate(folder):
                     bitmap.close()
             finally:
                 page.close()
-        front_a,front_b=(raster(doc,0) for doc in docs)
+        # The probe contains calibration artwork and is used only for the
+        # separate reverse-page check below. Compare the two native fronts.
+        front_a=raster(docs[0],0)
+        front_b=raster(docs[1],0)
         delta=ImageChops.difference(front_a,front_b)
         from PIL import ImageDraw
         mask=delta.copy()
@@ -214,6 +217,7 @@ def calibrate(folder):
     finally:
         for doc in docs: doc.close()
     (folder/"layout.json").write_text(json.dumps(layout,indent=2),encoding="utf-8")
+    print("Validated all 25 native checkbox glyphs and unchanged reverse page.")
 
 
 def build_leave_pdf(row, folder=TEMPLATE):
