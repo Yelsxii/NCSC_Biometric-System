@@ -319,14 +319,17 @@ def build_leave_pdf(row, folder=TEMPLATE):
         dates+=" ("+row["session"].upper()+")"
     put("dates",dates,"Inclusive dates",True)
     # The current stored count is only a weekday estimate, not a certified
-    # leave entitlement. Preserve the distinction on the generated form.
+    # leave entitlement. The application field displays the number only;
+    # HR verification remains necessary before certifying or approving leave.
     if row.get("estimated_weekdays") is not None:
         try:
             slots["days"]=working_days_slot(folder/"blank.pdf",slots["dates"])
         except ValueError:
             warnings.append("Number of working days could not be positioned safely; complete Section 6.C on the original form.")
         else:
-            put("days",format(float(row["estimated_weekdays"]),"g")+" (est.)","Number of working days applied for",True,preferred_size=11.5*layout["scale"])
+            put("days",format(float(row["estimated_weekdays"]),"g"),"Number of working days applied for",True,preferred_size=11.5*layout["scale"])
+            if row["leave_type"] == "Maternity Leave":
+                warnings.append("Section 6.C shows weekdays within the requested dates, not maternity leave duration or entitlement. Verify the applicable leave period with HR.")
     marks=[]
     leave=row["leave_type"]
     if leave=="Others":
