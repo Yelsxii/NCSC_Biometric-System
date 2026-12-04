@@ -154,6 +154,18 @@ CREATE TABLE IF NOT EXISTS leave_applications (
  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_leave_employee_period ON leave_applications(employee_code,start_date,end_date);
+CREATE TABLE IF NOT EXISTS leave_credit_entries (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ employee_code TEXT NOT NULL REFERENCES employees(employee_code),
+ bucket TEXT NOT NULL CHECK(bucket IN ('vacation','sick','wellness','special_privilege','solo_parent','emergency')),
+ credit_year INTEGER NOT NULL DEFAULT 0,
+ balance_units INTEGER NOT NULL CHECK(balance_units>=0),
+ as_of TEXT NOT NULL,
+ reference TEXT NOT NULL,
+ recorded_by INTEGER NOT NULL REFERENCES users(id),
+ recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_leave_credit_entries ON leave_credit_entries(employee_code,bucket,credit_year,id);
 CREATE TABLE IF NOT EXISTS leave_computations (
  reference TEXT PRIMARY KEY REFERENCES leave_applications(reference),
  calculation_json TEXT NOT NULL
@@ -500,7 +512,8 @@ def initialize() -> None:
                  "leave-applications" if "leave_applications" not in tables else
                  "filing-hr-inbox" if "filing_hr_seen" not in tables else
                  "leave-computation" if "leave_computations" not in tables else
-                 "work-calendar" if "work_arrangements" not in tables else None)
+                 "work-calendar" if "work_arrangements" not in tables else
+                 "leave-credits" if "leave_credit_entries" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
