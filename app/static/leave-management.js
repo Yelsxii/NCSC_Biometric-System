@@ -446,7 +446,11 @@
     if(busy||archiveBusy||!identity())return;
     const owner=identity(),token=++generation;setBusy(true);
     try{
-      const r=await request(listPath+"/"+encodeURIComponent(reference));
+      // Start rendering alongside the lightweight detail request, not after it.
+      const route=listPath+"/"+encodeURIComponent(reference);
+      const details=request(route);
+      const documentRequest=request(route+"/document").then(value=>({value}),error=>({error}));
+      const r=await details;
       if(!isCurrent(owner,token)||!["leave-history","leave-management"].includes(activePage()))return;
       selected=r;
       const status=$("leave-review-status");status.dataset.status=r.status;status.textContent=labels[r.status]||"For review";
@@ -477,7 +481,7 @@
       closeLeavePreview();
       dialog.showModal();
       dialog.querySelector(".admin-aja-review-panel").scrollTop=0;
-      void loadLeavePreview(r.reference,owner);
+      void loadLeavePreview(r.reference,owner,documentRequest);
 
       if(admin&&rows.some(row=>row.reference===reference&&row.unread)){
         try{await api("/api/admin/filings/leave/"+encodeURIComponent(reference)+"/seen",{method:"POST",body:JSON.stringify({})});
@@ -529,15 +533,18 @@
   $("leave-form-zoom-in").addEventListener("click",()=>{formScale=Math.min(2,(formScale??fitScale)+.15);applyLeaveZoom();});
   if(typeof ResizeObserver!=="undefined")new ResizeObserver(()=>{if(preview.open&&formScale===null)applyLeaveZoom();}).observe(stage);
   $("leave-form-retry").addEventListener("click",()=>{if(selected&&!busy&&identity())void loadLeavePreview(selected.reference,identity());});
-  async function loadLeavePreview(ref,owner){
+  async function loadLeavePreview(ref,owner,documentRequest=null){
     closeLeavePreview();const epoch=++formPreviewEpoch;
     formRef=ref;formScale=.75;fitScale=.75;
     preview.classList.add("is-loading");
     $("leave-form-preview-loading").hidden=false;
     const loading=$("leave-form-preview-loading");loading.replaceChildren();const spinner=document.createElement("span");spinner.setAttribute("aria-hidden","true");loading.append(spinner,document.createTextNode("Preparing document…"));
     try{
-      const result=await request(listPath+"/"+encodeURIComponent(ref)+"/document");
+      const outcome=documentRequest?await documentRequest:{value:await request(listPath+"/"+encodeURIComponent(ref)+"/document")};
+      if(outcome.error)throw outcome.error;
+      const result=outcome.value;
       if(epoch!==formPreviewEpoch||owner!==identity()||!preview.open||selected?.reference!==ref)return;
+      if(result.filing&&JSON.stringify(result.filing)!==JSON.stringify(selected))throw Error("This filing changed. Close and reopen the application to view its current document.");
       if(!Array.isArray(result.previews)||result.previews.length!==2)throw Error("Expected two original Folio pages.");
       formPages=result.previews;formVersion=result.version||"";
       preview.classList.remove("is-loading");loading.hidden=true;
