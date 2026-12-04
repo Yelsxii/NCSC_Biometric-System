@@ -342,7 +342,9 @@ def _build_leave_pdf(row, folder=TEMPLATE):
             put("days",format(float(working),"g"),"Number of working days applied for",True,preferred_size=11.5*layout["scale"])
     marks=[]
     leave=row["leave_type"]
-    if leave=="Allocated Maternity Leave":
+    if leave=="Wellness Leave":
+        put("40","Wellness Leave","Other leave type")
+    elif leave=="Allocated Maternity Leave":
         put("40","Allocated Maternity Leave","Other leave type")
     elif leave=="Others":
         put("40",row.get("details"),"Other leave type")
