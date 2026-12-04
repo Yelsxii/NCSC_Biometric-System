@@ -354,6 +354,15 @@
   function addDetail(list,label,value){
     const div=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");div.dataset.field=label;dt.textContent=label;dd.textContent=value||"—";div.append(dt,dd);list.append(div);
   }
+  function addReviewSection(host,title,fields,kind){
+    const visible=fields.filter(([,value,optional])=>!optional||String(value??"").trim());
+    if(!visible.length)return;
+    const section=document.createElement("section");section.className="leave-review-section";section.dataset.section=kind;
+    const heading=document.createElement("h4");heading.textContent=title;
+    const list=document.createElement("dl");list.className="travel-dialog-details";
+    for(const [label,value] of visible)addDetail(list,label,value);
+    section.append(heading,list);host.append(section);
+  }
   async function open(reference,focusCancel=false){
     if(busy||!identity())return;
     const owner=identity(),token=++generation;setBusy(true);
@@ -365,10 +374,24 @@
       const status=$("leave-review-status");status.dataset.status=r.status;status.textContent=labels[r.status]||"For review";
       text("leave-review-reference",r.reference);text("leave-review-filed",filedText(r.filed_at));
       const list=$("leave-review-data");list.replaceChildren();
-      for(const [label,value] of [["Employee",r.employee_name],["Position",r.position],["Department",r.department],["Type of leave",r.leave_type],["Inclusive dates",period(r)],["Estimated weekdays",String(r.estimated_weekdays)],["Commutation",r.commutation==="requested"?"Requested":"Not requested"]])addDetail(list,label,value);
-      for(const [label,value] of [["Details of leave",r.detail_option],["Additional details",r.details],["Review remarks",r.review_note],["Signed decision reference",r.decision_reference]])if(String(value??"").trim())addDetail(list,label,value);
+      const duration=r.session==="am"?"Half-day AM":r.session==="pm"?"Half-day PM":"Full day";
+      const dates=dateText(r.start_date)+(r.end_date!==r.start_date?" – "+dateText(r.end_date):"");
+      const detailLabel=["Vacation Leave","Special Privilege Leave"].includes(r.leave_type)?"Location":r.leave_type==="Sick Leave"?"Classification":r.leave_type==="Study Leave"?"Purpose of study leave":"Details of leave";
+      addReviewSection(list,"Employee information",[["Employee",r.employee_name],["Position",r.position],["Department / unit",r.department]],"employee");
+      addReviewSection(list,"Details of leave",[["Type of leave",r.leave_type],[detailLabel,r.detail_option,true],["Additional details",r.details,true]],"leave");
+      addReviewSection(list,"Leave period and commutation",[["Inclusive dates",dates],["Duration",duration],["Estimated weekdays",r.estimated_weekdays==null?"—":String(r.estimated_weekdays)],["Commutation",r.commutation==="requested"?"Requested":"Not requested"]],"period");
+      addReviewSection(list,"Recorded HR action",[["Review remarks",r.review_note,true],["Signed decision reference",r.decision_reference,true]],"action");
       error("leave-review-error","");
-      if(admin){$("leave-review-controls").hidden=!["pending","recommended"].includes(r.status);$("leave-decision-field").hidden=r.status!=="recommended";$("leave-review-note").value="";$("leave-decision-reference").value="";}
+      if(admin){
+        const finalStage=r.status==="recommended";
+        $("leave-review-controls").hidden=!["pending","recommended"].includes(r.status);
+        $("leave-decision-field").hidden=!finalStage;
+        $("leave-stage-title").textContent=finalStage?"Final decision recording":"Certification and recommendation";
+        $("leave-stage-hint").textContent=finalStage?"Record the decision already signed by the authorized official (7.C or 7.D). This does not certify leave credits or sign the form.":"Check the signed application, supporting requirements and official leave-credit certification (7.A) before recording a recommendation (7.B). Return incomplete applications for correction.";
+        $("leave-review-note-label").textContent=finalStage?"Decision remarks (optional)":"Review remarks (required to return)";
+        $("leave-review-note").placeholder=finalStage?"Record decision remarks, if applicable":"Enter review remarks or reason for return";
+        $("leave-review-note").value="";$("leave-decision-reference").value="";
+      }
       dialog.querySelectorAll("[data-leave-action]").forEach(b=>{const action=b.dataset.leaveAction;b.hidden=admin?(r.status==="pending"?!["recommend","return"].includes(action):r.status==="recommended"?!action.startsWith("record_"):true):r.status!=="pending";});
       dialog.showModal();if(focusCancel&&!admin&&r.status==="pending")dialog.querySelector("[data-leave-action=cancel]").focus({preventScroll:true});
       if(admin&&rows.some(row=>row.reference===reference&&row.unread)){

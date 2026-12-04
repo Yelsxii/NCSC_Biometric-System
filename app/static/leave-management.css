@@ -262,3 +262,18 @@
 @media(max-width:640px){#leave-review-dialog .leave-review-body{grid-template-columns:minmax(0,1fr);padding:8px}#leave-review-dialog .travel-preview-panel{grid-row:auto}}
 @media(max-width:360px){#leave-review-dialog .travel-dialog-details{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){#leave-review-dialog[open]{animation:none}#leave-review-dialog :is(button,input,textarea){transition:none;transform:none!important}}
+
+/* Form-aligned grouping: applicant, leave details, period and recorded action. */
+#leave-review-dialog .leave-review-sections{display:grid;gap:12px;align-content:start;min-width:0}
+#leave-review-dialog .leave-review-section{min-width:0;padding:11px 12px;background:#f2f5fa;border:0;border-radius:9px}
+#leave-review-dialog .leave-review-section h4,#leave-review-dialog .leave-stage-guidance h4{margin:0 0 9px;color:#385780;font-size:11px;line-height:1.4;font-weight:700}
+#leave-review-dialog .leave-review-section .travel-dialog-details{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+#leave-review-dialog .leave-review-section .travel-dialog-details>div[data-field="Employee"]{padding:0 0 8px;border-radius:0;background:transparent;border-bottom:1px solid #dce5f2}
+#leave-review-dialog .leave-review-section[data-section=leave] .travel-dialog-details>div[data-field="Additional details"]{padding-top:8px;border-top:1px solid #dce5f2}
+#leave-review-dialog .leave-review-section[data-section=period] .travel-dialog-details>div[data-field="Inclusive dates"]{grid-column:1/-1}
+#leave-review-dialog .leave-review-section[data-section=period] .travel-dialog-details>div[data-field="Inclusive dates"] dd{font-weight:700;color:#244b9a;font-size:13px}
+#leave-review-dialog .leave-review-section[data-section=period] .travel-dialog-details>div[data-field="Duration"] dd{display:inline-flex;width:auto;max-width:100%;align-self:flex-start;padding:3px 8px;background:#dce8fa;border-radius:999px;color:#244b9a;font-size:10px;font-weight:650}
+#leave-review-dialog .leave-stage-guidance{padding:10px;background:#eef3f9;border-radius:8px}
+#leave-review-dialog .leave-stage-guidance h4{margin-bottom:5px}
+#leave-review-dialog .leave-reference-hint{display:block;margin-top:5px;color:#657997;font-size:10px;font-weight:400;line-height:1.4}
+@media(max-width:420px){#leave-review-dialog .leave-review-section .travel-dialog-details{grid-template-columns:minmax(0,1fr)}}
