@@ -60,9 +60,9 @@ function open(day=today()){
   if(!data||busy||session?.role!=="admin")return;owner=session;ending=null;form.reset();form.elements.start_date.value=day;form.elements.end_date.value=day;
   const people=q("wc-employees");people.replaceChildren(...data.employees.map(e=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.name="employee";c.value=e.employee_code;l.append(c,document.createTextNode((e.display_name||e.employee_code)+(e.department?" · "+e.department:"")));l.dataset.department=e.department||"";return l;}));
   const departments=[...new Set(data.employees.map(e=>e.department).filter(Boolean))].sort();q("wc-department").replaceChildren(new Option("Select department",""),...departments.map(d=>new Option(d,d)));
-  q("wc-end-confirm").hidden=true;q("wc-create-fields").hidden=false;q("wc-dialog-title").textContent="New work arrangement";q("wc-save").textContent="Save arrangement";error("");sync();dialog.showModal();
+  q("wc-end-fields").hidden=true;q("wc-create-fields").hidden=false;q("wc-dialog-title").textContent="New work arrangement";q("wc-save").textContent="Save arrangement";error("");sync();dialog.showModal();
 }
-function confirmEnd(r){if(busy||session?.role!=="admin")return;owner=session;ending=r;q("wc-create-fields").hidden=true;q("wc-end-confirm").hidden=false;q("wc-end-confirm").textContent=r.kind==="suspension"?"End this suspension at the current minute? Earlier covered hours will be retained.":"Return to the regular arrangement starting tomorrow? Earlier effective dates will be retained.";q("wc-dialog-title").textContent="End arrangement";q("wc-save").textContent="Confirm end";error("");dialog.showModal();}
+function confirmEnd(r){if(busy||session?.role!=="admin")return;owner=session;ending=r;q("wc-create-fields").hidden=true;q("wc-end-fields").hidden=false;q("wc-end-confirm").textContent=r.kind==="suspension"?"Record the actual date and time work resumed. Earlier suspension coverage is retained.":"Choose the first day the regular arrangement resumes. Earlier effective dates are retained.";form.elements.resume_date.value=today();form.elements.resume_time.value=data.now.slice(11,16);form.elements.resume_reference.value="";q("wc-resume-time-field").hidden=r.kind!=="suspension";q("wc-dialog-title").textContent="End arrangement";q("wc-save").textContent="Confirm end";error("");dialog.showModal();}
 form.addEventListener("input",sync);form.addEventListener("change",sync);
 q("wc-department").addEventListener("change",()=>{const d=q("wc-department").value;if(d)for(const l of q("wc-employees").children){if(l.dataset.department===d)l.querySelector("input").checked=true;}sync();});
 q("wc-new").addEventListener("click",()=>open());q("wc-refresh").addEventListener("click",load);
@@ -79,8 +79,9 @@ form.addEventListener("submit",async e=>{
     payload={kind:f.kind.value,start_date:f.start_date.value,end_date:f.open_ended.checked?null:f.end_date.value,start_time:f.start_time.value,end_time:f.end_time.value,full_day:f.full_day.value==="true",employees,weekdays,work_start:f.work_start.value,break_start:f.break_start.value,break_end:f.break_end.value,work_end:f.work_end.value,reference:f.reference.value.trim(),remarks:f.remarks.value.trim()};
     if(!payload.reference){error("Enter the official order or announcement reference.");return;}
   }
+  else{payload={effective_date:f.resume_date.value,effective_time:ending.kind==="suspension"?f.resume_time.value:"00:00",reference:f.resume_reference.value.trim()};if(!payload.effective_date||!payload.effective_time||!payload.reference){error("Enter the effective resumption date, time and official reference.");return;}}
   busy=true;q("wc-save").disabled=true;q("wc-cancel").disabled=true;q("wc-close").disabled=true;error("");
-  try{await api(ending?"/api/work-calendar/"+ending.id+"/end":"/api/work-calendar",{method:"POST",...(ending?{}:{body:JSON.stringify(payload)})});if(owner===session){dialog.close();toast(ending?"Work arrangement ended.":"Work arrangement saved.");registerReady=false;await load();}}
+  try{await api(ending?"/api/work-calendar/"+ending.id+"/end":"/api/work-calendar",{method:"POST",body:JSON.stringify(payload)});if(owner===session){dialog.close();toast(ending?"Work arrangement ended.":"Work arrangement saved.");registerReady=false;await load();}}
   catch(e){if(owner===session)error(e.message)}
   finally{busy=false;q("wc-save").disabled=false;q("wc-cancel").disabled=false;q("wc-close").disabled=false;}
 });
