@@ -476,6 +476,14 @@
       if(prior)dialog.querySelector('[data-leave-action="'+prior+'"]')?.focus({preventScroll:true});
     });
   }
+  function showReviewHistory(r){
+    const history=$("leave-review-history");history.replaceChildren();
+    function field(label,value){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;div.append(name,data);history.append(div);}
+    field("Recommendation",r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"");
+    if(r.status==="returned")field("Reason for return",r.review_note);
+    field("Previous office reference",r.decision_reference);
+    history.hidden=!history.childElementCount;
+  }
   async function open(reference){
     if(busy||archiveBusy||!identity())return;
     const owner=identity(),token=++generation;setBusy(true);
@@ -489,16 +497,7 @@
       selected=r;
       const status=$("leave-review-status");status.dataset.status=r.status;status.textContent=statusLabel(r);
       text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);
-      function field(host,label,value){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;div.append(name,data);host.append(div);}
-
-      const recommendation=r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"";
-      const history=$("leave-review-history");history.replaceChildren();
-      field(history,"Recommendation",recommendation);
-      if(r.status==="returned")field(history,"Reason for return",r.review_note);
-      // The original form already displays recommendation/disapproval reasons.
-      // Old office references remain available in history, not as a required input.
-      field(history,"Previous office reference",r.decision_reference);
-      history.hidden=!history.childElementCount;
+      showReviewHistory(r);
       error("leave-review-error","");
       if(admin){
         const listed=rows.find(row=>row.reference===reference);
@@ -535,7 +534,7 @@
   function closeLeavePreview(){
     formPreviewEpoch++;clearLeavePrint();printLoading=false;downloadLoading=false;
     formCanExport=false;formPages=[];formRef="";formVersion="";pagesHost.hidden=true;paper.removeAttribute("src");backPaper.removeAttribute("src");
-    preview.classList.remove("is-loading","preview-failed");
+    preview.classList.remove("is-loading","is-refreshing","preview-failed");
     $("leave-form-preview-loading").hidden=true;$("leave-form-preview-zoom").hidden=true;
     $("leave-form-preview-error").hidden=true;$("leave-form-preview-warnings").hidden=true;$("leave-form-preview-warnings").textContent="";$("leave-form-retry").hidden=true;
     syncLeavePreviewControls();if(admin)updateReviewActions();
@@ -565,10 +564,11 @@
   $("leave-form-zoom-in").addEventListener("click",()=>{formScale=Math.min(2,(formScale??fitScale)+.15);applyLeaveZoom();});
   if(typeof ResizeObserver!=="undefined")new ResizeObserver(()=>{if(preview.open&&formScale===null)applyLeaveZoom();}).observe(stage);
   $("leave-form-retry").addEventListener("click",()=>{if(selected&&!busy&&identity())void loadLeavePreview(selected.reference,identity());});
-  async function loadLeavePreview(ref,owner,documentRequest=null){
+  async function loadLeavePreview(ref,owner,documentRequest=null,keepPosition=false){
+    const position=keepPosition?{scale:formScale,fit:fitScale,top:stage.scrollTop,left:stage.scrollLeft}:null;
     closeLeavePreview();const epoch=++formPreviewEpoch;
-    formRef=ref;formScale=.75;fitScale=.75;
-    preview.classList.add("is-loading");
+    formRef=ref;formScale=position?position.scale:.75;fitScale=position?position.fit:.75;
+    preview.classList.add(keepPosition?"is-refreshing":"is-loading");
     $("leave-form-preview-loading").hidden=false;
     const loading=$("leave-form-preview-loading");loading.replaceChildren();const spinner=document.createElement("span");spinner.setAttribute("aria-hidden","true");loading.append(spinner,document.createTextNode("Preparing document…"));
     try{
@@ -579,7 +579,7 @@
       if(result.filing&&JSON.stringify(result.filing)!==JSON.stringify(selected))throw Error("This filing changed. Close and reopen the application to view its current document.");
       if(!Array.isArray(result.previews)||result.previews.length!==2)throw Error("Expected two original Folio pages.");
       formPages=result.previews;formVersion=result.version||"";
-      preview.classList.remove("is-loading");loading.hidden=true;
+      preview.classList.remove("is-loading","is-refreshing");loading.hidden=true;
       $("leave-form-preview-zoom").hidden=false;
       // Routine policy explanations belong to the filing rules and original
       // reverse page. Only actionable exceptions appear in the viewer.
@@ -599,7 +599,8 @@
       }));notice.hidden=!exceptions.length;
       formCanExport=!admin&&result.can_export===true;
       showLeavePages();
-    }catch(e){if(epoch===formPreviewEpoch&&preview.open){formPages=[];pagesHost.hidden=true;preview.classList.remove("is-loading");preview.classList.add("preview-failed");loading.hidden=false;loading.textContent="Document preview unavailable";$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;$("leave-form-retry").hidden=false;}}
+      if(position){stage.scrollTop=position.top;stage.scrollLeft=position.left;}
+    }catch(e){if(epoch===formPreviewEpoch&&preview.open){formPages=[];pagesHost.hidden=true;preview.classList.remove("is-loading","is-refreshing");preview.classList.add("preview-failed");loading.hidden=false;loading.textContent="Document preview unavailable";$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;$("leave-form-retry").hidden=false;}}
     finally{if(epoch===formPreviewEpoch){syncLeavePreviewControls();if(admin)updateReviewActions();}}
   }
   if(!admin){
@@ -717,8 +718,29 @@
     const feedback=beginActionFeedback(b,copy[0],copy[1],["return","recommend_disapproval","record_disapproved","cancel"].includes(action),true);
     writing=true;setBusy(true);
     try{
-      await request(listPath+"/"+encodeURIComponent(ref)+(admin?"/review":"/cancel"),payload);
-      if(isCurrent(owner,token)){await feedback.success();if(isCurrent(owner,token)){feedback.reset();if(action==="cancel")resetPreviewCancellation(b);dialog.close();notify(admin?"Leave review recorded.":"Leave application cancelled.");void load();}}
+      const saved=await request(listPath+"/"+encodeURIComponent(ref)+(admin?"/review":"/cancel"),payload);
+      if(!isCurrent(owner,token))return;
+      const continueReview=admin&&action.startsWith("recommend")&&saved?.reference===ref&&saved.status==="recommended";
+      // Begin the updated document request while the recommendation success
+      // animation plays. Do not re-open the dialog or repeat the list request.
+      const nextDocument=continueReview?request(listPath+"/"+encodeURIComponent(ref)+"/document").then(value=>({value}),error=>({error})):null;
+      await feedback.success();
+      if(!isCurrent(owner,token))return;
+      feedback.reset();
+      if(continueReview){
+        selected=saved;
+        rows=rows.map(row=>row.reference===ref?{...row,...saved,unread:false}:row);
+        render();
+        const status=$("leave-review-status");status.dataset.status=saved.status;status.textContent=statusLabel(saved);
+        showReviewHistory(saved);
+        resetLeaveReason();$("leave-certification-verified").checked=false;
+        // The final decision must not be recorded against an outdated form.
+        // Keep the sidebar visible while its new document is rendered.
+        await loadLeavePreview(ref,owner,nextDocument,true);
+        return;
+      }
+      if(action==="cancel")resetPreviewCancellation(b);
+      dialog.close();notify(admin?"Leave review recorded.":"Leave application cancelled.");void load();
     }catch(e){if(isCurrent(owner,token))error("leave-review-error",e.message)}
     finally{feedback.reset();if(action==="cancel")resetPreviewCancellation(b);if(owner===identity()){writing=false;setBusy(false)}}
   }));
