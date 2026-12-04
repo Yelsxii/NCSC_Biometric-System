@@ -121,7 +121,13 @@ def live_status(day, now, arrival_time=""):
         updates = {e[3] for e in latest}
         update = next(iter(updates)) if len(updates) == 1 else "For review"
         return result(latest[0][1], stamp, latest[0][2], update=update)
-    if day.get("calendar", {}).get("holiday_name") or day.get("is_weekend"):
+    if day.get("work_offday"):
+        return result("offday",label=day.get("work_calendar_remark") or "Non-working day",reason="Authorized work calendar arrangement.")
+    if day.get("work_plan",{}).get("wfh"):
+        return result("review",label="WFH for verification",reason="Alternative attendance evidence required.")
+    if day.get("work_calendar_remark","").startswith("Attendance gap"):
+        return result("review",reason="No biometric entries across the monitored cohort; verify the source or office arrangement.")
+    if day.get("calendar", {}).get("holiday_name") or (day.get("is_weekend") and not day.get("work_plan",{}).get("modified")):
         return result("offday", reason=day.get("calendar", {}).get("holiday_name") or "Weekend")
     # Full-day statuses are already resolved by the DTR presentation layer.
     # They are not live punch events: leave the event timestamp empty.
