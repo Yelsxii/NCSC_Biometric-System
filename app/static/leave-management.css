@@ -207,10 +207,7 @@
 .workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-type{width:auto}
 .workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-status{width:145px}
 .workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-actions,.workspace #leave-list-panel .actions-column{width:60px;min-width:60px;max-width:60px}
-.workspace #leave-list-panel .admin-aja-table :is(.leave-col-actions,.actions-column){width:112px;min-width:112px;max-width:112px}
-.workspace #leave-list-panel .leave-row-actions{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0}
-.workspace #leave-list-panel .leave-row-actions .admin-aja-review-action{flex:0 0 auto}
-.workspace #leave-list-panel .leave-row-actions .profile-more{flex:0 0 24px}
+.workspace #leave-list-panel .admin-aja-table :is(.leave-col-actions,.actions-column){width:90px;min-width:90px;max-width:90px}
 .workspace #leave-list-panel .leave-number{text-align:center;font-variant-numeric:tabular-nums;padding-inline:4px}
 .workspace #leave-list-panel .leave-reference{font-size:10.5px;overflow-wrap:anywhere}
 .workspace #leave-list-panel .leave-table :is(.leave-filed,.leave-period-cell){white-space:normal;word-break:normal;overflow-wrap:normal}
