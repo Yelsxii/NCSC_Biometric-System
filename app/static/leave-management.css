@@ -292,5 +292,7 @@
 #leave-review-dialog .leave-hr-decision-footer .admin-aja-review-hint{font-size:11px;line-height:1.45}
 #leave-review-dialog .leave-hr-decision-footer .leave-hr-actions{padding-top:0;gap:8px}
 #leave-review-dialog .leave-hr-decision-footer .leave-hr-actions .button{min-height:33px;height:33px;padding:0 5px;font-size:11px;line-height:1.2;white-space:nowrap;overflow-wrap:normal}
-#leave-review-dialog .leave-hr-decision-footer .leave-return-footer{margin-top:0;padding-top:3px}
+/* Only the standalone secondary actions absorb spare panel height. */
+#leave-review-dialog .admin-aja-review-panel > :is(.leave-return-footer,.aja-preview-cancel-row){display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;margin-top:auto;padding-top:10px;min-width:0}
+#leave-review-dialog .admin-aja-review-panel > :is(.leave-return-footer,.aja-preview-cancel-row):not(:has(>button:not([hidden]))){display:none!important}
 #leave-review-dialog .leave-hr-decision-footer #leave-review-error{margin:0}
