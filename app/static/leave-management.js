@@ -6,7 +6,7 @@
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
   const labels={"pending":"Pending review","recommended":"For decision","returned":"Returned","approval_recorded":"Approval recorded","disapproval_recorded":"Disapproval recorded","cancelled":"Cancelled"};
   const statusLabel=r=>r.status==="recommended"?(r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"For decision"):(labels[r.status]||"For review");
-  const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave"]); // legacy records retain their purpose
+  const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave","Wellness Leave"]); // legacy records retain their purpose
   const allocationLabel="Allocated Maternity Leave";
   const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
   const mappedDetailTypes=new Set(["Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Others",...purposeTypes]);
@@ -361,7 +361,7 @@
     details.dataset.type=type;details.hidden=!applicable;
     $("leave-details-label").textContent=type==="Others"?"Specify other leave type":purposeTypes.has(type)?"Purpose of leave (optional)":medical?"Specify illness (confidential)": "Specify location";
     form.elements.details.required=type==="Others";
-    form.elements.details.placeholder=purposeTypes.has(type)?"Specify purpose or applicable arrangement, if needed":medical?"Enter applicable illness details":type==="Others"?"Enter leave type":"Specify place, if applicable";
+    form.elements.details.placeholder=type==="Wellness Leave"?"e.g., Personal wellness or rest and recovery (no medical details needed)":purposeTypes.has(type)?"Specify purpose or applicable arrangement, if needed":medical?"Enter applicable illness details":type==="Others"?"Enter leave type":"Specify place, if applicable";
   }
   function refreshLeaveProgress(){
     // Count only user-entered required fields, not default duration/commutation.
@@ -428,7 +428,7 @@
   }
   // Concise planning guidance, not a balance, eligibility decision or new form field.
   const leavePlanningNotes={
-    "Wellness Leave":["Up to 5 days annually under the standard CSC policy, subject to authorized allowance; maximum 3 days at a time.","Filing","File five days ahead except emergencies. Non-cumulative and non-commutable."],
+    "Wellness Leave":["Up to 5 days annually under the standard CSC policy, subject to authorized allowance; maximum 3 consecutive days per availment.","Filing","File five days ahead except emergencies. Non-cumulative and non-commutable."],
     "Vacation Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Filing","File at least 5 days in advance whenever possible for leave of one full day or more."],
     "Mandatory/Forced Leave":["5 working days annually, charged to vacation leave credits.","Conditions","Subject to eligibility and prior availment."],
     "Sick Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Requirement","Medical evidence is generally required for more than 5 successive days."],
