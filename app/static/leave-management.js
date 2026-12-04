@@ -419,7 +419,7 @@
     "Vacation Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Filing","File at least 5 days in advance whenever possible for leave of one full day or more."],
     "Mandatory/Forced Leave":["5 working days annually, charged to vacation leave credits.","Conditions","Subject to eligibility and prior availment."],
     "Sick Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Requirement","Medical evidence is generally required for more than 5 successive days."],
-    "Maternity Leave":["105 calendar days for live childbirth; 120 for qualified solo parents; 60 for miscarriage or emergency termination.","Conditions","Allocation and extensions require HR verification."],
+    "Maternity Leave":["105 calendar days for standard maternity leave (live childbirth).","Requirement","Provide proof of pregnancy; other applicable entitlements require HR verification."],
     "Paternity Leave":["7 working days per eligible delivery.","Conditions","Subject to the first four deliveries and prior availment."],
     "Special Privilege Leave":["Up to 3 working days per calendar year.","Filing","Seek approval one week in advance, except in emergencies."],
     "Solo Parent Leave":["Up to 7 working days annually.","Conditions","Subject to eligibility and prior availment."],
