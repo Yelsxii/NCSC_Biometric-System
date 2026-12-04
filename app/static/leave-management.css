@@ -252,16 +252,11 @@
 .workspace #leave-pilot-panel #leave-details-field[hidden]{display:none!important}
 #leave-review-dialog .leave-form-exception{flex:none;margin:0;color:#73521c;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
 #leave-review-dialog #leave-reason-field{display:flex;flex-direction:column;gap:6px}
-#leave-review-dialog #leave-reason-cancel{align-self:flex-end;min-height:26px;padding:3px 8px;font-size:11px}
-#leave-review-dialog .admin-aja-review-actions [data-reason-active=true]:not(:disabled){outline:2px solid #cf91a0;outline-offset:1px}
 
 /* Two physical Folio pages in one continuous, independently zoomable preview. */
 #leave-review-dialog #leave-form-pages{display:flex;flex-direction:column;align-items:center;gap:14px;width:max-content;min-width:100%;margin:0 auto}
 #leave-review-dialog #leave-form-pages img{display:block;max-width:none;flex:none;background:#fff;box-shadow:0 6px 25px #243e6b24;margin:0 auto;object-fit:contain}
 #leave-review-dialog.is-loading #leave-form-pages{display:none!important}
-#leave-review-dialog .leave-decision-confirm{display:flex;flex-direction:column;gap:7px;border:1px solid #dce5f1;border-radius:9px;background:#f7faff;padding:10px;color:#385780;font-size:11px;line-height:1.5}
-#leave-review-dialog .leave-decision-confirm p{margin:0}
-#leave-review-dialog #leave-decision-cancel{align-self:flex-end;min-height:26px;padding:3px 10px;font-size:11px}
 
 /* HR decisions: paired actions match AJA; returning an incomplete
    application is a separate, quiet secondary action, not a denial. */
@@ -274,7 +269,6 @@
 #leave-review-dialog .leave-hr-actions :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled){background:#f7edf1;color:var(--filing-danger-ink,#92213f)}
 #leave-review-dialog .leave-hr-actions :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
 
-#leave-review-dialog .leave-return-footer .leave-return-action[data-reason-active=true]:not(:disabled){outline-color:var(--filing-danger-focus)}
 
 #leave-list-panel #leave-archive-back[hidden],#leave-list-panel #leave-archive-toggle[hidden],#leave-list-panel #leave-new[hidden],#leave-action-menu button[hidden]{display:none!important}
 #leave-list-panel .list-footer{display:flex;justify-content:space-between;align-items:center}
@@ -296,3 +290,15 @@
 #leave-review-dialog .admin-aja-review-panel > :is(.leave-return-footer,.aja-preview-cancel-row){display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;margin-top:auto;padding-top:10px;min-width:0}
 #leave-review-dialog .admin-aja-review-panel > :is(.leave-return-footer,.aja-preview-cancel-row):not(:has(>button:not([hidden]))){display:none!important}
 #leave-review-dialog .leave-hr-decision-footer #leave-review-error{margin:0}
+
+/* A decision has one cancel and one explicit confirmation, never a competing
+   approval option. Keep the existing shared feedback surface and button sizes. */
+#leave-review-dialog[data-review-confirming] .leave-hr-actions{grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr)}
+#leave-review-dialog .leave-hr-actions .leave-review-back,#leave-review-dialog .leave-return-footer .leave-review-back{background:#f7faff;color:#52688a;border:1px solid #dce5f1;box-shadow:none}
+#leave-review-dialog .leave-review-back:not(:disabled):is(:hover,:focus-visible){background:#eaf0fa;color:#243e68;border-color:#b9cdef}
+#leave-review-dialog .leave-hr-actions [data-review-confirm]:not(:disabled){white-space:normal}
+#leave-review-dialog :is(.leave-hr-actions,.leave-return-footer) :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved],[data-leave-action=return])[data-review-confirm]:not(:disabled){background:var(--filing-danger);color:#fff;border-color:transparent;outline:none}
+#leave-review-dialog :is(.leave-hr-actions,.leave-return-footer) :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved],[data-leave-action=return])[data-review-confirm]:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-hover);color:#fff}
+#leave-review-dialog :is(.leave-hr-actions,.leave-return-footer) :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved],[data-leave-action=return])[data-review-confirm]:not(:disabled):active{background:var(--filing-danger-active)}
+#leave-review-dialog #leave-reason-field label{display:flex;flex-direction:column;gap:6px;color:#52688a;font-size:11px;font-weight:650}
+#leave-review-dialog #leave-review-note{display:block;resize:vertical;min-height:58px;max-height:140px}
