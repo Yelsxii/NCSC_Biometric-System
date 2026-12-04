@@ -373,3 +373,37 @@
 .workspace #leave-pilot-panel #leave-planning-note p{margin:0;min-width:0;overflow-wrap:anywhere;font:inherit;color:inherit}
 .workspace #leave-pilot-panel #leave-planning-entitlement{font-weight:600;color:#544b39}
 .workspace #leave-pilot-panel #leave-planning-note[hidden]{display:none!important}
+
+/* Certified credit balances: secondary information, existing HR palette. */
+.workspace #leave-pilot-panel .lc-employee-summary{margin-top:10px;padding-top:10px;border-top:1px solid #dce5f2;min-width:0;color:#526780}
+.lc-credit-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:650;color:#385780}
+.lc-credit-heading span{font-size:11px;color:#657997;font-weight:500}
+.lc-employee-summary dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 0}
+.lc-employee-summary dt{font-size:11px;color:#657997}
+.lc-employee-summary dd{margin:4px 0 0;font-size:19px;font-weight:650;color:#244b82;font-variant-numeric:tabular-nums}
+.lc-employee-summary dd.lc-negative{color:#9b3345}
+.lc-employee-summary p{font-size:10.5px;line-height:1.5;margin:7px 0 0;color:#657997}
+#leave-credit-dialog{width:min(750px,calc(100vw - 26px));max-height:calc(100dvh - 32px);padding:0;border:1px solid #dce5f2;border-radius:14px;background:#f8faff;color:#243e68;box-shadow:0 18px 60px #14265044}
+#leave-credit-dialog::backdrop{background:#20375f65;backdrop-filter:blur(3px)}
+#leave-credit-dialog .lc-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid #dce5f2}
+#leave-credit-dialog .lc-header h2{font-size:16px;margin:0}
+#leave-credit-dialog .lc-body{padding:16px 20px;max-height:calc(100dvh - 108px);overflow:auto;box-sizing:border-box}
+#leave-credit-dialog .lc-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+#leave-credit-dialog label{display:block;min-width:0;font-size:12px;font-weight:600;color:#385780}
+#leave-credit-dialog :is(input,select){box-sizing:border-box;width:100%;height:35px;margin-top:5px;border:1px solid #dce5f2;border-radius:7px;background:#fff;padding:6px 9px;color:#243e68;font:500 12px "Segoe UI",sans-serif}
+#leave-credit-dialog .lc-balances{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+#leave-credit-dialog .lc-balances>div{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px;border:1px solid #e0e8f3;border-radius:8px;background:#f0f5fc;font-size:11px;color:#526780}
+#leave-credit-dialog .lc-balances strong{font-size:16px;color:#244b82}
+#leave-credit-dialog .lc-balances small{font-size:10px;color:#657997}
+#leave-credit-dialog h3{font-size:13px;margin:0 0 10px}
+#leave-credit-dialog #lc-form{padding:12px 0;border-top:1px solid #dce5f2}
+#leave-credit-dialog .lc-hint{font-size:11px;color:#657997;margin:8px 0}
+#leave-credit-dialog .lc-actions{display:flex;justify-content:flex-end}
+#leave-credit-dialog #lc-error{color:#9b3345;font-size:12px}
+#leave-credit-dialog details{border-top:1px solid #dce5f2;padding-top:10px;font-size:12px}
+#leave-credit-dialog summary{cursor:pointer;font-weight:600;color:#385780}
+#leave-credit-dialog .lc-history-wrap{overflow:auto;margin-top:8px}
+#leave-credit-dialog table{width:100%;border-collapse:collapse;text-align:left;font-size:11px}
+#leave-credit-dialog th,#leave-credit-dialog td{padding:8px;border-bottom:1px solid #dce5f2;overflow-wrap:anywhere}
+#leave-credit-dialog [hidden]{display:none!important}
+@media(max-width:520px){#leave-credit-dialog .lc-grid,#leave-credit-dialog .lc-balances{grid-template-columns:1fr 1fr}#leave-credit-dialog .lc-body{padding:12px}}
