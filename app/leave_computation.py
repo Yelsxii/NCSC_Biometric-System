@@ -19,9 +19,8 @@ MATERNITY_BASES = {
     "Other HR-verified arrangement": None,
 }
 STRICT_WORK_LIMITS = {"Paternity Leave": 7, "Special Privilege Leave": 3,
-                      "Solo Parent Leave": 7, "Mandatory/Forced Leave": 5,
-                      "Allocated Maternity Leave": 7}
-VALIDATION_VERSION = "2026-12-04-v4"
+                      "Solo Parent Leave": 7, "Mandatory/Forced Leave": 5}
+VALIDATION_VERSION = "2026-12-04-v5"
 
 def validate_new_request(leave_type, start, end, session, calculation, detail_option="", allocated_days=0):
     """Validate dates without guessing eligibility or granting credits."""
@@ -59,7 +58,10 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             calculation["possible_maternity_base"] = candidates[0][0]
             calculation["possible_allocated_days"] = candidates[0][1]
     if leave_type == "Allocated Maternity Leave":
-        calculation["warnings"].append("Verify allocated leave against the signed CS Form No. 6a.")
+        calculation["allocation_claim"] = True
+        calculation["warnings"].append("HR must verify the approved Form 6a, remaining allocated days and applicable counting basis; maximum seven days in total per allocation.")
+        if calculation["working_days"] is not None and calculation["working_days"] > 7:
+            raise ValueError("The request exceeds seven scheduled working days. Verify the allocated period with HR.")
     working = calculation["working_days"]
     if calculation["mode"] == "working" and working == 0:
         raise ValueError("Select a period with at least one scheduled working day.")
@@ -78,7 +80,7 @@ RULES = {
     "Mandatory/Forced Leave": ("working", "Five annual forced-leave days; verify prior vacation leave and applicable exceptions."),
     "Sick Leave": ("working", "File on return; advance filing or leave over five days requires applicable medical evidence."),
     "Maternity Leave": ("calendar", "Continuous calendar period; HR verifies the applicable 105/60-day benefit, allocation or extension."),
-    "Allocated Maternity Leave": ("working", "Up to seven allocated days; signed Form 6a required."),
+    "Allocated Maternity Leave": ("review", "Allocated leave is separate from paternity leave; verify the approved notice and requested dates."),
     "Paternity Leave": ("working", "Seven working days per eligible delivery; HR verifies eligibility and prior availment."),
     "Special Privilege Leave": ("working", "Three days annually; file one week ahead except emergencies."),
     "Solo Parent Leave": ("working", "Up to seven working days annually; valid SPIC and applicable service requirement."),
