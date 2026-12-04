@@ -342,3 +342,27 @@
 @media(max-width:360px){
  #leave-review-dialog .leave-review-section .travel-dialog-details,#leave-review-dialog .leave-review-section[data-section=period] .travel-dialog-details,#leave-review-dialog .leave-review-panel .travel-dialog-context{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Official two-page Folio viewer, independent of the compact filing modal. */
+#leave-review-dialog .travel-record-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#leave-review-dialog .leave-view-form{display:inline-flex;align-items:center;gap:5px;height:27px;min-height:27px;padding:0 8px;background:#e5edf9;color:#315b96;border:0;border-radius:7px;font-size:10.5px}
+#leave-review-dialog .leave-view-form svg{width:13px;height:13px}
+#leave-review-dialog .leave-view-form:not(:disabled):is(:hover,:focus-visible){background:#cbdcf4;color:#244b9a}
+#leave-form-preview-dialog{width:min(1080px,calc(100vw - 28px));height:min(850px,calc(100dvh - 28px));max-height:calc(100dvh - 28px);padding:0;overflow:hidden;background:#e5edf7;border:1px solid #dce6f4}
+#leave-form-preview-dialog[open]{display:flex;flex-direction:column;animation:workspace-toast-enter .22s ease both}
+#leave-form-preview-dialog h2{margin:0;font-size:15px;color:#20375f}
+#leave-form-preview-reference{margin:4px 0 0;color:#657997;font-size:11px}
+#leave-form-preview-close svg{width:18px;height:18px}
+.leave-form-preview-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,232px);gap:10px;padding:10px;flex:1;min-height:0}
+.leave-form-preview-paper{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;background:#dce6f4;border-radius:11px;overflow:hidden}
+#leave-form-preview-image{display:block;height:auto;max-width:none;margin:0 auto;background:#fff;box-shadow:0 2px 8px #203b6620}
+#leave-form-preview-image[hidden],#leave-form-preview-dialog [hidden]{display:none!important}
+#leave-form-preview-loading{margin:20px;text-align:center;color:#52688a;font-size:12px}
+.leave-form-preview-controls{gap:12px;padding:14px}
+.leave-form-preview-controls .travel-dialog-context{display:grid;gap:8px}
+.leave-form-page-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.leave-form-page-switch .button[aria-pressed=true]{background:#244b9a;color:white;border-color:#244b9a}
+.leave-form-preview-controls .preview-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.leave-form-print-actions .button{flex:1 1 auto}
+@media(max-width:640px){.leave-form-preview-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.leave-form-preview-controls{max-height:31dvh;overflow:auto}.leave-form-preview-controls .preview-actions{margin-top:0}}
+@media(prefers-reduced-motion:reduce){#leave-form-preview-dialog[open]{animation:none}}

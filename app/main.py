@@ -27,6 +27,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.db import connect, initialize, register_scan_metadata
 from app.leave_management import LeaveReview, list_leaves, get_leave, review_leave
+from app.leave_print import build_leave_pdf
 from app.parser import MAX_BYTES, digest, parse_attlog
 from app.ingestion import insert_punches
 from app.k14_sync import run_sync, safe_error, start_background_sync, status_view, stop_background_sync
@@ -1323,6 +1324,13 @@ def admin_leave_list(response: Response,user=Depends(require_admin)):
 def admin_leave_detail(reference: str,response: Response,user=Depends(require_admin)):
     response.headers["Cache-Control"] = "no-store"
     return get_leave(reference)
+
+@app.get("/api/leave/applications/{reference}/document")
+def admin_leave_document(reference: str,response: Response,user=Depends(require_admin)):
+    response.headers["Cache-Control"] = "no-store"
+    pdf,warnings=build_leave_pdf(get_leave(reference))
+    return {"previews": render_saved_pdf(pdf)["previews"], "warnings": warnings}
+
 
 @app.post("/api/leave/applications/{reference}/review")
 def admin_leave_review(reference: str,payload: LeaveReview,request: Request,response: Response,user=Depends(require_admin)):

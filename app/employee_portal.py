@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.db import connect
 from app.leave_management import LeaveInput, list_leaves, get_leave, submit_leave, cancel_leave
+from app.leave_print import build_leave_pdf
 from app.security import check_password
 from app.aja_print import AjaPrintInput, AjaDraftPreviewInput, build_aja_pdf, folio_print_pdf
 
@@ -907,6 +908,17 @@ def employee_leave_list(response: Response,user=Depends(employee_user)):
 def employee_leave_detail(reference: str,response: Response,user=Depends(employee_user)):
     response.headers["Cache-Control"] = "no-store"
     return get_leave(reference,user["employee_code"])
+
+@router.get("/api/employee-portal/leave/applications/{reference}/document")
+def employee_leave_document(reference: str,response: Response,user=Depends(employee_user)):
+    response.headers["Cache-Control"] = "no-store"
+    row=get_leave(reference,user["employee_code"])
+    pdf,warnings=build_leave_pdf(row)
+    rendered=render_saved_pdf(pdf)
+    if row["status"] in ("cancelled","returned"):
+        rendered.pop("pdf",None)
+    return {**rendered,"warnings":warnings}
+
 
 @router.post("/api/employee-portal/leave/applications",status_code=201)
 def employee_leave_submit(payload: LeaveInput,request: Request,response: Response,user=Depends(employee_user)):
