@@ -429,8 +429,7 @@
         const finalStage=r.status==="recommended";
         $("leave-review-controls").hidden=!["pending","recommended"].includes(r.status);
         $("leave-decision-field").hidden=true;$("leave-recommendation-check").hidden=finalStage;
-        $("leave-stage-title").textContent=finalStage?"Final decision recording":"Certification and recommendation";
-        $("leave-stage-hint").textContent=finalStage?"Record the authorized official’s signed decision (7.C or 7.D).":"Check Section 7.A, then record the authorized officer's recommendation (7.B). Return incomplete applications for correction.";
+        $("leave-stage-title").textContent=finalStage?"Final decision":"Recommendation";
         resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions();
       }
       dialog.querySelectorAll("[data-leave-action]").forEach(b=>{const action=b.dataset.leaveAction;b.hidden=admin?(r.status==="pending"?!["recommend","recommend_disapproval","return"].includes(action):r.status==="recommended"?!action.startsWith("record_"):true):r.status!=="pending";});
@@ -462,7 +461,7 @@
     formPdfUrl=null;formPages=[];formRef="";formVersion="";pagesHost.hidden=true;paper.removeAttribute("src");backPaper.removeAttribute("src");
     preview.classList.remove("is-loading","preview-failed");
     $("leave-form-preview-loading").hidden=true;$("leave-form-preview-zoom").hidden=true;
-    $("leave-form-preview-error").hidden=true;$("leave-form-preview-warnings").hidden=true;$("leave-form-preview-warnings").open=false;$("leave-form-retry").hidden=true;
+    $("leave-form-preview-error").hidden=true;$("leave-form-preview-warnings").hidden=true;$("leave-form-preview-warnings").textContent="";$("leave-form-retry").hidden=true;
     syncLeavePreviewControls();if(admin)updateReviewActions();
   }
   function applyLeaveZoom(){
@@ -503,7 +502,20 @@
       formPages=result.previews;formVersion=result.version||"";
       preview.classList.remove("is-loading");loading.hidden=true;
       $("leave-form-preview-zoom").hidden=false;
-      if(result.warnings?.length){$("leave-form-warning-copy").textContent=result.warnings.join(" ");$("leave-form-preview-warnings").hidden=false;}
+      // Routine policy explanations belong to the filing rules and original
+      // reverse page. Only actionable exceptions appear in the viewer.
+      const routine=new Set([
+        "Maternity duration includes weekends and holidays; Section 6.C retains the scheduled working-day count, not the statutory calendar-day benefit. HR must confirm the applicable period and form convention.",
+        "The selected date span is not an entitlement calculation. HR must verify the applicable leave period and chargeable days."
+      ]);
+      const exceptions=(result.warnings||[]).filter(w=>!routine.has(w)).map(w=>{
+        if(w==="Historical filing: original weekday count retained; HR must verify the applicable leave rules.")return "Verify the working-day count for this earlier filing.";
+        if(w==="The requested period is not a standard full maternity period; HR must verify allocation, extension or other applicable circumstances.")return "Verify the requested maternity leave period.";
+        if(w==="Check the applicable clearance requirements on the original form.")return "Verify applicable clearance.";
+        return w;
+      });
+      const notice=$("leave-form-preview-warnings");
+      notice.textContent=exceptions.join(" ");notice.hidden=!exceptions.length;
       if(!admin&&result.pdf){const bytes=Uint8Array.from(atob(result.pdf),ch=>ch.charCodeAt(0));formPdfUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));}
       showLeavePages();
     }catch(e){if(epoch===formPreviewEpoch&&preview.open){formPages=[];pagesHost.hidden=true;preview.classList.remove("is-loading");preview.classList.add("preview-failed");loading.hidden=false;loading.textContent="Document preview unavailable";$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;$("leave-form-retry").hidden=false;}}

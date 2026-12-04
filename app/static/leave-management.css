@@ -232,7 +232,7 @@
 #leave-review-dialog .leave-review-extras .admin-aja-review-field{min-width:0}
 #leave-review-dialog .admin-aja-review-result .admin-aja-review-field{gap:3px}
 #leave-review-dialog .admin-aja-review-form{flex:none}
-#leave-review-dialog .leave-stage-guidance{display:grid;gap:4px}
+#leave-review-dialog .leave-stage-title{margin:0;color:inherit;font-size:inherit;font-weight:650;line-height:1.4}
 #leave-review-dialog #leave-review-note{box-sizing:border-box;width:100%;min-height:58px;padding:8px 10px;border:1px solid #dce5f1;border-radius:9px;background:#f7faff;color:#243e68;font:400 11px/1.45 Arial,sans-serif;resize:vertical;transition:border-color .2s ease,background-color .2s ease}
 #leave-review-dialog #leave-review-note:focus{outline:none;border-color:#a7bce1;background:#fff}
 #leave-review-dialog .admin-aja-review-actions{flex:none;flex-wrap:wrap;gap:7px;padding-top:0}
@@ -253,9 +253,7 @@
 
 /* Form-first sidebar: do not repeat the printed application. */
 .workspace #leave-pilot-panel #leave-details-field[hidden]{display:none!important}
-#leave-review-dialog .leave-completion-notice{flex:none;color:#52688a;font-size:11px;line-height:1.45;border:1px solid #dce5f1;border-radius:8px;padding:8px;background:#f7faff;overflow-wrap:anywhere}
-#leave-review-dialog .leave-completion-notice summary{cursor:pointer;font-weight:650;color:#385780}
-#leave-review-dialog .leave-completion-notice p{margin:6px 0 0;white-space:pre-wrap}
+#leave-review-dialog .leave-form-exception{flex:none;margin:0;color:#73521c;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
 #leave-review-dialog #leave-reason-field{display:flex;flex-direction:column;gap:6px}
 #leave-review-dialog #leave-reason-cancel{align-self:flex-end;min-height:26px;padding:3px 8px;font-size:11px}
 #leave-review-dialog .admin-aja-review-actions [data-reason-active=true]:not(:disabled){outline:2px solid #cf91a0;outline-offset:1px}
