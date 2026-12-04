@@ -55,6 +55,8 @@ class LeaveInput(BaseModel):
         if ((options and self.detail_option not in options and not (self.leave_type == "Maternity Leave" and not self.detail_option))
                 or (not options and self.detail_option)):
             raise ValueError("Select the applicable leave details.")
+        if self.leave_type == "Vacation Leave" and self.detail_option == "Abroad" and not self.details:
+            raise ValueError("Specify the foreign country or destination.")
         if self.leave_type == "Others" and not self.details:
             raise ValueError("Specify the other leave type.")
         if self.details and self.leave_type not in ("Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Maternity Leave","Allocated Maternity Leave","Others"):
@@ -107,12 +109,21 @@ def save_calculation(con,reference,calculation):
     con.execute("INSERT OR IGNORE INTO leave_computations(reference,calculation_json) VALUES(?,?)",
                 (reference,json.dumps(calculation,sort_keys=True)))
 
+def vacation_eligibility_note(con, calculation, leave_type, employee_code):
+    if leave_type == "Vacation Leave" and employee_code is not None:
+        profile = con.execute("SELECT employment_type FROM employee_profiles WHERE employee_code=?", (employee_code,)).fetchone()
+        if profile and profile[0] in ("COS", "GIP", "OJT"):
+            calculation["instruction"] = "HR must verify vacation leave eligibility under your applicable contract or program."
+    return calculation
+
+
 def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details=""):
     with closing(connect()) as con:
         try:
             effective = ALLOCATION_LABEL if allocation_claim(leave_type,details) else leave_type
             calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
-            return validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
+            calculation = validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
+            return vacation_eligibility_note(con,calculation,effective,employee_code)
         except ValueError as exc:
             raise HTTPException(422,str(exc)) from exc
 
@@ -197,6 +208,7 @@ def submit_leave(payload, user):
             effective = ALLOCATION_LABEL if allocation_claim(payload.leave_type,payload.details) else payload.leave_type
             calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
             calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
+            vacation_eligibility_note(con,calculation,effective,code)
         except ValueError as exc:
             raise HTTPException(422,str(exc)) from exc
         ref = "LV-" + secrets.token_hex(6).upper()
