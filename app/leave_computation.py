@@ -38,8 +38,8 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             calculation["warnings"] = [w for w in calculation["warnings"]
                 if w != "Check the applicable clearance requirements on the original form."]
             calculation["warnings"].append("Submit clearance for money, property and work-related accountabilities.")
-        if calculation.get("work_calendar_changed"):
-            calculation["warnings"].append("For an approved four-day compressed workweek, verify the applicable 1.25 credits per full workday and any schedule exceptions.")
+        if calculation.get("compressed_workweek"):
+            calculation["warnings"].append("For the approved compressed workweek, HR must verify the 1.25 credits per full workday and schedule exceptions.")
     if leave_type == "Maternity Leave":
         days = calculation["calendar_days"]
         # Keep support for earlier clients, but do not require classification.
@@ -123,7 +123,8 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
     provisional = set()
     excluded = []
     arrangement_days = []
-    from app.work_calendar import work_plan
+    compressed_workweek = False
+    from app.work_calendar import work_plan, applicable, minute
     for i in range(calendar_days):
         d = start+timedelta(days=i)
         key = d.isoformat()
@@ -137,6 +138,12 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
             unknown.add(d.year)
             holiday = planning_holiday(d)
         plan = work_plan(work_rules or [],employee_code,d,bool(holiday))
+        if leave_type == "Vacation Leave" and plan["modified"]:
+            schedules = [r["config"] for r in (work_rules or []) if r["kind"]=="schedule" and applicable(r,employee_code,d)]
+            if schedules:
+                cfg = schedules[-1]
+                daily = minute(cfg["break_start"])-minute(cfg["work_start"])+minute(cfg["work_end"])-minute(cfg["break_end"])
+                compressed_workweek = compressed_workweek or (len(cfg["weekdays"])==4 and daily==600)
         # Only date-level planning counts; partial suspensions do not invent fractional credit deductions.
         if plan["modified"] or plan["suspended_minutes"]:
             arrangement_days.append(key)
@@ -169,7 +176,7 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
         warnings.append("Check the applicable clearance requirements on the original form.")
     return {"version":VERSION,"mode":mode,"working_days":working,
             "working_days_estimate":estimate,"working_days_provisional":bool(unknown or provisional),
-            "work_calendar_changed":bool(arrangement_days),
+            "compressed_workweek":compressed_workweek,
             "calendar_days":calendar_days,"summary_days":calendar_days if mode!="working" else estimate,
             "summary_label":("Estimated working days" if unknown or provisional else "Working days") if mode=="working" else "Calendar duration" if mode=="calendar" else "Selected calendar days",
             "instruction":instruction,"warnings":warnings,"excluded_holidays":excluded}
