@@ -595,11 +595,11 @@
         activeReview||(selected.status==="approval_recorded"&&(/too long for its original field|could not be positioned safely|^Working-day count unavailable/i.test(w)))
       )).map(w=>{
         const missingCalendar=w.match(/^Working-day count unavailable: office holiday calendar not verified for (.+?)\. HR must complete Section 6\.C\.?$/i);
-        if(missingCalendar)return "Working-day count pending holiday calendar verification ("+missingCalendar[1]+").";
-        if(/^Working-day count unavailable:/i.test(w))return w.replace(/\s*HR must complete Section 6\.C\.?/i,"");
+        if(missingCalendar)return "The office holiday calendar for "+missingCalendar[1]+" has not been verified. The number of working days cannot be calculated accurately. HR must verify the count and complete Section 6.C.";
+        if(/^Working-day count unavailable:/i.test(w))return w;
 
-        if(w==="Historical filing: original weekday count retained; HR must verify the applicable leave rules.")return "Verify the working-day count for this earlier filing.";
-        if(w==="The requested period is not a standard full maternity period; HR must verify allocation, extension or other applicable circumstances.")return "Verify the requested maternity leave period.";
+        if(w==="Historical filing: original weekday count retained; HR must verify the applicable leave rules.")return "This earlier filing retains its original working-day count. HR must verify that count.";
+        if(w==="The requested period is not a standard full maternity period; HR must verify allocation, extension or other applicable circumstances.")return "The requested maternity leave period differs from the standard duration. HR must verify the applicable leave period.";
         if(w==="Check the applicable clearance requirements on the original form.")return "Verify applicable clearance.";
         return w;
       });
