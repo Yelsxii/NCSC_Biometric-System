@@ -44,6 +44,11 @@ class LeaveEligibilityTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             LeaveInput(leave_type="Wellness Leave",commutation="requested",**args)
 
+    def test_optional_wellness_purpose(self):
+        args=dict(leave_type="Wellness Leave",start_date="2026-12-14",end_date="2026-12-16")
+        self.assertEqual(LeaveInput(**args).details,"")
+        self.assertEqual(LeaveInput(**args,details="Personal wellness").details,"Personal wellness")
+
     def test_wellness_duration(self):
         start=date(2026,12,14)
         for end,valid in [(date(2026,12,16),True),(date(2026,12,17),False)]:
