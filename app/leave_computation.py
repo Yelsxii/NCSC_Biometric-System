@@ -10,6 +10,7 @@ from app.holidays import national_holiday, VERIFIED_YEARS
 VERSION = "2026-12-04-v1"
 # New-request validation is deliberately separate from historical computation.
 # A calculated request is not an HR entitlement or a certified credit balance.
+# Date-derived candidates, not proof of the employee's entitlement or allocation.
 MATERNITY_BASES = {
     "105-day entitlement": 105,
     "120-day solo parent entitlement": 120,
@@ -18,40 +19,53 @@ MATERNITY_BASES = {
     "Other HR-verified arrangement": None,
 }
 STRICT_WORK_LIMITS = {"Paternity Leave": 7, "Special Privilege Leave": 3,
-                      "Solo Parent Leave": 7, "Mandatory/Forced Leave": 5}
-VALIDATION_VERSION = "2026-12-04-v2"
+                      "Solo Parent Leave": 7, "Mandatory/Forced Leave": 5,
+                      "Allocated Maternity Leave": 7}
+VALIDATION_VERSION = "2026-12-04-v3"
 
 def validate_new_request(leave_type, start, end, session, calculation, detail_option="", allocated_days=0):
-    """Enforce objectively invalid requests, not unverified eligibility/balances."""
+    """Validate dates without guessing eligibility or granting credits."""
     if not 0 <= allocated_days <= 7:
         raise ValueError("Allocated maternity leave must be between 0 and 7 days.")
     if leave_type != "Maternity Leave" and allocated_days:
         raise ValueError("Allocation applies only to maternity leave.")
     if leave_type == "Maternity Leave":
-        if detail_option not in MATERNITY_BASES:
-            raise ValueError("Select the applicable maternity leave entitlement.")
-        base = MATERNITY_BASES[detail_option]
-        if allocated_days and base not in (105,120):
-            raise ValueError("Allocation is available for live childbirth only.")
-        expected = None if base is None else base-allocated_days
-        if expected is not None and calculation["calendar_days"] != expected:
-            raise ValueError(f"Select exactly {expected} calendar days for this maternity leave option.")
-        if base is None:
-            calculation["warnings"].append("Nonstandard maternity arrangement requires HR verification.")
-        if allocated_days:
-            calculation["warnings"].append("Maternity leave allocation requires CS Form No. 6a verification.")
+        days = calculation["calendar_days"]
+        # Keep support for earlier clients, but do not require classification.
+        if detail_option:
+            if detail_option not in MATERNITY_BASES:
+                raise ValueError("Invalid maternity leave option.")
+            base = MATERNITY_BASES[detail_option]
+            if allocated_days and base not in (105,120):
+                raise ValueError("Allocation applies to live childbirth.")
+            if base is not None and days != base-allocated_days:
+                raise ValueError(f"Select exactly {base-allocated_days} calendar days for this maternity leave option.")
+        candidates = [(base,base-days) for base in (105,120,135,150) if 0 <= base-days <= 7]
+        standard = days in (30,60) or bool(candidates)
         calculation["warnings"] = [w for w in calculation["warnings"]
             if not w.startswith("The requested period is not a standard full maternity period")]
-        calculation["maternity_basis"] = detail_option
-        calculation["allocated_days"] = allocated_days
+        if not standard:
+            # Preserve access to legitimate nonstandard arrangements, including
+            # remaining benefits and agency-specific cases. Never auto-certify.
+            calculation["warnings"].append("Nonstandard maternity duration requires HR verification.")
+        elif candidates and candidates[0][1]:
+            calculation["warnings"].append("Reduced maternity duration requires Form 6a verification.")
+        if days in (30,) or any(base in (135,150) for base,_ in candidates):
+            calculation["warnings"].append("Maternity leave extension requires HR verification.")
+        if detail_option:
+            calculation["maternity_basis"] = detail_option
+            calculation["allocated_days"] = allocated_days
+        elif candidates:
+            calculation["possible_maternity_base"] = candidates[0][0]
+            calculation["possible_allocated_days"] = candidates[0][1]
+    if leave_type == "Allocated Maternity Leave":
+        calculation["warnings"].append("Verify allocated leave against the signed CS Form No. 6a.")
     working = calculation["working_days"]
     if calculation["mode"] == "working" and working == 0:
         raise ValueError("Select a period with at least one scheduled working day.")
     cap = STRICT_WORK_LIMITS.get(leave_type)
     if cap is not None and working is not None and working > cap:
         raise ValueError(f"{leave_type} allows up to {cap} working days per standard request.")
-    # Emergency leave can be extended under agency policy; other case-based
-    # leaves require verified supporting authority. Do not silently reject them.
     calculation["version"] = VALIDATION_VERSION
     return calculation
 
@@ -64,6 +78,7 @@ RULES = {
     "Mandatory/Forced Leave": ("working", "Five annual forced-leave days; verify prior vacation leave and applicable exceptions."),
     "Sick Leave": ("working", "File on return; advance filing or leave over five days requires applicable medical evidence."),
     "Maternity Leave": ("calendar", "Continuous calendar period; HR verifies the applicable 105/60-day benefit, allocation or extension."),
+    "Allocated Maternity Leave": ("working", "Up to seven allocated days; signed Form 6a required."),
     "Paternity Leave": ("working", "Seven working days per eligible delivery; HR verifies eligibility and prior availment."),
     "Special Privilege Leave": ("working", "Three days annually; file one week ahead except emergencies."),
     "Solo Parent Leave": ("working", "Up to seven working days annually; valid SPIC and applicable service requirement."),
