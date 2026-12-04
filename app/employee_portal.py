@@ -956,6 +956,12 @@ def download_allocation_form(user=Depends(employee_user)):
     return Response(content,media_type="application/pdf",headers={"Content-Disposition": 'attachment; filename="CS-Form-6a-2020.pdf"', "Cache-Control":"private, max-age=86400"})
 
 
+@router.get("/api/employee-portal/leave/credits")
+def employee_leave_credits(response: Response,user=Depends(employee_user)):
+    from app.leave_credits import employee_balances
+    response.headers["Cache-Control"] = "no-store"
+    return employee_balances(user["employee_code"])
+
 @router.get("/api/employee-portal/leave/computation")
 def employee_leave_computation(leave_type: str,start_date: CalendarDate,end_date: CalendarDate,response: Response,
                                session: str="full",detail_option: str="",allocated_days: int=0,details: str="",user=Depends(employee_user)):
