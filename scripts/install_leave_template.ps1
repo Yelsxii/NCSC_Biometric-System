@@ -15,6 +15,7 @@ $stage = Join-Path ([System.IO.Path]::GetTempPath()) ("ncsc-leave-" + [guid]::Ne
 New-Item -ItemType Directory -Path $stage | Out-Null
 $excel = $null
 $book = $null
+$installed = $false
 $python = Join-Path $root ".venv\Scripts\python.exe"
 function Rect($obj) { return @([double]$obj.Left,[double]$obj.Top,[double]$obj.Width,[double]$obj.Height) }
 try {
@@ -98,17 +99,30 @@ try {
         $front.Shapes.Item("Check Box $n").ControlFormat.Value = 1
     }
     $book.ExportAsFixedFormat(0,(Join-Path $stage "checked.pdf"),0,$true,$false)
-    # Two calibration marks on a separate, disposable export; never on the
-    # printable original. Both stay strictly inside the original print area.
-    $area = $front.Range("A1:J71")
-    $x1=5.0; $y1=5.0
-    $x2=[double]$area.Width-18.0; $y2=[double]$area.Height-18.0
-    $a=$front.Shapes.AddShape(1,$x1,$y1,8,8)
-    $a.Fill.Solid(); $a.Fill.ForeColor.RGB=16711935; $a.Line.Visible=0
-    $b=$front.Shapes.AddShape(1,$x2,$y2,8,8)
-    $b.Fill.Solid(); $b.Fill.ForeColor.RGB=16776960; $b.Line.Visible=0
-    $front.ExportAsFixedFormat(0,(Join-Path $stage "probe.pdf"),0,$true,$false)
-    @{slots=$slots;checks=$checks;marks=@(@($x1,$y1),@($x2,$y2))} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $stage "geometry.json") -Encoding UTF8
+    # Measure every field in the actual printed PDF instead of assuming
+    # Excel COM geometry is uniformly scaled by 81% on every printer driver.
+    # These colored shapes exist only in the disposable probe export.
+    $geometry = @{slots=@{};checks=@{}}
+    $index = 0
+    foreach ($group in @("slots","checks")) {
+        $sourceMap = if ($group -eq "slots") { $slots } else { $checks }
+        foreach ($key in ($sourceMap.Keys | Sort-Object)) {
+            $rect = $sourceMap[$key]
+            $red = 221
+            $green = 23 + 29 * ($index % 8)
+            $blue = 17 + 43 * [int][Math]::Floor($index / 8)
+            $rgb = [int]($red + 256*$green + 65536*$blue)
+            $mark = $front.Shapes.AddShape(1,$rect[0],$rect[1],$rect[2],$rect[3])
+            $mark.Placement = 3
+            $mark.Fill.Solid()
+            $mark.Fill.ForeColor.RGB = $rgb
+            $mark.Line.Visible = 0
+            $geometry[$group][$key] = @{rgb=@($red,$green,$blue)}
+            $index++
+        }
+    }
+    $book.ExportAsFixedFormat(0,(Join-Path $stage "probe.pdf"),0,$true,$false)
+    $geometry | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $stage "geometry.json") -Encoding UTF8
     $book.Close($false); $book=$null
     $excel.Quit()
     Push-Location $root
@@ -119,6 +133,7 @@ try {
     $dest=Join-Path $root "data\leave-print-template"
     New-Item -ItemType Directory -Path $dest -Force | Out-Null
     foreach ($file in @("blank.pdf","checked.pdf","layout.json")) { Copy-Item -LiteralPath (Join-Path $stage $file) -Destination (Join-Path $dest $file) -Force }
+    $installed = $true
     Write-Host "Installed original two-page Folio leave template: $dest" -ForegroundColor Green
 } finally {
     if ($null -ne $book) { $book.Close($false) }
@@ -126,6 +141,10 @@ try {
         try { $excel.Quit() } catch {}
         [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($excel)
     }
-    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    if ($installed) {
+        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    } else {
+        Write-Host "Diagnostic exports retained locally at: $stage" -ForegroundColor Yellow
+    }
     [GC]::Collect(); [GC]::WaitForPendingFinalizers()
 }

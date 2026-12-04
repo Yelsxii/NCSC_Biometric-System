@@ -43,42 +43,42 @@ def read_folio(path, pages):
 
 
 def calibrate(folder):
-    """Find the physical Excel-to-PDF transform using two native vector marks."""
+    """Measure each field directly in a disposable native Excel PDF export."""
     import pdfplumber
     folder = Path(folder)
     read_folio(folder/"blank.pdf", 2)
     read_folio(folder/"checked.pdf", 2)
-    read_folio(folder/"probe.pdf", 1)
+    read_folio(folder/"probe.pdf", 2)
     raw = json.loads((folder/"geometry.json").read_text(encoding="utf-8-sig"))
+    layout={"slots":{}, "checks":{}, "scale":.81}
     with pdfplumber.open(folder/"probe.pdf") as pdf:
         p = pdf.pages[0]
-        def locate(color):
-            candidates = []
-            for obj in p.rects + p.curves:
-                c = obj.get("non_stroking_color")
-                if (isinstance(c,(tuple,list)) and len(c)==3
-                        and max(abs(a-b) for a,b in zip(c,color))<.03
-                        and 4 < obj["width"] < 10 and 4 < obj["height"] < 10):
-                    candidates.append(obj)
-            if len(candidates)!=1:
-                raise ValueError("Excel calibration mark not found uniquely. Do not install a misaligned template.")
-            return candidates[0]
-        a,b=locate((1,0,1)),locate((0,1,1))
-        x1,y1=raw["marks"][0];x2,y2=raw["marks"][1]
-        sx=(b["x0"]-a["x0"])/(x2-x1)
-        sy=(b["top"]-a["top"])/(y2-y1)
-        if not (.795<sx<.825 and .795<sy<.825 and abs(sx-sy)<.006):
-            raise ValueError(f"Unexpected Excel front-page scale: {sx:.4f}, {sy:.4f}; expected 81%.")
-        ox=a["x0"]-sx*x1;oy=a["top"]-sy*y1
-    def transform(box):
-        x,y,w,h=box
-        result=[ox+sx*x,oy+sy*y,ox+sx*(x+w),oy+sy*(y+h)]
-        if not (0<=result[0]<result[2]<=612.1 and 0<=result[1]<result[3]<=936.1):
-            raise ValueError("A mapped field is outside the Folio page.")
-        return result
-    layout={"slots":{k:transform(v) for k,v in raw["slots"].items()},
-            "checks":{k:transform(v) for k,v in raw["checks"].items()},
-            "scale":(sx+sy)/2}
+        for group in ("slots","checks"):
+            for key, spec in raw[group].items():
+                color=[v/255 for v in spec["rgb"]]
+                candidates=[]
+                for obj in p.rects+p.curves:
+                    c=obj.get("non_stroking_color")
+                    if (isinstance(c,(tuple,list)) and len(c)==3
+                            and max(abs(a-b) for a,b in zip(c,color))<.008
+                            and obj["width"]>0.5 and obj["height"]>0.5):
+                        candidates.append(obj)
+                if len(candidates)!=1:
+                    raise ValueError(f"Could not uniquely locate native marker {group}/{key}: {len(candidates)} matches.")
+                obj=candidates[0]
+                box=[obj["x0"],obj["top"],obj["x1"],obj["bottom"]]
+                if not (0<=box[0]<box[2]<=612.1 and 0<=box[1]<box[3]<=936.1):
+                    raise ValueError(f"Native marker {group}/{key} is outside the Folio page.")
+                layout[group][key]=box
+        # Probe is exported with exactly the same workbook-level operation as
+        # checked.pdf. Verify that the printed worksheet did not move.
+        with pdfplumber.open(folder/"checked.pdf") as original:
+            def anchors(page):
+                return [(c["text"],round(c["x0"],2),round(c["top"],2))
+                        for c in page.chars if c["text"].strip()]
+            if anchors(p)!=anchors(original.pages[0]):
+                raise ValueError("The probe changed the original printed text geometry; no template installed.")
+    print(f"Measured {len(layout['slots'])} text fields and {len(layout['checks'])} checkbox areas directly in the native PDF.")
     with pdfplumber.open(folder/"blank.pdf") as pdf:
         p=pdf.pages[0]
         fonts={str(c.get("fontname","")).lower() for c in p.chars}
@@ -102,7 +102,7 @@ def calibrate(folder):
     # clips, and that checking boxes did not alter the reverse page.
     from PIL import ImageChops
     import pypdfium2 as pdfium
-    docs=[pdfium.PdfDocument(str(folder/name)) for name in ("blank.pdf","checked.pdf")]
+    docs=[pdfium.PdfDocument(str(folder/name)) for name in ("blank.pdf","checked.pdf","probe.pdf")]
     try:
         def raster(doc,index):
             page=doc[index]
@@ -116,11 +116,27 @@ def calibrate(folder):
                 page.close()
         front_a,front_b=(raster(doc,0) for doc in docs)
         delta=ImageChops.difference(front_a,front_b)
+        from PIL import ImageDraw
+        mask=delta.copy()
+        draw=ImageDraw.Draw(mask)
         for key,box in layout["checks"].items():
+            # Tighten to the actual changed native glyph pixels rather than
+            # clipping the entire control row. Keep one pixel of clearance.
             pixels=tuple(round(x*2) for x in box)
-            if not delta.crop(pixels).getbbox():
+            bounds=delta.crop(pixels).getbbox()
+            if not bounds:
                 raise ValueError(f"Native Excel checkbox {key} did not print in its mapped field.")
-        if ImageChops.difference(raster(docs[0],1),raster(docs[1],1)).getbbox():
+            x0,y0,x1,y1=pixels
+            l,t,r,b=bounds
+            if l==0 or t==0 or r==x1-x0 or b==y1-y0:
+                raise ValueError(f"Native Excel checkbox {key} touches its calibration boundary.")
+            clip=(x0+l-1,y0+t-1,x0+r+1,y0+b+1)
+            layout["checks"][key]=[v/2 for v in clip]
+            draw.rectangle((clip[0],clip[1],clip[2]-1,clip[3]-1),fill=(0,0,0))
+        if mask.getbbox():
+            raise ValueError("Unexpected artwork changes outside the 25 native checkbox glyphs.")
+        back=raster(docs[0],1)
+        if any(ImageChops.difference(back,raster(d,1)).getbbox() for d in docs[1:]):
             raise ValueError("The reverse instruction page changed between exports.")
     finally:
         for doc in docs: doc.close()

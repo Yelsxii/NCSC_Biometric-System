@@ -10,3 +10,6 @@ Run `powershell -ExecutionPolicy Bypass -File .\scripts\install_leave_template.p
 
 ### Printer connection troubleshooting
 The original workbook stores Brother DCP-T436W printer settings and opens in Page Break Preview. Installation validates the saved XML before Excel opens, prepares a temporary Normal View copy without old printer associations, restores the front's 81% scale and original margins/areas, and retains strict Folio PDF validation. Excel still needs a working default printer driver supporting Folio (8.5 × 13 inches); choose an available one in Windows before running the installer. The original workbook is never overwritten. A driver that offers only A4/Legal cannot substitute for Folio.
+
+### Field calibration
+The installer now measures each field from its own colored native Excel PDF marker (in a disposable probe only). It verifies identical printed text positions, captures the actual checkbox differences, rejects unexpected artwork changes, and preserves the reverse page. The 81% workbook zoom and physical Folio page validation remain mandatory. Failed installation retains local blank-template diagnostics instead of deleting them; no failed template replaces the installed files.
