@@ -322,3 +322,8 @@
 .workspace #leave-pilot-panel .aja-form-footer>.aja-filing-note{font-size:10.5px;font-style:italic;color:#61718a;line-height:1.45}
 #leave-review-dialog #leave-form-preview-warnings{display:flex;flex-direction:column;gap:4px;font-size:10.5px;line-height:1.5;font-style:italic;color:#73521c}
 #leave-review-dialog .leave-preview-warning-line{display:block;overflow-wrap:anywhere}
+
+/* Refresh the document in place between recommendation and final decision.
+   Keep the review sidebar visible; only the document area shows progress. */
+#leave-review-dialog.is-refreshing #leave-form-preview-stage{display:grid;place-items:center;padding:16px}
+#leave-review-dialog.is-refreshing #leave-form-pages{display:none!important}
