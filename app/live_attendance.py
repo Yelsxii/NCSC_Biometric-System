@@ -112,6 +112,10 @@ def live_status(day, now, arrival_time=""):
             if departure and departure.get("origin") == "biometric":
                 record(date + " " + returned["time"], "review", "Documented AJA end; actual return not confirmed.")
 
+    plan = day.get("work_plan", {})
+    current_minute = now.hour*60+now.minute
+    if any(a<=current_minute<b for a,b in plan.get("suspended", [])):
+        return result("offday",label="Work suspended",reason="Official suspension is currently in effect; original attendance entries remain available.")
     if events:
         stamp = max(e[0] for e in events)
         latest = [e for e in events if e[0] == stamp]
