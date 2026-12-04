@@ -15,6 +15,18 @@ class LeaveEligibilityTests(unittest.TestCase):
         for category in ("GIP","OJT",None,""):
             self.assertEqual(allowed_leave_types(category),[])
 
+    def test_employee_session_exposes_filing_permissions(self):
+        from app.employee_portal import employee_session_payload
+        identity = dict(name="Test Employee", position="Test", department="Test",
+                        employment_type="COS", allowed_leave_types=["Wellness Leave"],
+                        has_leave_history=False, id=123, employee_code="123")
+        response = employee_session_payload(identity,"test-token")
+        self.assertEqual(response["allowed_leave_types"],["Wellness Leave"])
+        self.assertEqual(response["employment_type"],"COS")
+        self.assertFalse(response["has_leave_history"])
+        self.assertNotIn("id",response)
+        self.assertNotIn("employee_code",response)
+
     def test_server_category_guard(self):
         with sqlite3.connect(":memory:") as con:
             con.execute("CREATE TABLE employee_profiles(employee_code TEXT, employment_type TEXT)")
