@@ -211,13 +211,13 @@
   }
   function setBusy(value){busy=value;dialog.querySelectorAll("button,input,textarea").forEach(b=>b.disabled=value);if(admin)updateReviewActions();syncLeavePreviewControls();if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
   function reset(){
-    closeLeavePreview();
+    closeLeaveCancellation(true);closeLeavePreview();
     closePickers();closeActionMenu();generation++;rows=[];selected=null;busy=false;writing=false;if(dialog.open)dialog.close();
     rowsNode.replaceChildren();$("leave-search").value="";$("leave-filter").value="all";text("leave-count","0 applications");refreshPickers();
     if(form){clearTimeout(quoteTimer);quoteEpoch++;quoteKey="";quoteResult=null;quotePending=false;form.reset();form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=false);error("leave-form-error","");updateOptions();refreshForm();}
   }
   const actionMenu=$("leave-action-menu");
-  let menuContext=null,confirmCancel=false;
+  let menuContext=null,cancelContext=null;
   function closeActionMenu(restore=false){
     const context=menuContext;menuContext=null;
     if(actionMenu?.matches(":popover-open"))actionMenu.hidePopover();
@@ -239,7 +239,7 @@
   actionMenu?.addEventListener("click",e=>{
     const action=e.target.closest("button[data-action]")?.dataset.action,context=menuContext;
     if(!action||!context||context.owner!==identity())return;
-    closeActionMenu();void open(context.row.reference,action==="cancel");
+    closeActionMenu();if(action==="cancel"){openLeaveCancellation(context.row,context.trigger);return;}void open(context.row.reference);
   });
   actionMenu?.addEventListener("keydown",e=>{
     if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeActionMenu(true);}
@@ -404,14 +404,13 @@
     $("leave-certification-verified").addEventListener("change",updateReviewActions);
     $("leave-decision-cancel").addEventListener("click",()=>{resetLeaveReason();error("leave-review-error","");});
   }
-  async function open(reference,focusCancel=false){
+  async function open(reference){
     if(busy||!identity())return;
     const owner=identity(),token=++generation;setBusy(true);
     try{
       const r=await request(listPath+"/"+encodeURIComponent(reference));
       if(!isCurrent(owner,token)||!["leave-history","leave-management"].includes(activePage()))return;
-      selected=r;confirmCancel=false;
-      if(!admin){$("leave-cancel-confirm").hidden=true;const cancel=dialog.querySelector("[data-leave-action=cancel]");cancel.textContent="Cancel filing";delete cancel.dataset.confirm;}
+      selected=r;
       const status=$("leave-review-status");status.dataset.status=r.status;status.textContent=labels[r.status]||"For review";
       text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);
       function field(host,label,value){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;div.append(name,data);host.append(div);}
@@ -437,7 +436,7 @@
       dialog.showModal();
       dialog.querySelector(".admin-aja-review-panel").scrollTop=0;
       void loadLeavePreview(r.reference,owner);
-      if(focusCancel&&!admin&&r.status==="pending")dialog.querySelector("[data-leave-action=cancel]").focus({preventScroll:true});
+
       if(admin&&rows.some(row=>row.reference===reference&&row.unread)){
         try{await api("/api/admin/filings/leave/"+encodeURIComponent(reference)+"/seen",{method:"POST",body:JSON.stringify({})});
           if(isCurrent(owner,token)){rows=rows.map(row=>row.reference===reference?{...row,unread:false}:row);render();}
@@ -542,6 +541,43 @@
       finally{if(epoch===formPreviewEpoch){clearLeavePrint();printLoading=false;syncLeavePreviewControls();}}
     });
   }
+  function openLeaveCancellation(row,trigger){
+    if(admin||busy||!identity()||row?.status!=="pending"||$("leave-cancel-dialog").open)return;
+    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation};
+    error("leave-cancel-error","");
+    text("leave-cancel-reference",row.reference);
+    $("leave-cancel-dialog").showModal();
+    if(typeof placeFilingToast==="function")placeFilingToast();
+    $("leave-cancel-back").focus({preventScroll:true});
+  }
+  function closeLeaveCancellation(force=false){
+    if(admin||(!force&&writing))return;
+    const context=cancelContext;cancelContext=null;
+    if($("leave-cancel-dialog").open)$("leave-cancel-dialog").close();
+    if(!force&&context?.trigger?.isConnected)context.trigger.focus({preventScroll:true});
+  }
+  if(!admin){
+    const cancelDialog=$("leave-cancel-dialog"),submit=$("leave-cancel-submit"),back=$("leave-cancel-back");
+    back.addEventListener("click",()=>closeLeaveCancellation());
+    cancelDialog.addEventListener("cancel",e=>{e.preventDefault();closeLeaveCancellation();});
+    cancelDialog.addEventListener("click",e=>{if(e.target===cancelDialog){const r=cancelDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeLeaveCancellation();}});
+    submit.addEventListener("click",async()=>{
+      const context=cancelContext;
+      if(!context||busy||!isCurrent(context.owner,context.token))return;
+      const feedback=beginActionFeedback(submit,"Cancelling…","Cancelled",true);
+      writing=true;setBusy(true);submit.disabled=back.disabled=true;error("leave-cancel-error","");
+      try{
+        await request(listPath+"/"+encodeURIComponent(context.reference)+"/cancel",{});
+        if(!isCurrent(context.owner,context.token))return;
+        await feedback.success();
+        if(!isCurrent(context.owner,context.token))return;
+        feedback.reset();closeLeaveCancellation(true);
+        if(dialog.open)dialog.close();
+        notify("Leave application cancelled.");void load();
+      }catch(e){if(isCurrent(context.owner,context.token))error("leave-cancel-error",e.message);}
+      finally{feedback.reset();submit.disabled=back.disabled=false;if(context.owner===identity()){writing=false;setBusy(false);}}
+    });
+  }
   function close(){if(!busy&&dialog.open)dialog.close()}
   $("leave-close").addEventListener("click",close);
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
@@ -550,6 +586,7 @@
   dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.addEventListener("click",async()=>{
     if(busy||!selected)return;
     const action=b.dataset.leaveAction,owner=identity(),token=generation,ref=selected.reference;
+    if(action==="cancel"){openLeaveCancellation(selected,b);return;}
     // First click on a final decision asks for explicit confirmation.
     // The second click records the signed decision, never a digital signature.
     if(admin&&action.startsWith("record_")&&finalConfirmAction!==action){
@@ -576,7 +613,7 @@
     if((action.startsWith("recommend")||action.startsWith("record_"))&&formPages.length!==2){error("leave-review-error","Open the original form before recording the decision.");return;}
     if(action.startsWith("recommend")&&!payload.recommendation_verified){error("leave-review-error","Confirm the signed application and applicable leave-credit certification.");return;}
     if(action.startsWith("record_")&&!payload.signed_decision_verified){error("leave-review-error","Confirm the signed final decision.");return;}
-    if(action==="cancel"&&!confirmCancel){confirmCancel=true;$("leave-cancel-confirm").hidden=false;b.textContent="Confirm cancellation";b.dataset.confirm="true";return;}
+
     const copy={recommend:["Recommending…","Recommended for approval"],recommend_disapproval:["Recommending…","Recommended for disapproval"],return:["Returning…","Returned"],record_approved:["Recording…","Approval recorded"],record_disapproved:["Recording…","Disapproval recorded"],cancel:["Cancelling…","Cancelled"]}[action]||["Saving…","Saved"];
     error("leave-review-error","");
     const feedback=beginActionFeedback(b,copy[0],copy[1],["return","recommend_disapproval","record_disapproved","cancel"].includes(action),true);
@@ -594,7 +631,7 @@
     reset,
     enter(page,before=false){
       closePickers();closeActionMenu();
-      if(before||!["leave-history","leave-management"].includes(page)){closeLeavePreview();generation++;if(!writing){setBusy(false);if(dialog.open)dialog.close();}}
+      if(before||!["leave-history","leave-management"].includes(page)){if(!writing)closeLeaveCancellation(true);closeLeavePreview();generation++;if(!writing){setBusy(false);if(dialog.open)dialog.close();}}
       if(before||!["leave","leave-history","leave-management"].includes(page))return;
       if(page==="leave"&&form){quoteKey="";const user=identity();if(user){text("leave-employee-name",user.name);text("leave-avatar",user.name?.split(",").map(part=>part.trim()[0]||"").join("").toUpperCase());text("leave-employee-position",user.position);text("leave-employee-department",user.department);}refreshForm();}
       else if(page==="leave-history"||page==="leave-management")void load();

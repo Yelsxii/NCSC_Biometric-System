@@ -1268,26 +1268,26 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 @media(prefers-reduced-motion:reduce){#profile-dialog :is(.profile-close,.app-dialog-footer .button,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button){transition:none;transform:none!important}}
 
 /* Employee archive confirmation and reversible five-second notification. */
-#profile-archive-dialog{--confirm-accent:var(--filing-danger);--confirm-hover:var(--filing-danger-hover);--confirm-soft:#fff3f5;width:min(330px,calc(100vw - 24px));height:fit-content;max-height:calc(100dvh - 24px);border:1px solid #fff;border-radius:16px;background:#fff;box-shadow:0 18px 64px #17254e25;overflow:hidden}
-#profile-archive-dialog[data-action=restore]{--confirm-accent:#244b9a;--confirm-hover:#173b83;--confirm-soft:#edf3fc}
-#profile-archive-dialog .app-dialog-body{padding:18px 22px 15px;text-align:center;overflow:auto;min-height:0}
-#profile-archive-dialog .profile-archive-art{display:flex;justify-content:center;align-items:center;margin:0 auto 14px;width:118px;height:101px}
-#profile-archive-dialog .profile-archive-art svg{width:100%;height:100%;overflow:visible}
-#profile-archive-dialog .archive-restore,#profile-archive-dialog[data-action=restore] .archive-trash{display:none}
-#profile-archive-dialog[data-action=restore] .archive-restore{display:block}
+:is(#profile-archive-dialog,#leave-cancel-dialog){--confirm-accent:var(--filing-danger);--confirm-hover:var(--filing-danger-hover);--confirm-soft:#fff3f5;width:min(330px,calc(100vw - 24px));height:fit-content;max-height:calc(100dvh - 24px);border:1px solid #fff;border-radius:16px;background:#fff;box-shadow:0 18px 64px #17254e25;overflow:hidden}
+:is(#profile-archive-dialog,#leave-cancel-dialog)[data-action=restore]{--confirm-accent:#244b9a;--confirm-hover:#173b83;--confirm-soft:#edf3fc}
+:is(#profile-archive-dialog,#leave-cancel-dialog) .app-dialog-body{padding:18px 22px 15px;text-align:center;overflow:auto;min-height:0}
+:is(#profile-archive-dialog,#leave-cancel-dialog) .profile-archive-art{display:flex;justify-content:center;align-items:center;margin:0 auto 14px;width:118px;height:101px}
+:is(#profile-archive-dialog,#leave-cancel-dialog) .profile-archive-art svg{width:100%;height:100%;overflow:visible}
+:is(#profile-archive-dialog,#leave-cancel-dialog) .archive-restore,:is(#profile-archive-dialog,#leave-cancel-dialog)[data-action=restore] .archive-trash{display:none}
+:is(#profile-archive-dialog,#leave-cancel-dialog)[data-action=restore] .archive-restore{display:block}
 #profile-archive-heading{font-size:16px;font-weight:700;letter-spacing:-.025em;color:#243e68;line-height:1.35;margin:0 0 7px}
-#profile-archive-name{display:block;color:#385780;font-size:11.5px;font-weight:650;line-height:1.45;overflow-wrap:anywhere}
+:is(#profile-archive-name,#leave-cancel-reference){display:block;color:#385780;font-size:11.5px;font-weight:650;line-height:1.45;overflow-wrap:anywhere}
 #profile-archive-description{max-width:252px;margin:6px auto 0;color:#637c9e;font-size:11.5px;line-height:1.55}
-#profile-archive-dialog .form-error{background:#fbe2e7;color:#b32638}
-#profile-archive-dialog .app-dialog-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:5px 13px 13px;border:0;background:#fff;gap:9px}
-#profile-archive-dialog .app-dialog-footer .button{height:34px;min-height:34px;width:100%;padding:0 12px;border-radius:7px;font-size:11px;font-weight:650;box-shadow:none;transform:none;transition:background-color .22s ease,color .22s ease,border-color .22s ease,transform .22s ease}
-#profile-archive-dialog #cancel-profile-archive{background:#eaf0fa;color:#31588e;border:1px solid transparent}
-#profile-archive-dialog #cancel-profile-archive:not(:disabled):is(:hover,:focus-visible){background:#dbe7fa;border-color:transparent;color:#244b9a}
-#profile-archive-dialog #confirm-profile-archive{border:1px solid transparent;background:var(--confirm-accent);color:#fff}
-#profile-archive-dialog #confirm-profile-archive:not(:disabled):is(:hover,:focus-visible){background:var(--confirm-hover);color:#fff}
-#profile-archive-dialog .button:not(:disabled):active{transform:scale(.98)}
-#profile-archive-dialog button:focus-visible{outline:2px solid color-mix(in srgb,var(--confirm-accent) 60%,white);outline-offset:2px}
-#profile-archive-dialog button:disabled{opacity:.55;cursor:not-allowed}
+:is(#profile-archive-dialog,#leave-cancel-dialog) .form-error{background:#fbe2e7;color:#b32638}
+:is(#profile-archive-dialog,#leave-cancel-dialog) .app-dialog-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:5px 13px 13px;border:0;background:#fff;gap:9px}
+:is(#profile-archive-dialog,#leave-cancel-dialog) .app-dialog-footer .button{height:34px;min-height:34px;width:100%;padding:0 12px;border-radius:7px;font-size:11px;font-weight:650;box-shadow:none;transform:none;transition:background-color .22s ease,color .22s ease,border-color .22s ease,transform .22s ease}
+:is(#profile-archive-dialog,#leave-cancel-dialog) :is(#cancel-profile-archive,#leave-cancel-back){background:#eaf0fa;color:#31588e;border:1px solid transparent}
+:is(#profile-archive-dialog,#leave-cancel-dialog) :is(#cancel-profile-archive,#leave-cancel-back):not(:disabled):is(:hover,:focus-visible){background:#dbe7fa;border-color:transparent;color:#244b9a}
+:is(#profile-archive-dialog,#leave-cancel-dialog) :is(#confirm-profile-archive,#leave-cancel-submit){border:1px solid transparent;background:var(--confirm-accent);color:#fff}
+:is(#profile-archive-dialog,#leave-cancel-dialog) :is(#confirm-profile-archive,#leave-cancel-submit):not(:disabled):is(:hover,:focus-visible){background:var(--confirm-hover);color:#fff}
+:is(#profile-archive-dialog,#leave-cancel-dialog) .button:not(:disabled):active{transform:scale(.98)}
+:is(#profile-archive-dialog,#leave-cancel-dialog) button:focus-visible{outline:2px solid color-mix(in srgb,var(--confirm-accent) 60%,white);outline-offset:2px}
+:is(#profile-archive-dialog,#leave-cancel-dialog) button:disabled{opacity:.55;cursor:not-allowed}
 #profile-undo-stack{position:fixed;right:24px;bottom:22px;z-index:50;width:min(330px,calc(100vw - 32px));display:flex;flex-direction:column;gap:8px;pointer-events:none}
 #profile-undo-stack:empty{display:none}
 .profile-undo-notice{position:relative;display:flex;align-items:center;gap:10px;padding:11px 12px 13px;border:1px solid #e1e8f4;border-radius:12px;background:#f8faff;color:#243e68;box-shadow:0 12px 30px #15274d26;overflow:hidden;pointer-events:auto;animation:profile-undo-in .26s cubic-bezier(.25,.7,.25,1) both;transition:opacity .2s ease,transform .2s ease}
@@ -1308,7 +1308,7 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 /* Keep unrelated standard feedback visible above any active Undo notifications. */
 body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22px}
 @media(max-width:480px){#profile-undo-stack{right:16px;bottom:16px}}
-@media(prefers-reduced-motion:reduce){.profile-undo-notice,.profile-undo-notice button,#profile-archive-dialog button{animation:none;transition:none;transform:none}.profile-undo-notice .undo-progress{animation:none}}
+@media(prefers-reduced-motion:reduce){.profile-undo-notice,.profile-undo-notice button,:is(#profile-archive-dialog,#leave-cancel-dialog) button{animation:none;transition:none;transform:none}.profile-undo-notice .undo-progress{animation:none}}
 @media print{#profile-undo-stack{display:none!important}}
 
 
