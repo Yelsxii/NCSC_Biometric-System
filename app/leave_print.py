@@ -52,7 +52,8 @@ def position_slot(page, filed):
     def same_row(a, b):
         return abs((a["top"]+a["bottom"])/2-(b["top"]+b["bottom"])/2)<=4
     # Underscore is a regex word character; Excel can omit the spaces.
-    positions=page.search(r"(?<![A-Za-z])POSITION(?![A-Za-z])",regex=True,case=False,return_chars=True)
+    # Actual Excel export has separate glyph runs: P O S I T I O N.
+    positions=page.search(r"(?<![A-Za-z])P\s*O\s*S\s*I\s*T\s*I\s*O\s*N(?![A-Za-z])",regex=True,case=False,return_chars=True)
     salaries=page.search(r"(?:5\s*\.\s*)?SALARY(?![A-Za-z])",regex=True,case=False,return_chars=True)
     pairs=[(a,b) for a in positions for b in salaries
            if same_row(a,b) and 0 < b["x0"]-a["x1"] < 300
@@ -158,6 +159,18 @@ def calibrate(folder):
                                    max(c["x1"] for c in chars),max(c["bottom"] for c in chars)]
         layout["slots"]["position"]=position_slot(p,layout["slots"]["filed"])
         print("Position field located within the original Position/Salary row.")
+        # The Excel dates marker covers the entire merged cell, whereas the
+        # printed date underline occupies only part of that cell. Center the
+        # values over the actual line, not over the entire marker.
+        x0,y0,x1,y1=layout["slots"]["dates"]
+        lines=[e for e in p.edges if e.get("orientation")=="h"
+               and e["x0"]>=x0 and e["x1"]<=x1
+               and e["x1"]-e["x0"]>=40 and y1-3<=e["top"]<=y1+1]
+        spans={(round(e["x0"],2),round(e["x1"],2)) for e in lines}
+        if len(spans)!=1:
+            raise ValueError("Cannot uniquely locate the original inclusive dates underline.")
+        line=min(lines,key=lambda e:e["top"])
+        layout["slots"]["dates"]=[line["x0"],y0,line["x1"],line["top"]]
     # Confirm the original native checks actually printed inside their mapped
     # clips, and that checking boxes did not alter the reverse page.
     from PIL import ImageChops
