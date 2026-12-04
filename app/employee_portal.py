@@ -172,6 +172,15 @@ def build_aja_packet(payload, user, template, *, preview_only=False):
 def employee_home():
     return FileResponse(ROOT / "employee.html", headers={"Cache-Control":"no-store"})
 
+def employee_session_payload(identity, csrf):
+    # Both login and session restoration must expose the same server-derived
+    # filing permissions. Do not send internal IDs or private profile fields.
+    return {key: identity[key] for key in (
+        "name", "position", "department", "employment_type",
+        "allowed_leave_types", "has_leave_history"
+    )} | {"csrf": csrf}
+
+
 @router.post("/api/employee-portal/login")
 def employee_login(payload: EmployeeLogin, request: Request):
     with closing(connect()) as con:
@@ -185,13 +194,11 @@ def employee_login(payload: EmployeeLogin, request: Request):
     request.session.clear()
     request.session["employee_uid"] = row["id"]
     request.session["employee_csrf"] = secrets.token_urlsafe(32)
-    return {"name": identity["name"], "position": identity["position"], "department": identity["department"],
-            "csrf": request.session["employee_csrf"]}
+    return employee_session_payload(identity, request.session["employee_csrf"])
 
 @router.get("/api/employee-portal/me")
 def employee_me(request: Request, user=Depends(employee_user)):
-    return {"name": user["name"], "position": user["position"], "department": user["department"],
-            "csrf": request.session.get("employee_csrf")}
+    return employee_session_payload(user, request.session.get("employee_csrf"))
 
 @router.post("/api/employee-portal/logout")
 def employee_logout(request: Request, user=Depends(employee_user)):
