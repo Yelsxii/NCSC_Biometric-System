@@ -12,6 +12,18 @@
   const mappedDetailTypes=new Set(["Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Others",...purposeTypes]);
   const options={"Vacation Leave":["Within the Philippines","Abroad"],"Special Privilege Leave":["Within the Philippines","Abroad"],"Sick Leave":["In Hospital","Out Patient"],"Study Leave":["Completion of Master's Degree","BAR/Board Examination Review"]};
   const identity=()=>admin?session:account;
+  const allowedTypes=()=>identity()?.allowed_leave_types||[];
+  let leaveTypeSignature="";
+  function syncEligibleTypes(){
+    if(!form)return;
+    const types=allowedTypes(),signature=JSON.stringify(types),select=form.elements.leave_type;
+    if(signature===leaveTypeSignature)return;
+    leaveTypeSignature=signature;
+    const previous=select.value;
+    select.replaceChildren(new Option("Select leave type",""),...types.map(t=>new Option(t,t)));
+    select.value=types.includes(previous)?previous:types.length===1?types[0]:"";
+    updateOptions();
+  }
   const activePage=()=>document.querySelector("#workspace .nav-item[data-page].active")?.dataset.page;
   let rows=[], selected=null, generation=0, busy=false, writing=false, showArchived=false, archiveBusy=false, leaveSelection=null;
   const listPath="leave/applications";
@@ -291,7 +303,7 @@
     text("leave-count",scoped.length+" of "+rows.filter(r=>!!r.archived===showArchived).length+" applications"+(unread?" · "+unread+" unread":""));
     text("leave-history-title",showArchived?"Archived Leave Applications":admin?"Leave Applications":"My Leave Applications");
     $("leave-archive-back").hidden=!showArchived;$("leave-archive-toggle").hidden=showArchived;
-    if(!admin)$("leave-new").hidden=showArchived;
+    if(!admin)$("leave-new").hidden=showArchived||!allowedTypes().length;
     leaveSelection?.sync();
   }
   async function changeSelectedLeave(references,archived){
@@ -416,6 +428,7 @@
   }
   // Concise planning guidance, not a balance, eligibility decision or new form field.
   const leavePlanningNotes={
+    "Wellness Leave":["Up to 5 days annually under the standard CSC policy, subject to authorized allowance; maximum 3 days at a time.","Filing","File five days ahead except emergencies. Non-cumulative and non-commutable."],
     "Vacation Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Filing","File at least 5 days in advance whenever possible for leave of one full day or more."],
     "Mandatory/Forced Leave":["5 working days annually, charged to vacation leave credits.","Conditions","Subject to eligibility and prior availment."],
     "Sick Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Requirement","Medical evidence is generally required for more than 5 successive days."],
@@ -433,7 +446,11 @@
   };
   function refreshForm(){
     if(!form)return;
+    syncEligibleTypes();
     const fields=form.elements;
+    const wellness=fields.leave_type.value==="Wellness Leave";
+    for(const option of fields.commutation.options)option.disabled=wellness&&option.value==="requested";
+    if(wellness)fields.commutation.value="not_requested";
     const vacation=fields.leave_type.value==="Vacation Leave";
     const planning=leavePlanningNotes[fields.leave_type.value];
     const planningNode=$("leave-planning-note");
@@ -474,7 +491,7 @@
     $("leave-summary-session").textContent=sessionLabel;
     const calculated=refreshQuote(d,valid);
     text("leave-summary-commutation",d.commutation==="requested"?"Requested":"Not requested");
-    $("leave-submit").disabled=busy||!identity()||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
+    $("leave-submit").disabled=busy||!identity()||!allowedTypes().includes(d.leave_type)||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
   }
   if(form){
     $("leave-download-allocation").addEventListener("click",async()=>{
