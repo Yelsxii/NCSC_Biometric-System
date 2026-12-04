@@ -91,7 +91,7 @@ RULES = {
     "Others": ("review", "HR identifies the applicable policy and approved computation."),
 }
 
-def compute_period(leave_type, start, end, session="full", overrides=None):
+def compute_period(leave_type, start, end, session="full", overrides=None, work_rules=None, employee_code=None):
     if leave_type not in RULES:
         raise ValueError("Select a leave type.")
     if not 2000 <= start.year <= end.year <= 2100 or not 0 <= (end-start).days <= 365:
@@ -108,11 +108,11 @@ def compute_period(leave_type, start, end, session="full", overrides=None):
     unknown = set()
     provisional = set()
     excluded = []
+    arrangement_days = []
+    from app.work_calendar import work_plan
     for i in range(calendar_days):
         d = start+timedelta(days=i)
         key = d.isoformat()
-        if d.weekday() >= 5:
-            continue
         if key in overrides:
             holiday = overrides[key]
         elif d.year in VERIFIED_YEARS:
@@ -122,10 +122,15 @@ def compute_period(leave_type, start, end, session="full", overrides=None):
         else:
             unknown.add(d.year)
             holiday = planning_holiday(d)
+        plan = work_plan(work_rules or [],employee_code,d,bool(holiday))
+        # Only date-level planning counts; partial suspensions do not invent fractional credit deductions.
+        if plan["modified"] or plan["suspended_minutes"]:
+            arrangement_days.append(key)
         if holiday:
             excluded.append(key)
-        else:
-            working += 1
+        elif plan["required_minutes"]:
+            if session=="full" or any(a<720 for a,b in plan["required"]) and session=="am" or any(b>780 for a,b in plan["required"]) and session=="pm":
+                working += 1
     estimate = working*factor
     working = None if unknown else estimate
     warnings = []
@@ -133,6 +138,8 @@ def compute_period(leave_type, start, end, session="full", overrides=None):
         warnings.append("Working-day estimate uses recurring holidays; official calendar pending ("+", ".join(map(str,sorted(unknown)))+").")
     elif provisional:
         warnings.append("Working-day estimate uses announced holidays; later proclamations may change it.")
+    if arrangement_days:
+        warnings.append("Work calendar changes affect this period; HR must verify chargeable leave days.")
     if working == 0:
         warnings.append("No scheduled working days in this period under the standard office calendar; verify the employee's schedule.")
     cap = WORK_LIMITS.get(leave_type)
@@ -152,8 +159,10 @@ def compute_period(leave_type, start, end, session="full", overrides=None):
             "summary_label":("Estimated working days" if unknown or provisional else "Working days") if mode=="working" else "Calendar duration" if mode=="calendar" else "Selected calendar days",
             "instruction":instruction,"warnings":warnings,"excluded_holidays":excluded}
 
-def compute_from_calendar(con, leave_type, start, end, session):
+def compute_from_calendar(con, leave_type, start, end, session, employee_code=None):
     overrides = {r[0]:r[1] for r in con.execute(
         "SELECT attendance_date,holiday_name FROM attendance_calendar WHERE attendance_date BETWEEN ? AND ?",
         (start.isoformat(),end.isoformat()))}
-    return compute_period(leave_type,start,end,session,overrides)
+    from app.work_calendar import load_rules
+    rules = load_rules(con,start.isoformat(),(end+timedelta(days=1)).isoformat()) if employee_code is not None else []
+    return compute_period(leave_type,start,end,session,overrides,rules,employee_code)
