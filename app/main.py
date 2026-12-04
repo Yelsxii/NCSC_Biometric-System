@@ -39,6 +39,7 @@ from app.profiles import RegistrationInput, ProfileUpdateInput, get_profile, lis
 from app.attendance import DayReviewInput, CalendarInput, decorate_days, save_day_review, save_calendar
 from app.activity_mapping import activity_pairs, dtr_aja_periods
 from app.dtr_sources import present_day
+from app.work_calendar import ArrangementInput, calendar_data, save_arrangement, end_arrangement, load_rules, work_plan, anomaly_dates, apply_day
 from app.live_attendance import live_status
 from app.filing_attendance import filing_days
 from app.bionet_roster import reconcile_workcodes
@@ -706,6 +707,8 @@ def _monitor_days(employee_code: str, start: dt.date, end: dt.date):
         )]
         today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
         portal_records = filing_days(con, employee_code, start.isoformat(), end.isoformat(), today)
+        work_rules = load_rules(con,start.isoformat(),end.isoformat())
+        attendance_gaps = anomaly_dates(con,start.isoformat(),end.isoformat()) if employee_code in allowed else set()
     if len(scans) > 10000 or len(activities) > 1000:
         raise HTTPException(400, "Too many records for one employee/month. Check the source records.")
     rows = []
@@ -733,6 +736,8 @@ def _monitor_days(employee_code: str, start: dt.date, end: dt.date):
                 day["monitoring"]["aja_review"] = True
         present_day(day)
         day["aja_filing_records"] = portal_records.get(day["date"], [])
+        plan = work_plan(work_rules,employee_code,dt.date.fromisoformat(day["date"]),bool(day["calendar"]["holiday_name"]))
+        apply_day(day,plan,day["date"] in attendance_gaps)
     return employee, rows, scans, activities
 
 
@@ -753,6 +758,23 @@ def update_attendance_calendar(date: str, payload: CalendarInput, request: Reque
 
 
 # ── Streamlined employee records ─────────────────────────────────────────────
+
+@app.get("/api/work-calendar")
+def get_work_calendar(user: dict = Depends(require_admin)):
+    return calendar_data()
+
+
+@app.post("/api/work-calendar")
+def create_work_arrangement(payload: ArrangementInput, request: Request, user: dict = Depends(require_admin)):
+    require_csrf(request)
+    return save_arrangement(payload,user["id"])
+
+
+@app.post("/api/work-calendar/{identifier}/end")
+def close_work_arrangement(identifier: int, request: Request, user: dict = Depends(require_admin)):
+    require_csrf(request)
+    return end_arrangement(identifier,user["id"])
+
 
 @app.get('/api/manual-dtr/status')
 def manual_dtr_status(user: dict = Depends(current_user)):
