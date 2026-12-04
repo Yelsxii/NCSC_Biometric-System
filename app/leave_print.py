@@ -6,6 +6,8 @@ balance or approved-day allocation is inferred from a weekday estimate.
 """
 from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
+from functools import lru_cache
+from threading import RLock
 from pathlib import Path
 import json
 import os
@@ -219,7 +221,8 @@ def calibrate(folder):
     print("Validated all 25 native checkbox glyphs and unchanged reverse page.")
 
 
-def working_days_slot(path, dates):
+@lru_cache(maxsize=8)
+def _working_days_slot(path, dates, template_stamp):
     """Find the existing Section 6.C answer line without reinstalling the template."""
     import pdfplumber
     with pdfplumber.open(path) as pdf:
@@ -238,6 +241,13 @@ def working_days_slot(path, dates):
         return [line['x0'],max(a['bottom']+1,line['top']-13),line['x1'],line['top']-1]
 
 
+def working_days_slot(path, dates):
+    path = Path(path)
+    info = path.stat()
+    # The blank form geometry never changes between employee filings.
+    return list(_working_days_slot(str(path), tuple(dates), (info.st_mtime_ns, info.st_size)))
+
+
 def draw_tick(c,box):
     x0,y0,x1,y1=box
     w,h=x1-x0,y1-y0
@@ -249,7 +259,7 @@ def draw_tick(c,box):
     c.drawPath(tick,stroke=1,fill=0)
 
 
-def build_leave_pdf(row, folder=TEMPLATE):
+def _build_leave_pdf(row, folder=TEMPLATE):
     from pypdf import PdfReader, PdfWriter
     from pypdf.generic import NameObject, DictionaryObject
     from reportlab.pdfgen import canvas
@@ -378,6 +388,32 @@ def build_leave_pdf(row, folder=TEMPLATE):
         NameObject("/Duplex"):NameObject("/DuplexFlipLongEdge")})
     buf=BytesIO();writer.write(buf)
     return folio_print_pdf(buf.getvalue()),warnings
+
+
+# Cache only in server memory, after the caller has authorized and fetched the
+# current record. A changed application, calendar result or template gets a new
+# key. Stable PDF bytes also let the existing raster cache hit on repeat views.
+_LEAVE_BUILD_LOCK = RLock()
+
+@lru_cache(maxsize=12)
+def _cached_leave_pdf(row_json, folder, template_stamp):
+    pdf, warnings = _build_leave_pdf(json.loads(row_json), Path(folder))
+    return pdf, tuple(warnings)
+
+
+def build_leave_pdf(row, folder=TEMPLATE):
+    folder = Path(folder).resolve()
+    font = Path(os.environ.get("LEAVE_ARIAL_BOLD_FONT", str(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "arialbd.ttf")))
+    with _LEAVE_BUILD_LOCK:
+        try:
+            stamp = tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size)
+                          for p in (folder / "blank.pdf", folder / "checked.pdf", folder / "layout.json", font))
+            row_json = json.dumps(row, sort_keys=True, ensure_ascii=False, allow_nan=False)
+        except (OSError, TypeError, ValueError):
+            # Preserve the original validation/error handling for unusual input.
+            return _build_leave_pdf(row, folder)
+        pdf, warnings = _cached_leave_pdf(row_json, str(folder), stamp)
+        return pdf, list(warnings)
 
 
 if __name__=="__main__":
