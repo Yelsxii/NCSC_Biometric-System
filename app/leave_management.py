@@ -3,7 +3,7 @@ from contextlib import closing
 from datetime import date, timedelta, datetime, timezone
 import secrets
 import json
-from app.leave_computation import compute_from_calendar
+from app.leave_computation import compute_from_calendar, validate_new_request, MATERNITY_BASES
 from typing import Literal
 
 from fastapi import HTTPException
@@ -12,6 +12,7 @@ from app.db import connect
 
 LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Others"]
 DETAIL_OPTIONS = {
+    "Maternity Leave": tuple(MATERNITY_BASES),
     "Vacation Leave": ("Within the Philippines", "Abroad"),
     "Special Privilege Leave": ("Within the Philippines", "Abroad"),
     "Sick Leave": ("In Hospital", "Out Patient"),
@@ -25,6 +26,7 @@ class LeaveInput(BaseModel):
     session: Literal["full", "am", "pm"] = "full"
     detail_option: str = Field(default="", max_length=100)
     details: str = Field(default="", max_length=500)
+    allocated_days: int = Field(default=0, ge=0, le=7)
     commutation: Literal["not_requested", "requested"] = "not_requested"
 
     @model_validator(mode="after")
@@ -93,10 +95,11 @@ def save_calculation(con,reference,calculation):
     con.execute("INSERT OR IGNORE INTO leave_computations(reference,calculation_json) VALUES(?,?)",
                 (reference,json.dumps(calculation,sort_keys=True)))
 
-def quote_leave(leave_type,start_date,end_date,session):
+def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0):
     with closing(connect()) as con:
         try:
-            return compute_from_calendar(con,leave_type,start_date,end_date,session)
+            calculation=compute_from_calendar(con,leave_type,start_date,end_date,session)
+            return validate_new_request(leave_type,start_date,end_date,session,calculation,detail_option,allocated_days)
         except ValueError as exc:
             raise HTTPException(422,str(exc)) from exc
 
@@ -177,7 +180,11 @@ def submit_leave(payload, user):
                     and payload.session != row["session"]):
                 continue
             raise HTTPException(409, "An existing leave application overlaps these dates.")
-        calculation=compute_from_calendar(con,payload.leave_type,payload.start_date,payload.end_date,payload.session)
+        try:
+            calculation=compute_from_calendar(con,payload.leave_type,payload.start_date,payload.end_date,payload.session)
+            calculation=validate_new_request(payload.leave_type,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from exc
         ref = "LV-" + secrets.token_hex(6).upper()
         con.execute("""INSERT INTO leave_applications(reference,employee_code,employee_name,position,department,
             leave_type,start_date,end_date,session,detail_option,details,commutation,estimated_weekdays)
