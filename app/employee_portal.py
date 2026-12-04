@@ -210,7 +210,7 @@ def _render_pdf_images(pdf, scale=2.5):
                     bitmap = page.render(scale=scale)
                     try:
                         image = BytesIO()
-                        bitmap.to_pil().save(image, format="PNG")
+                        bitmap.to_pil().save(image, format="PNG", compress_level=3)
                         previews.append(b64encode(image.getvalue()).decode("ascii"))
                     finally:
                         bitmap.close()
@@ -221,8 +221,11 @@ def _render_pdf_images(pdf, scale=2.5):
     return tuple(previews)
 
 
-def render_saved_pdf(pdf):
-    return {"pdf": b64encode(pdf).decode("ascii"), "previews": list(_render_pdf_images(pdf))}
+def render_saved_pdf(pdf, *, include_pdf=True, scale=2.5):
+    result = {"previews": list(_render_pdf_images(pdf, scale))}
+    if include_pdf:
+        result["pdf"] = b64encode(pdf).decode("ascii")
+    return result
 
 
 def local_aja_now():
@@ -337,7 +340,7 @@ def _plan_preview_images(schedule_json, origin, destination, purpose, name, posi
                               destination=destination, purpose=purpose)
     identity = {"name": name, "position": position, "department": department}
     pdf = build_aja_packet(payload, identity, ROOT / "aja-template.pdf", preview_only=True)
-    return tuple(render_saved_pdf(pdf)["previews"])
+    return tuple(_render_pdf_images(pdf))
 
 
 def render_plan_preview(con, row):
@@ -934,8 +937,8 @@ def employee_leave_document(reference: str,response: Response,print_ready: bool=
         return {"previews":list(_render_pdf_images(pdf,300/72)), "version":version, "can_export":True}
     if download_ready:
         return {"pdf":b64encode(pdf).decode("ascii"), "version":version, "can_export":True}
-    return {"previews":list(_render_pdf_images(pdf)), "warnings":warnings,
-            "version":version, "can_export":allowed}
+    return {"previews":list(_render_pdf_images(pdf, 2.0)), "warnings":warnings,
+            "version":version, "can_export":allowed, "filing":row}
 
 
 @router.post("/api/employee-portal/leave/applications",status_code=201)
