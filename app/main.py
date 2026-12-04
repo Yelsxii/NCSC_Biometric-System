@@ -1154,7 +1154,7 @@ def admin_aja_document(reference: str, user: dict = Depends(require_admin)):
         pdf = row["pdf"]
         metadata["event_version"] = admin_aja_event_version(metadata)
         metadata["hr_archived"] = hr_aja_document_archived(con, metadata)
-    return {"filing": metadata, "previews": render_saved_pdf(pdf)["previews"]}
+    return {"filing": metadata, "previews": render_saved_pdf(pdf, include_pdf=False)["previews"]}
 
 
 
@@ -1328,8 +1328,9 @@ def admin_leave_detail(reference: str,response: Response,user=Depends(require_ad
 @app.get("/api/leave/applications/{reference}/document")
 def admin_leave_document(reference: str,response: Response,user=Depends(require_admin)):
     response.headers["Cache-Control"] = "no-store"
-    pdf,warnings=build_leave_pdf(get_leave(reference))
-    return {"previews": render_saved_pdf(pdf)["previews"], "warnings": warnings}
+    row=get_leave(reference)
+    pdf,warnings=build_leave_pdf(row)
+    return {"previews": render_saved_pdf(pdf, include_pdf=False, scale=2.0)["previews"], "warnings": warnings, "filing":row}
 
 
 @app.post("/api/leave/applications/{reference}/archive")
