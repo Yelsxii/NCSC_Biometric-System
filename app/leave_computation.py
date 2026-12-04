@@ -1,0 +1,90 @@
+"""Requested leave period computation, not a grant of entitlement.
+
+Form No. 6 (2020), CSC MC 05 s. 2021, RA 11210, RA 11861 and MC 02/16
+s. 2012. See docs/leave-policy-reference.md. Office calendar overrides
+take precedence. The standard Mon-Fri schedule is a pilot assumption.
+"""
+from datetime import date, timedelta
+from app.holidays import national_holiday, VERIFIED_YEARS
+
+VERSION = "2026-12-04-v1"
+WORK_LIMITS = {
+    "Paternity Leave": 7, "Special Privilege Leave": 3,
+    "Solo Parent Leave": 7, "Special Emergency (Calamity) Leave": 5,
+}
+RULES = {
+    "Vacation Leave": ("working", "File five days ahead when possible; verify vacation credits and location."),
+    "Mandatory/Forced Leave": ("working", "Five annual forced-leave days; verify prior vacation leave and applicable exceptions."),
+    "Sick Leave": ("working", "File on return; advance filing or leave over five days requires applicable medical evidence."),
+    "Maternity Leave": ("calendar", "Continuous calendar period; HR verifies the applicable 105/60-day benefit, allocation or extension."),
+    "Paternity Leave": ("working", "Seven working days per eligible delivery; HR verifies eligibility and prior availment."),
+    "Special Privilege Leave": ("working", "Three days annually; file one week ahead except emergencies."),
+    "Solo Parent Leave": ("working", "Up to seven working days annually; valid SPIC and applicable service requirement."),
+    "Study Leave": ("review", "Up to six months; duration and eligibility depend on the agency-approved contract."),
+    "10-Day VAWC Leave": ("review", "Ten-day benefit and possible authorized extension; HR verifies privately."),
+    "Rehabilitation Privilege": ("review", "Up to six months; verify the medically supported rehabilitation period."),
+    "Special Leave Benefits for Women": ("review", "Up to two months; verify eligible recovery period and medical requirements."),
+    "Special Emergency (Calamity) Leave": ("working", "Up to five working days annually; verify the calamity and 30-day availment window."),
+    "Adoption Leave": ("review", "Verify applicable adoption authority, eligibility and duration under current rules."),
+    "Others": ("review", "HR identifies the applicable policy and approved computation."),
+}
+
+def compute_period(leave_type, start, end, session="full", overrides=None):
+    if leave_type not in RULES:
+        raise ValueError("Select a leave type.")
+    if not 2000 <= start.year <= end.year <= 2100 or not 0 <= (end-start).days <= 365:
+        raise ValueError("Select a valid inclusive period of up to 366 days.")
+    if session not in ("full","am","pm") or (session != "full" and start != end):
+        raise ValueError("Half-day applications must cover one date.")
+    mode, instruction = RULES[leave_type]
+    if mode == "calendar" and session != "full":
+        raise ValueError("Maternity leave uses continuous full calendar days.")
+    overrides = overrides or {}
+    calendar_days = (end-start).days+1
+    factor = 1 if session == "full" else .5
+    working = 0
+    unknown = set()
+    excluded = []
+    for i in range(calendar_days):
+        d = start+timedelta(days=i)
+        key = d.isoformat()
+        if d.weekday() >= 5:
+            continue
+        if key in overrides:
+            holiday = overrides[key]
+        elif d.year in VERIFIED_YEARS:
+            holiday = national_holiday(key)
+        else:
+            unknown.add(d.year)
+            continue
+        if holiday:
+            excluded.append(key)
+        else:
+            working += 1
+    working = None if unknown else working*factor
+    warnings = []
+    if unknown:
+        warnings.append("Working-day count unavailable: office holiday calendar not verified for "+", ".join(map(str,sorted(unknown)))+". HR must complete Section 6.C.")
+    if working == 0:
+        warnings.append("No scheduled working days in this period under the standard office calendar; verify the employee's schedule.")
+    cap = WORK_LIMITS.get(leave_type)
+    if cap is not None and working is not None and working > cap:
+        warnings.append(f"Requested working days exceed the usual {cap}-day limit. HR must verify entitlement or correct the application.")
+    if mode == "calendar":
+        warnings.append("Maternity duration includes weekends and holidays; Section 6.C retains the scheduled working-day count, not the statutory calendar-day benefit. HR must confirm the applicable period and form convention.")
+        if calendar_days not in (30,60,105,120,135,150):
+            warnings.append("The requested period is not a standard full maternity period; HR must verify allocation, extension or other applicable circumstances.")
+    if mode == "review":
+        warnings.append("The selected date span is not an entitlement calculation. HR must verify the applicable leave period and chargeable days.")
+    if calendar_days >= 30:
+        warnings.append("Check the applicable clearance requirements on the original form.")
+    return {"version":VERSION,"mode":mode,"working_days":working,
+            "calendar_days":calendar_days,"summary_days":calendar_days if mode!="working" else working,
+            "summary_label":"Working days" if mode=="working" else "Calendar duration" if mode=="calendar" else "Selected calendar days",
+            "instruction":instruction,"warnings":warnings,"excluded_holidays":excluded}
+
+def compute_from_calendar(con, leave_type, start, end, session):
+    overrides = {r[0]:r[1] for r in con.execute(
+        "SELECT attendance_date,holiday_name FROM attendance_calendar WHERE attendance_date BETWEEN ? AND ?",
+        (start.isoformat(),end.isoformat()))}
+    return compute_period(leave_type,start,end,session,overrides)

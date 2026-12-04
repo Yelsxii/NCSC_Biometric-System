@@ -48,3 +48,6 @@ The reverse page also specifies at least duplicate copies and clearance for leav
 - Study leave, CSC MC 21 s. 2004: https://csc.gov.ph/phocadownload/userupload/irmo/mc/2004/mc21s2004.pdf
 - Special leave benefits for women, MC 25 s. 2010: https://oshc.dole.gov.ph/wp-content/uploads/2021/05/mc25s2010.pdf
 - VAWC leave: https://csc.gov.ph/10-day-leave-for-violence-victims-csc-calls-for-strict-implementation
+
+## Implemented v1
+Server computation is shared by the live employee summary and generated PDF. New applications save a versioned calculation snapshot; legacy pending applications use the new engine until first HR review, while previously reviewed legacy records preserve their original count. Section 6.C remains working days; continuous maternity and case-based leaves show separate calendar duration in the filing summary. The pilot assumes a Mon–Fri office schedule and respects the existing national holiday list and office overrides. Missing verified year coverage produces an unknown working-day value, not a guessed number. Annual limits and case-specific eligibility are advisory for HR, not automatic approvals/rejections. Monetization and terminal leave remain separate future workflows. No credits or DTR records are mutated.

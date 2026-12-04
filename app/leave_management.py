@@ -2,6 +2,8 @@
 from contextlib import closing
 from datetime import date, timedelta
 import secrets
+import json
+from app.leave_computation import compute_from_calendar, RULES
 from typing import Literal
 
 from fastapi import HTTPException
@@ -35,6 +37,8 @@ class LeaveInput(BaseModel):
             raise ValueError("Select a valid inclusive period of up to 366 days.")
         if self.session != "full" and self.start_date != self.end_date:
             raise ValueError("Half-day applications must cover one date.")
+        if self.leave_type == "Maternity Leave" and self.session != "full":
+            raise ValueError("Maternity leave uses continuous full calendar days.")
         options = DETAIL_OPTIONS.get(self.leave_type, ())
         if (options and self.detail_option not in options) or (not options and self.detail_option):
             raise ValueError("Select the applicable leave details.")
@@ -71,6 +75,31 @@ DETAIL_COLUMNS = PUBLIC_COLUMNS + ("detail_option", "details", "commutation", "r
 def view(row, detail=False):
     return {k: row[k] for k in (DETAIL_COLUMNS if detail else PUBLIC_COLUMNS)}
 
+def calculation_for_row(con,row):
+    saved=con.execute("SELECT calculation_json FROM leave_computations WHERE reference=?",(row["reference"],)).fetchone()
+    if saved:
+        return json.loads(saved[0])
+    if row["status"]!="pending":
+        # Preserve previously reviewed records; do not change their printed count.
+        return {"version":"legacy","working_days":row["estimated_weekdays"],
+                "warnings":["Historical filing: original weekday count retained; HR must verify the applicable leave rules."]}
+    try:
+        return compute_from_calendar(con,row["leave_type"],date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"])
+    except ValueError:
+        return {"version":"legacy-pending","working_days":None,
+                "warnings":["Existing filing needs HR correction before the requested working days can be calculated."]}
+
+def save_calculation(con,reference,calculation):
+    con.execute("INSERT OR IGNORE INTO leave_computations(reference,calculation_json) VALUES(?,?)",
+                (reference,json.dumps(calculation,sort_keys=True)))
+
+def quote_leave(leave_type,start_date,end_date,session):
+    with closing(connect()) as con:
+        try:
+            return compute_from_calendar(con,leave_type,start_date,end_date,session)
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from exc
+
 def estimated_weekdays(start, end, session):
     count = sum((start + timedelta(days=i)).weekday() < 5 for i in range((end-start).days+1))
     return count * (0.5 if session != "full" else 1)
@@ -90,9 +119,10 @@ def get_leave(reference, code=None):
         recommendation = con.execute("""SELECT action,note FROM leave_application_events
             WHERE reference=? AND actor_kind='hr' AND action IN ('recommend','recommend_disapproval')
             ORDER BY id DESC LIMIT 1""", (reference,)).fetchone() if row is not None else None
+        calculation=calculation_for_row(con,row) if row is not None else None
     if row is None:
         raise HTTPException(404, "Leave application not found.")
-    return view(row, True) | {"recommendation": recommendation["action"] if recommendation else None,
+    return view(row, True) | {"calculation":calculation} | {"recommendation": recommendation["action"] if recommendation else None,
                               "recommendation_note": recommendation["note"] if recommendation else ""}
 
 def submit_leave(payload, user):
@@ -114,6 +144,7 @@ def submit_leave(payload, user):
                     and payload.session != row["session"]):
                 continue
             raise HTTPException(409, "An existing leave application overlaps these dates.")
+        calculation=compute_from_calendar(con,payload.leave_type,payload.start_date,payload.end_date,payload.session)
         ref = "LV-" + secrets.token_hex(6).upper()
         con.execute("""INSERT INTO leave_applications(reference,employee_code,employee_name,position,department,
             leave_type,start_date,end_date,session,detail_option,details,commutation,estimated_weekdays)
@@ -121,6 +152,7 @@ def submit_leave(payload, user):
             (ref, code, user["name"], user["position"], user["department"], payload.leave_type, start, end,
              payload.session, payload.detail_option, payload.details, payload.commutation,
              estimated_weekdays(payload.start_date,payload.end_date,payload.session)))
+        save_calculation(con,ref,calculation)
         con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",
                     (ref,"employee",user["id"],"submitted"))
     return get_leave(ref, code)
@@ -146,11 +178,13 @@ def review_leave(reference,payload,actor):
     before,after = transitions[payload.action]
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
-        row = con.execute("SELECT status,review_note FROM leave_applications WHERE reference=?",(reference,)).fetchone()
+        row = con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()
         if row is None:
             raise HTTPException(404,"Leave application not found.")
         if row["status"] != before:
             raise HTTPException(409,"Application status changed. Reopen the record.")
+        if row["status"]=="pending":
+            save_calculation(con,reference,calculation_for_row(con,row))
         con.execute("""UPDATE leave_applications SET status=?,review_note=?,decision_reference=?,
                     updated_at=CURRENT_TIMESTAMP WHERE reference=?""",
                     (after,payload.note,payload.decision_reference,reference))

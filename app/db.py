@@ -154,6 +154,10 @@ CREATE TABLE IF NOT EXISTS leave_applications (
  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_leave_employee_period ON leave_applications(employee_code,start_date,end_date);
+CREATE TABLE IF NOT EXISTS leave_computations (
+ reference TEXT PRIMARY KEY REFERENCES leave_applications(reference),
+ calculation_json TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS leave_application_events (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  reference TEXT NOT NULL REFERENCES leave_applications(reference),
@@ -480,7 +484,8 @@ def initialize() -> None:
                  "travel-orders-and-hr-archive" if "travel_orders" not in tables or "aja_hr_archive" not in tables else
                  "travel-employee-archive" if "travel_employee_archive" not in tables else
                  "leave-applications" if "leave_applications" not in tables else
-                 "filing-hr-inbox" if "filing_hr_seen" not in tables else None)
+                 "filing-hr-inbox" if "filing_hr_seen" not in tables else
+                 "leave-computation" if "leave_computations" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:

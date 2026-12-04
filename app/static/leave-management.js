@@ -214,7 +214,7 @@
     closeLeavePreview();
     closePickers();closeActionMenu();generation++;rows=[];selected=null;busy=false;writing=false;if(dialog.open)dialog.close();
     rowsNode.replaceChildren();$("leave-search").value="";$("leave-filter").value="all";text("leave-count","0 applications");refreshPickers();
-    if(form){form.reset();form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=false);error("leave-form-error","");updateOptions();refreshForm();}
+    if(form){clearTimeout(quoteTimer);quoteEpoch++;quoteKey="";quoteResult=null;quotePending=false;form.reset();form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=false);error("leave-form-error","");updateOptions();refreshForm();}
   }
   const actionMenu=$("leave-action-menu");
   let menuContext=null,confirmCancel=false;
@@ -323,12 +323,38 @@
     progress.max=checks.length;progress.value=count;
     $("leave-progress-label").textContent=count+" of "+checks.length;
   }
+  let quoteKey="",quoteResult=null,quotePending=false,quoteTimer=null,quoteEpoch=0;
+  function refreshQuote(d,valid){
+    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session].join("|"):"";
+    if(key!==quoteKey){
+      quoteKey=key;quoteResult=null;quotePending=!!key;
+      clearTimeout(quoteTimer);const epoch=++quoteEpoch,owner=identity();
+      if(key)quoteTimer=setTimeout(async()=>{
+        try{
+          const params=new URLSearchParams({leave_type:d.leave_type,start_date:d.start_date,end_date:d.end_date,session:d.session});
+          const result=await request("leave/computation?"+params);
+          if(epoch!==quoteEpoch||owner!==identity())return;
+          quoteResult=result;
+        }catch(e){if(epoch!==quoteEpoch||owner!==identity())return;quoteResult={error:e.message};}
+        finally{if(epoch===quoteEpoch&&owner===identity()){quotePending=false;refreshForm();}}
+      },160);
+    }
+    const note=$("leave-computation-note");
+    text("leave-summary-days-label",quoteResult?.summary_label||"Working days");
+    text("leave-summary-days",quotePending?"…":quoteResult?.summary_days==null?"—":String(quoteResult.summary_days));
+    const message=quoteResult?.error||[quoteResult?.instruction,...(quoteResult?.warnings||[])].filter(Boolean).join(" ");
+    note.textContent=message;note.hidden=!message;
+    return !!key&&!quotePending&&!!quoteResult&&!quoteResult.error;
+  }
   function refreshForm(){
     if(!form)return;
-    const d=Object.fromEntries(new FormData(form)),s=d.start_date,e=d.end_date;
+    const fields=form.elements;
+    const fullOnly=fields.leave_type.value==="Maternity Leave";
+    for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
+    if(fullOnly)fields.session.value="full";
+    const d=Object.fromEntries([...form.querySelectorAll("input,select,textarea")].filter(el=>el.name).map(el=>[el.name,el.value])),s=d.start_date,e=d.end_date;
     form.elements.end_date.min=s||"2000-01-01";
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
-    let days=0;if(Number.isFinite(span)&&span>=0&&span<=365)for(let n=0;n<=span;n++){const day=new Date(Date.parse(s)+n*86400000).getUTCDay();if(day!==0&&day!==6)days++}
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0);
     text("leave-summary-type",d.leave_type);
     text("leave-summary-start",dateText(s));text("leave-summary-end",dateText(e));
@@ -336,9 +362,9 @@
     $("leave-route-connector").classList.toggle("is-ready",!busy&&valid);
     const sessionLabel=d.session==="am"?"Half-day AM":d.session==="pm"?"Half-day PM":"Full day";
     $("leave-summary-session").textContent=sessionLabel;
-    text("leave-summary-days",valid?String(days*(d.session==="full"?1:.5)):"—");
+    const calculated=refreshQuote(d,valid);
     text("leave-summary-commutation",d.commutation==="requested"?"Requested":"Not requested");
-    $("leave-submit").disabled=busy||!identity()||!valid||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
+    $("leave-submit").disabled=busy||!identity()||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
   }
   if(form){
     form.elements.leave_type.addEventListener("change",()=>{updateOptions();refreshForm()});

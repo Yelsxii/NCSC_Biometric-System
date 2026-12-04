@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.db import connect
-from app.leave_management import LeaveInput, list_leaves, get_leave, submit_leave, cancel_leave
+from app.leave_management import LeaveInput, list_leaves, get_leave, submit_leave, cancel_leave, quote_leave
 from app.leave_print import build_leave_pdf
 from app.security import check_password
 from app.aja_print import AjaPrintInput, AjaDraftPreviewInput, build_aja_pdf, folio_print_pdf
@@ -897,6 +897,13 @@ def employee_travel_cancel(reference: str, request: Request, response: Response,
                     (row["id"],))
         return {"order": travel_order_metadata(con.execute(
             "SELECT * FROM travel_orders WHERE id=?", (row["id"],)).fetchone())}
+
+
+@router.get("/api/employee-portal/leave/computation")
+def employee_leave_computation(leave_type: str,start_date: date,end_date: date,response: Response,
+                               session: str="full",user=Depends(employee_user)):
+    response.headers["Cache-Control"]="no-store"
+    return quote_leave(leave_type,start_date,end_date,session)
 
 
 @router.get("/api/employee-portal/leave/applications")
