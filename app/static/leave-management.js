@@ -414,10 +414,31 @@
     note.hidden=!items.length;
     return !!key&&!quotePending&&!!quoteResult&&!quoteResult.error;
   }
+  // Concise planning guidance, not a balance, eligibility decision or new form field.
+  const leavePlanningNotes={
+    "Vacation Leave":"Credit-based · Eligible employees earn 15 days annually; unused credits accumulate. File at least 5 days ahead whenever possible for leave of one full day or more.",
+    "Mandatory/Forced Leave":"5 working days annually from vacation leave credits, subject to eligibility and prior availment.",
+    "Sick Leave":"Credit-based · Eligible employees earn 15 days annually; unused credits accumulate. Medical evidence is generally required for more than 5 successive days.",
+    "Maternity Leave":"105 calendar days for live childbirth; 120 for qualified solo parents, or 60 for miscarriage or emergency termination. Allocation and extensions require HR verification.",
+    "Paternity Leave":"7 working days per eligible delivery; subject to the first four deliveries and prior availment.",
+    "Special Privilege Leave":"Up to 3 working days per calendar year. Seek approval a week ahead except in emergencies.",
+    "Solo Parent Leave":"Up to 7 working days annually, subject to eligibility and prior availment.",
+    "Study Leave":"Up to 6 months, subject to eligibility and the approved study agreement.",
+    "10-Day VAWC Leave":"10 days of paid leave; any extension is subject to applicable rules. Submit supporting documents privately to HR.",
+    "Rehabilitation Privilege":"Up to 6 months, subject to qualifying circumstances and approved recovery period.",
+    "Special Leave Benefits for Women":"Up to 2 months, subject to eligibility and medically supported recovery.",
+    "Special Emergency (Calamity) Leave":"Up to 5 working days per year, generally within 30 days of the calamity. HR verifies eligibility and prior availment.",
+    "Adoption Leave":"Duration depends on the applicable adoption entitlement and supporting authority. Confirm eligibility with HR.",
+    "Others":"Confirm the applicable entitlement and supporting requirements with HR."
+  };
   function refreshForm(){
     if(!form)return;
     const fields=form.elements;
     const vacation=fields.leave_type.value==="Vacation Leave";
+    const planning=leavePlanningNotes[fields.leave_type.value]||"";
+    const planningNode=$("leave-planning-note");
+    planningNode.hidden=!planning;
+    if($("leave-planning-text").textContent!==planning)$("leave-planning-text").textContent=planning;
     if(vacation){
       const abroad=fields.detail_option.value==="Abroad",label=$("leave-details-label");
       const caption=abroad?"Country / destination":"Specify location (optional)";
