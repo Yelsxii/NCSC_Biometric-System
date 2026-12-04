@@ -140,29 +140,10 @@
 }
 
 
-/* Borderless employee metadata and grouped leave summary.
-   Reuse AJA's ticket surface; no repeated rules between individual values. */
-.workspace #leave-pilot-panel .aja-side .leave-employee-meta{
-  grid-template-columns:repeat(2,minmax(0,1fr));gap:0;
-  padding:10px 12px;background:#eef3f9;border:0;border-radius:9px;
-}
-.workspace #leave-pilot-panel .aja-side .leave-employee-meta>div{
-  position:relative;border:0;padding:0 12px 0 0;
-}
-.workspace #leave-pilot-panel .aja-side .leave-employee-meta>div:last-child{
-  padding:0 0 0 13px;
-}
-.workspace #leave-pilot-panel .aja-side .leave-employee-meta>div+div::before{
-  content:"";position:absolute;left:0;top:3px;bottom:3px;width:1px;
-  border-radius:999px;background:#cfdaea;pointer-events:none;
-}
-.workspace #leave-pilot-panel .aja-side .leave-application-summary{
-  display:flex;flex-direction:column;min-width:0;padding-bottom:16px;
-}
+/* Leave-specific summary layout; common surfaces and employee metadata
+   are shared by all filing forms in employee-portal.css. */
 .workspace #leave-pilot-panel .leave-summary-ticket{
-  display:grid;flex:1 0 auto;grid-template-rows:auto auto minmax(min-content,1fr);
-  align-content:start;gap:16px;padding:14px 14px 12px;
-  background:#f2f5fa;border:0;border-radius:10px;
+  display:grid;grid-template-rows:auto auto minmax(min-content,1fr);
 }
 .workspace #leave-pilot-panel .leave-summary-ticket dl{margin:0;min-width:0}
 .workspace #leave-pilot-panel .leave-summary-ticket dt,
@@ -201,8 +182,7 @@
 .workspace #leave-pilot-panel .leave-summary-ticket .leave-summary-metrics{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
   align-items:start;align-content:start;align-self:stretch;min-height:76px;
-  box-sizing:border-box;margin:0;padding:14px 16px;
-  background:#e5edf9;border:0;border-radius:9px;
+  margin:0;
 }
 .workspace #leave-pilot-panel .leave-summary-metrics>div{
   display:grid;grid-template-rows:auto minmax(24px,auto);align-content:start;min-width:0;
@@ -215,14 +195,9 @@
 .workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-commutation{color:#244b9a;font-weight:650;line-height:24px}
 .workspace #leave-pilot-panel .leave-application-summary .leave-hint{margin:10px 0 0;flex:none}
 @media(max-width:460px){
-  .workspace #leave-pilot-panel .aja-side .leave-employee-meta{grid-template-columns:minmax(0,1fr);gap:9px}
-  .workspace #leave-pilot-panel .aja-side .leave-employee-meta>div{padding:0}
-  .workspace #leave-pilot-panel .aja-side .leave-employee-meta>div:last-child{padding:9px 0 0;border-top:1px solid #dce5f2}
-  .workspace #leave-pilot-panel .aja-side .leave-employee-meta>div+div::before{content:none}
   .workspace #leave-pilot-panel .leave-summary-route{gap:5px}
   .workspace #leave-pilot-panel :is(#leave-summary-start,#leave-summary-end){font-size:13px}
-  .workspace #leave-pilot-panel .leave-summary-ticket{padding:12px;gap:12px}
-  .workspace #leave-pilot-panel .leave-summary-ticket .leave-summary-metrics{padding:12px;gap:10px}
+  .workspace #leave-pilot-panel .leave-summary-ticket .leave-summary-metrics{gap:10px}
 }
 
 /* Leave list uses the same profile-table, filing toolbar, chips and row actions as AJA. */
