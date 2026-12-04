@@ -6,7 +6,9 @@
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
   const labels={"pending":"Pending review","recommended":"For decision","returned":"Returned","approval_recorded":"Approval recorded","disapproval_recorded":"Disapproval recorded","cancelled":"Cancelled"};
   const statusLabel=r=>r.status==="recommended"?(r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"For decision"):(labels[r.status]||"For review");
-  const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave"]);
+  const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave"]); // legacy records retain their purpose
+  const allocationLabel="Allocated Maternity Leave";
+  const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
   const mappedDetailTypes=new Set(["Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Others",...purposeTypes]);
   const options={"Vacation Leave":["Within the Philippines","Abroad"],"Special Privilege Leave":["Within the Philippines","Abroad"],"Sick Leave":["In Hospital","Out Patient"],"Study Leave":["Completion of Master's Degree","BAR/Board Examination Review"]};
   const identity=()=>admin?session:account;
@@ -378,13 +380,14 @@
   }
   let quoteKey="",quoteResult=null,quotePending=false,quoteTimer=null,quoteEpoch=0;
   function refreshQuote(d,valid){
-    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option].join("|"):"";
+    const allocation=isAllocation(d.leave_type,d.details);
+    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,allocation].join("|"):"";
     if(key!==quoteKey){
       quoteKey=key;quoteResult=null;quotePending=!!key;
       clearTimeout(quoteTimer);const epoch=++quoteEpoch,owner=identity();
       if(key)quoteTimer=setTimeout(async()=>{
         try{
-          const params=new URLSearchParams({leave_type:d.leave_type,start_date:d.start_date,end_date:d.end_date,session:d.session,detail_option:d.detail_option||""});
+          const params=new URLSearchParams({leave_type:d.leave_type,start_date:d.start_date,end_date:d.end_date,session:d.session,detail_option:d.detail_option||"",details:allocation?allocationLabel:""});
           const result=await request("leave/computation?"+params);
           if(epoch!==quoteEpoch||owner!==identity())return;
           quoteResult=result;
@@ -421,7 +424,11 @@
     form.elements.end_date.min=s||"2000-01-01";
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0);
-    text("leave-summary-type",d.leave_type);
+    const allocation=isAllocation(d.leave_type,d.details);
+    $("leave-allocation-guidance").hidden=!(d.leave_type==="Maternity Leave"||d.leave_type==="Others");
+    $("leave-use-allocation").hidden=d.leave_type!=="Others"||allocation;
+    $("leave-allocation-hint").textContent=d.leave_type==="Maternity Leave"?"If allocating leave, submit a signed Form 6a with proof of relationship to HR.":allocation?"Present the approved Form 6a and requested dates to HR.":"For maternity leave received from another employee, use Others and specify the allocation.";
+    text("leave-summary-type",allocation?"Others · "+allocationLabel:d.leave_type);
     text("leave-summary-start",dateText(s));text("leave-summary-end",dateText(e));
     // Reuse the AJA route animation. Do not replay it on unrelated edits.
     $("leave-route-connector").classList.toggle("is-ready",!busy&&valid);
@@ -432,6 +439,7 @@
     $("leave-submit").disabled=busy||!identity()||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
   }
   if(form){
+    $("leave-use-allocation").addEventListener("click",()=>{if(form.elements.leave_type.value==="Others"){form.elements.details.value=allocationLabel;refreshForm();}});
     form.elements.leave_type.addEventListener("change",()=>{updateOptions();refreshForm()});
     form.addEventListener("input",refreshForm);form.addEventListener("change",refreshForm);
     form.addEventListener("reset",()=>{closePickers();queueMicrotask(()=>{error("leave-form-error","");updateOptions();refreshForm();});});
@@ -496,6 +504,7 @@
     if(r.leave_type==="Maternity Leave"&&r.calculation?.maternity_basis){field("Maternity entitlement",r.calculation.maternity_basis);if(r.calculation.allocated_days)field("Allocated days",String(r.calculation.allocated_days));}
     else if(r.leave_type==="Maternity Leave"&&r.calculation?.possible_allocated_days){field("Possible allocation",r.calculation.possible_allocated_days+" day(s) · unverified");}
     if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);
+    if(isAllocation(r.leave_type,r.details)||r.leave_type===allocationLabel)field("Allocation verification","Approved CS Form 6a, recipient and remaining days must be verified by HR.");
     field("Recommendation",r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"");
     if(r.status==="returned")field("Reason for return",r.review_note);
     field("Previous office reference",r.decision_reference);
