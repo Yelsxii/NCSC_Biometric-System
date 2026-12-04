@@ -72,6 +72,7 @@ const titles = {
   activities:'AJA / Official Business',
   'travel-orders':'Travel Orders',
   'leave-management':'Leave Management',
+  'work-calendar':'Work Calendar',
   staff:'Users & Work Codes'
 };
 let activityRequest = 0;
@@ -137,6 +138,7 @@ function showApp(){
   document.querySelector('[data-page="activities"]').hidden=!canWrite;
   document.querySelector('[data-page="travel-orders"]').hidden=!canWrite;
   document.querySelector('[data-page="leave-management"]').hidden=!canWrite;
+  document.querySelector('[data-page="work-calendar"]').hidden=!canWrite;
   document.querySelectorAll('#usb-form button,#roster-form button')
     .forEach(el=>el.disabled=!canWrite);
   $('open-attendance-import').disabled=!canWrite;
@@ -149,7 +151,7 @@ function showApp(){
 function navigate(page){
   if(window.NcscLeave?.busy())return;
   window.NcscLeave?.enter(page, true);
-  if (!session || !titles[page] || (['activities','travel-orders','leave-management'].includes(page)&&session.role!=='admin')) return;
+  if (!session || !titles[page] || (['activities','travel-orders','leave-management','work-calendar'].includes(page)&&session.role!=='admin')) return;
   stopAdminAjaRefresh();closeAdminAjaFilter();
   closeProfileMenu();closeNewProfiles();
   cancelRegisterSearch();
@@ -179,6 +181,7 @@ function navigate(page){
   if (page==='activities') {startAdminAjaRefresh();return loadAdminAja();}
   if (page==='travel-orders') return loadAdminTravel();
   if (page==='leave-management') return window.NcscLeave?.enter(page);
+  if (page==='work-calendar') return window.NcscWorkCalendar?.load();
   if (page==='staff') {startDeviceRefresh();return loadDevice();}
 }
 function cancelRegisterSearch(){requestSerial++;registerInFlight?.controller.abort();registerInFlight=null;}
@@ -1106,6 +1109,7 @@ function attendanceTimeCells(day){
     return slotCell(day,'am_in')+slotCell(day,'am_out')+
       '<td colspan="2" class="time-slot slot-aja slot-aja-covered" title="Documented AJA covers both PM slots; no office return recorded"><span class="aja-coverage-status">AJA COVERAGE</span>'+(start&&end?'<span class="aja-coverage-caption">Until '+esc(end.slice(0,5))+'</span>':'')+'</td>';
   }
+  if(day.work_offday&&!day.has_attendance_entries&&!day.scans?.length&&!Object.values(day.display_slots||{}).some(Boolean))return '<td colspan="4" class="time-slot slot-calendar slot-neutral"><span class="calendar-status">'+esc(day.work_calendar_remark.toUpperCase())+'</span></td>';
   const holiday=day.calendar?.holiday_name;
   const calendarLabel=holiday||(day.is_weekend?(day.day==='Sat'?'Saturday':'Sunday'):'');
   // Merge only confirmed empty calendar days. Never hide recorded punches,
@@ -1281,7 +1285,7 @@ function applyClockPicker(clear=false){
 }
 // The table and editor share effective undertime, not merely the stored override.
 function displayUndertimeSeconds(day){
-  if(day.is_weekend||day.calendar.holiday_name||day.travel_order)return null;
+  if(day.work_offday||day.calendar.holiday_name||day.travel_order||(day.is_weekend&&!day.work_plan?.modified))return null;
   if(day.monitoring)return day.monitoring.undertime_seconds??null;
   const reviewed=day.review.undertime_minutes;
   return reviewed==null?null:reviewed*60;
