@@ -311,3 +311,14 @@
   #leave-review-dialog[data-review-confirming] #leave-reason-field:not([hidden]){animation:leave-review-reveal .22s cubic-bezier(.22,.75,.25,1) both}
   #leave-review-dialog[data-review-confirming] :is(.leave-hr-actions,.leave-return-footer)>:is([data-review-confirm],.leave-review-back):not([hidden]){animation:leave-review-confirm-enter .18s ease-out}
 }
+
+/* Advisory copy is deliberately quieter than form fields and action labels.
+   Keep actionable warnings visible, separate from ordinary guidance. */
+.workspace #leave-pilot-panel #leave-computation-note{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:3px;margin:8px 0 2px;padding:0;max-width:100%;min-width:0;color:#61718a;font:italic 10.5px/1.5 "Segoe UI",Arial,sans-serif}
+.workspace #leave-pilot-panel #leave-computation-note .leave-computation-line{position:relative;margin:0;padding-left:11px;overflow-wrap:anywhere;font:inherit;color:inherit}
+.workspace #leave-pilot-panel #leave-computation-note .leave-computation-line::before{content:"";position:absolute;left:1px;top:.68em;width:3px;height:3px;border-radius:50%;background:currentColor}
+.workspace #leave-pilot-panel #leave-computation-note .leave-computation-line[data-kind=warning]{color:#73521c}
+.workspace #leave-pilot-panel #leave-computation-note .leave-computation-line[data-kind=error]{color:#a32840;font-style:normal}
+.workspace #leave-pilot-panel .aja-form-footer>.aja-filing-note{font-size:10.5px;font-style:italic;color:#61718a;line-height:1.45}
+#leave-review-dialog #leave-form-preview-warnings{display:flex;flex-direction:column;gap:4px;font-size:10.5px;line-height:1.5;font-style:italic;color:#73521c}
+#leave-review-dialog .leave-preview-warning-line{display:block;overflow-wrap:anywhere}
