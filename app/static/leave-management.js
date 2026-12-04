@@ -6,7 +6,8 @@
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
   const labels={"pending":"Pending review","recommended":"For decision","returned":"Returned","approval_recorded":"Approval recorded","disapproval_recorded":"Disapproval recorded","cancelled":"Cancelled"};
   const statusLabel=r=>r.status==="recommended"?(r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"For decision"):(labels[r.status]||"For review");
-  const mappedDetailTypes=new Set(["Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Others"]);
+  const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave"]);
+  const mappedDetailTypes=new Set(["Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Others",...purposeTypes]);
   const options={"Vacation Leave":["Within the Philippines","Abroad"],"Special Privilege Leave":["Within the Philippines","Abroad"],"Sick Leave":["In Hospital","Out Patient"],"Study Leave":["Completion of Master's Degree","BAR/Board Examination Review"]};
   const identity=()=>admin?session:account;
   const activePage=()=>document.querySelector("#workspace .nav-item[data-page].active")?.dataset.page;
@@ -344,9 +345,9 @@
     const applicable=mappedDetailTypes.has(type);
     if(details.dataset.type!==type)form.elements.details.value="";
     details.dataset.type=type;details.hidden=!applicable;
-    $("leave-details-label").textContent=type==="Others"?"Specify other leave type":medical?"Specify illness (confidential)": "Specify location";
+    $("leave-details-label").textContent=type==="Others"?"Specify other leave type":purposeTypes.has(type)?"Purpose of leave (optional)":medical?"Specify illness (confidential)": "Specify location";
     form.elements.details.required=type==="Others";
-    form.elements.details.placeholder=medical?"Enter applicable illness details":type==="Others"?"Enter leave type":"Specify place, if applicable";
+    form.elements.details.placeholder=purposeTypes.has(type)?"Specify purpose or applicable arrangement, if needed":medical?"Enter applicable illness details":type==="Others"?"Enter leave type":"Specify place, if applicable";
   }
   function refreshLeaveProgress(){
     // Count only user-entered required fields, not default duration/commutation.
@@ -494,6 +495,7 @@
     function field(label,value){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;div.append(name,data);history.append(div);}
     if(r.leave_type==="Maternity Leave"&&r.calculation?.maternity_basis){field("Maternity entitlement",r.calculation.maternity_basis);if(r.calculation.allocated_days)field("Allocated days",String(r.calculation.allocated_days));}
     else if(r.leave_type==="Maternity Leave"&&r.calculation?.possible_allocated_days){field("Possible allocation",r.calculation.possible_allocated_days+" day(s) · unverified");}
+    if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);
     field("Recommendation",r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"");
     if(r.status==="returned")field("Reason for return",r.review_note);
     field("Previous office reference",r.decision_reference);
