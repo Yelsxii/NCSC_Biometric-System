@@ -535,6 +535,13 @@ function setEmployeeDocumentGroup(group,open=true){
   renderEmployeeDocumentGroups();
 }
 function selectPage(page){
+  const canFileLeave=!!account?.allowed_leave_types?.length;
+  const canReadLeave=canFileLeave||!!account?.has_leave_history;
+  const leaveGroup=document.querySelector('#workspace [data-doc-group="leave"]');
+  leaveGroup.classList.toggle('hidden',!canReadLeave);
+  leaveGroup.querySelector('[data-page="leave"]').classList.toggle('hidden',!canFileLeave);
+  if(!canReadLeave)employeeExpandedGroups.delete('leave');
+  if((page==='leave'&&!canFileLeave)||(page==='leave-history'&&!canReadLeave))page='activities';
   closeTimePicker();closeCalendar();closeFilingMenu();closeEmployeeAjaFilter();closeTravelCalendar();travelReferenceMonthPicker.close();
   document.querySelectorAll('#workspace .page[data-view]').forEach(node=>node.classList.toggle('hidden',node.dataset.view!==page));
   document.querySelectorAll('#workspace .nav-item[data-page]').forEach(button=>{
