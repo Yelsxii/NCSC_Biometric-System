@@ -10,8 +10,31 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 
-LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Others"]
+LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
 ALLOCATION_LABEL = "Allocated Maternity Leave"
+WELLNESS_LABEL = "Wellness Leave"
+
+def allowed_leave_types(category):
+    # Local NCSC pilot filing policy, not a determination of rights elsewhere.
+    if category == "Permanent":
+        return list(LEAVE_TYPES)
+    if category == "COS":
+        return [WELLNESS_LABEL]
+    return []
+
+def effective_leave_type(leave_type, details=""):
+    if leave_type == "Others" and " ".join(details.split()).casefold() == WELLNESS_LABEL.casefold():
+        return WELLNESS_LABEL
+    return ALLOCATION_LABEL if allocation_claim(leave_type, details) else leave_type
+
+def check_filing_eligibility(con, code, leave_type):
+    profile = con.execute("SELECT employment_type FROM employee_profiles WHERE employee_code=?", (code,)).fetchone()
+    category = profile[0] if profile else None
+    allowed = allowed_leave_types(category)
+    if leave_type not in allowed and not (category == "Permanent" and leave_type == ALLOCATION_LABEL):
+        raise HTTPException(403, "This leave type is not available for your registered employment category. Contact HR for authorized exceptions.")
+    return category
+
 
 def allocation_claim(leave_type, details):
     return leave_type == "Others" and " ".join(details.split()).casefold() == ALLOCATION_LABEL.casefold()
@@ -41,6 +64,11 @@ class LeaveInput(BaseModel):
         if self.leave_type == ALLOCATION_LABEL:
             self.leave_type = "Others"
             self.details = ALLOCATION_LABEL
+        if effective_leave_type(self.leave_type,self.details) == WELLNESS_LABEL:
+            self.leave_type = WELLNESS_LABEL
+            self.details = ""
+            if self.commutation != "not_requested":
+                raise ValueError("Wellness Leave is non-commutable.")
         if self.leave_type not in LEAVE_TYPES:
             raise ValueError("Select a leave type.")
         if not 2000 <= self.start_date.year <= self.end_date.year <= 2100:
@@ -99,7 +127,7 @@ def calculation_for_row(con,row):
         return {"version":"legacy","working_days":row["estimated_weekdays"],
                 "warnings":["Historical filing: original weekday count retained; HR must verify the applicable leave rules."]}
     try:
-        effective = ALLOCATION_LABEL if allocation_claim(row["leave_type"],row["details"]) else row["leave_type"]
+        effective = effective_leave_type(row["leave_type"],row["details"])
         return compute_from_calendar(con,effective,date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
     except ValueError:
         return {"version":"legacy-pending","working_days":None,
@@ -110,6 +138,8 @@ def save_calculation(con,reference,calculation):
                 (reference,json.dumps(calculation,sort_keys=True)))
 
 def vacation_eligibility_note(con, calculation, leave_type, employee_code):
+    if leave_type == WELLNESS_LABEL:
+        calculation["instruction"] = "HR must verify the authorized annual Wellness Leave allowance and remaining days."
     if leave_type == "Vacation Leave" and employee_code is not None:
         profile = con.execute("SELECT employment_type FROM employee_profiles WHERE employee_code=?", (employee_code,)).fetchone()
         if profile and profile[0] in ("COS", "GIP", "OJT"):
@@ -120,7 +150,9 @@ def vacation_eligibility_note(con, calculation, leave_type, employee_code):
 def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details=""):
     with closing(connect()) as con:
         try:
-            effective = ALLOCATION_LABEL if allocation_claim(leave_type,details) else leave_type
+            effective = effective_leave_type(leave_type,details)
+            if employee_code is not None:
+                check_filing_eligibility(con,employee_code,effective)
             calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
             calculation = validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
             return vacation_eligibility_note(con,calculation,effective,employee_code)
@@ -205,7 +237,8 @@ def submit_leave(payload, user):
                 continue
             raise HTTPException(409, "An existing leave application overlaps these dates.")
         try:
-            effective = ALLOCATION_LABEL if allocation_claim(payload.leave_type,payload.details) else payload.leave_type
+            effective = effective_leave_type(payload.leave_type,payload.details)
+            check_filing_eligibility(con,code,effective)
             calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
             calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
             vacation_eligibility_note(con,calculation,effective,code)
