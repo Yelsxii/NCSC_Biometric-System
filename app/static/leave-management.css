@@ -282,11 +282,11 @@
 /* Compact cancellation confirmation, no decorative deletion artwork. */
 #leave-cancel-dialog .app-dialog-body{padding:20px 22px 14px}
 
-/* HR only: keep recommendation information with filing details and place
-   the actual decision at the bottom, aligned like the other preview actions. */
+/* HR only: keep the recommendation and decision actions in the same
+   compact top-aligned reading flow as the filing details. */
 #leave-review-dialog .leave-recommendation-summary{flex:none;border:1px solid #dce5f1;border-radius:9px;background:#ffffffa0;padding:10px 11px;gap:8px}
 #leave-review-dialog .leave-recommendation-summary .admin-aja-review-field{gap:4px}
-#leave-review-dialog .leave-hr-decision-footer{display:flex;flex:0 0 auto;flex-direction:column;gap:9px;margin-top:auto;padding-top:12px;border-top:1px solid #dce5f1;min-width:0}
+#leave-review-dialog .leave-hr-decision-footer{display:flex;flex:0 0 auto;flex-direction:column;gap:9px;margin-top:0;padding-top:12px;border-top:1px solid #dce5f1;min-width:0}
 #leave-review-dialog .leave-hr-decision-footer:has(#leave-review-controls[hidden]){display:none}
 #leave-review-dialog .leave-hr-decision-footer .leave-stage-title{font-size:12px;font-weight:700;color:#243e68}
 #leave-review-dialog .leave-hr-decision-footer .admin-aja-review-hint{font-size:11px;line-height:1.45}
