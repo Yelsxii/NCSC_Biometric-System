@@ -230,7 +230,8 @@
     closePickers();closeActionMenu();
     if(typeof actionMenu.showPopover!=="function"){void open(row.reference);return;}
     menuContext={trigger,row,owner:identity()};
-    actionMenu.querySelector('[data-action="cancel"]').hidden=row.status!=="pending"||!!row.archived;
+    const cancel=actionMenu.querySelector('[data-action="cancel"]');if(cancel)cancel.hidden=admin||row.status!=="pending"||!!row.archived;
+    const view=actionMenu.querySelector('[data-action="view"]');view.querySelector("span").textContent=admin&&["pending","recommended"].includes(row.status)?"Review":"View";
     const archive=actionMenu.querySelector('[data-action="archive"]');archive.hidden=!row.archived&&!row.can_archive;archive.querySelector("span").textContent=row.archived?"Restore":"Archive";
     actionMenu.showPopover();
     const r=trigger.getBoundingClientRect(),w=actionMenu.offsetWidth,h=actionMenu.offsetHeight;
@@ -239,8 +240,8 @@
     trigger.setAttribute("aria-expanded","true");actionMenu.querySelector('[data-action="view"]').focus({preventScroll:true});
   }
   actionMenu?.addEventListener("click",e=>{
-    const action=e.target.closest("button[data-action]")?.dataset.action,context=menuContext;
-    if(!action||!context||context.owner!==identity())return;
+    const item=e.target.closest("button[data-action]"),action=item?.dataset.action,context=menuContext;
+    if(!action||item.hidden||item.disabled||!context||context.owner!==identity()||(admin&&action==="cancel"))return;
     closeActionMenu();if(action==="cancel"){openLeaveCancellation(context.row,context.trigger);return;}if(action==="archive"){void changeSelectedLeave([context.row.reference],!context.row.archived);return;}void open(context.row.reference);
   });
   actionMenu?.addEventListener("keydown",e=>{
@@ -254,6 +255,12 @@
     const normalized=String(value).replace(" ","T");
     const date=new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(normalized)?normalized:normalized+"Z");
     return Number.isNaN(+date)?dateText(String(value).slice(0,10)):new Intl.DateTimeFormat("en-PH",{month:"short",day:"numeric",year:"numeric",timeZone:"Asia/Manila"}).format(date);
+  }
+  function leaveMenuButton(r){
+    const button=document.createElement("button");button.type="button";button.dataset.leaveReference=r.reference;
+    button.className="profile-more aja-filing-action";button.setAttribute("aria-label","Actions for "+r.reference);button.setAttribute("aria-haspopup","menu");button.setAttribute("aria-controls","leave-action-menu");button.setAttribute("aria-expanded","false");
+    button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+    button.addEventListener("click",()=>showActionMenu(button,r));return button;
   }
   function render(){
     closeActionMenu();
@@ -278,11 +285,11 @@
         const review=["pending","recommended"].includes(r.status);button.className="button "+(review?"primary":"outline")+" row-action admin-aja-review-action";button.dataset.actionKind=review?"review":"view";button.textContent=review?"Review":"View";
         button.setAttribute("aria-label",button.textContent+" "+r.reference);button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","leave-review-dialog");
         button.addEventListener("click",()=>open(r.reference));
-      }else{
-        button.className="profile-more aja-filing-action";button.setAttribute("aria-label","Actions for "+r.reference);button.setAttribute("aria-haspopup","menu");button.setAttribute("aria-controls","leave-action-menu");button.setAttribute("aria-expanded","false");
-        button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';button.addEventListener("click",()=>showActionMenu(button,r));
-      }
-      cell.append(button);tr.addEventListener("dblclick",e=>{if(!e.target.closest("button")){closeActionMenu();void open(r.reference);}});
+        const actions=document.createElement("div");actions.className="leave-row-actions";actions.append(button);
+        if(r.archived||r.can_archive)actions.append(leaveMenuButton(r));
+        cell.append(actions);
+      }else cell.append(leaveMenuButton(r));
+      tr.addEventListener("dblclick",e=>{if(!e.target.closest("button")){closeActionMenu();void open(r.reference);}});
     }
     const unread=admin&&!showArchived?rows.filter(r=>r.unread&&!r.archived).length:0;
     text("leave-count",scoped.length+" of "+rows.filter(r=>!!r.archived===showArchived).length+" applications"+(unread?" · "+unread+" unread":""));
@@ -297,7 +304,6 @@
     const targets=references.filter(ref=>rows.some(r=>r.reference===ref&&!!r.archived!==archived&&(!archived||r.can_archive)));
     const failed=references.filter(ref=>!targets.includes(ref));
     archiveBusy=true;writing=true;closeActionMenu();leaveSelection?.sync();
-    if(admin)$("leave-modal-archive").disabled=true;
     let message="";
     try{
       for(const ref of targets){
@@ -315,7 +321,7 @@
         notify(failed.length?(message||"Some applications could not be changed."):(archived?"Leave applications archived.":"Leave applications restored."));
       }
       return failed;
-    }finally{if(owner===identity()){archiveBusy=false;writing=false;if(admin)$("leave-modal-archive").disabled=false;leaveSelection?.sync();}}
+    }finally{if(owner===identity()){archiveBusy=false;writing=false;leaveSelection?.sync();}}
   }
   function navigateLeaveArchive(archived){
     if(busy||archiveBusy||showArchived===archived)return;
@@ -323,7 +329,6 @@
   }
   $("leave-archive-toggle").addEventListener("click",()=>navigateLeaveArchive(true));
   $("leave-archive-back").addEventListener("click",()=>navigateLeaveArchive(false));
-  if(admin)$("leave-modal-archive").addEventListener("click",()=>{if(selected)void changeSelectedLeave([selected.reference],!showArchived);});
   async function load(){
     if(archiveBusy)return;const owner=identity(),token=++generation;if(!owner)return;
     try{const result=await request(listPath);if(isCurrent(owner,token)){rows=result.applications||[];render();}}
@@ -500,10 +505,6 @@
       showReviewHistory(r);
       error("leave-review-error","");
       if(admin){
-        const listed=rows.find(row=>row.reference===reference);
-        $("leave-modal-archive-row").hidden=!(listed?.archived||listed?.can_archive);
-        $("leave-modal-archive").dataset.action=listed?.archived?"restore":"archive";
-        $("leave-modal-archive").querySelector("span").textContent=listed?.archived?"Restore":"Archive";
         const finalStage=r.status==="recommended";
         $("leave-review-controls").hidden=!["pending","recommended"].includes(r.status);
         resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions();
@@ -587,7 +588,17 @@
         "Maternity duration includes weekends and holidays; Section 6.C retains the scheduled working-day count, not the statutory calendar-day benefit. HR must confirm the applicable period and form convention.",
         "The selected date span is not an entitlement calculation. HR must verify the applicable leave period and chargeable days."
       ]);
-      const exceptions=(result.warnings||[]).filter(w=>!routine.has(w)).map(w=>{
+      const activeReview=["pending","recommended"].includes(selected.status);
+      // Closed, returned or archived applications no longer require review.
+      // For approved forms keep only actual missing printable-field warnings.
+      const archived=rows.some(r=>r.reference===ref&&r.archived);
+      const exceptions=(result.warnings||[]).filter(w=>!routine.has(w)&&!archived&&(
+        activeReview||(selected.status==="approval_recorded"&&(/too long for its original field|could not be positioned safely|^Working-day count unavailable/i.test(w)))
+      )).map(w=>{
+        const missingCalendar=w.match(/^Working-day count unavailable: office holiday calendar not verified for (.+?)\. HR must complete Section 6\.C\.?$/i);
+        if(missingCalendar)return "Working-day count pending holiday calendar verification ("+missingCalendar[1]+").";
+        if(/^Working-day count unavailable:/i.test(w))return w.replace(/\s*HR must complete Section 6\.C\.?/i,"");
+
         if(w==="Historical filing: original weekday count retained; HR must verify the applicable leave rules.")return "Verify the working-day count for this earlier filing.";
         if(w==="The requested period is not a standard full maternity period; HR must verify allocation, extension or other applicable circumstances.")return "Verify the requested maternity leave period.";
         if(w==="Check the applicable clearance requirements on the original form.")return "Verify applicable clearance.";
