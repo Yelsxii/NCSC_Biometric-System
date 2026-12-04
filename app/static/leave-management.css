@@ -343,14 +343,14 @@
 .workspace #leave-pilot-panel #leave-use-allocation{min-height:28px;height:auto;padding:5px 9px;font-size:11px;border-radius:7px}
 
 /* Small document attachment row, not another full-height form panel. */
-.workspace #leave-pilot-panel .leave-allocation-document{display:flex;align-items:center;gap:10px;flex:1 1 100%;min-width:0;padding:10px 11px;border:1px solid #dce5f2;border-radius:9px;background:#f6f9fd}
+.workspace #leave-pilot-panel .leave-allocation-document{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:start;gap:12px;flex:1 1 100%;min-width:0;padding:12px 13px;border:1px solid #dce5f2;border-radius:9px;background:#f6f9fd}
 .workspace #leave-pilot-panel .leave-allocation-icon{display:grid;place-items:center;width:34px;height:38px;flex:none;border-radius:7px;background:#e7effb;color:#42649d}
 .workspace #leave-pilot-panel .leave-allocation-icon svg{width:22px;height:22px}
 .workspace #leave-pilot-panel .leave-allocation-document-title{display:flex;flex-direction:column;flex:1;gap:2px;min-width:0}
 .workspace #leave-pilot-panel .leave-allocation-document-title strong{font-size:12px;color:#244b82}
 .workspace #leave-pilot-panel .leave-allocation-document-title span{font-size:11px;font-weight:600;color:#52688a;overflow-wrap:anywhere}
 .workspace #leave-pilot-panel .leave-allocation-document-title small{font-size:10px;color:#71839b}
-.workspace #leave-pilot-panel .leave-allocation-document-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.workspace #leave-pilot-panel .leave-allocation-document-actions{display:flex;flex-direction:column;align-self:stretch;align-items:flex-end;justify-content:space-between;gap:10px;min-width:0}
 .workspace #leave-pilot-panel .leave-allocation-source{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .workspace #leave-pilot-panel .leave-allocation-source svg{width:12px;height:12px}
 .workspace #leave-pilot-panel #leave-download-allocation{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;min-height:32px;height:32px;padding:0 10px;font-size:11px;border-radius:7px;color:#3155a0;background:#e7effb;border:0;box-shadow:none;transition:background .18s ease,color .18s ease,transform .18s ease}
@@ -359,4 +359,10 @@
 .workspace #leave-pilot-panel #leave-download-allocation:disabled{opacity:.65;cursor:wait}
 .workspace #leave-pilot-panel #leave-download-allocation svg{width:16px;height:16px;flex:none}
 .workspace #leave-pilot-panel .leave-allocation-download-error{flex:1 1 100%;margin:0;color:#9b3345;font-size:10.5px}
-@media(max-width:620px){.workspace #leave-pilot-panel .leave-allocation-document{flex-wrap:wrap}.workspace #leave-pilot-panel .leave-allocation-document-actions{flex:1 1 100%;justify-content:flex-end}}
+/* The conditional instruction belongs with the document, not the textarea. */
+.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{display:flex;align-items:flex-start;gap:6px;margin:7px 0 0;padding-top:7px;border-top:1px solid #e0e8f4;color:#385780;font-style:normal}
+.workspace #leave-pilot-panel .leave-allocation-reminder svg{width:14px;height:14px;flex:none;margin-top:1px;color:#42649d}
+.workspace #leave-pilot-panel .leave-allocation-reminder #leave-allocation-hint{font-size:11px;line-height:1.5;font-weight:600;color:#385780}
+.workspace #leave-pilot-panel .leave-allocation-source{padding:2px 0}
+@container (max-width:440px){.workspace #leave-pilot-panel .leave-allocation-document{grid-template-columns:34px minmax(0,1fr)}.workspace #leave-pilot-panel .leave-allocation-document-actions{grid-column:2;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}}
+@media(max-width:460px){.workspace #leave-pilot-panel .leave-allocation-document{grid-template-columns:34px minmax(0,1fr)}.workspace #leave-pilot-panel .leave-allocation-document-actions{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}}
