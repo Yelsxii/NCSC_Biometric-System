@@ -334,3 +334,10 @@
 .workspace #leave-pilot-panel .aja-main fieldset{min-width:0;min-height:min-content}
 .workspace #leave-pilot-panel .leave-fields> :not(#leave-details-field){flex-shrink:0}
 .workspace #leave-pilot-panel .aja-form-footer{flex:0 0 auto}
+
+/* Supplemental CSC notice stays inside the scrollable application panel. */
+.workspace #leave-pilot-panel #leave-allocation-guidance{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;padding:0;min-width:0;color:#61718a;font-size:10.5px;line-height:1.45}
+.workspace #leave-pilot-panel #leave-allocation-guidance .leave-hint{flex:1 1 100%;margin:0;font-size:10.5px;line-height:1.45}
+.workspace #leave-pilot-panel #leave-allocation-guidance a{font-size:10.5px;font-weight:600;color:#3155a0;text-decoration:none}
+.workspace #leave-pilot-panel #leave-allocation-guidance a:hover{text-decoration:underline}
+.workspace #leave-pilot-panel #leave-use-allocation{min-height:28px;height:auto;padding:5px 9px;font-size:11px;border-radius:7px}
