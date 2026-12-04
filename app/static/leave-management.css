@@ -367,9 +367,11 @@
 @container (max-width:440px){.workspace #leave-pilot-panel .leave-allocation-document{grid-template-columns:34px minmax(0,1fr)}.workspace #leave-pilot-panel .leave-allocation-source{grid-column:2;justify-self:start}.workspace #leave-pilot-panel .leave-allocation-document-footer{flex-wrap:wrap;justify-content:flex-end;gap:8px}.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{flex:1 1 100%;align-items:flex-start}}
 @media(max-width:460px){.workspace #leave-pilot-panel .leave-allocation-document{grid-template-columns:34px minmax(0,1fr)}.workspace #leave-pilot-panel .leave-allocation-source{grid-column:2;justify-self:start}.workspace #leave-pilot-panel .leave-allocation-document-footer{flex-wrap:wrap;justify-content:flex-end;gap:8px}.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{flex:1 1 100%;align-items:flex-start}}
 
-/* Secondary reading material belongs in the existing summary, not the form. */
-.workspace #leave-pilot-panel #leave-planning-note{display:flex;flex:0 0 auto;flex-direction:column;gap:4px;min-width:0;padding:9px 1px 0;margin:0;border:0;border-top:1px solid #e4ebf4;background:transparent;color:#61738c;font:400 11px/1.5 "Segoe UI",Arial,sans-serif}
-.workspace #leave-pilot-panel .leave-planning-heading{display:flex;align-items:center;gap:5px;color:#526b8d;font-size:11px;font-weight:600}
-.workspace #leave-pilot-panel .leave-planning-heading svg{width:13px;height:13px;flex:none;color:#6484ae}
-.workspace #leave-pilot-panel #leave-planning-note p{margin:0;min-width:0;overflow-wrap:anywhere;font:inherit;color:inherit}
+/* Informational footer inside the left application panel; never styled as an input. */
+.workspace #leave-pilot-panel #leave-planning-note{display:flex;flex:0 0 auto;flex-direction:column;gap:6px;min-width:0;padding:10px 12px;margin:2px 0 0;border:0;border-top:2px solid #cfdeee;border-radius:0 0 7px 7px;background:#f5f8fc;color:#526780;font:400 11.5px/1.5 "Segoe UI",Arial,sans-serif}
+.workspace #leave-pilot-panel .leave-planning-heading{display:flex;align-items:center;gap:7px;margin:0;color:#385780;font-size:12px;font-weight:700;line-height:1.4}
+.workspace #leave-pilot-panel .leave-planning-heading svg{width:16px;height:16px;flex:none;color:#5277a9}
+.workspace #leave-pilot-panel .leave-planning-list{display:grid;gap:3px;margin:0;padding:0 0 0 16px;list-style:disc;min-width:0}
+.workspace #leave-pilot-panel .leave-planning-list li{margin:0;padding-left:1px;min-width:0;overflow-wrap:anywhere;font:inherit;color:inherit}
+.workspace #leave-pilot-panel .leave-planning-list li::marker{color:#7591b6}
 .workspace #leave-pilot-panel #leave-planning-note[hidden]{display:none!important}
