@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 
-LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Others"]
+LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Allocated Maternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Others"]
 DETAIL_OPTIONS = {
     "Maternity Leave": tuple(MATERNITY_BASES),
     "Vacation Leave": ("Within the Philippines", "Abroad"),
@@ -42,7 +42,8 @@ class LeaveInput(BaseModel):
         if self.leave_type == "Maternity Leave" and self.session != "full":
             raise ValueError("Maternity leave uses continuous full calendar days.")
         options = DETAIL_OPTIONS.get(self.leave_type, ())
-        if (options and self.detail_option not in options) or (not options and self.detail_option):
+        if ((options and self.detail_option not in options and not (self.leave_type == "Maternity Leave" and not self.detail_option))
+                or (not options and self.detail_option)):
             raise ValueError("Select the applicable leave details.")
         if self.leave_type == "Others" and not self.details:
             raise ValueError("Specify the other leave type.")
