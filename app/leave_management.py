@@ -10,7 +10,12 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 
-LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Allocated Maternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Others"]
+LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Others"]
+ALLOCATION_LABEL = "Allocated Maternity Leave"
+
+def allocation_claim(leave_type, details):
+    return leave_type == "Others" and " ".join(details.split()).casefold() == ALLOCATION_LABEL.casefold()
+
 DETAIL_OPTIONS = {
     "Maternity Leave": tuple(MATERNITY_BASES),
     "Vacation Leave": ("Within the Philippines", "Abroad"),
@@ -31,6 +36,11 @@ class LeaveInput(BaseModel):
 
     @model_validator(mode="after")
     def validate_application(self):
+        # Old clients may still send the retired standalone type; normalize new
+        # filings to the original Form 6 Others field without changing history.
+        if self.leave_type == ALLOCATION_LABEL:
+            self.leave_type = "Others"
+            self.details = ALLOCATION_LABEL
         if self.leave_type not in LEAVE_TYPES:
             raise ValueError("Select a leave type.")
         if not 2000 <= self.start_date.year <= self.end_date.year <= 2100:
@@ -87,7 +97,8 @@ def calculation_for_row(con,row):
         return {"version":"legacy","working_days":row["estimated_weekdays"],
                 "warnings":["Historical filing: original weekday count retained; HR must verify the applicable leave rules."]}
     try:
-        return compute_from_calendar(con,row["leave_type"],date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
+        effective = ALLOCATION_LABEL if allocation_claim(row["leave_type"],row["details"]) else row["leave_type"]
+        return compute_from_calendar(con,effective,date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
     except ValueError:
         return {"version":"legacy-pending","working_days":None,
                 "warnings":["Existing filing needs HR correction before the requested working days can be calculated."]}
@@ -96,11 +107,12 @@ def save_calculation(con,reference,calculation):
     con.execute("INSERT OR IGNORE INTO leave_computations(reference,calculation_json) VALUES(?,?)",
                 (reference,json.dumps(calculation,sort_keys=True)))
 
-def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None):
+def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details=""):
     with closing(connect()) as con:
         try:
-            calculation=compute_from_calendar(con,leave_type,start_date,end_date,session,employee_code)
-            return validate_new_request(leave_type,start_date,end_date,session,calculation,detail_option,allocated_days)
+            effective = ALLOCATION_LABEL if allocation_claim(leave_type,details) else leave_type
+            calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
+            return validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
         except ValueError as exc:
             raise HTTPException(422,str(exc)) from exc
 
@@ -182,8 +194,9 @@ def submit_leave(payload, user):
                 continue
             raise HTTPException(409, "An existing leave application overlaps these dates.")
         try:
-            calculation=compute_from_calendar(con,payload.leave_type,payload.start_date,payload.end_date,payload.session,code)
-            calculation=validate_new_request(payload.leave_type,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
+            effective = ALLOCATION_LABEL if allocation_claim(payload.leave_type,payload.details) else payload.leave_type
+            calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
+            calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
         except ValueError as exc:
             raise HTTPException(422,str(exc)) from exc
         ref = "LV-" + secrets.token_hex(6).upper()
