@@ -729,6 +729,28 @@ async function changeSelectedEmployeeAja(references,archived){
     if(owner===account){filingActionBusy=false;employeeAjaBulkRestoring=false;renderFilings(cachedFilings,owner);void loadFilings(true);}
   }
 }
+// Form previews share the same two-click cancellation and feedback surface.
+const previewCancelIds=['aja-preview-cancel','leave-preview-cancel','travel-draft-cancel'];
+function resetPreviewCancellation(button){
+  if(!button?.dataset.confirm)return;
+  (button.querySelector('span')||button).textContent=button.dataset.confirmLabel||'Cancel filing';
+  delete button.dataset.confirm;delete button.dataset.confirmLabel;
+}
+function armPreviewCancellation(button,reference){
+  if(button.dataset.confirm===reference)return true;
+  resetPreviewCancellation(button);
+  const label=button.querySelector('span')||button;
+  button.dataset.confirmLabel=label.textContent;
+  button.dataset.confirm=reference;
+  label.textContent='Confirm cancellation';
+  return false;
+}
+for(const id of previewCancelIds){
+  const button=$(id),host=button?.closest('dialog');
+  if(!host)continue;
+  host.addEventListener('pointerdown',event=>{if(!button.contains(event.target)&&!button.disabled)resetPreviewCancellation(button);});
+  host.addEventListener('close',()=>{if(!host.open)resetPreviewCancellation(button);});
+}
 const filingDeleteDialog=$('profile-archive-dialog');
 function closeFilingDelete(){
   if(filingActionBusy)return;
@@ -1205,10 +1227,26 @@ $('aja-preview-manage-plan').addEventListener('click',async()=>{
   $('dtr-preview-dialog').close();
   try{await openPlanCompletion(reference,owner);}catch(err){if(owner===account)historyMessage(err.message,true);}finally{filingActionBusy=false;}
 });
-$('aja-preview-cancel').addEventListener('click',()=>{
-  const filing=previewFiling;
-  if(!filing||!$('dtr-preview-dialog').open||filing.reference!==activeReference)return;
-  openFilingCancellation({reference:filing.reference,owner:account,trigger:$('aja-preview-cancel'),approved:!!filing.can_cancel,late:!!filing.can_request_cancel,planned:!!filing.is_plan,status:filing.status});
+$('aja-preview-cancel').addEventListener('click',async()=>{
+  const filing=previewFiling,host=$('dtr-preview-dialog'),button=$('aja-preview-cancel'),owner=account;
+  if(!filing||!owner||!host.open||filing.reference!==activeReference||filingActionBusy||button.hidden||button.disabled||ajaPrintJob)return;
+  // Requests for past dates and deletion retain their dedicated dialog.
+  if(filing.can_request_cancel||!filing.can_cancel){
+    openFilingCancellation({reference:filing.reference,owner,trigger:button,approved:!!filing.can_cancel,late:!!filing.can_request_cancel,planned:!!filing.is_plan,status:filing.status});return;
+  }
+  if(!armPreviewCancellation(button,filing.reference))return;
+  filingActionBusy=true;
+  const disabled=[...host.querySelectorAll('button')].map(node=>[node,node.disabled]);
+  const feedback=beginActionFeedback(button,'Cancelling…','Cancelled',true,true);
+  for(const [node] of disabled)node.disabled=true;
+  try{
+    await call((filing.is_plan?'aja/plans/':'aja/filings/')+encodeURIComponent(filing.reference)+'/cancel',{});
+    if(owner!==account)return;
+    await feedback.success();if(owner!==account)return;
+    feedback.reset();resetPreviewCancellation(button);clearPreview();
+    await loadFilings();historyMessage('AJA filing cancelled.');
+  }catch(err){if(owner===account)historyMessage(err.message,true);}
+  finally{feedback.reset();resetPreviewCancellation(button);filingActionBusy=false;for(const [node,state] of disabled)node.disabled=state;}
 });
 function show(user){
   window.NcscLeave?.reset();
@@ -1297,7 +1335,8 @@ $('aja-form').addEventListener('submit',async e=>{
     feedback.reset();busyFiling=false;ajaForm.inert=false;$('aja-submit').textContent='Submit';updateFileButton();
   }
 });
-$('dtr-preview-back').addEventListener('click',()=>$('dtr-preview-dialog').close());
+$('dtr-preview-back').addEventListener('click',()=>{if(!filingActionBusy)$('dtr-preview-dialog').close();});
+$('dtr-preview-dialog').addEventListener('cancel',e=>{if(filingActionBusy)e.preventDefault();});
 $('dtr-zoom-out').addEventListener('click',()=>{fit=false;zoom=Math.max(.12,zoom-.15);applyZoom();});
 $('dtr-zoom-in').addEventListener('click',()=>{fit=false;zoom=Math.min(2,zoom+.15);applyZoom();});
 $('dtr-zoom-fit').addEventListener('click',()=>{fit=true;applyZoom();});
@@ -1622,9 +1661,24 @@ function requestTravelCancellation(record,trigger){
     renderTravelHistory();void loadTravelHistory(true);
   });
 }
-$('travel-draft-cancel').addEventListener('click',()=>requestTravelCancellation(travelModalRecord,$('travel-draft-cancel')));
+$('travel-draft-cancel').addEventListener('click',async()=>{
+  const record=travelModalRecord,owner=account,button=$('travel-draft-cancel');
+  if(!record||record.status!=='pending'||record.archived||!owner||travelSaveBusy||travelArchiveBusy||window.NcscLeave?.busy())return;
+  if(!armPreviewCancellation(button,record.reference))return;
+  travelSaveBusy=true;
+  const feedback=beginActionFeedback(button,'Cancelling…','Cancelled',true,true);button.disabled=true;
+  try{
+    const result=await call('travel/orders/'+encodeURIComponent(record.reference)+'/cancel',{});
+    if(owner!==account)return;
+    travelHistoryVersion++;travelHistoryRows=travelHistoryRows.map(r=>r.reference===record.reference?result.order:r);
+    await feedback.success();if(owner!==account)return;
+    feedback.reset();resetPreviewCancellation(button);$('travel-draft-dialog').close();
+    renderTravelHistory();historyMessage('Travel Order cancelled.');
+  }catch(err){if(owner===account)historyMessage(err.message,true);}
+  finally{feedback.reset();resetPreviewCancellation(button);travelSaveBusy=false;button.disabled=false;}
+});
 $('travel-draft-dialog').addEventListener('cancel',e=>{if(travelSaveBusy)e.preventDefault();});
-$('travel-draft-dialog').addEventListener('close',()=>{const b=$('travel-draft-cancel');b.textContent='Cancel filing';delete b.dataset.confirm;});
+$('travel-draft-dialog').addEventListener('close',()=>{if(!$('travel-draft-dialog').open)resetPreviewCancellation($('travel-draft-cancel'));});
 async function changeSelectedTravel(references,archived){
   if(!account||travelArchiveBusy||travelSaveBusy||showArchivedTravel===archived)return references;
   const owner=account,previous=travelHistoryRows,targets=new Set(references.filter(ref=>previous.some(r=>r.reference===ref&&!!r.archived!==archived&&(!archived||travelArchiveEligible(r)))));

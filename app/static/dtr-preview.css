@@ -531,3 +531,8 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
     transition:none;
   }
 }
+
+/* The second click is visibly distinct, using the existing danger palette. */
+:is(#dtr-preview-dialog #aja-preview-cancel,#leave-review-dialog #leave-preview-cancel,#travel-draft-dialog #travel-draft-cancel)[data-confirm]:not(:disabled){background:var(--filing-danger);color:#fff;border-color:transparent}
+:is(#dtr-preview-dialog #aja-preview-cancel,#leave-review-dialog #leave-preview-cancel,#travel-draft-dialog #travel-draft-cancel)[data-confirm]:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-hover);color:#fff}
+:is(#dtr-preview-dialog #aja-preview-cancel,#leave-review-dialog #leave-preview-cancel,#travel-draft-dialog #travel-draft-cancel)[data-confirm]:not(:disabled):active{background:var(--filing-danger-active);color:#fff}

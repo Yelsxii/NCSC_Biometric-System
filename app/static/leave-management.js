@@ -639,7 +639,10 @@
   dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.addEventListener("click",async()=>{
     if(busy||!selected)return;
     const action=b.dataset.leaveAction,owner=identity(),token=generation,ref=selected.reference;
-    if(action==="cancel"){openLeaveCancellation(selected,b);return;}
+    if(action==="cancel"){
+      if(admin||selected.status!=="pending"||selected.archived)return;
+      if(!armPreviewCancellation(b,ref))return;
+    }
     // First click on a final decision asks for explicit confirmation.
     // The second click records the signed decision, never a digital signature.
     if(admin&&action.startsWith("record_")&&finalConfirmAction!==action){
@@ -673,9 +676,9 @@
     writing=true;setBusy(true);
     try{
       await request(listPath+"/"+encodeURIComponent(ref)+(admin?"/review":"/cancel"),payload);
-      if(isCurrent(owner,token)){await feedback.success();if(isCurrent(owner,token)){feedback.reset();dialog.close();notify(admin?"Leave review recorded.":"Leave application cancelled.");void load();}}
+      if(isCurrent(owner,token)){await feedback.success();if(isCurrent(owner,token)){feedback.reset();if(action==="cancel")resetPreviewCancellation(b);dialog.close();notify(admin?"Leave review recorded.":"Leave application cancelled.");void load();}}
     }catch(e){if(isCurrent(owner,token))error("leave-review-error",e.message)}
-    finally{feedback.reset();if(owner===identity()){writing=false;setBusy(false)}}
+    finally{feedback.reset();if(action==="cancel")resetPreviewCancellation(b);if(owner===identity()){writing=false;setBusy(false)}}
   }));
   $("leave-filter-form").addEventListener("submit",e=>e.preventDefault());
   $("leave-search").addEventListener("input",render);$("leave-filter").addEventListener("change",render);
