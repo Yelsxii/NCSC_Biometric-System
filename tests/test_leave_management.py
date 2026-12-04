@@ -1,0 +1,94 @@
+"""Leave pilot: ownership, CSRF, state transitions and no attendance mutation."""
+from contextlib import closing
+
+from app.db import connect
+from app.security import hash_password
+
+
+def test_leave_filing_and_hr_review(admin,monkeypatch):
+    client, admin_headers = admin
+    with closing(connect()) as con, con:
+        for code in ("leave-test-1", "leave-test-2"):
+            con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",
+                        (code, "Test Employee", "Test Division"))
+            con.execute("""INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by)
+                VALUES(?,?,?,?,?,(SELECT id FROM users ORDER BY id LIMIT 1))""",
+                (code,"Test","Employee","Permanent","Officer"))
+            con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",
+                        (code,code,hash_password("local-test-password")))
+        before = list(map(tuple, con.execute("SELECT * FROM punches")))
+    def login(code):
+        r = client.post("/api/employee-portal/login",json={"username":code,"password":"local-test-password"})
+        assert r.status_code == 200
+        return {"X-CSRF-Token":r.json()["csrf"]}
+    employee = "/api/employee-portal/leave/applications"
+    hr = "/api/leave/applications"
+    payload = {"leave_type":"Vacation Leave","start_date":"2026-12-09","end_date":"2026-12-11",
+               "detail_option":"Within the Philippines","details":"Private sample","commutation":"not_requested"}
+    headers = login("leave-test-1")
+    quote=client.get("/api/employee-portal/leave/computation",params={
+        "leave_type":"Vacation Leave","start_date":"2026-12-23","end_date":"2026-12-28"})
+    assert quote.status_code==200,quote.text
+    assert quote.json()["working_days"]==2
+    assert quote.json()["calendar_days"]==6
+    assert client.post(employee,json=payload).status_code == 403
+    assert client.post(employee,json=dict(payload,employee_code="leave-test-2"),headers=headers).status_code == 422
+    assert client.post(employee,json=dict(payload,session="am"),headers=headers).status_code == 422
+    r = client.post(employee,json=payload,headers=headers)
+    assert r.status_code == 201, r.text
+    ref = r.json()["reference"]
+    assert r.json()["estimated_weekdays"] == 3
+    assert r.json()["calculation"]["working_days"] == 3
+    assert r.json()["calculation"]["version"] != "legacy"
+    assert r.json()["status"] == "pending"
+    assert client.post(employee+"/"+ref+"/archive",json={"archived":True},headers=headers).status_code==409
+    assert client.post(hr+"/"+ref+"/archive",json={"archived":True},headers=admin_headers).status_code==409
+    monkeypatch.setattr("app.employee_portal.build_leave_pdf",lambda row:(b"sample-pdf",[]))
+    monkeypatch.setattr("app.employee_portal._render_pdf_images",lambda *args: ["front","back"])
+    document=employee+"/"+ref+"/document"
+    pending=client.get(document).json()
+    assert pending["can_export"] is False and "pdf" not in pending
+    for mode in ("print_ready","download_ready"):
+        assert client.get(document,params={mode:True}).status_code==409
+    assert client.post(employee,json=payload,headers=headers).status_code == 409
+    assert "details" not in client.get(employee).json()["applications"][0]
+    assert client.get(employee+"/"+ref).json()["details"] == "Private sample"
+    second_headers = login("leave-test-2")
+    assert client.get(employee+"/"+ref).status_code == 404
+    assert client.post(employee+"/"+ref+"/cancel",json={},headers=second_headers).status_code == 404
+    assert client.get(employee).json()["applications"] == []
+    # The HR session remains separately authenticated.
+    assert client.get(hr+"/"+ref).status_code == 200
+    action = hr+"/"+ref+"/review"
+    assert client.post(action,json={"action":"recommend"}).status_code == 403
+    assert client.post(action,json={"action":"record_approved","signed_decision_verified":True},headers=admin_headers).status_code == 409
+    assert client.post(action,json={"action":"recommend"},headers=admin_headers).status_code == 422
+    assert client.post(action,json={"action":"recommend_disapproval","recommendation_verified":True},headers=admin_headers).status_code == 422
+    assert client.post(action,json={"action":"recommend","recommendation_verified":True},headers=admin_headers).json()["status"] == "recommended"
+    assert client.get(hr+"/"+ref).json()["recommendation"] == "recommend"
+    assert client.post(action,json={"action":"record_disapproved","signed_decision_verified":True},headers=admin_headers).status_code == 422
+    assert client.post(action,json={"action":"record_approved"},headers=admin_headers).status_code == 422
+    assert client.post(action,json={"action":"record_approved","signed_decision_verified":True},headers=admin_headers).json()["status"] == "approval_recorded"
+    headers = login("leave-test-1")
+    assert client.get(document).json()["can_export"] is True
+    assert "pdf" not in client.get(document).json()
+    assert client.get(document,params={"download_ready":True}).json()["pdf"] == "c2FtcGxlLXBkZg=="
+    assert client.get(document,params={"print_ready":True}).json()["previews"] == ["front","back"]
+    assert client.post(employee+"/"+ref+"/cancel",json={},headers=headers).status_code == 409
+    second = dict(payload,start_date="2026-12-14",end_date="2026-12-14",session="am")
+    r = client.post(employee,json=second,headers=headers)
+    assert r.status_code == 201
+    assert r.json()["estimated_weekdays"] == 0.5
+    assert client.post(employee+"/"+r.json()["reference"]+"/cancel",json={},headers=headers).json()["status"] == "cancelled"
+    with closing(connect()) as con:
+        assert list(map(tuple,con.execute("SELECT * FROM punches"))) == before
+        assert con.execute("SELECT COUNT(*) FROM leave_application_events WHERE reference=?",(ref,)).fetchone()[0] == 3
+
+    cancelled_ref=r.json()["reference"]
+    path=employee+"/"+cancelled_ref+"/archive"
+    assert client.post(path,json={"archived":True},headers=headers).json()["archived"] is True
+    assert next(x for x in client.get(employee).json()["applications"] if x["reference"]==cancelled_ref)["archived"] is True
+    assert next(x for x in client.get(hr).json()["applications"] if x["reference"]==cancelled_ref)["archived"] is False
+    assert client.post(hr+"/"+cancelled_ref+"/archive",json={"archived":True},headers=admin_headers).json()["archived"] is True
+    assert client.post(path,json={"archived":False},headers=headers).json()["archived"] is False
+    assert next(x for x in client.get(hr).json()["applications"] if x["reference"]==cancelled_ref)["archived"] is True

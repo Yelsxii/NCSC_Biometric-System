@@ -1,0 +1,409 @@
+/* Leave pilot follows the same panel, form, table and modal design tokens. */
+.workspace #leave-pilot-panel #leave-form{display:flex;flex:1;flex-direction:column;min-height:0;width:100%;min-width:0}
+.workspace #leave-pilot-panel .leave-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.workspace #leave-pilot-panel .leave-wide{grid-column:1/-1}
+.workspace #leave-pilot-panel .leave-fields select{display:block;width:100%;margin-top:4px;height:33px;min-height:33px;background:#f6f8fc;color:#243e68;border:1px solid #dce5f2;font-size:12px;font-weight:600}
+.workspace #leave-pilot-panel [hidden],.leave-review-dialog [hidden]{display:none!important}
+.workspace #leave-pilot-panel .leave-day-total{font-size:23px;color:#244b9a}
+.leave-hint{font-size:11px;color:#657997;line-height:1.5;margin:12px 0 0}
+.workspace .content-shell .page #leave-list-panel{background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15;backdrop-filter:none}
+.workspace #leave-pilot-panel .panel-header h2{font-size:15px;color:#20375f;font-weight:700}
+/* Native controls remain a fallback, and carry the original form values.
+   Enhanced triggers follow the existing employee profile and travel fields. */
+.workspace #leave-pilot-panel .profile-select-field,.workspace #leave-pilot-panel .leave-date-field{position:relative;min-width:0}
+.workspace #leave-pilot-panel .leave-date-field.enhanced input[type=date]{position:absolute!important;inset:auto!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
+.workspace #leave-pilot-panel .profile-select-trigger{box-sizing:border-box;width:100%;min-width:0;height:33px;min-height:33px;margin-top:4px;padding:5px 9px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;font:600 12px "Segoe UI",system-ui,sans-serif;box-shadow:none;transition:background-color .18s ease,border-color .18s ease,color .18s ease}
+.workspace #leave-pilot-panel .profile-select-trigger[data-empty=true]{color:#8698b3;font-weight:500}
+.workspace #leave-pilot-panel .profile-select-trigger:is(:hover,[aria-expanded=true]):not(:disabled){background:#f8faff;border-color:#a5bce2;color:var(--picker-selected,#2563eb)}
+.workspace #leave-pilot-panel .profile-select-trigger:focus-visible,.workspace #leave-pilot-panel .travel-date-control:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+.workspace #leave-pilot-panel :is(.profile-select-trigger,.travel-date-control):disabled{opacity:.6;cursor:not-allowed}
+.workspace #leave-date-picker .aja-picker-actions .button:disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed}
+.workspace #leave-date-picker .aja-calendar-days button:disabled{opacity:.35;cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){.workspace :is(#leave-pilot-panel,#leave-list-panel) :is(.profile-select-trigger,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button,.travel-date-control){transition:none}}
+
+/* Leave choices are sized to their content rather than the panel width.
+   Keep the left form and the right summary panels in their existing layout. */
+.workspace #leave-pilot-panel .leave-fields{display:flex;flex:1;flex-direction:column;gap:10px;min-height:0}
+.workspace #leave-pilot-panel .leave-top-row,.workspace #leave-pilot-panel .leave-period-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;align-items:start}
+.workspace #leave-pilot-panel .leave-type-field{width:100%;min-width:0}
+.workspace #leave-pilot-panel .leave-duration-field{grid-column:1/-1}
+.workspace #leave-pilot-panel .leave-type-field .profile-select-menu{scrollbar-width:none;-ms-overflow-style:none}
+.workspace #leave-pilot-panel .leave-type-field .profile-select-menu::-webkit-scrollbar{display:none;width:0;height:0}
+ /* Exact AJA status row proportions and text-only state treatment. */
+.workspace #leave-pilot-panel .profile-select-menu{padding:5px 7px}
+.workspace #leave-pilot-panel .profile-select-menu button{min-height:31px;margin:0;padding:6px 8px;background:transparent;border-color:transparent;color:var(--picker-ink);font-weight:550;box-shadow:none;transition:color .18s ease}
+.workspace #leave-pilot-panel .profile-select-menu button[aria-selected=true]{background:transparent;border-color:transparent;color:var(--picker-selected);font-weight:700;box-shadow:none}
+.workspace #leave-pilot-panel .profile-select-menu button:not(:disabled):is(:hover,:focus-visible){background:transparent;border-color:transparent;color:var(--picker-hover);box-shadow:none}
+.workspace #leave-pilot-panel .profile-select-menu button:focus-visible{outline:2px solid #7295ce;outline-offset:-2px}
+.workspace #leave-pilot-panel .leave-choice-group{position:relative;box-sizing:border-box;max-width:100%;min-width:0;margin-top:4px}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments]{
+  display:grid;grid-template-columns:repeat(var(--choice-count,2),minmax(0,1fr));gap:3px;
+  width:min(100%,330px);padding:4px;border:0;border-radius:20px;background:rgba(203,217,236,.48);
+  box-shadow:none;isolation:isolate;
+}
+.workspace #leave-pilot-panel .leave-choice-indicator{
+  display:none;position:absolute;left:4px;top:4px;bottom:4px;
+  width:calc((100% - 8px - (var(--choice-count,2) - 1)*3px)/var(--choice-count,2));border-radius:999px;
+  box-sizing:border-box;
+  /* Same flat All employees capsule palette as the directory category filter. */
+  background:color-mix(in srgb,#d3e3fb 86%,#2458b4);
+  border:0;box-shadow:none;
+  pointer-events:none;z-index:0;opacity:0;transform:translate3d(calc(var(--choice-index,0)*(100% + 3px)),0,0);
+  transition:transform .36s cubic-bezier(.22,.8,.25,1),width .36s cubic-bezier(.22,.8,.25,1),opacity .18s ease;
+}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice-indicator{display:block}
+.workspace #leave-pilot-panel .leave-choice-group[data-selected=true] .leave-choice-indicator{opacity:1}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice{
+  position:relative;z-index:1;box-sizing:border-box;min-width:0;min-height:27px;padding:4px 6px;
+  border:0;border-radius:7px;background:transparent;color:#52647f;box-shadow:none;
+  font:600 11.5px/1.35 "Segoe UI",system-ui,sans-serif;white-space:normal;
+  cursor:pointer;transition:color .18s ease;
+}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice:is(:hover,:focus-visible):not(:disabled){color:#1555d6;background:transparent;box-shadow:none}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice[aria-checked=true]{color:#244b9a;font-weight:700}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice:focus-visible{outline:2px solid #7295ce;outline-offset:-2px}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice:disabled{opacity:.6;cursor:not-allowed}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=radio]{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;min-height:33px}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=radio-stack]{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice{
+  display:flex;align-items:center;gap:8px;text-align:left;padding:4px 2px;min-height:28px;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice::before{
+  content:"";box-sizing:border-box;flex:0 0 15px;width:15px;height:15px;
+  border-radius:50%;border:1px solid #94a8c5;background:#f6f8fc;transition:border-color .24s ease,background-color .24s ease;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice::after{
+  content:"";position:absolute;left:5.5px;top:50%;width:8px;height:8px;border-radius:50%;
+  background:#2563eb;pointer-events:none;opacity:0;transform:translateY(-50%) scale(.35);
+  transition:transform .28s cubic-bezier(.22,.8,.25,1),opacity .2s ease;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice[aria-checked=true]::before{
+  border-color:#2563eb;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice[aria-checked=true]::after{
+  opacity:1;transform:translateY(-50%) scale(1);
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice:hover::before{border-color:#2563eb}
+.workspace #leave-pilot-panel #leave-details-field{display:flex;flex:1 1 auto;flex-direction:column;min-height:84px}
+.workspace #leave-pilot-panel #leave-details-field textarea{display:block;flex:1 1 80px;min-height:64px;height:auto;resize:vertical}
+.workspace #leave-pilot-panel #leave-details-field[data-compact=true] textarea{padding:7px 9px}
+.workspace #leave-pilot-panel .leave-section-heading{border-top:1px solid #e5ebf3;padding-top:10px;margin-top:2px;color:#385780;font-size:12px;font-weight:700;line-height:1.4}
+.workspace #leave-pilot-panel .aja-layout{min-height:100%;align-items:stretch;grid-template-columns:minmax(0,1.65fr) minmax(250px,1fr)}
+.workspace #leave-pilot-panel .aja-side{grid-template-rows:auto minmax(min-content,1fr);align-items:stretch}
+.workspace #leave-pilot-panel .aja-main fieldset{flex:1;container-type:inline-size}
+.workspace #leave-pilot-panel .aja-form-footer{justify-content:space-between;padding-top:12px}
+@container (min-width:570px){
+  .workspace #leave-pilot-panel .leave-period-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(220px,1.6fr)}
+  .workspace #leave-pilot-panel .leave-duration-field{grid-column:auto}
+  .workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments]{width:100%}
+}
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice{font-size:10.5px}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice{border-radius:999px;min-height:25px;font-weight:650;transition:color .22s ease}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice[aria-checked=true]{color:#124fce;font-weight:650;background:transparent;box-shadow:none}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice:not([aria-checked=true]):not(:disabled):is(:hover,:focus-visible){color:#344760}
+/* Duration: flat, matte colors with the existing sliding indicator.
+   No gradient, raised edge, inset shadow or drop shadow. */
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments]{
+  background:#e3edfc;
+  border:0;box-shadow:none;
+}
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice-indicator{
+  background:#2e5eae;
+  border:0;box-shadow:none;
+}
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments] .leave-choice{
+  color:#405b80;
+}
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments] .leave-choice[aria-checked=true]{
+  color:#fff;font-weight:650;
+}
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments] .leave-choice:not([aria-checked=true]):not(:disabled):is(:hover,:focus-visible){
+  color:var(--picker-hover,#1555d6);
+}
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice[aria-checked=true]:focus-visible{
+  outline-color:#fff;
+}
+
+@media(max-width:1000px){
+  .workspace #leave-pilot-panel .aja-layout{grid-template-columns:minmax(0,1fr);min-height:0}
+  .workspace #leave-pilot-panel .aja-side{grid-template-rows:auto}
+  .workspace #leave-pilot-panel #leave-details-field textarea{flex:0 0 80px}
+}
+@media(max-width:740px){.workspace #leave-pilot-panel .aja-side{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:460px){.workspace #leave-pilot-panel :is(.leave-top-row,.leave-period-row){grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){
+  .workspace #leave-pilot-panel .leave-choice-indicator,
+  .workspace #leave-pilot-panel .leave-choice,
+  .workspace #leave-pilot-panel .leave-choice::before,
+  .workspace #leave-pilot-panel .leave-choice::after{transition:none}
+}
+
+
+/* Leave-specific summary layout; common surfaces and employee metadata
+   are shared by all filing forms in employee-portal.css. */
+.workspace #leave-pilot-panel .leave-summary-ticket{
+  display:grid;grid-template-rows:auto auto minmax(min-content,1fr);
+}
+.workspace #leave-pilot-panel .leave-summary-ticket dl{margin:0;min-width:0}
+.workspace #leave-pilot-panel .leave-summary-ticket dt,
+.workspace #leave-pilot-panel .leave-summary-caption{
+  margin:0 0 5px;color:#657997;font-size:11px;font-weight:600;line-height:1.4;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket dd{
+  margin:0;min-width:0;color:#243e68;font-size:13px;font-weight:600;
+  line-height:1.4;overflow-wrap:anywhere;
+}
+.workspace #leave-pilot-panel #leave-summary-type{color:#244b9a;font-size:15px;font-weight:700;line-height:1.35}
+.workspace #leave-pilot-panel :is(#leave-summary-start,#leave-summary-end){font-size:15px;font-weight:700;line-height:1.35}
+.workspace #leave-pilot-panel .leave-summary-period{min-width:0;padding-top:2px}
+.workspace #leave-pilot-panel .leave-summary-route{
+  display:grid;grid-template-columns:minmax(0,auto) minmax(24px,1fr) minmax(0,auto);
+  align-items:end;gap:10px;
+}
+.workspace #leave-pilot-panel .leave-summary-route>dl:last-child{text-align:right}
+.workspace #leave-pilot-panel .leave-summary-route dt{font-size:11px;font-weight:500;margin-bottom:4px}
+.workspace #leave-pilot-panel .leave-summary-route .aja-ticket-connector{
+  align-self:end;min-width:24px;margin:0 0 2px;
+}
+/* Retain the shared AJA route timing and head dimensions, with a clearer stroke. */
+.workspace #leave-pilot-panel .leave-summary-route .aja-route-track{background-size:calc(100% - 4px) 1.5px}
+.workspace #leave-pilot-panel .leave-summary-route .aja-route-trail{background-size:calc(100% - 4px) 2px}
+.workspace #leave-pilot-panel .leave-summary-route .aja-route-head{stroke-width:1.8}
+/* Duration lives on the existing Inclusive dates heading line. All three
+   options share exactly the same row height, so the form never reflows. */
+.workspace #leave-pilot-panel .leave-summary-caption{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:20px;
+}
+.workspace #leave-pilot-panel .leave-summary-session{margin:0}
+.workspace #leave-pilot-panel .leave-summary-ticket .leave-summary-metrics{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  align-items:start;align-content:start;align-self:stretch;min-height:76px;
+  margin:0;
+}
+.workspace #leave-pilot-panel .leave-summary-metrics>div{
+  display:grid;grid-template-rows:auto minmax(24px,auto);align-content:start;min-width:0;
+}
+.workspace #leave-pilot-panel .leave-summary-metrics dt{margin:0 0 6px;font-size:11px;line-height:1.35}
+.workspace #leave-pilot-panel .leave-summary-metrics dd{align-self:start;margin:0;font-size:13px;line-height:1.4}
+.workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-days{
+  font-size:20px;color:#2458b4;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;
+}
+.workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-commutation{color:#244b9a;font-weight:650;line-height:24px}
+@media(max-width:460px){
+  .workspace #leave-pilot-panel .leave-summary-route{gap:5px}
+  .workspace #leave-pilot-panel :is(#leave-summary-start,#leave-summary-end){font-size:13px}
+  .workspace #leave-pilot-panel .leave-summary-ticket .leave-summary-metrics{gap:10px}
+}
+
+/* Leave list uses the same profile-table, filing toolbar, chips and row actions as AJA. */
+.workspace #leave-list-panel .panel-header{justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.workspace #leave-list-panel .panel-header h2{font-size:15px;color:#20375f;font-weight:700}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table){table-layout:fixed;width:100%;min-width:830px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-number{width:42px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-employee{width:21%}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-reference{width:132px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-filed{width:103px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-dates{width:184px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-type{width:auto}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-status{width:145px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-actions,.workspace #leave-list-panel .actions-column{width:60px;min-width:60px;max-width:60px}
+.workspace #leave-list-panel .admin-aja-table :is(.leave-col-actions,.actions-column){width:90px;min-width:90px;max-width:90px}
+.workspace #leave-list-panel .leave-number{text-align:center;font-variant-numeric:tabular-nums;padding-inline:4px}
+.workspace #leave-list-panel .leave-reference{font-size:10.5px;overflow-wrap:anywhere}
+.workspace #leave-list-panel .leave-table :is(.leave-filed,.leave-period-cell){white-space:normal;word-break:normal;overflow-wrap:normal}
+.workspace #leave-list-panel .leave-table .leave-filed{white-space:nowrap}
+.workspace #leave-list-panel .leave-table .leave-type-cell{white-space:normal;word-break:normal;overflow-wrap:break-word}
+.workspace #leave-list-panel .leave-table th{white-space:nowrap}
+.workspace #leave-list-panel .leave-table tr:has(button[data-leave-reference])>td:not(.directory-action-cell){cursor:pointer}
+.workspace #leave-list-panel .directory-action-cell{padding-inline:4px}
+.workspace #leave-list-panel .leave-table td .aja-filing-status,.workspace #leave-list-panel .leave-table td .admin-aja-status-chip{max-width:100%}
+.workspace #leave-list-panel .profile-select-menu{scrollbar-width:none}
+.workspace #leave-list-panel .profile-select-menu::-webkit-scrollbar{display:none}
+#leave-action-menu button[data-action=cancel]{color:#a13b4e}
+#leave-action-menu button[data-action=cancel]:is(:hover,:focus-visible){color:#d0183d;background:transparent}
+
+/* The leave viewer uses the AJA document workspace, controls and typography.
+   Only leave-specific content and action arrangement are defined here. */
+#leave-review-dialog{inset:0;margin:auto}
+#leave-review-dialog [hidden]{display:none!important}
+#leave-review-dialog .admin-aja-review-panel{overflow:auto}
+#leave-review-dialog .leave-review-extras:empty{display:none}
+#leave-review-dialog .leave-review-extras{display:flex;flex-direction:column;gap:10px}
+#leave-review-dialog .leave-review-extras .admin-aja-review-field{min-width:0}
+#leave-review-dialog .admin-aja-review-result .admin-aja-review-field{gap:3px}
+#leave-review-dialog .admin-aja-review-form{flex:none}
+#leave-review-dialog .leave-stage-title{margin:0;color:inherit;font-size:inherit;font-weight:650;line-height:1.4}
+#leave-review-dialog #leave-review-note{box-sizing:border-box;width:100%;min-height:58px;padding:8px 10px;border:1px solid #dce5f1;border-radius:9px;background:#f7faff;color:#243e68;font:400 11px/1.45 Arial,sans-serif;resize:vertical;transition:border-color .2s ease,background-color .2s ease}
+#leave-review-dialog #leave-review-note:focus{outline:none;border-color:#a7bce1;background:#fff}
+#leave-review-dialog .admin-aja-review-actions{flex:none;flex-wrap:wrap;gap:7px;padding-top:0}
+#leave-review-dialog .admin-aja-review-actions .button{flex:1 1 100%;white-space:normal;height:auto;min-height:33px;padding:7px 10px}
+#leave-review-dialog .admin-aja-review-actions:not(:has(button:not([hidden]))){display:none}
+#leave-review-dialog .admin-aja-review-actions .button.primary:not(:disabled){background:#244b9a;color:#fff}
+#leave-review-dialog .admin-aja-review-actions .button.primary:not(:disabled):is(:hover,:focus-visible){background:#3065c4;box-shadow:0 3px 9px #3065c42c;transform:translateY(-1px)}
+#leave-review-dialog .admin-aja-review-actions :is([data-leave-action=cancel],[data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
+#leave-review-dialog .admin-aja-review-actions :is([data-leave-action=cancel],[data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft-hover,#f1c7d3);color:var(--filing-danger-ink,#92213f);transform:translateY(-1px);box-shadow:0 3px 8px var(--filing-danger-shadow,#92213f18)}
+#leave-review-dialog .admin-aja-review-actions [data-leave-action=cancel][data-confirm]:not(:disabled){background:var(--filing-danger,#ac304a);color:#fff}
+#leave-review-dialog.is-loading #leave-form-preview-stage,#leave-review-dialog.preview-failed #leave-form-preview-stage{display:grid;place-items:center;padding:16px}
+#leave-review-dialog.preview-failed #leave-form-preview-loading>span{display:none}
+#leave-review-dialog #leave-form-preview-image{height:auto}
+@media(prefers-reduced-motion:reduce){#leave-review-dialog :is(button,textarea){transition:none;transform:none!important}}
+
+/* Form-first sidebar: do not repeat the printed application. */
+.workspace #leave-pilot-panel #leave-details-field[hidden]{display:none!important}
+#leave-review-dialog .leave-form-exception{flex:none;margin:0;color:#73521c;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+#leave-review-dialog #leave-reason-field{display:flex;flex-direction:column;gap:6px}
+
+/* Two physical Folio pages in one continuous, independently zoomable preview. */
+#leave-review-dialog #leave-form-pages{display:flex;flex-direction:column;align-items:center;gap:14px;width:max-content;min-width:100%;margin:0 auto}
+#leave-review-dialog #leave-form-pages img{display:block;max-width:none;flex:none;background:#fff;box-shadow:0 6px 25px #243e6b24;margin:0 auto;object-fit:contain}
+#leave-review-dialog.is-loading #leave-form-pages{display:none!important}
+
+/* HR decisions: paired actions match AJA; returning an incomplete
+   application is a separate, quiet secondary action, not a denial. */
+#leave-review-dialog .admin-aja-review-actions.leave-hr-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px;padding-top:2px}
+#leave-review-dialog .admin-aja-review-actions.leave-hr-actions:not(:has(button:not([hidden]))){display:none}
+#leave-review-dialog .leave-hr-actions .button{width:100%;min-width:0;min-height:33px;height:auto;padding:7px 5px;line-height:1.25;white-space:normal;text-align:center;overflow-wrap:break-word}
+#leave-review-dialog .leave-return-footer{display:flex;flex:0 0 auto;justify-content:flex-end;align-items:center;margin-top:auto;padding-top:12px}
+#leave-review-dialog .leave-return-footer:not(:has(button:not([hidden]))){display:none}
+#leave-review-dialog .leave-return-footer .leave-return-action{flex:0 0 auto;width:auto;min-height:33px;height:33px;padding:0 14px;font-weight:650}
+#leave-review-dialog .leave-hr-actions :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled){background:#f7edf1;color:var(--filing-danger-ink,#92213f)}
+#leave-review-dialog .leave-hr-actions :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
+
+
+#leave-list-panel #leave-archive-back[hidden],#leave-list-panel #leave-archive-toggle[hidden],#leave-list-panel #leave-new[hidden],#leave-action-menu button[hidden]{display:none!important}
+#leave-list-panel .list-footer{display:flex;justify-content:space-between;align-items:center}
+
+/* Compact cancellation confirmation, no decorative deletion artwork. */
+#leave-cancel-dialog .app-dialog-body{padding:20px 22px 14px}
+
+/* HR only: keep the recommendation and decision actions in the same
+   compact top-aligned reading flow as the filing details. */
+#leave-review-dialog .leave-recommendation-summary{flex:none;border:1px solid #dce5f1;border-radius:9px;background:#ffffffa0;padding:10px 11px;gap:8px}
+#leave-review-dialog .leave-recommendation-summary .admin-aja-review-field{gap:4px}
+#leave-review-dialog .leave-hr-decision-footer{display:flex;flex:0 0 auto;flex-direction:column;gap:9px;margin-top:0;padding-top:12px;border-top:1px solid #dce5f1;min-width:0}
+#leave-review-dialog .leave-hr-decision-footer:has(#leave-review-controls[hidden]){display:none}
+#leave-review-dialog .leave-hr-decision-footer .leave-stage-title{font-size:12px;font-weight:700;color:#243e68}
+#leave-review-dialog .leave-hr-decision-footer .admin-aja-review-hint{font-size:11px;line-height:1.45}
+#leave-review-dialog .leave-hr-decision-footer .leave-hr-actions{padding-top:0;gap:8px}
+#leave-review-dialog .leave-hr-decision-footer .leave-hr-actions .button{min-height:33px;height:33px;padding:0 5px;font-size:11px;line-height:1.2;white-space:nowrap;overflow-wrap:normal}
+/* Only the standalone secondary actions absorb spare panel height. */
+#leave-review-dialog .admin-aja-review-panel > :is(.leave-return-footer,.aja-preview-cancel-row){display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;margin-top:auto;padding-top:10px;min-width:0}
+#leave-review-dialog .admin-aja-review-panel > :is(.leave-return-footer,.aja-preview-cancel-row):not(:has(>button:not([hidden]))){display:none!important}
+#leave-review-dialog .leave-hr-decision-footer #leave-review-error{margin:0}
+
+/* A decision has one cancel and one explicit confirmation, never a competing
+   approval option. Keep the existing shared feedback surface and button sizes. */
+#leave-review-dialog[data-review-confirming] .leave-hr-actions{grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr)}
+#leave-review-dialog .leave-hr-actions .leave-review-back,#leave-review-dialog .leave-return-footer .leave-review-back{background:#f7faff;color:#52688a;border:1px solid #dce5f1;box-shadow:none}
+#leave-review-dialog .leave-review-back:not(:disabled):is(:hover,:focus-visible){background:#eaf0fa;color:#243e68;border-color:#b9cdef}
+#leave-review-dialog .leave-hr-actions [data-review-confirm]:not(:disabled){white-space:normal}
+#leave-review-dialog :is(.leave-hr-actions,.leave-return-footer) :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved],[data-leave-action=return])[data-review-confirm]:not(:disabled){background:var(--filing-danger);color:#fff;border-color:transparent;outline:none}
+#leave-review-dialog :is(.leave-hr-actions,.leave-return-footer) :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved],[data-leave-action=return])[data-review-confirm]:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-hover);color:#fff}
+#leave-review-dialog :is(.leave-hr-actions,.leave-return-footer) :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved],[data-leave-action=return])[data-review-confirm]:not(:disabled):active{background:var(--filing-danger-active)}
+#leave-review-dialog #leave-reason-field label{display:flex;flex-direction:column;gap:6px;color:#52688a;font-size:11px;font-weight:650}
+#leave-review-dialog #leave-review-note{display:block;resize:vertical;min-height:58px;max-height:140px}
+
+/* Reveal the inline review controls with the same short, restrained motion
+   as the shared decision feedback. No additional confirmation panel. */
+@keyframes leave-review-reveal{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes leave-review-confirm-enter{from{opacity:.55;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+  #leave-review-dialog[data-review-confirming] #leave-reason-field:not([hidden]){animation:leave-review-reveal .22s cubic-bezier(.22,.75,.25,1) both}
+  #leave-review-dialog[data-review-confirming] :is(.leave-hr-actions,.leave-return-footer)>:is([data-review-confirm],.leave-review-back):not([hidden]){animation:leave-review-confirm-enter .18s ease-out}
+}
+
+/* Advisory copy is deliberately quieter than form fields and action labels.
+   Keep actionable warnings visible, separate from ordinary guidance. */
+.workspace #leave-pilot-panel #leave-computation-note{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:3px;margin:0;padding:8px 0 0;border-top:1px solid #e5ebf3;max-width:100%;min-width:0;color:#61718a;font:italic 10.5px/1.5 "Segoe UI",Arial,sans-serif}
+.workspace #leave-pilot-panel #leave-computation-note .leave-computation-line{position:relative;margin:0;padding-left:11px;overflow-wrap:anywhere;font:inherit;color:inherit}
+.workspace #leave-pilot-panel #leave-computation-note .leave-computation-line::before{content:"";position:absolute;left:1px;top:.68em;width:3px;height:3px;border-radius:50%;background:currentColor}
+.workspace #leave-pilot-panel #leave-computation-note .leave-computation-line[data-kind=warning]{color:#73521c}
+.workspace #leave-pilot-panel #leave-computation-note .leave-computation-line[data-kind=error]{color:#a32840;font-style:normal}
+.workspace #leave-pilot-panel .aja-form-footer>.aja-filing-note{font-size:10.5px;font-style:italic;color:#61718a;line-height:1.45}
+#leave-review-dialog #leave-form-preview-warnings{display:flex;flex-direction:column;gap:4px;font-size:10.5px;line-height:1.5;font-style:italic;color:#73521c}
+#leave-review-dialog .leave-preview-warning-line{display:block;overflow-wrap:anywhere}
+
+/* Refresh the document in place between recommendation and final decision.
+   Keep the review sidebar visible; only the document area shows progress. */
+#leave-review-dialog.is-refreshing #leave-form-preview-stage{display:grid;place-items:center;padding:16px}
+#leave-review-dialog.is-refreshing #leave-form-pages{display:none!important}
+
+/* Validation stays in the scrollable left panel, never between the body
+   and fixed action footer. Both cards keep their natural content height. */
+.workspace #leave-pilot-panel #leave-form .aja-form-body{flex:1 1 0;min-height:0;scrollbar-gutter:stable;overflow-y:auto}
+.workspace #leave-pilot-panel .aja-main fieldset{min-width:0;min-height:min-content}
+.workspace #leave-pilot-panel .leave-fields> :not(#leave-details-field){flex-shrink:0}
+.workspace #leave-pilot-panel .aja-form-footer{flex:0 0 auto}
+
+/* Supplemental CSC notice stays inside the scrollable application panel. */
+.workspace #leave-pilot-panel #leave-allocation-guidance{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;padding:0;min-width:0;color:#61718a;font-size:10.5px;line-height:1.45}
+.workspace #leave-pilot-panel #leave-allocation-guidance .leave-hint{flex:1 1 100%;margin:0;font-size:10.5px;line-height:1.45}
+.workspace #leave-pilot-panel #leave-allocation-guidance a{font-size:10.5px;font-weight:600;color:#3155a0;text-decoration:none}
+.workspace #leave-pilot-panel #leave-allocation-guidance a:hover{text-decoration:underline}
+.workspace #leave-pilot-panel #leave-use-allocation{min-height:28px;height:auto;padding:5px 9px;font-size:11px;border-radius:7px}
+
+/* Small document attachment row, not another full-height form panel. */
+.workspace #leave-pilot-panel .leave-allocation-document{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px 12px;flex:1 1 100%;min-width:0;padding:12px 13px 10px;border:1px solid #dce5f2;border-radius:9px;background:#f6f9fd}
+.workspace #leave-pilot-panel .leave-allocation-icon{display:grid;place-items:center;width:34px;height:38px;flex:none;border-radius:7px;background:#e7effb;color:#42649d}
+.workspace #leave-pilot-panel .leave-allocation-icon svg{width:22px;height:22px}
+.workspace #leave-pilot-panel .leave-allocation-document-title{display:flex;flex-direction:column;flex:1;gap:2px;min-width:0}
+.workspace #leave-pilot-panel .leave-allocation-document-title strong{font-size:12px;color:#244b82}
+.workspace #leave-pilot-panel .leave-allocation-document-title span{font-size:11px;font-weight:600;color:#52688a;overflow-wrap:anywhere}
+.workspace #leave-pilot-panel .leave-allocation-document-title small{font-size:10px;color:#71839b}
+.workspace #leave-pilot-panel .leave-allocation-document-footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding-top:9px;border-top:1px solid #dce5f2}
+.workspace #leave-pilot-panel .leave-allocation-source{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.workspace #leave-pilot-panel .leave-allocation-source svg{width:12px;height:12px}
+.workspace #leave-pilot-panel #leave-download-allocation{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;flex:none;min-height:32px;height:32px;padding:0 10px;font-size:11px;border-radius:7px;color:#3155a0;background:#e7effb;border:0;box-shadow:none;transition:background .18s ease,color .18s ease,transform .18s ease}
+.workspace #leave-pilot-panel #leave-download-allocation:not(:disabled):hover{background:#d7e5f9;color:#234783}
+.workspace #leave-pilot-panel #leave-download-allocation:not(:disabled):active{transform:scale(.98)}
+.workspace #leave-pilot-panel #leave-download-allocation:disabled{opacity:.65;cursor:wait}
+.workspace #leave-pilot-panel #leave-download-allocation svg{width:16px;height:16px;flex:none}
+.workspace #leave-pilot-panel .leave-allocation-download-error{flex:1 1 100%;margin:0;color:#9b3345;font-size:10.5px}
+/* The conditional instruction belongs with the document, not the textarea. */
+.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{display:flex;flex:1 1 auto;min-width:0;align-items:center;gap:8px;margin:0;padding:0;color:#385780;font-style:normal}
+.workspace #leave-pilot-panel .leave-allocation-reminder svg{width:14px;height:14px;flex:none;margin:0;color:#42649d}
+.workspace #leave-pilot-panel .leave-allocation-reminder #leave-allocation-hint{font-size:11px;line-height:1.5;font-weight:600;color:#385780}
+.workspace #leave-pilot-panel .leave-allocation-source{padding:2px 0;justify-self:end;align-self:start}
+@container (max-width:440px){.workspace #leave-pilot-panel .leave-allocation-document{grid-template-columns:34px minmax(0,1fr)}.workspace #leave-pilot-panel .leave-allocation-source{grid-column:2;justify-self:start}.workspace #leave-pilot-panel .leave-allocation-document-footer{flex-wrap:wrap;justify-content:flex-end;gap:8px}.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{flex:1 1 100%;align-items:flex-start}}
+@media(max-width:460px){.workspace #leave-pilot-panel .leave-allocation-document{grid-template-columns:34px minmax(0,1fr)}.workspace #leave-pilot-panel .leave-allocation-source{grid-column:2;justify-self:start}.workspace #leave-pilot-panel .leave-allocation-document-footer{flex-wrap:wrap;justify-content:flex-end;gap:8px}.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{flex:1 1 100%;align-items:flex-start}}
+
+/* Compact informational callout; amber validation warnings remain distinct. */
+.workspace #leave-pilot-panel #leave-planning-note{display:flex;flex:0 0 auto;align-items:flex-start;gap:7px;min-width:0;margin:-2px 0 1px;padding:8px 10px;border:1px solid #e4dfd2;border-radius:7px;background:#f7f4ed;color:#625b4c;font:400 11px/1.5 "Segoe UI",Arial,sans-serif}
+.workspace #leave-pilot-panel #leave-planning-note svg{width:14px;height:14px;flex:none;margin-top:1px;color:#8a7b5e}
+.workspace #leave-pilot-panel #leave-planning-note p{margin:0;min-width:0;overflow-wrap:anywhere;font:inherit;color:inherit}
+.workspace #leave-pilot-panel #leave-planning-entitlement{font-weight:600;color:#544b39}
+.workspace #leave-pilot-panel #leave-planning-note[hidden]{display:none!important}
+
+/* Certified credit balances: secondary information, existing HR palette. */
+.workspace #leave-pilot-panel .lc-employee-summary{margin-top:10px;padding-top:10px;border-top:1px solid #dce5f2;min-width:0;color:#526780}
+.lc-credit-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:650;color:#385780}
+.lc-credit-heading span{font-size:11px;color:#657997;font-weight:500}
+.lc-employee-summary dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 0}
+.lc-employee-summary dt{font-size:11px;color:#657997}
+.lc-employee-summary dd{margin:4px 0 0;font-size:19px;font-weight:650;color:#244b82;font-variant-numeric:tabular-nums}
+.lc-employee-summary dd.lc-negative{color:#9b3345}
+.lc-employee-summary p{font-size:10.5px;line-height:1.5;margin:7px 0 0;color:#657997}
+#leave-credit-dialog{width:min(750px,calc(100vw - 26px));max-height:calc(100dvh - 32px);padding:0;border:1px solid #dce5f2;border-radius:14px;background:#f8faff;color:#243e68;box-shadow:0 18px 60px #14265044}
+#leave-credit-dialog::backdrop{background:#20375f65;backdrop-filter:blur(3px)}
+#leave-credit-dialog .lc-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid #dce5f2}
+#leave-credit-dialog .lc-header h2{font-size:16px;margin:0}
+#leave-credit-dialog .lc-body{padding:16px 20px;max-height:calc(100dvh - 108px);overflow:auto;box-sizing:border-box}
+#leave-credit-dialog .lc-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+#leave-credit-dialog label{display:block;min-width:0;font-size:12px;font-weight:600;color:#385780}
+#leave-credit-dialog :is(input,select){box-sizing:border-box;width:100%;height:35px;margin-top:5px;border:1px solid #dce5f2;border-radius:7px;background:#fff;padding:6px 9px;color:#243e68;font:500 12px "Segoe UI",sans-serif}
+#leave-credit-dialog .lc-balances{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+#leave-credit-dialog .lc-balances>div{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px;border:1px solid #e0e8f3;border-radius:8px;background:#f0f5fc;font-size:11px;color:#526780}
+#leave-credit-dialog .lc-balances strong{font-size:16px;color:#244b82}
+#leave-credit-dialog .lc-balances small{font-size:10px;color:#657997}
+#leave-credit-dialog h3{font-size:13px;margin:0 0 10px}
+#leave-credit-dialog #lc-form{padding:12px 0;border-top:1px solid #dce5f2}
+#leave-credit-dialog .lc-hint{font-size:11px;color:#657997;margin:8px 0}
+#leave-credit-dialog .lc-actions{display:flex;justify-content:flex-end}
+#leave-credit-dialog #lc-error{color:#9b3345;font-size:12px}
+#leave-credit-dialog details{border-top:1px solid #dce5f2;padding-top:10px;font-size:12px}
+#leave-credit-dialog summary{cursor:pointer;font-weight:600;color:#385780}
+#leave-credit-dialog .lc-history-wrap{overflow:auto;margin-top:8px}
+#leave-credit-dialog table{width:100%;border-collapse:collapse;text-align:left;font-size:11px}
+#leave-credit-dialog th,#leave-credit-dialog td{padding:8px;border-bottom:1px solid #dce5f2;overflow-wrap:anywhere}
+#leave-credit-dialog [hidden]{display:none!important}
+@media(max-width:520px){#leave-credit-dialog .lc-grid,#leave-credit-dialog .lc-balances{grid-template-columns:1fr 1fr}#leave-credit-dialog .lc-body{padding:12px}}

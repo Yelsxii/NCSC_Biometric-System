@@ -1,0 +1,215 @@
+/* Unified floating picker theme for HR and Employee Portal.
+   Match status/action menus without changing layout, selection state or interaction logic. */
+:root{
+  --picker-surface:rgba(255,255,255,.44);
+  --picker-edge:rgba(255,255,255,.25);
+  --picker-radius:12px;
+  --picker-backdrop:blur(7px) saturate(115%);
+  --picker-shadow:0 8px 24px rgba(24,43,73,.12);
+  --picker-ink:#52647f;
+  --picker-hover:#1555d6;
+  --picker-selected:#2563eb;
+  --picker-choice-bg:#244b9a;
+  --picker-hover-tint:rgba(195,218,252,.38);
+  --rail-popover-surface:rgba(20,40,78,.96);
+  --rail-popover-edge:rgba(183,207,245,.24);
+  --rail-popover-shadow:0 8px 24px rgba(15,32,61,.20);
+  --rail-popover-ink:#f0f5fc;
+  --rail-popover-item-ink:#c6d2e3;
+  --rail-popover-hover:#ffffff;
+  --rail-popover-selected:#ffffff;
+}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker),
+#aja-completion-dialog :is(#aja-time-picker,.aja-actual-menu),
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu,
+#day-review-dialog #clock-picker,
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu){
+  background:var(--picker-surface);
+  border:1px solid var(--picker-edge);
+  border-radius:var(--picker-radius);
+  box-shadow:var(--picker-shadow);
+  -webkit-backdrop-filter:var(--picker-backdrop);
+  backdrop-filter:var(--picker-backdrop);
+}
+@supports not (backdrop-filter:blur(7px)){
+  :root{--picker-surface:rgba(255,255,255,.88);--rail-popover-surface:#14284e}
+}
+/* Unselected calendar/time choices use the same text-only hover as dropdowns.
+   Keep committed dates, ranges and time selections visibly filled. */
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button,
+#aja-completion-dialog #aja-time-picker .month-picker-grid button{
+  transition:color .18s ease,background-color .18s ease,border-color .18s ease;
+}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button:not(:disabled):not([aria-pressed=true]):not(.is-range-middle):is(:hover,:focus-visible),
+#aja-completion-dialog #aja-time-picker .month-picker-grid button:not(:disabled):not([aria-pressed=true]):is(:hover,:focus-visible){
+  background:transparent;color:var(--picker-hover);box-shadow:none;
+}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button[aria-pressed=true],
+#aja-completion-dialog #aja-time-picker .month-picker-grid button[aria-pressed=true]{
+  background:var(--picker-choice-bg);color:#fff;box-shadow:none;
+}
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button[aria-pressed=true]:not(:disabled):is(:hover,:focus-visible),
+#aja-completion-dialog #aja-time-picker .month-picker-grid button[aria-pressed=true]:not(:disabled):is(:hover,:focus-visible){
+  background:var(--picker-selected);color:#fff;
+}
+.workspace #travel-date-picker .aja-calendar-days button.is-range-middle:not(:disabled):is(:hover,:focus-visible){
+  background:#dce8fa;color:var(--picker-hover);
+}
+/* Year/month navigation, close controls and time steppers remain stationary on hover. */
+.workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker) .month-picker-year button:not(:disabled):is(:hover,:focus-visible),
+.workspace :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .month-picker-year .calendar-period-part:not(:disabled):is(:hover,:focus-visible),
+.workspace :is(#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) :is(.aja-picker-close,#aja-time-close):not(:disabled):is(:hover,:focus-visible),
+#aja-completion-dialog #aja-time-picker #aja-time-close:not(:disabled):is(:hover,:focus-visible),
+#day-review-dialog #clock-picker :is(.clock-part button,#clock-picker-close):not(:disabled):is(:hover,:focus-visible){
+  background:transparent;color:var(--picker-hover);transform:none;
+}
+.workspace :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-date-modes{
+  background:rgba(203,217,236,.45);
+}
+#day-review-dialog #clock-picker .clock-part input{
+  background:rgba(255,255,255,.36);border-color:rgba(255,255,255,.45);
+}
+#day-review-dialog #clock-picker :is(.clock-part button,#clock-picker-close){
+  transition:background-color .18s ease,color .18s ease;
+}
+/* List-style dropdowns: brighter text, no filled selection row. */
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu button,
+#aja-completion-dialog .aja-actual-menu button{
+  background:transparent;border-color:transparent;color:var(--picker-ink);box-shadow:none;
+  transition:color .18s ease;
+}
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu button:not([aria-selected=true]):not(:disabled):is(:hover,:focus-visible),
+#profile-dialog .profile-position-menu button[data-keyboard-active]:not([aria-selected=true]),
+#aja-completion-dialog .aja-actual-menu button:not([aria-selected=true]):not(:disabled):is(:hover,:focus-visible){
+  background:transparent;border-color:transparent;color:var(--picker-hover);
+}
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu button[aria-selected=true],
+#aja-completion-dialog .aja-actual-menu button[aria-selected=true]{
+  background:transparent;border-color:transparent;color:var(--picker-selected);font-weight:700;box-shadow:none;
+}
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu button[aria-selected=true]:is(:hover,:focus-visible),
+#aja-completion-dialog .aja-actual-menu button[aria-selected=true]:is(:hover,:focus-visible){
+  background:transparent;border-color:transparent;color:var(--picker-hover);
+}
+@supports (appearance:base-select) and selector(::picker(select)){
+  :is(.preview-controls select,#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter,#calendar-dialog #calendar-date,#code-dialog #code-activity,#code-dialog #code-direction)::picker(select){
+    background:var(--picker-surface);border:1px solid var(--picker-edge);border-radius:var(--picker-radius);
+    box-shadow:var(--picker-shadow);-webkit-backdrop-filter:var(--picker-backdrop);backdrop-filter:var(--picker-backdrop);
+  }
+  :is(.preview-controls select,#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter,#calendar-dialog #calendar-date,#code-dialog #code-activity,#code-dialog #code-direction) option{
+    background:transparent;border-color:transparent;color:var(--picker-ink);box-shadow:none;transition:color .18s ease;
+  }
+  :is(.preview-controls select,#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter,#calendar-dialog #calendar-date,#code-dialog #code-activity,#code-dialog #code-direction) option:not(:checked):not(:disabled):is(:hover,:focus-visible){
+    background:transparent;border-color:transparent;color:var(--picker-hover);
+  }
+  :is(.preview-controls select,#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter,#calendar-dialog #calendar-date,#code-dialog #code-activity,#code-dialog #code-direction) option:checked{
+    background:transparent;border-color:transparent;color:var(--picker-selected);font-weight:700;box-shadow:none;
+  }
+  :is(.preview-controls select,#admin-travel-panel #admin-travel-filter,#employee-travel-panel #employee-travel-filter,#calendar-dialog #calendar-date,#code-dialog #code-activity,#code-dialog #code-direction) option:checked:is(:hover,:focus-visible){
+    background:transparent;border-color:transparent;color:var(--picker-hover);
+  }
+}
+/* Keep Apply distinct from Clear and retain keyboard outlines and disabled states. */
+.workspace :is(#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .aja-picker-actions .button.outline:not(:disabled):is(:hover,:focus-visible),
+#aja-completion-dialog #aja-time-picker .aja-picker-actions .button.outline:not(:disabled):is(:hover,:focus-visible),
+#day-review-dialog #clock-picker .clock-picker-actions .button.outline:not(:disabled):is(:hover,:focus-visible){
+  background:var(--picker-hover-tint);color:var(--picker-hover);transform:none;
+}
+.workspace :is(#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .aja-picker-actions .button.primary:not(:disabled):is(:hover,:focus-visible),
+#aja-completion-dialog #aja-time-picker .aja-picker-actions .button.primary:not(:disabled):is(:hover,:focus-visible),
+#day-review-dialog #clock-picker .clock-picker-actions .button.primary:not(:disabled):is(:hover,:focus-visible){
+  background:var(--picker-hover);color:#fff;transform:none;
+}
+@media(prefers-reduced-motion:reduce){
+  .workspace :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) button,
+  #aja-completion-dialog :is(#aja-time-picker,.aja-actual-menu) button,
+  :is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel) .profile-select-menu button,
+  #day-review-dialog #clock-picker button{transition:none}
+}
+
+/* Sidebar floating labels use a navy-tinted glass variant for contrast
+   against mixed light/dark content. Other dropdowns retain white glass. */
+@media(max-width:1100px){
+  .workspace .sidebar .nav-item::after,
+  .workspace .sidebar-signout::after{
+    background:var(--rail-popover-surface);
+    border:1px solid var(--rail-popover-edge);
+    border-radius:var(--picker-radius);
+    box-shadow:var(--rail-popover-shadow);
+    -webkit-backdrop-filter:var(--picker-backdrop);
+    backdrop-filter:var(--picker-backdrop);
+    color:var(--rail-popover-ink);
+    font-size:11.5px;
+    font-weight:600;
+    line-height:1.35;
+    text-shadow:none;
+  }
+}
+
+/* Unified picker foreground states.
+   Some modules set a direct color on empty spans and SVG icons, so changing
+   the button's color alone cannot reach them. This narrowly scoped foreground
+   override intentionally wins over those module defaults, without changing
+   background, dimensions, validation colors, selected cells or disabled controls. */
+:is(.workspace,#profile-dialog,#aja-completion-dialog,#day-review-dialog)
+  :is(.month-trigger,.travel-date-control,.travel-reference-month-trigger,.profile-select-trigger,.aja-actual-select)
+  :is(span,svg),
+:is(.workspace,#profile-dialog,#aja-completion-dialog,#day-review-dialog)
+  :is(.month-trigger,.travel-date-control,.travel-reference-month-trigger,.profile-select-trigger,.aja-actual-select),
+.workspace .aja-date-control :is(#aja-date-display,.aja-date-trigger),
+:is(.workspace,#aja-completion-dialog) .aja-time-input,
+#day-review-dialog .clock-control input,
+#profile-dialog .profile-position-control input{
+  transition:color .18s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+/* The entire interactive field, including its empty placeholder and icon. */
+:is(.workspace,#profile-dialog,#aja-completion-dialog,#day-review-dialog) :is(.month-trigger,.travel-date-control,.travel-reference-month-trigger,.profile-select-trigger,.aja-actual-select):not(:disabled):not([aria-invalid=true]):is(:hover,:focus-visible,[aria-expanded=true]),
+:is(.workspace,#profile-dialog,#aja-completion-dialog,#day-review-dialog) :is(.month-trigger,.travel-date-control,.travel-reference-month-trigger,.profile-select-trigger,.aja-actual-select):not(:disabled):not([aria-invalid=true]):is(:hover,:focus-visible,[aria-expanded=true]) :is(span,svg){
+  color:var(--picker-hover) !important;
+}
+/* AJA dates use a composite field; make the outer field drive the text/icon. */
+.workspace .aja-date-control:not(:has(.aja-date-trigger:is(:disabled,[aria-invalid=true]))):is(:hover,:has(.aja-date-trigger:is(:focus-visible,[aria-expanded=true]))) :is(#aja-date-display,.aja-date-trigger,.aja-date-trigger svg){
+  color:var(--picker-hover) !important;
+}
+/* Editable time and searchable position fields have real input placeholders.
+   Match hover/focus/open on the complete control, even over the icon.
+   Preserve the green biometric evidence and all disabled/invalid inputs. */
+:is(.workspace,#aja-completion-dialog) .aja-time-control:has(.aja-time-trigger:not(:disabled)):not(:has(.aja-time-input:is(:disabled,[aria-invalid=true]))):not(.aja-actual-field[data-evidence=biometric] *):is(:hover,:focus-within,:has(.aja-time-trigger[aria-expanded=true])) :is(.aja-time-input,.aja-time-trigger,.aja-time-trigger svg),
+#day-review-dialog .clock-control:has(.clock-pick:not(:disabled)):not(:has(input:is(:disabled,[aria-invalid=true]))):is(:hover,:focus-within,:has(.clock-pick[aria-expanded=true])) :is(input,.clock-pick,.clock-pick svg),
+#profile-dialog .profile-position-control:has(.profile-position-toggle:not(:disabled):not([hidden])):not(:has(input:is(:disabled,[aria-invalid=true]))):is(:hover,:focus-within,:has(.profile-position-toggle[aria-expanded=true])) :is(input,.profile-position-toggle,.profile-position-toggle svg){
+  color:var(--picker-hover) !important;
+}
+:is(.workspace,#aja-completion-dialog) .aja-time-control:has(.aja-time-trigger:not(:disabled)):not(:has(.aja-time-input:is(:disabled,[aria-invalid=true]))):not(.aja-actual-field[data-evidence=biometric] *):is(:hover,:focus-within,:has(.aja-time-trigger[aria-expanded=true])) .aja-time-input::placeholder,
+#day-review-dialog .clock-control:has(.clock-pick:not(:disabled)):not(:has(input:is(:disabled,[aria-invalid=true]))):is(:hover,:focus-within,:has(.clock-pick[aria-expanded=true])) input::placeholder,
+#profile-dialog .profile-position-control:has(.profile-position-toggle:not(:disabled):not([hidden])):not(:has(input:is(:disabled,[aria-invalid=true]))):is(:hover,:focus-within,:has(.profile-position-toggle[aria-expanded=true])) input::placeholder{
+  color:var(--picker-hover) !important;opacity:1;
+}
+:is(.workspace,#aja-completion-dialog) .aja-time-input::placeholder,
+#day-review-dialog .clock-control input::placeholder,
+#profile-dialog .profile-position-control input::placeholder{
+  transition:color .18s ease;
+}
+/* All visible native date/time/select fallbacks, including status filters.
+   Enhanced hidden originals stay untouched and native selection stays intact. */
+:is(.workspace,.app-dialog,#dtr-preview-dialog,#aja-completion-dialog) :is(select,input[type=date],input[type=month],input[type=time]):not(:disabled):not([hidden]):not([aria-hidden=true]):not([aria-invalid=true]):is(:hover,:focus-visible){
+  color:var(--picker-hover) !important;
+}
+@supports (appearance:base-select) and selector(::picker(select)){
+  :is(.preview-controls select,#admin-travel-filter,#employee-travel-filter,#calendar-date,#code-activity,#code-direction):not(:disabled):not([aria-invalid=true]):open{color:var(--picker-hover) !important}
+  :is(.preview-controls select,#admin-travel-filter,#employee-travel-filter,#calendar-date,#code-activity,#code-direction) option:checked{
+    background:transparent;background-image:none;border-color:transparent;color:var(--picker-selected);
+  }
+  :is(.preview-controls select,#admin-travel-filter,#employee-travel-filter,#calendar-date,#code-activity,#code-direction) option:not(:disabled):is(:hover,:focus-visible){color:var(--picker-hover) !important}
+}
+/* Preserve animation of the chevrons while adding the foreground transition. */
+:is(.workspace,#profile-dialog,#aja-completion-dialog) :is(.month-chevron,.profile-select-trigger svg,.travel-reference-month-trigger svg,.aja-actual-select svg,.profile-position-toggle svg){
+  transition:color .18s ease,transform .34s cubic-bezier(.25,.7,.25,1);
+}
+@media(prefers-reduced-motion:reduce){
+  :is(.workspace,#profile-dialog,#aja-completion-dialog,#day-review-dialog) :is(.month-trigger,.travel-date-control,.travel-reference-month-trigger,.profile-select-trigger,.aja-actual-select,.aja-time-input,.aja-date-trigger,.month-chevron,.clock-pick,.profile-position-toggle),
+  :is(.workspace,#profile-dialog,#aja-completion-dialog,#day-review-dialog) :is(.month-trigger,.travel-date-control,.travel-reference-month-trigger,.profile-select-trigger,.aja-actual-select,.profile-position-toggle) :is(span,svg),
+  .workspace #aja-date-display,#day-review-dialog .clock-control input,#profile-dialog .profile-position-control input,
+  :is(.workspace,#aja-completion-dialog) .aja-time-input::placeholder,#day-review-dialog .clock-control input::placeholder,#profile-dialog .profile-position-control input::placeholder{
+    transition:none;
+  }
+}

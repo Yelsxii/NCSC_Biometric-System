@@ -1,0 +1,748 @@
+/* Employee content only: same profile field colors, month-picker styles and
+   shared workspace controls; no independent portal theme. */
+.workspace .content-shell .page :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel){flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;width:100%;max-width:none;align-self:stretch;margin-inline:0;box-sizing:border-box;overflow:hidden}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .panel-header{flex:none;margin:0 0 12px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) #aja-form{width:100%;max-width:none;min-width:0;min-height:0;flex:1;display:flex;flex-direction:column}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;padding:0 1px calc(14px + var(--aja-picker-space,0px));scrollbar-width:thin;scrollbar-color:#c1cfe3 transparent}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body::-webkit-scrollbar{display:block;width:5px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body::-webkit-scrollbar-thumb{background:#c1cfe3;border-radius:8px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(250px,1fr);gap:12px;align-items:stretch;min-height:100%}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(min-content,1fr);gap:12px;align-items:stretch}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-main{min-width:0;display:flex;flex-direction:column;gap:10px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-main fieldset{flex:1;display:flex;flex-direction:column}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-schedule-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-schedule-grid>label{grid-column:1/-1}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-trip-grid{flex:1;grid-template-rows:auto minmax(118px,1fr);margin-top:12px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-trip-grid>.aja-purpose-field{display:flex;flex-direction:column;gap:0;min-height:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-trip-grid>.aja-purpose-field>textarea{flex:1 1 88px;height:auto;min-height:88px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .aja-summary-card{padding:12px 14px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .aja-summary-list{gap:6px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .aja-summary-list>div{padding-bottom:5px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .aja-summary-list>div:last-child{padding-bottom:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-summary-route dd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-route-arrow{color:#7891b4}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side :is(#aja-progress,#travel-progress,#leave-progress){margin:7px 0 9px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .aja-person{margin-bottom:8px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-live-summary{display:flex;flex-direction:column;min-height:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-live-summary .aja-trip-summary{flex:1;align-content:start;gap:10px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(fieldset,.aja-summary-card){min-width:0;margin:0;padding:14px 16px 16px;background:#fff;border:1px solid #dce5f2;border-radius:10px;box-shadow:inset 0 1px 0 #fff}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(fieldset,.aja-summary-card) h3{margin:0 0 12px;color:#385780;font-size:12px;font-weight:700;line-height:1.4}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-grid{gap:9px 12px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-grid label{display:block;font-size:11px;color:#52688a;font-weight:650;line-height:1.4;min-width:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .required-mark{color:#bd3654}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-grid :is(input:not([type=hidden]),textarea){box-sizing:border-box;width:100%;min-width:0;margin-top:4px;height:33px;min-height:33px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;font-size:12px;font-weight:600;padding:5px 9px;box-shadow:none;transition:border-color .18s ease,background-color .18s ease,box-shadow .18s ease}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-grid input[type=hidden]{display:none}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-grid :is(input,textarea)::placeholder{color:#8698b3;font-weight:500;opacity:1}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-grid :is(input,textarea):hover{border-color:#a5bce2}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-grid :is(input,textarea):focus{border-color:#6284ca;outline:none;box-shadow:0 0 0 2px #244b9a12}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-grid textarea{height:88px;min-height:88px;resize:vertical;padding:9px}
+/* The input owns the only visible field border. The icon is an inset action,
+   never a full-width form control. */
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-time-control{position:relative;min-width:0;display:flex;align-items:center;margin-top:4px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-grid .aja-time-control>input.aja-time-input{display:block;width:100%;height:33px;min-height:33px;margin:0;padding:5px 36px 5px 9px;font-variant-numeric:tabular-nums}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-grid .aja-time-control>button.aja-time-trigger{box-sizing:border-box;position:absolute;inset:3px 3px 3px auto;width:27px;min-width:27px;max-width:27px;height:27px;min-height:0;margin:0;padding:0;border:0;border-radius:5px;box-shadow:none;display:grid;place-items:center;background:transparent;color:#526fa4;cursor:pointer;transition:background-color .18s ease,color .18s ease}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-time-trigger svg{width:15px;height:15px;pointer-events:none}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-time-control>button.aja-time-trigger:focus-visible{outline:2px solid #7095d1;outline-offset:-2px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-grid .aja-time-control>button.aja-time-trigger:is(:hover,[aria-expanded=true]){background:#e3edfc;color:#244b9a}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-time-control:has(.aja-time-trigger[aria-expanded=true]) .aja-time-input{border-color:#a5bce2;background:#e3edfc}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-time-control .aja-time-input[aria-invalid=true]{border-color:#d36b83;background:#fff5f7}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-person{display:flex;align-items:center;gap:9px;color:#243e68;font-size:13px;margin-bottom:12px;overflow-wrap:anywhere}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-person .name-avatar{background:#e4edfb;color:#244b9a;border-color:#d8e3f5}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-summary-list{display:grid;gap:9px;margin:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-summary-list>div{min-width:0;padding-bottom:8px;border-bottom:1px solid #edf1f7}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-summary-list>div:last-child{border-bottom:0;padding-bottom:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-summary-list dt{font-size:10px;color:#657997;font-weight:600;margin:0 0 3px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-summary-list dd{margin:0;font-size:12px;line-height:1.4;color:#243e68;font-weight:600;overflow-wrap:anywhere}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-summary-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-summary-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-summary-heading h3{margin:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(#aja-completion,#travel-progress-label,#leave-progress-label){font-size:10px;font-weight:650;color:#52688a;white-space:nowrap}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(#aja-progress,#travel-progress,#leave-progress){display:block;width:100%;height:5px;margin:10px 0 14px;border:0;appearance:none;border-radius:5px;overflow:hidden;background:#e7edf6;accent-color:#244b9a}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(#aja-progress,#travel-progress,#leave-progress)::-webkit-progress-bar{background:#e7edf6;border-radius:5px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(#aja-progress,#travel-progress,#leave-progress)::-webkit-progress-value{background:#244b9a;border-radius:5px;transition:width .22s ease}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(#aja-progress,#travel-progress,#leave-progress)::-moz-progress-bar{background:#244b9a;border-radius:5px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-footer{display:flex;justify-content:flex-end;flex:none;border-top:1px solid #cddbeb;padding:12px 0 0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions .button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:38px;min-height:38px;border:0;border-radius:8px;padding:0 16px;font-size:12px;font-weight:650;line-height:1;transition:background-color .22s ease,color .22s ease,transform .22s ease}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions .button.outline{min-width:96px;background:#dce7f7;color:#31588e}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions .button.outline:is(:hover,:focus-visible){background:#dbe7fa;color:#244b9a}
+.workspace .aja-time-picker{width:min(248px,calc(100vw - 16px));padding:10px}
+.workspace .aja-time-picker .month-picker-heading{padding:0 0 8px;color:#385780}
+.workspace #aja-time-close{border:0;border-radius:6px;background:#f0f4fc;color:#52688a;width:24px;height:24px;font-size:17px;line-height:1}
+.workspace #aja-time-close:hover{background:#e7effc;color:#244b9a}
+.workspace .aja-time-heading{display:block;font-size:10px;font-weight:650;color:#52688a;margin:0 0 5px;text-align:center}
+.workspace .aja-time-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.workspace .aja-time-columns>div{min-width:0}
+.workspace .aja-time-list{display:flex;flex-direction:column;gap:4px;max-height:124px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c1cfe3 transparent;padding-right:2px}
+.workspace .aja-time-list::-webkit-scrollbar{display:block;width:4px}
+.workspace .aja-time-list::-webkit-scrollbar-thumb{background:#c1cfe3;border-radius:5px}
+.workspace .aja-time-list::-webkit-scrollbar-button{display:none}
+.workspace .aja-time-list button{flex:none;width:100%;height:28px;min-height:28px}
+.workspace .aja-period-grid{overflow:visible;padding:0}
+.workspace .aja-picker-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
+.workspace .aja-picker-actions .button{height:30px;min-height:30px;border:0;border-radius:8px}
+.workspace .aja-picker-actions .button.outline{background:#eaf0fa;color:#31588e}
+.workspace .aja-picker-actions .button.outline:hover{background:#dbe7fa;color:#244b9a}
+.workspace .aja-picker-actions .button.primary{background:#244b9a;color:#fff}
+.workspace .aja-picker-actions .button.primary:hover{background:#173b80}
+#aja-paper{display:block;margin:0 auto;max-width:none;background:#fff;box-shadow:0 6px 25px #243e6b24}
+@media(max-width:1000px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-layout{grid-template-columns:minmax(0,1fr);min-height:0}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-trip-grid>.aja-purpose-field>textarea{height:100px;flex:none}}
+@media(max-width:740px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(fieldset,.aja-summary-card){padding:12px}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(.aja-form-grid,.aja-side){grid-template-columns:minmax(0,1fr);gap:10px}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-trip-grid{grid-template-rows:auto}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-trip-grid>.aja-purpose-field>textarea{height:100px;flex:none}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions{width:100%}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions .button{flex:1}}
+@media(prefers-reduced-motion:reduce){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(input,textarea,.aja-time-trigger,.button){transition:none}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(#aja-progress,#travel-progress,#leave-progress)::-webkit-progress-value{transition:none}}
+
+/* Multi-date controls retain the Edit Profile and month-picker design language. */
+/* The selected values and calendar action share one field border. */
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-date-control{display:flex;align-items:center;gap:6px;min-height:33px;width:100%;box-sizing:border-box;margin-top:4px;padding:3px 3px 3px 9px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;font-size:12px;font-weight:600;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-date-control:hover{border-color:#a5bce2}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-date-control:focus-within{border-color:#6284ca;box-shadow:0 0 0 2px #244b9a12}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-date-control:has(.aja-date-trigger[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-date-control:has(.aja-date-trigger[aria-invalid=true]){background:#fff5f7;border-color:#d36b83}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-date-content{flex:1;min-width:0;display:flex;align-items:center}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-date-placeholder{color:#8698b3;font-weight:500}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-date-trigger{display:grid;place-items:center;flex:0 0 27px;width:27px;min-width:27px;max-width:27px;height:25px;min-height:0;margin:0;padding:0;border:0;border-radius:5px;background:transparent;color:#526fa4;box-shadow:none;cursor:pointer}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-date-trigger svg{width:16px;height:16px;pointer-events:none}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-date-trigger:is(:hover,[aria-expanded=true]){background:#e3edfc;color:#244b9a}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-selected-dates{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-selected-dates:empty{display:none}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) #aja-date-display[hidden]{display:none!important}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-date-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border:0;border-radius:5px;background:#dfe9fa;color:#244b9a;font-size:11px;font-weight:600;line-height:1.4;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-date-chip:hover{background:#d2e1f7}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-chip-remove{font-size:13px;line-height:1;color:#526fa4}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-schedule-mode{display:flex;gap:5px;margin-top:4px;padding:3px;background:#f0f4fc;border-radius:8px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-schedule-mode button{flex:1;padding:6px;border:0;border-radius:6px;background:transparent;color:#52688a;font-size:11px;font-weight:650}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-schedule-mode button:hover{background:#e3edfc}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-schedule-mode button[aria-pressed=true]{background:#244b9a;color:white}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-time-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) #aja-individual-times{display:grid;gap:8px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-daily-row{padding:9px;border:1px solid #dce5f2;border-radius:8px;background:#fafbfe}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-daily-row>strong{display:block;margin-bottom:6px;color:#385780;font-size:11px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-daily-summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;padding:5px 0;border-bottom:1px solid #edf1f7;font-size:11px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-daily-summary:last-child{border:0}
+.workspace .aja-date-picker{width:min(306px,calc(100vw - 16px));padding:10px}
+.workspace .aja-date-modes{grid-template-columns:repeat(3,minmax(0,1fr));margin:7px 0}
+.workspace .aja-calendar-week,.workspace .aja-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.workspace .aja-calendar-week{font-size:10px;color:#657997;margin:6px 0}
+.workspace .aja-picker-close{border:0;border-radius:6px;background:#f0f4fc;color:#52688a;width:24px;height:24px;font-size:17px}
+.workspace #aja-calendar-status{font-size:10px;color:#52688a;margin:7px 0 0;min-height:15px}
+.aja-page-nav{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#385780;font-size:12px;font-weight:650}
+.aja-page-nav .button{background:#eaf0fa;color:#31588e;border:0;border-radius:8px;min-width:34px}
+@media(max-width:740px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-time-row{grid-template-columns:minmax(0,1fr)}}
+
+/* Native popover top layer prevents positioned time controls or panels from
+   painting over either picker. Keep the shared month-picker animation. */
+.workspace :is(.aja-date-picker,.aja-time-picker)[popover]{position:fixed;inset:auto;margin:0;box-sizing:border-box}
+.workspace :is(.aja-date-picker,.aja-time-picker):popover-open{opacity:1;transform:none;pointer-events:auto}
+.workspace :is(.aja-date-picker,.aja-time-picker):not(:popover-open){pointer-events:none}
+@starting-style{.workspace :is(.aja-date-picker,.aja-time-picker):popover-open{opacity:0;transform:translateY(-9px)}}
+@media(prefers-reduced-motion:reduce){.workspace :is(.aja-date-picker,.aja-time-picker)[popover]{transition:none;transform:none}}
+
+/* Itinerary-inspired summary using the same blue, rounded and muted field family. */
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-trip-ticket{background:#f6f8fc;border:1px solid #dce5f2;border-radius:9px;overflow:hidden;color:#243e68;min-width:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-label{display:block;color:#657997;font-size:10px;font-weight:600;margin-bottom:4px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-date{display:grid;gap:8px;padding:10px 12px 12px;border-bottom:1px solid #e0e7f3;min-width:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-date-heading{display:flex;align-items:center;gap:7px;min-width:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-date-heading svg{width:14px;height:14px;flex:none;color:#526fa4}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-date-heading .aja-ticket-label{flex:1;margin:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-date-values{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-date-chip{display:inline-flex;align-items:center;max-width:100%;box-sizing:border-box;padding:4px 7px;border:1px solid #d7e2f2;border-radius:5px;background:#eaf0fa;color:#244b9a;font-size:10.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-date-empty{color:#657997;font-size:12px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-count{flex:none;font-size:10px;color:#244b9a;background:#e4edfb;padding:4px 7px;border-radius:6px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-route{display:flex;gap:12px;align-items:flex-end;padding:15px 12px 13px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-stop{flex:0 1 auto;min-width:0;max-width:38%}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-stop:last-child{text-align:right}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-stop strong{display:block;font-size:15px;color:#203b67;line-height:1.35;font-weight:700;overflow-wrap:anywhere}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-connector{position:relative;flex:1 0 24px;min-width:24px;height:14px;margin-bottom:3px;align-self:flex-end;color:#244b9a}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-route-track,.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-route-trail{position:absolute;left:0;top:0;height:14px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-route-track{width:100%;background:repeating-linear-gradient(to right,#aebfda 0 4px,transparent 4px 8px) left center/calc(100% - 4px) 1px no-repeat}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-route-trail{width:0;opacity:0;background:repeating-linear-gradient(to right,#244b9a 0 4px,transparent 4px 8px) left center/calc(100% - 4px) 1.5px no-repeat}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-route-head{position:absolute;right:0;top:1px;width:12px;height:12px;display:block}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-connector.is-ready .aja-route-trail{width:100%;opacity:1;animation:aja-route-fill 1.35s cubic-bezier(.42,0,.28,1) both,aja-route-fade .22s ease-out both}
+@keyframes aja-route-fill{from{width:12px}to{width:100%}}
+@keyframes aja-route-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-connector.is-ready .aja-route-trail{animation:none;width:100%;opacity:1}}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-times{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;padding:12px;border-top:1px dashed #c6d4e8}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-times>div:last-child{text-align:right}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-times strong{font-size:15px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-duration{display:flex;align-items:center;justify-content:center;color:#52688a;font-size:15px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-daily{padding:12px;border-top:1px dashed #c6d4e8}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-daily .aja-daily-summary{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-daily .aja-daily-summary small{color:#657997;white-space:nowrap}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1px solid #e0e7f3;background:#eaf0fa;color:#52688a;font-size:10px;font-weight:600}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) #aja-ticket-forms{color:#244b9a}
+@media(max-width:540px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-times strong{font-size:12px}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-daily .aja-daily-summary{grid-template-columns:1fr 1fr}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-ticket-daily .aja-daily-summary small{grid-column:2}}
+
+/* Filing history reuses the workspace records table, navigation and buttons. */
+.workspace .content-shell .page #aja-filings-panel{display:flex;flex:1;min-height:0;min-width:0;width:100%;max-width:none;box-sizing:border-box;align-self:stretch;margin-inline:0;flex-direction:column;overflow:hidden;background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15}
+.workspace #aja-filings-panel .aja-filings-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px;flex:none;min-height:33px}
+.workspace :is(#aja-filings-panel,#employee-travel-panel) .aja-history-heading{display:flex;align-items:center;gap:7px;min-width:0}
+.workspace :is(#aja-filings-panel,#employee-travel-panel) :is(#aja-archive-back,#travel-archive-back){display:inline-grid;place-items:center;width:31px;height:31px;min-width:31px;padding:0;border:0;border-radius:9px;background:transparent;color:#345781;box-shadow:none;transition:background-color .22s ease,color .22s ease}
+.workspace :is(#aja-filings-panel,#employee-travel-panel) :is(#aja-archive-back,#travel-archive-back) svg{width:19px;height:19px;transition:transform .22s ease}
+.workspace :is(#aja-filings-panel,#employee-travel-panel) :is(#aja-archive-back,#travel-archive-back):is(:hover,:focus-visible){background:#dbe7f7;color:#244b9a}
+.workspace :is(#aja-filings-panel,#employee-travel-panel) :is(#aja-archive-back,#travel-archive-back):is(:hover,:focus-visible) svg{transform:translateX(-2px)}
+.workspace :is(#aja-filings-panel,#employee-travel-panel) :is(#aja-archive-back,#travel-archive-back):focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+.workspace :is(#aja-filings-panel,#employee-travel-panel) :is(:is(#aja-archive-back,#travel-archive-back),#aja-new-filing,#aja-archive-toggle)[hidden]{display:none!important}
+.workspace #aja-filings-panel .aja-filings-heading h2{margin:0;color:#20375f;font-size:15px;font-weight:700}
+.workspace #aja-filings-panel .table-wrap{flex:1;background:#fff;border:1px solid #dce5f2;border-radius:9px}
+.workspace #aja-filings-panel .aja-filings-table{width:100%;min-width:780px;table-layout:fixed}
+.workspace #aja-filings-panel .aja-col-number{width:44px}
+.workspace #aja-filings-panel .aja-filings-table .aja-row-number{text-align:center;font-variant-numeric:tabular-nums}
+.workspace #aja-filings-panel .aja-col-reference{width:21%}
+.workspace #aja-filings-panel .aja-col-filed{width:14%}
+.workspace #aja-filings-panel .aja-col-dates{width:23%}
+.workspace #aja-filings-panel .aja-col-destination{width:auto}
+.workspace #aja-filings-panel .aja-col-status{width:150px}
+.workspace #aja-filings-panel .aja-col-actions,.workspace #aja-filings-panel .aja-filings-table .actions-column{width:60px;min-width:60px;max-width:60px}
+.workspace #aja-filings-panel .aja-history-footer{display:flex;align-items:center;justify-content:space-between;flex:none;gap:8px;min-height:32px;margin-top:8px;padding:0 1px;border-color:transparent;color:#607a9e;font-size:10px}
+.workspace :is(#aja-filings-panel,#employee-travel-panel) .aja-archive-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:30px;padding:0 9px;border:1px solid #d1deef;border-radius:8px;background:#f5f8fd;color:#365985;font-size:10.5px;font-weight:650;white-space:nowrap;box-shadow:none;transition:background-color .22s ease,border-color .22s ease,color .22s ease}
+.workspace :is(#aja-filings-panel,#employee-travel-panel) .aja-archive-button svg{width:14px;height:14px;flex:none;transition:color .22s ease}
+.workspace :is(#aja-filings-panel,#employee-travel-panel) .aja-archive-button:is(:hover,:focus-visible){background:#dce8fa;border-color:#b7cbe8;color:#244b9a}
+.workspace :is(#aja-filings-panel,#employee-travel-panel) .aja-archive-button:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+@media(prefers-reduced-motion:reduce){.workspace :is(#aja-filings-panel,#employee-travel-panel) :is(.aja-archive-button,:is(#aja-archive-back,#travel-archive-back),:is(#aja-archive-back,#travel-archive-back) svg){transition:none;transform:none!important}}
+.workspace #aja-filings-panel .aja-filings-table .aja-reference-cell{font-size:10.5px;white-space:normal;overflow-wrap:anywhere}
+.workspace #aja-filings-panel .aja-filing-action:disabled{opacity:.45;cursor:wait}
+
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-footer{justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-filing-note{font-size:11px;color:#52688a;font-weight:550}
+.aja-print-frame{position:fixed;left:-10000px;top:0;width:816px;height:1248px;border:0;pointer-events:none}
+#aja-preview-reference{font-size:11px;overflow-wrap:anywhere}
+
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit,#leave-submit):disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed;box-shadow:none;transform:none}
+
+/* Primary action sizing matches the shared register button hierarchy. */
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit,#leave-submit){min-width:140px;height:38px;min-height:38px;padding:0 20px;font-size:12px;font-weight:650;border-radius:8px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit,#leave-submit):disabled{background:#dce5f1;color:#8494ad;opacity:1;box-shadow:none;cursor:not-allowed}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit,#leave-submit):disabled::before{opacity:0}
+.workspace #aja-filings-panel #aja-new-filing{display:inline-flex;align-items:center;gap:7px;min-height:33px;padding:0 13px;border-radius:8px;font-size:11px;font-weight:650}
+@media(prefers-reduced-motion:reduce){.workspace #aja-filings-panel .aja-filing-status{transition:none}}
+
+/* Separate the destructive action without changing the shared menu design. */
+#profile-action-menu .aja-menu-divider{height:0;margin:4px 5px;padding:0;border:0;border-top:1px solid #e0e7f1}
+#profile-action-menu .aja-menu-divider:has(+ #profile-menu-delete[hidden]){display:none}
+
+.aja-employee-review{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid #dce5f1;border-radius:9px;background:#fff;color:#52688a;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.aja-employee-review.hidden{display:none}
+.aja-employee-review strong{font-size:12px;color:#385780}
+.aja-employee-review strong[data-status="approved"]{color:#226741}
+.aja-employee-review strong[data-status="returned"]{color:#92501b}
+.aja-employee-review strong[data-status="disapproved"]{color:#b32638}
+.aja-employee-review p{margin:0;white-space:pre-wrap}
+
+/* Keep long review remarks readable without expanding the filing table. Full remarks are shown in View. */
+.workspace #aja-filings-panel .aja-review-remarks{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+
+/* Employee filing details: a compact viewer, not a document settings dialog.
+   Scope all sizing and layout to this portal; the HR and DTR viewers stay unchanged. */
+#dtr-preview-dialog.employee-aja-detail-dialog{
+  width:min(940px,calc(100vw - 48px));height:min(780px,calc(100dvh - 56px));box-sizing:border-box;
+}
+.employee-aja-detail-dialog .export-preview-toolbar{padding:10px 17px;gap:12px}
+.employee-aja-detail-dialog .preview-person{font-size:15px}
+#dtr-preview-dialog.employee-aja-detail-dialog .preview-close{width:34px;height:34px;min-width:34px;min-height:34px}
+.employee-aja-detail-dialog .dtr-workspace{grid-template-columns:minmax(0,1fr) 252px;gap:12px;padding:12px}
+.employee-aja-detail-dialog .employee-aja-detail-panel{gap:13px;padding:15px;border-radius:12px}
+.employee-aja-detail-heading{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:7px}
+.employee-aja-detail-heading h3{font-size:12px;line-height:1.55}
+.employee-aja-detail-status{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:var(--filing-status-bg);color:var(--filing-status-ink);font-size:10px;font-weight:700;line-height:1.4}
+.employee-aja-detail-card{display:flex;flex-direction:column;gap:10px;padding:11px;border:1px solid #dce5f1;border-radius:9px;background:#ffffffa0;min-width:0}
+.employee-aja-detail-field{display:flex;flex-direction:column;gap:3px;font-size:11px;line-height:1.45;color:#52688a;overflow-wrap:anywhere;min-width:0}
+.employee-aja-detail-field strong{color:#243e68;font-weight:650;font-size:11px}
+.employee-aja-detail-schedule{display:flex;flex-direction:column;gap:7px;padding-top:9px;border-top:1px solid #e1e8f3;color:#52688a;font-size:11px;line-height:1.4}
+.employee-aja-detail-dialog .aja-employee-review{padding:8px 10px;border-radius:8px;background:#ffffffa0}
+:is(.employee-aja-detail-dialog,.employee-leave-detail-dialog) .preview-actions{display:flex;flex-direction:row;align-items:stretch;justify-content:stretch;flex-wrap:wrap;gap:8px;padding-top:2px;width:100%;min-width:0;box-sizing:border-box}
+:is(#dtr-preview-dialog.employee-aja-detail-dialog,#leave-review-dialog.employee-leave-detail-dialog) .preview-actions :is(#dtr-preview-print,#dtr-preview-download,#leave-form-print,#leave-form-download){width:auto;min-width:0;height:36px;min-height:36px;padding:0 7px;border-radius:8px;font-size:11px;gap:5px;white-space:nowrap;box-sizing:border-box}
+:is(#dtr-preview-dialog.employee-aja-detail-dialog,#leave-review-dialog.employee-leave-detail-dialog) .preview-actions :is(#dtr-preview-print,#leave-form-print){flex:1 1 88px}
+:is(#dtr-preview-dialog.employee-aja-detail-dialog,#leave-review-dialog.employee-leave-detail-dialog) .preview-actions :is(#dtr-preview-download,#leave-form-download){flex:1.2 1 116px}
+:is(.employee-aja-detail-dialog,.employee-leave-detail-dialog) .preview-actions svg{width:15px;height:15px}
+.employee-aja-detail-dialog .export-preview-stage{padding:14px 14px 58px}
+.employee-aja-detail-dialog .preview-zoom-bar{right:9px;bottom:9px}
+@media(max-width:760px){
+  #dtr-preview-dialog.employee-aja-detail-dialog{width:calc(100vw - 20px);height:calc(100dvh - 20px)}
+  .employee-aja-detail-dialog .dtr-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:8px}
+  .employee-aja-detail-dialog .dtr-document-area{grid-row:1}
+  .employee-aja-detail-dialog .employee-aja-detail-panel{grid-row:2;max-height:36dvh;padding:11px;gap:9px}
+  .employee-aja-detail-dialog .employee-aja-detail-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .employee-aja-detail-dialog .employee-aja-detail-schedule{grid-column:1/-1}
+}
+
+.employee-aja-detail-dialog .aja-employee-review:has(.admin-aja-verified-result){padding:0;border:0;background:transparent}
+.employee-aja-detail-dialog .admin-aja-verified-result strong{color:#287449;font-size:11px}
+:is(.employee-aja-detail-dialog,.employee-leave-detail-dialog) .preview-actions button[hidden],#profile-action-menu button[hidden]{display:none!important}
+
+#aja-cancel-reason-field{display:flex;flex-direction:column;gap:5px;text-align:left;font-size:11px;color:#385780;font-weight:650;margin-top:12px}
+#aja-cancel-reason-field[hidden]{display:none}
+#aja-cancel-reason{box-sizing:border-box;width:100%;resize:vertical;min-height:60px;padding:8px 10px;border:1px solid #dce5f1;border-radius:8px;background:#f8faff;color:#243e68;font:12px/1.45 Arial,sans-serif}
+#aja-cancel-reason:focus{outline:2px solid #a5bce2;outline-offset:-1px}
+.employee-aja-detail-dialog .aja-employee-review:has(.admin-aja-verified-result) p{padding:5px 8px}
+
+.employee-aja-detail-dialog .aja-cancellation-result .aja-cancellation-copy strong{color:inherit}
+.employee-aja-detail-dialog .aja-employee-review:has(.aja-cancellation-result) .aja-cancellation-reason p{padding:0}
+
+/* Employee-only document accordion. Use a smaller connected active tab on
+   the full rail, and a self-contained highlight in compact flyouts. */
+.workspace .sidebar .employee-doc-group{min-width:0;display:flex;flex-direction:column;gap:0}
+.workspace .sidebar .employee-doc-toggle{gap:9px;justify-content:flex-start}
+.workspace .sidebar .employee-doc-toggle>span{flex:1;min-width:0}
+/* Keep the parent edge layer mounted so crossing the rail breakpoint fades
+   between the compact HR-style tab and the expanded accordion header. */
+.workspace .sidebar .employee-doc-toggle .nav-edge-highlight{opacity:0;transform:translateX(-3px) scaleX(.985)}
+.workspace .sidebar .employee-doc-chevron{width:13px;height:13px;flex:0 0 13px;margin-left:auto;color:#b2c4df;transition:transform .26s cubic-bezier(.25,.7,.25,1),color .2s ease}
+.workspace .sidebar .employee-doc-group.is-open .employee-doc-chevron{transform:rotate(90deg)}
+.workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle{background-color:#d9eaff12;color:#f4f8ff}
+.workspace .sidebar .employee-doc-group.is-open.has-current>.employee-doc-toggle:not(:hover):not(:focus-visible){background-color:transparent}
+.workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle .nav-icon{color:#c5dbff}
+.workspace .sidebar .employee-doc-submenu{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;pointer-events:none;transition:grid-template-rows .28s cubic-bezier(.25,.7,.25,1),opacity .18s ease,visibility 0s linear .28s}
+.workspace .sidebar .employee-doc-group.is-open>.employee-doc-submenu{grid-template-rows:1fr;opacity:1;visibility:visible;pointer-events:auto;transition:grid-template-rows .28s cubic-bezier(.25,.7,.25,1),opacity .23s ease,visibility 0s}
+.workspace .sidebar .employee-doc-items{position:relative;min-height:0;display:flex;flex-direction:column;gap:5px;padding:0;transform:translateY(-3px);transition:transform .28s cubic-bezier(.25,.7,.25,1)}
+.workspace .sidebar .employee-doc-items>.employee-doc-child:first-child{margin-top:7px}
+.workspace .sidebar .employee-doc-items>:last-child{margin-bottom:7px}
+.workspace .sidebar .employee-doc-group.is-open .employee-doc-items{transform:translateY(0)}
+.workspace .sidebar .employee-doc-child{height:36px;min-height:36px;width:calc(100% - 28px);margin-left:24px;margin-right:4px;padding:0 10px;gap:9px;border-radius:8px;color:#c7d6ed}
+.workspace .sidebar .employee-doc-child>span{font-size:11.5px}
+.workspace .sidebar .employee-doc-child .nav-icon{width:17px;height:17px;flex:0 0 17px;color:inherit}
+.workspace .sidebar .employee-doc-child.active,.workspace .sidebar .employee-doc-child.active:is(:hover,:focus-visible){color:#203b66;background:linear-gradient(110deg,#f3f7fd,#e2ebf9);border-color:transparent;box-shadow:inset 0 1px 0 #ffffffb0,0 2px 7px #07172e22}
+.workspace .sidebar .employee-doc-child.active:is(:hover,:focus-visible){background:#f5f8ff}
+.workspace .sidebar .employee-doc-child.active .nav-icon{color:#2468d5}
+.workspace .sidebar .employee-doc-child .nav-edge-highlight{display:none}
+.workspace .sidebar .employee-doc-child:disabled{color:#a5b5cd;opacity:.63;cursor:not-allowed;background:transparent;box-shadow:none;border-color:transparent}
+.workspace .sidebar .employee-doc-child:disabled::before{opacity:0}
+.workspace .sidebar .employee-doc-child:disabled .nav-icon{color:inherit;filter:none;transform:none}
+.workspace .sidebar .employee-doc-child:disabled>span{transform:none}
+.workspace .sidebar .employee-doc-upcoming{padding:1px 8px 2px 34px;color:#a9bddb;font-size:10px;line-height:1.4}
+@media(min-width:1101px){
+  /* A quiet navigation rail with an active indicator, not a diagram-like tree.
+     Keep the rail aligned with the parent icon and confined to the child rows. */
+  .workspace .sidebar .employee-doc-group.is-open .employee-doc-items::before{content:"";position:absolute;left:18px;top:10px;bottom:10px;width:1px;background:#7391b8;opacity:.48;border-radius:1px;pointer-events:none}
+  /* One continuous indicator slides along the fixed solid guide.
+     Both document groups use the same two-row spacing. */
+  .workspace .sidebar .employee-doc-items{--doc-row-height:36px;--doc-row-gap:7px;--doc-first-offset:10px;--doc-indicator-offset:8px;gap:var(--doc-row-gap)}
+  .workspace .sidebar .employee-doc-items::after{content:"";position:absolute;left:17.5px;top:calc(var(--doc-first-offset) + var(--doc-indicator-offset));width:2px;height:calc(var(--doc-row-height) - 2 * var(--doc-indicator-offset));border-radius:2px;background:#d7e7ff;opacity:0;transform:translateY(0);pointer-events:none;transition:transform .34s cubic-bezier(.22,.75,.25,1),opacity .22s ease;box-shadow:0 0 4px #d7e7ff38}
+  .workspace .sidebar .employee-doc-items:has(>.employee-doc-child.active)::after{opacity:1}
+  .workspace .sidebar .employee-doc-items:has(>.employee-doc-child:nth-child(2).active)::after{transform:translateY(calc(var(--doc-row-height) + var(--doc-row-gap)))}
+  .workspace .sidebar .employee-doc-items>.employee-doc-child:first-child{margin-top:var(--doc-first-offset)}
+  .workspace .sidebar .employee-doc-items>:last-child{margin-bottom:10px}
+  .workspace .sidebar .employee-doc-child{--nav-join-radius:5px;--nav-join-left:8px;height:var(--doc-row-height);min-height:var(--doc-row-height);box-sizing:border-box;width:calc(100% - 28px);margin-left:28px;margin-right:0}
+  .workspace .sidebar .employee-doc-child.active,
+  .workspace .sidebar .employee-doc-child.active:is(:hover,:focus-visible){background:transparent;border-color:transparent;box-shadow:none}
+  .workspace .sidebar .employee-doc-child .nav-edge-highlight{display:block;border-radius:8px 0 0 8px}
+  @supports (clip-path:shape(from 0 0,line to 100% 100%,close)){
+    .workspace .sidebar .employee-doc-child .nav-edge-highlight{border-radius:0}
+  }
+}
+/* Compact rail: a lightweight flyout, not vertically stacked icon children. */
+@media(max-width:1100px){
+  .workspace .sidebar .employee-doc-group{position:relative}
+  .workspace .sidebar .employee-doc-group.is-open{z-index:25}
+  .workspace .sidebar .employee-doc-toggle{justify-content:center;padding:0;gap:0}
+  /* Compact icon rail: the whole icon opens its flyout, no chevron needed. */
+  .workspace .sidebar .employee-doc-chevron{display:none}
+  .workspace .sidebar .employee-doc-toggle .nav-icon{margin-right:0}
+  .workspace .sidebar .employee-doc-group.is-open>.employee-doc-toggle{background-color:#d9eaff24}
+  .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle,
+  .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle:is(:hover,:focus-visible),
+  .workspace .sidebar .employee-doc-group.is-open.has-current>.employee-doc-toggle:not(:hover):not(:focus-visible){background-color:transparent;color:#203b66;box-shadow:none;border-color:transparent}
+  .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle::before{opacity:0}
+  .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle .nav-edge-highlight{opacity:1;transform:none}
+  .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle .nav-icon{color:#2468d5;stroke-width:2;filter:drop-shadow(0 0 3px #79adff65)}
+  .workspace .sidebar .employee-doc-group.has-current>.employee-doc-toggle:is(:hover,:focus-visible) .nav-icon{color:#1d6ee5;filter:drop-shadow(0 0 3px #79adff65)}
+  .workspace .sidebar .employee-doc-group.is-open>.employee-doc-toggle::after{display:none}
+  /* Measure the spacing from the outside of the rail, not the icon button. */
+  .workspace .sidebar .employee-doc-toggle::after,.workspace .sidebar-signout::after{left:calc(100% + var(--rail-inset) + 14px)}
+  .workspace .sidebar .employee-doc-submenu{
+    position:absolute;left:calc(100% + var(--rail-inset) + 14px);top:2px;z-index:30;
+    display:block;width:min(184px,calc(100vw - 116px));box-sizing:border-box;
+    padding:6px;border-radius:var(--picker-radius,12px);border:1px solid var(--rail-popover-edge,rgba(183,207,245,.24));
+    background:var(--rail-popover-surface,rgba(20,40,78,.84));
+    box-shadow:var(--rail-popover-shadow,0 8px 24px rgba(15,32,61,.20));
+    -webkit-backdrop-filter:var(--picker-backdrop,blur(7px) saturate(115%));
+    backdrop-filter:var(--picker-backdrop,blur(7px) saturate(115%));
+    opacity:0;visibility:hidden;pointer-events:none;transform:translateX(-4px);
+    transition:opacity .17s ease,transform .24s cubic-bezier(.25,.7,.25,1),visibility 0s linear .24s;
+  }
+  .workspace .sidebar .employee-doc-group.is-open>.employee-doc-submenu{
+    opacity:1;visibility:visible;pointer-events:auto;transform:translateX(0);
+    transition:opacity .17s ease,transform .24s cubic-bezier(.25,.7,.25,1),visibility 0s;
+  }
+  .workspace .sidebar .employee-doc-items{gap:4px;transform:none}
+  .workspace .sidebar .employee-doc-items>.employee-doc-child:first-child,
+  .workspace .sidebar .employee-doc-items>:last-child{margin-block:0}
+  /* Compact flyout rows follow the navy glass sidebar palette; the expanded
+     desktop rail retains its own connected selection indicator. */
+  .workspace .sidebar .employee-doc-submenu .employee-doc-child{justify-content:flex-start;width:100%;min-width:0;height:33px;min-height:33px;box-sizing:border-box;margin:0;padding:0 9px;gap:9px;border-radius:8px;color:var(--rail-popover-item-ink,#c6d2e3);font-weight:600;background:transparent;border-color:transparent;box-shadow:none;transition:color .18s ease}
+  .workspace .sidebar .employee-doc-submenu .employee-doc-child>span{display:block;flex:1;white-space:normal;font-size:11.5px;line-height:1.35;text-align:left;transform:none;transition:none}
+  .workspace .sidebar .employee-doc-submenu .employee-doc-child .nav-icon{width:15px;height:15px;flex:0 0 15px;color:inherit;filter:none;transform:none;stroke-width:1.65;transition:color .18s ease}
+  .workspace .sidebar .employee-doc-child::after,.workspace .sidebar .employee-doc-child::before{display:none}
+  .workspace .sidebar .employee-doc-submenu .employee-doc-child:not(:disabled):is(:hover,:focus-visible){background:transparent;color:var(--rail-popover-hover,#ffffff);box-shadow:none}
+  .workspace .sidebar .employee-doc-submenu .employee-doc-child.active{background:transparent;color:var(--rail-popover-selected,#ffffff);font-weight:700;box-shadow:none}
+  .workspace .sidebar .employee-doc-submenu .employee-doc-child.active:not(:disabled):is(:hover,:focus-visible){background:transparent;color:var(--rail-popover-hover,#ffffff);box-shadow:none}
+  .workspace .sidebar .employee-doc-submenu .employee-doc-child:not(:disabled):is(:hover,:focus-visible) .nav-icon,
+  .workspace .sidebar .employee-doc-submenu .employee-doc-child.active .nav-icon{color:inherit;filter:none;transform:none;stroke-width:1.65}
+  .workspace .sidebar .employee-doc-submenu .employee-doc-child:not(:disabled):is(:hover,:focus-visible)>span{transform:none}
+  .workspace .sidebar .employee-doc-child:focus-visible{outline:2px solid #7598cf;outline-offset:-2px}
+  .workspace .sidebar .employee-doc-submenu .employee-doc-child:disabled{color:#b7c9e2;opacity:.75}
+  .workspace .sidebar .employee-doc-upcoming{padding:3px 9px 5px;text-align:left;font-size:10px;color:#c1d2ea}
+}
+@media(prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-submenu,.workspace .sidebar .employee-doc-items,.workspace .sidebar .employee-doc-chevron{transition:none;transform:none}.workspace .sidebar .employee-doc-group.is-open .employee-doc-chevron{transform:rotate(90deg)}}
+
+@media(prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-items::after{transition:none}}
+
+@media(max-width:1100px){
+  .workspace #aja-filings-panel .aja-col-reference{width:145px}
+  .workspace #aja-filings-panel .aja-col-filed{width:105px}
+  .workspace #aja-filings-panel .aja-col-dates{width:172px}
+  .workspace #aja-filings-panel .aja-col-destination{width:96px}
+  .workspace #aja-filings-panel .aja-col-status{width:150px}
+}
+
+/* AJA completion: same compact glass panel and blue/coral controls as the portal. */
+#aja-completion-dialog{--app-blue:#244b9a;--app-blue-dark:#173b80;width:min(590px,calc(100vw - 28px));background:linear-gradient(145deg,#f8fbff,#eaf1fa);border:1px solid #ffffffd9;border-radius:17px;box-shadow:0 24px 80px #17254e32}
+#aja-completion-dialog[open]{animation:aja-complete-enter .24s cubic-bezier(.2,.75,.25,1) both}
+@keyframes aja-complete-enter{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:none}}
+.aja-complete-heading,.aja-complete-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 18px;background:#ffffffb8;flex:none}
+.aja-complete-heading{border-bottom:1px solid #e0e8f4}.aja-complete-heading h2{font-size:15px;font-weight:700;margin:0;color:#243e68;letter-spacing:-.025em}.aja-complete-heading p{font-size:10px;color:#647997;margin:4px 0 0;overflow-wrap:anywhere}
+.aja-complete-body{overflow:auto;min-height:0;padding:13px 18px;scrollbar-width:thin!important}
+.aja-complete-trip{display:grid;gap:9px;padding:12px 13px;border:1px solid #fff;border-radius:11px;background:#ffffffc9;box-shadow:0 3px 12px #254b8210}
+.aja-complete-route{display:grid;grid-template-columns:minmax(0,1fr) minmax(25px,64px) minmax(0,1fr);align-items:center;gap:9px}
+.aja-complete-route>div,.aja-complete-purpose{display:grid;gap:3px;min-width:0}
+.aja-complete-trip span{font-size:10px;color:#6c80a0;font-weight:600}
+.aja-complete-trip strong{font-size:12px;color:#243e68;overflow-wrap:anywhere}
+.aja-complete-route svg{width:100%;height:13px;color:#6486bb}
+.aja-complete-purpose{border-top:1px solid #e8eef7;padding-top:8px}
+#aja-complete-description{color:#647997;font-size:10.5px;line-height:1.5;margin:11px 1px 9px}
+#aja-complete-days{display:grid;gap:10px}
+.aja-actual-day{display:grid;gap:10px;background:#ffffffd9;border:1px solid #fff;border-radius:11px;padding:12px;color:#243e68;box-shadow:0 3px 12px #254b820d}
+.aja-actual-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 8px;padding-bottom:8px;border-bottom:1px solid #e9eff7}
+.aja-actual-heading strong{font-size:12px;font-weight:700}
+.aja-actual-expected{font-size:10px;color:#647997;margin:0}
+.aja-actual-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.aja-actual-field{min-width:0;display:grid;gap:5px;padding:9px;border:1px solid #e6edf7;border-radius:9px;background:#f8faff}
+.aja-actual-field label,.aja-actual-reason{font-size:11px;font-weight:650;color:#52688a}
+.aja-actual-source{min-width:0;min-height:25px;display:flex;align-items:center}
+.aja-actual-source-text{font-size:10px;color:#8c672b;background:#fff0d1;border-radius:6px;padding:4px 7px;font-weight:600}
+#aja-completion-dialog .aja-actual-select{box-sizing:border-box;margin:0;min-height:29px;height:29px;padding:4px 8px;border:1px solid #dce5f2;border-radius:7px;background:#f0f4fc;color:#31588e;font-size:10.5px;font-weight:600;cursor:pointer}
+#aja-completion-dialog .aja-time-control{position:relative;min-width:0}
+#aja-completion-dialog .aja-time-control>.aja-time-input{box-sizing:border-box;margin:0;height:34px;min-height:34px;padding:5px 31px 5px 9px;border:1px solid #dce5f2;border-radius:7px;background:#fff;color:#243e68;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
+#aja-completion-dialog .aja-time-input::placeholder{color:#8698b3;font-weight:500}
+#aja-completion-dialog .aja-time-trigger{position:absolute;right:3px;top:3px;display:grid;place-items:center;width:27px;height:27px;min-width:27px;padding:0;border:0;border-radius:6px;background:transparent;color:#526fa4;cursor:pointer;transition:background .18s ease,color .18s ease}
+#aja-completion-dialog .aja-time-trigger svg{width:15px;height:15px;pointer-events:none}
+#aja-completion-dialog .aja-time-trigger:is(:hover,[aria-expanded=true]):not(:disabled){background:#e3edfc;color:#244b9a}
+#aja-completion-dialog .aja-time-trigger:disabled{opacity:.45;cursor:default}
+#aja-completion-dialog .aja-actual-field[data-evidence=biometric] .aja-time-input{color:#246849;background:#e9f5ee;border-color:#cde7d7}
+.aja-actual-source-note{font-size:9.5px;line-height:1.4;color:#8c672b;font-weight:550}
+.aja-actual-field[data-evidence=biometric] .aja-actual-source-note{color:#246849}
+.aja-actual-reason textarea{display:block;width:100%;box-sizing:border-box;padding:8px 9px;border:1px solid #dce5f2;border-radius:7px;margin-top:5px;resize:vertical;min-height:45px;font-size:11px;line-height:1.45;font-family:inherit;color:#243e68;background:#f6f8fc;transition:border-color .18s ease,box-shadow .18s ease}
+.aja-actual-reason textarea:focus{border-color:#6284ca;outline:none;box-shadow:0 0 0 2px #244b9a12}
+.aja-complete-footer{justify-content:flex-end;flex-wrap:wrap;border-top:1px solid #e4eaf5}
+#aja-completion-dialog #aja-complete-cancel-plan{margin-right:auto;color:#a9233d}
+#aja-completion-dialog [hidden]{display:none!important}
+@media(max-width:460px){.aja-actual-grid{grid-template-columns:1fr}.aja-complete-heading,.aja-complete-body,.aja-complete-footer{padding:11px}.aja-complete-route{grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#aja-completion-dialog[open]{animation:none}#aja-complete-close,#aja-completion-dialog .aja-time-trigger{transition:none}}
+/* Shared picker lives inside the modal while it is open, so its top-layer
+   controls are interactive even when the rest of the workspace is inert. */
+#aja-completion-dialog #aja-time-picker{position:fixed;inset:auto;margin:0;width:min(248px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box;padding:10px;border:1px solid #e2e9f4;border-radius:10px;background:#fff;color:#203b67;box-shadow:0 10px 26px #14284e24;outline:0;opacity:0;transform:translateY(-7px);transition:opacity .24s ease,transform .24s ease,display .24s allow-discrete,overlay .24s allow-discrete}
+#aja-completion-dialog #aja-time-picker:popover-open{opacity:1;transform:none}
+@starting-style{#aja-completion-dialog #aja-time-picker:popover-open{opacity:0;transform:translateY(-7px)}}
+#aja-completion-dialog #aja-time-picker:not(:popover-open){pointer-events:none}
+#aja-completion-dialog .month-picker-heading{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:650;color:#385780;padding:0 0 8px}
+#aja-completion-dialog #aja-time-close{border:0;border-radius:6px;background:#f0f4fc;color:#52688a;width:24px;height:24px;font-size:17px;line-height:1;cursor:pointer}
+#aja-completion-dialog .aja-time-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#aja-completion-dialog .aja-time-heading{display:block;font-size:10px;font-weight:650;color:#52688a;margin:0 0 5px;text-align:center}
+#aja-completion-dialog .aja-time-list{display:flex;flex-direction:column;gap:4px;max-height:124px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}
+#aja-completion-dialog .aja-time-list button{flex:none;position:relative;width:100%;height:28px;min-height:28px;border:1px solid transparent;border-radius:6px;background:#f6f8fc;color:#536b91;font-size:11px;font-weight:550;cursor:pointer;transition:background .2s ease,color .2s ease}
+#aja-completion-dialog .aja-time-list button:hover{background:#e7effc;color:#244b9a}
+#aja-completion-dialog .aja-time-list button[aria-pressed=true]{background:#244b9a;color:#fff;box-shadow:0 2px 5px #244b9a28}
+#aja-completion-dialog .aja-time-list button[aria-pressed=true]::after{content:"";position:absolute;bottom:3px;left:calc(50% - 8px);width:16px;height:2px;border-radius:999px;background:#ff7893}
+#aja-completion-dialog .aja-period-grid{overflow:visible;padding:0}
+#aja-completion-dialog .aja-picker-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
+#aja-completion-dialog .aja-picker-actions .button{height:30px;min-height:30px;border:0;border-radius:8px}
+#aja-completion-dialog .aja-picker-actions .button.outline{background:#eaf0fa;color:#31588e}
+#aja-completion-dialog .aja-picker-actions .button.primary{background:#244b9a;color:#fff}
+@media(prefers-reduced-motion:reduce){#aja-completion-dialog #aja-time-picker{transition:none;transform:none}}
+
+#aja-preview-manage-plan{width:100%;box-sizing:border-box;min-height:36px;border-radius:8px;font-size:11px}
+#aja-preview-manage-plan[hidden]{display:none!important}
+:is(#dtr-preview-dialog.employee-aja-detail-dialog,#leave-review-dialog.employee-leave-detail-dialog) .preview-actions button:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+:is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-action-stack{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:0;padding-top:0;box-sizing:border-box}
+:is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-action-stack .preview-actions{padding-top:0}
+/* Keep cancellation distinct from the primary document actions, without
+   pushing the entire action group to the bottom of the panel. */
+:is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-cancel-row{display:flex;flex:none;justify-content:flex-end;align-items:center;min-width:0;margin-top:auto;padding-top:10px}
+:is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-cancel-row:has(>button[hidden]){display:none!important}
+@media(max-width:760px){:is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-cancel-row{margin-top:0;padding-top:4px}}
+:is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-cancel{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:auto;max-width:100%;min-height:36px;padding:8px 12px;border:1px solid transparent;border-radius:8px;font:650 11px/1.3 Arial,sans-serif;box-sizing:border-box;cursor:pointer;transition:background-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease}
+:is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-cancel svg{flex:none;width:16px;height:16px;transition:transform .2s ease}
+ :is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-cancel:not(:disabled):is(:hover,:focus-visible) svg{transform:scale(1.06)}
+@media(prefers-reduced-motion:reduce){:is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-cancel,:is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-cancel svg{transition:none;transform:none!important}}
+
+#aja-completion-dialog .aja-actual-select{display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;text-align:left;transition:background .18s ease,border-color .18s ease;color:#31588e}
+#aja-completion-dialog .aja-actual-select span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#aja-completion-dialog .aja-actual-select svg{width:13px;height:13px;flex:none;transition:transform .25s ease}
+#aja-completion-dialog .aja-actual-select:is(:hover,[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2;color:#244b9a}
+#aja-completion-dialog .aja-actual-select[aria-expanded=true] svg{transform:rotate(180deg)}
+#aja-completion-dialog .aja-actual-menu{position:fixed;inset:auto;margin:0;box-sizing:border-box;padding:4px;border:1px solid #e2e9f4;border-radius:10px;background:#fff;box-shadow:0 10px 26px #14284e24;overflow:auto;opacity:0;transform:translateY(-6px);transition:opacity .24s ease,transform .24s ease,display .24s allow-discrete,overlay .24s allow-discrete}
+#aja-completion-dialog .aja-actual-menu:popover-open{opacity:1;transform:none}
+@starting-style{#aja-completion-dialog .aja-actual-menu:popover-open{opacity:0;transform:translateY(-6px)}}
+#aja-completion-dialog .aja-actual-menu button{display:block;width:100%;min-height:28px;padding:5px 8px;border:1px solid transparent;border-radius:7px;background:transparent;color:#536b91;text-align:left;font-size:11px;font-weight:600;cursor:pointer}
+#aja-completion-dialog .aja-actual-menu button:is(:hover,:focus-visible){background:#f1f5fc;color:#244b9a;border-color:#e6edf9}
+#aja-completion-dialog .aja-actual-menu button[aria-selected=true]{background:#244b9a;color:#fff;border-color:#31599b}
+@media(prefers-reduced-motion:reduce){#aja-completion-dialog :is(.aja-actual-menu,.aja-actual-select,.aja-actual-select svg){transition:none}}
+
+
+/* Show the employee preview shell immediately while its document is prepared. */
+#dtr-preview-dialog.employee-aja-detail-dialog[open]{animation:aja-complete-enter .18s cubic-bezier(.2,.75,.25,1) both}
+#dtr-preview-dialog.is-loading .employee-aja-detail-panel > :not(.employee-aja-detail-heading),#dtr-preview-dialog.is-loading #aja-preview-status,#dtr-preview-dialog.is-loading #aja-paper,#dtr-preview-dialog.is-loading #dtr-zoom-controls,#dtr-preview-dialog.is-loading #dtr-preview-note{display:none!important}
+#dtr-preview-dialog.is-loading #aja-stage{display:grid;place-items:center;padding:16px}
+#aja-preview-loading[hidden]{display:none!important}
+.aja-preview-loading{display:flex;align-items:center;justify-content:center;gap:9px;color:#526b8c;font:600 12px/1.4 Arial,sans-serif}
+.aja-preview-spinner{width:17px;height:17px;border:2px solid #c6d6ee;border-top-color:#315b96;border-radius:50%;box-sizing:border-box;animation:aja-preview-spin .75s linear infinite}
+@keyframes aja-preview-spin{to{transform:rotate(360deg)}}
+:is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-action-stack{flex:none}
+:is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-cancel[hidden],#aja-preview-action-stack[hidden]{display:none!important}
+@media(max-width:760px){:is(#dtr-preview-dialog,#leave-review-dialog) .aja-preview-action-stack{margin-top:0}}
+@media(prefers-reduced-motion:reduce){#dtr-preview-dialog.employee-aja-detail-dialog[open],.aja-preview-spinner{animation:none}}
+
+.workspace #travel-pilot-panel #travel-form{width:100%;max-width:none;min-width:0;min-height:0;flex:1;display:flex;flex-direction:column}
+.workspace :is(#travel-pilot-panel,#leave-pilot-panel) .travel-date-control{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:33px;margin-top:4px;padding:5px 9px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;font-size:12px;font-weight:600;box-sizing:border-box;transition:background .2s,border-color .2s,box-shadow .2s}
+.workspace :is(#travel-pilot-panel,#leave-pilot-panel) .travel-date-control svg{width:16px;height:16px;color:#526fa4;flex:none}
+.workspace :is(#travel-pilot-panel,#leave-pilot-panel) .travel-date-control:is(:hover,[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2}
+.workspace :is(#travel-pilot-panel,#leave-pilot-panel) .travel-date-control[data-empty=true] span{color:#8698b3;font-weight:500}
+.workspace #travel-pilot-panel #travel-day-count[hidden]{display:none!important}
+.workspace :is(#travel-calendar-status,#leave-calendar-status){font-size:10px;color:#52688a;margin:8px 0 0;min-height:15px}
+.workspace #travel-date-picker .aja-calendar-days button.is-range-middle{background:#dce8fa;color:#244b9a;border-radius:5px}
+/* Travel details use the shared compact document dialog in workspace.css. */
+.workspace .aja-date-picker{width:min(244px,calc(100vw - 16px));padding:9px;border-radius:12px}
+.workspace .aja-date-picker .aja-calendar-days{gap:2px;grid-auto-rows:28px;justify-items:center;align-items:center}
+.workspace .aja-date-picker .aja-calendar-days button{height:27px;min-height:27px;max-height:27px;width:27px;min-width:0;max-width:100%;padding:0;aspect-ratio:1;font-size:11px;line-height:1}
+.workspace .aja-date-picker .aja-date-modes{gap:3px;background:#edf2fa;border-radius:8px;padding:3px;margin:5px 0}
+.workspace .aja-date-picker .aja-date-modes button{border-radius:6px;height:24px;min-height:24px;font-size:10.5px;padding:0 2px}
+.workspace .aja-date-picker .month-picker-year strong{font-size:12px;font-weight:650;color:#203b67}
+@media(prefers-reduced-motion:reduce){.travel-draft-dialog[open]{animation:none}.workspace :is(#travel-pilot-panel,#leave-pilot-panel) .travel-date-control{transition:none}.workspace #travel-pilot-panel #travel-progress::-webkit-progress-value{transition:none}}
+
+/* Travel orders are date-based records: compact layout, distinct from the AJA itinerary. */
+
+/* Scope compact calendar controls to date pickers only; time pickers retain their layout. */
+.workspace .aja-date-picker .month-picker-heading{font-size:10.5px;min-height:22px;padding:0;color:#52688a}
+.workspace .aja-date-picker .aja-picker-close{height:22px;min-height:22px;width:22px;padding:0;font-size:16px;line-height:1}
+.workspace .aja-date-picker .aja-picker-actions{margin-top:6px;gap:5px}
+.workspace .aja-date-picker .aja-picker-actions .button{height:27px;min-height:27px;padding:0 10px;font-size:10.5px}
+.workspace .aja-date-picker :is(#aja-calendar-status,#travel-calendar-status,#leave-calendar-status){margin:5px 0 0;min-height:13px;line-height:1.3}
+.workspace .aja-date-picker .aja-calendar-days button.is-current:not([aria-pressed=true])::after{bottom:2px}
+.workspace .aja-date-picker .aja-calendar-days button:active{transform:scale(.94)}
+@media(prefers-reduced-motion:reduce){.workspace .aja-date-picker .aja-calendar-days button:active{transform:none}}
+
+/* Travel-specific content only. The surrounding panels, spacing and progress controls
+   are the same AJA components, so both document forms stay visually aligned. */
+.workspace #travel-pilot-panel .travel-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto minmax(118px,1fr);flex:1;align-content:stretch;gap:9px 12px}
+.workspace #travel-pilot-panel .travel-fields .aja-wide{grid-column:1/-1}
+.workspace #travel-pilot-panel .travel-fields>.aja-purpose-field{display:flex;flex-direction:column;min-height:0}
+.workspace #travel-pilot-panel .aja-form-grid.travel-fields .aja-purpose-field>textarea{display:block;flex:1 1 88px;height:auto;min-height:88px;resize:vertical}
+.workspace #travel-pilot-panel .travel-ticket{flex:1;display:flex;flex-direction:column}
+.workspace #travel-pilot-panel .travel-ticket #travel-summary-dates{font-size:12px;font-weight:600;color:#243e68;overflow-wrap:anywhere}
+.workspace #travel-pilot-panel .travel-summary-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1;align-content:start;gap:12px;padding:12px}
+.workspace #travel-pilot-panel .travel-summary-fields>div{border:0;padding:0}
+.workspace #travel-pilot-panel .travel-summary-purpose{grid-column:1/-1}
+.workspace #travel-pilot-panel .travel-ticket .aja-ticket-footer{margin-top:auto}
+@media(max-width:1000px){.workspace #travel-pilot-panel .travel-fields{grid-template-rows:auto auto auto}.workspace #travel-pilot-panel .aja-form-grid.travel-fields .aja-purpose-field>textarea{height:100px;flex:none}}
+@media(max-width:740px){.workspace #travel-pilot-panel .travel-fields{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}}
+@media(max-width:540px){.workspace #travel-pilot-panel .travel-summary-fields{grid-template-columns:minmax(0,1fr)}}
+
+/* Fixed regional reference prefix, sharing the existing form field geometry. */
+.workspace #travel-pilot-panel .travel-order-number-control{display:flex;align-items:center;min-width:0;height:33px;box-sizing:border-box;margin-top:4px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;overflow:hidden;transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease}
+.workspace #travel-pilot-panel .travel-order-prefix{display:grid;place-items:center;align-self:stretch;flex:0 0 auto;padding:0 10px;background:#e4edfb;color:#244b9a;border-right:1px solid #dce5f2;font-size:11px;font-weight:700;white-space:nowrap;transition:background-color .18s ease}
+.workspace #travel-pilot-panel .aja-form-grid .travel-order-number-control>input{flex:1;width:0;min-width:0;height:100%;min-height:0;margin:0;padding:5px 9px;border:0;border-radius:0;background:transparent;box-shadow:none;outline:none}
+.workspace #travel-pilot-panel .travel-order-number-control:hover{border-color:#a5bce2}
+.workspace #travel-pilot-panel .travel-order-number-control:focus-within{border-color:#6284ca;box-shadow:0 0 0 2px #244b9a12}
+.workspace #travel-pilot-panel .travel-order-number-control:focus-within .travel-order-prefix{background:#dbe7fa}
+@media(prefers-reduced-motion:reduce){.workspace #travel-pilot-panel :is(.travel-order-number-control,.travel-order-prefix){transition:none}}
+
+/* A Travel Order reference is a year/month/sequence, not a calendar date. */
+.workspace #travel-pilot-panel .travel-reference-hint{display:block;margin-top:4px;font-size:10px;line-height:1.35;color:#657997;font-weight:500}
+.workspace #travel-pilot-panel .travel-reference-hint[hidden]{display:none!important}
+.workspace #travel-pilot-panel .travel-reference-hint.is-invalid{color:#a9233d}
+.workspace #travel-pilot-panel .travel-order-number-control:has(input[aria-invalid=true]){border-color:#dca5b2}
+.workspace #travel-pilot-panel .travel-order-number-control:has(input[aria-invalid=true]):focus-within{border-color:#b32648;box-shadow:0 0 0 2px #b3264812}
+.workspace #travel-date-picker #travel-date-apply:disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed}
+
+/* Month and year headings are interactive, with no dropdown chevron. */
+.workspace .aja-date-picker .calendar-period-heading{display:flex;justify-content:center;align-items:center;gap:2px;min-width:0}
+.workspace .aja-date-picker .month-picker-year .calendar-period-part{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:auto;min-width:0;height:24px;min-height:24px;padding:0 6px;border:0;border-radius:6px;background:transparent;box-shadow:none;font-size:12px;font-weight:650;line-height:1;color:#203b67;white-space:nowrap;user-select:none;touch-action:manipulation;cursor:pointer;transition:background-color .2s ease,color .2s ease}
+.workspace .aja-date-picker .month-picker-year .calendar-period-part:is(:hover,[aria-pressed=true]){background:#e7effc;color:#244b9a;border-radius:6px;box-shadow:none}
+@media(prefers-reduced-motion:reduce){.workspace .aja-date-picker .month-picker-year .calendar-period-part{transition:none}}
+.workspace .aja-date-picker .calendar-period-part:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+.workspace .aja-date-picker .calendar-period-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:5px 0}
+.workspace .aja-date-picker .calendar-period-grid button{height:31px;min-height:31px;padding:0;font-size:11px;border-radius:7px}
+.workspace .aja-date-picker .calendar-period-grid[hidden]{display:none!important}
+.workspace .aja-date-picker:is([data-period-mode=months],[data-period-mode=years]) :is(.aja-calendar-week,.aja-calendar-days,.aja-date-modes,.aja-picker-actions,#aja-calendar-status,#travel-calendar-status,#leave-calendar-status){display:none}
+@media(prefers-reduced-motion:no-preference){.workspace .aja-date-picker .calendar-period-grid:not([hidden]){animation:calendar-period-enter .16s ease both}@keyframes calendar-period-enter{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}}
+
+/* Identical footer geometry in both employee document forms. */
+.workspace #travel-pilot-panel .travel-fields>.travel-order-number-field,.workspace #travel-pilot-panel .travel-fields>label:not(.aja-purpose-field){min-width:0;align-self:start}
+.workspace #travel-pilot-panel .travel-fields .travel-order-number-control,.workspace #travel-pilot-panel .travel-fields>label>input{box-sizing:border-box;height:33px;min-height:33px;margin-top:4px}
+.workspace #travel-pilot-panel .travel-order-number-control>input{font-variant-numeric:tabular-nums}
+@media(max-width:740px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions .button{flex:1 1 0;min-width:0}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions :is(#aja-submit,#travel-submit,#leave-submit){flex:1.45 1 0;min-width:0}}
+
+/* Reuse the HR glass toast in the top layer, including within employee dialogs. */
+#toast.toast[popover]{inset:auto 24px 22px auto;margin:0}
+#toast.toast[popover]:not(.hidden){gap:8px;padding:8px 10px 8px 14px}
+#toast.toast[popover][data-tone=error] #toast-message{color:#a12a45}
+#toast.toast[popover]::backdrop{background:transparent;pointer-events:none}
+@media(max-width:480px){#toast.toast[popover]{right:16px;bottom:16px}}
+@media print{#toast.toast[popover]{display:none!important}}
+
+/* Compact issued-reference parts, using the same form and dropdown language as Travel Orders. */
+.workspace #travel-pilot-panel .travel-reference-label{display:block;font-size:11px;font-weight:650;color:#334d73}
+.workspace #travel-pilot-panel .travel-reference-parts{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1.06fr) minmax(0,.9fr);align-items:end;gap:7px;margin-top:5px}
+.workspace #travel-pilot-panel .travel-reference-part{min-width:0}
+.workspace #travel-pilot-panel .travel-reference-part>label{display:block;font-size:10px;line-height:1.3;font-weight:550;color:#657997;white-space:nowrap}
+.workspace #travel-pilot-panel .travel-reference-parts .travel-order-prefix{padding:0 6px;font-size:10px}
+.workspace #travel-pilot-panel .aja-form-grid .travel-reference-parts .travel-order-number-control>input{padding-inline:5px;font-variant-numeric:tabular-nums}
+.workspace #travel-pilot-panel .travel-reference-part>select{display:block;width:100%;min-width:0;height:33px;min-height:33px;margin-top:4px;padding:0 21px 0 7px;box-sizing:border-box;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23365895' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 7px center;color:#243e68;font:600 12px "Segoe UI",system-ui,sans-serif;appearance:none;cursor:pointer;text-overflow:ellipsis;transition:border-color .18s ease,background-color .18s ease,box-shadow .18s ease}
+.workspace #travel-pilot-panel .travel-reference-part>select:invalid{color:#8698b3;font-weight:500}
+.workspace #travel-pilot-panel .travel-reference-part>select:hover{border-color:#a5bce2;background-color:#edf3fb}
+.workspace #travel-pilot-panel .travel-reference-part>select:focus-visible{border-color:#6284ca;outline:none;box-shadow:0 0 0 2px #244b9a12}
+.workspace #travel-pilot-panel .travel-reference-part>input{font-variant-numeric:tabular-nums}
+.workspace #travel-pilot-panel .travel-reference-part>:is(input,select)[aria-invalid=true]{border-color:#dca5b2}
+.workspace #travel-pilot-panel .travel-reference-part>:is(input,select)[aria-invalid=true]:focus{border-color:#b32648;box-shadow:0 0 0 2px #b3264812}
+@media(min-width:741px){.workspace #travel-pilot-panel .travel-fields>.travel-destination-field{padding-top:18px}}
+@media(min-width:741px) and (max-width:1200px){.workspace #travel-pilot-panel .travel-fields>.travel-order-number-field,.workspace #travel-pilot-panel .travel-fields>.travel-destination-field{grid-column:1/-1}.workspace #travel-pilot-panel .travel-fields>.travel-destination-field{padding-top:0}.workspace #travel-pilot-panel .travel-fields{grid-template-rows:auto auto auto minmax(118px,1fr)}}
+@media(max-width:380px){.workspace #travel-pilot-panel .travel-reference-parts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.workspace #travel-pilot-panel .travel-reference-part:last-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.workspace #travel-pilot-panel .travel-reference-part>select{transition:none}}
+
+/* Use the existing calendar popover, period grid, hover and selected-state rules. */
+.workspace #travel-pilot-panel .travel-reference-month-field.month-picker-enhanced>select{display:none}
+.workspace #travel-pilot-panel .travel-reference-month-trigger{display:flex;align-items:center;justify-content:space-between;gap:4px;box-sizing:border-box;width:100%;min-width:0;height:33px;min-height:33px;margin-top:4px;padding:0 7px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;font:600 12px "Segoe UI",system-ui,sans-serif;text-align:left;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
+.workspace #travel-pilot-panel .travel-reference-month-trigger span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace #travel-pilot-panel .travel-reference-month-trigger[data-empty=true]{color:#8698b3;font-weight:500}
+.workspace #travel-pilot-panel .travel-reference-month-trigger svg{width:12px;height:12px;flex:none;color:#365895;transition:transform .34s cubic-bezier(.25,.7,.25,1)}
+.workspace #travel-pilot-panel .travel-reference-month-trigger:is(:hover,[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2;color:#244b9a}
+.workspace #travel-pilot-panel .travel-reference-month-trigger[aria-expanded=true] svg{transform:rotate(180deg)}
+.workspace #travel-pilot-panel .travel-reference-month-trigger:focus-visible{border-color:#6284ca;outline:none;box-shadow:0 0 0 2px #244b9a12}
+.workspace #travel-pilot-panel .travel-reference-month-trigger[aria-invalid=true]{border-color:#dca5b2}
+.workspace #travel-reference-month-picker .travel-reference-picker-year{justify-content:center;min-height:24px}
+.workspace #travel-reference-month-picker[data-direction=up]{transform-origin:bottom center}
+.workspace #travel-reference-month-picker:not(:popover-open)[data-direction=up]{transform:translateY(9px)}
+@starting-style{.workspace #travel-reference-month-picker:popover-open[data-direction=up]{opacity:0;transform:translateY(9px)}}
+@media(prefers-reduced-motion:reduce){.workspace #travel-pilot-panel .travel-reference-month-trigger,.workspace #travel-pilot-panel .travel-reference-month-trigger svg,.workspace #travel-reference-month-picker,.workspace #travel-reference-month-picker .month-picker-grid button{transition:none;transform:none!important}}
+
+.workspace #employee-travel-panel :is(#travel-archive-back,#travel-archive-toggle,#employee-travel-new)[hidden]{display:none!important}
+.workspace #employee-travel-panel .travel-col-actions,.workspace #employee-travel-panel .travel-history-table .actions-column{width:60px;min-width:60px;max-width:60px}
+.workspace #employee-travel-panel .travel-history-table tr:has(.aja-filing-action)>td:not(.directory-action-cell){cursor:pointer}
+
+@media(max-width:1100px) and (prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-submenu .employee-doc-child,.workspace .sidebar .employee-doc-submenu .employee-doc-child .nav-icon{transition:none}}
+
+/* Keep the compact flyout hit targets above the decorative rail surfaces.
+   Closed flyouts and their children must never intercept clicks. */
+@media(max-width:1100px){
+  .workspace .sidebar .employee-doc-group:not(.is-open)>.employee-doc-submenu,
+  .workspace .sidebar .employee-doc-group:not(.is-open)>.employee-doc-submenu *{pointer-events:none}
+  .workspace .sidebar .employee-doc-group.is-open>.employee-doc-submenu .employee-doc-child{pointer-events:auto;cursor:pointer}
+  .workspace .sidebar .employee-doc-group.is-open>.employee-doc-submenu .employee-doc-child:disabled{cursor:not-allowed}
+  .workspace .sidebar .employee-doc-toggle{pointer-events:auto}
+}
+
+/* Shared filing side panels — derived from the approved Leave presentation.
+   All three forms use the same employee card, summary surface and inset
+   information group. Form-specific content and IDs remain unchanged. */
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .filing-employee-meta{
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:0;
+  padding:10px 12px;background:#eef3f9;border:0;border-radius:9px;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .filing-employee-meta>div{
+  position:relative;border:0;padding:0 12px 0 0;min-width:0;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .filing-employee-meta>div:last-child{padding:0 0 0 13px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .filing-employee-meta>div+div::before{
+  content:"";position:absolute;left:0;top:3px;bottom:3px;width:1px;
+  border-radius:999px;background:#cfdaea;pointer-events:none;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .filing-application-summary{
+  display:flex;flex-direction:column;min-width:0;padding-bottom:16px;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .filing-summary-ticket{
+  flex:1 0 auto;min-width:0;box-sizing:border-box;align-content:start;
+  gap:16px;padding:14px 14px 12px;background:#f2f5fa;border:0;border-radius:10px;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .filing-summary-ticket .filing-summary-metrics{
+  box-sizing:border-box;min-width:0;padding:14px 16px;background:#e5edf9;border:0;border-radius:9px;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .aja-side .filing-summary-ticket{
+  display:flex;flex-direction:column;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket .aja-ticket-date{
+  padding:0;border:0;gap:5px;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket :is(.aja-ticket-label,dt){
+  color:#657997;font-size:11px;font-weight:600;line-height:1.4;margin:0 0 5px;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket .aja-ticket-date-heading{
+  min-height:16px;gap:6px;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket .aja-ticket-date-heading .aja-ticket-label{margin:0}
+/* Reserve the heading height even while the optional day count is hidden. */
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket .aja-ticket-date-heading{min-height:20px}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .filing-summary-ticket .filing-summary-pill{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  box-sizing:border-box;min-height:20px;max-width:100%;padding:2px 8px;
+  border:0;border-radius:999px;background:#dce8fa;color:#244b9a;
+  font-size:10px;font-weight:650;line-height:1.4;white-space:nowrap;box-shadow:none;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .filing-summary-ticket .filing-summary-pill:is(.hidden,[hidden]){display:none}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .filing-summary-ticket .filing-summary-pill.is-empty{background:transparent;padding-inline:0}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket .filing-summary-metrics .filing-summary-pill:not(.is-empty){background:#d4e2f7}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket :is(.aja-ticket-date-empty,.aja-ticket-date-chip:only-child,#travel-summary-dates){
+  display:block;padding:0;background:transparent;border:0;color:#244b9a;
+  font-size:15px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;
+}
+.workspace #aja-pilot-panel .filing-summary-ticket .aja-ticket-route{
+  padding:0;gap:10px;
+}
+.workspace #aja-pilot-panel .filing-summary-ticket .aja-ticket-stop .aja-ticket-label{font-weight:500;margin-bottom:4px}
+.workspace #aja-pilot-panel .filing-summary-ticket .aja-ticket-connector{margin-bottom:2px}
+.workspace #aja-pilot-panel .filing-summary-ticket .aja-route-track{background-size:calc(100% - 4px) 1.5px}
+.workspace #aja-pilot-panel .filing-summary-ticket .aja-route-trail{background-size:calc(100% - 4px) 2px}
+.workspace #aja-pilot-panel .filing-summary-ticket .aja-route-head{stroke-width:1.8}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket .filing-summary-metrics{
+  flex:1 0 auto;display:flex;flex-direction:column;gap:12px;
+}
+.workspace #aja-pilot-panel .filing-summary-ticket :is(.aja-ticket-times,.aja-ticket-daily){
+  padding:0;border:0;min-width:0;
+}
+.workspace #aja-pilot-panel .filing-summary-ticket .aja-ticket-times{
+  grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);gap:8px;
+}
+.workspace #aja-pilot-panel .filing-summary-ticket .aja-ticket-times strong{
+  color:#244b9a;font-size:13px;line-height:1.4;
+}
+.workspace #aja-pilot-panel .filing-summary-ticket .aja-ticket-duration{font-size:13px;color:#52647f}
+.workspace #aja-pilot-panel .filing-summary-ticket .aja-daily-summary{
+  padding:5px 0;overflow-wrap:anywhere;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket .aja-ticket-footer{
+  margin-top:auto;padding:0;border:0;background:transparent;color:#657997;
+  font-size:11px;font-weight:600;line-height:1.4;
+}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel) .filing-summary-ticket .aja-ticket-footer>span:last-child{color:#244b9a;font-weight:650}
+.workspace #travel-pilot-panel .filing-summary-ticket .travel-summary-fields{
+  flex:1;gap:12px;padding:0;margin:0;
+}
+.workspace #travel-pilot-panel .filing-summary-ticket .travel-summary-fields dd{
+  color:#244b9a;font-size:13px;font-weight:650;line-height:1.4;overflow-wrap:anywhere;
+}
+.workspace #travel-pilot-panel .filing-summary-ticket .travel-summary-purpose dd{
+  color:#243e68;white-space:pre-wrap;
+}
+@media(max-width:540px){
+  .workspace #aja-pilot-panel .filing-summary-ticket .aja-ticket-times strong,
+  .workspace #aja-pilot-panel .filing-summary-ticket .aja-ticket-duration{font-size:11px;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:460px){
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .filing-employee-meta{grid-template-columns:minmax(0,1fr);gap:9px}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .filing-employee-meta>div{padding:0}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .filing-employee-meta>div:last-child{padding:9px 0 0;border-top:1px solid #dce5f2}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .filing-employee-meta>div+div::before{content:none}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side .filing-summary-ticket{padding:12px;gap:12px}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .filing-summary-ticket .filing-summary-metrics{padding:12px}
+}
+
+/* Progress stays a fixed-height row when the summary grows. */
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side :is(#aja-progress,#travel-progress,#leave-progress){flex:none}

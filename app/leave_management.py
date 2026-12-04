@@ -1,0 +1,295 @@
+"""Leave filing pilot. No automatic leave-credit or DTR mutations."""
+from contextlib import closing
+from datetime import date, timedelta, datetime, timezone
+import secrets
+import json
+from app.leave_computation import compute_from_calendar, validate_new_request, MATERNITY_BASES
+from typing import Literal
+
+from fastapi import HTTPException
+from pydantic import BaseModel, Field, model_validator
+from app.db import connect
+from app.leave_credits import credit_quote
+
+LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
+ALLOCATION_LABEL = "Allocated Maternity Leave"
+WELLNESS_LABEL = "Wellness Leave"
+
+def allowed_leave_types(category):
+    # Local NCSC pilot filing policy, not a determination of rights elsewhere.
+    if category == "Permanent":
+        return list(LEAVE_TYPES)
+    if category == "COS":
+        return [WELLNESS_LABEL]
+    return []
+
+def effective_leave_type(leave_type, details=""):
+    if leave_type == "Others" and " ".join(details.split()).casefold() == WELLNESS_LABEL.casefold():
+        return WELLNESS_LABEL
+    return ALLOCATION_LABEL if allocation_claim(leave_type, details) else leave_type
+
+def check_filing_eligibility(con, code, leave_type):
+    profile = con.execute("SELECT employment_type FROM employee_profiles WHERE employee_code=?", (code,)).fetchone()
+    category = profile[0] if profile else None
+    allowed = allowed_leave_types(category)
+    if leave_type not in allowed and not (category == "Permanent" and leave_type == ALLOCATION_LABEL):
+        raise HTTPException(403, "This leave type is not available for your registered employment category. Contact HR for authorized exceptions.")
+    return category
+
+
+def allocation_claim(leave_type, details):
+    return leave_type == "Others" and " ".join(details.split()).casefold() == ALLOCATION_LABEL.casefold()
+
+DETAIL_OPTIONS = {
+    "Maternity Leave": tuple(MATERNITY_BASES),
+    "Vacation Leave": ("Within the Philippines", "Abroad"),
+    "Special Privilege Leave": ("Within the Philippines", "Abroad"),
+    "Sick Leave": ("In Hospital", "Out Patient"),
+    "Study Leave": ("Completion of Master's Degree", "BAR/Board Examination Review"),
+}
+class LeaveInput(BaseModel):
+    model_config = {"extra": "forbid", "str_strip_whitespace": True}
+    leave_type: str
+    start_date: date
+    end_date: date
+    session: Literal["full", "am", "pm"] = "full"
+    detail_option: str = Field(default="", max_length=100)
+    details: str = Field(default="", max_length=500)
+    allocated_days: int = Field(default=0, ge=0, le=7)
+    commutation: Literal["not_requested", "requested"] = "not_requested"
+
+    @model_validator(mode="after")
+    def validate_application(self):
+        # Old clients may still send the retired standalone type; normalize new
+        # filings to the original Form 6 Others field without changing history.
+        if self.leave_type == ALLOCATION_LABEL:
+            self.leave_type = "Others"
+            self.details = ALLOCATION_LABEL
+        if effective_leave_type(self.leave_type,self.details) == WELLNESS_LABEL:
+            if self.leave_type == "Others":
+                self.details = ""  # Remove the legacy type label, not a supplied purpose.
+            self.leave_type = WELLNESS_LABEL
+            if self.commutation != "not_requested":
+                raise ValueError("Wellness Leave is non-commutable.")
+        if self.leave_type not in LEAVE_TYPES:
+            raise ValueError("Select a leave type.")
+        if not 2000 <= self.start_date.year <= self.end_date.year <= 2100:
+            raise ValueError("Invalid leave dates.")
+        if self.end_date < self.start_date or (self.end_date-self.start_date).days > 365:
+            raise ValueError("Select a valid inclusive period of up to 366 days.")
+        if self.session != "full" and self.start_date != self.end_date:
+            raise ValueError("Half-day applications must cover one date.")
+        if self.leave_type == "Maternity Leave" and self.session != "full":
+            raise ValueError("Maternity leave uses continuous full calendar days.")
+        options = DETAIL_OPTIONS.get(self.leave_type, ())
+        if ((options and self.detail_option not in options and not (self.leave_type == "Maternity Leave" and not self.detail_option))
+                or (not options and self.detail_option)):
+            raise ValueError("Select the applicable leave details.")
+        if self.leave_type == "Vacation Leave" and self.detail_option == "Abroad" and not self.details:
+            raise ValueError("Specify the foreign country or destination.")
+        if self.leave_type == "Others" and not self.details:
+            raise ValueError("Specify the other leave type.")
+        if self.details and self.leave_type not in ("Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Maternity Leave","Allocated Maternity Leave","Wellness Leave","Others"):
+            raise ValueError("This leave type has no additional text field on Form No. 6.")
+        return self
+
+class LeaveReview(BaseModel):
+    model_config = {"extra": "forbid", "str_strip_whitespace": True}
+    action: Literal["recommend", "recommend_disapproval", "return", "record_approved", "record_disapproved"]
+    note: str = Field(default="", max_length=500)
+    decision_reference: str = Field(default="", max_length=140)
+    recommendation_verified: bool = Field(default=False, strict=True)
+    signed_decision_verified: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def validate_review(self):
+        if self.action == "return" and not self.note:
+            raise ValueError("Provide a reason for returning the application.")
+        if self.action in ("recommend", "recommend_disapproval") and not self.recommendation_verified:
+            raise ValueError("Confirm the signed application and applicable leave-credit certification.")
+        if self.action in ("recommend_disapproval", "record_disapproved") and not self.note:
+            raise ValueError("Provide the reason for disapproval.")
+        if self.action.startswith("record_") and not self.signed_decision_verified:
+            raise ValueError("Confirm the signed final decision.")
+        return self
+
+PUBLIC_COLUMNS = ("reference", "employee_name", "position", "department", "leave_type",
+                  "start_date", "end_date", "session", "estimated_weekdays", "status",
+                  "filed_at", "updated_at")
+DETAIL_COLUMNS = PUBLIC_COLUMNS + ("detail_option", "details", "commutation", "review_note", "decision_reference")
+def view(row, detail=False):
+    return {k: row[k] for k in (DETAIL_COLUMNS if detail else PUBLIC_COLUMNS)}
+
+def calculation_for_row(con,row):
+    saved=con.execute("SELECT calculation_json FROM leave_computations WHERE reference=?",(row["reference"],)).fetchone()
+    if saved:
+        return json.loads(saved[0])
+    if row["status"]!="pending":
+        # Preserve previously reviewed records; do not change their printed count.
+        return {"version":"legacy","working_days":row["estimated_weekdays"],
+                "warnings":["Historical filing: original weekday count retained; HR must verify the applicable leave rules."]}
+    try:
+        effective = effective_leave_type(row["leave_type"],row["details"])
+        return compute_from_calendar(con,effective,date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
+    except ValueError:
+        return {"version":"legacy-pending","working_days":None,
+                "warnings":["Existing filing needs HR correction before the requested working days can be calculated."]}
+
+def save_calculation(con,reference,calculation):
+    con.execute("INSERT OR IGNORE INTO leave_computations(reference,calculation_json) VALUES(?,?)",
+                (reference,json.dumps(calculation,sort_keys=True)))
+
+def vacation_eligibility_note(con, calculation, leave_type, employee_code):
+    if leave_type == WELLNESS_LABEL:
+        calculation["instruction"] = "HR must verify the authorized annual Wellness Leave allowance and remaining days."
+    if leave_type == "Vacation Leave" and employee_code is not None:
+        profile = con.execute("SELECT employment_type FROM employee_profiles WHERE employee_code=?", (employee_code,)).fetchone()
+        if profile and profile[0] in ("COS", "GIP", "OJT"):
+            calculation["instruction"] = "HR must verify vacation leave eligibility under your applicable contract or program."
+    return calculation
+
+
+def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details=""):
+    with closing(connect()) as con:
+        try:
+            effective = effective_leave_type(leave_type,details)
+            if employee_code is not None:
+                check_filing_eligibility(con,employee_code,effective)
+            calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
+            calculation = validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
+            return credit_quote(con,employee_code,effective,start_date,end_date,vacation_eligibility_note(con,calculation,effective,employee_code))
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from exc
+
+def estimated_weekdays(start, end, session):
+    count = sum((start + timedelta(days=i)).weekday() < 5 for i in range((end-start).days+1))
+    return count * (0.5 if session != "full" else 1)
+
+class LeaveArchiveInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    archived: bool = Field(strict=True)
+
+def archive_eligible(row):
+    return row["status"] in ("cancelled","returned","disapproval_recorded") or (
+        row["status"] == "approval_recorded" and
+        row["end_date"] < datetime.now(timezone(timedelta(hours=8))).date().isoformat())
+
+def set_leave_archive(reference, archived, actor, code=None):
+    kind="employee" if code is not None else "hr"
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row=con.execute("SELECT * FROM leave_applications WHERE reference=?" +
+                        (" AND employee_code=?" if code is not None else ""),
+                        (reference,code) if code is not None else (reference,)).fetchone()
+        if row is None:
+            raise HTTPException(404,"Leave application not found.")
+        if archived and not archive_eligible(row):
+            raise HTTPException(409,"Only closed or completed leave applications can be archived.")
+        prior=con.execute("SELECT action FROM leave_application_events WHERE reference=? AND actor_kind=? AND action IN ('archived','restored') ORDER BY id DESC LIMIT 1",(reference,kind)).fetchone()
+        if bool(prior and prior["action"]=="archived") != archived:
+            con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",(reference,kind,actor,"archived" if archived else "restored"))
+    return {"reference":reference,"archived":archived}
+
+def list_leaves(code=None):
+    with closing(connect()) as con:
+        rows = con.execute("SELECT * FROM leave_applications " +
+                           ("WHERE employee_code=? " if code is not None else "") +
+                           "ORDER BY id DESC", (code,) if code is not None else ()).fetchall()
+        kind="employee" if code is not None else "hr"
+        allowed_refs={row["reference"] for row in rows}
+        archived={r["reference"]:r["action"]=="archived" for r in con.execute(
+            "SELECT reference,action FROM leave_application_events WHERE actor_kind=? AND action IN ('archived','restored') ORDER BY id",(kind,)) if r["reference"] in allowed_refs}
+        recommendations={r["reference"]:r["action"] for r in con.execute(
+            "SELECT reference,action FROM leave_application_events WHERE actor_kind='hr' AND action IN ('recommend','recommend_disapproval') ORDER BY id")
+            if r["reference"] in allowed_refs}
+    return {"applications": [view(row)|{"archived":archived.get(row["reference"],False),"can_archive":archive_eligible(row),
+                                      "recommendation":recommendations.get(row["reference"])} for row in rows]}
+
+def get_leave(reference, code=None):
+    with closing(connect()) as con:
+        row = con.execute("SELECT * FROM leave_applications WHERE reference=?" +
+                          (" AND employee_code=?" if code is not None else ""),
+                          (reference, code) if code is not None else (reference,)).fetchone()
+        recommendation = con.execute("""SELECT action,note FROM leave_application_events
+            WHERE reference=? AND actor_kind='hr' AND action IN ('recommend','recommend_disapproval')
+            ORDER BY id DESC LIMIT 1""", (reference,)).fetchone() if row is not None else None
+        calculation=calculation_for_row(con,row) if row is not None else None
+    if row is None:
+        raise HTTPException(404, "Leave application not found.")
+    return view(row, True) | {"calculation":calculation} | {"recommendation": recommendation["action"] if recommendation else None,
+                              "recommendation_note": recommendation["note"] if recommendation else ""}
+
+def submit_leave(payload, user):
+    if not all(user[k].strip() for k in ("name", "position", "department")):
+        raise HTTPException(400, "Ask HR to complete your employee profile first.")
+    code = user["employee_code"]
+    start, end = payload.start_date.isoformat(), payload.end_date.isoformat()
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        # Pending and recorded approvals reserve dates. Separate AM/PM on one
+        # date is permitted. Entitlement, holidays and other filing conflicts
+        # still require HR review in this pilot.
+        rows = con.execute("""SELECT start_date,end_date,session FROM leave_applications
+            WHERE employee_code=? AND status IN ('pending','recommended','approval_recorded')
+            AND start_date<=? AND end_date>=?""", (code, end, start)).fetchall()
+        for row in rows:
+            if (start == end == row["start_date"] == row["end_date"]
+                    and payload.session != "full" and row["session"] != "full"
+                    and payload.session != row["session"]):
+                continue
+            raise HTTPException(409, "An existing leave application overlaps these dates.")
+        try:
+            effective = effective_leave_type(payload.leave_type,payload.details)
+            check_filing_eligibility(con,code,effective)
+            calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
+            calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
+            vacation_eligibility_note(con,calculation,effective,code)
+            credit_quote(con,code,effective,payload.start_date,payload.end_date,calculation)
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from exc
+        ref = "LV-" + secrets.token_hex(6).upper()
+        con.execute("""INSERT INTO leave_applications(reference,employee_code,employee_name,position,department,
+            leave_type,start_date,end_date,session,detail_option,details,commutation,estimated_weekdays)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (ref, code, user["name"], user["position"], user["department"], payload.leave_type, start, end,
+             payload.session, payload.detail_option, payload.details, payload.commutation,
+             estimated_weekdays(payload.start_date,payload.end_date,payload.session)))
+        save_calculation(con,ref,calculation)
+        con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",
+                    (ref,"employee",user["id"],"submitted"))
+    return get_leave(ref, code)
+
+def cancel_leave(reference,user):
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("SELECT status FROM leave_applications WHERE reference=? AND employee_code=?",
+                          (reference,user["employee_code"])).fetchone()
+        if row is None:
+            raise HTTPException(404,"Leave application not found.")
+        if row["status"] != "pending":
+            raise HTTPException(409,"Only pending applications can be cancelled directly. Contact HR for other changes.")
+        con.execute("UPDATE leave_applications SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE reference=?", (reference,))
+        con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",
+                    (reference,"employee",user["id"],"cancelled"))
+    return get_leave(reference,user["employee_code"])
+
+def review_leave(reference,payload,actor):
+    transitions = {"recommend":("pending","recommended"),"recommend_disapproval":("pending","recommended"),"return":("pending","returned"),
+                   "record_approved":("recommended","approval_recorded"),
+                   "record_disapproved":("recommended","disapproval_recorded")}
+    before,after = transitions[payload.action]
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()
+        if row is None:
+            raise HTTPException(404,"Leave application not found.")
+        if row["status"] != before:
+            raise HTTPException(409,"Application status changed. Reopen the record.")
+        if row["status"]=="pending":
+            save_calculation(con,reference,calculation_for_row(con,row))
+        con.execute("""UPDATE leave_applications SET status=?,review_note=?,decision_reference=?,
+                    updated_at=CURRENT_TIMESTAMP WHERE reference=?""",
+                    (after,payload.note,payload.decision_reference,reference))
+        con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note,decision_reference)
+                    VALUES(?,?,?,?,?,?)""",(reference,"hr",actor,payload.action,payload.note,payload.decision_reference))
+    return get_leave(reference)

@@ -1,0 +1,45 @@
+"""Certified leave credits are distinct from automatically granted entitlements."""
+import sqlite3
+import unittest
+from datetime import date
+from pydantic import ValidationError
+from app.leave_credits import CreditInput, eligible_buckets, credit_quote, latest
+
+class CreditTests(unittest.TestCase):
+    def setUp(self):
+        self.con=sqlite3.connect(":memory:")
+        self.con.row_factory=sqlite3.Row
+        self.con.executescript("""
+        CREATE TABLE leave_credit_entries(id INTEGER PRIMARY KEY, employee_code TEXT,
+          bucket TEXT,credit_year INTEGER,balance_units INTEGER,as_of TEXT,reference TEXT,recorded_at TEXT);
+        CREATE TABLE leave_applications(employee_code TEXT,leave_type TEXT,status TEXT,updated_at TEXT,start_date TEXT);
+        """)
+    def tearDown(self):
+        self.con.close()
+    def calc(self):
+        return {"working_days":3,"warnings":[]}
+    def test_categories(self):
+        self.assertEqual(eligible_buckets("COS"),["wellness"])
+        self.assertEqual(eligible_buckets("OJT"),[])
+        self.assertIn("vacation",eligible_buckets("Permanent"))
+    def test_unknown_is_not_zero(self):
+        calc=credit_quote(self.con,"1","Vacation Leave",date(2026,12,14),date(2026,12,16),self.calc())
+        self.assertIsNone(calc["credit_preview"]["balance"])
+        self.assertIsNone(calc["credit_preview"]["projected"])
+    def test_projection_and_forced_leave_shared_bucket(self):
+        self.con.execute("INSERT INTO leave_credit_entries VALUES (1,'1','vacation',0,18750,'2026-12-04','TEST','2026-12-04 01:00:00')")
+        calc=credit_quote(self.con,"1","Mandatory/Forced Leave",date(2026,12,14),date(2026,12,16),self.calc())
+        self.assertEqual(calc["credit_preview"]["projected"],15.75)
+        self.assertEqual(latest(self.con,"1","vacation",0)["balance"],18.75)
+        self.con.execute("INSERT INTO leave_applications VALUES ('1','Vacation Leave','approval_recorded','2026-12-04 02:00:00','2026-12-14')")
+        calc=credit_quote(self.con,"1","Vacation Leave",date(2026,12,14),date(2026,12,16),self.calc())
+        self.assertIsNone(calc["credit_preview"]["projected"])
+        self.assertTrue(calc["credit_preview"]["needs_reconciliation"])
+    def test_wellness_cap_and_year(self):
+        with self.assertRaises(ValidationError):
+            CreditInput(employee_code="1",bucket="wellness",year=2026,balance="6",as_of=date(2026,1,1),reference="TEST")
+        with self.assertRaises(ValidationError):
+            CreditInput(employee_code="1",bucket="wellness",year=2025,balance="3",as_of=date(2026,1,1),reference="TEST")
+
+if __name__=="__main__":
+    unittest.main()

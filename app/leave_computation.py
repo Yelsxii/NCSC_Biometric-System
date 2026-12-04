@@ -1,0 +1,201 @@
+"""Requested leave period computation, not a grant of entitlement.
+
+Form No. 6 (2020), CSC MC 05 s. 2021, RA 11210, RA 11861 and MC 02/16
+s. 2012. See docs/leave-policy-reference.md. Office calendar overrides
+take precedence. The standard Mon-Fri schedule is a pilot assumption.
+"""
+from datetime import date, datetime, timedelta, timezone
+from app.holidays import national_holiday, VERIFIED_YEARS, PROVISIONAL_YEARS, planning_holiday
+
+VERSION = "2026-12-04-v4"
+# New-request validation is deliberately separate from historical computation.
+# A calculated request is not an HR entitlement or a certified credit balance.
+# Date-derived candidates, not proof of the employee's entitlement or allocation.
+MATERNITY_BASES = {
+    "105-day entitlement": 105,
+    "120-day solo parent entitlement": 120,
+    "60-day entitlement": 60,
+    "30-day extension": 30,
+    "Other HR-verified arrangement": None,
+}
+STRICT_WORK_LIMITS = {"Paternity Leave": 7, "Special Privilege Leave": 3,
+                      "Solo Parent Leave": 7, "Mandatory/Forced Leave": 5}
+VALIDATION_VERSION = "2026-12-04-v7"
+
+def validate_new_request(leave_type, start, end, session, calculation, detail_option="", allocated_days=0, filed_on=None):
+    """Validate dates without guessing eligibility or granting credits."""
+    if not 0 <= allocated_days <= 7:
+        raise ValueError("Allocated maternity leave must be between 0 and 7 days.")
+    if leave_type != "Maternity Leave" and allocated_days:
+        raise ValueError("Allocation applies only to maternity leave.")
+    if leave_type == "Vacation Leave":
+        filed_on = filed_on or datetime.now(timezone(timedelta(hours=8))).date()
+        if (start-filed_on).days < 5:
+            calculation["warnings"].append("Filed less than five days in advance; subject to HR review.")
+        if detail_option == "Abroad":
+            calculation["warnings"].append("Secure the applicable travel authority before departure.")
+        if calculation["calendar_days"] >= 30:
+            calculation["warnings"] = [w for w in calculation["warnings"]
+                if w != "Check the applicable clearance requirements on the original form."]
+            calculation["warnings"].append("Submit clearance for money, property and work-related accountabilities.")
+        if calculation.get("compressed_workweek"):
+            calculation["warnings"].append("For the approved compressed workweek, HR must verify the 1.25 credits per full workday and schedule exceptions.")
+    if leave_type == "Maternity Leave":
+        days = calculation["calendar_days"]
+        # Keep support for earlier clients, but do not require classification.
+        if detail_option:
+            if detail_option not in MATERNITY_BASES:
+                raise ValueError("Invalid maternity leave option.")
+            base = MATERNITY_BASES[detail_option]
+            if allocated_days and base not in (105,120):
+                raise ValueError("Allocation applies to live childbirth.")
+            if base is not None and days != base-allocated_days:
+                raise ValueError(f"Select exactly {base-allocated_days} calendar days for this maternity leave option.")
+        candidates = [(base,base-days) for base in (105,120,135,150) if 0 <= base-days <= 7]
+        standard = days in (30,60) or bool(candidates)
+        calculation["warnings"] = [w for w in calculation["warnings"]
+            if not w.startswith("The requested period is not a standard full maternity period")]
+        if not standard:
+            # Preserve access to legitimate nonstandard arrangements, including
+            # remaining benefits and agency-specific cases. Never auto-certify.
+            calculation["warnings"].append("Nonstandard maternity duration requires HR verification.")
+        elif candidates and candidates[0][1]:
+            calculation["warnings"].append("Reduced maternity duration requires Form 6a verification.")
+        if days in (30,) or any(base in (135,150) for base,_ in candidates):
+            calculation["warnings"].append("Maternity leave extension requires HR verification.")
+        if detail_option:
+            calculation["maternity_basis"] = detail_option
+            calculation["allocated_days"] = allocated_days
+        elif candidates:
+            calculation["possible_maternity_base"] = candidates[0][0]
+            calculation["possible_allocated_days"] = candidates[0][1]
+    if leave_type == "Wellness Leave":
+        if start.year < 2026:
+            raise ValueError("Wellness Leave policy is effective January 1, 2026.")
+        if start.year != end.year:
+            raise ValueError("File Wellness Leave separately for each calendar year.")
+        if calculation["working_days_estimate"] > 3:
+            raise ValueError("Select no more than three scheduled working days per Wellness Leave application.")
+        filed_on = filed_on or datetime.now(timezone(timedelta(hours=8))).date()
+        if (start-filed_on).days < 5:
+            calculation["warnings"].append("File five days ahead; emergency filings require HR review upon return.")
+    if leave_type == "Allocated Maternity Leave":
+        calculation["allocation_claim"] = True
+        calculation["warnings"].append("HR must verify the approved Form 6a, remaining allocated days and applicable counting basis; maximum seven days in total per allocation.")
+        if calculation["working_days"] is not None and calculation["working_days"] > 7:
+            raise ValueError("The request exceeds seven scheduled working days. Verify the allocated period with HR.")
+    working = calculation["working_days"]
+    if calculation["mode"] == "working" and working == 0:
+        raise ValueError("Select a period with at least one scheduled working day.")
+    cap = STRICT_WORK_LIMITS.get(leave_type)
+    if cap is not None and working is not None and working > cap:
+        raise ValueError(f"{leave_type} allows up to {cap} working days per standard request.")
+    calculation["version"] = VALIDATION_VERSION
+    return calculation
+
+WORK_LIMITS = {
+    "Paternity Leave": 7, "Special Privilege Leave": 3,
+    "Solo Parent Leave": 7, "Special Emergency (Calamity) Leave": 5,
+}
+RULES = {
+    "Wellness Leave": ("working", "HR verifies authorized entitlement and remaining days. Non-cumulative and non-commutable."),
+    "Vacation Leave": ("working", "Vacation leave credits require HR certification."),
+    "Mandatory/Forced Leave": ("working", "Five annual forced-leave days; verify prior vacation leave and applicable exceptions."),
+    "Sick Leave": ("working", "File on return; advance filing or leave over five days requires applicable medical evidence."),
+    "Maternity Leave": ("calendar", "Continuous calendar period; HR verifies the applicable 105/60-day benefit, allocation or extension."),
+    "Allocated Maternity Leave": ("review", "Allocated leave is separate from paternity leave; verify the approved notice and requested dates."),
+    "Paternity Leave": ("working", "Seven working days per eligible delivery; HR verifies eligibility and prior availment."),
+    "Special Privilege Leave": ("working", "Three days annually; file one week ahead except emergencies."),
+    "Solo Parent Leave": ("working", "Up to seven working days annually; valid SPIC and applicable service requirement."),
+    "Study Leave": ("review", "Up to six months; duration and eligibility depend on the agency-approved contract."),
+    "10-Day VAWC Leave": ("review", "Ten-day benefit and possible authorized extension; HR verifies privately."),
+    "Rehabilitation Privilege": ("review", "Up to six months; verify the medically supported rehabilitation period."),
+    "Special Leave Benefits for Women": ("review", "Up to two months; verify eligible recovery period and medical requirements."),
+    "Special Emergency (Calamity) Leave": ("working", "Up to five working days annually; verify the calamity and 30-day availment window."),
+    "Adoption Leave": ("review", "Verify applicable adoption authority, eligibility and duration under current rules."),
+    "Others": ("review", "HR identifies the applicable policy and approved computation."),
+}
+
+def compute_period(leave_type, start, end, session="full", overrides=None, work_rules=None, employee_code=None):
+    if leave_type not in RULES:
+        raise ValueError("Select a leave type.")
+    if not 2000 <= start.year <= end.year <= 2100 or not 0 <= (end-start).days <= 365:
+        raise ValueError("Select a valid inclusive period of up to 366 days.")
+    if session not in ("full","am","pm") or (session != "full" and start != end):
+        raise ValueError("Half-day applications must cover one date.")
+    mode, instruction = RULES[leave_type]
+    if mode == "calendar" and session != "full":
+        raise ValueError("Maternity leave uses continuous full calendar days.")
+    overrides = overrides or {}
+    calendar_days = (end-start).days+1
+    factor = 1 if session == "full" else .5
+    working = 0
+    unknown = set()
+    provisional = set()
+    excluded = []
+    arrangement_days = []
+    compressed_workweek = False
+    from app.work_calendar import work_plan, applicable, minute
+    for i in range(calendar_days):
+        d = start+timedelta(days=i)
+        key = d.isoformat()
+        if key in overrides:
+            holiday = overrides[key]
+        elif d.year in VERIFIED_YEARS:
+            holiday = national_holiday(key)
+            if d.year in PROVISIONAL_YEARS:
+                provisional.add(d.year)
+        else:
+            unknown.add(d.year)
+            holiday = planning_holiday(d)
+        plan = work_plan(work_rules or [],employee_code,d,bool(holiday))
+        if leave_type == "Vacation Leave" and plan["modified"]:
+            schedules = [r["config"] for r in (work_rules or []) if r["kind"]=="schedule" and applicable(r,employee_code,d)]
+            if schedules:
+                cfg = schedules[-1]
+                daily = minute(cfg["break_start"])-minute(cfg["work_start"])+minute(cfg["work_end"])-minute(cfg["break_end"])
+                compressed_workweek = compressed_workweek or (len(cfg["weekdays"])==4 and daily==600)
+        # Only date-level planning counts; partial suspensions do not invent fractional credit deductions.
+        if plan["modified"] or plan["suspended_minutes"]:
+            arrangement_days.append(key)
+        if holiday:
+            excluded.append(key)
+        elif plan["required_minutes"]:
+            if session=="full" or any(a<720 for a,b in plan["required"]) and session=="am" or any(b>780 for a,b in plan["required"]) and session=="pm":
+                working += 1
+    estimate = working*factor
+    working = None if unknown else estimate
+    warnings = []
+    if unknown:
+        warnings.append("Working-day estimate uses recurring holidays; official calendar pending ("+", ".join(map(str,sorted(unknown)))+").")
+    elif provisional:
+        warnings.append("Working-day estimate uses announced holidays; later proclamations may change it.")
+    if arrangement_days:
+        warnings.append("Work calendar changes affect this period; HR must verify chargeable leave days.")
+    if working == 0:
+        warnings.append("No scheduled working days in this period under the standard office calendar; verify the employee's schedule.")
+    cap = WORK_LIMITS.get(leave_type)
+    if cap is not None and working is not None and working > cap:
+        warnings.append(f"Requested working days exceed the usual {cap}-day limit. HR must verify entitlement or correct the application.")
+    if mode == "calendar":
+        warnings.append("Maternity duration includes weekends and holidays; Section 6.C retains the scheduled working-day count, not the statutory calendar-day benefit. HR must confirm the applicable period and form convention.")
+        if calendar_days not in (30,60,105,120,135,150):
+            warnings.append("The requested period is not a standard full maternity period; HR must verify allocation, extension or other applicable circumstances.")
+    if mode == "review":
+        warnings.append("The selected date span is not an entitlement calculation. HR must verify the applicable leave period and chargeable days.")
+    if calendar_days >= 30:
+        warnings.append("Check the applicable clearance requirements on the original form.")
+    return {"version":VERSION,"mode":mode,"working_days":working,
+            "working_days_estimate":estimate,"working_days_provisional":bool(unknown or provisional),
+            "compressed_workweek":compressed_workweek,
+            "calendar_days":calendar_days,"summary_days":calendar_days if mode!="working" else estimate,
+            "summary_label":("Estimated working days" if unknown or provisional else "Working days") if mode=="working" else "Calendar duration" if mode=="calendar" else "Selected calendar days",
+            "instruction":instruction,"warnings":warnings,"excluded_holidays":excluded}
+
+def compute_from_calendar(con, leave_type, start, end, session, employee_code=None):
+    overrides = {r[0]:r[1] for r in con.execute(
+        "SELECT attendance_date,holiday_name FROM attendance_calendar WHERE attendance_date BETWEEN ? AND ?",
+        (start.isoformat(),end.isoformat()))}
+    from app.work_calendar import load_rules
+    rules = load_rules(con,start.isoformat(),(end+timedelta(days=1)).isoformat()) if employee_code is not None else []
+    return compute_period(leave_type,start,end,session,overrides,rules,employee_code)
