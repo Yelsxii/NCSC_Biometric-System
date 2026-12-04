@@ -594,14 +594,14 @@
       finally{if(epoch===formPreviewEpoch){clearLeavePrint();printLoading=false;syncLeavePreviewControls();}}
     });
   }
-  function openLeaveCancellation(row,trigger){
-    if(admin||busy||!identity()||row?.status!=="pending"||$("leave-cancel-dialog").open)return;
-    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation};
+  function openLeaveCancellation(row,trigger,kind="leave",onDone=null){
+    if(admin||busy||archiveBusy||!identity()||row?.status!=="pending"||row.archived||$("leave-cancel-dialog").open)return false;
+    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone};
     error("leave-cancel-error","");
     text("leave-cancel-reference",row.reference);
     $("leave-cancel-dialog").showModal();
     if(typeof placeFilingToast==="function")placeFilingToast();
-    $("leave-cancel-back").focus({preventScroll:true});
+    $("leave-cancel-back").focus({preventScroll:true});return true;
   }
   function closeLeaveCancellation(force=false){
     if(admin||(!force&&writing))return;
@@ -620,13 +620,13 @@
       const feedback=beginActionFeedback(submit,"Cancelling…","Cancelled",true);
       writing=true;setBusy(true);submit.disabled=back.disabled=true;error("leave-cancel-error","");
       try{
-        await request(listPath+"/"+encodeURIComponent(context.reference)+"/cancel",{});
+        const result=context.kind==="travel"?await call("travel/orders/"+encodeURIComponent(context.reference)+"/cancel",{}):await request(listPath+"/"+encodeURIComponent(context.reference)+"/cancel",{});
         if(!isCurrent(context.owner,context.token))return;
         await feedback.success();
         if(!isCurrent(context.owner,context.token))return;
         feedback.reset();closeLeaveCancellation(true);
-        if(dialog.open)dialog.close();
-        notify("Leave application cancelled.");void load();
+        if(context.kind==="travel"){context.onDone?.(result);notify("Travel Order cancelled.");}
+        else{if(dialog.open)dialog.close();notify("Leave application cancelled.");void load();}
       }catch(e){if(isCurrent(context.owner,context.token))error("leave-cancel-error",e.message);}
       finally{feedback.reset();submit.disabled=back.disabled=false;if(context.owner===identity()){writing=false;setBusy(false);}}
     });
@@ -681,6 +681,7 @@
   $("leave-search").addEventListener("input",render);$("leave-filter").addEventListener("change",render);
   window.NcscLeave={
     busy:()=>writing,
+    cancelTravel:(row,trigger,onDone)=>openLeaveCancellation(row,trigger,"travel",onDone),
     reset,
     enter(page,before=false){
       closePickers();closeActionMenu();

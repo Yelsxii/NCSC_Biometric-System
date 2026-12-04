@@ -278,3 +278,6 @@
 
 #leave-list-panel #leave-archive-back[hidden],#leave-list-panel #leave-archive-toggle[hidden],#leave-list-panel #leave-new[hidden],#leave-action-menu button[hidden]{display:none!important}
 #leave-list-panel .list-footer{display:flex;justify-content:space-between;align-items:center}
+
+/* Compact cancellation confirmation, no decorative deletion artwork. */
+#leave-cancel-dialog .app-dialog-body{padding:20px 22px 14px}

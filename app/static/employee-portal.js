@@ -631,7 +631,9 @@ function openFilingMenu(trigger,reference,owner,travel=null){
   $('profile-menu-delete').querySelector('span').textContent=late?'Request cancellation':cancelApproved?'Cancel filing':'Delete';
   $('aja-menu-download').hidden=!available.download;
   const archive=$('aja-menu-archive');archive.hidden=trigger.dataset.status!=='cancelled'&&trigger.dataset.archived!=='true';archive.querySelector('span').textContent=trigger.dataset.archived==='true'?'Restore':'Archive';
-  if(travel){$('aja-menu-complete').hidden=true;$('aja-menu-download').hidden=true;$('profile-menu-delete').hidden=true;archive.hidden=!travel.archived&&!travelArchiveEligible(travel);archive.querySelector('span').textContent=travel.archived?'Restore':'Archive';}
+  if(travel){$('aja-menu-complete').hidden=true;$('aja-menu-download').hidden=true;$('profile-menu-delete').hidden=travel.status!=='pending'||!!travel.archived;$('profile-menu-delete').querySelector('span').textContent='Cancel filing';archive.hidden=!travel.archived&&!travelArchiveEligible(travel);archive.querySelector('span').textContent=travel.archived?'Restore':'Archive';}
+  const cancelIcon=$('profile-menu-delete').querySelector('svg');
+  cancelIcon.innerHTML=travel||cancelApproved||late?'<circle cx="12" cy="12" r="9"/><path d="m5.65 5.65 12.7 12.7"/>':'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>';
   archive.dataset.action=(travel?travel.archived:trigger.dataset.archived==='true')?'restore':'archive';
   filingMenu.showPopover();
   const r=trigger.getBoundingClientRect(),w=filingMenu.offsetWidth,h=filingMenu.offsetHeight;
@@ -752,6 +754,7 @@ function openFilingCancellation(context){
 $('profile-menu-delete').addEventListener('click',()=>{
   const context=filingMenuContext;
   if(!context)return;
+  if(context.travel){closeFilingMenu();requestTravelCancellation(context.travel,context.trigger);return;}
   openFilingCancellation({...context,approved:context.trigger.dataset.canCancel==='true',late:context.trigger.dataset.canRequestCancel==='true',planned:context.trigger.dataset.isPlan==='true',status:context.trigger.dataset.status});
 });
 $('aja-cancel-reason').addEventListener('input',()=>{
@@ -1608,26 +1611,18 @@ $('travel-draft-submit').addEventListener('click',async()=>{
   }catch(err){if(owner===account)historyMessage(err.message,true);}
   finally{feedback.reset();travelSaveBusy=false;btn.disabled=false;btn.textContent='Submit';}
 });
-$('travel-draft-cancel').addEventListener('click',async()=>{
-  const record=travelModalRecord,owner=account,btn=$('travel-draft-cancel');if(!record||record.status!=='pending'||travelSaveBusy)return;
-  if(btn.dataset.confirm!==record.reference){btn.dataset.confirm=record.reference;btn.textContent='Confirm cancellation';return;}
-  travelSaveBusy=true;btn.disabled=true;
-  const feedback=beginActionFeedback(btn,'Cancelling…','Cancelled',true,true);
-  let cancelled=false;
-  try{
-    const result=await call('travel/orders/'+encodeURIComponent(record.reference)+'/cancel',{});
+function requestTravelCancellation(record,trigger){
+  if(!record||record.status!=='pending'||record.archived||!account||travelSaveBusy||travelArchiveBusy||window.NcscLeave?.busy())return;
+  const owner=account;
+  window.NcscLeave?.cancelTravel(record,trigger,result=>{
     if(owner!==account)return;
-    travelHistoryVersion++;travelHistoryRows=travelHistoryRows.map(r=>r.reference===record.reference?result.order:r);
-    cancelled=true;
-    await feedback.success();if(owner!==account)return;
-    feedback.reset();$('travel-draft-dialog').close();renderTravelHistory();historyMessage('Travel Order cancelled.');
-  }
-  catch(err){if(owner===account)historyMessage(err.message,true);}
-  finally{
-    feedback.reset();travelSaveBusy=false;btn.disabled=false;
-    if(cancelled||owner!==account||!$('travel-draft-dialog').open){btn.textContent='Cancel filing';delete btn.dataset.confirm;}
-  }
-});
+    travelHistoryVersion++;
+    if(result?.order)travelHistoryRows=travelHistoryRows.map(r=>r.reference===record.reference?result.order:r);
+    if($('travel-draft-dialog').open&&travelModalRecord?.reference===record.reference)$('travel-draft-dialog').close();
+    renderTravelHistory();void loadTravelHistory(true);
+  });
+}
+$('travel-draft-cancel').addEventListener('click',()=>requestTravelCancellation(travelModalRecord,$('travel-draft-cancel')));
 $('travel-draft-dialog').addEventListener('cancel',e=>{if(travelSaveBusy)e.preventDefault();});
 $('travel-draft-dialog').addEventListener('close',()=>{const b=$('travel-draft-cancel');b.textContent='Cancel filing';delete b.dataset.confirm;});
 async function changeSelectedTravel(references,archived){
