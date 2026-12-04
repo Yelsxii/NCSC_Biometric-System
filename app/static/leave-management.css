@@ -84,8 +84,8 @@
   opacity:1;transform:translateY(-50%) scale(1);
 }
 .workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice:hover::before{border-color:#2563eb}
-.workspace #leave-pilot-panel #leave-details-field{display:flex;flex:1 0 auto;flex-direction:column;min-height:0}
-.workspace #leave-pilot-panel #leave-details-field textarea{display:block;flex:1 0 64px;min-height:64px;height:auto;resize:vertical}
+.workspace #leave-pilot-panel #leave-details-field{display:flex;flex:1 1 auto;flex-direction:column;min-height:84px}
+.workspace #leave-pilot-panel #leave-details-field textarea{display:block;flex:1 1 80px;min-height:64px;height:auto;resize:vertical}
 .workspace #leave-pilot-panel #leave-details-field[data-compact=true] textarea{padding:7px 9px}
 .workspace #leave-pilot-panel .leave-section-heading{border-top:1px solid #e5ebf3;padding-top:10px;margin-top:2px;color:#385780;font-size:12px;font-weight:700;line-height:1.4}
 .workspace #leave-pilot-panel .aja-layout{min-height:100%;align-items:stretch;grid-template-columns:minmax(0,1.65fr) minmax(250px,1fr)}
@@ -314,7 +314,7 @@
 
 /* Advisory copy is deliberately quieter than form fields and action labels.
    Keep actionable warnings visible, separate from ordinary guidance. */
-.workspace #leave-pilot-panel #leave-computation-note{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:3px;margin:8px 0 2px;padding:0;max-width:100%;min-width:0;color:#61718a;font:italic 10.5px/1.5 "Segoe UI",Arial,sans-serif}
+.workspace #leave-pilot-panel #leave-computation-note{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:3px;margin:0;padding:8px 0 0;border-top:1px solid #e5ebf3;max-width:100%;min-width:0;color:#61718a;font:italic 10.5px/1.5 "Segoe UI",Arial,sans-serif}
 .workspace #leave-pilot-panel #leave-computation-note .leave-computation-line{position:relative;margin:0;padding-left:11px;overflow-wrap:anywhere;font:inherit;color:inherit}
 .workspace #leave-pilot-panel #leave-computation-note .leave-computation-line::before{content:"";position:absolute;left:1px;top:.68em;width:3px;height:3px;border-radius:50%;background:currentColor}
 .workspace #leave-pilot-panel #leave-computation-note .leave-computation-line[data-kind=warning]{color:#73521c}
@@ -327,3 +327,10 @@
    Keep the review sidebar visible; only the document area shows progress. */
 #leave-review-dialog.is-refreshing #leave-form-preview-stage{display:grid;place-items:center;padding:16px}
 #leave-review-dialog.is-refreshing #leave-form-pages{display:none!important}
+
+/* Validation stays in the scrollable left panel, never between the body
+   and fixed action footer. Both cards keep their natural content height. */
+.workspace #leave-pilot-panel #leave-form .aja-form-body{flex:1 1 0;min-height:0;scrollbar-gutter:stable;overflow-y:auto}
+.workspace #leave-pilot-panel .aja-main fieldset{min-width:0;min-height:min-content}
+.workspace #leave-pilot-panel .leave-fields> :not(#leave-details-field){flex-shrink:0}
+.workspace #leave-pilot-panel .aja-form-footer{flex:0 0 auto}
