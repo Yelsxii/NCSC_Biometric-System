@@ -97,7 +97,6 @@
   .workspace #leave-pilot-panel .leave-duration-field{grid-column:auto}
   .workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments]{width:100%}
 }
-.workspace #leave-pilot-panel .leave-hint{margin-top:10px}
 .workspace #leave-pilot-panel .leave-duration-field .leave-choice{font-size:10.5px}
 .workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice{border-radius:999px;min-height:25px;font-weight:650;transition:color .22s ease}
 .workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice[aria-checked=true]{color:#124fce;font-weight:650;background:transparent;box-shadow:none}
@@ -190,7 +189,6 @@
   font-size:20px;color:#2458b4;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;
 }
 .workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-commutation{color:#244b9a;font-weight:650;line-height:24px}
-.workspace #leave-pilot-panel .leave-application-summary .leave-hint{margin:10px 0 0;flex:none}
 @media(max-width:460px){
   .workspace #leave-pilot-panel .leave-summary-route{gap:5px}
   .workspace #leave-pilot-panel :is(#leave-summary-start,#leave-summary-end){font-size:13px}

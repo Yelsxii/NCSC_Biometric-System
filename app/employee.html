@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=63">
   <link rel="stylesheet" href="/static/employee-portal.css?v=92">
-  <link rel="stylesheet" href="/static/leave-management.css?v=21">
+  <link rel="stylesheet" href="/static/leave-management.css?v=22">
   <link rel="stylesheet" href="/static/picker-theme.css?v=11">
   <script src="/static/aja-archive-selection.js?v=5" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
@@ -241,7 +241,7 @@
       <div class="leave-wide leave-section-heading" id="leave-period-heading">Leave period</div>
       <div class="leave-period-row"><div class="leave-date-field"><label id="leave-field-start_date-label" for="leave-field-start_date">From <span class="required-mark">*</span></label><input id="leave-field-start_date" name="start_date" type="date" min="2000-01-01" max="2100-12-31" required></div><div class="leave-date-field"><label id="leave-field-end_date-label" for="leave-field-end_date">To <span class="required-mark">*</span></label><input id="leave-field-end_date" name="end_date" type="date" min="2000-01-01" max="2100-12-31" required></div><div class="profile-select-field leave-duration-field"><label id="leave-field-session-label" for="leave-field-session">Duration</label><select id="leave-field-session" name="session"><option value="full">Full day</option><option value="am">Half day (AM)</option><option value="pm">Half day (PM)</option></select></div></div>
       <label class="leave-wide" id="leave-details-field"><span id="leave-details-label">Additional details (optional)</span><textarea name="details" maxlength="500" placeholder="Specify applicable details"></textarea></label>
-    </div><p class="leave-hint">Leave eligibility, holidays, supporting documents and chargeable days are subject to HR verification.</p>
+    </div>
   </fieldset></div><aside class="aja-side">
     <section class="aja-summary-card aja-employee-summary"><h3>Employee information</h3><div class="aja-person"><span class="name-avatar" id="leave-avatar" aria-hidden="true">—</span><strong id="leave-employee-name">—</strong></div><dl class="aja-summary-list filing-employee-meta"><div><dt>Position</dt><dd id="leave-employee-position">—</dd></div><div><dt>Department / unit</dt><dd id="leave-employee-department">—</dd></div></dl></section>
     <section class="aja-summary-card filing-application-summary leave-application-summary">
@@ -258,7 +258,7 @@
           </div>
         </div>
         <dl class="filing-summary-metrics leave-summary-metrics"><div><dt>Estimated weekdays</dt><dd id="leave-summary-days" class="leave-day-total">—</dd></div><div><dt>Commutation</dt><dd id="leave-summary-commutation">Not requested</dd></div></dl>
-      </div><p class="leave-hint">Estimate only. No automatic deduction from leave credits.</p>
+      </div>
     </section>
   </aside></div></div>
   <p id="leave-form-error" class="form-error hidden" role="alert"></p><div class="aja-form-footer"><span class="aja-filing-note">Submit your leave application for HR review.</span><div class="aja-actions"><button type="reset" class="button outline" id="leave-clear">Clear form</button><button type="submit" class="button primary record-create-action" id="leave-submit" disabled>Submit</button></div></div>
