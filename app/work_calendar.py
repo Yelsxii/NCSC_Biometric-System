@@ -110,25 +110,31 @@ def save_arrangement(payload,actor):
         con.execute("INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?,?,?,?,?)",(actor,"created","work_arrangement",cur.lastrowid,json.dumps(config)))
         return {"id":cur.lastrowid}
 
-def end_arrangement(identifier,actor):
-    stamp = now_local().replace(second=0,microsecond=0).isoformat(sep=" ")
+class EndArrangementInput(BaseModel):
+    model_config = {"extra":"forbid","str_strip_whitespace":True}
+    effective_date: date
+    effective_time: str = Field(default="00:00",pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    reference: str = Field(min_length=1,max_length=140)
+
+def end_arrangement(identifier,payload,actor):
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         row = con.execute("SELECT * FROM work_arrangements WHERE id=?",(identifier,)).fetchone()
         if not row:
             raise HTTPException(404,"Arrangement not found.")
-        if row["start_at"]>=stamp:
-            raise HTTPException(409,"Only a started arrangement can be ended.")
+        if not 2000<=payload.effective_date.year<=2100:
+            raise HTTPException(422,"Choose a valid resumption date.")
+        if row["kind"]=="suspension":
+            end = datetime.combine(payload.effective_date,time.fromisoformat(payload.effective_time))
+        else:
+            end = datetime.combine(payload.effective_date,time.min)
+        stamp = end.isoformat(sep=" ")
+        if stamp<=row["start_at"]:
+            raise HTTPException(422,"Resumption must be after the original start.")
         if row["end_at"] and row["end_at"]<=stamp:
-            raise HTTPException(409,"This arrangement has already ended.")
-        # Day-based schedules and WFH return to normal next day. A suspension
-        # can resume at an exact minute, including today.
-        if row["kind"]!="suspension":
-            stamp = datetime.combine(now_local().date()+timedelta(days=1),time.min).isoformat(sep=" ")
-            if row["end_at"] and row["end_at"]<=stamp:
-                raise HTTPException(409,"This arrangement already ends today.")
+            raise HTTPException(409,"The new end must be earlier than the existing end.")
         con.execute("UPDATE work_arrangements SET end_at=? WHERE id=?",(stamp,identifier))
-        con.execute("INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?,?,?,?,?)",(actor,"ended","work_arrangement",identifier,json.dumps({"previous_end":row["end_at"],"end_at":stamp})))
+        con.execute("INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?,?,?,?,?)",(actor,"ended","work_arrangement",identifier,json.dumps({"previous_end":row["end_at"],"end_at":stamp,"reference":payload.reference})))
     return {"ok":True}
 
 def load_rules(con,start,end):
