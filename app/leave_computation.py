@@ -4,7 +4,7 @@ Form No. 6 (2020), CSC MC 05 s. 2021, RA 11210, RA 11861 and MC 02/16
 s. 2012. See docs/leave-policy-reference.md. Office calendar overrides
 take precedence. The standard Mon-Fri schedule is a pilot assumption.
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from app.holidays import national_holiday, VERIFIED_YEARS, PROVISIONAL_YEARS, planning_holiday
 
 VERSION = "2026-12-04-v4"
@@ -20,14 +20,26 @@ MATERNITY_BASES = {
 }
 STRICT_WORK_LIMITS = {"Paternity Leave": 7, "Special Privilege Leave": 3,
                       "Solo Parent Leave": 7, "Mandatory/Forced Leave": 5}
-VALIDATION_VERSION = "2026-12-04-v5"
+VALIDATION_VERSION = "2026-12-04-v6"
 
-def validate_new_request(leave_type, start, end, session, calculation, detail_option="", allocated_days=0):
+def validate_new_request(leave_type, start, end, session, calculation, detail_option="", allocated_days=0, filed_on=None):
     """Validate dates without guessing eligibility or granting credits."""
     if not 0 <= allocated_days <= 7:
         raise ValueError("Allocated maternity leave must be between 0 and 7 days.")
     if leave_type != "Maternity Leave" and allocated_days:
         raise ValueError("Allocation applies only to maternity leave.")
+    if leave_type == "Vacation Leave":
+        filed_on = filed_on or datetime.now(timezone(timedelta(hours=8))).date()
+        if (start-filed_on).days < 5:
+            calculation["warnings"].append("Filed less than five days in advance; subject to HR review.")
+        if detail_option == "Abroad":
+            calculation["warnings"].append("Secure the applicable travel authority before departure.")
+        if calculation["calendar_days"] >= 30:
+            calculation["warnings"] = [w for w in calculation["warnings"]
+                if w != "Check the applicable clearance requirements on the original form."]
+            calculation["warnings"].append("Submit clearance for money, property and work-related accountabilities.")
+        if calculation.get("work_calendar_changed"):
+            calculation["warnings"].append("For an approved four-day compressed workweek, verify the applicable 1.25 credits per full workday and any schedule exceptions.")
     if leave_type == "Maternity Leave":
         days = calculation["calendar_days"]
         # Keep support for earlier clients, but do not require classification.
@@ -76,7 +88,7 @@ WORK_LIMITS = {
     "Solo Parent Leave": 7, "Special Emergency (Calamity) Leave": 5,
 }
 RULES = {
-    "Vacation Leave": ("working", "File five days ahead when possible; verify vacation credits and location."),
+    "Vacation Leave": ("working", "Vacation leave credits require HR certification."),
     "Mandatory/Forced Leave": ("working", "Five annual forced-leave days; verify prior vacation leave and applicable exceptions."),
     "Sick Leave": ("working", "File on return; advance filing or leave over five days requires applicable medical evidence."),
     "Maternity Leave": ("calendar", "Continuous calendar period; HR verifies the applicable 105/60-day benefit, allocation or extension."),
@@ -157,6 +169,7 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
         warnings.append("Check the applicable clearance requirements on the original form.")
     return {"version":VERSION,"mode":mode,"working_days":working,
             "working_days_estimate":estimate,"working_days_provisional":bool(unknown or provisional),
+            "work_calendar_changed":bool(arrangement_days),
             "calendar_days":calendar_days,"summary_days":calendar_days if mode!="working" else estimate,
             "summary_label":("Estimated working days" if unknown or provisional else "Working days") if mode=="working" else "Calendar duration" if mode=="calendar" else "Selected calendar days",
             "instruction":instruction,"warnings":warnings,"excluded_holidays":excluded}
