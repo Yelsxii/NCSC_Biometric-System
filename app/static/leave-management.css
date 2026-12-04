@@ -199,14 +199,14 @@
 .workspace #leave-list-panel .panel-header{justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
 .workspace #leave-list-panel .panel-header h2{font-size:15px;color:#20375f;font-weight:700}
 .workspace #leave-list-panel .leave-table:not(.hr-filing-table){table-layout:fixed;width:100%;min-width:830px}
-.workspace #leave-list-panel .leave-col-number{width:42px}
-.workspace #leave-list-panel .leave-col-employee{width:21%}
-.workspace #leave-list-panel .leave-col-reference{width:132px}
-.workspace #leave-list-panel .leave-col-filed{width:103px}
-.workspace #leave-list-panel .leave-col-dates{width:184px}
-.workspace #leave-list-panel .leave-col-type{width:auto}
-.workspace #leave-list-panel .leave-col-status{width:145px}
-.workspace #leave-list-panel .leave-col-actions,.workspace #leave-list-panel .actions-column{width:60px;min-width:60px;max-width:60px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-number{width:42px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-employee{width:21%}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-reference{width:132px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-filed{width:103px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-dates{width:184px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-type{width:auto}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-status{width:145px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-actions,.workspace #leave-list-panel .actions-column{width:60px;min-width:60px;max-width:60px}
 .workspace #leave-list-panel .admin-aja-table :is(.leave-col-actions,.actions-column){width:90px;min-width:90px;max-width:90px}
 .workspace #leave-list-panel .leave-number{text-align:center;font-variant-numeric:tabular-nums;padding-inline:4px}
 .workspace #leave-list-panel .leave-reference{font-size:10.5px;overflow-wrap:anywhere}

@@ -266,7 +266,7 @@
       addCell(r.reference,"id-cell leave-reference"+(admin?" admin-aja-reference-cell":""));
       addCell(filedText(r.filed_at),"department-name leave-filed");
       addCell(period(r),"department-name leave-period-cell");
-      addCell(r.leave_type,"profile-position-cell leave-type-cell");
+      addCell(r.leave_type,(admin?"department-name":"profile-position-cell")+" leave-type-cell");
       const status=tr.insertCell(),badge=document.createElement("span");badge.className=admin?"admin-aja-status-chip":"aja-filing-status";badge.dataset.status=r.status;badge.textContent=labels[r.status]||"For review";badge.title=badge.textContent;status.append(badge);
       const cell=tr.insertCell();cell.className="directory-action-cell";
       const button=document.createElement("button");button.type="button";button.dataset.leaveReference=r.reference;
