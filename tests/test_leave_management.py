@@ -26,6 +26,11 @@ def test_leave_filing_and_hr_review(admin):
     payload = {"leave_type":"Vacation Leave","start_date":"2026-12-09","end_date":"2026-12-11",
                "detail_option":"Within the Philippines","details":"Private sample","commutation":"not_requested"}
     headers = login("leave-test-1")
+    quote=client.get("/api/employee-portal/leave/computation",params={
+        "leave_type":"Vacation Leave","start_date":"2026-12-23","end_date":"2026-12-28"})
+    assert quote.status_code==200,quote.text
+    assert quote.json()["working_days"]==2
+    assert quote.json()["calendar_days"]==6
     assert client.post(employee,json=payload).status_code == 403
     assert client.post(employee,json=dict(payload,employee_code="leave-test-2"),headers=headers).status_code == 422
     assert client.post(employee,json=dict(payload,session="am"),headers=headers).status_code == 422
@@ -33,6 +38,8 @@ def test_leave_filing_and_hr_review(admin):
     assert r.status_code == 201, r.text
     ref = r.json()["reference"]
     assert r.json()["estimated_weekdays"] == 3
+    assert r.json()["calculation"]["working_days"] == 3
+    assert r.json()["calculation"]["version"] != "legacy"
     assert r.json()["status"] == "pending"
     assert client.post(employee,json=payload,headers=headers).status_code == 409
     assert "details" not in client.get(employee).json()["applications"][0]

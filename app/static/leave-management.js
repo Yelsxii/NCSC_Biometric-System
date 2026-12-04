@@ -584,7 +584,7 @@
       closePickers();closeActionMenu();
       if(before||!["leave-history","leave-management"].includes(page)){closeLeavePreview();generation++;if(!writing){setBusy(false);if(dialog.open)dialog.close();}}
       if(before||!["leave","leave-history","leave-management"].includes(page))return;
-      if(page==="leave"&&form){const user=identity();if(user){text("leave-employee-name",user.name);text("leave-avatar",user.name?.split(",").map(part=>part.trim()[0]||"").join("").toUpperCase());text("leave-employee-position",user.position);text("leave-employee-department",user.department);}refreshForm();}
+      if(page==="leave"&&form){quoteKey="";const user=identity();if(user){text("leave-employee-name",user.name);text("leave-avatar",user.name?.split(",").map(part=>part.trim()[0]||"").join("").toUpperCase());text("leave-employee-position",user.position);text("leave-employee-department",user.department);}refreshForm();}
       else if(page==="leave-history"||page==="leave-management")void load();
     }
   };

@@ -3,7 +3,7 @@ from contextlib import closing
 from datetime import date, timedelta
 import secrets
 import json
-from app.leave_computation import compute_from_calendar, RULES
+from app.leave_computation import compute_from_calendar
 from typing import Literal
 
 from fastapi import HTTPException
