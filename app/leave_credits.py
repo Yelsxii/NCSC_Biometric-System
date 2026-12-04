@@ -1,0 +1,146 @@
+"""HR-certified balance snapshots. No automatic accrual or payroll deductions.
+
+Annual entitlements have separate year buckets. A snapshot represents the
+remaining balance certified by HR, not an automatically granted allowance.
+"""
+from contextlib import closing
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Literal
+from fastapi import HTTPException
+from pydantic import BaseModel, Field, model_validator
+from app.db import connect
+
+BUCKETS = {"vacation":"Vacation Leave","sick":"Sick Leave","wellness":"Wellness Leave",
+           "special_privilege":"Special Privilege Leave","solo_parent":"Solo Parent Leave",
+           "emergency":"Special Emergency (Calamity) Leave"}
+TYPE_BUCKET = {label:key for key,label in BUCKETS.items()} | {"Mandatory/Forced Leave":"vacation"}
+ANNUAL_CAP = {"wellness":5,"special_privilege":3,"solo_parent":7,"emergency":5}
+
+def today():
+    return datetime.now(timezone(timedelta(hours=8))).date()
+
+def eligible_buckets(category):
+    return list(BUCKETS) if category=="Permanent" else ["wellness"] if category=="COS" else []
+
+class CreditInput(BaseModel):
+    model_config={"extra":"forbid","str_strip_whitespace":True}
+    employee_code: str = Field(min_length=1,max_length=64)
+    bucket: Literal["vacation","sick","wellness","special_privilege","solo_parent","emergency"]
+    year: int = Field(ge=0,le=2100)
+    balance: Decimal = Field(ge=0,le=10000,decimal_places=3)
+    as_of: date
+    reference: str = Field(min_length=1,max_length=240)
+
+    @model_validator(mode="after")
+    def check(self):
+        if self.as_of>today():
+            raise ValueError("Certification date cannot be in the future.")
+        if self.bucket in ANNUAL_CAP:
+            if not 2000<=self.year<=2100 or self.as_of.year!=self.year:
+                raise ValueError("Annual entitlement must be certified within the applicable year.")
+            if self.balance>ANNUAL_CAP[self.bucket]:
+                raise ValueError("Balance exceeds the standard annual entitlement.")
+        elif self.year!=0:
+            raise ValueError("Accumulated credits do not reset annually.")
+        return self
+
+def latest(con,code,bucket,year):
+    row=con.execute("""SELECT id,balance_units,as_of,reference,recorded_at FROM leave_credit_entries
+        WHERE employee_code=? AND bucket=? AND credit_year=? ORDER BY id DESC LIMIT 1""",(code,bucket,year)).fetchone()
+    if not row:
+        return None
+    return {"id":row["id"],"balance":row["balance_units"]/1000,"as_of":row["as_of"],
+            "reference":row["reference"],"recorded_at":row["recorded_at"]}
+
+def has_unreconciled_approval(con,code,bucket,year,snapshot):
+    types=[k for k,v in TYPE_BUCKET.items() if v==bucket]
+    placeholders=",".join("?" for _ in types)
+    row=con.execute(f"""SELECT 1 FROM leave_applications WHERE employee_code=?
+      AND leave_type IN ({placeholders}) AND status='approval_recorded' AND updated_at>=?
+      AND (?=0 OR substr(start_date,1,4)=CAST(? AS TEXT)) LIMIT 1""",
+      (code,*types,snapshot["recorded_at"],year,year)).fetchone()
+    # Same-second certification/approval is deliberately conservative.
+    return bool(row)
+
+def balances(con,code,year,include_history=False):
+    profile=con.execute("SELECT employment_type FROM employee_profiles WHERE employee_code=?",(code,)).fetchone()
+    category=profile[0] if profile else ""
+    result=[]
+    for bucket in eligible_buckets(category):
+        keyyear=year if bucket in ANNUAL_CAP else 0
+        snap=latest(con,code,bucket,keyyear)
+        if snap:
+            snap["needs_reconciliation"]=has_unreconciled_approval(con,code,bucket,keyyear,snap)
+            if not include_history:
+                snap.pop("reference",None)
+                snap.pop("id",None)
+                snap.pop("recorded_at",None)
+        result.append({"bucket":bucket,"label":BUCKETS[bucket],"year":keyyear,"snapshot":snap})
+    return result
+
+def employee_balances(code,year=None):
+    with closing(connect()) as con:
+        return {"year":year or today().year,"balances":balances(con,code,year or today().year)}
+
+def admin_credits(code=None,year=None):
+    year=year or today().year
+    with closing(connect()) as con:
+        employees=[dict(r) for r in con.execute("""SELECT e.employee_code,e.display_name,p.employment_type
+            FROM employees e JOIN employee_profiles p ON p.employee_code=e.employee_code
+            WHERE p.employment_type IN ('Permanent','COS') AND NOT EXISTS
+            (SELECT 1 FROM employee_directory_archive a WHERE a.employee_code=e.employee_code)
+            ORDER BY e.display_name""")]
+        if code is None:
+            return {"employees":employees,"year":year}
+        if code not in {e["employee_code"] for e in employees}:
+            raise HTTPException(404,"Eligible employee not found.")
+        history=[dict(r)|{"balance":r["balance_units"]/1000} for r in con.execute("""SELECT id,bucket,credit_year,
+            balance_units,as_of,reference,recorded_at FROM leave_credit_entries WHERE employee_code=?
+            AND credit_year IN (0,?) ORDER BY id DESC LIMIT 100""",(code,year))]
+        return {"year":year,"balances":balances(con,code,year,True),"history":history}
+
+def record_credit(payload,actor):
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        profile=con.execute("""SELECT employment_type FROM employee_profiles p WHERE employee_code=?
+          AND NOT EXISTS (SELECT 1 FROM employee_directory_archive a WHERE a.employee_code=p.employee_code)""",(payload.employee_code,)).fetchone()
+        if not profile or payload.bucket not in eligible_buckets(profile[0]):
+            raise HTTPException(403,"Credit bucket not available for this employment category.")
+        prior=latest(con,payload.employee_code,payload.bucket,payload.year)
+        if prior and payload.as_of.isoformat()<prior["as_of"]:
+            raise HTTPException(409,"Certification date cannot precede the latest certification.")
+        cur=con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
+          VALUES(?,?,?,?,?,?,?)""",(payload.employee_code,payload.bucket,payload.year,int(payload.balance*1000),payload.as_of.isoformat(),payload.reference,actor))
+        return {"id":cur.lastrowid}
+
+def credit_quote(con,code,leave_type,start,end,calculation):
+    bucket=TYPE_BUCKET.get(leave_type)
+    if not bucket or code is None:
+        return calculation
+    year=start.year if bucket in ANNUAL_CAP else 0
+    snapshot=latest(con,code,bucket,year)
+    result={"bucket":bucket,"label":BUCKETS[bucket],"year":year,"balance":None,"requested":None,"projected":None}
+    calculation["credit_preview"]=result
+    if snapshot is None:
+        calculation["warnings"].append("Leave balance has not yet been certified by HR.")
+        return calculation
+    result.update(balance=snapshot["balance"],as_of=snapshot["as_of"])
+    stale=has_unreconciled_approval(con,code,bucket,year,snapshot)
+    result["needs_reconciliation"]=stale
+    if stale:
+        calculation["warnings"].append("A subsequent approval requires HR balance reconciliation.")
+    if year and start.year!=end.year:
+        calculation["warnings"].append("Annual entitlement must be reviewed separately for each year.")
+        return calculation
+    requested=calculation.get("working_days")
+    if requested is None or calculation.get("working_days_provisional") or calculation.get("compressed_workweek") or any("Work calendar changes" in w for w in calculation["warnings"]):
+        calculation["warnings"].append("Chargeable credits require HR verification for this schedule.")
+        return calculation
+    result["requested"]=requested
+    if stale:
+        return calculation
+    result["projected"]=round(snapshot["balance"]-requested,3)
+    if result["projected"]<0:
+        calculation["warnings"].append("Requested days exceed the last certified balance; HR must determine the applicable treatment.")
+    return calculation
