@@ -439,6 +439,20 @@
     $("leave-submit").disabled=busy||!identity()||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
   }
   if(form){
+    $("leave-download-allocation").addEventListener("click",async()=>{
+      const button=$("leave-download-allocation"),label=button.querySelector("span"),note=$("leave-allocation-download-error"),owner=identity();
+      if(button.disabled||!owner)return;
+      button.disabled=true;label.textContent="Downloading…";note.hidden=true;
+      try{
+        const response=await fetch("/api/employee-portal/leave/forms/6a",{credentials:"same-origin"});
+        if(!response.ok)throw new Error("The PDF is temporarily unavailable. Use View official form or request a copy from HR.");
+        if(!response.headers.get("content-type")?.includes("application/pdf"))throw new Error("The official PDF could not be loaded.");
+        const blob=await response.blob();
+        if(owner!==identity())return;
+        const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="CS-Form-6a-2020.pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      }catch(e){if(owner===identity()){note.textContent=e.message;note.hidden=false;}}
+      finally{button.disabled=false;label.textContent="Download PDF";}
+    });
     $("leave-use-allocation").addEventListener("click",()=>{if(form.elements.leave_type.value==="Others"){form.elements.details.value=allocationLabel;refreshForm();}});
     form.elements.leave_type.addEventListener("change",()=>{updateOptions();refreshForm()});
     form.addEventListener("input",refreshForm);form.addEventListener("change",refreshForm);
