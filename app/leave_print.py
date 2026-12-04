@@ -51,13 +51,18 @@ def position_slot(page, filed):
     """
     def same_row(a, b):
         return abs((a["top"]+a["bottom"])/2-(b["top"]+b["bottom"])/2)<=4
-    positions=page.search(r"\bPOSITION\b",regex=True,case=False,return_chars=True)
-    salaries=page.search(r"(?:5\s*\.\s*)?SALARY\b",regex=True,case=False,return_chars=True)
+    # Underscore is a regex word character; Excel can omit the spaces.
+    positions=page.search(r"(?<![A-Za-z])POSITION(?![A-Za-z])",regex=True,case=False,return_chars=True)
+    salaries=page.search(r"(?:5\s*\.\s*)?SALARY(?![A-Za-z])",regex=True,case=False,return_chars=True)
     pairs=[(a,b) for a in positions for b in salaries
            if same_row(a,b) and 0 < b["x0"]-a["x1"] < 300
            and abs((a["top"]+a["bottom"])/2-(filed[1]+filed[3])/2)<25]
     if len(pairs)!=1:
-        raise ValueError("Cannot uniquely locate the Position/Salary fields on the original filing row. Inspect blank.pdf.")
+        raise ValueError(
+            f"Cannot uniquely locate Position/Salary on the filing row: "
+            f"{len(positions)} Position labels, {len(salaries)} Salary labels, "
+            f"{len(pairs)} matching row pairs. Inspect blank.pdf."
+        )
     a,b=pairs[0]
     left,right=a["x1"],b["x0"]
     # Some Excel exports separate the section number from SALARY.
