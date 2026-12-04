@@ -1332,6 +1332,21 @@ def admin_aja_cancellation_review(reference: str, payload: AdminAjaCancellationI
         return {"filing": filing_metadata(con, row)}
 
 
+from app.leave_credits import CreditInput, admin_credits, record_credit
+
+@app.get("/api/leave/credits")
+def admin_leave_credits(response: Response, employee_code: str | None = None, year: int | None = None, user=Depends(require_admin)):
+    response.headers["Cache-Control"] = "no-store"
+    if year is not None and not 2000<=year<=2100:
+        raise HTTPException(422,"Invalid credit year.")
+    return admin_credits(employee_code,year)
+
+@app.post("/api/leave/credits")
+def admin_record_leave_credit(payload: CreditInput,request: Request,response: Response,user=Depends(require_admin)):
+    require_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    return record_credit(payload,user["id"])
+
 @app.get("/api/leave/applications")
 def admin_leave_list(response: Response,user=Depends(require_admin)):
     response.headers["Cache-Control"] = "no-store"
