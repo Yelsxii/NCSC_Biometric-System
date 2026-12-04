@@ -208,7 +208,7 @@
     form.querySelector(".aja-form-body").addEventListener("scroll",()=>{if(isOpen())place();},{passive:true});
     refresh();return {refresh,close};
   }
-  function setBusy(value){busy=value;dialog.querySelectorAll("button,input,textarea").forEach(b=>b.disabled=value);if(admin)updateReviewActions();if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
+  function setBusy(value){busy=value;dialog.querySelectorAll("button,input,textarea").forEach(b=>b.disabled=value);if(admin)updateReviewActions();syncLeavePreviewControls();if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
   function reset(){
     closeLeavePreview();
     closePickers();closeActionMenu();generation++;rows=[];selected=null;busy=false;writing=false;if(dialog.open)dialog.close();
@@ -352,24 +352,12 @@
     });
     $("leave-new").addEventListener("click",()=>selectPage("leave"));
   }
-  function addDetail(list,label,value){
-    const div=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");div.dataset.field=label;dt.textContent=label;dd.textContent=value||"—";div.append(dt,dd);list.append(div);
-  }
-  function addReviewSection(host,title,fields,kind){
-    const visible=fields.filter(([,value,optional])=>!optional||String(value??"").trim());
-    if(!visible.length)return;
-    const section=document.createElement("section");section.className="leave-review-section";section.dataset.section=kind;
-    const heading=document.createElement("h4");heading.textContent=title;
-    const list=document.createElement("dl");list.className="travel-dialog-details";
-    for(const [label,value] of visible)addDetail(list,label,value);
-    section.append(heading,list);host.append(section);
-  }
   function updateReviewActions(){
     if(!admin)return;
     const checked=$("leave-certification-verified").checked,signed=$("leave-signed-verified").checked;
     dialog.querySelectorAll("[data-leave-action]").forEach(b=>{
       const a=b.dataset.leaveAction;
-      b.disabled=busy||(a.startsWith("recommend")&&!checked)||(a.startsWith("record_")&&!signed);
+      b.disabled=busy||(a.startsWith("recommend")&&(!checked||formPages.length!==2))||(a.startsWith("record_")&&(!signed||formPages.length!==2));
     });
   }
   if(admin){
@@ -386,16 +374,15 @@
       if(!admin){$("leave-cancel-confirm").hidden=true;const cancel=dialog.querySelector("[data-leave-action=cancel]");cancel.textContent="Cancel filing";delete cancel.dataset.confirm;}
       const status=$("leave-review-status");status.dataset.status=r.status;status.textContent=labels[r.status]||"For review";
       text("leave-review-reference",r.reference);text("leave-review-filed",filedText(r.filed_at));
+      text("leave-review-employee",r.employee_name);text("leave-review-type",r.leave_type);text("leave-review-period",period(r));
       const list=$("leave-review-data");list.replaceChildren();
-      const duration=r.session==="am"?"Half-day AM":r.session==="pm"?"Half-day PM":"Full day";
-      const dates=dateText(r.start_date)+(r.end_date!==r.start_date?" – "+dateText(r.end_date):"");
+      function field(host,label,value){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;div.append(name,data);host.append(div);}
       const detailLabel=["Vacation Leave","Special Privilege Leave"].includes(r.leave_type)?"Location":r.leave_type==="Sick Leave"?"Classification":r.leave_type==="Study Leave"?"Purpose of study leave":"Details of leave";
-      addReviewSection(list,"Employee information",[["Employee",r.employee_name],["Position",r.position],["Department / unit",r.department]],"employee");
-      addReviewSection(list,"Details of leave",[["Type of leave",r.leave_type],[detailLabel,r.detail_option,true],["Additional details",r.details,true]],"leave");
-      addReviewSection(list,"Leave period and commutation",[["Inclusive dates",dates],["Duration",duration],["Estimated weekdays",r.estimated_weekdays==null?"—":String(r.estimated_weekdays)],["Commutation",r.commutation==="requested"?"Requested":"Not requested"]],"period");
+      field(list,detailLabel,r.detail_option);field(list,"Additional details",r.details);
+      field(list,"Estimated weekdays",r.estimated_weekdays);field(list,"Commutation",r.commutation==="requested"?"Requested":"Not requested");
       const recommendation=r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"";
       const history=$("leave-review-history");history.replaceChildren();
-      addReviewSection(history,"Recorded HR action",[["Recommendation",recommendation,true],["Recommendation remarks",r.recommendation_note,true],["Decision / return remarks",r.status==="recommended"?"":r.review_note,true],["Previous office reference",r.decision_reference,true]],"action");
+      field(history,"Recommendation",recommendation);field(history,"Recommendation remarks",r.recommendation_note);field(history,"Decision / return remarks",r.status==="recommended"?"":r.review_note);field(history,"Previous office reference",r.decision_reference);
       history.hidden=!history.childElementCount;
       error("leave-review-error","");
       if(admin){
@@ -409,8 +396,10 @@
         $("leave-review-note").value="";$("leave-certification-verified").checked=false;$("leave-signed-verified").checked=false;updateReviewActions();
       }
       dialog.querySelectorAll("[data-leave-action]").forEach(b=>{const action=b.dataset.leaveAction;b.hidden=admin?(r.status==="pending"?!["recommend","recommend_disapproval","return"].includes(action):r.status==="recommended"?!action.startsWith("record_"):true):r.status!=="pending";});
+      closeLeavePreview();
       dialog.showModal();
-      for(const pane of dialog.querySelectorAll(".leave-review-body,.leave-record-sheet,.leave-review-panel-content"))pane.scrollTop=0;
+      dialog.querySelector(".admin-aja-review-panel").scrollTop=0;
+      void loadLeavePreview(r.reference,owner);
       if(focusCancel&&!admin&&r.status==="pending")dialog.querySelector("[data-leave-action=cancel]").focus({preventScroll:true});
       if(admin&&rows.some(row=>row.reference===reference&&row.unread)){
         try{await api("/api/admin/filings/leave/"+encodeURIComponent(reference)+"/seen",{method:"POST",body:JSON.stringify({})});
@@ -420,69 +409,76 @@
     }catch(e){if(isCurrent(owner,token))text("leave-count",e.message)}
     finally{if(isCurrent(owner,token))setBusy(false)}
   }
-  const preview=$("leave-form-preview-dialog"),paper=$("leave-form-preview-image"),stage=$("leave-form-preview-stage");
-  let formPages=[],formPdfUrl=null,formPreviewEpoch=0,formIndex=0,formScale=null,formRef="",formVersion="",printFrame=null;
+  const preview=dialog,paper=$("leave-form-preview-image"),stage=$("leave-form-preview-stage");
+  let formPages=[],formPdfUrl=null,formPreviewEpoch=0,formIndex=0,formScale=.75,formRef="",formVersion="",printFrame=null,printLoading=false;
   function clearLeavePrint(){printFrame?.remove();printFrame=null;}
+  function syncLeavePreviewControls(){
+    const ready=formPages.length===2;
+    $("leave-form-page-prev").disabled=busy||!ready||formIndex===0;
+    $("leave-form-page-next").disabled=busy||!ready||formIndex===1;
+    for(const id of ["leave-form-zoom-out","leave-form-zoom-in","leave-form-zoom-fit"])$(id).disabled=busy||!ready;
+    if(!admin){$("leave-form-print").disabled=busy||!formPdfUrl||printLoading;$("leave-form-download").disabled=busy||!formPdfUrl;}
+    $("leave-form-retry").disabled=busy;
+  }
   function closeLeavePreview(){
-    formPreviewEpoch++;clearLeavePrint();
-    if(preview.open)preview.close();
+    formPreviewEpoch++;clearLeavePrint();printLoading=false;
     if(formPdfUrl)URL.revokeObjectURL(formPdfUrl);
-    formPdfUrl=null;formPages=[];formRef="";formVersion="";paper.hidden=true;paper.removeAttribute("src");
+    formPdfUrl=null;formPages=[];formRef="";formVersion="";formIndex=0;paper.hidden=true;paper.removeAttribute("src");
+    preview.classList.remove("is-loading","preview-failed");
+    $("leave-form-preview-loading").hidden=true;$("leave-form-preview-zoom").hidden=true;$("leave-form-page-nav").hidden=true;
+    $("leave-form-preview-error").hidden=true;$("leave-form-preview-warnings").hidden=true;$("leave-form-retry").hidden=true;
+    syncLeavePreviewControls();if(admin)updateReviewActions();
   }
   function applyLeaveZoom(){
-    if(!formPages.length)return;
-    const fit=Math.max(80,Math.min(stage.clientWidth-28,(stage.clientHeight-32)*612/936));
-    const width=formScale===null?fit:612*formScale;
-    paper.style.width=width+"px";
-    $("leave-form-zoom-value").textContent=formScale===null?"Fit":Math.round(formScale*100)+"%";
+    if(!formPages.length||!preview.open)return;
+    if(formScale===null){
+      const style=getComputedStyle(stage),px=v=>parseFloat(v)||0;
+      const width=stage.clientWidth-px(style.paddingLeft)-px(style.paddingRight),height=stage.clientHeight-px(style.paddingTop)-px(style.paddingBottom);
+      if(width>0&&height>0)fitScale=Math.max(.12,Math.min(width/816,height/1248,1));
+    }
+    const zoom=formScale??fitScale;
+    paper.style.width=Math.round(816*zoom)+"px";paper.style.height=Math.round(1248*zoom)+"px";
+    $("leave-form-zoom-value").textContent=Math.round(zoom*100)+"%";
+    $("leave-form-zoom-fit").setAttribute("aria-pressed",String(formScale===null));
   }
+  let fitScale=.75;
   function showLeavePage(index){
     if(!formPages[index])return;
     formIndex=index;paper.src="data:image/png;base64,"+formPages[index];paper.hidden=false;
-    $("leave-form-front").setAttribute("aria-pressed",String(index===0));
-    $("leave-form-back").setAttribute("aria-pressed",String(index===1));
-    stage.scrollTop=0;stage.scrollLeft=0;applyLeaveZoom();
+    $("leave-form-page-count").textContent=(index+1)+" / 2";
+    stage.scrollTop=0;stage.scrollLeft=0;applyLeaveZoom();requestAnimationFrame(applyLeaveZoom);syncLeavePreviewControls();
   }
-  $("leave-form-preview-close").addEventListener("click",closeLeavePreview);
-  preview.addEventListener("cancel",e=>{e.preventDefault();closeLeavePreview();});
-  preview.addEventListener("close",()=>{if(!preview.open&&formRef)closeLeavePreview();});
-  $("leave-form-front").addEventListener("click",()=>showLeavePage(0));
-  $("leave-form-back").addEventListener("click",()=>showLeavePage(1));
+  $("leave-form-page-prev").addEventListener("click",()=>showLeavePage(formIndex-1));
+  $("leave-form-page-next").addEventListener("click",()=>showLeavePage(formIndex+1));
   $("leave-form-zoom-fit").addEventListener("click",()=>{formScale=null;applyLeaveZoom();});
-  $("leave-form-zoom-out").addEventListener("click",()=>{formScale=Math.max(.35,(formScale??paper.clientWidth/612)-.15);applyLeaveZoom();});
-  $("leave-form-zoom-in").addEventListener("click",()=>{formScale=Math.min(2.2,(formScale??paper.clientWidth/612)+.15);applyLeaveZoom();});
+  $("leave-form-zoom-out").addEventListener("click",()=>{formScale=Math.max(.12,(formScale??fitScale)-.15);applyLeaveZoom();});
+  $("leave-form-zoom-in").addEventListener("click",()=>{formScale=Math.min(2,(formScale??fitScale)+.15);applyLeaveZoom();});
   if(typeof ResizeObserver!=="undefined")new ResizeObserver(()=>{if(preview.open&&formScale===null)applyLeaveZoom();}).observe(stage);
-  $("leave-view-form").addEventListener("click",async()=>{
-    if(busy||!selected||!identity())return;
-    closeLeavePreview();const owner=identity(),ref=selected.reference,epoch=++formPreviewEpoch;
-    formRef=ref;formScale=null;formIndex=0;
-    $("leave-form-preview-reference").textContent=ref;
-    $("leave-form-preview-error").hidden=true;$("leave-form-preview-warnings").hidden=true;
-    $("leave-form-preview-loading").hidden=false;$("leave-form-preview-loading").textContent="Loading form…";
-    $("leave-form-preview-zoom").hidden=true;
-    $("leave-form-front").disabled=true;$("leave-form-back").disabled=true;
-    if(!admin){$("leave-form-print").disabled=true;$("leave-form-download").disabled=true;}
-    preview.showModal();
+  $("leave-form-retry").addEventListener("click",()=>{if(selected&&!busy&&identity())void loadLeavePreview(selected.reference,identity());});
+  async function loadLeavePreview(ref,owner){
+    closeLeavePreview();const epoch=++formPreviewEpoch;
+    formRef=ref;formScale=.75;fitScale=.75;formIndex=0;
+    preview.classList.add("is-loading");
+    $("leave-form-preview-loading").hidden=false;
+    const loading=$("leave-form-preview-loading");loading.replaceChildren();const spinner=document.createElement("span");spinner.setAttribute("aria-hidden","true");loading.append(spinner,document.createTextNode("Preparing document…"));
     try{
       const result=await request(listPath+"/"+encodeURIComponent(ref)+"/document");
-      if(epoch!==formPreviewEpoch||owner!==identity()||!preview.open)return;
+      if(epoch!==formPreviewEpoch||owner!==identity()||!preview.open||selected?.reference!==ref)return;
       if(!Array.isArray(result.previews)||result.previews.length!==2)throw Error("Expected two original Folio pages.");
-      formPages=result.previews;formVersion=result.version||"";$("leave-form-preview-loading").hidden=true;$("leave-form-preview-zoom").hidden=false;
-      $("leave-form-front").disabled=false;$("leave-form-back").disabled=false;
+      formPages=result.previews;formVersion=result.version||"";
+      preview.classList.remove("is-loading");loading.hidden=true;
+      $("leave-form-preview-zoom").hidden=false;$("leave-form-page-nav").hidden=false;
       if(result.warnings?.length){$("leave-form-preview-warnings").textContent=result.warnings.join(" ");$("leave-form-preview-warnings").hidden=false;}
-      if(!admin&&result.pdf){
-        const bytes=Uint8Array.from(atob(result.pdf),ch=>ch.charCodeAt(0));
-        formPdfUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
-        $("leave-form-print").disabled=false;$("leave-form-download").disabled=false;
-      }
+      if(!admin&&result.pdf){const bytes=Uint8Array.from(atob(result.pdf),ch=>ch.charCodeAt(0));formPdfUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));}
       showLeavePage(0);
-    }catch(e){if(epoch===formPreviewEpoch&&preview.open){$("leave-form-preview-loading").hidden=true;$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;}}
-  });
+    }catch(e){if(epoch===formPreviewEpoch&&preview.open){formPages=[];paper.hidden=true;preview.classList.remove("is-loading");preview.classList.add("preview-failed");loading.hidden=false;loading.textContent="Document preview unavailable";$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;$("leave-form-retry").hidden=false;}}
+    finally{if(epoch===formPreviewEpoch){syncLeavePreviewControls();if(admin)updateReviewActions();}}
+  }
   if(!admin){
     $("leave-form-download").addEventListener("click",()=>{if(formPdfUrl&&identity()){const a=document.createElement("a");a.href=formPdfUrl;a.download=formRef+".pdf";a.click();}});
     $("leave-form-print").addEventListener("click",async()=>{
-      if(!formPdfUrl||!identity()||formPages.length!==2||printFrame)return;
-      const owner=identity(),epoch=formPreviewEpoch,button=$("leave-form-print");button.disabled=true;
+      if(!formPdfUrl||!identity()||formPages.length!==2||printFrame||printLoading)return;
+      const owner=identity(),epoch=formPreviewEpoch,button=$("leave-form-print");printLoading=true;button.disabled=true;
       try{
         const fresh=await request(listPath+"/"+encodeURIComponent(formRef)+"/document?print_ready=true");
         if(owner!==identity()||epoch!==formPreviewEpoch||!preview.open)return;
@@ -496,20 +492,21 @@
         if(owner!==identity()||epoch!==formPreviewEpoch||!preview.open)return;
         frame.contentWindow.focus();frame.contentWindow.print();
       }catch(e){if(epoch===formPreviewEpoch&&preview.open){$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;}}
-      finally{if(epoch===formPreviewEpoch){clearLeavePrint();button.disabled=!formPdfUrl;}}
+      finally{if(epoch===formPreviewEpoch){clearLeavePrint();printLoading=false;syncLeavePreviewControls();}}
     });
   }
   function close(){if(!busy&&dialog.open)dialog.close()}
   $("leave-close").addEventListener("click",close);
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
-  dialog.addEventListener("close",()=>{selected=null;$("leave-review-data").replaceChildren();$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){$("leave-review-note").value="";$("leave-certification-verified").checked=false;$("leave-signed-verified").checked=false;updateReviewActions()}});
+  dialog.addEventListener("close",()=>{if(dialog.open)return;closeLeavePreview();selected=null;$("leave-review-data").replaceChildren();$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){$("leave-review-note").value="";$("leave-certification-verified").checked=false;$("leave-signed-verified").checked=false;updateReviewActions()}});
   dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.addEventListener("click",async()=>{
     if(busy||!selected)return;
     const action=b.dataset.leaveAction,owner=identity(),token=generation,ref=selected.reference;
     const payload=admin?{action,note:$("leave-review-note").value.trim(),recommendation_verified:$("leave-certification-verified").checked,signed_decision_verified:$("leave-signed-verified").checked}:{};
     if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason for returning this application.");return;}
     if(["recommend_disapproval","record_disapproved"].includes(action)&&!payload.note){error("leave-review-error","Enter the reason for disapproval.");$("leave-review-note").focus();return;}
+    if((action.startsWith("recommend")||action.startsWith("record_"))&&formPages.length!==2){error("leave-review-error","Open the original form before recording the decision.");return;}
     if(action.startsWith("recommend")&&!payload.recommendation_verified){error("leave-review-error","Confirm the signed application and applicable leave-credit certification.");return;}
     if(action.startsWith("record_")&&!payload.signed_decision_verified){error("leave-review-error","Confirm the signed final decision.");return;}
     if(action==="cancel"&&!confirmCancel){confirmCancel=true;$("leave-cancel-confirm").hidden=false;b.textContent="Confirm cancellation";b.dataset.confirm="true";return;}

@@ -221,148 +221,32 @@
 .workspace #leave-list-panel .profile-select-menu::-webkit-scrollbar{display:none}
 #leave-action-menu button[data-action=cancel]{color:#a13b4e}
 #leave-action-menu button[data-action=cancel]:is(:hover,:focus-visible){color:#d0183d;background:transparent}
-/* Compact filing viewer using the existing Travel Order modal components. */
-#leave-review-dialog{box-sizing:border-box;width:min(790px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 28px);padding:0;overflow:hidden;background:#e5edf7;border:1px solid #dce6f4}
-#leave-review-dialog[open]{display:flex;flex-direction:column;animation:workspace-toast-enter .22s ease both}
-#leave-review-dialog .travel-draft-header{flex:none}
-#leave-review-dialog .travel-draft-header h2{margin:0;color:#20375f;font-size:15px;font-weight:700}
-#leave-review-dialog .travel-dialog-close svg{width:18px;height:18px}
-#leave-review-dialog .leave-review-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,260px);gap:10px;align-items:stretch;min-height:0;overflow:auto;padding:10px;scrollbar-width:thin;scrollbar-color:#c1cfe3 transparent}
-#leave-review-dialog .travel-record-sheet{box-shadow:none;padding:14px;min-width:0}
-#leave-review-dialog .travel-record-heading{margin:0 0 10px}
-#leave-review-dialog .travel-record-heading h3{font-size:12px}
-#leave-review-dialog .travel-dialog-details{display:grid;margin:0;gap:10px 14px;align-items:start}
-#leave-review-dialog .travel-dialog-details>div{min-height:0;padding:0;background:transparent;border:0}
-#leave-review-dialog .travel-dialog-details dt{font-size:11px;color:#657997;margin:0 0 3px}
-#leave-review-dialog .travel-dialog-details dd{min-height:0;padding:0;border:0;border-radius:0;background:transparent;line-height:1.45;font-size:12px;font-weight:600}
-#leave-review-dialog .travel-dialog-details>div[data-field="Employee"]{grid-column:1/-1;padding:10px 12px;background:#eef3f9;border-radius:8px}
-#leave-review-dialog .travel-dialog-details>div[data-field="Employee"] dd{font-size:14px;font-weight:700}
-#leave-review-dialog .travel-dialog-details>div:is([data-field="Additional details"],[data-field="Review remarks"],[data-field="Signed decision reference"]){grid-column:1/-1}
-#leave-review-dialog .travel-dialog-details>div[data-field="Type of leave"] dd{color:#244b9a;font-size:13px;font-weight:700}
-#leave-review-dialog .leave-review-panel{display:flex;flex-direction:column;min-width:0;gap:10px;padding:12px;background:#f8faff;border:1px solid #dce5f2;border-radius:12px;max-height:none;overflow:visible}
-#leave-review-dialog .travel-dialog-context{gap:8px}
-#leave-review-dialog #leave-review-controls{display:flex;flex-direction:column;gap:9px}
-#leave-review-dialog .leave-review-body label{display:block;font-size:11px;color:#52688a;font-weight:600}
-#leave-review-dialog .leave-review-body :is(input,textarea){display:block;box-sizing:border-box;width:100%;margin-top:4px;background:#fff;border:1px solid #dce5f2;border-radius:7px;padding:8px;color:#243e68;font:inherit;transition:border-color .18s ease,box-shadow .18s ease}
-#leave-review-dialog .leave-review-body textarea{min-height:64px;resize:vertical}
-#leave-review-dialog .leave-review-body :is(input,textarea):focus{border-color:#7295ce;box-shadow:0 0 0 2px #244b9a12;outline:none}
-#leave-review-dialog .travel-preview-panel .travel-draft-footer{margin-top:auto;padding:0;gap:7px;border:0;flex-wrap:wrap;justify-content:flex-end}
-#leave-review-dialog .travel-draft-footer .button{display:inline-flex;align-items:center;justify-content:center;flex:1 1 auto;height:33px;min-height:33px;padding:0 10px;border:0;border-radius:8px;font-size:11px;font-weight:650;line-height:1.2;white-space:nowrap;box-shadow:none;transition:background-color .22s ease,color .22s ease,transform .22s ease,box-shadow .22s ease}
-#leave-review-dialog .travel-draft-footer .button.primary{background:#244b9a;color:#fff}
-#leave-review-dialog .travel-draft-footer .button.primary:not(:disabled):is(:hover,:focus-visible){background:#173b83;transform:translateY(-1px);box-shadow:0 3px 8px #244b9a22}
-#leave-review-dialog .travel-draft-footer :is([data-leave-action=cancel],[data-leave-action=return],[data-leave-action=record_disapproved]){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
-#leave-review-dialog .travel-draft-footer :is([data-leave-action=cancel],[data-leave-action=return],[data-leave-action=record_disapproved]):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft-hover,#f1c7d3);color:var(--filing-danger-ink,#92213f);transform:translateY(-1px);box-shadow:0 3px 8px var(--filing-danger-shadow,#92213f18)}
-#leave-review-dialog .travel-draft-footer [data-leave-action=cancel][data-confirm]:not(:disabled){background:var(--filing-danger,#ac304a);color:#fff}
-#leave-review-dialog .travel-draft-footer .button:focus-visible{outline:2px solid #7095d1;outline-offset:2px}
-#leave-review-dialog .travel-draft-footer .button:not(:disabled):active{transform:scale(.98);box-shadow:none}
-#leave-review-dialog .travel-draft-footer .button:disabled{background:#e1e8f3;color:#8293b0;opacity:1;cursor:not-allowed;transform:none;box-shadow:none}
-#leave-review-dialog .leave-cancel-confirm{margin:0;padding:9px 10px;border-radius:8px;background:#fcecf0;color:#92213f;font-size:11px;line-height:1.5}
+
+/* The leave viewer uses the AJA document workspace, controls and typography.
+   Only leave-specific content and action arrangement are defined here. */
+#leave-review-dialog{inset:0;margin:auto}
 #leave-review-dialog [hidden]{display:none!important}
-#leave-review-dialog .travel-draft-footer:not(:has(button:not([hidden]))){display:none}
-@media(max-width:640px){#leave-review-dialog .leave-review-body{grid-template-columns:minmax(0,1fr);padding:8px}#leave-review-dialog .travel-preview-panel{grid-row:auto}}
-@media(max-width:360px){#leave-review-dialog .travel-dialog-details{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){#leave-review-dialog[open]{animation:none}#leave-review-dialog :is(button,input,textarea){transition:none;transform:none!important}}
-
-/* Form-aligned grouping: applicant, leave details, period and recorded action. */
-#leave-review-dialog .leave-review-sections{display:grid;gap:12px;align-content:start;min-width:0}
-#leave-review-dialog .leave-review-section{min-width:0;padding:11px 12px;background:#f2f5fa;border:0;border-radius:9px}
-#leave-review-dialog .leave-review-section h4,#leave-review-dialog .leave-stage-guidance h4{margin:0 0 9px;color:#385780;font-size:11px;line-height:1.4;font-weight:700}
-#leave-review-dialog .leave-review-section .travel-dialog-details{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
-#leave-review-dialog .leave-review-section .travel-dialog-details>div[data-field="Employee"]{padding:0 0 8px;border-radius:0;background:transparent;border-bottom:1px solid #dce5f2}
-#leave-review-dialog .leave-review-section[data-section=leave] .travel-dialog-details>div[data-field="Additional details"]{padding-top:8px;border-top:1px solid #dce5f2}
-#leave-review-dialog .leave-review-section[data-section=period] .travel-dialog-details>div[data-field="Inclusive dates"]{grid-column:1/-1}
-#leave-review-dialog .leave-review-section[data-section=period] .travel-dialog-details>div[data-field="Inclusive dates"] dd{font-weight:700;color:#244b9a;font-size:13px}
-#leave-review-dialog .leave-review-section[data-section=period] .travel-dialog-details>div[data-field="Duration"] dd{display:inline-flex;width:auto;max-width:100%;align-self:flex-start;padding:3px 8px;background:#dce8fa;border-radius:999px;color:#244b9a;font-size:10px;font-weight:650}
-#leave-review-dialog .leave-stage-guidance{padding:10px;background:#eef3f9;border-radius:8px}
-#leave-review-dialog .leave-stage-guidance h4{margin-bottom:5px}
-#leave-review-dialog .leave-reference-hint{display:block;margin-top:5px;color:#657997;font-size:10px;font-weight:400;line-height:1.4}
-@media(max-width:420px){#leave-review-dialog .leave-review-section .travel-dialog-details{grid-template-columns:minmax(0,1fr)}}
-
-/* Form No. 6 recommendation and signed-decision verification. */
-#leave-review-dialog .leave-review-body .admin-aja-verification{position:relative;display:flex;flex-direction:row;align-items:center;gap:9px;font-size:11px;font-weight:550;line-height:1.45;color:#385780;padding:10px;border:1px solid #dce5f1;border-radius:9px;background:#f7faff;cursor:pointer;transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease}
-#leave-review-dialog .leave-review-body .admin-aja-verification:not(:has(input:disabled)):hover{background:#edf4ff;border-color:#b9cdef}
-#leave-review-dialog .leave-review-body .admin-aja-verification:has(input:checked){background:#e7effc;border-color:#aec5e8}
-#leave-review-dialog .leave-review-body .admin-aja-verification:has(input:disabled){cursor:default;opacity:.65}
-#leave-review-dialog .leave-review-body .admin-aja-verification input{position:absolute;width:18px;height:18px;min-height:18px;margin:0;padding:0;opacity:0;cursor:pointer}
-#leave-review-dialog .leave-review-body .admin-aja-check-visual{display:grid;place-items:center;flex:0 0 18px;width:18px;height:18px;box-sizing:border-box;border:1px solid #aabbd4;border-radius:5px;background:#fff;color:#fff;pointer-events:none;transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease,transform .18s ease}
-#leave-review-dialog .leave-review-body .admin-aja-check-visual svg{width:15px;height:15px;display:block}
-#leave-review-dialog .leave-review-body .admin-aja-check-visual path{stroke-dasharray:1;stroke-dashoffset:1;opacity:0;transition:stroke-dashoffset .2s ease,opacity .16s ease}
-#leave-review-dialog .leave-review-body .admin-aja-verification input:checked+.admin-aja-check-visual{background:#244b9a;border-color:#244b9a;box-shadow:0 2px 6px #244b9a26}
-#leave-review-dialog .leave-review-body .admin-aja-verification input:checked+.admin-aja-check-visual path{stroke-dashoffset:0;opacity:1}
-#leave-review-dialog .leave-review-body .admin-aja-verification input:focus-visible+.admin-aja-check-visual{outline:2px solid #7295ce;outline-offset:3px}
-#leave-review-dialog .leave-review-body .admin-aja-verification:not(:has(input:disabled)):active .admin-aja-check-visual{transform:scale(.92)}
-@media(prefers-reduced-motion:reduce){#leave-review-dialog .leave-review-body :is(.admin-aja-verification,.admin-aja-check-visual,.admin-aja-check-visual path){transition:none;transform:none}}
-#leave-review-dialog .travel-draft-footer:has([data-leave-action=recommend]:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
-#leave-review-dialog .travel-draft-footer [data-leave-action=recommend_disapproval]{background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
-#leave-review-dialog .travel-draft-footer [data-leave-action=recommend_disapproval]:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft-hover,#f1c7d3);color:var(--filing-danger-ink,#92213f)}
-#leave-review-dialog .travel-draft-footer [data-leave-action=recommend_disapproval]:disabled{background:#e1e8f3;color:#8293b0}
-/* Compact record viewer: information stays grouped, without tall stacked
-   cards or an empty sidebar forcing the entire dialog to scroll. */
-#leave-review-dialog{width:min(760px,calc(100vw - 28px));height:fit-content;min-height:0;max-height:calc(100dvh - 28px);inset:0;margin:auto}
-#leave-review-dialog .travel-draft-header{padding:9px 14px}
-#leave-review-dialog .leave-review-body{flex:0 1 auto;grid-template-columns:minmax(0,1fr) minmax(0,260px);grid-template-rows:minmax(0,1fr);gap:9px;padding:9px;overflow:hidden;align-items:stretch}
-#leave-review-dialog .leave-record-sheet{min-height:0;overflow:auto;padding:11px;scrollbar-width:thin;scrollbar-color:#c1cfe3 transparent}
-#leave-review-dialog .travel-record-heading{margin:0 0 8px}
-#leave-review-dialog .travel-record-heading h3{margin:0;line-height:1.4}
-#leave-review-dialog .leave-review-sections{gap:7px}
-#leave-review-dialog .leave-review-section{padding:8px 10px;border-radius:8px}
-#leave-review-dialog .leave-review-section h4{font-size:11px;color:#203b67;line-height:1.35;margin:0 0 6px}
-#leave-review-dialog .leave-review-section .travel-dialog-details{gap:6px 10px}
-#leave-review-dialog .leave-review-section .travel-dialog-details dt{font-size:10.5px;line-height:1.3;margin:0 0 2px}
-#leave-review-dialog .leave-review-section .travel-dialog-details dd{font-size:11.5px;line-height:1.35}
-#leave-review-dialog .leave-review-section .travel-dialog-details>div[data-field="Employee"]{padding:0 0 5px}
-#leave-review-dialog .leave-review-section .travel-dialog-details>div[data-field="Employee"] dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#leave-review-dialog .leave-review-section .travel-dialog-details>div[data-field="Employee"] dd{font-size:13px;line-height:1.4}
-#leave-review-dialog .leave-review-section .travel-dialog-details>div[data-field="Type of leave"] dd{font-size:12px}
-#leave-review-dialog .leave-review-section[data-section=leave] .travel-dialog-details>div[data-field="Additional details"]{padding-top:5px}
-#leave-review-dialog .leave-review-section[data-section=period] .travel-dialog-details{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
-#leave-review-dialog .leave-review-section[data-section=period] .travel-dialog-details>div[data-field="Inclusive dates"]{grid-column:auto}
-#leave-review-dialog .leave-review-section[data-section=period] .travel-dialog-details>div[data-field="Inclusive dates"] dd{font-size:12px}
-#leave-review-dialog .leave-review-section[data-section=period] .travel-dialog-details>div[data-field="Duration"] dd{font-size:10px;padding:2px 7px}
-#leave-review-dialog .leave-review-panel{grid-row:1;min-height:0;gap:7px;padding:10px;overflow:hidden;box-shadow:none;backdrop-filter:none}
-#leave-review-dialog .leave-review-panel>.travel-preview-heading{flex:none}
-#leave-review-dialog .leave-review-panel-content{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#c1cfe3 transparent}
-#leave-review-dialog .leave-review-panel-content>*{flex:none;min-width:0}
-#leave-review-dialog .leave-review-panel .travel-dialog-context{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:6px 10px;padding:8px}
-#leave-review-dialog .leave-review-panel .travel-dialog-context>div{gap:2px}
-#leave-review-dialog .leave-review-panel .travel-dialog-context dd{font-size:10.5px}
-#leave-review-dialog .leave-review-section[data-section=action] .travel-dialog-details{grid-template-columns:minmax(0,1fr)}
-#leave-review-dialog .leave-stage-guidance{padding:8px}
-#leave-review-dialog .leave-stage-guidance h4{margin:0 0 3px}
-#leave-review-dialog #leave-review-controls{gap:7px}
-#leave-review-dialog .leave-review-body textarea{min-height:48px;height:52px;padding:7px;resize:vertical}
-#leave-review-dialog .leave-review-body .admin-aja-verification{padding:8px;gap:7px}
-#leave-review-dialog .travel-preview-panel .travel-draft-footer{flex:none;margin-top:0;padding-top:7px;border-top:1px solid #dce5f2;gap:6px}
-#leave-review-dialog .travel-draft-footer .button{white-space:normal;height:auto;min-height:33px;padding:6px 8px}
-@media(max-width:640px){
- #leave-review-dialog .leave-review-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;overflow:auto;padding:8px}
- #leave-review-dialog .leave-record-sheet,#leave-review-dialog .leave-review-panel-content{overflow:visible}
- #leave-review-dialog .leave-review-panel{grid-row:auto;overflow:visible}
-}
-@media(max-width:360px){
- #leave-review-dialog .leave-review-section .travel-dialog-details,#leave-review-dialog .leave-review-section[data-section=period] .travel-dialog-details,#leave-review-dialog .leave-review-panel .travel-dialog-context{grid-template-columns:minmax(0,1fr)}
-}
-
-/* Official two-page Folio viewer, independent of the compact filing modal. */
-#leave-review-dialog .travel-record-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#leave-review-dialog .leave-view-form{display:inline-flex;align-items:center;gap:5px;height:27px;min-height:27px;padding:0 8px;background:#e5edf9;color:#315b96;border:0;border-radius:7px;font-size:10.5px}
-#leave-review-dialog .leave-view-form svg{width:13px;height:13px}
-#leave-review-dialog .leave-view-form:not(:disabled):is(:hover,:focus-visible){background:#cbdcf4;color:#244b9a}
-#leave-form-preview-dialog{width:min(1080px,calc(100vw - 28px));height:min(850px,calc(100dvh - 28px));max-height:calc(100dvh - 28px);padding:0;overflow:hidden;background:#e5edf7;border:1px solid #dce6f4}
-#leave-form-preview-dialog[open]{display:flex;flex-direction:column;animation:workspace-toast-enter .22s ease both}
-#leave-form-preview-dialog h2{margin:0;font-size:15px;color:#20375f}
-#leave-form-preview-reference{margin:4px 0 0;color:#657997;font-size:11px}
-#leave-form-preview-close svg{width:18px;height:18px}
-.leave-form-preview-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,232px);gap:10px;padding:10px;flex:1;min-height:0}
-.leave-form-preview-paper{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;background:#dce6f4;border-radius:11px;overflow:hidden}
-#leave-form-preview-image{display:block;height:auto;max-width:none;margin:0 auto;background:#fff;box-shadow:0 2px 8px #203b6620}
-#leave-form-preview-image[hidden],#leave-form-preview-dialog [hidden]{display:none!important}
-#leave-form-preview-loading{margin:20px;text-align:center;color:#52688a;font-size:12px}
-.leave-form-preview-controls{gap:12px;padding:14px}
-.leave-form-preview-controls .travel-dialog-context{display:grid;gap:8px}
-.leave-form-page-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.leave-form-page-switch .button[aria-pressed=true]{background:#244b9a;color:white;border-color:#244b9a}
-.leave-form-preview-controls .preview-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
-.leave-form-print-actions .button{flex:1 1 auto}
-@media(max-width:640px){.leave-form-preview-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.leave-form-preview-controls{max-height:31dvh;overflow:auto}.leave-form-preview-controls .preview-actions{margin-top:0}}
-@media(prefers-reduced-motion:reduce){#leave-form-preview-dialog[open]{animation:none}}
+#leave-review-dialog .admin-aja-review-panel{overflow:auto}
+#leave-review-dialog .leave-review-extras:empty{display:none}
+#leave-review-dialog .leave-review-extras{display:flex;flex-direction:column;gap:10px}
+#leave-review-dialog .leave-review-extras .admin-aja-review-field{min-width:0}
+#leave-review-dialog .admin-aja-review-result .admin-aja-review-field{gap:3px}
+#leave-review-dialog .admin-aja-review-form{flex:none}
+#leave-review-dialog .leave-stage-guidance{display:grid;gap:4px}
+#leave-review-dialog #leave-review-note{box-sizing:border-box;width:100%;min-height:58px;padding:8px 10px;border:1px solid #dce5f1;border-radius:9px;background:#f7faff;color:#243e68;font:400 11px/1.45 Arial,sans-serif;resize:vertical;transition:border-color .2s ease,background-color .2s ease}
+#leave-review-dialog #leave-review-note:focus{outline:none;border-color:#a7bce1;background:#fff}
+#leave-review-dialog .admin-aja-review-actions{flex:none;flex-wrap:wrap;gap:7px;padding-top:0}
+#leave-review-dialog .admin-aja-review-actions .button{flex:1 1 100%;white-space:normal;height:auto;min-height:33px;padding:7px 10px}
+#leave-review-dialog .admin-aja-review-actions:not(:has(button:not([hidden]))){display:none}
+#leave-review-dialog .admin-aja-review-actions .button.primary:not(:disabled){background:#244b9a;color:#fff}
+#leave-review-dialog .admin-aja-review-actions .button.primary:not(:disabled):is(:hover,:focus-visible){background:#3065c4;box-shadow:0 3px 9px #3065c42c;transform:translateY(-1px)}
+#leave-review-dialog .admin-aja-review-actions :is([data-leave-action=cancel],[data-leave-action=return],[data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
+#leave-review-dialog .admin-aja-review-actions :is([data-leave-action=cancel],[data-leave-action=return],[data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft-hover,#f1c7d3);color:var(--filing-danger-ink,#92213f);transform:translateY(-1px);box-shadow:0 3px 8px var(--filing-danger-shadow,#92213f18)}
+#leave-review-dialog .admin-aja-review-actions [data-leave-action=cancel][data-confirm]:not(:disabled){background:var(--filing-danger,#ac304a);color:#fff}
+#leave-review-dialog .leave-cancel-confirm{margin:0;padding:8px;border-radius:7px;background:#fbe2e7;color:#92213f;font-size:11px;line-height:1.45}
+#leave-review-dialog.is-loading #leave-form-preview-stage,#leave-review-dialog.preview-failed #leave-form-preview-stage{display:grid;place-items:center;padding:16px}
+#leave-review-dialog.preview-failed #leave-form-preview-loading>span{display:none}
+#leave-review-dialog #leave-form-preview-image{height:auto}
+#leave-review-dialog .leave-form-print-actions{gap:8px;flex:none}
+#leave-review-dialog .leave-form-print-actions .button{width:100%;min-height:38px;border-radius:10px;font-size:12px}
+@media(prefers-reduced-motion:reduce){#leave-review-dialog :is(button,textarea){transition:none;transform:none!important}}
