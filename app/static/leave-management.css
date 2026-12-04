@@ -277,3 +277,15 @@
 #leave-review-dialog .leave-stage-guidance h4{margin-bottom:5px}
 #leave-review-dialog .leave-reference-hint{display:block;margin-top:5px;color:#657997;font-size:10px;font-weight:400;line-height:1.4}
 @media(max-width:420px){#leave-review-dialog .leave-review-section .travel-dialog-details{grid-template-columns:minmax(0,1fr)}}
+
+/* Form No. 6 recommendation and signed-decision verification. */
+#leave-review-dialog .leave-verify-check{display:flex;align-items:flex-start;gap:8px;padding:9px;background:#eef3f9;border-radius:8px;font-size:11px;line-height:1.45;cursor:pointer}
+#leave-review-dialog .leave-verify-check input[type=checkbox]{position:absolute;width:1px;height:1px;padding:0;margin:0;opacity:0}
+#leave-review-dialog .leave-verify-check .admin-aja-check-visual{flex:none}
+#leave-review-dialog .leave-verify-check input:focus-visible+.admin-aja-check-visual{outline:2px solid #7095d1;outline-offset:2px}
+#leave-review-dialog .travel-draft-footer:has([data-leave-action=recommend]:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+#leave-review-dialog .travel-draft-footer [data-leave-action=recommend_disapproval]{background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
+#leave-review-dialog .travel-draft-footer [data-leave-action=recommend_disapproval]:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft-hover,#f1c7d3);color:var(--filing-danger-ink,#92213f)}
+#leave-review-dialog .travel-draft-footer [data-leave-action=recommend_disapproval]:disabled{background:#e1e8f3;color:#8293b0}
+#leave-review-dialog .leave-review-section{padding:12px}
+#leave-review-dialog .leave-review-section h4{font-size:12px;color:#203b67}

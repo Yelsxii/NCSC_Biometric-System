@@ -44,16 +44,22 @@ class LeaveInput(BaseModel):
 
 class LeaveReview(BaseModel):
     model_config = {"extra": "forbid", "str_strip_whitespace": True}
-    action: Literal["recommend", "return", "record_approved", "record_disapproved"]
+    action: Literal["recommend", "recommend_disapproval", "return", "record_approved", "record_disapproved"]
     note: str = Field(default="", max_length=500)
     decision_reference: str = Field(default="", max_length=140)
+    recommendation_verified: bool = Field(default=False, strict=True)
+    signed_decision_verified: bool = Field(default=False, strict=True)
 
     @model_validator(mode="after")
     def validate_review(self):
         if self.action == "return" and not self.note:
             raise ValueError("Provide a reason for returning the application.")
-        if self.action.startswith("record_") and not self.decision_reference:
-            raise ValueError("Enter the signed decision reference.")
+        if self.action in ("recommend", "recommend_disapproval") and not self.recommendation_verified:
+            raise ValueError("Confirm the signed application and applicable leave-credit certification.")
+        if self.action in ("recommend_disapproval", "record_disapproved") and not self.note:
+            raise ValueError("Provide the reason for disapproval.")
+        if self.action.startswith("record_") and not self.signed_decision_verified:
+            raise ValueError("Confirm the signed final decision.")
         return self
 
 PUBLIC_COLUMNS = ("reference", "employee_name", "position", "department", "leave_type",
@@ -79,9 +85,13 @@ def get_leave(reference, code=None):
         row = con.execute("SELECT * FROM leave_applications WHERE reference=?" +
                           (" AND employee_code=?" if code is not None else ""),
                           (reference, code) if code is not None else (reference,)).fetchone()
+        recommendation = con.execute("""SELECT action,note FROM leave_application_events
+            WHERE reference=? AND actor_kind='hr' AND action IN ('recommend','recommend_disapproval')
+            ORDER BY id DESC LIMIT 1""", (reference,)).fetchone() if row is not None else None
     if row is None:
         raise HTTPException(404, "Leave application not found.")
-    return view(row, True)
+    return view(row, True) | {"recommendation": recommendation["action"] if recommendation else None,
+                              "recommendation_note": recommendation["note"] if recommendation else ""}
 
 def submit_leave(payload, user):
     if not all(user[k].strip() for k in ("name", "position", "department")):
@@ -128,7 +138,7 @@ def cancel_leave(reference,user):
     return get_leave(reference,user["employee_code"])
 
 def review_leave(reference,payload,actor):
-    transitions = {"recommend":("pending","recommended"),"return":("pending","returned"),
+    transitions = {"recommend":("pending","recommended"),"recommend_disapproval":("pending","recommended"),"return":("pending","returned"),
                    "record_approved":("recommended","approval_recorded"),
                    "record_disapproved":("recommended","disapproval_recorded")}
     before,after = transitions[payload.action]
@@ -141,7 +151,7 @@ def review_leave(reference,payload,actor):
             raise HTTPException(409,"Application status changed. Reopen the record.")
         con.execute("""UPDATE leave_applications SET status=?,review_note=?,decision_reference=?,
                     updated_at=CURRENT_TIMESTAMP WHERE reference=?""",
-                    (after,payload.note or row["review_note"],payload.decision_reference,reference))
+                    (after,payload.note,payload.decision_reference,reference))
         con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note,decision_reference)
                     VALUES(?,?,?,?,?,?)""",(reference,"hr",actor,payload.action,payload.note,payload.decision_reference))
     return get_leave(reference)

@@ -45,10 +45,14 @@ def test_leave_filing_and_hr_review(admin):
     assert client.get(hr+"/"+ref).status_code == 200
     action = hr+"/"+ref+"/review"
     assert client.post(action,json={"action":"recommend"}).status_code == 403
-    assert client.post(action,json={"action":"record_approved","decision_reference":"Signed sample"},headers=admin_headers).status_code == 409
-    assert client.post(action,json={"action":"recommend"},headers=admin_headers).json()["status"] == "recommended"
+    assert client.post(action,json={"action":"record_approved","signed_decision_verified":True},headers=admin_headers).status_code == 409
+    assert client.post(action,json={"action":"recommend"},headers=admin_headers).status_code == 422
+    assert client.post(action,json={"action":"recommend_disapproval","recommendation_verified":True},headers=admin_headers).status_code == 422
+    assert client.post(action,json={"action":"recommend","recommendation_verified":True},headers=admin_headers).json()["status"] == "recommended"
+    assert client.get(hr+"/"+ref).json()["recommendation"] == "recommend"
+    assert client.post(action,json={"action":"record_disapproved","signed_decision_verified":True},headers=admin_headers).status_code == 422
     assert client.post(action,json={"action":"record_approved"},headers=admin_headers).status_code == 422
-    assert client.post(action,json={"action":"record_approved","decision_reference":"Signed sample"},headers=admin_headers).json()["status"] == "approval_recorded"
+    assert client.post(action,json={"action":"record_approved","signed_decision_verified":True},headers=admin_headers).json()["status"] == "approval_recorded"
     headers = login("leave-test-1")
     assert client.post(employee+"/"+ref+"/cancel",json={},headers=headers).status_code == 409
     second = dict(payload,start_date="2026-12-14",end_date="2026-12-14",session="am")
