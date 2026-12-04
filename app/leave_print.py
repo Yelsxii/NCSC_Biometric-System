@@ -1,10 +1,9 @@
 """CS Form No. 6: fill the office's native Excel-exported two-page Folio PDF.
 
-The original pages are never reconstructed. Native checkbox artwork is clipped
-from a second Excel export of the same workbook. No signature, salary, credit
+The original pages are never reconstructed. Strong vector ticks use positions
+calibrated from the native checked Excel export. No signature, salary, credit
 balance or approved-day allocation is inferred from a weekday estimate.
 """
-from copy import copy
 from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
@@ -222,7 +221,7 @@ def calibrate(folder):
 
 def build_leave_pdf(row, folder=TEMPLATE):
     from pypdf import PdfReader, PdfWriter
-    from pypdf.generic import RectangleObject, NameObject, DictionaryObject
+    from pypdf.generic import NameObject, DictionaryObject
     from reportlab.pdfgen import canvas
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
@@ -231,28 +230,30 @@ def build_leave_pdf(row, folder=TEMPLATE):
         raise HTTPException(503,"Install the original Excel leave print template using scripts/install_leave_template.ps1 first.")
     try:
         blank=read_folio(folder/"blank.pdf",2)
-        checked=read_folio(folder/"checked.pdf",2)
+        read_folio(folder/"checked.pdf",2)
         layout=json.loads((folder/"layout.json").read_text(encoding="utf-8"))
     except (OSError,ValueError,KeyError) as exc:
         raise HTTPException(503,"The installed leave template is invalid. Reinstall from the original Excel file.") from exc
-    font_path=Path(os.environ.get("LEAVE_ARIAL_FONT",str(Path(os.environ.get("WINDIR",r"C:\Windows"))/"Fonts"/"arial.ttf")))
+    font_path=Path(os.environ.get("LEAVE_ARIAL_BOLD_FONT",str(Path(os.environ.get("WINDIR",r"C:\Windows"))/"Fonts"/"arialbd.ttf")))
     if not font_path.is_file():
-        raise HTTPException(503,"Arial must be installed on the Windows website host.")
-    font="Leave-Arial"
+        raise HTTPException(503,"Arial Bold must be installed on the Windows website host.")
+    font="Leave-Arial-Bold"
     if font not in pdfmetrics.getRegisteredFontNames():
         pdfmetrics.registerFont(TTFont(font,str(font_path)))
-    size=10*layout["scale"]
+    size=10.5*layout["scale"]
     out=BytesIO(); c=canvas.Canvas(out,pagesize=(612,936))
     warnings=[]
     slots=layout["slots"]
-    def put(key,value,label,center=False):
+    def put(key,value,label,center=False,preferred_size=None):
         value=" ".join(str(value or "").split())
         if not value:
             return
         x0,y0,x1,y1=slots[key]
         w=x1-x0-3
-        actual=size
-        # Keep the original body font; shrink only enough to avoid overflowing.
+        actual=preferred_size if preferred_size is not None else size
+        # Only inserted answers are bold; keep the original artwork intact.
+        actual=min(actual,(y1-y0)*.95)
+        # Shrink only enough to fit the original field.
         while actual>7 and pdfmetrics.stringWidth(value,font,actual)>w:
             actual-=.25
         if pdfmetrics.stringWidth(value,font,actual)>w:
@@ -279,7 +280,7 @@ def build_leave_pdf(row, folder=TEMPLATE):
     import re
     code=re.search(r"\(([A-Z][A-Z0-9-]{1,9})\)\s*$",dept)
     put("department",code.group(1) if code else dept,"Department")
-    put("name",row["employee_name"],"Employee name",True)
+    put("name",row["employee_name"],"Employee name",True,preferred_size=13*layout["scale"])
     put("position",row["position"],"Position")
     dates=fmt(row["start_date"])
     if row["end_date"]!=row["start_date"]:
@@ -320,15 +321,20 @@ def build_leave_pdf(row, folder=TEMPLATE):
     # The form has no verified salary, certification figures, actual requested
     # working-day count, paid/unpaid split, or authentic electronic signatures.
     # Leave these original blanks intact for the authorized officers.
-    c.showPage();c.save();out.seek(0)
-    front=blank.pages[0]
+    # Draw a stronger black vector tick within each calibrated native glyph
+    # region. The blank checkbox outline and all original text stay unchanged.
+    c.setStrokeColorRGB(0,0,0)
+    c.setLineWidth(.9);c.setLineCap(1);c.setLineJoin(1)
     for n in marks:
         x0,y0,x1,y1=layout["checks"][str(n)]
-        native=copy(checked.pages[0])
-        rect=RectangleObject((x0,936-y1,x1,936-y0))
-        native.cropbox=rect
-        native.trimbox=rect
-        front.merge_page(native)
+        w,h=x1-x0,y1-y0
+        tick=c.beginPath()
+        tick.moveTo(x0+w*.13,936-(y0+h*.48))
+        tick.lineTo(x0+w*.40,936-(y0+h*.80))
+        tick.lineTo(x0+w*.87,936-(y0+h*.15))
+        c.drawPath(tick,stroke=1,fill=0)
+    c.showPage();c.save();out.seek(0)
+    front=blank.pages[0]
     front.merge_page(PdfReader(out).pages[0])
     writer=PdfWriter()
     writer.add_page(front)

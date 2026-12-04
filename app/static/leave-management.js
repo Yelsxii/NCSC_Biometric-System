@@ -356,25 +356,27 @@
     });
     $("leave-new").addEventListener("click",()=>selectPage("leave"));
   }
-  let reasonAction=null;
+  let reasonAction=null,finalConfirmAction=null;
   const reasonActions=new Set(["return","recommend_disapproval","record_disapproved"]);
   function resetLeaveReason(){
     if(!admin)return;
-    reasonAction=null;$("leave-reason-field").hidden=true;$("leave-review-note").value="";
+    reasonAction=null;finalConfirmAction=null;$("leave-reason-field").hidden=true;$("leave-review-note").value="";$("leave-decision-field").hidden=true;
+    dialog.querySelector('[data-leave-action="record_approved"]').textContent="Record approval";
+    dialog.querySelector('[data-leave-action="record_disapproved"]').textContent="Record disapproval";
     dialog.querySelectorAll("[data-leave-action]").forEach(b=>{b.removeAttribute("data-reason-active");});
   }
   if(admin)$("leave-reason-cancel").addEventListener("click",()=>{resetLeaveReason();error("leave-review-error","");});
   function updateReviewActions(){
     if(!admin)return;
-    const checked=$("leave-certification-verified").checked,signed=$("leave-signed-verified").checked;
+    const checked=$("leave-certification-verified").checked;
     dialog.querySelectorAll("[data-leave-action]").forEach(b=>{
       const a=b.dataset.leaveAction;
-      b.disabled=busy||(a.startsWith("recommend")&&(!checked||formPages.length!==2))||(a.startsWith("record_")&&(!signed||formPages.length!==2));
+      b.disabled=busy||(a.startsWith("recommend")&&(!checked||formPages.length!==2))||(a.startsWith("record_")&&formPages.length!==2);
     });
   }
   if(admin){
     $("leave-certification-verified").addEventListener("change",updateReviewActions);
-    $("leave-signed-verified").addEventListener("change",updateReviewActions);
+    $("leave-decision-cancel").addEventListener("click",()=>{resetLeaveReason();error("leave-review-error","");});
   }
   async function open(reference,focusCancel=false){
     if(busy||!identity())return;
@@ -403,10 +405,10 @@
       if(admin){
         const finalStage=r.status==="recommended";
         $("leave-review-controls").hidden=!["pending","recommended"].includes(r.status);
-        $("leave-decision-field").hidden=!finalStage;$("leave-recommendation-check").hidden=finalStage;
+        $("leave-decision-field").hidden=true;$("leave-recommendation-check").hidden=finalStage;
         $("leave-stage-title").textContent=finalStage?"Final decision recording":"Certification and recommendation";
-        $("leave-stage-hint").textContent=finalStage?"Record the signed final decision (7.C or 7.D). Enter the reason if disapproved.":"Check Section 7.A, then record the authorized officer's recommendation (7.B). Return incomplete applications for correction.";
-        resetLeaveReason();$("leave-certification-verified").checked=false;$("leave-signed-verified").checked=false;updateReviewActions();
+        $("leave-stage-hint").textContent=finalStage?"Record the authorized official’s signed decision (7.C or 7.D).":"Check Section 7.A, then record the authorized officer's recommendation (7.B). Return incomplete applications for correction.";
+        resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions();
       }
       dialog.querySelectorAll("[data-leave-action]").forEach(b=>{const action=b.dataset.leaveAction;b.hidden=admin?(r.status==="pending"?!["recommend","recommend_disapproval","return"].includes(action):r.status==="recommended"?!action.startsWith("record_"):true):r.status!=="pending";});
       closeLeavePreview();
@@ -422,13 +424,11 @@
     }catch(e){if(isCurrent(owner,token))text("leave-count",e.message)}
     finally{if(isCurrent(owner,token))setBusy(false)}
   }
-  const preview=dialog,paper=$("leave-form-preview-image"),stage=$("leave-form-preview-stage");
-  let formPages=[],formPdfUrl=null,formPreviewEpoch=0,formIndex=0,formScale=.75,formRef="",formVersion="",printFrame=null,printLoading=false;
+  const preview=dialog,paper=$("leave-form-preview-image"),backPaper=$("leave-form-back-image"),pagesHost=$("leave-form-pages"),stage=$("leave-form-preview-stage");
+  let formPages=[],formPdfUrl=null,formPreviewEpoch=0,formScale=.75,formRef="",formVersion="",printFrame=null,printLoading=false;
   function clearLeavePrint(){printFrame?.remove();printFrame=null;}
   function syncLeavePreviewControls(){
     const ready=formPages.length===2;
-    $("leave-form-page-prev").disabled=busy||!ready||formIndex===0;
-    $("leave-form-page-next").disabled=busy||!ready||formIndex===1;
     for(const id of ["leave-form-zoom-out","leave-form-zoom-in","leave-form-zoom-fit"])$(id).disabled=busy||!ready;
     if(!admin){$("leave-form-print").disabled=busy||!formPdfUrl||printLoading;$("leave-form-download").disabled=busy||!formPdfUrl;}
     $("leave-form-retry").disabled=busy;
@@ -436,9 +436,9 @@
   function closeLeavePreview(){
     formPreviewEpoch++;clearLeavePrint();printLoading=false;
     if(formPdfUrl)URL.revokeObjectURL(formPdfUrl);
-    formPdfUrl=null;formPages=[];formRef="";formVersion="";formIndex=0;paper.hidden=true;paper.removeAttribute("src");
+    formPdfUrl=null;formPages=[];formRef="";formVersion="";pagesHost.hidden=true;paper.removeAttribute("src");backPaper.removeAttribute("src");
     preview.classList.remove("is-loading","preview-failed");
-    $("leave-form-preview-loading").hidden=true;$("leave-form-preview-zoom").hidden=true;$("leave-form-page-nav").hidden=true;
+    $("leave-form-preview-loading").hidden=true;$("leave-form-preview-zoom").hidden=true;
     $("leave-form-preview-error").hidden=true;$("leave-form-preview-warnings").hidden=true;$("leave-form-preview-warnings").open=false;$("leave-form-retry").hidden=true;
     syncLeavePreviewControls();if(admin)updateReviewActions();
   }
@@ -450,19 +450,18 @@
       if(width>0&&height>0)fitScale=Math.max(.12,Math.min(width/816,height/1248,1));
     }
     const zoom=formScale??fitScale;
-    paper.style.width=Math.round(816*zoom)+"px";paper.style.height=Math.round(1248*zoom)+"px";
+    for(const page of [paper,backPaper]){page.style.width=Math.round(816*zoom)+"px";page.style.height=Math.round(1248*zoom)+"px";}
     $("leave-form-zoom-value").textContent=Math.round(zoom*100)+"%";
     $("leave-form-zoom-fit").setAttribute("aria-pressed",String(formScale===null));
   }
   let fitScale=.75;
-  function showLeavePage(index){
-    if(!formPages[index])return;
-    formIndex=index;paper.src="data:image/png;base64,"+formPages[index];paper.hidden=false;
-    $("leave-form-page-count").textContent=(index+1)+" / 2";
+  function showLeavePages(){
+    if(formPages.length!==2)return;
+    paper.src="data:image/png;base64,"+formPages[0];
+    backPaper.src="data:image/png;base64,"+formPages[1];
+    pagesHost.hidden=false;
     stage.scrollTop=0;stage.scrollLeft=0;applyLeaveZoom();requestAnimationFrame(applyLeaveZoom);syncLeavePreviewControls();
   }
-  $("leave-form-page-prev").addEventListener("click",()=>showLeavePage(formIndex-1));
-  $("leave-form-page-next").addEventListener("click",()=>showLeavePage(formIndex+1));
   $("leave-form-zoom-fit").addEventListener("click",()=>{formScale=null;applyLeaveZoom();});
   $("leave-form-zoom-out").addEventListener("click",()=>{formScale=Math.max(.12,(formScale??fitScale)-.15);applyLeaveZoom();});
   $("leave-form-zoom-in").addEventListener("click",()=>{formScale=Math.min(2,(formScale??fitScale)+.15);applyLeaveZoom();});
@@ -470,7 +469,7 @@
   $("leave-form-retry").addEventListener("click",()=>{if(selected&&!busy&&identity())void loadLeavePreview(selected.reference,identity());});
   async function loadLeavePreview(ref,owner){
     closeLeavePreview();const epoch=++formPreviewEpoch;
-    formRef=ref;formScale=.75;fitScale=.75;formIndex=0;
+    formRef=ref;formScale=.75;fitScale=.75;
     preview.classList.add("is-loading");
     $("leave-form-preview-loading").hidden=false;
     const loading=$("leave-form-preview-loading");loading.replaceChildren();const spinner=document.createElement("span");spinner.setAttribute("aria-hidden","true");loading.append(spinner,document.createTextNode("Preparing document…"));
@@ -480,11 +479,11 @@
       if(!Array.isArray(result.previews)||result.previews.length!==2)throw Error("Expected two original Folio pages.");
       formPages=result.previews;formVersion=result.version||"";
       preview.classList.remove("is-loading");loading.hidden=true;
-      $("leave-form-preview-zoom").hidden=false;$("leave-form-page-nav").hidden=false;
+      $("leave-form-preview-zoom").hidden=false;
       if(result.warnings?.length){$("leave-form-warning-copy").textContent=result.warnings.join(" ");$("leave-form-preview-warnings").hidden=false;}
       if(!admin&&result.pdf){const bytes=Uint8Array.from(atob(result.pdf),ch=>ch.charCodeAt(0));formPdfUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));}
-      showLeavePage(0);
-    }catch(e){if(epoch===formPreviewEpoch&&preview.open){formPages=[];paper.hidden=true;preview.classList.remove("is-loading");preview.classList.add("preview-failed");loading.hidden=false;loading.textContent="Document preview unavailable";$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;$("leave-form-retry").hidden=false;}}
+      showLeavePages();
+    }catch(e){if(epoch===formPreviewEpoch&&preview.open){formPages=[];pagesHost.hidden=true;preview.classList.remove("is-loading");preview.classList.add("preview-failed");loading.hidden=false;loading.textContent="Document preview unavailable";$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;$("leave-form-retry").hidden=false;}}
     finally{if(epoch===formPreviewEpoch){syncLeavePreviewControls();if(admin)updateReviewActions();}}
   }
   if(!admin){
@@ -512,17 +511,31 @@
   $("leave-close").addEventListener("click",close);
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
-  dialog.addEventListener("close",()=>{if(dialog.open)return;closeLeavePreview();selected=null;$("leave-legacy-details").hidden=true;$("leave-legacy-copy").textContent="";$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){resetLeaveReason();$("leave-certification-verified").checked=false;$("leave-signed-verified").checked=false;updateReviewActions()}});
+  dialog.addEventListener("close",()=>{if(dialog.open)return;closeLeavePreview();selected=null;$("leave-legacy-details").hidden=true;$("leave-legacy-copy").textContent="";$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions()}});
   dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.addEventListener("click",async()=>{
     if(busy||!selected)return;
     const action=b.dataset.leaveAction,owner=identity(),token=generation,ref=selected.reference;
+    // First click on a final decision asks for explicit confirmation.
+    // The second click records the signed decision, never a digital signature.
+    if(admin&&action.startsWith("record_")&&finalConfirmAction!==action){
+      resetLeaveReason();finalConfirmAction=action;
+      $("leave-decision-confirm-text").textContent=action==="record_approved"?"Confirm that the authorized official has signed the approval.":"Confirm that the authorized official has signed the disapproval.";
+      $("leave-decision-field").hidden=false;
+      b.textContent=action==="record_approved"?"Confirm approval":"Confirm disapproval";
+      if(action==="record_disapproved"){
+        reasonAction=action;b.dataset.reasonActive="true";
+        $("leave-review-note-label").textContent="7.D — Reason for disapproval";
+        $("leave-reason-field").hidden=false;$("leave-review-note").focus();
+      }else b.focus();
+      error("leave-review-error","");return;
+    }
     if(admin&&reasonActions.has(action)&&reasonAction!==action){
       resetLeaveReason();reasonAction=action;b.dataset.reasonActive="true";
       $("leave-review-note-label").textContent=action==="return"?"Reason for return":action==="recommend_disapproval"?"7.B — Reason for disapproval":"7.D — Reason for disapproval";
       $("leave-review-note").placeholder="Enter reason";
       $("leave-reason-field").hidden=false;error("leave-review-error","");$("leave-review-note").focus();return;
     }
-    const payload=admin?{action,note:reasonActions.has(action)?$("leave-review-note").value.trim():"",recommendation_verified:$("leave-certification-verified").checked,signed_decision_verified:$("leave-signed-verified").checked}:{};
+    const payload=admin?{action,note:reasonActions.has(action)?$("leave-review-note").value.trim():"",recommendation_verified:$("leave-certification-verified").checked,signed_decision_verified:finalConfirmAction===action&&action.startsWith("record_")}:{};
     if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason for returning this application.");$("leave-review-note").focus();return;}
     if(["recommend_disapproval","record_disapproved"].includes(action)&&!payload.note){error("leave-review-error","Enter the reason for disapproval.");$("leave-review-note").focus();return;}
     if((action.startsWith("recommend")||action.startsWith("record_"))&&formPages.length!==2){error("leave-review-error","Open the original form before recording the decision.");return;}

@@ -259,3 +259,11 @@
 #leave-review-dialog #leave-reason-field{display:flex;flex-direction:column;gap:6px}
 #leave-review-dialog #leave-reason-cancel{align-self:flex-end;min-height:26px;padding:3px 8px;font-size:11px}
 #leave-review-dialog .admin-aja-review-actions [data-reason-active=true]:not(:disabled){outline:2px solid #cf91a0;outline-offset:1px}
+
+/* Two physical Folio pages in one continuous, independently zoomable preview. */
+#leave-review-dialog #leave-form-pages{display:flex;flex-direction:column;align-items:center;gap:14px;width:max-content;min-width:100%;margin:0 auto}
+#leave-review-dialog #leave-form-pages img{display:block;max-width:none;flex:none;background:#fff;box-shadow:0 6px 25px #243e6b24;margin:0 auto;object-fit:contain}
+#leave-review-dialog.is-loading #leave-form-pages{display:none!important}
+#leave-review-dialog .leave-decision-confirm{display:flex;flex-direction:column;gap:7px;border:1px solid #dce5f1;border-radius:9px;background:#f7faff;padding:10px;color:#385780;font-size:11px;line-height:1.5}
+#leave-review-dialog .leave-decision-confirm p{margin:0}
+#leave-review-dialog #leave-decision-cancel{align-self:flex-end;min-height:26px;padding:3px 10px;font-size:11px}

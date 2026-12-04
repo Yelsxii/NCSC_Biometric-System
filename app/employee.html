@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=64">
   <link rel="stylesheet" href="/static/employee-portal.css?v=92">
-  <link rel="stylesheet" href="/static/leave-management.css?v=32">
+  <link rel="stylesheet" href="/static/leave-management.css?v=33">
   <link rel="stylesheet" href="/static/picker-theme.css?v=11">
   <script src="/static/aja-archive-selection.js?v=5" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
@@ -18,7 +18,7 @@
   <script src="/static/action-feedback.js?v=1" defer></script>
   <script src="/static/employee-portal.js?v=86" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=22" defer></script>
+  <script src="/static/leave-management.js?v=23" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -272,7 +272,7 @@
  <div class="dtr-workspace">
  <div class="dtr-document-area">
         
-        <div id="leave-form-preview-stage" class="export-preview-stage"><div id="leave-form-preview-loading" class="admin-aja-loading" role="status" hidden><span aria-hidden="true"></span>Preparing document…</div><img id="leave-form-preview-image" alt="Original Folio leave form" hidden></div>
+        <div id="leave-form-preview-stage" class="export-preview-stage"><div id="leave-form-preview-loading" class="admin-aja-loading" role="status" hidden><span aria-hidden="true"></span>Preparing document…</div><div id="leave-form-pages" hidden><img id="leave-form-preview-image" alt="Application for Leave, front page"><img id="leave-form-back-image" alt="Original instructions and requirements, back page"></div></div>
         <div class="preview-zoom-bar" id="leave-form-preview-zoom" role="group" aria-label="Paper preview zoom" hidden>
           <button type="button" id="leave-form-zoom-out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
           <output id="leave-form-zoom-value" aria-live="polite">75%</output>
@@ -284,7 +284,7 @@
  <aside class="preview-controls admin-aja-review-panel" aria-labelledby="leave-review-heading">
  <div class="admin-aja-review-heading"><h3 id="leave-review-heading">Filing details</h3><span id="leave-review-status" class="aja-review-chip" data-status="pending"></span></div>
  <div class="admin-aja-review-summary"><div class="admin-aja-review-field"><span>Employee</span><strong id="leave-review-employee"></strong></div><div class="admin-aja-review-field"><span>Reference No.</span><strong id="leave-review-reference"></strong></div></div>
- <div id="leave-form-page-nav" class="aja-page-nav" hidden><button type="button" class="button outline" id="leave-form-page-prev" aria-label="Previous form page">‹</button><output id="leave-form-page-count">1 / 2</output><button type="button" class="button outline" id="leave-form-page-next" aria-label="Next form page">›</button></div>
+ 
  <details id="leave-form-preview-warnings" class="leave-completion-notice" hidden><summary>Form completion notes</summary><p id="leave-form-warning-copy"></p></details><details id="leave-legacy-details" class="leave-completion-notice" hidden><summary>Earlier filing details</summary><p id="leave-legacy-copy"></p></details><p id="leave-form-preview-error" class="admin-aja-review-error" role="alert" hidden></p>
  <button id="leave-form-retry" type="button" class="button outline" hidden>Retry preview</button>
  <div id="leave-review-history" class="admin-aja-review-result" hidden></div><p class="admin-aja-review-hint">Leave credits and attendance are subject to HR verification.</p><p id="leave-cancel-confirm" class="leave-cancel-confirm" hidden>Cancel this pending leave application?</p><p id="leave-review-error" class="admin-aja-review-error hidden" role="alert"></p>
