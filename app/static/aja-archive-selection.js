@@ -1,7 +1,7 @@
 'use strict';
 // Shared selection for AJA histories; active-list archiving is opt-in.
 function createAjaArchiveSelection({host,archived,busy,reference,restore,archive=null,eligible=()=>true}){
-  const panel=host.closest('#aja-filings-panel,#employee-travel-panel'),toolbar=panel.querySelector('.admin-aja-toolbar');
+  const panel=host.closest('#aja-filings-panel,#employee-travel-panel,#leave-list-panel'),toolbar=panel.querySelector('.admin-aja-toolbar');
   const header=host.closest('table').tHead.rows[0].cells[0];
   const controls=document.createElement('div');controls.className='aja-selection-controls';controls.hidden=true;
   const count=document.createElement('span');count.className='aja-selection-count';count.setAttribute('role','status');

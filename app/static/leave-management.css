@@ -275,3 +275,6 @@
 #leave-review-dialog .leave-hr-actions :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
 
 #leave-review-dialog .leave-return-footer .leave-return-action[data-reason-active=true]:not(:disabled){outline-color:var(--filing-danger-focus)}
+
+#leave-list-panel #leave-archive-back[hidden],#leave-list-panel #leave-archive-toggle[hidden],#leave-list-panel #leave-new[hidden],#leave-action-menu button[hidden]{display:none!important}
+#leave-list-panel .list-footer{display:flex;justify-content:space-between;align-items:center}
