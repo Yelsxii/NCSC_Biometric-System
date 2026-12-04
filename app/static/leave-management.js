@@ -362,6 +362,19 @@
     progress.max=checks.length;progress.value=count;
     $("leave-progress-label").textContent=count+" of "+checks.length;
   }
+  function conciseLeaveNote(message){
+    const missingCalendar=message.match(/^Working-day count unavailable: office holiday calendar not verified for (.+?)\. HR must complete Section 6\.C\.?$/i);
+    if(missingCalendar)return "Working days cannot be calculated because the "+missingCalendar[1]+" holiday calendar is not yet verified.";
+    const copy={
+      "Historical filing: original weekday count retained; HR must verify the applicable leave rules.":"The original working-day count requires HR verification.",
+      "The requested period is not a standard full maternity period; HR must verify allocation, extension or other applicable circumstances.":"The requested maternity leave period requires HR verification.",
+      "Check the applicable clearance requirements on the original form.":"Applicable clearance requires HR verification.",
+      "Maternity duration includes weekends and holidays; Section 6.C retains the scheduled working-day count, not the statutory calendar-day benefit. HR must confirm the applicable period and form convention.":"Maternity leave includes weekends and holidays. Working days are counted separately.",
+      "The selected date span is not an entitlement calculation. HR must verify the applicable leave period and chargeable days.":"Leave entitlement and chargeable days require HR verification.",
+      "Continuous calendar period; HR verifies the applicable 105/60-day benefit, allocation or extension.":"Maternity leave entitlement requires HR verification."
+    };
+    return copy[message]||message;
+  }
   let quoteKey="",quoteResult=null,quotePending=false,quoteTimer=null,quoteEpoch=0;
   function refreshQuote(d,valid){
     const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session].join("|"):"";
@@ -384,7 +397,7 @@
     const items=quoteResult?.error?[{kind:"error",message:quoteResult.error}]:[
       {kind:"guidance",message:quoteResult?.instruction},
       ...(quoteResult?.warnings||[]).map(message=>({kind:"warning",message}))
-    ].filter(item=>item.message);
+    ].filter(item=>item.message).map(item=>({...item,message:item.kind==="error"?item.message:conciseLeaveNote(item.message)}));
     // Separate advisory lines without hiding any of the computation warnings.
     const signature=JSON.stringify(items);
     if(note.dataset.signature!==signature){
@@ -593,16 +606,7 @@
       const archived=rows.some(r=>r.reference===ref&&r.archived);
       const exceptions=(result.warnings||[]).filter(w=>!routine.has(w)&&!archived&&(
         activeReview||(selected.status==="approval_recorded"&&(/too long for its original field|could not be positioned safely|^Working-day count unavailable/i.test(w)))
-      )).map(w=>{
-        const missingCalendar=w.match(/^Working-day count unavailable: office holiday calendar not verified for (.+?)\. HR must complete Section 6\.C\.?$/i);
-        if(missingCalendar)return "The office holiday calendar for "+missingCalendar[1]+" has not been verified. The number of working days cannot be calculated accurately. HR must verify the count and complete Section 6.C.";
-        if(/^Working-day count unavailable:/i.test(w))return w;
-
-        if(w==="Historical filing: original weekday count retained; HR must verify the applicable leave rules.")return "This earlier filing retains its original working-day count. HR must verify that count.";
-        if(w==="The requested period is not a standard full maternity period; HR must verify allocation, extension or other applicable circumstances.")return "The requested maternity leave period differs from the standard duration. HR must verify the applicable leave period.";
-        if(w==="Check the applicable clearance requirements on the original form.")return "Verify applicable clearance.";
-        return w;
-      });
+      )).map(conciseLeaveNote);
       const notice=$("leave-form-preview-warnings");
       notice.replaceChildren(...exceptions.map(message=>{
         const line=document.createElement("span");line.className="leave-preview-warning-line";line.textContent=message;return line;
