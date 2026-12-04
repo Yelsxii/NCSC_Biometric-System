@@ -20,7 +20,7 @@ MATERNITY_BASES = {
 }
 STRICT_WORK_LIMITS = {"Paternity Leave": 7, "Special Privilege Leave": 3,
                       "Solo Parent Leave": 7, "Mandatory/Forced Leave": 5}
-VALIDATION_VERSION = "2026-12-04-v6"
+VALIDATION_VERSION = "2026-12-04-v7"
 
 def validate_new_request(leave_type, start, end, session, calculation, detail_option="", allocated_days=0, filed_on=None):
     """Validate dates without guessing eligibility or granting credits."""
@@ -69,6 +69,16 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
         elif candidates:
             calculation["possible_maternity_base"] = candidates[0][0]
             calculation["possible_allocated_days"] = candidates[0][1]
+    if leave_type == "Wellness Leave":
+        if start.year < 2026:
+            raise ValueError("Wellness Leave policy is effective January 1, 2026.")
+        if start.year != end.year:
+            raise ValueError("File Wellness Leave separately for each calendar year.")
+        if calculation["working_days_estimate"] > 3:
+            raise ValueError("Select no more than three scheduled working days per Wellness Leave application.")
+        filed_on = filed_on or datetime.now(timezone(timedelta(hours=8))).date()
+        if (start-filed_on).days < 5:
+            calculation["warnings"].append("File five days ahead; emergency filings require HR review upon return.")
     if leave_type == "Allocated Maternity Leave":
         calculation["allocation_claim"] = True
         calculation["warnings"].append("HR must verify the approved Form 6a, remaining allocated days and applicable counting basis; maximum seven days in total per allocation.")
@@ -88,6 +98,7 @@ WORK_LIMITS = {
     "Solo Parent Leave": 7, "Special Emergency (Calamity) Leave": 5,
 }
 RULES = {
+    "Wellness Leave": ("working", "HR verifies authorized entitlement and remaining days. Non-cumulative and non-commutable."),
     "Vacation Leave": ("working", "Vacation leave credits require HR certification."),
     "Mandatory/Forced Leave": ("working", "Five annual forced-leave days; verify prior vacation leave and applicable exceptions."),
     "Sick Leave": ("working", "File on return; advance filing or leave over five days requires applicable medical evidence."),
