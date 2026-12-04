@@ -40,6 +40,8 @@ class LeaveInput(BaseModel):
             raise ValueError("Select the applicable leave details.")
         if self.leave_type == "Others" and not self.details:
             raise ValueError("Specify the other leave type.")
+        if self.details and self.leave_type not in ("Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Others"):
+            raise ValueError("This leave type has no additional text field on Form No. 6.")
         return self
 
 class LeaveReview(BaseModel):

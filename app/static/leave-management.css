@@ -250,3 +250,12 @@
 #leave-review-dialog .leave-form-print-actions{gap:8px;flex:none}
 #leave-review-dialog .leave-form-print-actions .button{width:100%;min-height:38px;border-radius:10px;font-size:12px}
 @media(prefers-reduced-motion:reduce){#leave-review-dialog :is(button,textarea){transition:none;transform:none!important}}
+
+/* Form-first sidebar: do not repeat the printed application. */
+.workspace #leave-pilot-panel #leave-details-field[hidden]{display:none!important}
+#leave-review-dialog .leave-completion-notice{flex:none;color:#52688a;font-size:11px;line-height:1.45;border:1px solid #dce5f1;border-radius:8px;padding:8px;background:#f7faff;overflow-wrap:anywhere}
+#leave-review-dialog .leave-completion-notice summary{cursor:pointer;font-weight:650;color:#385780}
+#leave-review-dialog .leave-completion-notice p{margin:6px 0 0;white-space:pre-wrap}
+#leave-review-dialog #leave-reason-field{display:flex;flex-direction:column;gap:6px}
+#leave-review-dialog #leave-reason-cancel{align-self:flex-end;min-height:26px;padding:3px 8px;font-size:11px}
+#leave-review-dialog .admin-aja-review-actions [data-reason-active=true]:not(:disabled){outline:2px solid #cf91a0;outline-offset:1px}

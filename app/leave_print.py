@@ -274,7 +274,11 @@ def build_leave_pdf(row, folder=TEMPLATE):
     dept=row["department"]
     if dept.upper().startswith("RO1/"):
         dept=dept[4:].strip()
-    put("department",dept,"Department")
+    # The original RO1/ field is short. Use the existing explicit department
+    # code where available, rather than inventing an abbreviation.
+    import re
+    code=re.search(r"\(([A-Z][A-Z0-9-]{1,9})\)\s*$",dept)
+    put("department",code.group(1) if code else dept,"Department")
     put("name",row["employee_name"],"Employee name",True)
     put("position",row["position"],"Position")
     dates=fmt(row["start_date"])
@@ -301,7 +305,9 @@ def build_leave_pdf(row, folder=TEMPLATE):
         if slot:
             put(slot,row["details"],"Leave details")
         else:
-            warnings.append("Additional details remain in the application record; this leave type has no matching text field on the original form.")
+            # Legacy details are retained in the application record and shown
+            # only in the viewer's collapsed earlier-filing disclosure.
+            pass
     marks.append(23 if row["commutation"]=="requested" else 22)
     recommendation=row.get("recommendation")
     if recommendation=="recommend":

@@ -5,6 +5,7 @@
   const $=id=>document.getElementById(id), form=$("leave-form"), admin=!form;
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
   const labels={"pending":"Pending review","recommended":"For decision","returned":"Returned","approval_recorded":"Approval recorded","disapproval_recorded":"Disapproval recorded","cancelled":"Cancelled"};
+  const mappedDetailTypes=new Set(["Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Others"]);
   const options={"Vacation Leave":["Within the Philippines","Abroad"],"Special Privilege Leave":["Within the Philippines","Abroad"],"Sick Leave":["In Hospital","Out Patient"],"Study Leave":["Completion of Master's Degree","BAR/Board Examination Review"]};
   const identity=()=>admin?session:account;
   const activePage=()=>document.querySelector("#workspace .nav-item[data-page].active")?.dataset.page;
@@ -301,9 +302,12 @@
     details.dataset.compact=String(type==="Vacation Leave"||type==="Special Privilege Leave");
     $("leave-option-caption").textContent=type==="Sick Leave"?"Classification":type==="Study Leave"?"Purpose of study leave":"Location";
     const medical=type==="Sick Leave"||type==="Special Leave Benefits for Women";
-    $("leave-details-label").textContent=type==="Others"?"Specify other leave type":medical?"Illness details (confidential, optional)":type==="Vacation Leave"||type==="Special Privilege Leave"?"Location (if applicable)":"Additional details (optional)";
+    const applicable=mappedDetailTypes.has(type);
+    if(details.dataset.type!==type)form.elements.details.value="";
+    details.dataset.type=type;details.hidden=!applicable;
+    $("leave-details-label").textContent=type==="Others"?"Specify other leave type":medical?"Specify illness (confidential)": "Specify location";
     form.elements.details.required=type==="Others";
-    form.elements.details.placeholder=medical?"Enter only details required by HR":details.dataset.compact==="true"?"Specify place, if applicable":type==="Others"?"Enter leave type":"Enter additional details, if any";
+    form.elements.details.placeholder=medical?"Enter applicable illness details":type==="Others"?"Enter leave type":"Specify place, if applicable";
   }
   function refreshLeaveProgress(){
     // Count only user-entered required fields, not default duration/commutation.
@@ -352,6 +356,14 @@
     });
     $("leave-new").addEventListener("click",()=>selectPage("leave"));
   }
+  let reasonAction=null;
+  const reasonActions=new Set(["return","recommend_disapproval","record_disapproved"]);
+  function resetLeaveReason(){
+    if(!admin)return;
+    reasonAction=null;$("leave-reason-field").hidden=true;$("leave-review-note").value="";
+    dialog.querySelectorAll("[data-leave-action]").forEach(b=>{b.removeAttribute("data-reason-active");});
+  }
+  if(admin)$("leave-reason-cancel").addEventListener("click",()=>{resetLeaveReason();error("leave-review-error","");});
   function updateReviewActions(){
     if(!admin)return;
     const checked=$("leave-certification-verified").checked,signed=$("leave-signed-verified").checked;
@@ -373,16 +385,19 @@
       selected=r;confirmCancel=false;
       if(!admin){$("leave-cancel-confirm").hidden=true;const cancel=dialog.querySelector("[data-leave-action=cancel]");cancel.textContent="Cancel filing";delete cancel.dataset.confirm;}
       const status=$("leave-review-status");status.dataset.status=r.status;status.textContent=labels[r.status]||"For review";
-      text("leave-review-reference",r.reference);text("leave-review-filed",filedText(r.filed_at));
-      text("leave-review-employee",r.employee_name);text("leave-review-type",r.leave_type);text("leave-review-period",period(r));
-      const list=$("leave-review-data");list.replaceChildren();
+      text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);
+      const legacy=$("leave-legacy-details");legacy.open=false;
+      const legacyText=!mappedDetailTypes.has(r.leave_type)?String(r.details||"").trim():"";
+      $("leave-legacy-copy").textContent=legacyText;legacy.hidden=!legacyText;
       function field(host,label,value){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;div.append(name,data);host.append(div);}
-      const detailLabel=["Vacation Leave","Special Privilege Leave"].includes(r.leave_type)?"Location":r.leave_type==="Sick Leave"?"Classification":r.leave_type==="Study Leave"?"Purpose of study leave":"Details of leave";
-      field(list,detailLabel,r.detail_option);field(list,"Additional details",r.details);
-      field(list,"Estimated weekdays",r.estimated_weekdays);field(list,"Commutation",r.commutation==="requested"?"Requested":"Not requested");
+
       const recommendation=r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"";
       const history=$("leave-review-history");history.replaceChildren();
-      field(history,"Recommendation",recommendation);field(history,"Recommendation remarks",r.recommendation_note);field(history,"Decision / return remarks",r.status==="recommended"?"":r.review_note);field(history,"Previous office reference",r.decision_reference);
+      field(history,"Recommendation",recommendation);
+      if(r.status==="returned")field(history,"Reason for return",r.review_note);
+      // The original form already displays recommendation/disapproval reasons.
+      // Old office references remain available in history, not as a required input.
+      field(history,"Previous office reference",r.decision_reference);
       history.hidden=!history.childElementCount;
       error("leave-review-error","");
       if(admin){
@@ -391,9 +406,7 @@
         $("leave-decision-field").hidden=!finalStage;$("leave-recommendation-check").hidden=finalStage;
         $("leave-stage-title").textContent=finalStage?"Final decision recording":"Certification and recommendation";
         $("leave-stage-hint").textContent=finalStage?"Record the signed final decision (7.C or 7.D). Enter the reason if disapproved.":"Check Section 7.A, then record the authorized officer's recommendation (7.B). Return incomplete applications for correction.";
-        $("leave-review-note-label").textContent=finalStage?"Decision remarks / reason":"Recommendation remarks / reason";
-        $("leave-review-note").placeholder=finalStage?"Required if disapproved":"Required for disapproval or return";
-        $("leave-review-note").value="";$("leave-certification-verified").checked=false;$("leave-signed-verified").checked=false;updateReviewActions();
+        resetLeaveReason();$("leave-certification-verified").checked=false;$("leave-signed-verified").checked=false;updateReviewActions();
       }
       dialog.querySelectorAll("[data-leave-action]").forEach(b=>{const action=b.dataset.leaveAction;b.hidden=admin?(r.status==="pending"?!["recommend","recommend_disapproval","return"].includes(action):r.status==="recommended"?!action.startsWith("record_"):true):r.status!=="pending";});
       closeLeavePreview();
@@ -426,7 +439,7 @@
     formPdfUrl=null;formPages=[];formRef="";formVersion="";formIndex=0;paper.hidden=true;paper.removeAttribute("src");
     preview.classList.remove("is-loading","preview-failed");
     $("leave-form-preview-loading").hidden=true;$("leave-form-preview-zoom").hidden=true;$("leave-form-page-nav").hidden=true;
-    $("leave-form-preview-error").hidden=true;$("leave-form-preview-warnings").hidden=true;$("leave-form-retry").hidden=true;
+    $("leave-form-preview-error").hidden=true;$("leave-form-preview-warnings").hidden=true;$("leave-form-preview-warnings").open=false;$("leave-form-retry").hidden=true;
     syncLeavePreviewControls();if(admin)updateReviewActions();
   }
   function applyLeaveZoom(){
@@ -468,7 +481,7 @@
       formPages=result.previews;formVersion=result.version||"";
       preview.classList.remove("is-loading");loading.hidden=true;
       $("leave-form-preview-zoom").hidden=false;$("leave-form-page-nav").hidden=false;
-      if(result.warnings?.length){$("leave-form-preview-warnings").textContent=result.warnings.join(" ");$("leave-form-preview-warnings").hidden=false;}
+      if(result.warnings?.length){$("leave-form-warning-copy").textContent=result.warnings.join(" ");$("leave-form-preview-warnings").hidden=false;}
       if(!admin&&result.pdf){const bytes=Uint8Array.from(atob(result.pdf),ch=>ch.charCodeAt(0));formPdfUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));}
       showLeavePage(0);
     }catch(e){if(epoch===formPreviewEpoch&&preview.open){formPages=[];paper.hidden=true;preview.classList.remove("is-loading");preview.classList.add("preview-failed");loading.hidden=false;loading.textContent="Document preview unavailable";$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;$("leave-form-retry").hidden=false;}}
@@ -499,12 +512,18 @@
   $("leave-close").addEventListener("click",close);
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
-  dialog.addEventListener("close",()=>{if(dialog.open)return;closeLeavePreview();selected=null;$("leave-review-data").replaceChildren();$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){$("leave-review-note").value="";$("leave-certification-verified").checked=false;$("leave-signed-verified").checked=false;updateReviewActions()}});
+  dialog.addEventListener("close",()=>{if(dialog.open)return;closeLeavePreview();selected=null;$("leave-legacy-details").hidden=true;$("leave-legacy-copy").textContent="";$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){resetLeaveReason();$("leave-certification-verified").checked=false;$("leave-signed-verified").checked=false;updateReviewActions()}});
   dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.addEventListener("click",async()=>{
     if(busy||!selected)return;
     const action=b.dataset.leaveAction,owner=identity(),token=generation,ref=selected.reference;
-    const payload=admin?{action,note:$("leave-review-note").value.trim(),recommendation_verified:$("leave-certification-verified").checked,signed_decision_verified:$("leave-signed-verified").checked}:{};
-    if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason for returning this application.");return;}
+    if(admin&&reasonActions.has(action)&&reasonAction!==action){
+      resetLeaveReason();reasonAction=action;b.dataset.reasonActive="true";
+      $("leave-review-note-label").textContent=action==="return"?"Reason for return":action==="recommend_disapproval"?"7.B — Reason for disapproval":"7.D — Reason for disapproval";
+      $("leave-review-note").placeholder="Enter reason";
+      $("leave-reason-field").hidden=false;error("leave-review-error","");$("leave-review-note").focus();return;
+    }
+    const payload=admin?{action,note:reasonActions.has(action)?$("leave-review-note").value.trim():"",recommendation_verified:$("leave-certification-verified").checked,signed_decision_verified:$("leave-signed-verified").checked}:{};
+    if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason for returning this application.");$("leave-review-note").focus();return;}
     if(["recommend_disapproval","record_disapproved"].includes(action)&&!payload.note){error("leave-review-error","Enter the reason for disapproval.");$("leave-review-note").focus();return;}
     if((action.startsWith("recommend")||action.startsWith("record_"))&&formPages.length!==2){error("leave-review-error","Open the original form before recording the decision.");return;}
     if(action.startsWith("recommend")&&!payload.recommendation_verified){error("leave-review-error","Confirm the signed application and applicable leave-credit certification.");return;}
