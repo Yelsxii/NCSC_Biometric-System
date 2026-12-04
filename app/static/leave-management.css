@@ -367,12 +367,9 @@
 @container (max-width:440px){.workspace #leave-pilot-panel .leave-allocation-document{grid-template-columns:34px minmax(0,1fr)}.workspace #leave-pilot-panel .leave-allocation-source{grid-column:2;justify-self:start}.workspace #leave-pilot-panel .leave-allocation-document-footer{flex-wrap:wrap;justify-content:flex-end;gap:8px}.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{flex:1 1 100%;align-items:flex-start}}
 @media(max-width:460px){.workspace #leave-pilot-panel .leave-allocation-document{grid-template-columns:34px minmax(0,1fr)}.workspace #leave-pilot-panel .leave-allocation-source{grid-column:2;justify-self:start}.workspace #leave-pilot-panel .leave-allocation-document-footer{flex-wrap:wrap;justify-content:flex-end;gap:8px}.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{flex:1 1 100%;align-items:flex-start}}
 
-/* Guidance appears before choosing dates, without another form field. */
-.workspace #leave-pilot-panel #leave-planning-note{display:flex;align-items:flex-start;gap:9px;padding:3px 10px;margin:0;min-width:0;border:0;border-left:2px solid #b5c9e4;border-radius:0;background:transparent;color:#526780;font:400 11px/1.55 "Segoe UI",Arial,sans-serif}
-.workspace #leave-pilot-panel #leave-planning-note svg{width:14px;height:14px;flex:none;margin-top:2px;color:#5277a9}
-.workspace #leave-pilot-panel .leave-planning-content{display:grid;gap:4px;min-width:0;flex:1}
-.workspace #leave-pilot-panel .leave-planning-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:9px;align-items:baseline}
-.workspace #leave-pilot-panel .leave-planning-row strong{font-size:11px;font-weight:650;color:#385780}
-.workspace #leave-pilot-panel .leave-planning-row span{min-width:0;overflow-wrap:anywhere}
-@container (max-width:340px){.workspace #leave-pilot-panel .leave-planning-row{grid-template-columns:minmax(0,1fr);gap:1px}}
+/* Secondary reading material belongs in the existing summary, not the form. */
+.workspace #leave-pilot-panel #leave-planning-note{display:flex;flex:0 0 auto;flex-direction:column;gap:4px;min-width:0;padding:9px 1px 0;margin:0;border:0;border-top:1px solid #e4ebf4;background:transparent;color:#61738c;font:400 11px/1.5 "Segoe UI",Arial,sans-serif}
+.workspace #leave-pilot-panel .leave-planning-heading{display:flex;align-items:center;gap:5px;color:#526b8d;font-size:11px;font-weight:600}
+.workspace #leave-pilot-panel .leave-planning-heading svg{width:13px;height:13px;flex:none;color:#6484ae}
+.workspace #leave-pilot-panel #leave-planning-note p{margin:0;min-width:0;overflow-wrap:anywhere;font:inherit;color:inherit}
 .workspace #leave-pilot-panel #leave-planning-note[hidden]{display:none!important}
