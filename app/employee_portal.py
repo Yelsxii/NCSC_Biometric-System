@@ -197,7 +197,7 @@ def employee_logout(request: Request, user=Depends(employee_user)):
     return {"ok": True}
 
 @lru_cache(maxsize=8)
-def _render_pdf_images(pdf):
+def _render_pdf_images(pdf, scale=2.5):
     # Immutable PDF bytes are the cache key; preserve original resolution.
     import pypdfium2 as pdfium
     with _PDF_RENDER_LOCK:
@@ -207,7 +207,7 @@ def _render_pdf_images(pdf):
             for index in range(len(doc)):
                 page = doc[index]
                 try:
-                    bitmap = page.render(scale=2.5)
+                    bitmap = page.render(scale=scale)
                     try:
                         image = BytesIO()
                         bitmap.to_pil().save(image, format="PNG")
@@ -910,14 +910,23 @@ def employee_leave_detail(reference: str,response: Response,user=Depends(employe
     return get_leave(reference,user["employee_code"])
 
 @router.get("/api/employee-portal/leave/applications/{reference}/document")
-def employee_leave_document(reference: str,response: Response,user=Depends(employee_user)):
+def employee_leave_document(reference: str,response: Response,print_ready: bool=False,user=Depends(employee_user)):
+    import hashlib
+    import json
     response.headers["Cache-Control"] = "no-store"
     row=get_leave(reference,user["employee_code"])
+    allowed=row["status"] not in ("cancelled","returned")
+    if print_ready and not allowed:
+        raise HTTPException(409,"This application is no longer available for printing.")
+    version=hashlib.sha256(json.dumps(row,sort_keys=True,default=str).encode("utf-8")).hexdigest()
     pdf,warnings=build_leave_pdf(row)
+    if print_ready:
+        # Native PDF download is vector; in-portal printing uses 300 dpi images.
+        return {"previews":list(_render_pdf_images(pdf,300/72)), "version":version}
     rendered=render_saved_pdf(pdf)
-    if row["status"] in ("cancelled","returned"):
+    if not allowed:
         rendered.pop("pdf",None)
-    return {**rendered,"warnings":warnings}
+    return {**rendered,"warnings":warnings,"version":version}
 
 
 @router.post("/api/employee-portal/leave/applications",status_code=201)

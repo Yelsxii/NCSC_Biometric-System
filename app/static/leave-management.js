@@ -421,13 +421,13 @@
     finally{if(isCurrent(owner,token))setBusy(false)}
   }
   const preview=$("leave-form-preview-dialog"),paper=$("leave-form-preview-image"),stage=$("leave-form-preview-stage");
-  let formPages=[],formPdfUrl=null,formPreviewEpoch=0,formIndex=0,formScale=null,formRef="",printFrame=null;
+  let formPages=[],formPdfUrl=null,formPreviewEpoch=0,formIndex=0,formScale=null,formRef="",formVersion="",printFrame=null;
   function clearLeavePrint(){printFrame?.remove();printFrame=null;}
   function closeLeavePreview(){
     formPreviewEpoch++;clearLeavePrint();
     if(preview.open)preview.close();
     if(formPdfUrl)URL.revokeObjectURL(formPdfUrl);
-    formPdfUrl=null;formPages=[];formRef="";paper.hidden=true;paper.removeAttribute("src");
+    formPdfUrl=null;formPages=[];formRef="";formVersion="";paper.hidden=true;paper.removeAttribute("src");
   }
   function applyLeaveZoom(){
     if(!formPages.length)return;
@@ -467,7 +467,7 @@
       const result=await request(listPath+"/"+encodeURIComponent(ref)+"/document");
       if(epoch!==formPreviewEpoch||owner!==identity()||!preview.open)return;
       if(!Array.isArray(result.previews)||result.previews.length!==2)throw Error("Expected two original Folio pages.");
-      formPages=result.previews;$("leave-form-preview-loading").hidden=true;$("leave-form-preview-zoom").hidden=false;
+      formPages=result.previews;formVersion=result.version||"";$("leave-form-preview-loading").hidden=true;$("leave-form-preview-zoom").hidden=false;
       $("leave-form-front").disabled=false;$("leave-form-back").disabled=false;
       if(result.warnings?.length){$("leave-form-preview-warnings").textContent=result.warnings.join(" ");$("leave-form-preview-warnings").hidden=false;}
       if(!admin&&result.pdf){
@@ -484,15 +484,19 @@
       if(!formPdfUrl||!identity()||formPages.length!==2||printFrame)return;
       const owner=identity(),epoch=formPreviewEpoch,button=$("leave-form-print");button.disabled=true;
       try{
+        const fresh=await request(listPath+"/"+encodeURIComponent(formRef)+"/document?print_ready=true");
+        if(owner!==identity()||epoch!==formPreviewEpoch||!preview.open)return;
+        if(fresh.version!==formVersion)throw Error("This filing changed. Close and reopen its preview before printing.");
+        if(!Array.isArray(fresh.previews)||fresh.previews.length!==2)throw Error("Expected two Folio pages.");
         const frame=document.createElement("iframe");printFrame=frame;frame.className="aja-print-frame";frame.title="Printable leave form";frame.setAttribute("aria-hidden","true");frame.tabIndex=-1;document.body.append(frame);
         const doc=frame.contentDocument;doc.open();
         doc.write('<!doctype html><html><head><meta charset="utf-8"><title>Application for Leave</title><style>@page{size:215.9mm 330.2mm;margin:0}html,body{margin:0;padding:0;width:215.9mm;background:#fff}img{display:block;width:215.9mm;height:330.2mm;object-fit:contain;break-inside:avoid;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}</style></head><body></body></html>');doc.close();
-        const images=formPages.map(page=>{const img=doc.createElement("img");img.src="data:image/png;base64,"+page;doc.body.append(img);return img;});
+        const images=fresh.previews.map(page=>{const img=doc.createElement("img");img.src="data:image/png;base64,"+page;doc.body.append(img);return img;});
         await Promise.all(images.map(img=>img.decode()));
         if(owner!==identity()||epoch!==formPreviewEpoch||!preview.open)return;
         frame.contentWindow.focus();frame.contentWindow.print();
       }catch(e){if(epoch===formPreviewEpoch&&preview.open){$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;}}
-      finally{clearLeavePrint();button.disabled=!formPdfUrl;}
+      finally{if(epoch===formPreviewEpoch){clearLeavePrint();button.disabled=!formPdfUrl;}}
     });
   }
   function close(){if(!busy&&dialog.open)dialog.close()}

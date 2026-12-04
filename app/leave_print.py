@@ -98,6 +98,32 @@ def calibrate(folder):
                 raise ValueError(f"Missing underscore field: {key}.")
             layout["slots"][key]=[min(c["x0"] for c in chars),min(c["top"] for c in chars)-1,
                                    max(c["x1"] for c in chars),max(c["bottom"] for c in chars)]
+    # Confirm the original native checks actually printed inside their mapped
+    # clips, and that checking boxes did not alter the reverse page.
+    from PIL import ImageChops
+    import pypdfium2 as pdfium
+    docs=[pdfium.PdfDocument(str(folder/name)) for name in ("blank.pdf","checked.pdf")]
+    try:
+        def raster(doc,index):
+            page=doc[index]
+            try:
+                bitmap=page.render(scale=2)
+                try:
+                    return bitmap.to_pil().convert("RGB").copy()
+                finally:
+                    bitmap.close()
+            finally:
+                page.close()
+        front_a,front_b=(raster(doc,0) for doc in docs)
+        delta=ImageChops.difference(front_a,front_b)
+        for key,box in layout["checks"].items():
+            pixels=tuple(round(x*2) for x in box)
+            if not delta.crop(pixels).getbbox():
+                raise ValueError(f"Native Excel checkbox {key} did not print in its mapped field.")
+        if ImageChops.difference(raster(docs[0],1),raster(docs[1],1)).getbbox():
+            raise ValueError("The reverse instruction page changed between exports.")
+    finally:
+        for doc in docs: doc.close()
     (folder/"layout.json").write_text(json.dumps(layout,indent=2),encoding="utf-8")
 
 
@@ -208,6 +234,8 @@ def build_leave_pdf(row, folder=TEMPLATE):
     writer=PdfWriter()
     writer.add_page(front)
     writer.add_page(blank.pages[1])  # untouched original back page
+    writer.root_object[NameObject("/ViewerPreferences")]=DictionaryObject({
+        NameObject("/Duplex"):NameObject("/DuplexFlipLongEdge")})
     buf=BytesIO();writer.write(buf)
     return folio_print_pdf(buf.getvalue()),warnings
 

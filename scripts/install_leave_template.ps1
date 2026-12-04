@@ -55,9 +55,9 @@ try {
     $x1=5.0; $y1=5.0
     $x2=[double]$area.Width-18.0; $y2=[double]$area.Height-18.0
     $a=$front.Shapes.AddShape(1,$x1,$y1,8,8)
-    $a.Fill.ForeColor.RGB=16711935; $a.Line.Visible=0
+    $a.Fill.Solid(); $a.Fill.ForeColor.RGB=16711935; $a.Line.Visible=0
     $b=$front.Shapes.AddShape(1,$x2,$y2,8,8)
-    $b.Fill.ForeColor.RGB=16776960; $b.Line.Visible=0
+    $b.Fill.Solid(); $b.Fill.ForeColor.RGB=16776960; $b.Line.Visible=0
     $front.ExportAsFixedFormat(0,(Join-Path $stage "probe.pdf"),0,$true,$false)
     @{slots=$slots;checks=$checks;marks=@(@($x1,$y1),@($x2,$y2))} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $stage "geometry.json") -Encoding UTF8
     $book.Close($false); $book=$null
