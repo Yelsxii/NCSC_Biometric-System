@@ -906,7 +906,7 @@ def employee_travel_cancel(reference: str, request: Request, response: Response,
 def employee_leave_computation(leave_type: str,start_date: CalendarDate,end_date: CalendarDate,response: Response,
                                session: str="full",detail_option: str="",allocated_days: int=0,user=Depends(employee_user)):
     response.headers["Cache-Control"]="no-store"
-    return quote_leave(leave_type,start_date,end_date,session,detail_option,allocated_days)
+    return quote_leave(leave_type,start_date,end_date,session,detail_option,allocated_days,user["employee_code"])
 
 
 @router.get("/api/employee-portal/leave/applications")
