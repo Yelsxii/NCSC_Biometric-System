@@ -440,7 +440,6 @@
     planningNode.hidden=!planning;
     if(planning){
       text("leave-planning-entitlement",planning[0]);
-      text("leave-planning-label",planning[1]);
       text("leave-planning-text",planning[2]);
     }
     if(vacation){
