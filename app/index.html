@@ -18,7 +18,7 @@
   <script src="/static/action-feedback.js?v=1" defer></script>
   <script src="/static/app.js?v=employees-141" defer></script>
   <link rel="stylesheet" href="/static/work-calendar.css?v=1">
-  <script src="/static/work-calendar.js?v=1" defer></script>
+  <script src="/static/work-calendar.js?v=2" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=44" defer></script>
 </head>
@@ -543,6 +543,6 @@
 <div id="wc-employee-fields" class="wc-wide" hidden><label>Select department (adds employees)<select id="wc-department"></select></label><div id="wc-employees"></div><small id="wc-scope-count"></small></div>
 <label class="wc-wide">Order / announcement reference <span class="required-mark">*</span><input name="reference" maxlength="140" required placeholder="Official memorandum or announcement"></label>
 <label class="wc-wide">Remarks (optional)<textarea name="remarks" maxlength="300" placeholder="Reason or instructions"></textarea></label>
-<p id="wc-preview" class="wc-wide"></p></div><p id="wc-end-confirm" hidden></p><p id="work-calendar-error" role="alert" hidden></p></div>
+<p id="wc-preview" class="wc-wide"></p></div><div id="wc-end-fields" class="wc-grid" hidden><p id="wc-end-confirm" class="wc-wide"></p><label>Resumption date<input type="date" name="resume_date"></label><label id="wc-resume-time-field">Resumption time<input type="time" name="resume_time" value="08:00"></label><label class="wc-wide">Official resumption reference<input name="resume_reference" maxlength="140" placeholder="Order or announcement"></label></div><p id="work-calendar-error" role="alert" hidden></p></div>
 <div class="wc-footer"><button type="button" id="wc-cancel" class="button outline">Cancel</button><button type="submit" id="wc-save" class="button primary">Save arrangement</button></div></form></dialog>
 </body></html>
