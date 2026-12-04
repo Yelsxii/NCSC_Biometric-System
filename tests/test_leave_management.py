@@ -41,6 +41,8 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     assert r.json()["calculation"]["working_days"] == 3
     assert r.json()["calculation"]["version"] != "legacy"
     assert r.json()["status"] == "pending"
+    assert client.post(employee+"/"+ref+"/archive",json={"archived":True},headers=headers).status_code==409
+    assert client.post(hr+"/"+ref+"/archive",json={"archived":True},headers=admin_headers).status_code==409
     monkeypatch.setattr("app.employee_portal.build_leave_pdf",lambda row:(b"sample-pdf",[]))
     monkeypatch.setattr("app.employee_portal._render_pdf_images",lambda *args: ["front","back"])
     document=employee+"/"+ref+"/document"
@@ -81,3 +83,12 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     with closing(connect()) as con:
         assert list(map(tuple,con.execute("SELECT * FROM punches"))) == before
         assert con.execute("SELECT COUNT(*) FROM leave_application_events WHERE reference=?",(ref,)).fetchone()[0] == 3
+
+    cancelled_ref=r.json()["reference"]
+    path=employee+"/"+cancelled_ref+"/archive"
+    assert client.post(path,json={"archived":True},headers=headers).json()["archived"] is True
+    assert next(x for x in client.get(employee).json()["applications"] if x["reference"]==cancelled_ref)["archived"] is True
+    assert next(x for x in client.get(hr).json()["applications"] if x["reference"]==cancelled_ref)["archived"] is False
+    assert client.post(hr+"/"+cancelled_ref+"/archive",json={"archived":True},headers=admin_headers).json()["archived"] is True
+    assert client.post(path,json={"archived":False},headers=headers).json()["archived"] is False
+    assert next(x for x in client.get(hr).json()["applications"] if x["reference"]==cancelled_ref)["archived"] is True

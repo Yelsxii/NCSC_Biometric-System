@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.db import connect, initialize, register_scan_metadata
-from app.leave_management import LeaveReview, list_leaves, get_leave, review_leave
+from app.leave_management import LeaveReview, LeaveArchiveInput, list_leaves, get_leave, review_leave, set_leave_archive
 from app.leave_print import build_leave_pdf
 from app.parser import MAX_BYTES, digest, parse_attlog
 from app.ingestion import insert_punches
@@ -1331,6 +1331,12 @@ def admin_leave_document(reference: str,response: Response,user=Depends(require_
     pdf,warnings=build_leave_pdf(get_leave(reference))
     return {"previews": render_saved_pdf(pdf)["previews"], "warnings": warnings}
 
+
+@app.post("/api/leave/applications/{reference}/archive")
+def admin_leave_archive(reference: str,payload: LeaveArchiveInput,request: Request,response: Response,user=Depends(require_admin)):
+    require_csrf(request)
+    response.headers["Cache-Control"] = "no-store"
+    return set_leave_archive(reference,payload.archived,user["id"])
 
 @app.post("/api/leave/applications/{reference}/review")
 def admin_leave_review(reference: str,payload: LeaveReview,request: Request,response: Response,user=Depends(require_admin)):

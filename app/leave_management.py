@@ -1,6 +1,6 @@
 """Leave filing pilot. No automatic leave-credit or DTR mutations."""
 from contextlib import closing
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime, timezone
 import secrets
 import json
 from app.leave_computation import compute_from_calendar
@@ -104,12 +104,41 @@ def estimated_weekdays(start, end, session):
     count = sum((start + timedelta(days=i)).weekday() < 5 for i in range((end-start).days+1))
     return count * (0.5 if session != "full" else 1)
 
+class LeaveArchiveInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    archived: bool = Field(strict=True)
+
+def archive_eligible(row):
+    return row["status"] in ("cancelled","returned","disapproval_recorded") or (
+        row["status"] == "approval_recorded" and
+        row["end_date"] < datetime.now(timezone(timedelta(hours=8))).date().isoformat())
+
+def set_leave_archive(reference, archived, actor, code=None):
+    kind="employee" if code is not None else "hr"
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row=con.execute("SELECT * FROM leave_applications WHERE reference=?" +
+                        (" AND employee_code=?" if code is not None else ""),
+                        (reference,code) if code is not None else (reference,)).fetchone()
+        if row is None:
+            raise HTTPException(404,"Leave application not found.")
+        if archived and not archive_eligible(row):
+            raise HTTPException(409,"Only closed or completed leave applications can be archived.")
+        prior=con.execute("SELECT action FROM leave_application_events WHERE reference=? AND actor_kind=? AND action IN ('archived','restored') ORDER BY id DESC LIMIT 1",(reference,kind)).fetchone()
+        if bool(prior and prior["action"]=="archived") != archived:
+            con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",(reference,kind,actor,"archived" if archived else "restored"))
+    return {"reference":reference,"archived":archived}
+
 def list_leaves(code=None):
     with closing(connect()) as con:
         rows = con.execute("SELECT * FROM leave_applications " +
                            ("WHERE employee_code=? " if code is not None else "") +
                            "ORDER BY id DESC", (code,) if code is not None else ()).fetchall()
-    return {"applications": [view(row) for row in rows]}
+        kind="employee" if code is not None else "hr"
+        allowed_refs={row["reference"] for row in rows}
+        archived={r["reference"]:r["action"]=="archived" for r in con.execute(
+            "SELECT reference,action FROM leave_application_events WHERE actor_kind=? AND action IN ('archived','restored') ORDER BY id",(kind,)) if r["reference"] in allowed_refs}
+    return {"applications": [view(row)|{"archived":archived.get(row["reference"],False),"can_archive":archive_eligible(row)} for row in rows]}
 
 def get_leave(reference, code=None):
     with closing(connect()) as con:
