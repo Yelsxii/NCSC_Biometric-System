@@ -65,8 +65,9 @@ class LeaveInput(BaseModel):
             self.leave_type = "Others"
             self.details = ALLOCATION_LABEL
         if effective_leave_type(self.leave_type,self.details) == WELLNESS_LABEL:
+            if self.leave_type == "Others":
+                self.details = ""  # Remove the legacy type label, not a supplied purpose.
             self.leave_type = WELLNESS_LABEL
-            self.details = ""
             if self.commutation != "not_requested":
                 raise ValueError("Wellness Leave is non-commutable.")
         if self.leave_type not in LEAVE_TYPES:
@@ -87,7 +88,7 @@ class LeaveInput(BaseModel):
             raise ValueError("Specify the foreign country or destination.")
         if self.leave_type == "Others" and not self.details:
             raise ValueError("Specify the other leave type.")
-        if self.details and self.leave_type not in ("Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Maternity Leave","Allocated Maternity Leave","Others"):
+        if self.details and self.leave_type not in ("Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Maternity Leave","Allocated Maternity Leave","Wellness Leave","Others"):
             raise ValueError("This leave type has no additional text field on Form No. 6.")
         return self
 
