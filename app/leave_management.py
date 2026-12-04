@@ -9,6 +9,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
+from app.leave_credits import credit_quote
 
 LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
 ALLOCATION_LABEL = "Allocated Maternity Leave"
@@ -156,7 +157,7 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 check_filing_eligibility(con,employee_code,effective)
             calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
             calculation = validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
-            return vacation_eligibility_note(con,calculation,effective,employee_code)
+            return credit_quote(con,employee_code,effective,start_date,end_date,vacation_eligibility_note(con,calculation,effective,employee_code))
         except ValueError as exc:
             raise HTTPException(422,str(exc)) from exc
 
@@ -243,6 +244,7 @@ def submit_leave(payload, user):
             calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
             calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
             vacation_eligibility_note(con,calculation,effective,code)
+            credit_quote(con,code,effective,payload.start_date,payload.end_date,calculation)
         except ValueError as exc:
             raise HTTPException(422,str(exc)) from exc
         ref = "LV-" + secrets.token_hex(6).upper()
