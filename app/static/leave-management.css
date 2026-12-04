@@ -367,9 +367,9 @@
 @container (max-width:440px){.workspace #leave-pilot-panel .leave-allocation-document{grid-template-columns:34px minmax(0,1fr)}.workspace #leave-pilot-panel .leave-allocation-source{grid-column:2;justify-self:start}.workspace #leave-pilot-panel .leave-allocation-document-footer{flex-wrap:wrap;justify-content:flex-end;gap:8px}.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{flex:1 1 100%;align-items:flex-start}}
 @media(max-width:460px){.workspace #leave-pilot-panel .leave-allocation-document{grid-template-columns:34px minmax(0,1fr)}.workspace #leave-pilot-panel .leave-allocation-source{grid-column:2;justify-self:start}.workspace #leave-pilot-panel .leave-allocation-document-footer{flex-wrap:wrap;justify-content:flex-end;gap:8px}.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{flex:1 1 100%;align-items:flex-start}}
 
-/* Period guidance is secondary reading, not an input or a second card. */
-.workspace #leave-pilot-panel #leave-planning-note{display:flex;flex:0 0 auto;align-items:flex-start;gap:7px;min-width:0;margin:-4px 0 1px;padding:0;border:0;border-radius:0;background:transparent;color:#626b78;font:400 11px/1.5 "Segoe UI",Arial,sans-serif}
-.workspace #leave-pilot-panel #leave-planning-note svg{width:14px;height:14px;flex:none;margin-top:1px;color:#7a8492}
+/* Compact informational callout; amber validation warnings remain distinct. */
+.workspace #leave-pilot-panel #leave-planning-note{display:flex;flex:0 0 auto;align-items:flex-start;gap:7px;min-width:0;margin:-2px 0 1px;padding:8px 10px;border:1px solid #e4dfd2;border-radius:7px;background:#f7f4ed;color:#625b4c;font:400 11px/1.5 "Segoe UI",Arial,sans-serif}
+.workspace #leave-pilot-panel #leave-planning-note svg{width:14px;height:14px;flex:none;margin-top:1px;color:#8a7b5e}
 .workspace #leave-pilot-panel #leave-planning-note p{margin:0;min-width:0;overflow-wrap:anywhere;font:inherit;color:inherit}
-.workspace #leave-pilot-panel #leave-planning-entitlement{font-weight:550;color:#4e5968}
+.workspace #leave-pilot-panel #leave-planning-entitlement{font-weight:600;color:#544b39}
 .workspace #leave-pilot-panel #leave-planning-note[hidden]{display:none!important}
