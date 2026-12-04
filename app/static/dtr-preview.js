@@ -73,13 +73,13 @@ function dtrPrintRows(data,category,from=1,to=dtrLastDay(data.month)){
     const slots=day.display_slots||{};
     const hasEntries=day.has_attendance_entries||Object.values(slots).some(Boolean);
     const weekday=new Date(day.date+'T00:00:00Z').getUTCDay();
-    const offday=day.is_weekend||weekday===0||weekday===6||Boolean(day.calendar?.holiday_name);
+    const offday=day.work_offday||Boolean(day.calendar?.holiday_name)||(!day.work_plan?.modified&&(day.is_weekend||weekday===0||weekday===6));
     const note=day.manual_source?.notes?.find(x=>/\b(?:LEAVE|CTO|WORK SUSPENSION)\b/i.test(x));
-    const special=day.travel_order?travelLabel(day):day.documented_status?day.documented_status:
+    const special=day.travel_order?travelLabel(day):(!hasEntries&&!periods.length&&day.work_offday)?day.work_calendar_remark.toUpperCase():day.documented_status?day.documented_status:
       (!hasEntries&&!periods.length?((day.calendar?.holiday_name?'HOLIDAY':'')||note||(day.is_weekend?(day.day==='Sat'?'SATURDAY':'SUNDAY'):'')):'');
     const span=1,ut=offday?null:day.monitoring?.undertime_seconds;
     // Leave both printed undertime cells empty unless a positive duration exists.
-    const showUndertime=Number.isFinite(ut)&&ut>0&&!['documented_partial','documented_conflict'].includes(day.monitoring?.undertime_origin);
+    const showUndertime=Number.isFinite(ut)&&ut>0&&!['documented_partial','documented_conflict','work_calendar_review'].includes(day.monitoring?.undertime_origin);
     const total=day.monitoring?.total_seconds;
     const metricCells=gip?'<td rowspan="'+span+'">'+(total==null||(!hasEntries&&!periods.length)?'':esc(durationText(total).slice(0,-3)))+'</td>':
       '<td class="print-undertime" rowspan="'+span+'">'+(!showUndertime?'':Math.floor(ut/3600))+'</td><td class="print-undertime" rowspan="'+span+'">'+(!showUndertime?'':Math.floor(ut%3600/60))+'</td>';
@@ -88,7 +88,8 @@ function dtrPrintRows(data,category,from=1,to=dtrLastDay(data.month)){
     const regularCells=coverage
       ? '<td>'+dtrClock(slots.am_in,!gip)+'</td><td>'+dtrClock(slots.am_out,!gip)+'</td><td colspan="2" class="print-aja-coverage">AJA '+dtrAjaClock(coverage.out)+'-'+dtrAjaClock(coverage.in)+'</td>'
       : ['am_in','am_out','pm_in','pm_out'].map(k=>{
-        const annotation=notes[k]||[];
+        const annotation=[...(notes[k]||[])];
+        if(k==='pm_out'&&day.work_plan?.suspended_minutes&&day.work_calendar_remark&&!day.work_offday){annotation.push('WORK SUSPENSION');}
         return '<td'+(annotation.length?' class="print-aja-clock-cell"':'')+'><span class="print-regular-clock">'+dtrClock(slots[k],!gip)+'</span>'+annotation.map(note=>'<span class="print-aja-inline-note" data-slot="'+k+'">'+note+'</span>').join('')+'</td>';
       }).join('');
     return '<tr'+(offday?' class="print-offday"':'')+'><td rowspan="'+span+'">'+n+'</td>'+
