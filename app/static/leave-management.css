@@ -271,10 +271,12 @@
 #leave-review-dialog .admin-aja-review-actions.leave-hr-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px;padding-top:2px}
 #leave-review-dialog .admin-aja-review-actions.leave-hr-actions:not(:has(button:not([hidden]))){display:none}
 #leave-review-dialog .leave-hr-actions .button{width:100%;min-width:0;min-height:33px;height:auto;padding:7px 5px;line-height:1.25;white-space:normal;text-align:center;overflow-wrap:break-word}
-#leave-review-dialog .leave-hr-actions .leave-return-action{grid-column:1/-1;justify-self:center;width:auto;min-height:28px;padding:4px 10px;font-weight:600}
-#leave-review-dialog .leave-hr-actions .leave-return-action:not(:disabled){background:transparent;color:#526b8b;box-shadow:none}
-#leave-review-dialog .leave-hr-actions .leave-return-action:not(:disabled):is(:hover,:focus-visible){background:#e4edf9;color:#244b9a;box-shadow:none;transform:none}
-#leave-review-dialog .leave-hr-actions .leave-return-action:disabled{background:transparent;color:#8293b0}
-#leave-review-dialog .leave-hr-actions .leave-return-action[data-reason-active=true]:not(:disabled){background:#e4edf9;color:#244b9a;outline-color:#9fb9de}
+#leave-review-dialog .leave-return-footer{display:flex;flex:0 0 auto;justify-content:flex-end;align-items:center;margin-top:auto;padding-top:12px}
+#leave-review-dialog .leave-return-footer:not(:has(button:not([hidden]))){display:none}
+#leave-review-dialog .leave-return-footer .leave-return-action{flex:0 0 auto;width:auto;min-height:28px;height:28px;padding:4px 12px;font-weight:600}
+#leave-review-dialog .leave-return-footer .leave-return-action:not(:disabled){background:transparent;color:#526b8b;box-shadow:none}
+#leave-review-dialog .leave-return-footer .leave-return-action:not(:disabled):is(:hover,:focus-visible){background:#e4edf9;color:#244b9a;box-shadow:none;transform:none}
+#leave-review-dialog .leave-return-footer .leave-return-action:disabled{background:transparent;color:#8293b0}
+#leave-review-dialog .leave-return-footer .leave-return-action[data-reason-active=true]:not(:disabled){background:#e4edf9;color:#244b9a;outline-color:#9fb9de}
 #leave-review-dialog .leave-hr-actions :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled){background:#f7edf1;color:var(--filing-danger-ink,#92213f)}
 #leave-review-dialog .leave-hr-actions :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
