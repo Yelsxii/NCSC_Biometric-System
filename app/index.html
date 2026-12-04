@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/workspace.css?v=employees-241">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-48">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=67">
-  <link rel="stylesheet" href="/static/leave-management.css?v=48">
+  <link rel="stylesheet" href="/static/leave-management.css?v=49">
   <link rel="stylesheet" href="/static/picker-theme.css?v=11">
   <script src="/static/dtr-preview.js?v=24" defer></script>
   <script src="/static/aja-archive-selection.js?v=6" defer></script>
@@ -18,7 +18,7 @@
   <script src="/static/action-feedback.js?v=1" defer></script>
   <script src="/static/app.js?v=employees-140" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=38" defer></script>
+  <script src="/static/leave-management.js?v=39" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -257,7 +257,7 @@
  <button id="leave-form-retry" type="button" class="button outline" hidden>Retry preview</button>
  <div id="leave-review-history" class="admin-aja-review-result leave-recommendation-summary" hidden></div>
  <div class="leave-hr-decision-footer"><div id="leave-review-controls" class="admin-aja-review-form" hidden><h4 class="leave-stage-title" id="leave-stage-title">Recommendation</h4><div id="leave-reason-field" hidden><label for="leave-review-note"><span id="leave-review-note-label">Reason</span><textarea id="leave-review-note" maxlength="500" rows="3" placeholder="Enter reason"></textarea></label></div><div id="leave-recommendation-check"><label class="admin-aja-verification leave-verify-check"><input type="checkbox" id="leave-certification-verified"><span class="admin-aja-check-visual" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m5 10 3.2 3.2L15 6.4" pathLength="1"/></svg></span><span>Signed application and applicable leave-credit certification checked.</span></label></div></div><p id="leave-review-error" class="admin-aja-review-error hidden" role="alert"></p>
- <div class="admin-aja-review-actions leave-hr-actions" id="leave-review-actions"><button type="button" id="leave-review-back" class="button outline leave-review-back" hidden>Cancel</button><button type="button" class="button outline" data-leave-action="recommend_disapproval" hidden>For disapproval</button><button type="button" class="button primary" data-leave-action="recommend" hidden>For approval</button><button type="button" class="button outline" data-leave-action="record_disapproved" hidden>Disapprove</button><button type="button" class="button primary" data-leave-action="record_approved" hidden>Approve</button></div></div><div class="admin-aja-review-actions leave-return-footer"><button type="button" id="leave-return-button" class="button outline leave-return-action" data-leave-action="return" hidden>Return</button></div>
+ <div class="admin-aja-review-actions leave-hr-actions" id="leave-review-actions"><button type="button" id="leave-review-back" class="button outline leave-review-back" hidden>Cancel</button><button type="button" class="button outline" data-leave-action="recommend_disapproval" hidden>For disapproval</button><button type="button" class="button primary" data-leave-action="recommend" hidden>For approval</button><button type="button" class="button outline" data-leave-action="record_disapproved" hidden>Disapprove</button><button type="button" class="button primary" data-leave-action="record_approved" hidden>Approve</button></div></div><div class="admin-aja-review-actions leave-return-footer"><button type="button" id="leave-return-button" class="button outline leave-return-action" data-leave-action="return" hidden>Return</button></div><div id="leave-modal-archive-row" class="hr-modal-archive-row" hidden><button type="button" id="leave-modal-archive" class="hr-modal-archive-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v12h14V8M10 12h4"/></svg><span>Archive</span></button></div>
  
  </aside>
  </div></dialog>
@@ -343,7 +343,6 @@
     </form>
   </dialog>
 
-  <div id="leave-action-menu" popover="manual" role="menu" aria-label="Leave application actions"><button type="button" role="menuitem" data-action="view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>View</span></button><button type="button" role="menuitem" data-action="archive" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v12h14V8M10 12h4"/></svg><span>Archive</span></button></div>
   <div id="profile-action-menu" popover="manual" role="group" aria-label="Employee actions">
     <button type="button" id="profile-menu-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 6.5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20z"/></svg><span>Edit profile</span></button>
     <button type="button" id="profile-menu-delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span>Delete</span></button>
