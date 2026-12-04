@@ -423,15 +423,29 @@
   }
   let reasonAction=null,finalConfirmAction=null;
   const reasonActions=new Set(["return","recommend_disapproval","record_disapproved"]);
+  const reviewActionLabels={recommend:"For approval",recommend_disapproval:"For disapproval",return:"Return",record_approved:"Approve",record_disapproved:"Disapprove"};
+  function syncReviewChoice(){
+    if(!admin)return;
+    const active=finalConfirmAction||reasonAction;
+    const cancel=$("leave-review-back"),actions=$("leave-review-actions"),returnButton=$("leave-return-button");
+    (active==="return"?returnButton.parentElement:actions).prepend(cancel);
+    cancel.hidden=!active;
+    dialog.toggleAttribute("data-review-confirming",!!active);
+    for(const b of dialog.querySelectorAll("[data-leave-action]")){
+      const a=b.dataset.leaveAction;
+      const available=selected?.status==="pending"?["recommend","recommend_disapproval","return"].includes(a):selected?.status==="recommended"?a.startsWith("record_"):false;
+      b.hidden=!available||!!active&&active!==a;
+      b.textContent=active===a?({return:"Confirm return",recommend_disapproval:"Confirm",record_approved:"Confirm approval",record_disapproved:"Confirm disapproval"}[a]||reviewActionLabels[a]):reviewActionLabels[a];
+      b.toggleAttribute("data-review-confirm",active===a);
+    }
+    $("leave-stage-title").textContent=finalConfirmAction?"Signed decision":selected?.status==="recommended"?"Decision":"Recommendation";
+    $("leave-recommendation-check").hidden=selected?.status!=="pending"||!!active;
+  }
   function resetLeaveReason(){
     if(!admin)return;
-    reasonAction=null;finalConfirmAction=null;$("leave-reason-field").hidden=true;$("leave-review-note").value="";$("leave-decision-field").hidden=true;
-    $("leave-stage-hint").hidden=selected?.status!=="recommended";
-    dialog.querySelector('[data-leave-action="record_approved"]').textContent="Approve";
-    dialog.querySelector('[data-leave-action="record_disapproved"]').textContent="Disapprove";
-    dialog.querySelectorAll("[data-leave-action]").forEach(b=>{b.removeAttribute("data-reason-active");});
+    reasonAction=null;finalConfirmAction=null;$("leave-reason-field").hidden=true;$("leave-review-note").value="";
+    syncReviewChoice();
   }
-  if(admin)$("leave-reason-cancel").addEventListener("click",()=>{resetLeaveReason();error("leave-review-error","");});
   function updateReviewActions(){
     if(!admin)return;
     const checked=$("leave-certification-verified").checked;
@@ -439,10 +453,15 @@
       const a=b.dataset.leaveAction;
       b.disabled=busy||(a.startsWith("recommend")&&(!checked||formPages.length!==2))||(a.startsWith("record_")&&formPages.length!==2);
     });
+    $("leave-review-back").disabled=busy;
   }
   if(admin){
     $("leave-certification-verified").addEventListener("change",updateReviewActions);
-    $("leave-decision-cancel").addEventListener("click",()=>{resetLeaveReason();error("leave-review-error","");});
+    $("leave-review-back").addEventListener("click",()=>{
+      const prior=finalConfirmAction||reasonAction;
+      resetLeaveReason();error("leave-review-error","");updateReviewActions();
+      if(prior)dialog.querySelector('[data-leave-action="'+prior+'"]')?.focus({preventScroll:true});
+    });
   }
   async function open(reference){
     if(busy||archiveBusy||!identity())return;
@@ -475,9 +494,6 @@
         $("leave-modal-archive").querySelector("span").textContent=listed?.archived?"Restore":"Archive";
         const finalStage=r.status==="recommended";
         $("leave-review-controls").hidden=!["pending","recommended"].includes(r.status);
-        $("leave-decision-field").hidden=true;$("leave-recommendation-check").hidden=finalStage;
-        $("leave-stage-title").textContent=finalStage?"Decision":"Recommendation";
-        $("leave-stage-hint").hidden=!finalStage;
         resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions();
       }
       dialog.querySelectorAll("[data-leave-action]").forEach(b=>{const action=b.dataset.leaveAction;b.hidden=admin?(r.status==="pending"?!["recommend","recommend_disapproval","return"].includes(action):r.status==="recommended"?!action.startsWith("record_"):true):r.status!=="pending";});
@@ -653,25 +669,20 @@
       if(admin||selected.status!=="pending"||selected.archived)return;
       if(!armPreviewCancellation(b,ref))return;
     }
-    // First click on a final decision asks for explicit confirmation.
-    // The second click records the signed decision, never a digital signature.
-    if(admin&&action.startsWith("record_")&&finalConfirmAction!==action){
-      resetLeaveReason();finalConfirmAction=action;
-      $("leave-decision-confirm-text").textContent=action==="record_approved"?"Confirm that the authorized official has signed the approval.":"Confirm that the authorized official has signed the disapproval.";
-      $("leave-decision-field").hidden=false;$("leave-stage-hint").hidden=true;
-      b.textContent="Confirm";
-      if(action==="record_disapproved"){
-        reasonAction=action;b.dataset.reasonActive="true";
-        $("leave-review-note-label").textContent="7.D — Reason for disapproval";
-        $("leave-reason-field").hidden=false;$("leave-review-note").focus();
-      }else b.focus();
-      error("leave-review-error","");return;
-    }
-    if(admin&&reasonActions.has(action)&&reasonAction!==action){
-      resetLeaveReason();reasonAction=action;b.dataset.reasonActive="true";
-      $("leave-review-note-label").textContent=action==="return"?"Reason for return":action==="recommend_disapproval"?"7.B — Reason for disapproval":"7.D — Reason for disapproval";
-      $("leave-review-note").placeholder="Enter reason";
-      $("leave-reason-field").hidden=false;error("leave-review-error","");$("leave-review-note").focus();return;
+    // Only one action can be armed at a time. The second click on a
+    // signed decision records the explicit confirmation; no signature is created.
+    if(admin&&((action.startsWith("record_")&&finalConfirmAction!==action)||(reasonActions.has(action)&&reasonAction!==action))){
+      resetLeaveReason();
+      if(action.startsWith("record_"))finalConfirmAction=action;
+      if(reasonActions.has(action)){
+        reasonAction=action;
+        $("leave-review-note-label").textContent=action==="return"?"Reason for return":"Reason for disapproval";
+        $("leave-review-note").placeholder="Enter reason";
+        $("leave-reason-field").hidden=false;
+      }
+      syncReviewChoice();updateReviewActions();error("leave-review-error","");
+      if(reasonAction)$("leave-review-note").focus({preventScroll:true});else b.focus({preventScroll:true});
+      return;
     }
     const payload=admin?{action,note:reasonActions.has(action)?$("leave-review-note").value.trim():"",recommendation_verified:$("leave-certification-verified").checked,signed_decision_verified:finalConfirmAction===action&&action.startsWith("record_")}:{};
     if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason for returning this application.");$("leave-review-note").focus();return;}
