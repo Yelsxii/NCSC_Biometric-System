@@ -902,6 +902,50 @@ def employee_travel_cancel(reference: str, request: Request, response: Response,
             "SELECT * FROM travel_orders WHERE id=?", (row["id"],)).fetchone())}
 
 
+# Official blank supplementary form; no employee data is transmitted.
+_FORM_6A_URL = "https://www.csc.gov.ph/downloads/memorandum-circulars/category/298-mc-no-05-s-2021-amendment-to-omnibus-rules-on-leave-csc-mc-no-41-s-1998-as-amended?download=2333%3Acs-form-no-6a-s-2020-notice-of-allocation-of-maternity-leave-secured"
+_FORM_6A_LOCK = threading.Lock()
+
+
+@router.get("/api/employee-portal/leave/forms/6a")
+def download_allocation_form(user=Depends(employee_user)):
+    from app.db import database_path
+    from urllib.request import Request as URLRequest, urlopen
+    from urllib.parse import urlparse
+    import os
+    cache = database_path().parent / "forms" / "CS-Form-6a-2020.pdf"
+    limit = 8 * 1024 * 1024
+    def valid_pdf(content):
+        return content.startswith(b"%PDF-") and b"%%EOF" in content[-2048:]
+    with _FORM_6A_LOCK:
+        if cache.is_file() and cache.stat().st_size <= limit:
+            try:
+                existing = cache.read_bytes()
+                if valid_pdf(existing):
+                    return Response(existing, media_type="application/pdf", headers={"Content-Disposition": 'attachment; filename="CS-Form-6a-2020.pdf"', "Cache-Control":"private, max-age=86400"})
+            except OSError:
+                pass
+        try:
+            request = URLRequest(_FORM_6A_URL, headers={"Accept":"application/pdf","User-Agent":"NCSC Forms Download"})
+            with urlopen(request, timeout=10) as remote:
+                destination = urlparse(remote.geturl())
+                if destination.scheme != "https" or destination.hostname not in ("www.csc.gov.ph","csc.gov.ph"):
+                    raise ValueError("Unexpected CSC download location.")
+                content = remote.read(limit+1)
+            if len(content)>limit or not valid_pdf(content):
+                raise ValueError("CSC did not return a complete PDF.")
+            try:
+                cache.parent.mkdir(parents=True,exist_ok=True)
+                temporary = cache.with_suffix(".tmp")
+                temporary.write_bytes(content)
+                os.replace(temporary,cache)
+            except OSError:
+                pass  # A cache write failure must not prevent this download.
+        except (OSError,ValueError):
+            raise HTTPException(503,"The official PDF is temporarily unavailable. Use the CSC source link or ask HR for a local copy.")
+    return Response(content,media_type="application/pdf",headers={"Content-Disposition": 'attachment; filename="CS-Form-6a-2020.pdf"', "Cache-Control":"private, max-age=86400"})
+
+
 @router.get("/api/employee-portal/leave/computation")
 def employee_leave_computation(leave_type: str,start_date: CalendarDate,end_date: CalendarDate,response: Response,
                                session: str="full",detail_option: str="",allocated_days: int=0,details: str="",user=Depends(employee_user)):
