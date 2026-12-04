@@ -263,9 +263,9 @@
       addCell(i+1,"id-cell leave-number");
       if(admin){const td=tr.insertCell(),name=document.createElement("strong"),dep=document.createElement("small");td.className="admin-aja-employee-cell";name.textContent=r.employee_name;dep.textContent=r.department||"—";td.append(name,dep);}
       addCell(r.reference,"id-cell leave-reference");
-      addCell(filedText(r.filed_at),"department-name");
-      addCell(period(r),"department-name");
-      addCell(r.leave_type,"profile-position-cell");
+      addCell(filedText(r.filed_at),"department-name leave-filed");
+      addCell(period(r),"department-name leave-period-cell");
+      addCell(r.leave_type,"profile-position-cell leave-type-cell");
       const status=tr.insertCell(),badge=document.createElement("span");badge.className=admin?"admin-aja-status-chip":"aja-filing-status";badge.dataset.status=r.status;badge.textContent=labels[r.status]||"For review";badge.title=badge.textContent;status.append(badge);
       const cell=tr.insertCell();cell.className="directory-action-cell";
       const button=document.createElement("button");button.type="button";button.dataset.leaveReference=r.reference;
@@ -358,8 +358,13 @@
     try{
       const r=await request(listPath+"/"+encodeURIComponent(reference));
       if(!isCurrent(owner,token)||!["leave-history","leave-management"].includes(activePage()))return;
-      selected=r;confirmCancel=false;if(!admin){$("leave-cancel-confirm").hidden=true;dialog.querySelector("[data-leave-action=cancel]").textContent="Cancel filing";}const list=$("leave-review-data");list.replaceChildren();
-      for(const [label,value] of [["Reference",r.reference],["Employee",r.employee_name],["Position",r.position],["Department",r.department],["Type of leave",r.leave_type],["Inclusive dates",period(r)],["Estimated weekdays",String(r.estimated_weekdays)],["Details of leave",r.detail_option],["Additional details",r.details],["Commutation",r.commutation==="requested"?"Requested":"Not requested"],["Status",labels[r.status]],["Review remarks",r.review_note],["Signed decision reference",r.decision_reference]])addDetail(list,label,value);
+      selected=r;confirmCancel=false;
+      if(!admin){$("leave-cancel-confirm").hidden=true;const cancel=dialog.querySelector("[data-leave-action=cancel]");cancel.textContent="Cancel filing";delete cancel.dataset.confirm;}
+      const status=$("leave-review-status");status.dataset.status=r.status;status.textContent=labels[r.status]||"For review";
+      text("leave-review-reference",r.reference);text("leave-review-filed",filedText(r.filed_at));
+      const list=$("leave-review-data");list.replaceChildren();
+      for(const [label,value] of [["Employee",r.employee_name],["Position",r.position],["Department",r.department],["Type of leave",r.leave_type],["Inclusive dates",period(r)],["Estimated weekdays",String(r.estimated_weekdays)],["Commutation",r.commutation==="requested"?"Requested":"Not requested"]])addDetail(list,label,value);
+      for(const [label,value] of [["Details of leave",r.detail_option],["Additional details",r.details],["Review remarks",r.review_note],["Signed decision reference",r.decision_reference]])if(String(value??"").trim())addDetail(list,label,value);
       error("leave-review-error","");
       if(admin){$("leave-review-controls").hidden=!["pending","recommended"].includes(r.status);$("leave-decision-field").hidden=r.status!=="recommended";$("leave-review-note").value="";$("leave-decision-reference").value="";}
       dialog.querySelectorAll("[data-leave-action]").forEach(b=>{const action=b.dataset.leaveAction;b.hidden=admin?(r.status==="pending"?!["recommend","return"].includes(action):r.status==="recommended"?!action.startsWith("record_"):true):r.status!=="pending";});
@@ -368,7 +373,7 @@
     finally{if(isCurrent(owner,token))setBusy(false)}
   }
   function close(){if(!busy&&dialog.open)dialog.close()}
-  $("leave-close").addEventListener("click",close);$("leave-review-cancel").addEventListener("click",close);
+  $("leave-close").addEventListener("click",close);
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
   dialog.addEventListener("close",()=>{selected=null;$("leave-review-data").replaceChildren();if(admin){$("leave-review-note").value="";$("leave-decision-reference").value=""}});
@@ -378,11 +383,16 @@
     const payload=admin?{action,note:$("leave-review-note").value.trim(),decision_reference:$("leave-decision-reference").value.trim()}:{};
     if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason for returning this application.");return;}
     if(action.startsWith("record_")&&!payload.decision_reference){error("leave-review-error","Enter the signed decision reference.");return;}
-    if(action==="cancel"&&!confirmCancel){confirmCancel=true;$("leave-cancel-confirm").hidden=false;b.textContent="Confirm cancellation";return;}
-    error("leave-review-error","");writing=true;setBusy(true);
-    try{await request(listPath+"/"+encodeURIComponent(ref)+(admin?"/review":"/cancel"),payload);if(isCurrent(owner,token)){dialog.close();notify(admin?"Leave review recorded.":"Leave application cancelled.");void load();}}
-    catch(e){if(isCurrent(owner,token))error("leave-review-error",e.message)}
-    finally{if(owner===identity()){writing=false;setBusy(false)}}
+    if(action==="cancel"&&!confirmCancel){confirmCancel=true;$("leave-cancel-confirm").hidden=false;b.textContent="Confirm cancellation";b.dataset.confirm="true";return;}
+    const copy={recommend:["Recommending…","Recommended"],return:["Returning…","Returned"],record_approved:["Recording…","Approval recorded"],record_disapproved:["Recording…","Disapproval recorded"],cancel:["Cancelling…","Cancelled"]}[action]||["Saving…","Saved"];
+    error("leave-review-error","");
+    const feedback=beginActionFeedback(b,copy[0],copy[1],["return","record_disapproved","cancel"].includes(action),true);
+    writing=true;setBusy(true);
+    try{
+      await request(listPath+"/"+encodeURIComponent(ref)+(admin?"/review":"/cancel"),payload);
+      if(isCurrent(owner,token)){await feedback.success();if(isCurrent(owner,token)){feedback.reset();dialog.close();notify(admin?"Leave review recorded.":"Leave application cancelled.");void load();}}
+    }catch(e){if(isCurrent(owner,token))error("leave-review-error",e.message)}
+    finally{feedback.reset();if(owner===identity()){writing=false;setBusy(false)}}
   }));
   $("leave-filter-form").addEventListener("submit",e=>e.preventDefault());
   $("leave-search").addEventListener("input",render);$("leave-filter").addEventListener("change",render);
