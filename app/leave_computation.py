@@ -5,9 +5,9 @@ s. 2012. See docs/leave-policy-reference.md. Office calendar overrides
 take precedence. The standard Mon-Fri schedule is a pilot assumption.
 """
 from datetime import date, timedelta
-from app.holidays import national_holiday, VERIFIED_YEARS
+from app.holidays import national_holiday, VERIFIED_YEARS, PROVISIONAL_YEARS, planning_holiday
 
-VERSION = "2026-12-04-v1"
+VERSION = "2026-12-04-v4"
 # New-request validation is deliberately separate from historical computation.
 # A calculated request is not an HR entitlement or a certified credit balance.
 # Date-derived candidates, not proof of the employee's entitlement or allocation.
@@ -21,7 +21,7 @@ MATERNITY_BASES = {
 STRICT_WORK_LIMITS = {"Paternity Leave": 7, "Special Privilege Leave": 3,
                       "Solo Parent Leave": 7, "Mandatory/Forced Leave": 5,
                       "Allocated Maternity Leave": 7}
-VALIDATION_VERSION = "2026-12-04-v3"
+VALIDATION_VERSION = "2026-12-04-v4"
 
 def validate_new_request(leave_type, start, end, session, calculation, detail_option="", allocated_days=0):
     """Validate dates without guessing eligibility or granting credits."""
@@ -64,7 +64,7 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
     if calculation["mode"] == "working" and working == 0:
         raise ValueError("Select a period with at least one scheduled working day.")
     cap = STRICT_WORK_LIMITS.get(leave_type)
-    if cap is not None and working is not None and working > cap:
+    if cap is not None and working is not None and working > cap and not calculation.get("working_days_provisional"):
         raise ValueError(f"{leave_type} allows up to {cap} working days per standard request.")
     calculation["version"] = VALIDATION_VERSION
     return calculation
@@ -106,6 +106,7 @@ def compute_period(leave_type, start, end, session="full", overrides=None):
     factor = 1 if session == "full" else .5
     working = 0
     unknown = set()
+    provisional = set()
     excluded = []
     for i in range(calendar_days):
         d = start+timedelta(days=i)
@@ -116,17 +117,22 @@ def compute_period(leave_type, start, end, session="full", overrides=None):
             holiday = overrides[key]
         elif d.year in VERIFIED_YEARS:
             holiday = national_holiday(key)
+            if d.year in PROVISIONAL_YEARS:
+                provisional.add(d.year)
         else:
             unknown.add(d.year)
-            continue
+            holiday = planning_holiday(d)
         if holiday:
             excluded.append(key)
         else:
             working += 1
-    working = None if unknown else working*factor
+    estimate = working*factor
+    working = None if unknown else estimate
     warnings = []
     if unknown:
-        warnings.append("Working-day count unavailable: office holiday calendar not verified for "+", ".join(map(str,sorted(unknown)))+". HR must complete Section 6.C.")
+        warnings.append("Working-day estimate uses recurring holidays; official calendar pending ("+", ".join(map(str,sorted(unknown)))+").")
+    elif provisional:
+        warnings.append("Working-day estimate uses announced holidays; later proclamations may change it.")
     if working == 0:
         warnings.append("No scheduled working days in this period under the standard office calendar; verify the employee's schedule.")
     cap = WORK_LIMITS.get(leave_type)
@@ -141,8 +147,9 @@ def compute_period(leave_type, start, end, session="full", overrides=None):
     if calendar_days >= 30:
         warnings.append("Check the applicable clearance requirements on the original form.")
     return {"version":VERSION,"mode":mode,"working_days":working,
-            "calendar_days":calendar_days,"summary_days":calendar_days if mode!="working" else working,
-            "summary_label":"Working days" if mode=="working" else "Calendar duration" if mode=="calendar" else "Selected calendar days",
+            "working_days_estimate":estimate,"working_days_provisional":bool(unknown or provisional),
+            "calendar_days":calendar_days,"summary_days":calendar_days if mode!="working" else estimate,
+            "summary_label":("Estimated working days" if unknown or provisional else "Working days") if mode=="working" else "Calendar duration" if mode=="calendar" else "Selected calendar days",
             "instruction":instruction,"warnings":warnings,"excluded_holidays":excluded}
 
 def compute_from_calendar(con, leave_type, start, end, session):
