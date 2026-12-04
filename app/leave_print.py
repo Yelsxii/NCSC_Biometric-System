@@ -42,6 +42,60 @@ def read_folio(path, pages):
     return reader
 
 
+def position_slot(page, filed):
+    """E7 contains separate rich-text runs for POSITION and SALARY.
+
+    The PDF may expose the underlined blank as underscores, vector lines,
+    or just whitespace. Use the two printed labels to bound the actual
+    position field, never the neighboring salary field.
+    """
+    def same_row(a, b):
+        return abs((a["top"]+a["bottom"])/2-(b["top"]+b["bottom"])/2)<=4
+    positions=page.search(r"\bPOSITION\b",regex=True,case=False,return_chars=True)
+    salaries=page.search(r"(?:5\s*\.\s*)?SALARY\b",regex=True,case=False,return_chars=True)
+    pairs=[(a,b) for a in positions for b in salaries
+           if same_row(a,b) and 0 < b["x0"]-a["x1"] < 300
+           and abs((a["top"]+a["bottom"])/2-(filed[1]+filed[3])/2)<25]
+    if len(pairs)!=1:
+        raise ValueError("Cannot uniquely locate the Position/Salary fields on the original filing row. Inspect blank.pdf.")
+    a,b=pairs[0]
+    left,right=a["x1"],b["x0"]
+    # Some Excel exports separate the section number from SALARY.
+    # Bound the gap by the first non-underscore character after POSITION
+    # (except punctuation belonging to the label itself).
+    chars=sorted((c for c in page.chars
+                  if c["x0"]>=left-.2 and c["x1"]<=right+.2
+                  and same_row(c,a) and c["text"].strip()),key=lambda c:c["x0"])
+    blanks=[]
+    for c in chars:
+        if c["text"]=="_" or set(c["text"])=={"_"}:
+            blanks.append(c)
+        elif c["text"] in (":","：") and not blanks:
+            left=max(left,c["x1"])
+        else:
+            right=min(right,c["x0"])
+            break
+    blanks=[c for c in blanks if c["x1"]<=right+.2 and c["x0"]>=left-.2]
+    if len(blanks)>=3:
+        return [min(c["x0"] for c in blanks),min(c["top"] for c in blanks)-1,
+                max(c["x1"] for c in blanks),max(c["bottom"] for c in blanks)]
+    # Use an actual printed horizontal underline if Excel emitted it
+    # as a vector path instead of text.
+    lines=[e for e in page.edges if e.get("orientation")=="h"
+           and e["x0"]>=left-.5 and e["x1"]<=right+.5
+           and e["x1"]-e["x0"]>=20
+           and a["top"]<=e["top"]<=a["bottom"]+4]
+    if lines:
+        line=max(lines,key=lambda e:e["x1"]-e["x0"])
+        return [line["x0"],a["top"]-1,line["x1"],a["bottom"]]
+    # If the rich-text blank has no extractable ink, its clear gap between
+    # verified labels is still a safe bounded text region.
+    if right-left>=30 and not any(c["text"].strip() not in ("_",":","：")
+                                  for c in chars if c["x0"]<right-.2):
+        return [left+2,a["top"]-1,right-2,a["bottom"]]
+    raise ValueError("Position field has no safely bounded blank space. Inspect blank.pdf.")
+
+
 def calibrate(folder):
     """Measure each field directly in a disposable native Excel PDF export."""
     import pdfplumber
@@ -88,7 +142,6 @@ def calibrate(folder):
         for key,pattern in {
             "department":r"RO\s*1\s*/\s*_{3,}",
             "filed":r"DATE\s+OF\s+FILING\s*_{3,}",
-            "position":r"POSITION\s*_{3,}",
         }.items():
             hits=p.search(pattern,regex=True,case=False,return_chars=True)
             if len(hits)!=1:
@@ -98,6 +151,8 @@ def calibrate(folder):
                 raise ValueError(f"Missing underscore field: {key}.")
             layout["slots"][key]=[min(c["x0"] for c in chars),min(c["top"] for c in chars)-1,
                                    max(c["x1"] for c in chars),max(c["bottom"] for c in chars)]
+        layout["slots"]["position"]=position_slot(p,layout["slots"]["filed"])
+        print("Position field located within the original Position/Salary row.")
     # Confirm the original native checks actually printed inside their mapped
     # clips, and that checking boxes did not alter the reverse page.
     from PIL import ImageChops

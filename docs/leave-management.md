@@ -13,3 +13,5 @@ The original workbook stores Brother DCP-T436W printer settings and opens in Pag
 
 ### Field calibration
 The installer now measures each field from its own colored native Excel PDF marker (in a disposable probe only). It verifies identical printed text positions, captures the actual checkbox differences, rejects unexpected artwork changes, and preserves the reverse page. The 81% workbook zoom and physical Folio page validation remain mandatory. Failed installation retains local blank-template diagnostics instead of deleting them; no failed template replaces the installed files.
+
+If Excel exports the Position blank as separated rich-text runs or an underline path, the parser measures its original boundaries between POSITION and SALARY instead of requiring a contiguous underscore string. Saved diagnostic exports may be recalibrated with `python -m app.leave_print --calibrate <folder>` without rerunning Excel. Install blank.pdf, checked.pdf and layout.json only after that command succeeds.
