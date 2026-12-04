@@ -917,23 +917,25 @@ def employee_leave_detail(reference: str,response: Response,user=Depends(employe
     return get_leave(reference,user["employee_code"])
 
 @router.get("/api/employee-portal/leave/applications/{reference}/document")
-def employee_leave_document(reference: str,response: Response,print_ready: bool=False,user=Depends(employee_user)):
+def employee_leave_document(reference: str,response: Response,print_ready: bool=False,
+                            download_ready: bool=False,user=Depends(employee_user)):
     import hashlib
     import json
     response.headers["Cache-Control"] = "no-store"
     row=get_leave(reference,user["employee_code"])
-    allowed=row["status"] not in ("cancelled","returned")
-    if print_ready and not allowed:
-        raise HTTPException(409,"This application is no longer available for printing.")
+    allowed=row["status"] == "approval_recorded"
+    if print_ready and download_ready:
+        raise HTTPException(400,"Select either printing or downloading.")
+    if (print_ready or download_ready) and not allowed:
+        raise HTTPException(409,"Print and download are available only after approval is recorded.")
     version=hashlib.sha256(json.dumps(row,sort_keys=True,default=str).encode("utf-8")).hexdigest()
     pdf,warnings=build_leave_pdf(row)
     if print_ready:
-        # Native PDF download is vector; in-portal printing uses 300 dpi images.
-        return {"previews":list(_render_pdf_images(pdf,300/72)), "version":version}
-    rendered=render_saved_pdf(pdf)
-    if not allowed:
-        rendered.pop("pdf",None)
-    return {**rendered,"warnings":warnings,"version":version}
+        return {"previews":list(_render_pdf_images(pdf,300/72)), "version":version, "can_export":True}
+    if download_ready:
+        return {"pdf":b64encode(pdf).decode("ascii"), "version":version, "can_export":True}
+    return {"previews":list(_render_pdf_images(pdf)), "warnings":warnings,
+            "version":version, "can_export":allowed}
 
 
 @router.post("/api/employee-portal/leave/applications",status_code=201)

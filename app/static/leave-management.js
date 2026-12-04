@@ -446,18 +446,17 @@
     finally{if(isCurrent(owner,token))setBusy(false)}
   }
   const preview=dialog,paper=$("leave-form-preview-image"),backPaper=$("leave-form-back-image"),pagesHost=$("leave-form-pages"),stage=$("leave-form-preview-stage");
-  let formPages=[],formPdfUrl=null,formPreviewEpoch=0,formScale=.75,formRef="",formVersion="",printFrame=null,printLoading=false;
+  let formPages=[],formCanExport=false,formPreviewEpoch=0,formScale=.75,formRef="",formVersion="",printFrame=null,printLoading=false,downloadLoading=false;
   function clearLeavePrint(){printFrame?.remove();printFrame=null;}
   function syncLeavePreviewControls(){
     const ready=formPages.length===2;
     for(const id of ["leave-form-zoom-out","leave-form-zoom-in","leave-form-zoom-fit"])$(id).disabled=busy||!ready;
-    if(!admin){$("leave-form-print").disabled=busy||!formPdfUrl||printLoading;$("leave-form-download").disabled=busy||!formPdfUrl;}
+    if(!admin){const allowed=ready&&formCanExport&&selected?.status==="approval_recorded";const locked=busy||!allowed||printLoading||downloadLoading;$("leave-form-print").disabled=locked;$("leave-form-download").disabled=locked;$("leave-form-print").title=allowed?"Print Leave Form on Folio paper":"Available after approval is recorded";$("leave-form-download").title=allowed?"Download PDF":"Available after approval is recorded";$("leave-form-download").setAttribute("aria-busy",String(downloadLoading));}
     $("leave-form-retry").disabled=busy;
   }
   function closeLeavePreview(){
-    formPreviewEpoch++;clearLeavePrint();printLoading=false;
-    if(formPdfUrl)URL.revokeObjectURL(formPdfUrl);
-    formPdfUrl=null;formPages=[];formRef="";formVersion="";pagesHost.hidden=true;paper.removeAttribute("src");backPaper.removeAttribute("src");
+    formPreviewEpoch++;clearLeavePrint();printLoading=false;downloadLoading=false;
+    formCanExport=false;formPages=[];formRef="";formVersion="";pagesHost.hidden=true;paper.removeAttribute("src");backPaper.removeAttribute("src");
     preview.classList.remove("is-loading","preview-failed");
     $("leave-form-preview-loading").hidden=true;$("leave-form-preview-zoom").hidden=true;
     $("leave-form-preview-error").hidden=true;$("leave-form-preview-warnings").hidden=true;$("leave-form-preview-warnings").textContent="";$("leave-form-retry").hidden=true;
@@ -515,16 +514,28 @@
       });
       const notice=$("leave-form-preview-warnings");
       notice.textContent=exceptions.join(" ");notice.hidden=!exceptions.length;
-      if(!admin&&result.pdf){const bytes=Uint8Array.from(atob(result.pdf),ch=>ch.charCodeAt(0));formPdfUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));}
+      formCanExport=!admin&&result.can_export===true;
       showLeavePages();
     }catch(e){if(epoch===formPreviewEpoch&&preview.open){formPages=[];pagesHost.hidden=true;preview.classList.remove("is-loading");preview.classList.add("preview-failed");loading.hidden=false;loading.textContent="Document preview unavailable";$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;$("leave-form-retry").hidden=false;}}
     finally{if(epoch===formPreviewEpoch){syncLeavePreviewControls();if(admin)updateReviewActions();}}
   }
   if(!admin){
-    $("leave-form-download").addEventListener("click",()=>{if(formPdfUrl&&identity()){const a=document.createElement("a");a.href=formPdfUrl;a.download=formRef+".pdf";a.click();}});
+    $("leave-form-download").addEventListener("click",async()=>{
+      if(busy||!formCanExport||selected?.status!=="approval_recorded"||!identity()||formPages.length!==2||printLoading||downloadLoading)return;
+      const owner=identity(),epoch=formPreviewEpoch,ref=formRef;
+      downloadLoading=true;syncLeavePreviewControls();
+      try{
+        const fresh=await request(listPath+"/"+encodeURIComponent(ref)+"/document?download_ready=true");
+        if(owner!==identity()||epoch!==formPreviewEpoch||!preview.open)return;
+        if(!fresh.can_export||fresh.version!==formVersion||!fresh.pdf)throw Error("This filing changed. Reopen the preview.");
+        const bytes=Uint8Array.from(atob(fresh.pdf),ch=>ch.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+        const a=document.createElement("a");a.href=url;a.download=ref+".pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }catch(e){if(epoch===formPreviewEpoch&&preview.open){$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;}}
+      finally{if(epoch===formPreviewEpoch){downloadLoading=false;syncLeavePreviewControls();}}
+    });
     $("leave-form-print").addEventListener("click",async()=>{
-      if(!formPdfUrl||!identity()||formPages.length!==2||printFrame||printLoading)return;
-      const owner=identity(),epoch=formPreviewEpoch,button=$("leave-form-print");printLoading=true;button.disabled=true;
+      if(busy||!formCanExport||selected?.status!=="approval_recorded"||!identity()||formPages.length!==2||printFrame||printLoading||downloadLoading)return;
+      const owner=identity(),epoch=formPreviewEpoch,button=$("leave-form-print");printLoading=true;syncLeavePreviewControls();
       try{
         const fresh=await request(listPath+"/"+encodeURIComponent(formRef)+"/document?print_ready=true");
         if(owner!==identity()||epoch!==formPreviewEpoch||!preview.open)return;
