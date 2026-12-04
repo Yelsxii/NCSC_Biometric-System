@@ -417,6 +417,20 @@
   function refreshForm(){
     if(!form)return;
     const fields=form.elements;
+    const vacation=fields.leave_type.value==="Vacation Leave";
+    if(vacation){
+      const abroad=fields.detail_option.value==="Abroad",label=$("leave-details-label");
+      const caption=abroad?"Country / destination":"Specify location (optional)";
+      const signature=caption+(abroad?" *":"");
+      if(label.dataset.vacationLabel!==signature||label.textContent!==signature){
+        label.textContent=caption;
+        if(abroad){const mark=document.createElement("span");mark.className="required-mark";mark.textContent=" *";label.append(mark);}
+        label.dataset.vacationLabel=signature;
+      }
+      fields.details.required=abroad;
+      fields.details.placeholder=abroad?"Specify country or destination":"Specify city or province, if applicable";
+      fields.details.setCustomValidity(abroad&&!fields.details.value.trim()?"Specify the foreign country or destination.":"");
+    }else fields.details.setCustomValidity("");
     const fullOnly=fields.leave_type.value==="Maternity Leave";
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
@@ -517,6 +531,10 @@
     function field(label,value){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;div.append(name,data);history.append(div);}
     if(r.leave_type==="Maternity Leave"&&r.calculation?.maternity_basis){field("Maternity entitlement",r.calculation.maternity_basis);if(r.calculation.allocated_days)field("Allocated days",String(r.calculation.allocated_days));}
     else if(r.leave_type==="Maternity Leave"&&r.calculation?.possible_allocated_days){field("Possible allocation",r.calculation.possible_allocated_days+" day(s) · unverified");}
+    if(r.leave_type==="Vacation Leave"){
+      field("Leave location",r.detail_option);
+      field(r.detail_option==="Abroad"?"Country / destination":"Location",r.details);
+    }
     if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);
     if(isAllocation(r.leave_type,r.details)||r.leave_type===allocationLabel)field("Allocation verification","Approved CS Form 6a, recipient and remaining days must be verified by HR.");
     field("Recommendation",r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"");
