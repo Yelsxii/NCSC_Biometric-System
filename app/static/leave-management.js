@@ -388,9 +388,6 @@
       if(!admin){$("leave-cancel-confirm").hidden=true;const cancel=dialog.querySelector("[data-leave-action=cancel]");cancel.textContent="Cancel filing";delete cancel.dataset.confirm;}
       const status=$("leave-review-status");status.dataset.status=r.status;status.textContent=labels[r.status]||"For review";
       text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);
-      const legacy=$("leave-legacy-details");legacy.open=false;
-      const legacyText=!mappedDetailTypes.has(r.leave_type)?String(r.details||"").trim():"";
-      $("leave-legacy-copy").textContent=legacyText;legacy.hidden=!legacyText;
       function field(host,label,value){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;div.append(name,data);host.append(div);}
 
       const recommendation=r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"";
@@ -511,7 +508,7 @@
   $("leave-close").addEventListener("click",close);
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
-  dialog.addEventListener("close",()=>{if(dialog.open)return;closeLeavePreview();selected=null;$("leave-legacy-details").hidden=true;$("leave-legacy-copy").textContent="";$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions()}});
+  dialog.addEventListener("close",()=>{if(dialog.open)return;closeLeavePreview();selected=null;$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions()}});
   dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.addEventListener("click",async()=>{
     if(busy||!selected)return;
     const action=b.dataset.leaveAction,owner=identity(),token=generation,ref=selected.reference;

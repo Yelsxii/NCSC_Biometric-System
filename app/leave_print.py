@@ -219,6 +219,36 @@ def calibrate(folder):
     print("Validated all 25 native checkbox glyphs and unchanged reverse page.")
 
 
+def working_days_slot(path, dates):
+    """Find the existing Section 6.C answer line without reinstalling the template."""
+    import pdfplumber
+    with pdfplumber.open(path) as pdf:
+        page=pdf.pages[0]
+        labels=page.search(r'NUMBER\s+OF\s+WORKING\s+DAYS\s+APPLIED\s+FOR',regex=True,case=False)
+        inclusive=page.search(r'INCLUSIVE\s+DATES',regex=True,case=False)
+        pairs=[(a,b) for a in labels for b in inclusive if 0<b['top']-a['bottom']<40 and abs(b['x0']-dates[0])<15 and abs(b['bottom']-dates[1])<5]
+        if len(pairs)!=1:
+            raise ValueError('Could not locate the original Section 6.C labels.')
+        a,b=pairs[0]
+        lines=[e for e in page.edges if e.get('orientation')=='h' and abs(e['x0']-b['x0'])<5 and e['x1']<=dates[2]+5 and e['x1']-e['x0']>=35 and a['bottom']+3<=e['top']<=b['top']-2]
+        spans={(round(e['x0'],2),round(e['x1'],2)) for e in lines}
+        if len(spans)!=1:
+            raise ValueError('Could not uniquely locate the working-days underline in Section 6.C.')
+        line=min(lines,key=lambda e:e['top'])
+        return [line['x0'],max(a['bottom']+1,line['top']-13),line['x1'],line['top']-1]
+
+
+def draw_tick(c,box):
+    x0,y0,x1,y1=box
+    w,h=x1-x0,y1-y0
+    c.setLineWidth(1.45);c.setLineCap(1);c.setLineJoin(1)
+    tick=c.beginPath()
+    tick.moveTo(x0-w*.12,936-(y0+h*.43))
+    tick.lineTo(x0+w*.34,936-(y0+h*.94))
+    tick.lineTo(x0+w*1.12,936-(y0-h*.15))
+    c.drawPath(tick,stroke=1,fill=0)
+
+
 def build_leave_pdf(row, folder=TEMPLATE):
     from pypdf import PdfReader, PdfWriter
     from pypdf.generic import NameObject, DictionaryObject
@@ -288,6 +318,15 @@ def build_leave_pdf(row, folder=TEMPLATE):
     if row["session"]!="full":
         dates+=" ("+row["session"].upper()+")"
     put("dates",dates,"Inclusive dates",True)
+    # The current stored count is only a weekday estimate, not a certified
+    # leave entitlement. Preserve the distinction on the generated form.
+    if row.get("estimated_weekdays") is not None:
+        try:
+            slots["days"]=working_days_slot(folder/"blank.pdf",slots["dates"])
+        except ValueError:
+            warnings.append("Number of working days could not be positioned safely; complete Section 6.C on the original form.")
+        else:
+            put("days",format(float(row["estimated_weekdays"]),"g")+" (est.)","Number of working days applied for",True,preferred_size=11.5*layout["scale"])
     marks=[]
     leave=row["leave_type"]
     if leave=="Others":
@@ -306,8 +345,8 @@ def build_leave_pdf(row, folder=TEMPLATE):
         if slot:
             put(slot,row["details"],"Leave details")
         else:
-            # Legacy details are retained in the application record and shown
-            # only in the viewer's collapsed earlier-filing disclosure.
+            # Keep legacy details in the application record only; do not
+            # display information without a corresponding original field.
             pass
     marks.append(23 if row["commutation"]=="requested" else 22)
     recommendation=row.get("recommendation")
@@ -321,18 +360,11 @@ def build_leave_pdf(row, folder=TEMPLATE):
     # The form has no verified salary, certification figures, actual requested
     # working-day count, paid/unpaid split, or authentic electronic signatures.
     # Leave these original blanks intact for the authorized officers.
-    # Draw a stronger black vector tick within each calibrated native glyph
-    # region. The blank checkbox outline and all original text stay unchanged.
+    # Larger black ticks extend slightly beyond the old native glyph,
+    # without moving the original checkbox or its label.
     c.setStrokeColorRGB(0,0,0)
-    c.setLineWidth(.9);c.setLineCap(1);c.setLineJoin(1)
     for n in marks:
-        x0,y0,x1,y1=layout["checks"][str(n)]
-        w,h=x1-x0,y1-y0
-        tick=c.beginPath()
-        tick.moveTo(x0+w*.13,936-(y0+h*.48))
-        tick.lineTo(x0+w*.40,936-(y0+h*.80))
-        tick.lineTo(x0+w*.87,936-(y0+h*.15))
-        c.drawPath(tick,stroke=1,fill=0)
+        draw_tick(c,layout["checks"][str(n)])
     c.showPage();c.save();out.seek(0)
     front=blank.pages[0]
     front.merge_page(PdfReader(out).pages[0])
