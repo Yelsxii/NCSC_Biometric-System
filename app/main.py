@@ -39,7 +39,7 @@ from app.profiles import RegistrationInput, ProfileUpdateInput, get_profile, lis
 from app.attendance import DayReviewInput, CalendarInput, decorate_days, save_day_review, save_calendar
 from app.activity_mapping import activity_pairs, dtr_aja_periods
 from app.dtr_sources import present_day
-from app.work_calendar import ArrangementInput, calendar_data, save_arrangement, end_arrangement, load_rules, work_plan, anomaly_dates, apply_day
+from app.work_calendar import ArrangementInput, EndArrangementInput, calendar_data, save_arrangement, end_arrangement, load_rules, work_plan, anomaly_dates, apply_day
 from app.live_attendance import live_status
 from app.filing_attendance import filing_days
 from app.bionet_roster import reconcile_workcodes
@@ -771,9 +771,9 @@ def create_work_arrangement(payload: ArrangementInput, request: Request, user: d
 
 
 @app.post("/api/work-calendar/{identifier}/end")
-def close_work_arrangement(identifier: int, request: Request, user: dict = Depends(require_admin)):
+def close_work_arrangement(identifier: int, payload: EndArrangementInput, request: Request, user: dict = Depends(require_admin)):
     require_csrf(request)
-    return end_arrangement(identifier,user["id"])
+    return end_arrangement(identifier,payload,user["id"])
 
 
 @app.get('/api/manual-dtr/status')
