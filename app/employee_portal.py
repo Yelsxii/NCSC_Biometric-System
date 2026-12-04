@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.db import connect
-from app.leave_management import LeaveInput, LeaveArchiveInput, list_leaves, get_leave, submit_leave, cancel_leave, quote_leave, set_leave_archive
+from app.leave_management import LeaveInput, LeaveArchiveInput, list_leaves, get_leave, submit_leave, cancel_leave, quote_leave, set_leave_archive, allowed_leave_types
 from app.leave_print import build_leave_pdf
 from app.security import check_password
 from app.aja_print import AjaPrintInput, AjaDraftPreviewInput, build_aja_pdf, folio_print_pdf
@@ -28,7 +28,7 @@ _PDF_RENDER_LOCK = threading.Lock()
 def employee_identity(con, account_id):
     row = con.execute("""
         SELECT a.id, a.username, e.employee_code, e.display_name, e.department,
-               p.first_name, p.middle_name, p.last_name, p.suffix, p.position
+               p.first_name, p.middle_name, p.last_name, p.suffix, p.position, p.employment_type
         FROM employee_portal_accounts a
         JOIN employees e ON e.employee_code=a.employee_code
         LEFT JOIN employee_profiles p ON p.employee_code=e.employee_code
@@ -44,7 +44,10 @@ def employee_identity(con, account_id):
     name = (last + ", " + " ".join(part for part in
             (first, middle[0] + "." if middle else "", suffix) if part)) if first and last else row["display_name"]
     return {"id": row["id"], "employee_code": row["employee_code"], "username": row["username"], "name": name,
-            "position": row["position"] or "", "department": row["department"] or ""}
+            "position": row["position"] or "", "department": row["department"] or "",
+            "employment_type": row["employment_type"] or "",
+            "allowed_leave_types": allowed_leave_types(row["employment_type"]),
+            "has_leave_history": con.execute("SELECT 1 FROM leave_applications WHERE employee_code=? LIMIT 1",(row["employee_code"],)).fetchone() is not None}
 
 def employee_user(request: Request):
     account_id = request.session.get("employee_uid")
