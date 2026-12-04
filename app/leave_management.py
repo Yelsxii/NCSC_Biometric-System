@@ -138,7 +138,11 @@ def list_leaves(code=None):
         allowed_refs={row["reference"] for row in rows}
         archived={r["reference"]:r["action"]=="archived" for r in con.execute(
             "SELECT reference,action FROM leave_application_events WHERE actor_kind=? AND action IN ('archived','restored') ORDER BY id",(kind,)) if r["reference"] in allowed_refs}
-    return {"applications": [view(row)|{"archived":archived.get(row["reference"],False),"can_archive":archive_eligible(row)} for row in rows]}
+        recommendations={r["reference"]:r["action"] for r in con.execute(
+            "SELECT reference,action FROM leave_application_events WHERE actor_kind='hr' AND action IN ('recommend','recommend_disapproval') ORDER BY id")
+            if r["reference"] in allowed_refs}
+    return {"applications": [view(row)|{"archived":archived.get(row["reference"],False),"can_archive":archive_eligible(row),
+                                      "recommendation":recommendations.get(row["reference"])} for row in rows]}
 
 def get_leave(reference, code=None):
     with closing(connect()) as con:
