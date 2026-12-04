@@ -382,6 +382,20 @@ CREATE TABLE IF NOT EXISTS attendance_day_reviews (
  reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  PRIMARY KEY(employee_code,attendance_date)
 );
+CREATE TABLE IF NOT EXISTS work_arrangements (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ kind TEXT NOT NULL CHECK(kind IN ('suspension','schedule','wfh')),
+ start_at TEXT NOT NULL,
+ end_at TEXT,
+ employee_codes TEXT NOT NULL DEFAULT '[]',
+ configuration TEXT NOT NULL,
+ reference TEXT NOT NULL,
+ remarks TEXT NOT NULL DEFAULT '',
+ created_by INTEGER NOT NULL REFERENCES users(id),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CHECK(end_at IS NULL OR end_at>start_at)
+);
+CREATE INDEX IF NOT EXISTS idx_work_arrangements_period ON work_arrangements(start_at,end_at);
 CREATE TABLE IF NOT EXISTS attendance_calendar (
  attendance_date TEXT PRIMARY KEY,
  holiday_name TEXT NOT NULL DEFAULT '',
@@ -485,7 +499,8 @@ def initialize() -> None:
                  "travel-employee-archive" if "travel_employee_archive" not in tables else
                  "leave-applications" if "leave_applications" not in tables else
                  "filing-hr-inbox" if "filing_hr_seen" not in tables else
-                 "leave-computation" if "leave_computations" not in tables else None)
+                 "leave-computation" if "leave_computations" not in tables else
+                 "work-calendar" if "work_arrangements" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
