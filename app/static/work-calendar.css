@@ -1,0 +1,40 @@
+/* Work calendar follows the shared HR glass panels and form controls. */
+.workspace #work-calendar-panel{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+#work-calendar-panel .panel-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#work-calendar-panel .wc-actions{display:flex;align-items:center;gap:8px}
+#work-calendar-panel .wc-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
+#work-calendar-panel .wc-kpis>div{background:#f8faffb8;border:1px solid #dce5f2;border-radius:10px;padding:13px 16px;display:flex;flex-direction:column;gap:6px;color:#536987;font-size:12px}
+#work-calendar-panel .wc-kpis strong{font-size:24px;color:#244b82;font-variant-numeric:tabular-nums}
+#work-calendar-panel .wc-anomaly{border:1px solid #e5d9bc;background:#fffbef80;border-radius:10px;padding:12px 14px;margin-bottom:12px;color:#73521c;font-size:12px}
+#work-calendar-panel .wc-anomaly p{margin:5px 0 9px;line-height:1.5}
+#work-calendar-panel #wc-anomaly-list{display:flex;flex-wrap:wrap;gap:6px}
+#work-calendar-panel .table-wrap{flex:1;min-height:0;overflow:auto}
+#work-calendar-panel table{min-width:850px}
+#work-calendar-panel td{overflow-wrap:anywhere}
+.wc-status{display:inline-flex;white-space:nowrap;border-radius:20px;padding:4px 9px;background:#e4eaf3;color:#52688a;font-size:11px;font-weight:650}
+.wc-status[data-state=Active]{background:#dce8fa;color:#244b82}
+.wc-status[data-state=Scheduled]{background:#edf0f6;color:#52688a}
+#work-calendar-dialog{width:min(650px,calc(100vw - 24px));max-height:calc(100dvh - 28px);padding:0;border:1px solid #dce5f2;border-radius:16px;background:#f7faff;color:#243e68;box-shadow:0 18px 60px #14265044}
+#work-calendar-dialog::backdrop{background:#20375f65;backdrop-filter:blur(3px)}
+#work-calendar-dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 30px);margin:0}
+#work-calendar-dialog .wc-head,#work-calendar-dialog .wc-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 20px;flex:none}
+#work-calendar-dialog .wc-head{border-bottom:1px solid #dce5f2}
+#work-calendar-dialog .wc-head h2{font-size:16px;margin:0}
+#work-calendar-dialog .wc-footer{border-top:1px solid #dce5f2;justify-content:flex-end}
+#work-calendar-dialog .wc-close{border:0;background:#f9eaf0;color:#9b2843;border-radius:50%;width:30px;height:30px;font-size:21px;line-height:1;cursor:pointer}
+#work-calendar-dialog .wc-body{overflow:auto;padding:16px 20px;min-height:0}
+#work-calendar-dialog .wc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#work-calendar-dialog .wc-wide{grid-column:1/-1}
+#work-calendar-dialog label,#work-calendar-dialog legend{font-size:12px;font-weight:650;color:#52688a;display:block;min-width:0}
+#work-calendar-dialog :is(input:not([type=checkbox]),select,textarea){box-sizing:border-box;width:100%;margin-top:5px;border:1px solid #dce5f2;border-radius:8px;background:#f2f6fb;color:#243e68;padding:8px 10px;font:600 12px "Segoe UI",sans-serif;min-height:36px}
+#work-calendar-dialog :is(input,select,textarea):focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+#work-calendar-dialog textarea{resize:vertical;min-height:64px}
+#work-calendar-dialog .wc-checks{display:flex;gap:7px 12px;flex-wrap:wrap;margin-top:6px}
+#work-calendar-dialog .wc-checks label,#work-calendar-dialog .wc-toggle{display:flex;align-items:center;gap:6px}
+#work-calendar-dialog input[type=checkbox]{accent-color:#3155c4}
+#work-calendar-dialog #wc-employees{max-height:155px;overflow:auto;border:1px solid #dce5f2;border-radius:8px;padding:6px 10px;margin-top:8px}
+#work-calendar-dialog #wc-employees label{display:flex;align-items:center;gap:8px;padding:5px 0;overflow-wrap:anywhere}
+#work-calendar-dialog #wc-preview{margin:0;padding:10px 12px;background:#e8eff9;border-radius:8px;font-size:12px;color:#385780;line-height:1.5}
+#work-calendar-dialog #work-calendar-error{color:#a32840;font-size:12px;margin:8px 0 0}
+#work-calendar-dialog [hidden],#work-calendar-panel [hidden]{display:none!important}
+@media(max-width:600px){#work-calendar-dialog .wc-grid{grid-template-columns:minmax(0,1fr)}#work-calendar-panel .wc-kpis{gap:6px}#work-calendar-panel .wc-kpis>div{padding:9px}}
