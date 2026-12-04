@@ -302,6 +302,20 @@
     form.elements.details.required=type==="Others";
     form.elements.details.placeholder=medical?"Enter only details required by HR":details.dataset.compact==="true"?"Specify place, if applicable":type==="Others"?"Enter leave type":"Enter additional details, if any";
   }
+  function refreshLeaveProgress(){
+    // Count only user-entered required fields, not default duration/commutation.
+    // Keep completed values visible while the form is temporarily disabled.
+    const fields=form.elements;
+    const filled=field=>Boolean(field.value.trim())&&field.validity.valid;
+    const start=fields.start_date.value,end=fields.end_date.value;
+    const span=start&&end?(Date.parse(end)-Date.parse(start))/86400000:NaN;
+    const periodValid=Number.isFinite(span)&&span>=0&&span<=365&&(fields.session.value==="full"||span===0);
+    const checks=[filled(fields.leave_type),filled(fields.start_date),filled(fields.end_date)&&(!start||periodValid)];
+    for(const field of [fields.detail_option,fields.details])if(field.required)checks.push(filled(field));
+    const count=checks.filter(Boolean).length,progress=$("leave-progress");
+    progress.max=checks.length;progress.value=count;
+    $("leave-progress-label").textContent=count+" of "+checks.length;
+  }
   function refreshForm(){
     if(!form)return;
     const d=Object.fromEntries(new FormData(form)),s=d.start_date,e=d.end_date;
@@ -317,7 +331,7 @@
     $("leave-summary-session").textContent=sessionLabel;
     text("leave-summary-days",valid?String(days*(d.session==="full"?1:.5)):"—");
     text("leave-summary-commutation",d.commutation==="requested"?"Requested":"Not requested");
-    $("leave-submit").disabled=busy||!identity()||!valid||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshPickers();
+    $("leave-submit").disabled=busy||!identity()||!valid||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
   }
   if(form){
     form.elements.leave_type.addEventListener("change",()=>{updateOptions();refreshForm()});

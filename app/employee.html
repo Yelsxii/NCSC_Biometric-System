@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/workspace.css?v=employees-233">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=63">
-  <link rel="stylesheet" href="/static/employee-portal.css?v=90">
+  <link rel="stylesheet" href="/static/employee-portal.css?v=91">
   <link rel="stylesheet" href="/static/leave-management.css?v=20">
   <link rel="stylesheet" href="/static/picker-theme.css?v=11">
   <script src="/static/aja-archive-selection.js?v=5" defer></script>
@@ -18,7 +18,7 @@
   <script src="/static/action-feedback.js?v=1" defer></script>
   <script src="/static/employee-portal.js?v=85" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=11" defer></script>
+  <script src="/static/leave-management.js?v=12" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -244,7 +244,9 @@
     </div><p class="leave-hint">Leave eligibility, holidays, supporting documents and chargeable days are subject to HR verification.</p>
   </fieldset></div><aside class="aja-side">
     <section class="aja-summary-card aja-employee-summary"><h3>Employee information</h3><div class="aja-person"><span class="name-avatar" id="leave-avatar" aria-hidden="true">—</span><strong id="leave-employee-name">—</strong></div><dl class="aja-summary-list filing-employee-meta"><div><dt>Position</dt><dd id="leave-employee-position">—</dd></div><div><dt>Department / unit</dt><dd id="leave-employee-department">—</dd></div></dl></section>
-    <section class="aja-summary-card filing-application-summary leave-application-summary"><h3>Application summary</h3>
+    <section class="aja-summary-card filing-application-summary leave-application-summary">
+      <div class="aja-summary-heading"><h3>Application summary</h3><span id="leave-progress-label">0 of 3</span></div>
+      <progress id="leave-progress" max="3" value="0" aria-label="Completed required fields"></progress>
       <div class="aja-trip-ticket filing-summary-ticket leave-summary-ticket">
         <dl class="leave-summary-overview"><div><dt>Type of leave</dt><dd id="leave-summary-type">—</dd></div></dl>
         <div class="leave-summary-period">
