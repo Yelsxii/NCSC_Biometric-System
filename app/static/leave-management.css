@@ -755,3 +755,38 @@
 .workspace #leave-credit-register .lc-credit-card:is([aria-pressed=true],:hover,:focus-visible) .lc-conditional-value + .lc-credit-status{
   color:rgba(255,255,255,.88);
 }
+
+/* Compact leave-credit dashboard: keep the existing 3+4 hierarchy. */
+#leave-credit-register #leave-credit-dialog .lc-balances{
+  width:100%;
+  max-width:1060px;
+  min-width:0;
+  box-sizing:border-box;
+  margin-inline:0 auto;
+  gap:12px;
+  padding:5px 6px 12px;
+}
+.workspace #leave-credit-register .lc-balances>.live-kpi.lc-credit-card{
+  box-sizing:border-box;
+  min-width:0;
+  height:auto;
+  min-height:94px;
+  padding:12px 13px;
+}
+.workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi.lc-credit-card:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]){
+  min-height:100px;
+}
+@media(max-width:1040px){
+  .workspace #leave-credit-register .lc-balances>.live-kpi.lc-credit-card,
+  .workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi.lc-credit-card:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),
+  .workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi.lc-credit-card{
+    grid-column:span 6;
+  }
+}
+@media(max-width:460px){
+  .workspace #leave-credit-register .lc-balances>.live-kpi.lc-credit-card,
+  .workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi.lc-credit-card:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),
+  .workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi.lc-credit-card{
+    grid-column:span 12;
+  }
+}
