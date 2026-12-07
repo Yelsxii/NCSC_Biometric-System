@@ -430,3 +430,44 @@
 #leave-credit-dialog #lc-source-evidence{border:0;padding:12px}
 #leave-credit-dialog #lc-source-status{font-size:10px;font-weight:500;color:#657997}
 #leave-credit-dialog #lc-source-rows p{overflow-wrap:anywhere;white-space:pre-wrap}
+
+/* Leave credits use the existing portal type, controls and picker theme. */
+#leave-credit-dialog{width:min(660px,calc(100vw - 28px));border:0;border-radius:18px;background:#f7f9fd;font-family:Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;color:var(--app-ink,#233457);letter-spacing:-.015em}
+#leave-credit-dialog .lc-header{padding:15px 19px;border-color:#e8edf6}
+#leave-credit-dialog .lc-header h2{font-size:17px;font-weight:680}
+#leave-credit-dialog .lc-icon-button{display:grid;place-items:center;width:31px;height:31px;border:0;border-radius:9px;background:transparent;color:#546b91;cursor:pointer;transition:background .18s,color .18s}
+#leave-credit-dialog .lc-icon-button:hover{background:#e6edf9;color:#2743b4}
+#leave-credit-dialog .lc-icon-button svg{width:16px;height:16px}
+#leave-credit-dialog .lc-body{padding:14px 19px;scrollbar-width:thin;scrollbar-color:#b7c8e3 transparent}
+#leave-credit-dialog .lc-grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+#leave-credit-dialog .lc-balances{gap:7px;margin:10px 0}
+#leave-credit-dialog .lc-balances>div{border:0;border-radius:11px;padding:11px;background:#eaf0fa;gap:3px}
+#leave-credit-dialog .lc-balances strong{font-size:20px;font-weight:680;line-height:1.15;font-variant-numeric:tabular-nums}
+#leave-credit-dialog .lc-balances small{font-size:10px;color:#667997}
+#leave-credit-dialog label{font-size:11.5px;font-weight:600}
+#leave-credit-dialog :is(input,select,.profile-select-trigger,.travel-date-control){box-sizing:border-box;width:100%;min-width:0;min-height:34px;height:34px;margin-top:4px;border:0;border-radius:8px;background:#eaf0fa;color:#29456d;font:550 12px/1.3 inherit;box-shadow:none;padding:6px 9px;transition:background .18s,color .18s}
+#leave-credit-dialog :is(input,select,.profile-select-trigger,.travel-date-control){font-family:inherit;font-size:12px;font-weight:550}
+#leave-credit-dialog :is(.profile-select-trigger,.travel-date-control){display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer}
+#leave-credit-dialog :is(.profile-select-trigger,.travel-date-control) svg{width:14px;height:14px;flex:none;color:#31599b}
+#leave-credit-dialog :is(input,.profile-select-trigger,.travel-date-control):not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:#dde8fa;color:#244b9a}
+#leave-credit-dialog .profile-select-field,#leave-credit-dialog .leave-date-field{position:relative;min-width:0}
+#leave-credit-dialog .leave-date-field.enhanced input{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;margin:0!important;opacity:0;pointer-events:none}
+#leave-credit-dialog .profile-select-menu{scrollbar-width:thin}
+#leave-credit-dialog .lc-overview-panel{margin:8px 0;padding:11px;border:0;border-radius:11px;background:#eaf0fa}
+#leave-credit-dialog #lc-mandatory-value{font-size:22px;margin:5px 0}
+#leave-credit-dialog .lc-hint{margin:5px 0;font-size:11px;line-height:1.45}
+#leave-credit-dialog #lc-settings,#leave-credit-dialog #lc-source-evidence{margin:8px 0;padding:10px 12px;background:#eaf0fa;border:0;border-radius:10px}
+#leave-credit-dialog summary{display:flex;align-items:center;gap:6px;list-style:none;font-size:12px;color:#355580;cursor:pointer}
+#leave-credit-dialog summary::-webkit-details-marker{display:none}
+#leave-credit-dialog summary::after{content:"";width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg);margin-left:auto;transition:transform .22s}
+#leave-credit-dialog details[open]>summary::after{transform:rotate(225deg)}
+#leave-credit-dialog summary svg{width:14px;height:14px}
+#leave-credit-dialog .lc-overview-actions{justify-content:flex-start;margin:9px 0 0;gap:7px}
+#leave-credit-dialog .lc-overview-actions .button{background:#dce7f8;border:0;border-radius:8px;padding:7px 10px;min-height:31px;color:#2c4c83;font-size:11.5px;transition:background .18s}
+#leave-credit-dialog .lc-overview-actions .button:hover{background:#cedef5}
+#leave-credit-dialog :is(#lc-form,#lc-forced-form){padding:11px 0;border:0}
+#leave-credit-dialog .lc-optional{font-weight:400;color:#7587a4}
+#leave-credit-dialog .lc-actions{margin-top:8px}
+#leave-credit-dialog .lc-actions .button{border-radius:9px;min-height:34px;font-family:inherit;font-size:12px}
+#leave-credit-dialog #leave-date-picker{position:fixed;inset:auto;margin:0;overflow:auto;max-width:calc(100vw - 16px)}
+@media(max-width:520px){#leave-credit-dialog .lc-grid{grid-template-columns:1fr}#leave-credit-dialog .lc-balances{grid-template-columns:1fr 1fr}#leave-credit-dialog .lc-body{padding:12px}}
