@@ -19,8 +19,8 @@ MATERNITY_BASES = {
     "Other HR-verified arrangement": None,
 }
 STRICT_WORK_LIMITS = {"Paternity Leave": 7, "Special Privilege Leave": 3,
-                      "Solo Parent Leave": 7, "Mandatory/Forced Leave": 5}
-VALIDATION_VERSION = "2026-12-04-v7"
+                      "Solo Parent Leave": 7}
+VALIDATION_VERSION = "2026-12-07-v8"
 
 def validate_new_request(leave_type, start, end, session, calculation, detail_option="", allocated_days=0, filed_on=None):
     """Validate dates without guessing eligibility or granting credits."""
@@ -28,6 +28,13 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
         raise ValueError("Allocated maternity leave must be between 0 and 7 days.")
     if leave_type != "Maternity Leave" and allocated_days:
         raise ValueError("Allocation applies only to maternity leave.")
+    if leave_type == "Mandatory/Forced Leave":
+        if start.year != end.year:
+            raise ValueError("File mandatory leave separately for each calendar year.")
+        if session != "full":
+            calculation["warnings"].append("Half-day leave requires HR review for mandatory compliance; it is not automatically counted as a full day.")
+        if calculation.get("working_days") is not None and calculation["working_days"] > 5:
+            calculation["warnings"].append("Five working days is the annual mandatory requirement, not a vacation leave ceiling. HR must verify ordinary vacation leave classification for excess days.")
     if leave_type == "Vacation Leave":
         filed_on = filed_on or datetime.now(timezone(timedelta(hours=8))).date()
         if (start-filed_on).days < 5:
@@ -135,6 +142,8 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
     excluded = []
     arrangement_days = []
     compressed_workweek = False
+    vl_charge_minutes = 0
+    fl_schedule_uncertain = False
     from app.work_calendar import work_plan, applicable, minute
     for i in range(calendar_days):
         d = start+timedelta(days=i)
@@ -149,12 +158,31 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
             unknown.add(d.year)
             holiday = planning_holiday(d)
         plan = work_plan(work_rules or [],employee_code,d,bool(holiday))
-        if leave_type == "Vacation Leave" and plan["modified"]:
+        if leave_type in ("Vacation Leave","Mandatory/Forced Leave") and plan["modified"]:
             schedules = [r["config"] for r in (work_rules or []) if r["kind"]=="schedule" and applicable(r,employee_code,d)]
             if schedules:
                 cfg = schedules[-1]
                 daily = minute(cfg["break_start"])-minute(cfg["work_start"])+minute(cfg["work_end"])-minute(cfg["break_end"])
                 compressed_workweek = compressed_workweek or (len(cfg["weekdays"])==4 and daily==600)
+        if leave_type in ("Vacation Leave","Mandatory/Forced Leave") and not holiday and plan["required_minutes"]:
+            scheduled_minutes = sum(b-a for a,b in plan["scheduled"])
+            if plan["suspended_minutes"] or scheduled_minutes not in (480,600):
+                fl_schedule_uncertain = True
+            if scheduled_minutes == 600:
+                # A holiday/suspension on the CWW non-workday can require a
+                # prospective schedule reversion. Require recorded verification.
+                fl_schedule_uncertain = fl_schedule_uncertain or d < date(2026,3,6)
+                for offset in range(5):
+                    week_day=d-timedelta(days=d.weekday())+timedelta(days=offset)
+                    week_key=week_day.isoformat()
+                    week_holiday=overrides.get(week_key,national_holiday(week_key))
+                    week_plan=work_plan(work_rules or [],employee_code,week_day,False)
+                    if not week_plan["scheduled"] and (week_holiday or any(r["kind"]=="suspension" and applicable(r,employee_code,week_day) for r in (work_rules or []))):
+                        fl_schedule_uncertain=True
+            if session=="full":
+                vl_charge_minutes+=scheduled_minutes
+            else:
+                vl_charge_minutes+=sum(max(0,min(b,720 if session=="am" else 1440)-max(a,0 if session=="am" else 780)) for a,b in plan["scheduled"])
         # Only date-level planning counts; partial suspensions do not invent fractional credit deductions.
         if plan["modified"] or plan["suspended_minutes"]:
             arrangement_days.append(key)
@@ -188,14 +216,18 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
     return {"version":VERSION,"mode":mode,"working_days":working,
             "working_days_estimate":estimate,"working_days_provisional":bool(unknown or provisional),
             "compressed_workweek":compressed_workweek,
+            "fl_schedule_uncertain":fl_schedule_uncertain,
+            "vl_charge_estimate":round(vl_charge_minutes/480,3) if leave_type in ("Vacation Leave","Mandatory/Forced Leave") and not (unknown or provisional or fl_schedule_uncertain) else None,
             "calendar_days":calendar_days,"summary_days":calendar_days if mode!="working" else estimate,
             "summary_label":("Estimated working days" if unknown or provisional else "Working days") if mode=="working" else "Calendar duration" if mode=="calendar" else "Selected calendar days",
             "instruction":instruction,"warnings":warnings,"excluded_holidays":excluded}
 
 def compute_from_calendar(con, leave_type, start, end, session, employee_code=None):
+    week_start=start-timedelta(days=start.weekday())
+    week_end=end+timedelta(days=6-end.weekday())
     overrides = {r[0]:r[1] for r in con.execute(
         "SELECT attendance_date,holiday_name FROM attendance_calendar WHERE attendance_date BETWEEN ? AND ?",
-        (start.isoformat(),end.isoformat()))}
+        (week_start.isoformat(),week_end.isoformat()))}
     from app.work_calendar import load_rules
-    rules = load_rules(con,start.isoformat(),(end+timedelta(days=1)).isoformat()) if employee_code is not None else []
+    rules = load_rules(con,week_start.isoformat(),(week_end+timedelta(days=1)).isoformat()) if employee_code is not None else []
     return compute_period(leave_type,start,end,session,overrides,rules,employee_code)
