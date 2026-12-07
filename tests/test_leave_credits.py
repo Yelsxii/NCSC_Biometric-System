@@ -13,7 +13,7 @@ class CreditTests(unittest.TestCase):
         CREATE TABLE leave_credit_entries(id INTEGER PRIMARY KEY, employee_code TEXT,
           bucket TEXT,credit_year INTEGER,balance_units INTEGER,as_of TEXT,reference TEXT,recorded_at TEXT);
         CREATE TABLE leave_credit_reversals(entry_id INTEGER PRIMARY KEY, reversed_by INTEGER, reason TEXT, reversed_at TEXT DEFAULT CURRENT_TIMESTAMP);
-        CREATE TABLE leave_applications(employee_code TEXT,leave_type TEXT,status TEXT,updated_at TEXT,start_date TEXT);
+        CREATE TABLE leave_applications(employee_code TEXT,leave_type TEXT,status TEXT,updated_at TEXT,start_date TEXT,end_date TEXT);
         """)
     def tearDown(self):
         self.con.close()
@@ -23,6 +23,29 @@ class CreditTests(unittest.TestCase):
         self.assertEqual(eligible_buckets("COS"),["wellness"])
         self.assertEqual(eligible_buckets("OJT"),[])
         self.assertIn("vacation",eligible_buckets("Permanent"))
+    def test_july_batch_preserves_existing_and_is_idempotent(self):
+        from unittest.mock import patch
+        from app.leave_credits import july_candidates,verify_july_in_transaction,JulyVerification
+        from fastapi import HTTPException
+        self.con.executescript("""
+        ALTER TABLE leave_credit_entries ADD COLUMN recorded_by INTEGER;
+        CREATE TABLE employees(employee_code TEXT,display_name TEXT);
+        CREATE TABLE employee_profiles(employee_code TEXT,employment_type TEXT);
+        CREATE TABLE employee_directory_archive(employee_code TEXT);
+        INSERT INTO employees VALUES ('1','Jane Q Doe');
+        INSERT INTO employee_profiles VALUES ('1','Permanent');
+        INSERT INTO leave_credit_entries VALUES(1,'1','vacation',0,20000,'2026-12-01','EXISTING','2026-12-01',1);
+        """)
+        rows=[{"name":"Doe Jane Quinn","as_of":"2026-07-31","vacation":"14.881","sick":"15.000","spl_reported":"2/3"}]
+        with patch("app.leave_credits.baseline_rows",return_value=rows):
+            p=july_candidates(self.con)
+            self.assertEqual([r["bucket"] for r in p["pending"]],["sick"])
+            self.assertEqual(verify_july_in_transaction(self.con,JulyVerification(token=p["token"]),1)["saved"],1)
+            self.assertEqual(latest(self.con,"1","vacation",0)["balance"],20)
+            self.assertEqual(latest(self.con,"1","sick",0)["balance"],15)
+            self.assertEqual(july_candidates(self.con)["pending"],[])
+            with self.assertRaises(HTTPException):
+                verify_july_in_transaction(self.con,JulyVerification(token=p["token"]),1)
     def test_unknown_is_not_zero(self):
         calc=credit_quote(self.con,"1","Vacation Leave",date(2026,12,14),date(2026,12,16),self.calc())
         self.assertIsNone(calc["credit_preview"]["balance"])
@@ -32,7 +55,7 @@ class CreditTests(unittest.TestCase):
         calc=credit_quote(self.con,"1","Mandatory/Forced Leave",date(2026,12,14),date(2026,12,16),self.calc())
         self.assertEqual(calc["credit_preview"]["projected"],15.75)
         self.assertEqual(latest(self.con,"1","vacation",0)["balance"],18.75)
-        self.con.execute("INSERT INTO leave_applications VALUES ('1','Vacation Leave','approval_recorded','2026-12-04 02:00:00','2026-12-14')")
+        self.con.execute("INSERT INTO leave_applications VALUES ('1','Vacation Leave','approval_recorded','2026-12-04 02:00:00','2026-12-14','2026-12-14')")
         calc=credit_quote(self.con,"1","Vacation Leave",date(2026,12,14),date(2026,12,16),self.calc())
         self.assertIsNone(calc["credit_preview"]["projected"])
         self.assertTrue(calc["credit_preview"]["needs_reconciliation"])

@@ -107,9 +107,7 @@ def capture_once(sheet_id):
     return True
 
 def baseline_rows():
-    path = os.getenv("LEAVE_BASELINE_PATH", "").strip()
-    if not path:
-        return []
+    path = os.getenv("LEAVE_BASELINE_PATH", "").strip() or "data/leave-baseline.json"
     try:
         path = Path(os.path.expandvars(path)).expanduser()
         if not path.is_file() or path.stat().st_size > 1024*1024:
@@ -118,6 +116,39 @@ def baseline_rows():
         return obj if isinstance(obj,list) else []
     except (OSError, ValueError, TypeError):
         return []
+
+def compatible_baseline_name(left, right):
+    """Allow full middle names versus initials only, with two shared full tokens.
+    Callers must require a unique match in both the roster and source."""
+    from collections import Counter
+    a, b = Counter(name_key(left)), Counter(name_key(right))
+    common = a & b
+    if sum(v for k,v in common.items() if len(k)>1) < 2:
+        return False
+    x, y = list((a-b).elements()), list((b-a).elements())
+    if len(x)!=len(y):
+        return False
+    def pair(xs, ys):
+        if not xs: return not ys
+        first=xs[0]
+        return any((first==other or (min(len(first),len(other))==1 and first[0]==other[0]))
+                   and pair(xs[1:], ys[:i]+ys[i+1:]) for i,other in enumerate(ys))
+    return pair(x,y)
+
+def matched_baseline(roster, rows, code):
+    people=[r for r in roster if str(r["employee_code"])==str(code)]
+    if len(people)!=1:
+        return None
+    employee=people[0]
+    matches=[r for r in rows if isinstance(r,dict) and compatible_baseline_name(employee["display_name"],r.get("name"))]
+    if len(matches)!=1:
+        return None
+    candidate=matches[0]
+    if sum(compatible_baseline_name(p["display_name"],candidate.get("name")) for p in roster)!=1:
+        return None
+    if candidate.get("as_of")!="2026-07-31":
+        return None
+    return {k:v for k,v in candidate.items() if k!="name"}
 
 def cos_wellness_summary(rows):
     """The 2026 tracker totals include planned dates; never certify or post them."""
@@ -149,13 +180,15 @@ def overview(con, code, year):
     out = {"configured":snapshot_path().is_file(),
            "available":state is not None,"checked_at":state.get("captured_at") if state else None,
            "baseline":None,"tracker":[],"wellness":[],"cos_wellness":None,"identity_matched":False}
+    if year >= 2026:
+        out["baseline"]=matched_baseline(roster,baseline_rows(),code)
+        if out["baseline"] and year!=2026:
+            out["baseline"]={k:v for k,v in out["baseline"].items() if k in ("vacation","sick","as_of")}
     if not unique or year != 2026:
+        out["identity_matched"]=bool(out["baseline"])
         return out
     def matches(rows):
         return [r for r in rows if isinstance(r,dict) and name_key(r.get("name"))==key]
-    baseline = matches(baseline_rows())
-    if len(baseline)==1:
-        out["baseline"]={k:v for k,v in baseline[0].items() if k!="name"}
     if state:
         out["tracker"]=[{k:v for k,v in r.items() if k!="name"} for r in matches(state["tracker"])]
         out["wellness"]=[{k:v for k,v in r.items() if k!="name"} for r in matches(state["wellness"])]

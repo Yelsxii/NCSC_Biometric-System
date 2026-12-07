@@ -12,7 +12,8 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 from app.forced_leave import forced_summary
-from app.leave_sources import overview as source_overview
+from app.leave_sources import overview as source_overview, baseline_rows, matched_baseline
+import hashlib
 
 BUCKETS = {"vacation":"Vacation Leave","sick":"Sick Leave","wellness":"Wellness Leave",
            "special_privilege":"Special Privilege Leave","solo_parent":"Solo Parent Leave",
@@ -60,9 +61,9 @@ def has_unreconciled_approval(con,code,bucket,year,snapshot):
     types=[k for k,v in TYPE_BUCKET.items() if v==bucket]
     placeholders=",".join("?" for _ in types)
     row=con.execute(f"""SELECT 1 FROM leave_applications WHERE employee_code=?
-      AND leave_type IN ({placeholders}) AND status='approval_recorded' AND updated_at>=?
+      AND leave_type IN ({placeholders}) AND status='approval_recorded' AND (updated_at>=? OR end_date>?)
       AND (?=0 OR substr(start_date,1,4)=CAST(? AS TEXT)) LIMIT 1""",
-      (code,*types,snapshot["recorded_at"],year,year)).fetchone()
+      (code,*types,snapshot["recorded_at"],snapshot["as_of"],year,year)).fetchone()
     # Same-second certification/approval is deliberately conservative.
     return bool(row)
 
@@ -137,6 +138,61 @@ def reconciliation_preview(con, code, snapshot, *, through=None):
 def employee_balances(code,year=None):
     with closing(connect()) as con:
         return {"year":year or today().year,"balances":balances(con,code,year or today().year),"mandatory":forced_summary(con,code,year or today().year) if any(r["bucket"]=="vacation" for r in balances(con,code,year or today().year)) else None}
+
+def july_candidates(con):
+    """Read the fixed report; never infer ambiguous annual fractions."""
+    roster=con.execute("SELECT employee_code,display_name FROM employees").fetchall()
+    rows=baseline_rows()
+    permanent=con.execute("""SELECT e.employee_code,e.display_name FROM employees e
+       JOIN employee_profiles p ON p.employee_code=e.employee_code
+       WHERE p.employment_type='Permanent' AND NOT EXISTS
+       (SELECT 1 FROM employee_directory_archive a WHERE a.employee_code=e.employee_code)
+       ORDER BY e.display_name""").fetchall()
+    pending, unmatched, invalid = [], [], []
+    existing=0
+    for employee in permanent:
+        code=employee["employee_code"]
+        baseline=matched_baseline(roster,rows,code)
+        if not baseline:
+            unmatched.append(employee["display_name"])
+            continue
+        for bucket in ("vacation","sick"):
+            # Do not recreate any prior entry, including an undone adjustment.
+            if con.execute("SELECT 1 FROM leave_credit_entries WHERE employee_code=? AND bucket=? AND credit_year=0",(code,bucket)).fetchone():
+                existing+=1
+                continue
+            try:
+                payload=CreditInput(employee_code=str(code),bucket=bucket,year=0,balance=baseline.get(bucket),as_of=date(2026,7,31))
+            except (ValueError,TypeError):
+                invalid.append({"name":employee["display_name"],"bucket":bucket})
+                continue
+            pending.append({"employee_code":str(code),"name":employee["display_name"],"bucket":bucket,
+                            "balance":str(payload.balance),"as_of":"2026-07-31"})
+    token=hashlib.sha256(json.dumps(pending,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+    return {"pending":pending,"existing":existing,"unmatched":unmatched,"invalid":invalid,"token":token,"source_rows":len(rows)}
+
+def july_preview():
+    with closing(connect()) as con:
+        return july_candidates(con)
+
+class JulyVerification(BaseModel):
+    model_config={"extra":"forbid"}
+    token: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+def verify_july_in_transaction(con,payload,actor):
+    preview=july_candidates(con)
+    if payload.token!=preview["token"]:
+        raise HTTPException(409,"The July verification list changed. Review it again before saving.")
+    for row in preview["pending"]:
+        con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
+                     VALUES(?,?,0,?,?,?,?)""",(row["employee_code"],row["bucket"],int(Decimal(row["balance"])*1000),
+                     row["as_of"],"July 31, 2026 historical leave report — HR verified (batch)",actor))
+    return {"saved":len(preview["pending"]),"existing":preview["existing"]}
+
+def verify_july(payload,actor):
+    with closing(connect()) as con,con:
+        con.execute("BEGIN IMMEDIATE")
+        return verify_july_in_transaction(con,payload,actor)
 
 def admin_credits(code=None,year=None):
     year=year or today().year

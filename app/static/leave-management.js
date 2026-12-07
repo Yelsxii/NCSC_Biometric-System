@@ -478,6 +478,39 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const forcedForm=$("lc-forced-form"),settingsDialog=$("lc-settings-dialog");
     let creditToken=0,creditBusy=false,creditRows=[],sourceEvidence=null,creditEmployees=[],hasMandatory=false;
     const overview=$("lc-overview"),bucketSelect=$("lc-bucket");
+    const julyDialog=$("lc-july-dialog"),julySave=$("lc-july-save");
+    let julyToken=null;
+    function showJulyError(message){$("lc-july-error").textContent=message||"";$("lc-july-error").hidden=!message;}
+    function closeJuly(){if(!creditBusy&&julyDialog.open)julyDialog.close();}
+    $("lc-july-close").addEventListener("click",closeJuly);
+    julyDialog.addEventListener("cancel",e=>{e.preventDefault();closeJuly();});
+    $("lc-july-open").addEventListener("click",async()=>{
+      if(creditBusy||!identity())return;
+      julyToken=null;julySave.disabled=true;$("lc-july-rows").replaceChildren();$("lc-july-issues").textContent="";showJulyError("");
+      $("lc-july-note").textContent="Loading local July report…";julyDialog.showModal();
+      const owner=identity();setCreditBusy(true);
+      try{
+        const r=await request("leave/credits/july");
+        if(owner!==identity()||!julyDialog.open)return;
+        julyToken=r.pending.length?r.token:null;
+        $("lc-july-note").textContent=r.pending.length?r.pending.length+" VL/SL balances to verify as of July 31, 2026. This does not certify current balances.":r.source_rows?"No new numerical balances to record.":"Local July baseline is missing or unreadable.";
+        for(const entry of r.pending){const tr=$("lc-july-rows").insertRow();for(const value of [entry.name,entry.bucket==="vacation"?"VL":"SL",entry.balance])tr.insertCell().textContent=value;}
+        $("lc-july-issues").textContent=[r.existing?r.existing+" existing balances retained.":"",r.unmatched.length?"Unmatched: "+r.unmatched.join(", "):"",r.invalid.length?"Invalid or missing: "+r.invalid.map(x=>x.name+" ("+x.bucket+")").join(", "):""].filter(Boolean).join(" ");
+      }catch(e){if(owner===identity())showJulyError(e.message);}
+      finally{if(owner===identity()){setCreditBusy(false);julySave.disabled=!julyToken;}}
+    });
+    julySave.addEventListener("click",async()=>{
+      if(creditBusy||!julyToken||!identity())return;
+      const owner=identity();showJulyError("");const feedback=beginActionFeedback(julySave,"Verifying…","Verified",false,true);
+      setCreditBusy(true);julySave.disabled=true;
+      try{
+        const r=await request("leave/credits/july",{token:julyToken});
+        if(owner!==identity())return;
+        julyToken=null;await feedback.success();if(owner!==identity())return;
+        feedback.reset();julyDialog.close();notify(r.saved+" July balances recorded.");await loadCreditDetail();
+      }catch(e){if(owner===identity())showJulyError(e.message);}
+      finally{feedback.reset();if(owner===identity()){setCreditBusy(false);julySave.disabled=!julyToken;}}
+    });
     [employee,category,year,creditForm.elements.bucket,forcedForm.elements.obligation].forEach(enhanceSelect);
     dateControl=enhanceDates([forcedForm.elements.as_of],settingsDialog.querySelector(".lc-settings-body"));
     for(const input of [creditForm.elements.as_of,forcedForm.elements.as_of]){input.min="2000-01-01";input.max=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
@@ -581,7 +614,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("lc-history-back").addEventListener("click",()=>setCreditHistoryVisible(false));
     const creditError=message=>{const node=$(settingsDialog.open?"lc-error":"lc-register-error");node.textContent=message||"";node.hidden=!message;if(!message){$("lc-error").hidden=true;$("lc-register-error").hidden=true;}};
     function setCreditBusy(value){
-      creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
+      creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-july-open"),$("lc-july-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
     async function loadCreditDetail(){
       const owner=identity(),token=++creditToken,code=employee.value;
@@ -692,7 +725,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(!matches.length&&!creditRegister.hidden)$("lc-register-status").textContent="No employees found.";
     }
     resetCreditPage=()=>{
-      creditToken++;resetCreditOverview();creditRows=[];creditEmployees=[];category.replaceChildren(new Option("All categories",""));employee.replaceChildren(new Option("Select employee",""));
+      if(julyDialog.open)julyDialog.close();julyToken=null;creditToken++;resetCreditOverview();creditRows=[];creditEmployees=[];category.replaceChildren(new Option("All categories",""));employee.replaceChildren(new Option("Select employee",""));
       $("lc-balances").replaceChildren();$("lc-history-rows").replaceChildren();$("lc-register-status").textContent="";creditError("");
       creditsDialog.hidden=true;creditRegister.hidden=true;$("leave-list-panel").hidden=false;setCreditBusy(false);
     };
