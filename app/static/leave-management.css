@@ -730,18 +730,21 @@
 .workspace #leave-credit-register .lc-credit-card .kpi-text > .lc-conditional-value{display:block;font-size:14px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:#314967;overflow-wrap:anywhere;transition:color .3s ease}
 .workspace #leave-credit-register .lc-credit-card:is([aria-pressed=true],:hover,:focus-visible) .kpi-text > .lc-conditional-value{color:#fff}
 
-/* Conditional leave cards: keep the icon in the upper-right and give status text room. */
-.workspace #leave-credit-register .lc-balances>.lc-credit-card:is([data-bucket=solo_parent],[data-bucket=emergency]){
-  grid-template-columns:minmax(0,1fr) 28px;column-gap:8px;
+/* Shared upper-right icon layout for all leave credit cards. */
+.workspace #leave-credit-register .lc-balances>.live-kpi.lc-credit-card{
+  grid-template-columns:minmax(0,1fr) 28px;column-gap:8px;align-items:start;
 }
-.workspace #leave-credit-register .lc-credit-card:is([data-bucket=solo_parent],[data-bucket=emergency]) .kpi-icon{
-  align-self:start;justify-self:end;width:28px;height:28px;border-radius:8px;
+.workspace #leave-credit-register .lc-balances>.lc-credit-card .kpi-icon{
+  grid-column:2;grid-row:1;align-self:start;justify-self:end;width:28px;height:28px;border-radius:8px;margin:0;
 }
-.workspace #leave-credit-register .lc-credit-card:is([data-bucket=solo_parent],[data-bucket=emergency]) .kpi-icon svg{
+.workspace #leave-credit-register .lc-balances>.lc-credit-card .kpi-icon svg{
   width:20px;height:20px;max-width:20px;max-height:20px;
 }
-.workspace #leave-credit-register .lc-credit-card:is([data-bucket=solo_parent],[data-bucket=emergency]) .kpi-text{
-  gap:5px;
+.workspace #leave-credit-register .lc-balances>.lc-credit-card .kpi-text{
+  align-self:start;justify-self:stretch;gap:5px;min-width:0;
+}
+.workspace #leave-credit-register .lc-balances>.lc-credit-card .lc-credit-status{
+  white-space:normal;line-height:1.35;
 }
 .workspace #leave-credit-register .lc-credit-card .kpi-text > .lc-conditional-value{
   line-height:1.35;
