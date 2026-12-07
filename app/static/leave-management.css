@@ -591,7 +591,7 @@
 #leave-credit-register #leave-credit-dialog .lc-credit-card[data-bucket=wellness]{--credit-accent:#317d84;--credit-tint:#d8ebec}
 #leave-credit-register #leave-credit-dialog .lc-credit-card[data-bucket=special_privilege]{--credit-accent:#6b609e;--credit-tint:#e5dff4}
 #leave-credit-register #leave-credit-dialog .lc-credit-card[data-bucket=solo_parent]{--credit-accent:#576f98;--credit-tint:#dee7f4}
-#leave-credit-register #leave-credit-dialog .lc-credit-card[data-bucket=special_emergency]{--credit-accent:#956c3e;--credit-tint:#efe6d9}
+#leave-credit-register #leave-credit-dialog .lc-credit-card[data-bucket=emergency]{--credit-accent:#956c3e;--credit-tint:#efe6d9}
 #leave-credit-register #leave-credit-dialog .lc-credit-card>span:first-child{font-size:11.5px;font-weight:650;color:#4a607e;line-height:1.35;overflow-wrap:anywhere}
 #leave-credit-register #leave-credit-dialog .lc-credit-card>strong,#leave-credit-register #leave-credit-dialog .lc-credit-card>#lc-mandatory-value{font-size:25px;color:var(--credit-accent);line-height:1.1;letter-spacing:-.035em;margin:0}
 #leave-credit-register #leave-credit-dialog .lc-credit-card[data-state=empty]>strong{color:#8193aa}
