@@ -80,7 +80,7 @@ def balances(con,code,year,include_history=False):
                 snap.pop("reference",None)
                 snap.pop("id",None)
                 snap.pop("recorded_at",None)
-        result.append({"bucket":bucket,"label":BUCKETS[bucket],"year":keyyear,"snapshot":snap})
+        result.append({"bucket":bucket,"label":BUCKETS[bucket],"year":keyyear,"snapshot":snap,"annual_limit":ANNUAL_CAP.get(bucket)})
     return result
 
 def reconciliation_preview(con, code, snapshot, *, through=None):

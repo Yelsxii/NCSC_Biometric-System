@@ -530,8 +530,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(reported!=null&&String(reported).trim()!=="")return {kind:"reported",amount:null,display:String(reported),asOf:defaultDate};
       return {kind:"unknown",amount:null,display:"—",asOf:defaultDate};
     }
-    function annualCreditProgress(bucket,source){
-      const cap=({wellness:5,special_privilege:3})[bucket];
+    function annualCreditProgress(row,source){
+      const cap=["wellness","special_privilege"].includes(row.bucket)?row.annual_limit:null;
       if(!cap||source.amount==null||!Number.isFinite(Number(source.amount)))return null;
       const remaining=Number(source.amount);
       if(remaining<0||remaining>cap)return null;
@@ -571,8 +571,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const f=creditForm.elements,row=creditRows.find(r=>r.bucket===f.bucket.value);
       if(!row)return;
       const source=creditValue(row,sourceEvidence,localDay());
+      f.balance.max=String(row.annual_limit??10000);
       f.balance.value=source.amount??"";
       f.balance.placeholder=source.amount==null?"Enter verified balance":"";
+      f.balance.title=row.annual_limit!=null?"Maximum: "+row.annual_limit+" days for this credit type":"";
       f.as_of.value=adjustmentEffectiveDate(source,f.balance.value,localDay(),row.year);
       f.reference.value="";updateBalanceAction();refreshPickers();
     }
@@ -666,7 +668,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           item.className="live-kpi lc-credit-card";
           item.dataset.state=row.snapshot?(row.snapshot.needs_reconciliation?"review":"recorded"):(source.kind==="unknown"?"empty":"provisional");
           note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Review needed":dateText(row.snapshot.as_of)):source.kind==="unknown"?"Not recorded":source.kind==="cos"?"Tracker remaining · provisional":"Provisional";
-          const progress=annualCreditProgress(row.bucket,source);
+          const progress=annualCreditProgress(row,source);
           if(progress){const fmt=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
             const utilization=fmt(progress.used)+"/"+progress.cap+" used";
             const status=source.kind==="cos"?"tracker":source.kind==="july"?"Jul 31 · provisional":row.snapshot?.needs_reconciliation?"review needed":"recorded";
@@ -712,7 +714,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           mandatoryNote.title=mandatoryNote.textContent;
           mandatoryCard.dataset.state=m.used==null?(ev?.baseline?.forced_reported?"provisional":"empty"):(m.needs_reconciliation||m.uncertain?"review":"recorded");
           mandatoryNote.textContent=m.used==null?(julyForced?"Used · Jul 31 · provisional":ev?.baseline?.forced_reported?"Provisional":"Not recorded"):(m.needs_reconciliation||m.uncertain?"Review needed":m.closed?"Year closed":creditFormat(m.remaining)+" outstanding");
-          f.used.value=m.used??julyForced?.used??"";f.protected.value=m.protected??0;
+          f.used.value=m.used??julyForced?.used??"";f.protected.value=m.protected??0;updateForcedLimits();
           f.obligation.value=m.obligation;f.as_of.value=m.as_of||(julyForced?ev.baseline.as_of:(Number(year.value)===Number(localDay().slice(0,4))?localDay():""));
           f.reference.value="";f.closed.checked=!!m.closed;
           f.forfeited_credits.value=m.forfeited_credits??0;
@@ -773,9 +775,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     category.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void applyCreditEmployeeFilter();});
     employee.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void loadCreditDetail();});
     year.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void loadCreditDetail();});
+    function updateForcedLimits(){
+      const f=forcedForm.elements;
+      const used=Number(f.used.value||0),protectedDays=Number(f.protected.value||0);
+      f.protected.setCustomValidity(Number.isFinite(used)&&Number.isFinite(protectedDays)&&used+protectedDays>5?"Utilized and protected days cannot total more than 5.":"");
+    }
+    forcedForm.elements.used.addEventListener("input",updateForcedLimits);
+    forcedForm.elements.protected.addEventListener("input",updateForcedLimits);
     forcedForm.elements.closed.addEventListener("change",()=>{$("lc-forfeiture-field").hidden=!forcedForm.elements.closed.checked;if(!forcedForm.elements.closed.checked)forcedForm.elements.forfeited_credits.value="0";});
     forcedForm.addEventListener("submit",async e=>{
-      e.preventDefault();if(creditBusy||!forcedForm.reportValidity()||!year.reportValidity())return;
+      e.preventDefault();updateForcedLimits();if(creditBusy||!forcedForm.reportValidity()||!year.reportValidity())return;
       const owner=identity(),f=forcedForm.elements;if(!owner||!employee.value)return;
       const payload={employee_code:employee.value,year:Number(year.value),as_of:f.as_of.value,used:f.used.value,protected:f.protected.value,obligation:f.obligation.value,closed:f.closed.checked,forfeited_credits:f.closed.checked?f.forfeited_credits.value:"0",reference:f.reference.value.trim()};
       creditError("");

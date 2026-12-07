@@ -96,6 +96,18 @@ class CreditTests(unittest.TestCase):
         from app.forced_leave import ForcedCertification
         cert=ForcedCertification(employee_code="1",year=2026,as_of=date(2026,1,1),used="1")
         self.assertEqual(cert.reference,"")
+    def test_all_annual_balance_limits(self):
+        from app.leave_credits import ANNUAL_CAP
+        for bucket,limit in ANNUAL_CAP.items():
+            with self.subTest(bucket=bucket):
+                data=dict(employee_code="1",bucket=bucket,year=2026,as_of=date(2026,1,1))
+                self.assertEqual(CreditInput(**data,balance=str(limit)).balance,limit)
+                for amount in ("-0.001",str(limit+0.001)):
+                    with self.assertRaises(ValidationError):
+                        CreditInput(**data,balance=amount)
+        for bucket in ("vacation","sick"):
+            self.assertEqual(CreditInput(employee_code="1",bucket=bucket,year=0,balance="339.917",as_of=date(2026,1,1)).year,0)
+
     def test_wellness_cap_and_year(self):
         with self.assertRaises(ValidationError):
             CreditInput(employee_code="1",bucket="wellness",year=2026,balance="6",as_of=date(2026,1,1),reference="TEST")
