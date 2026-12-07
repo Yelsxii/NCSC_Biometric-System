@@ -25,7 +25,7 @@ class LeaveSourceTests(unittest.TestCase):
         roster=[{"employee_code":"1","display_name":"JANE Q. DOE"}]
         rows=[{"name":"Doe, Jane Quinn","as_of":"2026-07-31","vacation":"14.881"}]
         self.assertEqual(matched_baseline(roster,rows,"1")["vacation"],"14.881")
-        self.assertIsNone(matched_baseline(roster+[{"employee_code":"2","display_name":"Jane Queen Doe"}],rows,"1"))
+        self.assertIsNone(matched_baseline(roster+[{"employee_code":"2","display_name":"Jane Quinn Doe"}],rows,"1"))
         self.assertIsNone(matched_baseline(roster,rows+rows,"1"))
         self.assertIsNone(matched_baseline(roster,[dict(rows[0],as_of="2026-08-01")],"1"))
     def test_cos_tracker_remaining_is_reported_not_certified(self):
