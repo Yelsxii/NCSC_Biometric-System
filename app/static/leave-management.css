@@ -681,3 +681,13 @@
 #lc-settings-dialog #lc-forced-status:empty{display:none}
 @media(max-width:480px){#leave-credit-dialog #lc-settings-dialog :is(#lc-form,#lc-forced-form) .lc-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){#lc-settings-dialog #lc-history-toggle{transition:none}}
+
+/* History is an internal view with explicit back navigation, not a disclosure. */
+#lc-settings-dialog .lc-settings-heading{display:flex;align-items:center;gap:9px;min-width:0}
+#lc-settings-dialog #lc-history-back{display:grid;place-items:center;width:31px;height:31px;flex:0 0 31px;padding:0;border:0;background:transparent;color:#345781;border-radius:9px;cursor:pointer;transition:background .2s,color .2s}
+#lc-settings-dialog #lc-history-back:not(:disabled):is(:hover,:focus-visible){background:#dbe7f7;color:#244b9a}
+#lc-settings-dialog #lc-history-back:disabled{opacity:.5;cursor:default}
+#lc-settings-dialog :is(#lc-history-back,#lc-history-toolbar,#lc-history)[hidden]{display:none!important}
+#lc-settings-dialog #lc-history{margin:0;padding:0;border:0;background:transparent}
+#lc-settings-dialog #lc-history .lc-history-wrap{margin:0}
+@media(prefers-reduced-motion:reduce){#lc-settings-dialog #lc-history-back{transition:none}}

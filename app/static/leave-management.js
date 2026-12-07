@@ -504,7 +504,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       note.hidden=!(source&&["cos","reported"].includes(source.kind));
       note.textContent=source?.kind==="cos"?"Tracker includes planned leave. Confirm the actual remaining balance before saving.":source?.kind==="reported"?"Reported "+source.display+" · verify whether this means used or remaining days.":"";
     }
-    function hideCreditSettings(){closePickers();if(settingsDialog.open)settingsDialog.close();$("lc-balances").querySelectorAll(".live-kpi").forEach(card=>card.setAttribute("aria-pressed","false"));$("lc-settings").hidden=true;$("lc-settings-toggle").setAttribute("aria-expanded","false");creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-history").open=false;$("lc-history-toggle").setAttribute("aria-expanded","false");}
+    function resetCreditSettingsHeading(){$("lc-history-back").hidden=true;$("lc-settings-title").textContent="Leave credit settings";}
+    function hideCreditSettings(){resetCreditSettingsHeading();closePickers();if(settingsDialog.open)settingsDialog.close();$("lc-balances").querySelectorAll(".live-kpi").forEach(card=>card.setAttribute("aria-pressed","false"));$("lc-settings").hidden=true;$("lc-settings-toggle").setAttribute("aria-expanded","false");creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-history-toggle").setAttribute("aria-expanded","false");}
     function resetCreditOverview(){sourceEvidence=null;hideCreditSettings();overview.hidden=true;$("lc-settings-toggle").disabled=true;}
     
     function fillBalanceEditor(){
@@ -518,13 +519,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     creditForm.addEventListener("input",updateBalanceAction);creditForm.addEventListener("change",updateBalanceAction);
     bucketSelect.addEventListener("change",()=>showCreditEditor(bucketSelect.value));
-    function placeCreditHistory(mandatory,historyOpen=false){
-      const button=$("lc-history-toggle"),toolbar=$("lc-history-toolbar");
+    function placeCreditHistory(mandatory){
+      const button=$("lc-history-toggle");
       const footer=(mandatory?forcedForm:creditForm).querySelector(".lc-actions");
-      const target=historyOpen?toolbar:footer;
-      if(button.parentElement!==target)target.prepend(button);
-      button.title=historyOpen?"Back to settings":"Adjustment history";
-      button.setAttribute("aria-label",button.title);
+      if(button.parentElement!==footer)footer.prepend(button);
     }
     function showCreditEditor(bucket){
       const mandatory=bucket==="mandatory"&&hasMandatory;
@@ -539,19 +537,34 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       $("lc-balances").querySelectorAll(".live-kpi").forEach(card=>card.setAttribute("aria-pressed",String(card.dataset.bucket===(mandatory?"mandatory":creditForm.elements.bucket.value))));
       refreshPickers();
     }
-    function openCreditSettings(bucket){if(creditBusy||overview.hidden||creditsDialog.hidden)return;closePickers();$("lc-error").hidden=true;$("lc-settings-person").textContent=$("leave-credit-title").textContent+" · "+year.value;$("lc-settings").hidden=false;$("lc-history").hidden=true;$("lc-history").open=false;$("lc-history-toggle").setAttribute("aria-expanded","false");$("lc-settings-toggle").setAttribute("aria-expanded","true");showCreditEditor(bucket);if(!settingsDialog.open)settingsDialog.showModal();}
+    function openCreditSettings(bucket){if(creditBusy||overview.hidden||creditsDialog.hidden)return;resetCreditSettingsHeading();closePickers();$("lc-error").hidden=true;$("lc-settings").hidden=false;$("lc-history").hidden=true;$("lc-history-toggle").setAttribute("aria-expanded","false");$("lc-settings-toggle").setAttribute("aria-expanded","true");showCreditEditor(bucket);if(!settingsDialog.open)settingsDialog.showModal();}
     $("lc-settings-toggle").addEventListener("click",()=>openCreditSettings(creditRows[0]?.bucket));
     $("lc-settings-close").addEventListener("click",()=>{if(!creditBusy)hideCreditSettings();});
     settingsDialog.addEventListener("cancel",e=>{e.preventDefault();if(!creditBusy)hideCreditSettings();});
     settingsDialog.addEventListener("click",e=>{if(e.target!==settingsDialog||creditBusy)return;const r=settingsDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)hideCreditSettings();});
-    $("lc-history-toggle").addEventListener("click",()=>{if(creditBusy)return;closePickers();const show=$("lc-history").hidden;$("lc-history").hidden=!show;$("lc-history").open=show;$("lc-history-toggle").setAttribute("aria-expanded",String(show));$("lc-settings").hidden=show;const mandatory=bucketSelect.value==="mandatory"&&hasMandatory;creditForm.hidden=show||mandatory;forcedForm.hidden=show||!mandatory;placeCreditHistory(mandatory,show);refreshPickers();$("lc-history-toggle").focus({preventScroll:true});});
+    function setCreditHistoryVisible(show){
+      if(creditBusy)return;
+      closePickers();
+      $("lc-history").hidden=!show;
+      $("lc-history-toggle").setAttribute("aria-expanded",String(show));
+      $("lc-settings").hidden=show;
+      $("lc-history-back").hidden=!show;
+      $("lc-settings-title").textContent=show?"Adjustment history":"Leave credit settings";
+      const mandatory=bucketSelect.value==="mandatory"&&hasMandatory;
+      creditForm.hidden=show||mandatory;forcedForm.hidden=show||!mandatory;
+      placeCreditHistory(mandatory);
+      refreshPickers();
+      $(show?"lc-history-back":"lc-history-toggle").focus({preventScroll:true});
+    }
+    $("lc-history-toggle").addEventListener("click",()=>setCreditHistoryVisible(true));
+    $("lc-history-back").addEventListener("click",()=>setCreditHistoryVisible(false));
     const creditError=message=>{const node=$(settingsDialog.open?"lc-error":"lc-register-error");node.textContent=message||"";node.hidden=!message;if(!message){$("lc-error").hidden=true;$("lc-register-error").hidden=true;}};
     function setCreditBusy(value){
-      creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
+      creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
     async function loadCreditDetail(){
       const owner=identity(),token=++creditToken,code=employee.value;
-      resetCreditOverview();creditRows=[];$("lc-history").hidden=true;$("lc-history").open=false;$("lc-balances").replaceChildren();creditError("");
+      resetCreditOverview();creditRows=[];$("lc-history").hidden=true;$("lc-balances").replaceChildren();creditError("");
       const person=creditEmployees.find(e=>String(e.employee_code)===code);
       creditsDialog.hidden=true;
       if(!person){$("lc-register-status").textContent="";return;}
