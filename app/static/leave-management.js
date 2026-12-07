@@ -504,6 +504,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const mandatory=bucket==="mandatory"&&hasMandatory;
       if(!mandatory&&!creditRows.some(r=>r.bucket===bucket))bucket=creditRows[0]?.bucket||"";
       bucketSelect.value=mandatory?"mandatory":bucket;
+      closePickers();
+      const grid=(mandatory?forcedForm:creditForm).querySelector(".lc-grid");
+      if($("lc-type-field").parentElement!==grid)grid.prepend($("lc-type-field"));
       creditForm.hidden=mandatory;forcedForm.hidden=!mandatory;
       if(!mandatory)fillBalanceEditor();
       $("lc-balances").querySelectorAll(".live-kpi").forEach(card=>card.setAttribute("aria-pressed",String(card.dataset.bucket===(mandatory?"mandatory":creditForm.elements.bucket.value))));
@@ -514,7 +517,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("lc-settings-close").addEventListener("click",()=>{if(!creditBusy)hideCreditSettings();});
     settingsDialog.addEventListener("cancel",e=>{e.preventDefault();if(!creditBusy)hideCreditSettings();});
     settingsDialog.addEventListener("click",e=>{if(e.target!==settingsDialog||creditBusy)return;const r=settingsDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)hideCreditSettings();});
-    $("lc-history-toggle").addEventListener("click",()=>{const show=$("lc-history").hidden;$("lc-history").hidden=!show;$("lc-history").open=show;$("lc-history-toggle").setAttribute("aria-expanded",String(show));$("lc-settings").hidden=show;if(show){creditForm.hidden=true;forcedForm.hidden=true;}else showCreditEditor(bucketSelect.value);});
+    $("lc-history-toggle").addEventListener("click",()=>{if(creditBusy)return;closePickers();const show=$("lc-history").hidden;$("lc-history").hidden=!show;$("lc-history").open=show;$("lc-history-toggle").setAttribute("aria-expanded",String(show));$("lc-settings").hidden=show;const mandatory=bucketSelect.value==="mandatory"&&hasMandatory;creditForm.hidden=show||mandatory;forcedForm.hidden=show||!mandatory;refreshPickers();});
     const creditError=message=>{const node=$(settingsDialog.open?"lc-error":"lc-register-error");node.textContent=message||"";node.hidden=!message;if(!message){$("lc-error").hidden=true;$("lc-register-error").hidden=true;}};
     function setCreditBusy(value){
       creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
