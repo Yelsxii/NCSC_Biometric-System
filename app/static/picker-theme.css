@@ -1,7 +1,7 @@
 /* Unified floating picker theme for HR and Employee Portal.
    Match status/action menus without changing layout, selection state or interaction logic. */
 :root{
-  --picker-surface:rgba(255,255,255,.44);
+  --picker-surface:rgba(248,251,255,.90);
   --picker-edge:rgba(255,255,255,.25);
   --picker-radius:12px;
   --picker-backdrop:blur(7px) saturate(115%);
@@ -259,4 +259,64 @@
 }
 :is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) :is(#aja-calendar-status,#travel-calendar-status,#leave-calendar-status){
   font-size:10.5px;line-height:1.3;margin:5px 0 0;min-height:13px;color:#52688a;
+}
+
+/* Picker layout contracts: never inherit the attendance four-column grid
+   for date modes or time wheels. Keep the same palette and motion. */
+:is(.workspace,#leave-credit-dialog) #aja-date-picker .aja-date-modes{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;
+  margin:5px 0;padding:3px;border-radius:8px;
+}
+:is(.workspace,#leave-credit-dialog) #aja-date-picker .aja-date-modes>button{
+  border-radius:6px;min-width:0;height:24px;min-height:24px;padding:0 2px;font-size:10.5px;
+}
+:is(.workspace,#leave-credit-dialog) #aja-date-picker:is([data-period-mode=months],[data-period-mode=years]) .aja-date-modes{display:none}
+:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days{column-gap:0}
+:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button:is(.is-range-start,.is-range-middle,.is-range-end){
+  width:100%;max-width:100%;border-radius:0;transform:none;
+}
+:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:is([aria-pressed=true],[aria-pressed=false]),
+:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:is(:hover,:focus-visible){
+  background:#dce8fa;color:#244b9a;box-shadow:none;
+}
+:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-start{
+  border-radius:999px 0 0 999px;background:var(--picker-choice-bg);color:white;
+}
+:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-end{
+  border-radius:0 999px 999px 0;background:var(--picker-choice-bg);color:white;
+}
+:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:nth-child(7n+1){border-radius:999px 0 0 999px}
+:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:nth-child(7n){border-radius:0 999px 999px 0}
+:is(.workspace,#aja-completion-dialog) #aja-time-picker{
+  width:min(248px,calc(100vw - 16px));padding:10px;box-sizing:border-box;
+  background:var(--picker-surface);overflow:auto;overscroll-behavior:contain;
+}
+:is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-time-columns{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
+}
+:is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-time-columns>div{min-width:0}
+:is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-time-heading{
+  display:block;text-align:center;font-size:10px;font-weight:650;color:#52688a;margin:0 0 5px;
+}
+:is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-time-list{
+  display:flex;flex-direction:column;gap:4px;max-height:124px;
+  overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px;
+}
+:is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-time-list>button{
+  display:grid;place-items:center;flex:0 0 28px;width:100%;min-width:0;height:28px;min-height:28px;
+  padding:0;border:0;border-radius:6px;font-size:11px;line-height:1;box-shadow:none;
+}
+:is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-time-list>button[aria-pressed=true]{
+  background:var(--picker-choice-bg);color:white;
+}
+:is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-time-list>button::after{content:none}
+:is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-period-grid{
+  overflow:visible;padding:0;
+}
+:is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-picker-actions{
+  display:flex;justify-content:flex-end;gap:6px;margin-top:8px;
+  position:sticky;bottom:0;background:#f8fbff;padding-top:3px;
+}
+:is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-picker-actions .button{
+  height:30px;min-height:30px;padding:0 10px;font-size:11px;
 }

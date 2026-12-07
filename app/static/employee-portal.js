@@ -346,6 +346,9 @@ function calendarRender(message=''){
   for(let n=1;n<=last;n++){
     const date=isoDay(new Date(Date.UTC(y,m,n))),b=document.createElement('button');b.type='button';b.textContent=n;
     b.setAttribute('aria-label',dateLabel(date));b.setAttribute('aria-pressed',String(draftDates.includes(date)));
+    if(dateMode==='range'&&draftDates.length>1&&draftDates.includes(date)){
+      b.classList.add(date===draftDates[0]?'is-range-start':date===draftDates[draftDates.length-1]?'is-range-end':'is-range-middle');
+    }
     if(date===travelToday()){b.classList.add('is-current');b.setAttribute('aria-current','date');}
     b.addEventListener('click',()=>selectDate(date));grid.append(b);
   }
@@ -370,9 +373,12 @@ function selectDate(date){
 function placeCalendar(){
   if(!calendar.matches(':popover-open'))return;
   const r=$('aja-date-control').getBoundingClientRect();
+  calendar.style.maxHeight='';
+  const height=calendar.offsetHeight,below=Math.max(0,innerHeight-r.bottom-13),above=Math.max(0,r.top-13),up=below<height&&above>below;
+  calendar.dataset.direction=up?'up':'down';
   calendar.style.left=Math.max(8,Math.min(r.left,innerWidth-calendar.offsetWidth-8))+'px';
-  calendar.style.top=(r.bottom+5)+'px';
-  calendar.style.maxHeight=Math.max(40,innerHeight-r.bottom-13)+'px';
+  calendar.style.maxHeight=Math.max(40,up?above:below)+'px';
+  calendar.style.top=(up?Math.max(8,r.top-5-calendar.offsetHeight):r.bottom+5)+'px';
 }
 function closeCalendar(restore=false){
   if(calendar.matches(':popover-open'))calendar.hidePopover();
@@ -437,15 +443,12 @@ function placeTimePicker(){
   if(!timeTarget||!timePicker.matches(':popover-open'))return;
   const trigger=$(timeTarget+'-display'),r=trigger.getBoundingClientRect(),gap=5,margin=8;
   timePicker.style.left=Math.max(margin,Math.min(r.left,window.innerWidth-timePicker.offsetWidth-margin))+'px';
-  if(timeTarget.startsWith('actual-')){
-    const below=window.innerHeight-r.bottom-gap-margin,above=r.top-gap-margin;
-    const up=below<timePicker.offsetHeight&&above>below;
-    timePicker.style.maxHeight=Math.max(40,up?above:below)+'px';
-    timePicker.style.top=(up?Math.max(margin,r.top-gap-timePicker.offsetHeight):r.bottom+gap)+'px';
-  }else{
-    timePicker.style.top=(r.bottom+gap)+'px';
-    timePicker.style.maxHeight=Math.max(40,window.innerHeight-r.bottom-gap-margin)+'px';
-  }
+  timePicker.style.maxHeight='';
+  const below=Math.max(0,window.innerHeight-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin);
+  const up=below<timePicker.offsetHeight&&above>below;
+  timePicker.dataset.direction=up?'up':'down';
+  timePicker.style.maxHeight=Math.max(40,up?above:below)+'px';
+  timePicker.style.top=(up?Math.max(margin,r.top-gap-timePicker.offsetHeight):r.bottom+gap)+'px';
 }
 function centerTimeChoice(list){
   const selected=list.querySelector('[aria-pressed=true]');
@@ -1540,7 +1543,11 @@ function renderTravelCalendar(){
  for(let n=1;n<=last;n++){
   const date=isoDay(new Date(Date.UTC(y,m,n))),button=document.createElement('button');button.type='button';button.textContent=n;button.setAttribute('aria-label',dateLabel(date,true));
   button.setAttribute('aria-pressed',String(date===travelDraftStart||date===travelDraftEnd));
-  if(date>travelDraftStart&&date<travelDraftEnd)button.classList.add('is-range-middle');
+  if(travelDraftStart&&travelDraftEnd&&travelDraftStart!==travelDraftEnd){
+    if(date===travelDraftStart)button.classList.add('is-range-start');
+    else if(date===travelDraftEnd)button.classList.add('is-range-end');
+    else if(date>travelDraftStart&&date<travelDraftEnd)button.classList.add('is-range-middle');
+  }
   if(date===today){button.classList.add('is-current');button.setAttribute('aria-current','date');}
   button.addEventListener('click',()=>{if(!travelChoosingEnd){travelDraftStart=date;travelDraftEnd=date;travelChoosingEnd=true;}else{[travelDraftStart,travelDraftEnd]=[travelDraftStart,date].sort();travelChoosingEnd=false;}renderTravelCalendar();grid.querySelectorAll('button')[n-1]?.focus({preventScroll:true});});grid.append(button);
  }
