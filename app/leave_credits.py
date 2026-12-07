@@ -10,6 +10,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
+from app.forced_leave import forced_summary
 
 BUCKETS = {"vacation":"Vacation Leave","sick":"Sick Leave","wellness":"Wellness Leave",
            "special_privilege":"Special Privilege Leave","solo_parent":"Solo Parent Leave",
@@ -81,7 +82,7 @@ def balances(con,code,year,include_history=False):
 
 def employee_balances(code,year=None):
     with closing(connect()) as con:
-        return {"year":year or today().year,"balances":balances(con,code,year or today().year)}
+        return {"year":year or today().year,"balances":balances(con,code,year or today().year),"mandatory":forced_summary(con,code,year or today().year) if any(r["bucket"]=="vacation" for r in balances(con,code,year or today().year)) else None}
 
 def admin_credits(code=None,year=None):
     year=year or today().year
@@ -98,7 +99,7 @@ def admin_credits(code=None,year=None):
         history=[dict(r)|{"balance":r["balance_units"]/1000} for r in con.execute("""SELECT id,bucket,credit_year,
             balance_units,as_of,reference,recorded_at FROM leave_credit_entries WHERE employee_code=?
             AND credit_year IN (0,?) ORDER BY id DESC LIMIT 100""",(code,year))]
-        return {"year":year,"balances":balances(con,code,year,True),"history":history}
+        return {"year":year,"balances":balances(con,code,year,True),"history":history,"mandatory":forced_summary(con,code,year,include_history=True) if any(e["employee_code"]==code and e["employment_type"]=="Permanent" for e in employees) else None}
 
 def record_credit(payload,actor):
     with closing(connect()) as con, con:
@@ -133,8 +134,9 @@ def credit_quote(con,code,leave_type,start,end,calculation):
     if year and start.year!=end.year:
         calculation["warnings"].append("Annual entitlement must be reviewed separately for each year.")
         return calculation
-    requested=calculation.get("working_days")
-    if requested is None or calculation.get("working_days_provisional") or calculation.get("compressed_workweek") or any("Work calendar changes" in w for w in calculation["warnings"]):
+    is_vl=leave_type in ("Vacation Leave","Mandatory/Forced Leave")
+    requested=calculation.get("vl_charge_estimate",calculation.get("working_days")) if is_vl else calculation.get("working_days")
+    if requested is None or calculation.get("working_days_provisional") or (not is_vl and (calculation.get("compressed_workweek") or any("Work calendar changes" in w for w in calculation["warnings"]))):
         calculation["warnings"].append("Chargeable credits require HR verification for this schedule.")
         return calculation
     result["requested"]=requested
