@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 from app.leave_credits import credit_quote
+from app.forced_leave import apply_forced_quote, FL, VL
 
 LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
 ALLOCATION_LABEL = "Allocated Maternity Leave"
@@ -157,7 +158,8 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 check_filing_eligibility(con,employee_code,effective)
             calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
             calculation = validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
-            return credit_quote(con,employee_code,effective,start_date,end_date,vacation_eligibility_note(con,calculation,effective,employee_code))
+            credit_quote(con,employee_code,effective,start_date,end_date,vacation_eligibility_note(con,calculation,effective,employee_code))
+            return apply_forced_quote(con,employee_code,effective,start_date,end_date,session,calculation)
         except ValueError as exc:
             raise HTTPException(422,str(exc)) from exc
 
@@ -214,6 +216,8 @@ def get_leave(reference, code=None):
             WHERE reference=? AND actor_kind='hr' AND action IN ('recommend','recommend_disapproval')
             ORDER BY id DESC LIMIT 1""", (reference,)).fetchone() if row is not None else None
         calculation=calculation_for_row(con,row) if row is not None else None
+        if row is not None and row["leave_type"] in (FL,VL) and row["status"] in ("pending","recommended"):
+            calculation=live_vl_review(con,row)
     if row is None:
         raise HTTPException(404, "Leave application not found.")
     return view(row, True) | {"calculation":calculation} | {"recommendation": recommendation["action"] if recommendation else None,
@@ -245,6 +249,7 @@ def submit_leave(payload, user):
             calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
             vacation_eligibility_note(con,calculation,effective,code)
             credit_quote(con,code,effective,payload.start_date,payload.end_date,calculation)
+            apply_forced_quote(con,code,effective,payload.start_date,payload.end_date,payload.session,calculation)
         except ValueError as exc:
             raise HTTPException(422,str(exc)) from exc
         ref = "LV-" + secrets.token_hex(6).upper()
@@ -273,6 +278,18 @@ def cancel_leave(reference,user):
                     (reference,"employee",user["id"],"cancelled"))
     return get_leave(reference,user["employee_code"])
 
+def live_vl_review(con,row):
+    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    calc=compute_from_calendar(con,row["leave_type"],start,end,row["session"],row["employee_code"])
+    try:
+        validate_new_request(row["leave_type"],start,end,row["session"],calc,row["detail_option"])
+    except ValueError as exc:
+        calc["warnings"].append(str(exc))
+        calc["requires_correction"]=True
+    credit_quote(con,row["employee_code"],row["leave_type"],start,end,calc)
+    apply_forced_quote(con,row["employee_code"],row["leave_type"],start,end,row["session"],calc,row["reference"])
+    return calc
+
 def review_leave(reference,payload,actor):
     transitions = {"recommend":("pending","recommended"),"recommend_disapproval":("pending","recommended"),"return":("pending","returned"),
                    "record_approved":("recommended","approval_recorded"),
@@ -285,7 +302,16 @@ def review_leave(reference,payload,actor):
             raise HTTPException(404,"Leave application not found.")
         if row["status"] != before:
             raise HTTPException(409,"Application status changed. Reopen the record.")
-        if row["status"]=="pending":
+        if row["leave_type"] in (FL,VL) and payload.action in ("recommend","record_approved"):
+            calc=live_vl_review(con,row)
+            if calc.get("requires_correction"):
+                raise HTTPException(422,"Correct the leave dates before recording an approval.")
+            con.execute("""INSERT INTO leave_forced_reviews(reference,action,calculation_json,recorded_by)
+                VALUES(?,?,?,?)""",(reference,payload.action,json.dumps(calc,sort_keys=True),actor))
+            con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
+                ON CONFLICT(reference) DO UPDATE SET calculation_json=excluded.calculation_json""",
+                (reference,json.dumps(calc,sort_keys=True)))
+        elif row["status"]=="pending":
             save_calculation(con,reference,calculation_for_row(con,row))
         con.execute("""UPDATE leave_applications SET status=?,review_note=?,decision_reference=?,
                     updated_at=CURRENT_TIMESTAMP WHERE reference=?""",
