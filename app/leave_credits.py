@@ -3,6 +3,7 @@
 Annual entitlements have separate year buckets. A snapshot represents the
 remaining balance certified by HR, not an automatically granted allowance.
 """
+import json
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -80,6 +81,58 @@ def balances(con,code,year,include_history=False):
         result.append({"bucket":bucket,"label":BUCKETS[bucket],"year":keyyear,"snapshot":snap})
     return result
 
+def reconciliation_preview(con, code, snapshot, *, through=None):
+    """Read-only proposal for VL/FL after the certified cutoff, never a posting.
+
+    Signed approval is not proof of actual availment. Same-day, overlapping,
+    legacy and uncertain records must not produce a suggested certified balance.
+    """
+    if not snapshot:
+        return None
+    through = through or today()
+    cutoff = snapshot["as_of"]
+    rows = con.execute("""SELECT a.reference,a.start_date,a.end_date,a.updated_at,
+        c.calculation_json FROM leave_applications a
+        LEFT JOIN leave_computations c ON c.reference=a.reference
+        WHERE a.employee_code=? AND a.leave_type IN ('Vacation Leave','Mandatory/Forced Leave')
+        AND a.status='approval_recorded' AND (a.end_date>? OR a.updated_at>=?)
+        ORDER BY a.start_date,a.reference""", (code,cutoff,snapshot["recorded_at"]))
+    elapsed, scheduled, issues = [], [], []
+    total = Decimal("0")
+    previous_end = None
+    for row in rows:
+        ref = row["reference"]
+        if row["start_date"] <= cutoff or row["updated_at"] <= snapshot["recorded_at"]:
+            issues.append(ref)
+            continue
+        if previous_end is not None and row["start_date"] <= previous_end:
+            issues.append(ref)
+            continue
+        previous_end = row["end_date"]
+        if row["end_date"] >= through.isoformat():
+            scheduled.append(ref)
+            continue
+        try:
+            calc = json.loads(row["calculation_json"] or "{}")
+            amount = Decimal(str(calc.get("vl_charge_estimate")))
+            if (not amount.is_finite() or amount <= 0 or
+                calc.get("working_days_provisional", True) or
+                calc.get("fl_schedule_uncertain", True) or
+                calc.get("requires_correction")):
+                raise ValueError("Uncertain charge")
+        except (ValueError, ArithmeticError, TypeError, AttributeError):
+            issues.append(ref)
+            continue
+        elapsed.append({"reference":ref,"start_date":row["start_date"],
+                        "end_date":row["end_date"],"charge":float(amount)})
+        total += amount
+    proposed = Decimal(str(snapshot["balance"])) - total
+    return {"elapsed":elapsed,"scheduled":scheduled,"issues":issues,
+            "charge":float(total),"projected":float(proposed) if elapsed and not issues and proposed>=0 else None,
+            "cutoff":cutoff,"through":through.isoformat(),
+            "requires_availment_verification":bool(elapsed)}
+
+
 def employee_balances(code,year=None):
     with closing(connect()) as con:
         return {"year":year or today().year,"balances":balances(con,code,year or today().year),"mandatory":forced_summary(con,code,year or today().year) if any(r["bucket"]=="vacation" for r in balances(con,code,year or today().year)) else None}
@@ -99,7 +152,11 @@ def admin_credits(code=None,year=None):
         history=[dict(r)|{"balance":r["balance_units"]/1000} for r in con.execute("""SELECT id,bucket,credit_year,
             balance_units,as_of,reference,recorded_at FROM leave_credit_entries WHERE employee_code=?
             AND credit_year IN (0,?) ORDER BY id DESC LIMIT 100""",(code,year))]
-        return {"year":year,"balances":balances(con,code,year,True),"history":history,"mandatory":forced_summary(con,code,year,include_history=True) if any(e["employee_code"]==code and e["employment_type"]=="Permanent" for e in employees) else None}
+        rows=balances(con,code,year,True)
+        vacation=next((r["snapshot"] for r in rows if r["bucket"]=="vacation"),None)
+        return {"year":year,"balances":rows,"history":history,
+                "reconciliation":reconciliation_preview(con,code,vacation) if year==today().year else None,
+                "mandatory":forced_summary(con,code,year,include_history=True) if any(e["employee_code"]==code and e["employment_type"]=="Permanent" for e in employees) else None}
 
 def record_credit(payload,actor):
     with closing(connect()) as con, con:

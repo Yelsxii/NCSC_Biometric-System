@@ -429,13 +429,18 @@
     const creditsDialog=$("leave-credit-dialog"),employee=$("lc-employee"),year=$("lc-year"),creditForm=$("lc-form");
     const forcedForm=$("lc-forced-form");
     let creditToken=0,creditBusy=false,creditRows=[];
+    const overview=$("lc-overview"),editBalance=$("lc-edit-balance"),editForced=$("lc-edit-forced");
+    function resetCreditOverview(){overview.hidden=true;creditForm.hidden=true;forcedForm.hidden=true;editBalance.setAttribute("aria-expanded","false");editForced.setAttribute("aria-expanded","false");}
+    function toggleCreditEditor(target,other,button,otherButton){const opening=target.hidden;target.hidden=!opening;other.hidden=true;button.setAttribute("aria-expanded",String(opening));otherButton.setAttribute("aria-expanded","false");}
+    editBalance.addEventListener("click",()=>toggleCreditEditor(creditForm,forcedForm,editBalance,editForced));
+    editForced.addEventListener("click",()=>toggleCreditEditor(forcedForm,creditForm,editForced,editBalance));
     const creditError=message=>{$("lc-error").textContent=message||"";$("lc-error").hidden=!message;};
     function setCreditBusy(value){
-      creditBusy=value;for(const el of [employee,year,$("lc-close"),...creditForm.elements,...forcedForm.elements])el.disabled=value;
+      creditBusy=value;for(const el of [employee,year,$("lc-close"),editBalance,editForced,...creditForm.elements,...forcedForm.elements])el.disabled=value;
     }
     async function loadCreditDetail(){
       const owner=identity(),token=++creditToken,code=employee.value;
-      creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-balances").replaceChildren();creditError("");
+      resetCreditOverview();$("lc-history").hidden=true;$("lc-history").open=false;$("lc-balances").replaceChildren();creditError("");
       if(!code)return;
       if(!year.reportValidity())return;
       try{
@@ -450,11 +455,28 @@
         }));
         const select=creditForm.elements.bucket;select.replaceChildren(...creditRows.map(r=>new Option(r.label,r.bucket)));
         creditForm.reset();creditForm.elements.as_of.value=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-        creditForm.hidden=!creditRows.length;
-        forcedForm.hidden=!result.mandatory;
+        overview.hidden=false;editBalance.hidden=!creditRows.length;editForced.hidden=!result.mandatory;
+        $("lc-mandatory-overview").hidden=!result.mandatory;
+        const rec=result.reconciliation,recPanel=$("lc-reconcile-overview");
+        recPanel.hidden=!rec||!(rec.elapsed.length||rec.scheduled.length||rec.issues.length);
+        $("lc-reconcile-rows").replaceChildren();
+        if(!recPanel.hidden){
+          const parts=[];
+          if(rec.elapsed.length)parts.push(creditFormat(rec.charge)+" VL credits in elapsed approved filings; verify actual availment.");
+          if(rec.scheduled.length)parts.push(rec.scheduled.length+" future or ongoing approved filing(s) — not deducted.");
+          if(rec.issues.length)parts.push(rec.issues.length+" ambiguous record(s) require review.");
+          if(rec.projected!=null)parts.push("Proposed VL after verified deductions: "+creditFormat(rec.projected)+". Accruals and other adjustments not included.");
+          $("lc-reconcile-note").textContent=parts.join(" ");
+          $("lc-reconcile-rows").replaceChildren(...rec.elapsed.map(r=>{const p=document.createElement("p");p.className="lc-hint";p.textContent=r.reference+" · "+dateText(r.start_date)+" – "+dateText(r.end_date)+" · "+creditFormat(r.charge)+" VL";return p;}),...rec.issues.map(ref=>{const p=document.createElement("p");p.className="lc-hint";p.textContent=ref+" · Verify cutoff or calculation";return p;}));
+        }
         if(result.mandatory){
           const m=result.mandatory,f=forcedForm.elements;
           forcedForm.reset();
+          $("lc-mandatory-year").textContent=String(m.year);
+          $("lc-mandatory-value").textContent=m.used==null?"Not certified":creditFormat(m.used)+" / 5 days";
+          $("lc-mandatory-progress").hidden=m.used==null;
+          $("lc-mandatory-progress").value=m.used??0;
+          $("lc-mandatory-note").textContent=(m.used==null?"Annual utilization requires an opening record.":creditFormat(m.remaining)+" outstanding · "+m.obligation)+(m.scheduled?" · "+m.scheduled+" days in other filings (not certified as used)":"")+(m.needs_reconciliation||m.uncertain?" · Review needed":"")+(m.closed?" · Year closed":"");
           f.used.value=m.used??"";f.protected.value=m.protected??0;
           f.obligation.value=m.obligation;f.as_of.value=m.as_of||creditForm.elements.as_of.value;
           f.reference.value=m.reference||"";f.closed.checked=!!m.closed;
@@ -471,7 +493,7 @@
     $("leave-credit-open").addEventListener("click",async()=>{
       if(!identity()||creditBusy)return;
       const owner=identity(),token=++creditToken;
-      employee.replaceChildren(new Option("Select employee",""));creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-balances").replaceChildren();creditError("");creditsDialog.showModal();setCreditBusy(true);
+      employee.replaceChildren(new Option("Select employee",""));resetCreditOverview();$("lc-history").hidden=true;$("lc-balances").replaceChildren();creditError("");creditsDialog.showModal();setCreditBusy(true);
       try{const result=await request("leave/credits");if(token!==creditToken||owner!==identity()||!creditsDialog.open)return;year.value=result.year;employee.append(...result.employees.map(e=>new Option(e.display_name+" · "+e.employment_type,e.employee_code)));}
       catch(e){if(owner===identity())creditError(e.message);}
       finally{setCreditBusy(false);}

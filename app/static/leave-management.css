@@ -416,3 +416,12 @@
 #leave-credit-dialog #lc-forced-form .lc-hint input[type=checkbox]{width:15px;height:15px;vertical-align:middle;margin:0 6px 0 0;accent-color:#3155a0}
 #leave-credit-dialog #lc-forfeiture-field{margin:8px 0}
 @media(max-width:520px){#leave-credit-dialog #lc-forced-form .lc-grid{grid-template-columns:1fr}}
+
+/* Overview-first leave register; show manual forms only on explicit request. */
+#leave-credit-dialog .lc-overview-panel{background:#f0f5fc;border-radius:10px;padding:12px;margin:10px 0;color:#385780}
+#leave-credit-dialog .lc-overview-heading{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#leave-credit-dialog .lc-overview-heading h3{margin:0}
+#leave-credit-dialog .lc-overview-heading span{font-size:11px;color:#657997}
+#leave-credit-dialog #lc-mandatory-value{display:block;font-size:20px;margin:8px 0;color:#244b82;font-variant-numeric:tabular-nums}
+#leave-credit-dialog #lc-mandatory-progress{width:100%;height:7px;accent-color:#3155a0}
+#leave-credit-dialog .lc-overview-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin:12px 0}

@@ -3,7 +3,7 @@ import sqlite3
 import unittest
 from datetime import date
 from pydantic import ValidationError
-from app.leave_credits import CreditInput, eligible_buckets, credit_quote, latest
+from app.leave_credits import CreditInput, eligible_buckets, credit_quote, latest, reconciliation_preview
 
 class CreditTests(unittest.TestCase):
     def setUp(self):
@@ -35,6 +35,26 @@ class CreditTests(unittest.TestCase):
         calc=credit_quote(self.con,"1","Vacation Leave",date(2026,12,14),date(2026,12,16),self.calc())
         self.assertIsNone(calc["credit_preview"]["projected"])
         self.assertTrue(calc["credit_preview"]["needs_reconciliation"])
+    def test_read_only_reconciliation_preview(self):
+        self.con.executescript("""
+        DROP TABLE leave_applications;
+        CREATE TABLE leave_applications(reference TEXT,employee_code TEXT,leave_type TEXT,status TEXT,updated_at TEXT,start_date TEXT,end_date TEXT);
+        CREATE TABLE leave_computations(reference TEXT,calculation_json TEXT);
+        INSERT INTO leave_credit_entries VALUES (1,'1','vacation',0,20000,'2026-12-01','TEST','2026-12-01 08:00:00');
+        INSERT INTO leave_applications VALUES ('A','1','Mandatory/Forced Leave','approval_recorded','2026-12-02 08:00:00','2026-12-03','2026-12-03');
+        INSERT INTO leave_applications VALUES ('B','1','Vacation Leave','approval_recorded','2026-12-02 09:00:00','2026-12-20','2026-12-20');
+        INSERT INTO leave_computations VALUES ('A','{"vl_charge_estimate":1.25,"working_days_provisional":false,"fl_schedule_uncertain":false}');
+        """)
+        snap=latest(self.con,"1","vacation",0)
+        preview=reconciliation_preview(self.con,"1",snap,through=date(2026,12,7))
+        self.assertEqual(preview["charge"],1.25)
+        self.assertEqual(preview["projected"],18.75)
+        self.assertEqual(preview["scheduled"],["B"])
+        self.assertEqual(latest(self.con,"1","vacation",0)["balance"],20)
+        self.con.execute("UPDATE leave_applications SET updated_at='2026-12-01 08:00:00' WHERE reference='A'")
+        preview=reconciliation_preview(self.con,"1",snap,through=date(2026,12,7))
+        self.assertIsNone(preview["projected"])
+        self.assertEqual(preview["issues"],["A"])
     def test_wellness_cap_and_year(self):
         with self.assertRaises(ValidationError):
             CreditInput(employee_code="1",bucket="wellness",year=2026,balance="6",as_of=date(2026,1,1),reference="TEST")
