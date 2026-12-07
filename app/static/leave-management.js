@@ -474,11 +474,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
   }
   if(admin){
-    const creditRegister=$("leave-credit-register"),creditsDialog=$("leave-credit-dialog"),employee=$("lc-employee"),year=$("lc-year"),creditForm=$("lc-form");
+    const creditRegister=$("leave-credit-register"),creditsDialog=$("leave-credit-dialog"),employee=$("lc-employee"),category=$("lc-category"),year=$("lc-year"),creditForm=$("lc-form");
     const forcedForm=$("lc-forced-form"),settingsDialog=$("lc-settings-dialog");
     let creditToken=0,creditBusy=false,creditRows=[],sourceEvidence=null,creditEmployees=[];
     const overview=$("lc-overview"),editBalance=$("lc-edit-balance"),editForced=$("lc-edit-forced");
-    [employee,year,creditForm.elements.bucket,forcedForm.elements.obligation].forEach(enhanceSelect);
+    [employee,category,year,creditForm.elements.bucket,forcedForm.elements.obligation].forEach(enhanceSelect);
     dateControl=enhanceDates([creditForm.elements.as_of,forcedForm.elements.as_of],settingsDialog.querySelector(".lc-settings-body"));
     for(const input of [creditForm.elements.as_of,forcedForm.elements.as_of]){input.min="2000-01-01";input.max=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
     const lcFormat=n=>n==null?"—":Number(n).toLocaleString("en-PH",{minimumFractionDigits:3,maximumFractionDigits:3});
@@ -518,7 +518,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     editForced.addEventListener("click",()=>showCreditEditor("mandatory"));
     const creditError=message=>{const node=$(settingsDialog.open?"lc-error":"lc-register-error");node.textContent=message||"";node.hidden=!message;if(!message){$("lc-error").hidden=true;$("lc-register-error").hidden=true;}};
     function setCreditBusy(value){
-      creditBusy=value;for(const el of [employee,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),editBalance,editForced,...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
+      creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),editBalance,editForced,...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
     async function loadCreditDetail(){
       const owner=identity(),token=++creditToken,code=employee.value;
@@ -608,8 +608,23 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         refreshPickers();
       }catch(e){if(token===creditToken&&owner===identity()){ $("lc-register-status").textContent="";creditError(e.message);}}
     }
+    function creditCategory(e){return String(e.employment_type||"").trim();}
+    function populateCreditCategories(){
+      const categories=[...new Set(creditEmployees.map(creditCategory).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"en-PH",{sensitivity:"base"}));
+      category.replaceChildren(new Option("All categories",""),...categories.map(c=>new Option(c,c)));
+      category.value="";
+    }
+    async function applyCreditEmployeeFilter(){
+      const previous=employee.value,selected=category.value;
+      const matches=creditEmployees.filter(e=>!selected||creditCategory(e)===selected);
+      employee.replaceChildren(new Option("Select employee",""),...matches.map(e=>new Option(e.display_name,e.employee_code)));
+      employee.value=matches.some(e=>String(e.employee_code)===previous)?previous:matches.length?String(matches[0].employee_code):"";
+      refreshPickers();
+      await loadCreditDetail();
+      if(!matches.length&&!creditRegister.hidden)$("lc-register-status").textContent="No employees found.";
+    }
     resetCreditPage=()=>{
-      creditToken++;resetCreditOverview();creditRows=[];creditEmployees=[];employee.replaceChildren(new Option("Select employee",""));
+      creditToken++;resetCreditOverview();creditRows=[];creditEmployees=[];category.replaceChildren(new Option("All categories",""));employee.replaceChildren(new Option("Select employee",""));
       $("lc-balances").replaceChildren();$("lc-history-rows").replaceChildren();$("lc-register-status").textContent="";creditError("");
       creditsDialog.hidden=true;creditRegister.hidden=true;$("leave-list-panel").hidden=false;setCreditBusy(false);
     };
@@ -624,13 +639,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         if(requestToken!==creditToken||owner!==identity()||creditRegister.hidden)return;
         creditEmployees=(result.employees||[]).slice().sort((a,b)=>String(a.display_name).localeCompare(String(b.display_name),"en-PH",{sensitivity:"base"}));
         year.replaceChildren(...Array.from({length:Math.max(1,result.year-1999)},(_,i)=>result.year-i).map(y=>new Option(String(y),String(y))));year.value=String(result.year);
-        employee.replaceChildren(new Option("Select employee",""),...creditEmployees.map(e=>new Option(e.display_name,e.employee_code)));
-        employee.value=creditEmployees.length?String(creditEmployees[0].employee_code):"";
-        $("lc-register-status").textContent=creditEmployees.length?"":"No eligible employees found.";
-        if(creditEmployees.length){await loadCreditDetail();}
+        populateCreditCategories();
+        await applyCreditEmployeeFilter();
       }catch(e){if(owner===identity()&&requestToken===creditToken){$("lc-register-status").textContent="";creditError(e.message);}}
       finally{if(owner===identity()&&!creditRegister.hidden)setCreditBusy(false);}
     });
+    category.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void applyCreditEmployeeFilter();});
     employee.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void loadCreditDetail();});
     year.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void loadCreditDetail();});
     forcedForm.elements.closed.addEventListener("change",()=>{$("lc-forfeiture-field").hidden=!forcedForm.elements.closed.checked;if(!forcedForm.elements.closed.checked)forcedForm.elements.forfeited_credits.value="0";});

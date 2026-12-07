@@ -1945,13 +1945,13 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #employee-profile-panel .panel-header{justify-content:space-between}
 .workspace #employee-profile-panel #profile-new-trigger[hidden],
 .workspace #employee-profile-panel #profile-new-dot[hidden]{display:none!important}
-.workspace #employee-profile-panel .profile-new-trigger{
+.workspace :is(#employee-profile-panel,#leave-credit-register) .profile-new-trigger{
   position:relative;overflow:visible;display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 11px;
   border:0;border-radius:9px;background:rgba(255,255,255,.44);color:#526781;
   font-size:11.5px;font-weight:650;white-space:nowrap;box-shadow:none;
   transition:color .2s ease,background-color .2s ease;
 }
-.workspace #employee-profile-panel .profile-new-trigger:is(:hover,:focus-visible,[aria-expanded=true]){background:rgba(255,255,255,.72);color:#1555d6}
+.workspace :is(#employee-profile-panel,#leave-credit-register) .profile-new-trigger:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:rgba(255,255,255,.72);color:#1555d6}
 .workspace #employee-profile-panel .profile-new-icon{position:relative;width:19px;height:19px;display:grid;place-items:center}
 .workspace #employee-profile-panel .profile-new-icon svg{width:19px;height:19px}
 .workspace #employee-profile-panel #profile-new-dot{position:absolute;right:0;top:0;transform:translate(30%,-30%);width:8px;height:8px;border-radius:50%;background:#e51e42;box-shadow:0 0 0 2px #edf3fb;pointer-events:none}
