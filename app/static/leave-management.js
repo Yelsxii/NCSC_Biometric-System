@@ -528,7 +528,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(!person){$("lc-register-status").textContent="";return;}
       if(!year.reportValidity())return;
       $("lc-register-status").textContent="Loading leave credits…";
-      $("leave-credit-title").textContent=person.display_name;$("lc-avatar").textContent=registerInitials(person.display_name);$("lc-employee-category").innerHTML=categoryBadge(person.employment_type);$("lc-employee-year").textContent=year.value;
+      $("leave-credit-title").textContent=person.display_name;$("lc-avatar").textContent=registerInitials(person.display_name);
       $("lc-settings-toggle").disabled=true;
       try{
         const result=await request("leave/credits?"+new URLSearchParams({employee_code:code,year:year.value}));

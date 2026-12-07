@@ -569,7 +569,7 @@
    Only grid dimensions and credit-specific colors differ here. */
 .workspace .content-shell .page #leave-credit-register{padding:20px 22px}
 #leave-credit-register .lc-page-header{margin-bottom:13px}
-#leave-credit-register .lc-filter-row{max-width:1120px;margin-bottom:16px;gap:12px}
+#leave-credit-register .lc-filter-row{max-width:none;margin-bottom:18px;gap:12px}
 #leave-credit-register .lc-employee-field{flex:0 1 365px;min-width:0}
 #leave-credit-register .lc-category-field{position:relative;flex:0 1 158px;min-width:0}
 #leave-credit-register .lc-year-field{flex:0 0 110px;width:110px}
@@ -578,23 +578,18 @@
 #leave-credit-register .lc-filter-row :is(.profile-select-trigger,select):not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:#f9fbff;border-color:#b5c9e5;color:#1555d6;box-shadow:0 2px 7px #31578b14}
 #leave-credit-register .lc-filter-row .profile-select-trigger[data-empty=true]{color:#687e9e}
 #leave-credit-register .lc-filter-row .profile-select-trigger svg{color:#315f9c}
-.workspace #leave-credit-register #lc-settings-toggle{margin-left:auto;display:grid;place-items:center;align-self:flex-end;width:38px;height:38px;min-height:38px;flex:0 0 38px;padding:0;cursor:pointer}
+.workspace #leave-credit-register #lc-settings-toggle{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;align-self:flex-end;width:auto;height:38px;min-height:38px;flex:0 0 auto;padding:0 12px;gap:8px;cursor:pointer;white-space:nowrap}
 #leave-credit-register #lc-settings-toggle svg{width:19px;height:19px}
 
 .workspace #leave-credit-register #lc-settings-toggle:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
 #leave-credit-register #lc-settings-toggle:disabled{opacity:.45;cursor:default}
 @media(max-width:740px){#leave-credit-register .lc-employee-field{flex:1 1 100%}#leave-credit-register .lc-category-field{flex:1 1 120px}#leave-credit-register .lc-year-field{flex:0 1 100px}}
 @media(prefers-reduced-motion:reduce){#leave-credit-register .lc-filter-row :is(.profile-select-trigger,select),.workspace #leave-credit-register #lc-settings-toggle{transition:none}}
-#leave-credit-register #leave-credit-dialog{max-width:1120px;background:transparent;border-radius:0;box-shadow:none}
-#leave-credit-register #leave-credit-dialog .lc-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border:0;border-radius:11px;background:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 #ffffff80,0 2px 8px #31578b10}
+#leave-credit-register #leave-credit-dialog{width:100%;max-width:none;background:transparent;border-radius:0;box-shadow:none}
+#leave-credit-register #leave-credit-dialog .lc-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 16px;border:0;border-radius:11px;background:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 #ffffff80,0 2px 8px #31578b10}
 #leave-credit-register #leave-credit-dialog .lc-modal-identity h2{font-size:15px;font-weight:700;color:#203b66;letter-spacing:-.015em;line-height:1.25}
-#leave-credit-register #leave-credit-dialog .lc-modal-identity{gap:11px}
+#leave-credit-register #leave-credit-dialog .lc-modal-identity{gap:14px;flex:1;min-width:0}
 #leave-credit-register #leave-credit-dialog .lc-modal-identity .name-avatar{width:39px;height:39px;flex:0 0 39px;background:#dbe8fa;color:#365b8e;border:0;border-radius:10px;font-size:13px;font-weight:700;box-shadow:none}
-#leave-credit-register #leave-credit-dialog #lc-subtitle{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:4px;font-size:11px;color:#536d90}
-#lc-employee-category{display:inline-flex;align-items:center}
-#leave-credit-register #lc-employee-category .employment-chip{font-size:10px;padding:2px 8px;line-height:1.4}
-#leave-credit-register .lc-meta-separator{width:3px;height:3px;border-radius:50%;background:#8da2bf}
-#leave-credit-register #lc-employee-year{font-variant-numeric:tabular-nums;font-weight:550}
 #leave-credit-register .lc-verification{font-size:11px;font-weight:600;color:#805f2d;background:#f7e8cbb0;padding:5px 9px;border-radius:8px;white-space:nowrap;flex:none}
 #leave-credit-register .lc-verification[data-state=recorded]{background:#d9eae5;color:#376e5d}
 #leave-credit-register #leave-credit-dialog .lc-body{padding:15px 0 0;overflow:visible}
@@ -643,7 +638,12 @@
 @media(max-width:460px){.workspace #leave-credit-register .lc-balances>.live-kpi,.workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),.workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi{grid-column:span 12}#lc-settings-dialog .lc-grid{grid-template-columns:1fr}}
 
 #leave-credit-register .lc-filter-row{width:100%;box-sizing:border-box}
-#leave-credit-register #leave-credit-dialog .lc-balances{gap:16px;padding:6px 10px 14px}
+#leave-credit-register #leave-credit-dialog .lc-balances{gap:18px;padding:6px 0 14px}
 @media(prefers-reduced-motion:reduce){.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible){transform:none}}
 
 @media(max-width:620px){#leave-credit-register #leave-credit-dialog .lc-header{align-items:flex-start;flex-wrap:wrap}#leave-credit-register #leave-credit-dialog .lc-page-actions{margin-left:auto}}
+
+/* Category/year are already in the filters; keep the identity header concise. */
+#leave-credit-register #leave-credit-dialog .lc-modal-identity>div{min-width:0}
+#leave-credit-register #lc-settings-toggle span{color:inherit;font:inherit}
+@media(max-width:740px){#leave-credit-register #lc-settings-toggle{margin-left:auto}}
