@@ -1,10 +1,10 @@
 /* Unified floating picker theme for HR and Employee Portal.
    Match status/action menus without changing layout, selection state or interaction logic. */
 :root{
-  --picker-surface:rgba(248,251,255,.90);
+  --picker-surface:rgba(255,255,255,.44);
   --picker-edge:rgba(255,255,255,.25);
   --picker-radius:12px;
-  --picker-backdrop:blur(7px) saturate(115%);
+  --picker-backdrop:blur(16px) saturate(135%);
   --picker-shadow:0 8px 24px rgba(24,43,73,.12);
   --picker-ink:#52647f;
   --picker-hover:#1555d6;
@@ -218,8 +218,7 @@
    Keep the employee and HR variants on the same explicit layout. */
 :is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker){
   width:min(244px,calc(100vw - 16px));padding:9px;box-sizing:border-box;
-  background:rgba(248,251,255,.96);backdrop-filter:blur(7px) saturate(115%);
-  -webkit-backdrop-filter:blur(7px) saturate(115%);
+  /* Surface comes from the shared picker theme above. */
   overflow:auto;overscroll-behavior:contain;
 }
 :is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) :is(.aja-calendar-week,.aja-calendar-days){
@@ -252,7 +251,8 @@
 :is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker)[data-period-mode=years] :is(.aja-calendar-week,.aja-calendar-days,.aja-date-modes,.aja-picker-actions,#aja-calendar-status,#travel-calendar-status,#leave-calendar-status){display:none}
 :is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-picker-actions{
   display:flex;justify-content:flex-end;gap:5px;margin-top:6px;position:sticky;bottom:0;
-  background:#f8fbff;padding:3px 0 0;z-index:1;
+  background:transparent;padding:3px 0 0;z-index:1;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
 }
 :is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-picker-actions .button{
   height:27px;min-height:27px;padding:0 10px;font-size:10.5px;
@@ -289,7 +289,7 @@
 :is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:nth-child(7n){border-radius:0 999px 999px 0}
 :is(.workspace,#aja-completion-dialog) #aja-time-picker{
   width:min(248px,calc(100vw - 16px));padding:10px;box-sizing:border-box;
-  background:var(--picker-surface);overflow:auto;overscroll-behavior:contain;
+  overflow:auto;overscroll-behavior:contain;
 }
 :is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-time-columns{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
@@ -315,7 +315,8 @@
 }
 :is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-picker-actions{
   display:flex;justify-content:flex-end;gap:6px;margin-top:8px;
-  position:sticky;bottom:0;background:#f8fbff;padding-top:3px;
+  position:sticky;bottom:0;background:transparent;padding-top:3px;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
 }
 :is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-picker-actions .button{
   height:30px;min-height:30px;padding:0 10px;font-size:11px;
