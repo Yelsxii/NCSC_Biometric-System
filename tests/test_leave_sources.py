@@ -38,6 +38,29 @@ class LeaveSourceTests(unittest.TestCase):
         self.assertIsNone(matched_baseline(roster+[{"employee_code":"2","display_name":"Jane Quinn Doe"}],rows,"1"))
         self.assertIsNone(matched_baseline(roster,rows+rows,"1"))
         self.assertIsNone(matched_baseline(roster,[dict(rows[0],as_of="2026-08-01")],"1"))
+    def test_exact_july_identity_wins_over_initials_collision(self):
+        from app.leave_sources import matched_baseline
+        roster=[{"employee_code":"1","display_name":"Jane Q Doe"},
+                {"employee_code":"2","display_name":"Jane Quinn Doe"}]
+        rows=[{"name":"Doe Jane Q","as_of":"2026-07-31","vacation":"14.881"}]
+        self.assertEqual(matched_baseline(roster,rows,"1")["vacation"],"14.881")
+        self.assertIsNone(matched_baseline(roster,rows,"2"))
+        self.assertIsNone(matched_baseline(roster+[dict(roster[0],employee_code="3")],rows,"1"))
+        self.assertIsNone(matched_baseline(roster,rows+rows,"1"))
+
+    def test_relative_baseline_path_uses_project_root(self):
+        import tempfile, json, os
+        from pathlib import Path
+        from unittest.mock import patch
+        from app.leave_sources import baseline_rows, snapshot_path
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            (root/"data").mkdir()
+            (root/"data"/"leave-baseline.json").write_text(json.dumps([{"name":"TEST PERSON"}]),encoding="utf-8")
+            with patch("app.leave_sources.PROJECT_ROOT",root), patch.dict(os.environ,{"LEAVE_BASELINE_PATH":"data/leave-baseline.json","LEAVE_TRACKER_SNAPSHOT_PATH":"data/leave-tracker-2026.json"}):
+                self.assertEqual(baseline_rows(),[{"name":"TEST PERSON"}])
+                self.assertEqual(snapshot_path(),root/"data"/"leave-tracker-2026.json")
+
     def test_cos_tracker_remaining_is_reported_not_certified(self):
         from app.leave_sources import cos_wellness_summary
         self.assertEqual(cos_wellness_summary([{"reported_times":"4"}])["remaining"],1)

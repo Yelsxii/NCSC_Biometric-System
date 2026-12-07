@@ -8,6 +8,11 @@ from pathlib import Path
 
 DEFAULT_SNAPSHOT = "data/leave-tracker-2026.json"
 MAX_BYTES = 10 * 1024 * 1024
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+def project_data_path(value):
+    path = Path(os.path.expandvars(value)).expanduser()
+    return path if path.is_absolute() else PROJECT_ROOT / path
 
 def name_key(value):
     text = unicodedata.normalize("NFKD", str(value or "").upper())
@@ -47,7 +52,7 @@ def parse_tracker(workbook):
     return tracker, wellness
 
 def snapshot_path():
-    return Path(os.path.expandvars(os.getenv("LEAVE_TRACKER_SNAPSHOT_PATH") or DEFAULT_SNAPSHOT)).expanduser()
+    return project_data_path(os.getenv("LEAVE_TRACKER_SNAPSHOT_PATH") or DEFAULT_SNAPSHOT)
 
 def local_snapshot():
     """Read the fixed historical reference only; no network on the web server."""
@@ -109,7 +114,7 @@ def capture_once(sheet_id):
 def baseline_rows():
     path = os.getenv("LEAVE_BASELINE_PATH", "").strip() or "data/leave-baseline.json"
     try:
-        path = Path(os.path.expandvars(path)).expanduser()
+        path = project_data_path(path)
         if not path.is_file() or path.stat().st_size > 1024*1024:
             return []
         obj = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -140,14 +145,23 @@ def matched_baseline(roster, rows, code):
     if len(people)!=1:
         return None
     employee=people[0]
-    matches=[r for r in rows if isinstance(r,dict) and compatible_baseline_name(employee["display_name"],r.get("name"))]
-    if len(matches)!=1:
+    key=name_key(employee["display_name"])
+    if len(key)<2 or sum(name_key(p["display_name"])==key for p in roster)!=1:
         return None
-    candidate=matches[0]
-    if sum(compatible_baseline_name(p["display_name"],candidate.get("name")) for p in roster)!=1:
+    valid=[r for r in rows if isinstance(r,dict) and r.get("as_of")=="2026-07-31"]
+    # Preserve previously working exact matches before trying initials.
+    exact=[r for r in valid if name_key(r.get("name"))==key]
+    if len(exact)>1:
         return None
-    if candidate.get("as_of")!="2026-07-31":
-        return None
+    if exact:
+        candidate=exact[0]
+    else:
+        matches=[r for r in valid if compatible_baseline_name(employee["display_name"],r.get("name"))]
+        if len(matches)!=1:
+            return None
+        candidate=matches[0]
+        if sum(compatible_baseline_name(p["display_name"],candidate.get("name")) for p in roster)!=1:
+            return None
     return {k:v for k,v in candidate.items() if k!="name"}
 
 def july_annual_usage(baseline):
