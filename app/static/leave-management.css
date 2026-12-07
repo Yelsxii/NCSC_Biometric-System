@@ -578,9 +578,9 @@
 #leave-credit-register .lc-filter-row :is(.profile-select-trigger,select):not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:#f9fbff;border-color:#b5c9e5;color:#1555d6;box-shadow:0 2px 7px #31578b14}
 #leave-credit-register .lc-filter-row .profile-select-trigger[data-empty=true]{color:#687e9e}
 #leave-credit-register .lc-filter-row .profile-select-trigger svg{color:#315f9c}
-.workspace #leave-credit-register #lc-settings-toggle{margin-left:2px;display:grid;place-items:center;align-self:flex-end;width:38px;height:38px;min-height:38px;flex:0 0 38px;padding:0;border:1px solid #dbe5f2;border-radius:9px;background:rgba(255,255,255,.76);color:#345781;cursor:pointer;box-shadow:inset 0 1px 0 #ffffffa8,0 2px 5px #31578b0c;transition:background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease}
+.workspace #leave-credit-register #lc-settings-toggle{margin-left:auto;display:grid;place-items:center;align-self:flex-end;width:38px;height:38px;min-height:38px;flex:0 0 38px;padding:0;cursor:pointer}
 #leave-credit-register #lc-settings-toggle svg{width:19px;height:19px}
-.workspace #leave-credit-register #lc-settings-toggle:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:#dce9ff;color:#1555d6;border-color:#b5c9e5;box-shadow:0 2px 7px #31578b14}
+
 .workspace #leave-credit-register #lc-settings-toggle:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
 #leave-credit-register #lc-settings-toggle:disabled{opacity:.45;cursor:default}
 @media(max-width:740px){#leave-credit-register .lc-employee-field{flex:1 1 100%}#leave-credit-register .lc-category-field{flex:1 1 120px}#leave-credit-register .lc-year-field{flex:0 1 100px}}
@@ -599,11 +599,11 @@
 .workspace #leave-credit-register .live-kpi .kpi-text{min-width:0;gap:4px}
 .workspace #leave-credit-register .live-kpi .lc-credit-label{white-space:normal;line-height:1.25;font-size:11.5px}
 .workspace #leave-credit-register .live-kpi strong,.workspace #leave-credit-register .live-kpi #lc-mandatory-value{font-size:25px;line-height:1.1;margin:0;font-weight:700;color:#1b2e4e}
-.workspace #leave-credit-register .live-kpi:not([aria-pressed=true])[data-state=empty] strong{color:#8193aa}
+.workspace #leave-credit-register .live-kpi:not(:is([aria-pressed=true],:hover,:focus-visible))[data-state=empty] strong{color:#8193aa}
 .workspace #leave-credit-register .live-kpi .lc-credit-status{font-size:10px;font-weight:500;color:#647b98}
-.workspace #leave-credit-register .live-kpi:not([aria-pressed=true]):is([data-state=review],[data-state=provisional]) .lc-credit-status{color:#8a642d}
-.workspace #leave-credit-register .live-kpi[aria-pressed=true] :is(small,strong,#lc-mandatory-value){color:#fff}
-.workspace #leave-credit-register .live-kpi:not([aria-pressed=true]):is(:hover,:focus-visible) :is(strong,#lc-mandatory-value){color:var(--count-bright)}
+.workspace #leave-credit-register .live-kpi:not(:is([aria-pressed=true],:hover,:focus-visible)):is([data-state=review],[data-state=provisional]) .lc-credit-status{color:#8a642d}
+.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible) :is(small,strong,#lc-mandatory-value){color:#fff}
+
 .workspace #leave-credit-register .live-kpi[data-bucket=vacation]{--status-color:#426da9;--count-bright:#246bb6;--card-start:#254b91;--card-end:#306da1}
 .workspace #leave-credit-register .live-kpi[data-bucket=sick]{--status-color:#367e67;--count-bright:#16805c;--card-start:#185d49;--card-end:#267e72}
 .workspace #leave-credit-register .live-kpi[data-bucket=mandatory]{--status-color:#956e20;--count-bright:#a36a0c;--card-start:#805518;--card-end:#9b6b29}
@@ -633,3 +633,7 @@
 @media(max-width:1040px){.workspace #leave-credit-register .lc-balances>.live-kpi{grid-column:span 6}}
 @media(max-width:740px){.workspace .content-shell .page #leave-credit-register{padding:14px}.workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),.workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi{grid-column:span 6}}
 @media(max-width:460px){.workspace #leave-credit-register .lc-balances>.live-kpi,.workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),.workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi{grid-column:span 12}#lc-settings-dialog .lc-grid{grid-template-columns:1fr}}
+
+#leave-credit-register .lc-filter-row{width:100%;box-sizing:border-box}
+#leave-credit-register #leave-credit-dialog .lc-balances{gap:18px;padding:12px 12px 16px}
+@media(prefers-reduced-motion:reduce){.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible){transform:none}}
