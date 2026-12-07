@@ -213,9 +213,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function place(){
       if(!isOpen()||!active)return;
       const r=triggers.get(active).getBoundingClientRect(),margin=8,gap=5;
-      menu.style.maxHeight="";const height=menu.offsetHeight,below=innerHeight-r.bottom-gap-margin,above=r.top-gap-margin,up=below<height&&above>below;
+      menu.style.maxHeight="";
+      const height=menu.offsetHeight,below=Math.max(0,innerHeight-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin);
+      // Prefer below the field. Only flip when the full picker cannot fit
+      // below and there is more usable room above.
+      const up=below<height&&above>below;
+      menu.dataset.direction=up?"up":"down";
       menu.style.left=Math.max(margin,Math.min(r.left,innerWidth-menu.offsetWidth-margin))+"px";
-      menu.style.maxHeight=Math.max(40,up?above:below)+"px";menu.style.top=Math.max(margin,up?r.top-gap-menu.offsetHeight:r.bottom+gap)+"px";
+      menu.style.maxHeight=Math.max(40,up?above:below)+"px";
+      menu.style.top=Math.max(margin,up?r.top-gap-menu.offsetHeight:r.bottom+gap)+"px";
     }
     function close(restore=false){
       const trigger=triggers.get(active);
@@ -238,10 +244,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const day=new Date(Date.UTC(y,m,n)).toISOString().slice(0,10),b=document.createElement("button");b.type="button";b.textContent=n;b.disabled=!allowed(day);
         b.setAttribute("aria-label",dateText(day));b.setAttribute("aria-pressed",String(day===draft));
         if(day===currentDay()){b.classList.add("is-current");b.setAttribute("aria-current","date");}
-        b.addEventListener("click",()=>{draft=day;render();grid.querySelectorAll("button")[n-1]?.focus({preventScroll:true});});grid.append(b);
+        b.addEventListener("click",()=>{
+          if(!active||!allowed(day))return;
+          draft=day;
+          // Employee From/To are single dates. Commit immediately so the
+          // native value, date summary and quote update on the same click.
+          if(!customInputs){commitDate(day);return;}
+          render();grid.querySelectorAll("button")[n-1]?.focus({preventScroll:true});
+        });grid.append(b);
       }
       $("leave-calendar-status").textContent=draft?dateText(draft):"Choose a date.";
-      $("leave-date-apply").disabled=!!draft&&!allowed(draft);
+      $("leave-date-apply").disabled=!draft||!allowed(draft);
     }
     function open(input){
       if(input.disabled)return;
@@ -262,6 +275,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function commitDate(value){
       if(!active||value&&!allowed(value))return;
       const input=active;input.value=value;close(true);
+      // Do not retain an end date that becomes invalid after moving From.
+      if(!customInputs&&input.name==="start_date"&&value&&form.elements.end_date.value&&form.elements.end_date.value<value){
+        form.elements.end_date.value="";
+      }
+      refresh();
       input.dispatchEvent(new Event("change",{bubbles:true}));
     }
     $("leave-date-clear").addEventListener("click",()=>{draft="";commitDate("");});
