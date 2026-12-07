@@ -1247,9 +1247,18 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     const m=r.calculation?.mandatory_preview, q=r.calculation?.credit_preview;
     const count=n=>n==null?"—":Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
-    const group=(title)=>{
+    const group=(title,help="")=>{
       const section=document.createElement("section"),heading=document.createElement("h4");
-      section.className="leave-preview-credit-group";heading.textContent=title;section.append(heading);history.append(section);
+      section.className="leave-preview-credit-group";heading.textContent=title;
+      if(help){
+        heading.style.display="flex";heading.style.alignItems="center";heading.style.justifyContent="space-between";heading.style.gap="6px";
+        const info=document.createElement("span");
+        info.className="lc-report-info";info.textContent="ⓘ";info.title=help;
+        info.setAttribute("role","img");info.setAttribute("aria-label",help);info.tabIndex=0;
+        info.style.color="#856a37";info.style.fontWeight="500";info.style.cursor="help";
+        heading.append(info);
+      }
+      section.append(heading);history.append(section);
       return (label,value,help="",emphasis=false)=>{
         const line=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");
         line.className="leave-preview-credit-row";name.textContent=label;data.textContent=value;
@@ -1278,10 +1287,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const report=m.used==null?m.reported:null;
       const used=m.used??report?.used,remaining=m.used!=null?m.remaining:report?.remaining;
       const explanation=report?"Historical reported utilization; HR certification pending.":"Mandatory leave compliance count in the filing calculation.";
-      const mandatory=group("Mandatory leave");
+      const needsVerification=m.obligation==="unverified"||m.used==null||m.needs_reconciliation||m.uncertain;
+      const verificationHelp=needsVerification?(m.needs_reconciliation||m.uncertain?"HR reconciliation required for prior leave records. ": "Annual mandatory leave certification is pending. ")+explanation:"";
+      const mandatory=group("Mandatory Leave compliance",verificationHelp);
       mandatory("Days used",used==null?"Awaiting verification":count(used)+"/5",explanation);
       mandatory("Remaining days",remaining==null?"Awaiting verification":count(remaining),explanation+" This is not the Vacation Leave credit balance.");
-      if(m.obligation==="unverified"||m.used==null||m.needs_reconciliation||m.uncertain)mandatory("Credit verification","Required");
+      if(admin&&(m.needs_reconciliation||m.uncertain))mandatory("Prior leave records","Review needed",verificationHelp);
     }
     if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);
     else if(!mappedDetailTypes.has(r.leave_type))field("Employee notes",r.details);
