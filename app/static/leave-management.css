@@ -694,13 +694,9 @@
 
 /* Routine adjustments use the automatically selected date; historical
    corrections can reveal the original date control without extra clutter. */
-#lc-settings-dialog #lc-balance-date-field[hidden]{display:none!important}
 #lc-settings-dialog #lc-form .lc-balance-reason{grid-column:1 / -1}
-#lc-settings-dialog #lc-form #lc-balance-date-field{grid-column:1 / -1}
-#lc-settings-dialog #lc-effective-date-toggle{display:inline-grid;place-items:center;width:34px;height:34px;flex:0 0 34px;margin:0;padding:0;border:0;border-radius:9px;background:#e9eff9;color:#536781;cursor:pointer;transition:background .18s,color .18s}
-#lc-settings-dialog #lc-effective-date-toggle:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:#dce9fa;color:#1555d6}
-#lc-settings-dialog #lc-effective-date-toggle:disabled{opacity:.5;cursor:default}
 #lc-settings-dialog #lc-form .lc-actions{gap:7px}
 #leave-credit-register #leave-credit-dialog .lc-balances{padding-inline:6px}
 .workspace #leave-credit-register .lc-balances>.live-kpi:is([aria-pressed=true],:hover,:focus-visible){transform:scale(1.015)}
-@media(prefers-reduced-motion:reduce){.workspace #leave-credit-register .lc-balances>.live-kpi:is([aria-pressed=true],:hover,:focus-visible){transform:none}#lc-settings-dialog #lc-effective-date-toggle{transition:none}}
+
+@media(prefers-reduced-motion:reduce){.workspace #leave-credit-register .lc-balances>.live-kpi:is([aria-pressed=true],:hover,:focus-visible){transform:none}}

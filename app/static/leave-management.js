@@ -479,7 +479,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     let creditToken=0,creditBusy=false,creditRows=[],sourceEvidence=null,creditEmployees=[],hasMandatory=false;
     const overview=$("lc-overview"),bucketSelect=$("lc-bucket");
     [employee,category,year,creditForm.elements.bucket,forcedForm.elements.obligation].forEach(enhanceSelect);
-    dateControl=enhanceDates([creditForm.elements.as_of,forcedForm.elements.as_of],settingsDialog.querySelector(".lc-settings-body"));
+    dateControl=enhanceDates([forcedForm.elements.as_of],settingsDialog.querySelector(".lc-settings-body"));
     for(const input of [creditForm.elements.as_of,forcedForm.elements.as_of]){input.min="2000-01-01";input.max=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
     const lcFormat=n=>n==null?"—":Number(n).toLocaleString("en-PH",{minimumFractionDigits:3,maximumFractionDigits:3});
     const localDay=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -508,24 +508,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function hideCreditSettings(){resetCreditSettingsHeading();closePickers();if(settingsDialog.open)settingsDialog.close();$("lc-balances").querySelectorAll(".live-kpi").forEach(card=>card.setAttribute("aria-pressed","false"));$("lc-settings").hidden=true;$("lc-settings-toggle").setAttribute("aria-expanded","false");creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-history-toggle").setAttribute("aria-expanded","false");}
     function resetCreditOverview(){sourceEvidence=null;hideCreditSettings();overview.hidden=true;$("lc-settings-toggle").disabled=true;}
     
-    let balanceDateExplicit=false,balanceDateRevealed=false;
-    function syncBalanceDateVisibility(){
-      const field=$("lc-balance-date-field"),input=creditForm.elements.as_of;
-      const visible=balanceDateRevealed||!input.validity.valid;
-      field.hidden=!visible;
-      $("lc-effective-date-toggle").setAttribute("aria-expanded",String(visible));
-    }
-    $("lc-effective-date-toggle").addEventListener("click",()=>{
-      if(creditBusy)return;
-      closePickers();balanceDateRevealed=$("lc-balance-date-field").hidden;
-      syncBalanceDateVisibility();refreshPickers();
-    });
-    creditForm.elements.as_of.addEventListener("invalid",()=>{balanceDateRevealed=true;syncBalanceDateVisibility();refreshPickers();$("lc-balance-date-trigger")?.focus({preventScroll:true});});
     function adjustmentEffectiveDate(source,amount,day,creditYear){
       const unchanged=source.amount!=null&&amount!==""&&Number(amount)===Number(source.amount);
       if(unchanged)return source.asOf;
-      // A new amount normally describes today's balance. For an older annual
-      // entitlement, require HR to choose its actual historical effective date.
+      // A changed amount describes today's balance. Do not invent a historical
+      // effective date for a different annual entitlement.
       if(creditYear&&Number(creditYear)!==Number(day.slice(0,4)))return "";
       return day;
     }
@@ -535,27 +522,21 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const source=creditValue(row,sourceEvidence,localDay());
       f.balance.value=source.amount??"";
       f.balance.placeholder=source.amount==null?"Enter verified balance":"";
-      balanceDateExplicit=false;balanceDateRevealed=false;
-      const day=localDay(),annualYear=Number(row.year)||0;
-      const minDate=annualYear?String(annualYear)+"-01-01":"2000-01-01";
-      const latestDate=row.snapshot?.as_of||minDate;
-      f.as_of.min=latestDate>minDate?latestDate:minDate;
-      f.as_of.max=annualYear&&String(annualYear)+"-12-31"<day?String(annualYear)+"-12-31":day;
-      f.as_of.value=source.amount==null&&annualYear&&annualYear!==Number(day.slice(0,4))?"":source.asOf;
-      f.reference.value="";syncBalanceDateVisibility();updateBalanceAction();refreshPickers();
+      f.as_of.value=adjustmentEffectiveDate(source,f.balance.value,localDay(),row.year);
+      f.reference.value="";updateBalanceAction();refreshPickers();
+    }
+    function syncAutomaticBalanceDate(row){
+      const fields=creditForm.elements,day=localDay(),source=creditValue(row,sourceEvidence,day);
+      fields.as_of.value=adjustmentEffectiveDate(source,fields.balance.value,day,row.year);
+      return fields.as_of.value;
     }
     function handleBalanceEdit(e){
       const fields=creditForm.elements;
-      if(e.target===fields.as_of)balanceDateExplicit=true;
-      if(e.target===fields.balance&&!balanceDateExplicit){
+      if(e.target===fields.balance){
         const row=creditRows.find(r=>r.bucket===fields.bucket.value);
-        if(row){
-          const day=localDay(),source=creditValue(row,sourceEvidence,day);
-          fields.as_of.value=adjustmentEffectiveDate(source,fields.balance.value,day,row.year);
-          refreshPickers();
-        }
+        if(row)syncAutomaticBalanceDate(row);
       }
-      syncBalanceDateVisibility();updateBalanceAction();
+      updateBalanceAction();
     }
     creditForm.addEventListener("input",handleBalanceEdit);creditForm.addEventListener("change",handleBalanceEdit);
     bucketSelect.addEventListener("change",()=>showCreditEditor(bucketSelect.value));
@@ -600,7 +581,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("lc-history-back").addEventListener("click",()=>setCreditHistoryVisible(false));
     const creditError=message=>{const node=$(settingsDialog.open?"lc-error":"lc-register-error");node.textContent=message||"";node.hidden=!message;if(!message){$("lc-error").hidden=true;$("lc-register-error").hidden=true;}};
     function setCreditBusy(value){
-      creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),$("lc-effective-date-toggle"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
+      creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
     async function loadCreditDetail(){
       const owner=identity(),token=++creditToken,code=employee.value;
@@ -674,7 +655,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           mandatoryCard.dataset.state=m.used==null?(ev?.baseline?.forced_reported?"provisional":"empty"):(m.needs_reconciliation||m.uncertain?"review":"recorded");
           mandatoryNote.textContent=m.used==null?(ev?.baseline?.forced_reported?"Provisional":"Not recorded"):(m.needs_reconciliation||m.uncertain?"Review needed":m.closed?"Year closed":creditFormat(m.remaining)+" outstanding");
           f.used.value=m.used??"";f.protected.value=m.protected??0;
-          f.obligation.value=m.obligation;f.as_of.value=m.as_of||creditForm.elements.as_of.value;
+          f.obligation.value=m.obligation;f.as_of.value=m.as_of||(Number(year.value)===Number(localDay().slice(0,4))?localDay():"");
           f.reference.value="";f.closed.checked=!!m.closed;
           f.forfeited_credits.value=m.forfeited_credits??0;
           $("lc-forfeiture-field").hidden=!f.closed.checked;
@@ -751,6 +732,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       e.preventDefault();updateBalanceAction();if(creditBusy||!creditForm.reportValidity())return;
       const owner=identity(),f=creditForm.elements,row=creditRows.find(r=>r.bucket===f.bucket.value);
       if(!owner||!row)return;
+      if(!syncAutomaticBalanceDate(row)){creditError("Prior-year annual balances cannot be changed without a verified historical effective date.");return;}
+      updateBalanceAction();
       const payload={employee_code:employee.value,bucket:row.bucket,year:row.year,balance:f.balance.value,as_of:f.as_of.value,reference:f.reference.value.trim()||(sameHistoricalBalance(row,f)?(creditValue(row,sourceEvidence,localDay()).kind==="cos"?"2026 COS Wellness Leave tracker — remaining balance confirmed by HR":"July 31, 2026 historical leave report — HR verified"):"")};
       creditError("");
       const verifying=sameHistoricalBalance(row,f);
