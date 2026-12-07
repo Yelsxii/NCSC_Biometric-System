@@ -1260,39 +1260,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     const m=r.calculation?.mandatory_preview, q=r.calculation?.credit_preview;
     const count=n=>n==null?"—":Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
-    const group=(title,help="")=>{
+    const group=title=>{
       const section=document.createElement("section"),heading=document.createElement("h4");
       section.className="leave-preview-credit-group";heading.textContent=title;
-      if(help){
-        heading.classList.add("leave-preview-group-heading");
-        const info=document.createElement("button"),tip=document.createElement("div");
-        info.type="button";info.className="leave-preview-tooltip-trigger";
-        info.setAttribute("aria-label","Credit verification details");
-        info.setAttribute("aria-describedby","leave-preview-compliance-tooltip");
-        info.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6v.4"/></svg>';
-        tip.id="leave-preview-compliance-tooltip";tip.className="leave-preview-tooltip-bubble";
-        tip.setAttribute("role","tooltip");tip.setAttribute("popover","manual");tip.textContent=help;
-        heading.append(info,tip);
-        function show(){
-          if(!info.isConnected||!dialog.open||info.disabled||tip.matches(":popover-open"))return;
-          if(typeof tip.showPopover!=="function"){info.title=help;return;}
-          tip.showPopover();
-          const anchor=info.getBoundingClientRect(),bounds=dialog.getBoundingClientRect();
-          const left=Math.max(8,bounds.left+8),right=Math.min(innerWidth-8,bounds.right-8);
-          const width=tip.offsetWidth,height=tip.offsetHeight;
-          const x=Math.max(left,Math.min(anchor.left+anchor.width/2-width/2,right-width));
-          const below=anchor.bottom+7,topLimit=Math.max(8,bounds.top+8);
-          const bottomLimit=Math.min(innerHeight-8,bounds.bottom-8);
-          const y=below+height<=bottomLimit?below:Math.max(topLimit,anchor.top-height-7);
-          tip.style.left=x+"px";tip.style.top=y+"px";
-        }
-        function hide(){if(tip.matches(":popover-open"))tip.hidePopover();}
-        info.addEventListener("pointerenter",show);
-        info.addEventListener("pointerleave",()=>{if(document.activeElement!==info)hide();});
-        info.addEventListener("focus",show);info.addEventListener("blur",hide);
-        info.addEventListener("click",show);
-        info.addEventListener("keydown",e=>{if(e.key==="Escape"&&tip.matches(":popover-open")){e.preventDefault();e.stopPropagation();hide();}});
-      }
       section.append(heading);history.append(section);
       return (label,value,help="",emphasis=false)=>{
         const line=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");
@@ -1306,7 +1276,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const openPeriod=["pending","recommended","approval_recorded"].includes(r.status)&&!r.utilization_confirmed&&!r.cancellation_requested;
     if(q||m){
       const vl=q?.bucket==="vacation"||!!m;
-      const credit=group(vl?"Vacation Leave credits":(q?.label||"Leave")+" credits","Internal reference only. Official Section 7.A certification is completed by Central Office.");
+      const credit=group(vl?"Vacation Leave credits":(q?.label||"Leave")+" credits");
       const balanceHelp=q?.balance==null?"No certified balance available.":"Certified balance"+(q.as_of?" as of "+dateText(q.as_of):"")+(live?".": " recorded in the filing calculation; may not be the current balance.");
       credit(live?"Last certified balance":"Balance at filing/review",q?.balance==null?"Not available":creditFormat(q.balance),balanceHelp);
       const charge=q?.requested??(!r.calculation?.working_days_provisional&&!r.calculation?.requires_correction&&vl?r.calculation?.vl_charge_estimate:null);
@@ -1324,7 +1294,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const explanation=report?"Historical reported utilization; HR certification pending.":"Mandatory leave compliance count in the filing calculation.";
       const needsVerification=m.obligation==="unverified"||m.used==null||m.needs_reconciliation||m.uncertain;
       const verificationHelp=needsVerification?(m.needs_reconciliation||m.uncertain?"HR reconciliation required for prior leave records. ": "Annual mandatory leave certification is pending. ")+explanation:"";
-      const mandatory=group("Mandatory Leave compliance",verificationHelp);
+      const mandatory=group("Mandatory Leave compliance");
       mandatory("Days used",used==null?"Awaiting verification":count(used)+"/5",explanation);
       mandatory("Remaining days",remaining==null?"Awaiting verification":count(remaining),explanation+" This is not the Vacation Leave credit balance.");
       if(admin&&(m.needs_reconciliation||m.uncertain))mandatory("Prior leave records","Review needed",verificationHelp);
