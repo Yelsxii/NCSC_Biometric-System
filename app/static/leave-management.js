@@ -680,12 +680,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const iconPaths={vacation:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m5 5 2 2 4-4"/>',sick:'<path d="M20.8 5.9a5.3 5.3 0 0 0-7.5 0L12 7.2l-1.3-1.3a5.3 5.3 0 0 0-7.5 7.5L12 22l8.8-8.6a5.3 5.3 0 0 0 0-7.5Z"/><path d="M4 12h4l2-3 3 6 2-3h5"/>',mandatory:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v4H9zm0 11 2 2 4-4"/>',wellness:'<path d="M20 4c-8-1-15 3-15 10a5 5 0 0 0 5 5c7 0 11-7 10-15ZM4 21l10-10"/>',special_privilege:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',solo_parent:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2"/><circle cx="18" cy="12" r="2"/><path d="M16 20v-1a3 3 0 0 1 6 0v1"/>',emergency:'<path d="m12 3 10 18H2L12 3Zm0 6v5m0 3h.01"/>'};
         function creditIcon(bucket){const wrap=document.createElement("span");wrap.className="kpi-icon";wrap.setAttribute("aria-hidden","true");wrap.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+(iconPaths[bucket]||iconPaths.emergency)+'</svg>';return wrap;}
         $("lc-balances").replaceChildren(...creditRows.map(row=>{
-          const item=document.createElement("button"),label=document.createElement("small"),value=document.createElement("strong"),note=document.createElement("small");
+          const item=document.createElement("button"),label=document.createElement("small"),note=document.createElement("small");
           item.type="button";item.setAttribute("aria-pressed","false");label.className="lc-credit-label";note.className="lc-credit-status";
           item.dataset.bucket=row.bucket;
           label.textContent=row.label;
           const source=creditValue(row,ev,localDay());
           const conditional=conditionalCardStatus(row,ev,result.conditional_filings);
+          const value=document.createElement(conditional?"span":"strong");
           value.textContent=conditional?.value??source.display;
           if(conditional)value.classList.add("lc-conditional-value");
           item.className="live-kpi lc-credit-card";

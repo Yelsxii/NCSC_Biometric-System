@@ -727,5 +727,5 @@
 @media(prefers-reduced-motion:reduce){.workspace #leave-credit-register .live-kpi :is(.lc-credit-segment,.lc-credit-used){transition:none}}
 
 /* Conditional leave is not an empty numeric balance or a grant of credits. */
-.workspace #leave-credit-register .live-kpi strong.lc-conditional-value{font-size:16px;line-height:1.25;font-weight:650;letter-spacing:0;overflow-wrap:anywhere}
-.workspace #leave-credit-register .live-kpi:not(:is([aria-pressed=true],:hover,:focus-visible)) strong.lc-conditional-value{color:#536b87}
+.workspace #leave-credit-register .lc-credit-card .kpi-text > .lc-conditional-value{display:block;font-size:13px;line-height:1.35;font-weight:600;letter-spacing:0;color:#536b87;overflow-wrap:anywhere;transition:color .3s ease}
+.workspace #leave-credit-register .lc-credit-card:is([aria-pressed=true],:hover,:focus-visible) .kpi-text > .lc-conditional-value{color:#fff}
