@@ -507,6 +507,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     julyDialog.addEventListener("cancel",e=>{e.preventDefault();closeJuly();});
     $("lc-july-open").addEventListener("click",async()=>{
       if(creditBusy||!identity())return;
+      if(settingsDialog.open)hideCreditSettings();
       julyToken=null;julySave.disabled=true;julySave.textContent="Verify July balances";julyTable.hidden=true;julyRows.replaceChildren();$("lc-july-issues").replaceChildren();showJulyError("");
       $("lc-july-note").textContent="Loading local July report…";julyDialog.showModal();
       const owner=identity();setCreditBusy(true);
@@ -601,7 +602,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       note.hidden=!(source&&["cos","reported"].includes(source.kind));
       note.textContent=source?.kind==="cos"?"Tracker includes planned leave. Confirm the actual remaining balance before saving.":source?.kind==="reported"?"Reported "+source.display+" · verify whether this means used or remaining days.":"";
     }
-    function resetCreditSettingsHeading(){$("lc-history-back").hidden=true;$("lc-settings-title").textContent="Leave credit settings";}
+    function resetCreditSettingsHeading(){$("lc-history-back").hidden=true;$("lc-july-open").parentElement.hidden=false;$("lc-settings-title").textContent="Leave credit settings";}
     function hideCreditSettings(){resetCreditSettingsHeading();closePickers();if(settingsDialog.open)settingsDialog.close();$("lc-balances").querySelectorAll(".live-kpi").forEach(card=>card.setAttribute("aria-pressed","false"));$("lc-settings").hidden=true;$("lc-settings-toggle").setAttribute("aria-expanded","false");creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-history-toggle").setAttribute("aria-expanded","false");}
     function resetCreditOverview(){sourceEvidence=null;hideCreditSettings();overview.hidden=true;$("lc-settings-toggle").disabled=true;}
     
@@ -669,6 +670,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       $("lc-history-toggle").setAttribute("aria-expanded",String(show));
       $("lc-settings").hidden=show;
       $("lc-history-back").hidden=!show;
+      $("lc-july-open").parentElement.hidden=show;
       $("lc-settings-title").textContent=show?"Adjustment history":"Leave credit settings";
       const mandatory=bucketSelect.value==="mandatory"&&hasMandatory;
       creditForm.hidden=show||mandatory;forcedForm.hidden=show||!mandatory;

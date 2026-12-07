@@ -839,11 +839,6 @@
     padding-right:27px;
   }
 }
-@container leave-credit-layout (min-width:1100px) and (max-width:1199px){
-  .workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-label{
-    min-height:3.75em;
-  }
-}
 /* At intermediate widths, balance seven cards across 4 + 3
    instead of leaving a single orphan card or empty right gutter. */
 @container leave-credit-layout (min-width:740px) and (max-width:1099.99px){
@@ -881,3 +876,69 @@
 #lc-july-dialog .lc-july-issue-group strong{font-size:12px;font-weight:650}
 #lc-july-dialog .lc-july-issue-group p{font-size:11px;margin:4px 0 6px;line-height:1.45}
 #lc-july-dialog .lc-july-issue-group ul{margin:0;padding-left:17px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+
+/* Compact card hierarchy: anchor icons to the card itself, not an implicit grid track. */
+.workspace #leave-credit-register #lc-balances>.live-kpi.lc-credit-card{
+  position:relative;
+  min-height:98px;
+  padding:10px 12px;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto;
+  align-content:start;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-icon{
+  position:absolute;
+  grid-area:auto;
+  inset:10px 12px auto auto;
+  margin:0;
+  width:23px;
+  height:23px;
+  align-self:start;
+  justify-self:end;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-text{
+  gap:4px;
+  align-self:start;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-label{
+  min-height:23px;
+  line-height:1.25;
+  padding-right:28px;
+}
+@container leave-credit-layout (min-width:1100px){
+  .workspace #leave-credit-register #lc-balances>.live-kpi.lc-credit-card{
+    padding:10px;
+  }
+  .workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-icon{
+    inset:10px 10px auto auto;
+  }
+  .workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-label{
+    min-height:2.5em;
+    padding-right:27px;
+  }
+}
+.workspace #leave-credit-register #lc-settings-toggle{margin-left:auto}
+#lc-settings-dialog .lc-july-settings-access{
+  display:flex;
+  justify-content:flex-start;
+  margin-top:12px;
+  padding-top:9px;
+  border-top:1px solid #dce6f3;
+}
+#lc-settings-dialog .lc-july-settings-access[hidden]{display:none!important}
+#leave-credit-register #lc-settings-dialog #lc-july-open{
+  margin:0;
+  min-height:30px;
+  padding:4px 9px;
+  font-size:11px;
+  font-weight:600;
+  color:#536d90;
+  background:transparent;
+  border:0;
+  box-shadow:none;
+  border-radius:7px;
+}
+#leave-credit-register #lc-settings-dialog #lc-july-open:not(:disabled):is(:hover,:focus-visible){
+  background:#e1eaf7;
+  color:#244b9a;
+}
