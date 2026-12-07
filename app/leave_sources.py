@@ -140,6 +140,20 @@ def compatible_baseline_name(left, right):
                    and pair(xs[1:], ys[:i]+ys[i+1:]) for i,other in enumerate(ys))
     return pair(x,y)
 
+def source_name_owner(roster, name):
+    key=name_key(name)
+    if len(key)<2:
+        return None
+    exact=[p for p in roster if name_key(p["display_name"])==key]
+    if exact:
+        return str(exact[0]["employee_code"]) if len(exact)==1 else None
+    matches=[p for p in roster if compatible_baseline_name(p["display_name"],name)]
+    return str(matches[0]["employee_code"]) if len(matches)==1 else None
+
+def matched_source_rows(roster, rows, code):
+    matches=[r for r in rows if isinstance(r,dict) and source_name_owner(roster,r.get("name"))==str(code)]
+    return matches
+
 def matched_baseline(roster, rows, code):
     people=[r for r in roster if str(r["employee_code"])==str(code)]
     if len(people)!=1:
@@ -156,12 +170,10 @@ def matched_baseline(roster, rows, code):
     if exact:
         candidate=exact[0]
     else:
-        matches=[r for r in valid if compatible_baseline_name(employee["display_name"],r.get("name"))]
+        matches=matched_source_rows(roster,valid,code)
         if len(matches)!=1:
             return None
         candidate=matches[0]
-        if sum(compatible_baseline_name(p["display_name"],candidate.get("name")) for p in roster)!=1:
-            return None
     return {k:v for k,v in candidate.items() if k!="name"}
 
 def july_annual_usage(baseline):
@@ -212,7 +224,9 @@ def overview(con, code, year):
            "available":state is not None,"checked_at":state.get("captured_at") if state else None,
            "baseline":None,"tracker":[],"wellness":[],"cos_wellness":None,"july_annual":{},"identity_matched":False}
     if year >= 2026:
-        out["baseline"]=matched_baseline(roster,baseline_rows(),code)
+        local_rows=baseline_rows()
+        out["baseline"]=matched_baseline(roster,local_rows,code)
+        out["baseline_status"]="matched" if out["baseline"] else "unmatched" if local_rows else "unavailable"
         if out["baseline"] and year!=2026:
             out["baseline"]={k:v for k,v in out["baseline"].items() if k in ("vacation","sick","as_of")}
     if year == 2026:
@@ -221,13 +235,14 @@ def overview(con, code, year):
         out["identity_matched"]=bool(out["baseline"])
         return out
     def matches(rows):
-        return [r for r in rows if isinstance(r,dict) and name_key(r.get("name"))==key]
+        return matched_source_rows(roster,rows,code)
     if state:
         out["tracker"]=[{k:v for k,v in r.items() if k!="name"} for r in matches(state["tracker"])]
         out["wellness"]=[{k:v for k,v in r.items() if k!="name"} for r in matches(state["wellness"])]
     profile = con.execute("SELECT employment_type FROM employee_profiles WHERE employee_code=?", (code,)).fetchone()
     if profile and profile[0] == "COS":
         out["cos_wellness"] = cos_wellness_summary(out["wellness"])
+        out["cos_status"]="matched" if out["cos_wellness"] else "invalid_or_duplicate" if out["wellness"] else "unmatched" if state is not None else "unavailable"
     out["identity_matched"]=bool(out["baseline"] or out["tracker"] or out["wellness"])
     return out
 

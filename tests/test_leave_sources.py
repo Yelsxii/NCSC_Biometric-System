@@ -48,6 +48,20 @@ class LeaveSourceTests(unittest.TestCase):
         self.assertIsNone(matched_baseline(roster+[dict(roster[0],employee_code="3")],rows,"1"))
         self.assertIsNone(matched_baseline(roster,rows+rows,"1"))
 
+    def test_source_owner_and_cos_tracker_initials(self):
+        from app.leave_sources import source_name_owner, matched_source_rows, cos_wellness_summary
+        roster=[{"employee_code":"1","display_name":"Jane Q Doe"},
+                {"employee_code":"2","display_name":"Other R Person"}]
+        rows=[{"name":"Doe, Jane Quinn","reported_times":"4"},
+              {"name":"Other Rose Person","reported_times":"0"}]
+        self.assertEqual(source_name_owner(roster,rows[0]["name"]),"1")
+        self.assertEqual(cos_wellness_summary(matched_source_rows(roster,rows,"1"))["remaining"],1)
+        self.assertEqual(cos_wellness_summary(matched_source_rows(roster,rows,"2"))["remaining"],5)
+        ambiguous=roster+[{"employee_code":"3","display_name":"Jane Quinn Doe"}]
+        self.assertEqual(source_name_owner(ambiguous,rows[0]["name"]),"3")
+        self.assertEqual(matched_source_rows(ambiguous,rows,"1"),[])
+        self.assertIsNone(source_name_owner(roster+[dict(roster[0],employee_code="4")],"Jane Q Doe"))
+
     def test_relative_baseline_path_uses_project_root(self):
         import tempfile, json, os
         from pathlib import Path

@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 from app.forced_leave import forced_summary
-from app.leave_sources import overview as source_overview, baseline_rows, matched_baseline, july_annual_usage
+from app.leave_sources import overview as source_overview, baseline_rows, matched_baseline, july_annual_usage, source_name_owner
 import hashlib
 
 BUCKETS = {"vacation":"Vacation Leave","sick":"Sick Leave","wellness":"Wellness Leave",
@@ -174,7 +174,9 @@ def july_candidates(con):
             pending.append({"employee_code":str(code),"name":employee["display_name"],"bucket":bucket,"year":keyyear,
                             "balance":str(payload.balance),"as_of":"2026-07-31"})
     token=hashlib.sha256(json.dumps(pending,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
-    return {"pending":pending,"existing":existing,"unmatched":unmatched,"invalid":invalid,"token":token,"source_rows":len(rows)}
+    eligible_codes={str(p["employee_code"]) for p in permanent}
+    unlinked_source=[str(r.get("name") or "Unnamed source row") for r in rows if isinstance(r,dict) and source_name_owner(roster,r.get("name")) not in eligible_codes]
+    return {"pending":pending,"existing":existing,"unmatched":unmatched,"invalid":invalid,"unlinked_source":unlinked_source,"token":token,"source_rows":len(rows)}
 
 def july_preview():
     with closing(connect()) as con:

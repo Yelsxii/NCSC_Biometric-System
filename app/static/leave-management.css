@@ -719,9 +719,9 @@
 /* Contrast stays distinct on both glass states. The used fill is opaque:
    alpha blending a white fill over a pale track made every segment look full. */
 .workspace #leave-credit-register .live-kpi .lc-credit-segments{display:flex;gap:3px;width:max-content;max-width:100%;margin-top:3px;min-height:5px;pointer-events:none}
-.workspace #leave-credit-register .live-kpi .lc-credit-segment{display:block;flex:0 1 27px;width:27px;min-width:0;height:5px;border-radius:3px;background:#a8d8c7;box-shadow:inset 0 0 0 1px #669c89;overflow:hidden;transition:background-color .25s ease,box-shadow .25s ease}
+.workspace #leave-credit-register .live-kpi .lc-credit-segment{display:block;flex:0 1 27px;width:27px;min-width:0;height:5px;border-radius:3px;background:#8dbeb1;box-shadow:none;overflow:hidden;transition:background-color .25s ease,box-shadow .25s ease}
 .workspace #leave-credit-register .live-kpi .lc-credit-used{display:block;height:100%;background:#435a73;border-radius:2px;transition:background-color .25s ease}
-.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .lc-credit-segment{background:#173b49;box-shadow:inset 0 0 0 1px #b6e4d7}
+.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .lc-credit-segment{background:#203c4c;box-shadow:inset 0 0 0 1px #b6e4d7}
 .workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .lc-credit-used{background:#ffffff}
 .workspace #leave-credit-register .live-kpi #lc-mandatory-progress[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.workspace #leave-credit-register .live-kpi :is(.lc-credit-segment,.lc-credit-used){transition:none}}

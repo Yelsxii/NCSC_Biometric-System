@@ -495,7 +495,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         julyToken=r.pending.length?r.token:null;
         $("lc-july-note").textContent=r.pending.length?r.pending.length+" VL/SL/SPL/WL balances to verify as of July 31, 2026. This does not certify current balances.":r.source_rows?"No new numerical balances to record.":"Local July baseline is missing or unreadable.";
         for(const entry of r.pending){const tr=$("lc-july-rows").insertRow();for(const value of [entry.name,({vacation:"VL",sick:"SL",special_privilege:"SPL",wellness:"WL"})[entry.bucket]||entry.bucket,entry.balance])tr.insertCell().textContent=value;}
-        $("lc-july-issues").textContent=[r.existing?r.existing+" existing balances retained.":"",r.unmatched.length?"Unmatched: "+r.unmatched.join(", "):"",r.invalid.length?"Invalid or missing: "+r.invalid.map(x=>x.name+" ("+x.bucket+")").join(", "):""].filter(Boolean).join(" ");
+        $("lc-july-issues").textContent=[r.existing?r.existing+" existing balances retained.":"",r.unmatched.length?"Unmatched employees: "+r.unmatched.join(", "):"",r.unlinked_source?.length?"Report rows without an eligible matched profile: "+r.unlinked_source.join(", "):"",r.invalid.length?"Invalid or missing: "+r.invalid.map(x=>x.name+" ("+x.bucket+")").join(", "):""].filter(Boolean).join(" ");
       }catch(e){if(owner===identity())showJulyError(e.message);}
       finally{if(owner===identity()){setCreditBusy(false);julySave.disabled=!julyToken;}}
     });
@@ -545,6 +545,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         fill.style.width=(Math.max(0,Math.min(1,used-i))*100)+"%";segment.append(fill);bar.append(segment);
       }
       return bar;
+    }
+    function missingCreditLabel(row,evidence,category,year){
+      if(["solo_parent","emergency"].includes(row.bucket))return "Eligibility not verified";
+      if(category==="COS"&&row.bucket==="wellness"&&Number(year)===2026){
+        return evidence?.cos_status==="unavailable"?"Tracker unavailable":evidence?.cos_status==="invalid_or_duplicate"?"Tracker needs review":"No matched tracker record";
+      }
+      if(category==="Permanent"&&Number(year)===2026){
+        return evidence?.baseline_status==="unavailable"?"July report unavailable":evidence?.baseline_status==="unmatched"?"No matched July record":"Not recorded in July report";
+      }
+      return "Not recorded";
     }
     function sameHistoricalBalance(row,f){
       const source=creditValue(row,sourceEvidence,localDay());
@@ -667,7 +677,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           value.textContent=source.display;
           item.className="live-kpi lc-credit-card";
           item.dataset.state=row.snapshot?(row.snapshot.needs_reconciliation?"review":"recorded"):(source.kind==="unknown"?"empty":"provisional");
-          note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Review needed":dateText(row.snapshot.as_of)):source.kind==="unknown"?"Not recorded":source.kind==="cos"?"Tracker remaining · provisional":"Provisional";
+          note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Review needed":dateText(row.snapshot.as_of)):source.kind==="unknown"?missingCreditLabel(row,ev,person.employment_type,year.value):source.kind==="cos"?"Tracker remaining · provisional":"Provisional";
           const progress=annualCreditProgress(row,source);
           if(progress){const fmt=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
             const utilization=fmt(progress.used)+"/"+progress.cap+" used";
@@ -713,7 +723,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           const mandatoryNote=$("lc-mandatory-note"),mandatoryCard=$("lc-mandatory-overview");
           mandatoryNote.title=mandatoryNote.textContent;
           mandatoryCard.dataset.state=m.used==null?(ev?.baseline?.forced_reported?"provisional":"empty"):(m.needs_reconciliation||m.uncertain?"review":"recorded");
-          mandatoryNote.textContent=m.used==null?(julyForced?"Used · Jul 31 · provisional":ev?.baseline?.forced_reported?"Provisional":"Not recorded"):(m.needs_reconciliation||m.uncertain?"Review needed":m.closed?"Year closed":creditFormat(m.remaining)+" outstanding");
+          mandatoryNote.textContent=m.used==null?(julyForced?"Used · Jul 31 · provisional":ev?.baseline?.forced_reported?"Provisional":missingCreditLabel({bucket:"mandatory"},ev,person.employment_type,year.value)):(m.needs_reconciliation||m.uncertain?"Review needed":m.closed?"Year closed":creditFormat(m.remaining)+" outstanding");
           f.used.value=m.used??julyForced?.used??"";f.protected.value=m.protected??0;updateForcedLimits();
           f.obligation.value=m.obligation;f.as_of.value=m.as_of||(julyForced?ev.baseline.as_of:(Number(year.value)===Number(localDay().slice(0,4))?localDay():""));
           f.reference.value="";f.closed.checked=!!m.closed;
