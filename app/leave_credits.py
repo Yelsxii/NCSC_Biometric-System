@@ -33,7 +33,7 @@ class CreditInput(BaseModel):
     year: int = Field(ge=0,le=2100)
     balance: Decimal = Field(ge=0,le=10000,decimal_places=3)
     as_of: date
-    reference: str = Field(min_length=1,max_length=240)
+    reference: str = Field(default="",max_length=240)
 
     @model_validator(mode="after")
     def check(self):
@@ -174,7 +174,7 @@ def record_credit(payload,actor):
         if prior and payload.as_of.isoformat()<prior["as_of"]:
             raise HTTPException(409,"Certification date cannot precede the latest certification.")
         cur=con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
-          VALUES(?,?,?,?,?,?,?)""",(payload.employee_code,payload.bucket,payload.year,int(payload.balance*1000),payload.as_of.isoformat(),payload.reference,actor))
+          VALUES(?,?,?,?,?,?,?)""",(payload.employee_code,payload.bucket,payload.year,int(payload.balance*1000),payload.as_of.isoformat(),payload.reference or "HR balance adjustment (no note supplied)",actor))
         return {"id":cur.lastrowid}
 
 class CreditUndoInput(BaseModel):

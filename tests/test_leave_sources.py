@@ -20,6 +20,15 @@ class LeaveSourceTests(unittest.TestCase):
         self.assertEqual(wellness[0]["reported_times"],"3")
         self.assertEqual(wellness[0]["dates"],"Feb 18-20")
 
+    def test_cos_tracker_remaining_is_reported_not_certified(self):
+        from app.leave_sources import cos_wellness_summary
+        self.assertEqual(cos_wellness_summary([{"reported_times":"4"}])["remaining"],1)
+        self.assertEqual(cos_wellness_summary([{"reported_times":"5","annual_entitlement":"5","reported_remaining":"0"}])["remaining"],0)
+        self.assertIsNone(cos_wellness_summary([{"reported_times":"4","annual_entitlement":"5","reported_remaining":"2"}]))
+        self.assertIsNone(cos_wellness_summary([{"reported_times":"6"}]))
+        self.assertIsNone(cos_wellness_summary([{"reported_times":"4"},{"reported_times":"3"}]))
+        self.assertTrue(cos_wellness_summary([{"reported_times":"3"}])["includes_planned"])
+
     def test_snapshot_is_local_and_not_overwritten(self):
         import tempfile
         from pathlib import Path

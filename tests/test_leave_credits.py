@@ -66,6 +66,12 @@ class CreditTests(unittest.TestCase):
         from fastapi import HTTPException
         with self.assertRaises(HTTPException):
             undo_credit_in_transaction(self.con,CreditUndoInput(employee_code="1",year=2026,entry_id=1),1)
+    def test_optional_adjustment_reference(self):
+        payload=CreditInput(employee_code="1",bucket="wellness",year=2026,balance="1",as_of=date(2026,1,1))
+        self.assertEqual(payload.reference,"")
+        from app.forced_leave import ForcedCertification
+        cert=ForcedCertification(employee_code="1",year=2026,as_of=date(2026,1,1),used="1")
+        self.assertEqual(cert.reference,"")
     def test_wellness_cap_and_year(self):
         with self.assertRaises(ValidationError):
             CreditInput(employee_code="1",bucket="wellness",year=2026,balance="6",as_of=date(2026,1,1),reference="TEST")

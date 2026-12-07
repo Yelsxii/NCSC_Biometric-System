@@ -39,10 +39,11 @@ def parse_tracker(workbook):
                                 else "needs_review" if not (kind and dates and days)
                                 else "unverified"})
     sheet = workbook["WL-COS CREDITS"]
-    for row in sheet.iter_rows(min_row=3, max_row=min(sheet.max_row, 500), max_col=4, values_only=True):
+    for row in sheet.iter_rows(min_row=3, max_row=min(sheet.max_row, 500), max_col=6, values_only=True):
         name, count, dates = cell(row,1), cell(row,2), cell(row,3)
         if len(name_key(name)) >= 2 and (count or dates):
-            wellness.append({"name":name,"reported_times":count,"dates":dates})
+            wellness.append({"name":name,"reported_times":count,"dates":dates,
+                             "annual_entitlement":cell(row,4),"reported_remaining":cell(row,5)})
     return tracker, wellness
 
 def snapshot_path():
@@ -118,6 +119,27 @@ def baseline_rows():
     except (OSError, ValueError, TypeError):
         return []
 
+def cos_wellness_summary(rows):
+    """The 2026 tracker totals include planned dates; never certify or post them."""
+    if len(rows) != 1:
+        return None
+    row = rows[0]
+    def integer(value):
+        text = str(value if value is not None else "").strip()
+        return int(text) if re.fullmatch(r"[0-9]+", text) else None
+    used = integer(row.get("reported_times"))
+    if used is None or not 0 <= used <= 5:
+        return None
+    cap_raw = str(row.get("annual_entitlement") or "").strip()
+    left_raw = str(row.get("reported_remaining") if row.get("reported_remaining") is not None else "").strip()
+    # Legacy 2026 snapshot predates storage of the last two columns. The
+    # WL-COS CREDITS sheet uses 5 - reported count for the reported remainder.
+    cap = integer(cap_raw) if cap_raw else 5
+    remaining = integer(left_raw) if left_raw else 5 - used
+    if cap != 5 or remaining is None or remaining != cap - used:
+        return None
+    return {"reported":used,"entitlement":cap,"remaining":remaining,"includes_planned":True}
+
 def overview(con, code, year):
     roster = con.execute("SELECT employee_code,display_name FROM employees").fetchall()
     employee = next((r for r in roster if str(r["employee_code"]) == str(code)),None)
@@ -126,7 +148,7 @@ def overview(con, code, year):
     state = local_snapshot()
     out = {"configured":snapshot_path().is_file(),
            "available":state is not None,"checked_at":state.get("captured_at") if state else None,
-           "baseline":None,"tracker":[],"wellness":[],"identity_matched":False}
+           "baseline":None,"tracker":[],"wellness":[],"cos_wellness":None,"identity_matched":False}
     if not unique or year != 2026:
         return out
     def matches(rows):
@@ -137,6 +159,9 @@ def overview(con, code, year):
     if state:
         out["tracker"]=[{k:v for k,v in r.items() if k!="name"} for r in matches(state["tracker"])]
         out["wellness"]=[{k:v for k,v in r.items() if k!="name"} for r in matches(state["wellness"])]
+    profile = con.execute("SELECT employment_type FROM employee_profiles WHERE employee_code=?", (code,)).fetchone()
+    if profile and profile[0] == "COS":
+        out["cos_wellness"] = cos_wellness_summary(out["wellness"])
     out["identity_matched"]=bool(out["baseline"] or out["tracker"] or out["wellness"])
     return out
 

@@ -484,7 +484,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const lcFormat=n=>n==null?"—":Number(n).toLocaleString("en-PH",{minimumFractionDigits:3,maximumFractionDigits:3});
     const localDay=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
     function sameHistoricalBalance(row,f){const b=sourceEvidence?.baseline,v=row.bucket==="vacation"?b?.vacation:row.bucket==="sick"?b?.sick:null;return !row.snapshot&&v!=null&&f.balance.value!==""&&Number(f.balance.value)===Number(v)&&f.as_of.value===b.as_of;}
-    function updateBalanceAction(){const f=creditForm.elements,row=creditRows.find(r=>r.bucket===f.bucket.value);const baseline=!!row&&sameHistoricalBalance(row,f);f.reference.required=!baseline;$("lc-save").textContent=baseline?"Verify balance":"Save adjustment";$("lc-adjust-note").textContent=baseline?"July report reference is recorded automatically.":"Enter the reason for the corrected balance.";}
+    function updateBalanceAction(){const f=creditForm.elements,row=creditRows.find(r=>r.bucket===f.bucket.value);const baseline=!!row&&sameHistoricalBalance(row,f);f.reference.required=false;$("lc-save").textContent=baseline?"Verify balance":"Save adjustment";$("lc-adjust-note").hidden=true;}
     function hideCreditSettings(){closePickers();if(settingsDialog.open)settingsDialog.close();$("lc-balances").querySelectorAll(".live-kpi").forEach(card=>card.setAttribute("aria-pressed","false"));$("lc-settings").hidden=true;$("lc-settings-toggle").setAttribute("aria-expanded","false");creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-history").open=false;$("lc-history-toggle").setAttribute("aria-expanded","false");}
     function resetCreditOverview(){sourceEvidence=null;hideCreditSettings();overview.hidden=true;$("lc-settings-toggle").disabled=true;}
     
@@ -502,9 +502,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     bucketSelect.addEventListener("change",()=>showCreditEditor(bucketSelect.value));
     function placeCreditHistory(mandatory,historyOpen=false){
       const button=$("lc-history-toggle"),toolbar=$("lc-history-toolbar");
-      const grid=(mandatory?forcedForm:creditForm).querySelector(".lc-grid");
-      const target=historyOpen?toolbar:grid;
-      if(button.parentElement!==target){if(historyOpen)target.append(button);else grid.insertBefore(button,grid.children[2]||null);}
+      const footer=(mandatory?forcedForm:creditForm).querySelector(".lc-actions");
+      const target=historyOpen?toolbar:footer;
+      if(button.parentElement!==target)target.prepend(button);
+      button.title=historyOpen?"Back to settings":"Adjustment history";
+      button.setAttribute("aria-label",button.title);
     }
     function showCreditEditor(bucket){
       const mandatory=bucket==="mandatory"&&hasMandatory;
@@ -556,15 +558,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           item.type="button";item.setAttribute("aria-pressed","false");label.className="lc-credit-label";note.className="lc-credit-status";
           item.dataset.bucket=row.bucket;
           label.textContent=row.label;
-          const provisional=row.bucket==="vacation"?sourceEvidence?.baseline?.vacation:row.bucket==="sick"?sourceEvidence?.baseline?.sick:null;
+          const cosTracker=person.employment_type==="COS"&&row.bucket==="wellness"?ev?.cos_wellness:null;
+          const provisional=row.bucket==="vacation"?sourceEvidence?.baseline?.vacation:row.bucket==="sick"?sourceEvidence?.baseline?.sick:cosTracker?.remaining??null;
           value.textContent=row.snapshot?lcFormat(row.snapshot.balance):provisional!=null?lcFormat(provisional):"—";
           note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Needs reconciliation":"As of "+dateText(row.snapshot.as_of)):provisional!=null?"For verification · "+dateText(sourceEvidence.baseline.as_of):"Not verified";
-          if(!row.snapshot&&sourceEvidence?.baseline&&["wellness","special_privilege"].includes(row.bucket)){const reported=row.bucket==="wellness"?sourceEvidence.baseline.wellness_reported:sourceEvidence.baseline.spl_reported;if(reported!=null){value.textContent=reported;note.textContent="Reported · meaning to verify";}}
+          if(!row.snapshot&&!cosTracker&&sourceEvidence?.baseline&&["wellness","special_privilege"].includes(row.bucket)){const reported=row.bucket==="wellness"?sourceEvidence.baseline.wellness_reported:sourceEvidence.baseline.spl_reported;if(reported!=null){value.textContent=reported;note.textContent="Reported · meaning to verify";}}
           item.className="live-kpi lc-credit-card";
           item.dataset.state=row.snapshot?(row.snapshot.needs_reconciliation?"review":"recorded"):(value.textContent==="—"?"empty":"provisional");
           const originalNote=note.textContent;note.title=originalNote;
           note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Review needed":dateText(row.snapshot.as_of)):value.textContent==="—"?"Not recorded":"Provisional";
-          if(!row.snapshot&&sourceEvidence?.baseline&&value.textContent!=="—")note.title=originalNote+" · July 31, 2026; succeeding changes not included.";
+          if(!row.snapshot&&cosTracker){value.textContent=Number(cosTracker.remaining).toLocaleString("en-PH",{maximumFractionDigits:3});note.textContent="Tracker remaining · provisional";note.title="2026 COS Wellness Leave tracker: "+cosTracker.reported+" reported against "+cosTracker.entitlement+" days. Includes planned dates; not a certified current balance.";}else if(!row.snapshot&&sourceEvidence?.baseline&&value.textContent!=="—")note.title=originalNote+" · July 31, 2026; succeeding changes not included.";
           const content=document.createElement("span"),flow=document.createElement("span");content.className="kpi-text";flow.className="kpi-glass-flow";flow.setAttribute("aria-hidden","true");content.append(label,value,note);item.append(flow,content,creditIcon(row.bucket));item.addEventListener("click",()=>openCreditSettings(row.bucket));return item;
         }));
         hasMandatory=!!result.mandatory;

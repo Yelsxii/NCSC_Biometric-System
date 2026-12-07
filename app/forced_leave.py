@@ -25,7 +25,7 @@ class ForcedCertification(BaseModel):
     obligation: Literal["required","optional","monetization","separated","unverified"]="unverified"
     closed: bool=False
     forfeited_credits: Decimal=Field(default=0,ge=0,le=10000,decimal_places=3)
-    reference: str=Field(min_length=1,max_length=240)
+    reference: str=Field(default="",max_length=240)
 
     @model_validator(mode="after")
     def check(self):
@@ -83,7 +83,7 @@ def record_forced(payload,actor):
           protected_units,obligation,closed,forfeited_units,reference,recorded_by,vl_entry_id)
           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",(payload.employee_code,payload.year,payload.as_of.isoformat(),
           int(payload.used*1000),int(payload.protected*1000),payload.obligation,int(payload.closed),
-          int(payload.forfeited_credits*1000),payload.reference,actor,vl_entry))
+          int(payload.forfeited_credits*1000),payload.reference or "HR annual compliance record (no note supplied)",actor,vl_entry))
         return {"id":cur.lastrowid}
 
 def qualifying_days(calculation,session):
