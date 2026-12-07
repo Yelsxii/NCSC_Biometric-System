@@ -201,6 +201,18 @@ def verify_july(payload,actor):
         con.execute("BEGIN IMMEDIATE")
         return verify_july_in_transaction(con,payload,actor)
 
+def conditional_leave_filings(con,code,year):
+    """Approved filings are evidence of an application, not proof of usage or entitlement."""
+    result={}
+    start,end=f"{year:04d}-01-01",f"{year:04d}-12-31"
+    for bucket in ("solo_parent","emergency"):
+        count=con.execute("""SELECT COUNT(*) FROM leave_applications
+            WHERE employee_code=? AND leave_type=? AND status='approval_recorded'
+            AND start_date<=? AND end_date>=?""",
+            (code,BUCKETS[bucket],end,start)).fetchone()[0]
+        result[bucket]=count
+    return result
+
 def admin_credits(code=None,year=None):
     year=year or today().year
     with closing(connect()) as con:
@@ -223,6 +235,7 @@ def admin_credits(code=None,year=None):
         vacation=next((r["snapshot"] for r in rows if r["bucket"]=="vacation"),None)
         return {"year":year,"balances":rows,"history":history,
                 "source_evidence":source_overview(con,code,year),
+                "conditional_filings":conditional_leave_filings(con,code,year) if any(r["bucket"]=="solo_parent" for r in rows) else {},
                 "reconciliation":reconciliation_preview(con,code,vacation) if year==today().year else None,
                 "mandatory":forced_summary(con,code,year,include_history=True) if any(e["employee_code"]==code and e["employment_type"]=="Permanent" for e in employees) else None}
 

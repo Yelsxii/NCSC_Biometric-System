@@ -47,6 +47,17 @@ class CreditTests(unittest.TestCase):
             self.assertEqual(july_candidates(self.con)["pending"],[])
             with self.assertRaises(HTTPException):
                 verify_july_in_transaction(self.con,JulyVerification(token=p["token"]),1)
+    def test_conditional_filing_evidence_is_employee_and_year_scoped(self):
+        from app.leave_credits import conditional_leave_filings
+        self.con.executemany("INSERT INTO leave_applications VALUES (?,?,?,?,?,?)",[
+            ("1","Solo Parent Leave","approval_recorded","2026-02-01","2026-02-02","2026-02-02"),
+            ("1","Solo Parent Leave","cancelled","2026-02-01","2026-02-02","2026-02-02"),
+            ("2","Solo Parent Leave","approval_recorded","2026-02-01","2026-02-02","2026-02-02"),
+            ("1","Special Emergency (Calamity) Leave","approval_recorded","2025-01-01","2025-01-02","2025-01-02"),
+        ])
+        self.assertEqual(conditional_leave_filings(self.con,"1",2026),{"solo_parent":1,"emergency":0})
+        self.assertEqual(conditional_leave_filings(self.con,"1",2025),{"solo_parent":0,"emergency":1})
+
     def test_unknown_is_not_zero(self):
         calc=credit_quote(self.con,"1","Vacation Leave",date(2026,12,14),date(2026,12,16),self.calc())
         self.assertIsNone(calc["credit_preview"]["balance"])

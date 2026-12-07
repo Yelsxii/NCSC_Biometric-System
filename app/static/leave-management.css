@@ -725,3 +725,7 @@
 .workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .lc-credit-used{background:#ffffff}
 .workspace #leave-credit-register .live-kpi #lc-mandatory-progress[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.workspace #leave-credit-register .live-kpi :is(.lc-credit-segment,.lc-credit-used){transition:none}}
+
+/* Conditional leave is not an empty numeric balance or a grant of credits. */
+.workspace #leave-credit-register .live-kpi strong.lc-conditional-value{font-size:16px;line-height:1.25;font-weight:650;letter-spacing:0;overflow-wrap:anywhere}
+.workspace #leave-credit-register .live-kpi:not(:is([aria-pressed=true],:hover,:focus-visible)) strong.lc-conditional-value{color:#536b87}

@@ -546,6 +546,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       }
       return bar;
     }
+    function conditionalCardStatus(row,evidence,filings){
+      if(row.snapshot||!["solo_parent","emergency"].includes(row.bucket))return null;
+      const count=Number(filings?.[row.bucket]||0);
+      if(count>0)return {value:"Filing recorded",note:"Balance not verified"};
+      const matches=(evidence?.tracker||[]).some(r=>{
+        const type=String(r.type||"").toLowerCase().replace(/[^a-z]+/g," ").trim();
+        return r.status!=="cancelled"&&(row.bucket==="solo_parent"?/^(solo parent|solo parental) leave$/.test(type):/^(special emergency calamity leave|special emergency leave|calamity leave|special emergency leave calamity)$/.test(type));
+      });
+      if(matches)return {value:"Tracker entry",note:"For HR verification"};
+      return {value:"As applicable",note:row.bucket==="solo_parent"?"Subject to eligibility":"Subject to qualifying event"};
+    }
     function missingCreditLabel(row,evidence,category,year){
       if(["solo_parent","emergency"].includes(row.bucket))return "Eligibility not verified";
       if(category==="COS"&&row.bucket==="wellness"&&Number(year)===2026){
@@ -674,10 +685,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           item.dataset.bucket=row.bucket;
           label.textContent=row.label;
           const source=creditValue(row,ev,localDay());
-          value.textContent=source.display;
+          const conditional=conditionalCardStatus(row,ev,result.conditional_filings);
+          value.textContent=conditional?.value??source.display;
+          if(conditional)value.classList.add("lc-conditional-value");
           item.className="live-kpi lc-credit-card";
           item.dataset.state=row.snapshot?(row.snapshot.needs_reconciliation?"review":"recorded"):(source.kind==="unknown"?"empty":"provisional");
           note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Review needed":dateText(row.snapshot.as_of)):source.kind==="unknown"?missingCreditLabel(row,ev,person.employment_type,year.value):source.kind==="cos"?"Tracker remaining · provisional":"Provisional";
+          if(conditional)note.textContent=conditional.note;
           const progress=annualCreditProgress(row,source);
           if(progress){const fmt=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
             const utilization=fmt(progress.used)+"/"+progress.cap+" used";
@@ -687,7 +701,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           if(source.kind==="cos")note.title="2026 COS Wellness Leave tracker: "+ev.cos_wellness.reported+" reported against "+ev.cos_wellness.entitlement+" days. Includes planned dates; not a certified current balance.";
           else if(source.kind==="july")note.title="July 31, 2026 historical balance; succeeding changes not included.";
           else if(source.kind==="reported")note.title="Historical fraction; meaning of used versus remaining days not verified.";
-          else note.title=note.textContent;
+          else note.title=conditional?"No verified numerical balance. "+conditional.note:note.textContent;
           const content=document.createElement("span"),flow=document.createElement("span");content.className="kpi-text";flow.className="kpi-glass-flow";flow.setAttribute("aria-hidden","true");content.append(label,value,note);if(progress){const label=(source.kind==="cos"?"Reported usage including planned dates: ":"Utilized: ")+progress.used+" of "+progress.cap+"; remaining "+progress.remaining;content.append(creditSegments(progress.used,progress.cap,label));}item.append(flow,content,creditIcon(row.bucket));item.addEventListener("click",()=>openCreditSettings(row.bucket));return item;
         }));
         hasMandatory=!!result.mandatory;
