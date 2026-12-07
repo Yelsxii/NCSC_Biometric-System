@@ -1193,25 +1193,32 @@
   .workspace #leave-pilot-panel #leave-details-field textarea{flex:0 0 auto;height:120px}
 }
 
-/* Highlight credits without adding another tall summary card. */
+/* Keep the existing summary surface quiet; emphasize only the projected
+   balance with a small neutral pill, not a second blue panel. */
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary{
-  margin-top:0;padding:8px 10px;border:0;border-radius:8px;
-  background:linear-gradient(115deg,rgba(208,224,247,.62),rgba(230,239,251,.62));
-  box-shadow:inset 2px 0 0 #6a91c9;
+  margin-top:0;padding:7px 0 0;border:0;border-top:1px solid #dce5f2;
+  border-radius:0;background:transparent;box-shadow:none;
 }
 .workspace #leave-pilot-panel .lc-employee-summary .lc-credit-heading{
-  font-size:12px;font-weight:700;color:#294d84;
+  font-size:12px;font-weight:700;color:#294361;
 }
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dd{
-  font-size:16px;font-weight:700;line-height:1.2;color:#244b82;
+  font-size:15px;font-weight:650;line-height:1.35;color:#293e5a;
   font-variant-numeric:tabular-nums;
 }
-.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dd.lc-negative{color:#9b3345}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder:not(.lc-credit-text-value){
+  display:inline-flex;align-items:center;width:fit-content;max-width:100%;
+  padding:0 8px;border-radius:999px;background:rgba(255,255,255,.8);
+  color:#293e5a;font-weight:700;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder.lc-negative{
+  background:#f7e7e9;color:#9b3345;
+}
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dd.lc-credit-text-value{
   font-size:12px;font-weight:600;color:#52688a;line-height:1.6;
 }
 .workspace #leave-pilot-panel #lc-forced-summary{
-  margin-top:7px;padding-top:6px;border-top:1px solid rgba(137,163,204,.28);
+  margin-top:7px;padding-top:6px;border-top:1px solid #dce5f2;
 }
 .workspace #leave-pilot-panel .lc-employee-summary .lc-report-info{
   display:inline-flex;align-items:center;justify-content:center;position:relative;
