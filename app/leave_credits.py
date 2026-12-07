@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 from app.forced_leave import forced_summary
+from app.leave_sources import overview as source_overview
 
 BUCKETS = {"vacation":"Vacation Leave","sick":"Sick Leave","wellness":"Wellness Leave",
            "special_privilege":"Special Privilege Leave","solo_parent":"Solo Parent Leave",
@@ -155,6 +156,7 @@ def admin_credits(code=None,year=None):
         rows=balances(con,code,year,True)
         vacation=next((r["snapshot"] for r in rows if r["bucket"]=="vacation"),None)
         return {"year":year,"balances":rows,"history":history,
+                "source_evidence":source_overview(con,code,year),
                 "reconciliation":reconciliation_preview(con,code,vacation) if year==today().year else None,
                 "mandatory":forced_summary(con,code,year,include_history=True) if any(e["employee_code"]==code and e["employment_type"]=="Permanent" for e in employees) else None}
 

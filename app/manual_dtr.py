@@ -313,6 +313,7 @@ def sync_local_source(skip_roster=False):
 def _poll_source():
     global _LIVE_STATE
     last_live = None
+    last_leave = None
     while not _STOP.is_set():
         try:
             sync_local_source()
@@ -340,12 +341,16 @@ def _poll_source():
         elif not enabled:
             with _WORKER_LOCK:
                 _LIVE_STATE = {"configured": False, "available": None, "last_checked": None}
+        if os.getenv('LEAVE_TRACKER_GOOGLE_SHEET_ID', '').strip() and (last_leave is None or time.monotonic() - last_leave >= 900):
+            last_leave = time.monotonic()
+            from app.leave_sources import refresh as refresh_leave_evidence
+            refresh_leave_evidence()
         _STOP.wait(60)
 
 
 def start_local_source_sync():
     global _THREAD
-    if (not os.getenv('MANUAL_DTR_SOURCE_PATH') and not os.getenv('LOCALAPPDATA') and not os.getenv('BIONET_ROSTER_DB') and not os.getenv('MANUAL_DTR_GOOGLE_SHEET_ID')) or 'pytest' in sys.modules or os.getenv('PYTEST_CURRENT_TEST') or os.getenv('QA_PORT'):
+    if (not os.getenv('MANUAL_DTR_SOURCE_PATH') and not os.getenv('LOCALAPPDATA') and not os.getenv('BIONET_ROSTER_DB') and not os.getenv('MANUAL_DTR_GOOGLE_SHEET_ID') and not os.getenv('LEAVE_TRACKER_GOOGLE_SHEET_ID')) or 'pytest' in sys.modules or os.getenv('PYTEST_CURRENT_TEST') or os.getenv('QA_PORT'):
         return
     with _WORKER_LOCK:
         if _THREAD is not None and _THREAD.is_alive():

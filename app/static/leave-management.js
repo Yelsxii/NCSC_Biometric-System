@@ -428,11 +428,23 @@
   if(admin){
     const creditsDialog=$("leave-credit-dialog"),employee=$("lc-employee"),year=$("lc-year"),creditForm=$("lc-form");
     const forcedForm=$("lc-forced-form");
-    let creditToken=0,creditBusy=false,creditRows=[];
+    let creditToken=0,creditBusy=false,creditRows=[],sourceEvidence=null;
     const overview=$("lc-overview"),editBalance=$("lc-edit-balance"),editForced=$("lc-edit-forced");
-    function resetCreditOverview(){overview.hidden=true;creditForm.hidden=true;forcedForm.hidden=true;editBalance.setAttribute("aria-expanded","false");editForced.setAttribute("aria-expanded","false");}
+    function resetCreditOverview(){sourceEvidence=null;$("lc-settings").open=false;$("lc-source-evidence").open=false;overview.hidden=true;creditForm.hidden=true;forcedForm.hidden=true;editBalance.setAttribute("aria-expanded","false");editForced.setAttribute("aria-expanded","false");}
     function toggleCreditEditor(target,other,button,otherButton){const opening=target.hidden;target.hidden=!opening;other.hidden=true;button.setAttribute("aria-expanded",String(opening));otherButton.setAttribute("aria-expanded","false");}
-    editBalance.addEventListener("click",()=>toggleCreditEditor(creditForm,forcedForm,editBalance,editForced));
+    function fillBalanceEditor(){
+      const f=creditForm.elements,row=creditRows.find(r=>r.bucket===f.bucket.value);
+      if(!row)return;
+      const baseline=sourceEvidence?.baseline;
+      const value=row.snapshot?.balance;
+      const suggested=row.bucket==="vacation"?baseline?.vacation:row.bucket==="sick"?baseline?.sick:undefined;
+      f.balance.value=value??suggested??"";
+      f.as_of.value=row.snapshot?.as_of||(suggested!=null?baseline.as_of:new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()));
+      f.reference.value="";
+    }
+    creditForm.elements.bucket.addEventListener("change",fillBalanceEditor);
+    editBalance.addEventListener("click",()=>{toggleCreditEditor(creditForm,forcedForm,editBalance,editForced);if(!creditForm.hidden)fillBalanceEditor();});
+    $("lc-settings").addEventListener("toggle",()=>{if(!$("lc-settings").open){creditForm.hidden=true;forcedForm.hidden=true;editBalance.setAttribute("aria-expanded","false");editForced.setAttribute("aria-expanded","false");}});
     editForced.addEventListener("click",()=>toggleCreditEditor(forcedForm,creditForm,editForced,editBalance));
     const creditError=message=>{$("lc-error").textContent=message||"";$("lc-error").hidden=!message;};
     function setCreditBusy(value){
@@ -447,10 +459,21 @@
         const result=await request("leave/credits?"+new URLSearchParams({employee_code:code,year:year.value}));
         if(token!==creditToken||owner!==identity()||!creditsDialog.open)return;
         creditRows=result.balances;
+        sourceEvidence=result.source_evidence||null;
+        const evidenceRows=$("lc-source-rows");evidenceRows.replaceChildren();
+        const ev=sourceEvidence;
+        $("lc-source-status").textContent=ev?.available?" · Synced":ev?.configured?" · Not current":" · Not configured";
+        const evidenceLine=(s)=>{const p=document.createElement("p");p.className="lc-hint";p.textContent=s;evidenceRows.append(p);};
+        if(ev?.baseline){const b=ev.baseline;evidenceLine("July report · "+b.as_of+" · VL "+creditFormat(b.vacation)+" · SL "+creditFormat(b.sick)+" · FL "+b.forced_reported+" · SPL "+b.spl_reported+" · WL "+b.wellness_reported+" (annual fractions not yet verified)");}
+        for(const r of ev?.tracker||[])evidenceLine((r.type||"Type missing")+" · "+r.dates+" · "+(r.days_reported||"Days missing")+" · "+r.status+(r.remarks?" · "+r.remarks:""));
+        for(const r of ev?.wellness||[])evidenceLine("COS Wellness Leave · "+r.reported_times+" reported times · "+r.dates+" (not necessarily days)");
+        if(!ev?.identity_matched)evidenceLine("No uniquely matched source record. Check employee name and source availability.");
         $("lc-balances").replaceChildren(...creditRows.map(row=>{
           const item=document.createElement("div"),label=document.createElement("span"),value=document.createElement("strong"),note=document.createElement("small");
-          label.textContent=row.label;value.textContent=row.snapshot?creditFormat(row.snapshot.balance):"Not certified";
-          note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Needs reconciliation":"As of "+dateText(row.snapshot.as_of)):"";
+          label.textContent=row.label;
+          const provisional=row.bucket==="vacation"?sourceEvidence?.baseline?.vacation:row.bucket==="sick"?sourceEvidence?.baseline?.sick:null;
+          value.textContent=row.snapshot?creditFormat(row.snapshot.balance):provisional!=null?creditFormat(provisional):"Not certified";
+          note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Needs reconciliation":"As of "+dateText(row.snapshot.as_of)):provisional!=null?"Provisional · "+dateText(sourceEvidence.baseline.as_of):"";
           item.append(label,value,note);return item;
         }));
         const select=creditForm.elements.bucket;select.replaceChildren(...creditRows.map(r=>new Option(r.label,r.bucket)));
