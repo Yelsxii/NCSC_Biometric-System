@@ -39,10 +39,11 @@ class CreditTests(unittest.TestCase):
         rows=[{"name":"Doe Jane Quinn","as_of":"2026-07-31","vacation":"14.881","sick":"15.000","spl_reported":"2/3"}]
         with patch("app.leave_credits.baseline_rows",return_value=rows):
             p=july_candidates(self.con)
-            self.assertEqual([r["bucket"] for r in p["pending"]],["sick"])
-            self.assertEqual(verify_july_in_transaction(self.con,JulyVerification(token=p["token"]),1)["saved"],1)
+            self.assertEqual([r["bucket"] for r in p["pending"]],["sick","special_privilege"])
+            self.assertEqual(verify_july_in_transaction(self.con,JulyVerification(token=p["token"]),1)["saved"],2)
             self.assertEqual(latest(self.con,"1","vacation",0)["balance"],20)
             self.assertEqual(latest(self.con,"1","sick",0)["balance"],15)
+            self.assertEqual(latest(self.con,"1","special_privilege",2026)["balance"],1)
             self.assertEqual(july_candidates(self.con)["pending"],[])
             with self.assertRaises(HTTPException):
                 verify_july_in_transaction(self.con,JulyVerification(token=p["token"]),1)

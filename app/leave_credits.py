@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 from app.forced_leave import forced_summary
-from app.leave_sources import overview as source_overview, baseline_rows, matched_baseline
+from app.leave_sources import overview as source_overview, baseline_rows, matched_baseline, july_annual_usage
 import hashlib
 
 BUCKETS = {"vacation":"Vacation Leave","sick":"Sick Leave","wellness":"Wellness Leave",
@@ -140,7 +140,7 @@ def employee_balances(code,year=None):
         return {"year":year or today().year,"balances":balances(con,code,year or today().year),"mandatory":forced_summary(con,code,year or today().year) if any(r["bucket"]=="vacation" for r in balances(con,code,year or today().year)) else None}
 
 def july_candidates(con):
-    """Read the fixed report; never infer ambiguous annual fractions."""
+    """Read fixed July report; annual SPL/WL fractions represent utilization."""
     roster=con.execute("SELECT employee_code,display_name FROM employees").fetchall()
     rows=baseline_rows()
     permanent=con.execute("""SELECT e.employee_code,e.display_name FROM employees e
@@ -156,17 +156,22 @@ def july_candidates(con):
         if not baseline:
             unmatched.append(employee["display_name"])
             continue
-        for bucket in ("vacation","sick"):
+        annual=july_annual_usage(baseline)
+        for bucket in ("vacation","sick","special_privilege","wellness"):
+            keyyear=2026 if bucket in ANNUAL_CAP else 0
+            if keyyear and bucket not in annual:
+                invalid.append({"name":employee["display_name"],"bucket":bucket})
+                continue
             # Do not recreate any prior entry, including an undone adjustment.
-            if con.execute("SELECT 1 FROM leave_credit_entries WHERE employee_code=? AND bucket=? AND credit_year=0",(code,bucket)).fetchone():
+            if con.execute("SELECT 1 FROM leave_credit_entries WHERE employee_code=? AND bucket=? AND credit_year=?",(code,bucket,keyyear)).fetchone():
                 existing+=1
                 continue
             try:
-                payload=CreditInput(employee_code=str(code),bucket=bucket,year=0,balance=baseline.get(bucket),as_of=date(2026,7,31))
+                payload=CreditInput(employee_code=str(code),bucket=bucket,year=keyyear,balance=annual[bucket]["remaining"] if keyyear else baseline.get(bucket),as_of=date(2026,7,31))
             except (ValueError,TypeError):
                 invalid.append({"name":employee["display_name"],"bucket":bucket})
                 continue
-            pending.append({"employee_code":str(code),"name":employee["display_name"],"bucket":bucket,
+            pending.append({"employee_code":str(code),"name":employee["display_name"],"bucket":bucket,"year":keyyear,
                             "balance":str(payload.balance),"as_of":"2026-07-31"})
     token=hashlib.sha256(json.dumps(pending,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     return {"pending":pending,"existing":existing,"unmatched":unmatched,"invalid":invalid,"token":token,"source_rows":len(rows)}
@@ -185,7 +190,7 @@ def verify_july_in_transaction(con,payload,actor):
         raise HTTPException(409,"The July verification list changed. Review it again before saving.")
     for row in preview["pending"]:
         con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
-                     VALUES(?,?,0,?,?,?,?)""",(row["employee_code"],row["bucket"],int(Decimal(row["balance"])*1000),
+                     VALUES(?,?,?,?,?,?,?)""",(row["employee_code"],row["bucket"],row["year"],int(Decimal(row["balance"])*1000),
                      row["as_of"],"July 31, 2026 historical leave report — HR verified (batch)",actor))
     return {"saved":len(preview["pending"]),"existing":preview["existing"]}
 

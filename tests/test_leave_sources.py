@@ -20,6 +20,16 @@ class LeaveSourceTests(unittest.TestCase):
         self.assertEqual(wellness[0]["reported_times"],"3")
         self.assertEqual(wellness[0]["dates"],"Feb 18-20")
 
+    def test_july_fractions_use_reported_utilization(self):
+        from app.leave_sources import july_annual_usage
+        data={"as_of":"2026-07-31","wellness_reported":"4/5","spl_reported":"2/3","forced_reported":"0/5"}
+        annual=july_annual_usage(data)
+        self.assertEqual(annual["wellness"],{"used":4,"entitlement":5,"remaining":1})
+        self.assertEqual(annual["special_privilege"]["remaining"],1)
+        self.assertEqual(annual["mandatory"]["used"],0)
+        self.assertNotIn("wellness",july_annual_usage(dict(data,wellness_reported="6/5")))
+        self.assertEqual(july_annual_usage(dict(data,as_of="2025-07-31")),{})
+
     def test_july_matching_requires_unique_identity_and_date(self):
         from app.leave_sources import matched_baseline
         roster=[{"employee_code":"1","display_name":"JANE Q. DOE"}]

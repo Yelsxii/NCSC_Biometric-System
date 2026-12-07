@@ -150,6 +150,23 @@ def matched_baseline(roster, rows, code):
         return None
     return {k:v for k,v in candidate.items() if k!="name"}
 
+def july_annual_usage(baseline):
+    """The July report fractions are used/entitlement per HR's reporting
+    convention selected for this baseline. Do not substitute DTR counts."""
+    if not baseline or baseline.get("as_of") != "2026-07-31":
+        return {}
+    result = {}
+    for bucket, field, cap in (("wellness","wellness_reported",5),
+                               ("special_privilege","spl_reported",3),
+                               ("mandatory","forced_reported",5)):
+        m = re.fullmatch(r"\s*(\d+)\s*/\s*(\d+)\s*", str(baseline.get(field) or ""))
+        if not m:
+            continue
+        used, total = map(int,m.groups())
+        if total == cap and 0 <= used <= cap:
+            result[bucket] = {"used":used,"entitlement":cap,"remaining":cap-used}
+    return result
+
 def cos_wellness_summary(rows):
     """The 2026 tracker totals include planned dates; never certify or post them."""
     if len(rows) != 1:
@@ -179,11 +196,13 @@ def overview(con, code, year):
     state = local_snapshot()
     out = {"configured":snapshot_path().is_file(),
            "available":state is not None,"checked_at":state.get("captured_at") if state else None,
-           "baseline":None,"tracker":[],"wellness":[],"cos_wellness":None,"identity_matched":False}
+           "baseline":None,"tracker":[],"wellness":[],"cos_wellness":None,"july_annual":{},"identity_matched":False}
     if year >= 2026:
         out["baseline"]=matched_baseline(roster,baseline_rows(),code)
         if out["baseline"] and year!=2026:
             out["baseline"]={k:v for k,v in out["baseline"].items() if k in ("vacation","sick","as_of")}
+    if year == 2026:
+        out["july_annual"]=july_annual_usage(out["baseline"])
     if not unique or year != 2026:
         out["identity_matched"]=bool(out["baseline"])
         return out

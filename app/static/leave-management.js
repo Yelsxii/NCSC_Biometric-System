@@ -493,8 +493,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const r=await request("leave/credits/july");
         if(owner!==identity()||!julyDialog.open)return;
         julyToken=r.pending.length?r.token:null;
-        $("lc-july-note").textContent=r.pending.length?r.pending.length+" VL/SL balances to verify as of July 31, 2026. This does not certify current balances.":r.source_rows?"No new numerical balances to record.":"Local July baseline is missing or unreadable.";
-        for(const entry of r.pending){const tr=$("lc-july-rows").insertRow();for(const value of [entry.name,entry.bucket==="vacation"?"VL":"SL",entry.balance])tr.insertCell().textContent=value;}
+        $("lc-july-note").textContent=r.pending.length?r.pending.length+" VL/SL/SPL/WL balances to verify as of July 31, 2026. This does not certify current balances.":r.source_rows?"No new numerical balances to record.":"Local July baseline is missing or unreadable.";
+        for(const entry of r.pending){const tr=$("lc-july-rows").insertRow();for(const value of [entry.name,({vacation:"VL",sick:"SL",special_privilege:"SPL",wellness:"WL"})[entry.bucket]||entry.bucket,entry.balance])tr.insertCell().textContent=value;}
         $("lc-july-issues").textContent=[r.existing?r.existing+" existing balances retained.":"",r.unmatched.length?"Unmatched: "+r.unmatched.join(", "):"",r.invalid.length?"Invalid or missing: "+r.invalid.map(x=>x.name+" ("+x.bucket+")").join(", "):""].filter(Boolean).join(" ");
       }catch(e){if(owner===identity())showJulyError(e.message);}
       finally{if(owner===identity()){setCreditBusy(false);julySave.disabled=!julyToken;}}
@@ -520,13 +520,31 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const b=evidence?.baseline;
       const cos=row.bucket==="wellness"?evidence?.cos_wellness:null;
       const defaultDate=row.year? (day.slice(0,4)>String(row.year)?String(row.year)+"-12-31":day):day;
-      if(row.snapshot)return {kind:"recorded",amount:row.snapshot.balance,display:cos?Number(row.snapshot.balance).toLocaleString("en-PH",{maximumFractionDigits:3}):lcFormat(row.snapshot.balance),asOf:row.snapshot.as_of};
+      if(row.snapshot)return {kind:"recorded",amount:row.snapshot.balance,display:["wellness","special_privilege"].includes(row.bucket)?Number(row.snapshot.balance).toLocaleString("en-PH",{maximumFractionDigits:3}):lcFormat(row.snapshot.balance),asOf:row.snapshot.as_of};
       if(cos)return {kind:"cos",amount:cos.remaining,display:Number(cos.remaining).toLocaleString("en-PH",{maximumFractionDigits:3}),asOf:defaultDate};
       const amount=row.bucket==="vacation"?b?.vacation:row.bucket==="sick"?b?.sick:null;
       if(amount!=null&&b?.as_of)return {kind:"july",amount,display:lcFormat(amount),asOf:b.as_of};
+      const annual=evidence?.july_annual?.[row.bucket];
+      if(row.year===2026&&annual&&b?.as_of)return {kind:"july",amount:annual.remaining,display:String(annual.remaining),asOf:b.as_of};
       const reported=row.bucket==="wellness"?b?.wellness_reported:row.bucket==="special_privilege"?b?.spl_reported:null;
       if(reported!=null&&String(reported).trim()!=="")return {kind:"reported",amount:null,display:String(reported),asOf:defaultDate};
       return {kind:"unknown",amount:null,display:"—",asOf:defaultDate};
+    }
+    function annualCreditProgress(bucket,source){
+      const cap=({wellness:5,special_privilege:3})[bucket];
+      if(!cap||source.amount==null||!Number.isFinite(Number(source.amount)))return null;
+      const remaining=Number(source.amount);
+      if(remaining<0||remaining>cap)return null;
+      return {used:cap-remaining,remaining,cap};
+    }
+    function creditSegments(used,cap,label){
+      const bar=document.createElement("span");
+      bar.className="lc-credit-segments";bar.setAttribute("role","img");bar.setAttribute("aria-label",label);bar.title=label;
+      for(let i=0;i<cap;i++){const segment=document.createElement("span"),fill=document.createElement("span");
+        segment.className="lc-credit-segment";fill.className="lc-credit-used";
+        fill.style.width=(Math.max(0,Math.min(1,used-i))*100)+"%";segment.append(fill);bar.append(segment);
+      }
+      return bar;
     }
     function sameHistoricalBalance(row,f){
       const source=creditValue(row,sourceEvidence,localDay());
@@ -648,11 +666,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           item.className="live-kpi lc-credit-card";
           item.dataset.state=row.snapshot?(row.snapshot.needs_reconciliation?"review":"recorded"):(source.kind==="unknown"?"empty":"provisional");
           note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Review needed":dateText(row.snapshot.as_of)):source.kind==="unknown"?"Not recorded":source.kind==="cos"?"Tracker remaining · provisional":"Provisional";
+          const progress=annualCreditProgress(row.bucket,source);
+          if(progress){const fmt=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
+            const utilization=fmt(progress.used)+"/"+progress.cap+" used";
+            const status=source.kind==="cos"?"tracker":source.kind==="july"?"Jul 31 · provisional":row.snapshot?.needs_reconciliation?"review needed":"recorded";
+            note.textContent=(source.kind==="cos"?fmt(progress.used)+"/"+progress.cap+" reported":utilization)+" · "+status;
+          }
           if(source.kind==="cos")note.title="2026 COS Wellness Leave tracker: "+ev.cos_wellness.reported+" reported against "+ev.cos_wellness.entitlement+" days. Includes planned dates; not a certified current balance.";
           else if(source.kind==="july")note.title="July 31, 2026 historical balance; succeeding changes not included.";
           else if(source.kind==="reported")note.title="Historical fraction; meaning of used versus remaining days not verified.";
           else note.title=note.textContent;
-          const content=document.createElement("span"),flow=document.createElement("span");content.className="kpi-text";flow.className="kpi-glass-flow";flow.setAttribute("aria-hidden","true");content.append(label,value,note);item.append(flow,content,creditIcon(row.bucket));item.addEventListener("click",()=>openCreditSettings(row.bucket));return item;
+          const content=document.createElement("span"),flow=document.createElement("span");content.className="kpi-text";flow.className="kpi-glass-flow";flow.setAttribute("aria-hidden","true");content.append(label,value,note);if(progress){const label=(source.kind==="cos"?"Reported usage including planned dates: ":"Utilized: ")+progress.used+" of "+progress.cap+"; remaining "+progress.remaining;content.append(creditSegments(progress.used,progress.cap,label));}item.append(flow,content,creditIcon(row.bucket));item.addEventListener("click",()=>openCreditSettings(row.bucket));return item;
         }));
         hasMandatory=!!result.mandatory;
         const select=bucketSelect;select.replaceChildren(...creditRows.map(r=>new Option(r.label,r.bucket)));if(hasMandatory)select.append(new Option("Mandatory / Forced Leave","mandatory"));
@@ -679,20 +703,21 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         if(result.mandatory){
           const m=result.mandatory,f=forcedForm.elements;
           forcedForm.reset();
-          $("lc-mandatory-value").textContent=m.used==null?(ev?.baseline?.forced_reported||"—"):Number(m.used).toLocaleString("en-PH",{maximumFractionDigits:3})+" / 5";
-          $("lc-mandatory-progress").hidden=m.used==null;
-          $("lc-mandatory-progress").value=m.used??0;
+          const julyForced=ev?.july_annual?.mandatory,shownUsed=m.used??julyForced?.used;
+          $("lc-mandatory-value").textContent=shownUsed==null?(ev?.baseline?.forced_reported||"—"):Number(shownUsed).toLocaleString("en-PH",{maximumFractionDigits:3})+"/5";
+          const oldProgress=$("lc-mandatory-progress");oldProgress.hidden=true;
+          if(shownUsed!=null)oldProgress.after(creditSegments(Number(shownUsed),5,shownUsed+" of 5 mandatory days utilized"+(m.used==null?" (July report)":"")));
           $("lc-mandatory-note").textContent=(m.used==null?(ev?.baseline?.forced_reported?"Reported at July 31 · verify utilization":"Annual utilization not verified"):creditFormat(m.remaining)+" outstanding · "+m.obligation)+(m.scheduled?" · "+m.scheduled+" days in other filings (not certified as used)":"")+(m.needs_reconciliation||m.uncertain?" · Review needed":"")+(m.closed?" · Year closed":"");
           const mandatoryNote=$("lc-mandatory-note"),mandatoryCard=$("lc-mandatory-overview");
           mandatoryNote.title=mandatoryNote.textContent;
           mandatoryCard.dataset.state=m.used==null?(ev?.baseline?.forced_reported?"provisional":"empty"):(m.needs_reconciliation||m.uncertain?"review":"recorded");
-          mandatoryNote.textContent=m.used==null?(ev?.baseline?.forced_reported?"Provisional":"Not recorded"):(m.needs_reconciliation||m.uncertain?"Review needed":m.closed?"Year closed":creditFormat(m.remaining)+" outstanding");
-          f.used.value=m.used??"";f.protected.value=m.protected??0;
-          f.obligation.value=m.obligation;f.as_of.value=m.as_of||(Number(year.value)===Number(localDay().slice(0,4))?localDay():"");
+          mandatoryNote.textContent=m.used==null?(julyForced?"Used · Jul 31 · provisional":ev?.baseline?.forced_reported?"Provisional":"Not recorded"):(m.needs_reconciliation||m.uncertain?"Review needed":m.closed?"Year closed":creditFormat(m.remaining)+" outstanding");
+          f.used.value=m.used??julyForced?.used??"";f.protected.value=m.protected??0;
+          f.obligation.value=m.obligation;f.as_of.value=m.as_of||(julyForced?ev.baseline.as_of:(Number(year.value)===Number(localDay().slice(0,4))?localDay():""));
           f.reference.value="";f.closed.checked=!!m.closed;
           f.forfeited_credits.value=m.forfeited_credits??0;
           $("lc-forfeiture-field").hidden=!f.closed.checked;
-          $("lc-forced-status").textContent=(m.used==null?"No certified annual record.":creditFormat(m.used)+"/5 utilized · "+creditFormat(m.remaining)+" outstanding")+(m.needs_reconciliation||m.uncertain?" · Reconcile prior filings.":"")+(m.suggested_obligation?" · Current VL suggests "+m.suggested_obligation+"; verify exceptions.":"");
+          $("lc-forced-status").textContent=(m.used==null?(julyForced?"July report: "+julyForced.used+"/5 used · verify applicability before saving.":"No certified annual record."):creditFormat(m.used)+"/5 utilized · "+creditFormat(m.remaining)+" outstanding")+(m.needs_reconciliation||m.uncertain?" · Reconcile prior filings.":"")+(m.suggested_obligation?" · Current VL suggests "+m.suggested_obligation+"; verify exceptions.":"");
         }
         $("lc-history").hidden=true;
         $("lc-history-toggle").hidden=false;$("lc-history-empty").hidden=!!result.history.length;

@@ -714,3 +714,11 @@
 #lc-july-dialog #lc-july-issues{margin-top:10px}
 #lc-july-dialog .lc-actions{display:flex;justify-content:flex-end;margin-top:14px}
 #lc-july-dialog .preview-close{display:grid;place-items:center;border:0;border-radius:50%;width:32px;height:32px;background:#f8e5eb;color:#b42d4e;cursor:pointer}
+
+/* Annual usage meters share the existing card grid and glass states. */
+.workspace #leave-credit-register .live-kpi .lc-credit-segments{display:flex;gap:3px;width:100%;max-width:150px;margin-top:3px;min-height:5px;pointer-events:none}
+.workspace #leave-credit-register .live-kpi .lc-credit-segment{display:block;flex:1;min-width:0;height:5px;border-radius:4px;background:color-mix(in srgb,var(--status-color) 32%,#e0f3ed);overflow:hidden}
+.workspace #leave-credit-register .live-kpi .lc-credit-used{display:block;height:100%;background:#879bb4;border-radius:4px}
+.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .lc-credit-segment{background:rgba(198,245,222,.88)}
+.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .lc-credit-used{background:rgba(255,255,255,.34)}
+.workspace #leave-credit-register .live-kpi #lc-mandatory-progress[hidden]{display:none!important}
