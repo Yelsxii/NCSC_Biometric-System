@@ -1238,7 +1238,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   function showReviewHistory(r){
     const history=$("leave-review-history");history.replaceChildren();
-    function field(label,value){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;div.append(name,data);history.append(div);}
+    function field(label,value,help=""){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;if(help){data.title=help;data.setAttribute("aria-label",value+". "+help);}div.append(name,data);history.append(div);}
     if(r.leave_type==="Maternity Leave"&&r.calculation?.maternity_basis){field("Maternity entitlement",r.calculation.maternity_basis);if(r.calculation.allocated_days)field("Allocated days",String(r.calculation.allocated_days));}
     else if(r.leave_type==="Maternity Leave"&&r.calculation?.possible_allocated_days){field("Possible allocation",r.calculation.possible_allocated_days+" day(s) · unverified");}
     if(r.leave_type==="Vacation Leave"){
@@ -1246,7 +1246,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       field(r.detail_option==="Abroad"?"Country / destination":"Location",r.details);
     }
     const m=r.calculation?.mandatory_preview;
-    if(m){field("Mandatory leave",m.used==null?"Not certified":creditFormat(m.used)+"/5 utilized · "+creditFormat(m.remaining)+" outstanding");field("VL charge estimate",creditFormat(r.calculation?.vl_charge_estimate));if(m.needs_reconciliation||m.uncertain)field("Annual compliance","HR reconciliation required");}
+    if(m){
+      const report=m.used==null?m.reported:null;
+      const used=m.used??report?.used, remaining=m.used!=null?m.remaining:report?.remaining;
+      const count=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
+      const explanation=report?"Historical reported utilization; HR certification pending.": "Recorded mandatory leave utilization.";
+      field("Mandatory leave",used==null?"Awaiting verification":count(used)+"/5 used · "+count(remaining)+" remaining",explanation);
+      const charge=r.calculation?.vl_charge_estimate;
+      if(charge!=null)field(r.utilization_confirmed?"VL charge":"VL charge (estimate)",count(charge)+(Number(charge)===1?" day":" days"),r.utilization_confirmed?"Confirmed utilization.":"Estimated charge if this leave is utilized; no deduction yet.");
+      if(m.obligation==="unverified"||m.used==null||m.needs_reconciliation||m.uncertain)field("Credit verification","Required");
+    }
     if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);
     else if(!mappedDetailTypes.has(r.leave_type))field("Employee notes",r.details);
     if(isAllocation(r.leave_type,r.details)||r.leave_type===allocationLabel)field("Allocation verification","Approved CS Form 6a, recipient and remaining days must be verified by HR.");
@@ -1371,12 +1380,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         "Maternity duration includes weekends and holidays; Section 6.C retains the scheduled working-day count, not the statutory calendar-day benefit. HR must confirm the applicable period and form convention.",
         "The selected date span is not an entitlement calculation. HR must verify the applicable leave period and chargeable days."
       ]);
+      // The mandatory summary already conveys these verification requirements.
+      // Keep the original warnings in the backend calculation and HR checks.
+      if(selected.calculation?.mandatory_preview){
+        routine.add("HR must certify annual mandatory leave applicability (10 VL credits or applicable exception).");
+        routine.add("Annual mandatory leave utilization has not yet been certified.");
+        routine.add("Prior VL/FL filings require annual compliance reconciliation.");
+      }
       const activeReview=["pending","recommended"].includes(selected.status);
       // Closed, returned or archived applications no longer require review.
       // For approved forms keep only actual missing printable-field warnings.
       const archived=rows.some(r=>r.reference===ref&&r.archived);
       const exceptions=(result.warnings||[]).filter(w=>!routine.has(w)&&!archived&&(
-        activeReview||(selected.status==="approval_recorded"&&(/too long for its original field|could not be positioned safely|^Working-day count unavailable/i.test(w)))
+        activeReview||(selected.status==="approval_recorded"&&(/too long for its original field|Position requires a shorter HR-approved designation|could not be positioned safely|^Working-day count unavailable/i.test(w)))
       )).map(conciseLeaveNote);
       const notice=$("leave-form-preview-warnings");
       notice.replaceChildren(...exceptions.map(message=>{

@@ -4,7 +4,7 @@ import pdfplumber
 import pytest
 from reportlab.pdfgen import canvas
 
-from app.leave_print import position_slot
+from app.leave_print import position_slot, fit_position_text
 
 
 @pytest.mark.parametrize("mode", ["text", "separated", "vector", "gap", "joined", "original", "letterspaced"])
@@ -37,3 +37,15 @@ def test_position_slot_preserves_salary_boundary(mode):
         slot=position_slot(pdf.pages[0],[130,128,200,140])
         assert 295<=slot[0]<slot[2]<=420
         assert slot[2]-slot[0]>=30
+
+
+@pytest.mark.parametrize("width", [90, 110, 140])
+def test_long_position_fits_without_losing_designation(width):
+    from reportlab.pdfbase import pdfmetrics
+    value="Administrative Assistant III (Secretary III)"
+    result=fit_position_text(value,"Helvetica-Bold",8.5,width,10)
+    assert result is not None
+    text,size,scale=result
+    assert "III (Secretary III)" in text
+    assert pdfmetrics.stringWidth(text,"Helvetica-Bold",size)*scale/100 <= width + 1e-6
+    assert size>=7 and scale>=65

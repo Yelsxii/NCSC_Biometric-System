@@ -249,6 +249,11 @@ def get_leave(reference, code=None):
         calculation=calculation_for_row(con,row) if row is not None else None
         if row is not None and row["leave_type"] in (FL,VL) and row["status"] in ("pending","recommended"):
             calculation=live_vl_review(con,row)
+        # Display-only historical evidence, identical to the employee filing
+        # summary and HR register. Never use it to certify or post credits.
+        mandatory=calculation.get("mandatory_preview") if calculation else None
+        if mandatory is not None and mandatory.get("used") is None:
+            mandatory["reported"]=mandatory_report(con,row["employee_code"],mandatory["year"])
     if row is None:
         raise HTTPException(404, "Leave application not found.")
     return view(row, True) | state | {"calculation":calculation} | {"recommendation": recommendation["action"] if recommendation else None,

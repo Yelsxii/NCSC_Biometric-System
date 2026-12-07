@@ -259,6 +259,32 @@ def draw_tick(c,box):
     c.drawPath(tick,stroke=1,fill=0)
 
 
+def fit_position_text(value, font, preferred, width, height):
+    """Preserve rank and parenthetical designation inside the original line."""
+    import re
+    from reportlab.pdfbase import pdfmetrics
+    actual=min(preferred,height*.95)
+    floor=min(actual,7.0)
+    while actual>floor and pdfmetrics.stringWidth(value,font,actual)>width:
+        actual=max(floor,actual-.25)
+    measured=pdfmetrics.stringWidth(value,font,actual)
+    if measured<=width:
+        return value,actual,100.0
+    # Prefer the full designation with modest horizontal compression.
+    if width/measured>=.78:
+        return value,actual,100*width/measured
+    # Use recognizable word abbreviations only; retain rank, numerals,
+    # parenthetical assignment, and the full title in the filing record.
+    short=re.sub(r"\bAdministrative\b","Admin.",value,flags=re.I)
+    short=re.sub(r"\bAssistant\b","Asst.",short,flags=re.I)
+    short=re.sub(r"\bOfficer\b","Off.",short,flags=re.I)
+    measured_short=pdfmetrics.stringWidth(short,font,actual)
+    if measured_short and width/measured_short>=.72:
+        return short,actual,min(100.0,100*width/measured_short)
+    if width/measured>=.65:
+        return value,actual,100*width/measured
+    return None
+
 def _build_leave_pdf(row, folder=TEMPLATE):
     from pypdf import PdfReader, PdfWriter
     from pypdf.generic import NameObject, DictionaryObject
@@ -291,6 +317,19 @@ def _build_leave_pdf(row, folder=TEMPLATE):
         x0,y0,x1,y1=slots[key]
         w=x1-x0-3
         actual=preferred_size if preferred_size is not None else size
+        # Position has its own bounded fitting strategy because official
+        # designations can be longer than the original single-line field.
+        if key=="position":
+            fitted=fit_position_text(value,font,actual,w,y1-y0)
+            if fitted is None:
+                warnings.append("Position requires a shorter HR-approved designation for the original field.")
+                return
+            value,actual,scale=fitted
+            c.setFillColorRGB(0,0,0)
+            t=c.beginText(x0+1.5,936-((y0+y1)/2+actual*.32))
+            t.setFont(font,actual);t.setHorizScale(scale);t.textOut(value)
+            c.drawText(t)
+            return
         # Only inserted answers are bold; keep the original artwork intact.
         actual=min(actual,(y1-y0)*.95)
         # Shrink only enough to fit the original field.
