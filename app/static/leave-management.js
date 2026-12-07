@@ -478,7 +478,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     text("lc-employee-balance",creditFormat(snap?.balance));
     text("lc-employee-remainder",creditFormat(current?.projected));
     const note=$("lc-employee-note");
-    note.textContent=snap?.balance==null?"No certified balance available.":snap.needs_reconciliation?"HR reconciliation required after a subsequent approval.":"Certified as of "+dateText(snap.as_of)+". Estimate excludes other pending requests.";
+    const balanceDetail=snap?.balance==null?"No certified balance available.":"Last certified balance"+(snap.as_of?" as of "+dateText(snap.as_of):"")+(snap.needs_reconciliation?". HR reconciliation required after a subsequent approval.":".");
+    $("lc-employee-balance").title=balanceDetail;
+    $("lc-employee-remainder").title="Estimated remainder; excludes other pending requests.";
+    note.textContent=snap?.balance==null?"Not certified":snap.needs_reconciliation?"HR reconciliation required":current?.projected<0?"Estimated insufficient credits":"";
+    note.hidden=!note.textContent;
+    if(snap?.as_of&&snap.balance!=null){
+      $("lc-employee-year").textContent="As of "+dateText(snap.as_of);
+    }
     $("lc-employee-remainder").classList.toggle("lc-negative",current?.projected<0);
     const mandatory=$("lc-forced-summary"),show=type==="Mandatory/Forced Leave"||type==="Vacation Leave";
     mandatory.hidden=!show;
@@ -488,7 +495,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("lc-forced-used",m?.used==null?"—":creditFormat(m.used)+"/5");
       text("lc-forced-remaining",creditFormat(m?.remaining));
       const status=m?.obligation==="required"||m?.obligation==="monetization"?"Required":m?.obligation==="optional"?"Optional":m?.obligation==="separated"?"Separation exception":"Applicability not certified";
-      $("lc-forced-note").textContent=m?.used==null?"Annual utilization not certified.":status+(m.closed?" · Year closed":m.needs_reconciliation||m.uncertain?" · HR reconciliation required":m.scheduled?" · "+m.scheduled+" days in other filings":"")+(m.projected!=null?" · Projected "+m.projected+"/5":"");
+      const forcedNote=$("lc-forced-note");
+      const detail=m?.used==null?"Annual utilization not certified.":status+(m.closed?" · Year closed":m.needs_reconciliation||m.uncertain?" · HR reconciliation required":m.scheduled?" · "+m.scheduled+" days in other filings":"")+(m.projected!=null?" · Projected "+m.projected+"/5":"");
+      mandatory.title=detail;
+      forcedNote.textContent=m?.needs_reconciliation||m?.uncertain?"HR reconciliation required":m?.used==null?"Not certified":m.closed?"Year closed":m.obligation==="optional"||m.obligation==="separated"||m.obligation==="monetization"?status:m.scheduled?"Other filings: "+m.scheduled+" days":"";
+      forcedNote.hidden=!forcedNote.textContent;
     }
   }
   if(admin){

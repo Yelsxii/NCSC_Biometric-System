@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=67">
   <link rel="stylesheet" href="/static/employee-portal.css?v=93">
-  <link rel="stylesheet" href="/static/leave-management.css?v=98-compact-notes">
+  <link rel="stylesheet" href="/static/leave-management.css?v=99-compact-summary">
   <link rel="stylesheet" href="/static/picker-theme.css?v=16-shared-glass">
   <script src="/static/aja-archive-selection.js?v=6" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
@@ -18,7 +18,7 @@
   <script src="/static/action-feedback.js?v=1" defer></script>
   <script src="/static/employee-portal.js?v=90-picker-ranges" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=89-uniform-notes" defer></script>
+  <script src="/static/leave-management.js?v=90-compact-summary" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -263,7 +263,7 @@
             <dl><dt>To</dt><dd id="leave-summary-end">—</dd></dl>
           </div>
         </div>
-        <dl class="filing-summary-metrics leave-summary-metrics"><div><dt id="leave-summary-days-label">Working days</dt><dd id="leave-summary-days" class="leave-day-total">—</dd></div><div><dt>Commutation</dt><dd id="leave-summary-commutation">Not requested</dd></div></dl><section id="leave-credit-summary" class="lc-employee-summary" hidden aria-label="Leave credit balance"><div class="lc-credit-heading">Leave credits <span id="lc-employee-year"></span></div><dl><div><dt>Last certified balance</dt><dd id="lc-employee-balance">—</dd></div><div><dt>Estimated remainder</dt><dd id="lc-employee-remainder">—</dd></div></dl><p id="lc-employee-note"></p><div id="lc-forced-summary" hidden><div class="lc-credit-heading">Mandatory leave <span id="lc-forced-year"></span></div><dl><div><dt>Certified utilized</dt><dd id="lc-forced-used">—</dd></div><div><dt>Outstanding days</dt><dd id="lc-forced-remaining">—</dd></div></dl><p id="lc-forced-note"></p></div></section>
+        <dl class="filing-summary-metrics leave-summary-metrics"><div><dt id="leave-summary-days-label">Working days</dt><dd id="leave-summary-days" class="leave-day-total">—</dd></div><div><dt>Commutation</dt><dd id="leave-summary-commutation">Not requested</dd></div></dl><section id="leave-credit-summary" class="lc-employee-summary" hidden aria-label="Leave credit balance"><div class="lc-credit-heading">Leave credits <span id="lc-employee-year"></span></div><dl><div><dt>Last certified balance</dt><dd id="lc-employee-balance">—</dd></div><div><dt title="Estimate excludes other pending requests.">Estimated remainder</dt><dd id="lc-employee-remainder">—</dd></div></dl><p id="lc-employee-note"></p><div id="lc-forced-summary" hidden><div class="lc-credit-heading">Mandatory leave <span id="lc-forced-year"></span></div><dl><div><dt>Certified utilized</dt><dd id="lc-forced-used">—</dd></div><div><dt>Outstanding days</dt><dd id="lc-forced-remaining">—</dd></div></dl><p id="lc-forced-note"></p></div></section>
       </div>
     </section>
   </aside></div></div>
