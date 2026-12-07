@@ -50,7 +50,7 @@ class CreditInput(BaseModel):
 
 def latest(con,code,bucket,year):
     row=con.execute("""SELECT id,balance_units,as_of,reference,recorded_at FROM leave_credit_entries
-        WHERE employee_code=? AND bucket=? AND credit_year=? ORDER BY id DESC LIMIT 1""",(code,bucket,year)).fetchone()
+        WHERE employee_code=? AND bucket=? AND credit_year=? AND NOT EXISTS (SELECT 1 FROM leave_credit_reversals v WHERE v.entry_id=leave_credit_entries.id) ORDER BY id DESC LIMIT 1""",(code,bucket,year)).fetchone()
     if not row:
         return None
     return {"id":row["id"],"balance":row["balance_units"]/1000,"as_of":row["as_of"],
@@ -150,10 +150,13 @@ def admin_credits(code=None,year=None):
             return {"employees":employees,"year":year}
         if code not in {e["employee_code"] for e in employees}:
             raise HTTPException(404,"Eligible employee not found.")
-        history=[dict(r)|{"balance":r["balance_units"]/1000} for r in con.execute("""SELECT id,bucket,credit_year,
-            balance_units,as_of,reference,recorded_at FROM leave_credit_entries WHERE employee_code=?
-            AND credit_year IN (0,?) ORDER BY id DESC LIMIT 100""",(code,year))]
+        history=[dict(r)|{"balance":r["balance_units"]/1000} for r in con.execute("""SELECT e.id,e.bucket,e.credit_year,
+            e.balance_units,e.as_of,e.reference,e.recorded_at,v.reversed_at,v.reason AS reversal_reason FROM leave_credit_entries e LEFT JOIN leave_credit_reversals v ON v.entry_id=e.id WHERE e.employee_code=?
+            AND e.credit_year IN (0,?) ORDER BY e.id DESC LIMIT 100""",(code,year))]
         rows=balances(con,code,year,True)
+        active_ids={r["snapshot"]["id"] for r in rows if r["snapshot"] and r["bucket"] in ANNUAL_CAP}
+        for entry in history:
+            entry["can_undo"]=entry["id"] in active_ids and not entry["reversed_at"]
         vacation=next((r["snapshot"] for r in rows if r["bucket"]=="vacation"),None)
         return {"year":year,"balances":rows,"history":history,
                 "source_evidence":source_overview(con,code,year),
@@ -173,6 +176,40 @@ def record_credit(payload,actor):
         cur=con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
           VALUES(?,?,?,?,?,?,?)""",(payload.employee_code,payload.bucket,payload.year,int(payload.balance*1000),payload.as_of.isoformat(),payload.reference,actor))
         return {"id":cur.lastrowid}
+
+class CreditUndoInput(BaseModel):
+    model_config={"extra":"forbid","str_strip_whitespace":True}
+    employee_code: str = Field(min_length=1,max_length=64)
+    year: int = Field(ge=2000,le=2100)
+    entry_id: int = Field(gt=0)
+
+def undo_credit_in_transaction(con,payload,actor):
+    # Reverse only the latest active annual balance, never accumulated VL/SL
+    # (which can be referenced by a mandatory leave settlement).
+    row=con.execute("SELECT * FROM leave_credit_entries WHERE id=? AND employee_code=? AND credit_year=?",
+                    (payload.entry_id,payload.employee_code,payload.year)).fetchone()
+    if not row or row["bucket"] not in ANNUAL_CAP:
+        raise HTTPException(404,"Annual credit adjustment not found.")
+    current=latest(con,payload.employee_code,row["bucket"],payload.year)
+    if not current or current["id"]!=payload.entry_id:
+        raise HTTPException(409,"Only the latest active adjustment can be undone.")
+    if has_unreconciled_approval(con,payload.employee_code,row["bucket"],payload.year,current):
+        raise HTTPException(409,"A subsequent approval requires reconciliation before undoing this adjustment.")
+    con.execute("INSERT INTO leave_credit_reversals(entry_id,reversed_by,reason) VALUES(?,?,?)",
+                (payload.entry_id,actor,"Manual adjustment reversed by HR"))
+    return {"id":payload.entry_id,"restored":latest(con,payload.employee_code,row["bucket"],payload.year)}
+
+def undo_credit(payload,actor):
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        profile=con.execute("""SELECT employment_type FROM employee_profiles p WHERE employee_code=?
+          AND NOT EXISTS (SELECT 1 FROM employee_directory_archive a WHERE a.employee_code=p.employee_code)""",(payload.employee_code,)).fetchone()
+        if not profile:
+            raise HTTPException(403,"Employee not available.")
+        row=con.execute("SELECT bucket FROM leave_credit_entries WHERE id=? AND employee_code=?",(payload.entry_id,payload.employee_code)).fetchone()
+        if not row or row["bucket"] not in eligible_buckets(profile[0]):
+            raise HTTPException(403,"Credit bucket not available.")
+        return undo_credit_in_transaction(con,payload,actor)
 
 def credit_quote(con,code,leave_type,start,end,calculation):
     bucket=TYPE_BUCKET.get(leave_type)

@@ -647,3 +647,16 @@
 #leave-credit-register #leave-credit-dialog .lc-modal-identity>div{min-width:0}
 #leave-credit-register #lc-settings-toggle span{color:inherit;font:inherit}
 @media(max-width:740px){#leave-credit-register #lc-settings-toggle{margin-left:auto}}
+
+#lc-settings-dialog .lc-settings-head{display:flex;align-items:center}
+#lc-settings-dialog .lc-settings-head-actions{display:flex;align-items:center;gap:5px}
+#lc-settings-dialog #lc-history-toggle{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:transparent;color:#536781;cursor:pointer;transition:background .18s,color .18s}
+#lc-settings-dialog #lc-history-toggle:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:#e3edfa;color:#1555d6}
+#lc-settings-dialog #lc-settings>.profile-select-field{margin-bottom:12px}
+#lc-settings-dialog #lc-settings>.profile-select-field .profile-select-trigger{width:100%;text-align:left}
+#lc-settings-dialog .lc-undo-action{border:0;border-radius:7px;background:#e6edf9;color:#345781;padding:5px 7px;cursor:pointer;font:inherit;white-space:nowrap}
+#lc-settings-dialog .lc-undo-action:hover{color:#a13b4e;background:#f8e6e8}
+#lc-settings-dialog .lc-reversed{color:#8493a8}
+#lc-settings-dialog .lc-history-wrap{overflow:auto}
+#lc-settings-dialog #lc-history table{width:100%;font-size:11px;border-collapse:collapse}
+#lc-settings-dialog #lc-history :is(th,td){padding:7px 5px;text-align:left;border-bottom:1px solid #dce6f3}

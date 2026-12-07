@@ -166,6 +166,12 @@ CREATE TABLE IF NOT EXISTS leave_credit_entries (
  recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_leave_credit_entries ON leave_credit_entries(employee_code,bucket,credit_year,id);
+CREATE TABLE IF NOT EXISTS leave_credit_reversals (
+ entry_id INTEGER PRIMARY KEY REFERENCES leave_credit_entries(id),
+ reversed_by INTEGER NOT NULL REFERENCES users(id),
+ reason TEXT NOT NULL,
+ reversed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS leave_forced_certifications (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  employee_code TEXT NOT NULL REFERENCES employees(employee_code),

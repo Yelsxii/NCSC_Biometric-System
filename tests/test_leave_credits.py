@@ -12,6 +12,7 @@ class CreditTests(unittest.TestCase):
         self.con.executescript("""
         CREATE TABLE leave_credit_entries(id INTEGER PRIMARY KEY, employee_code TEXT,
           bucket TEXT,credit_year INTEGER,balance_units INTEGER,as_of TEXT,reference TEXT,recorded_at TEXT);
+        CREATE TABLE leave_credit_reversals(entry_id INTEGER PRIMARY KEY, reversed_by INTEGER, reason TEXT, reversed_at TEXT DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE leave_applications(employee_code TEXT,leave_type TEXT,status TEXT,updated_at TEXT,start_date TEXT);
         """)
     def tearDown(self):
@@ -55,6 +56,16 @@ class CreditTests(unittest.TestCase):
         preview=reconciliation_preview(self.con,"1",snap,through=date(2026,12,7))
         self.assertIsNone(preview["projected"])
         self.assertEqual(preview["issues"],["A"])
+    def test_undo_latest_annual_credit_preserves_history(self):
+        from app.leave_credits import CreditUndoInput, undo_credit_in_transaction
+        self.con.execute("INSERT INTO leave_credit_entries VALUES (1,'1','special_privilege',2026,3000,'2026-12-07','TEST','2026-12-07 01:00:00')")
+        undo_credit_in_transaction(self.con,CreditUndoInput(employee_code="1",year=2026,entry_id=1),1)
+        self.assertIsNone(latest(self.con,"1","special_privilege",2026))
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM leave_credit_entries").fetchone()[0],1)
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM leave_credit_reversals").fetchone()[0],1)
+        from fastapi import HTTPException
+        with self.assertRaises(HTTPException):
+            undo_credit_in_transaction(self.con,CreditUndoInput(employee_code="1",year=2026,entry_id=1),1)
     def test_wellness_cap_and_year(self):
         with self.assertRaises(ValidationError):
             CreditInput(employee_code="1",bucket="wellness",year=2026,balance="6",as_of=date(2026,1,1),reference="TEST")

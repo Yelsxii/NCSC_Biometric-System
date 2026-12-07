@@ -1332,7 +1332,7 @@ def admin_aja_cancellation_review(reference: str, payload: AdminAjaCancellationI
         return {"filing": filing_metadata(con, row)}
 
 
-from app.leave_credits import CreditInput, admin_credits, record_credit
+from app.leave_credits import CreditInput, CreditUndoInput, admin_credits, record_credit, undo_credit
 from app.forced_leave import ForcedCertification, record_forced
 
 @app.get("/api/leave/credits")
@@ -1347,6 +1347,12 @@ def admin_record_leave_credit(payload: CreditInput,request: Request,response: Re
     require_csrf(request)
     response.headers["Cache-Control"] = "no-store"
     return record_credit(payload,user["id"])
+
+@app.post("/api/leave/credits/undo")
+def admin_undo_leave_credit(payload: CreditUndoInput,request: Request,response: Response,user=Depends(require_admin)):
+    require_csrf(request)
+    response.headers["Cache-Control"]="no-store"
+    return undo_credit(payload,user["id"])
 
 @app.post("/api/leave/forced-certifications")
 def admin_record_forced_leave(payload: ForcedCertification,request: Request,response: Response,user=Depends(require_admin)):
