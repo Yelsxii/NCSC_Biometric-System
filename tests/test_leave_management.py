@@ -61,7 +61,7 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     assert client.get(hr+"/"+ref).status_code == 200
     action = hr+"/"+ref+"/review"
     assert client.post(action,json={"action":"recommend"}).status_code == 403
-    assert client.post(action,json={"action":"record_approved","signed_decision_verified":True},headers=admin_headers).status_code == 409
+    assert client.post(action,json={"action":"record_approved","signed_decision_verified":True},headers=admin_headers).status_code == 422
     assert client.post(action,json={"action":"recommend"},headers=admin_headers).status_code == 422
     assert client.post(action,json={"action":"recommend_disapproval","recommendation_verified":True},headers=admin_headers).status_code == 422
     assert client.post(action,json={"action":"recommend","recommendation_verified":True},headers=admin_headers).json()["status"] == "recommended"
@@ -108,3 +108,20 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     assert client.get(employee+"/"+note_ref).json()["details"]=="Optional test note"
     assert client.get(hr+"/"+note_ref).json()["details"]=="Optional test note"
     assert "details" not in next(x for x in client.get(employee).json()["applications"] if x["reference"]==note_ref)
+
+    # A signed final decision can now be recorded directly from pending.
+    # No synthetic recommendation, no credit deduction, and no repeated approval.
+    direct=hr+"/"+note_ref+"/review"
+    assert client.post(direct,json={"action":"record_approved","recommendation_verified":True},headers=admin_headers).status_code==422
+    decision={"action":"record_approved","recommendation_verified":True,"signed_decision_verified":True}
+    assert client.post(direct,json=decision,headers=admin_headers).json()["status"]=="approval_recorded"
+    assert client.get(hr+"/"+note_ref).json()["recommendation"] is None
+    assert client.post(direct,json=decision,headers=admin_headers).status_code==409
+    with closing(connect()) as con:
+        assert [x[0] for x in con.execute("SELECT action FROM leave_application_events WHERE reference=? ORDER BY id",(note_ref,))]==["submitted","record_approved"]
+    declined=client.post(employee,json=dict(note_payload,start_date="2026-12-16",end_date="2026-12-16"),headers=headers)
+    assert declined.status_code==201,declined.text
+    route=hr+"/"+declined.json()["reference"]+"/review"
+    reject=dict(decision,action="record_disapproved")
+    assert client.post(route,json=reject,headers=admin_headers).status_code==422
+    assert client.post(route,json=dict(reject,note="Signed disapproval reason"),headers=admin_headers).json()["status"]=="disapproval_recorded"

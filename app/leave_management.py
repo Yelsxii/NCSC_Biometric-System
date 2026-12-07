@@ -357,16 +357,21 @@ def review_leave(reference,payload,actor):
     if payload.action in ("confirm_utilization","approve_cancellation","decline_cancellation"):
         return resolve_leave_outcome(reference,payload,actor)
     transitions = {"recommend":("pending","recommended"),"recommend_disapproval":("pending","recommended"),"return":("pending","returned"),
-                   "record_approved":("recommended","approval_recorded"),
-                   "record_disapproved":("recommended","disapproval_recorded")}
+                   "record_approved":(("pending","recommended"),"approval_recorded"),
+                   "record_disapproved":(("pending","recommended"),"disapproval_recorded")}
     before,after = transitions[payload.action]
+    allowed_before=(before,) if isinstance(before,str) else before
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         row = con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()
         if row is None:
             raise HTTPException(404,"Leave application not found.")
-        if row["status"] != before or lifecycle(con,row)["cancellation_requested"]:
+        if row["status"] not in allowed_before or lifecycle(con,row)["cancellation_requested"]:
             raise HTTPException(409,"Application status changed or cancellation is pending. Reopen the record.")
+        # A direct final decision records only the actual signed outcome.
+        # It does not manufacture a recommendation or a signature.
+        if payload.action.startswith("record_") and row["status"]=="pending" and not payload.recommendation_verified:
+            raise HTTPException(422,"Verify the signed application and applicable leave-credit certification before recording the signed final decision.")
         if row["leave_type"] in (FL,VL) and payload.action in ("recommend","record_approved"):
             calc=live_vl_review(con,row)
             if calc.get("requires_correction"):
