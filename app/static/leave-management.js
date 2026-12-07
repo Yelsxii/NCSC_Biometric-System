@@ -155,9 +155,55 @@
     label.removeAttribute("for");
     pickerControls.push({refresh,close(){}});refresh();
   }
+  // Same period navigation as the employee filing calendar; available to HR too.
+function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
+ const picker=$(prefix+'-date-picker'),monthButton=$(prefix+'-month-label'),yearButton=$(prefix+'-year-label'),grid=$(prefix+'-period-grid');
+ const prev=$(prefix+'-month-prev'),next=$(prefix+'-month-next');
+ let mode='days',yearPointer='mouse';
+ const months=Array.from({length:12},(_,i)=>new Intl.DateTimeFormat('en-US',{month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2000,i,1))));
+ function render(){
+  const date=getMonth(),y=date.getUTCFullYear(),m=date.getUTCMonth();
+  monthButton.textContent=new Intl.DateTimeFormat('en-US',{month:'long',timeZone:'UTC'}).format(date);
+  yearButton.textContent=String(y);
+  monthButton.setAttribute('aria-pressed',String(mode==='months'));yearButton.setAttribute('aria-pressed',String(mode==='years'));
+  picker.dataset.periodMode=mode;grid.hidden=mode==='days';
+  const step=mode==='years'?'12 years':mode==='months'?'year':'month';
+  prev.setAttribute('aria-label','Previous '+step);next.setAttribute('aria-label','Next '+step);
+  prev.disabled=mode==='days'?y===1900&&m===0:mode==='months'?y===1900:Math.floor(y/12)*12<=1900;
+  next.disabled=mode==='days'?y===2100&&m===11:mode==='months'?y===2100:Math.floor(y/12)*12+11>=2100;
+  grid.replaceChildren();
+  if(mode==='days')return false;
+  const first=Math.floor(y/12)*12;
+  grid.setAttribute('aria-label',mode==='years'?'Choose year':'Choose month');
+  for(let i=0;i<12;i++){
+   const value=mode==='years'?first+i:i,b=document.createElement('button');b.type='button';b.textContent=mode==='years'?String(value):months[i];
+   b.disabled=mode==='years'&&(value<1900||value>2100);
+   b.setAttribute('aria-pressed',String(value===(mode==='years'?y:m)));
+   b.addEventListener('click',()=>{
+    if(mode==='years'){setMonth(new Date(Date.UTC(value,m,1)));mode='months';}
+    else{setMonth(new Date(Date.UTC(y,value,1)));mode='days';}
+    refresh();(mode==='days'?monthButton:grid.querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
+   });grid.append(b);
+  }
+  return true;
+ }
+ function refresh(){redraw();reposition();}
+ function toggle(target){mode=mode===target?'days':target;refresh();}
+ monthButton.addEventListener('click',()=>toggle('months'));
+ yearButton.addEventListener('pointerdown',e=>{yearPointer=e.pointerType||'mouse';});
+ yearButton.addEventListener('click',e=>{if(e.detail===0||(yearPointer==='touch'&&e.detail===1))toggle('years');});
+ yearButton.addEventListener('dblclick',e=>{if(yearPointer!=='touch'){e.preventDefault();toggle('years');}});
+ for(const [button,delta] of [[prev,-1],[next,1]])button.addEventListener('click',()=>{
+  const d=getMonth(),y=d.getUTCFullYear(),m=d.getUTCMonth();
+  const target=mode==='days'?new Date(Date.UTC(y,m+delta,1)):new Date(Date.UTC(Math.max(1900,Math.min(2100,y+delta*(mode==='years'?12:1))),m,1));
+  if(target.getUTCFullYear()<1900||target.getUTCFullYear()>2100)return;
+  setMonth(target);refresh();
+ });
+ return {render,reset(){mode='days';},back(){if(mode==='days')return false;mode='days';refresh();monthButton.focus({preventScroll:true});return true;}};
+}
   function enhanceDates(customInputs=null,scrollContainer=null){
     const menu=$("leave-date-picker");
-    if(!menu||typeof menu.showPopover!=="function"||typeof calendarPeriodNavigator!=="function")return null;
+    if(!menu||typeof menu.showPopover!=="function")return null;
     const inputs=customInputs||[form.elements.start_date,form.elements.end_date],triggers=new Map();
     const today=()=>new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Manila"}).format(new Date());
     // ISO date via formatToParts, independent of locale punctuation.
@@ -181,7 +227,7 @@
       for(const input of inputs){const trigger=triggers.get(input);trigger.querySelector("span").textContent=input.value?dateText(input.value):"Select date";trigger.dataset.empty=String(!input.value);trigger.disabled=input.disabled;}
       if(active?.disabled)close();
     }
-    const nav=calendarPeriodNavigator("leave",()=>month,d=>{month=d;},render,place);
+    const nav=(typeof calendarPeriodNavigator==="function"?calendarPeriodNavigator:creditPeriodNavigator)("leave",()=>month,d=>{month=d;},render,place);
     function allowed(day){return day>=(active?.min||"2000-01-01")&&day<=(active?.max||"2100-12-31");}
     function render(){
       if(nav.render())return;
@@ -432,6 +478,7 @@
     const overview=$("lc-overview"),editBalance=$("lc-edit-balance"),editForced=$("lc-edit-forced");
     [employee,year,creditForm.elements.bucket,forcedForm.elements.obligation].forEach(enhanceSelect);
     dateControl=enhanceDates([creditForm.elements.as_of,forcedForm.elements.as_of],creditsDialog.querySelector(".lc-body"));
+    for(const input of [creditForm.elements.as_of,forcedForm.elements.as_of]){input.min="2000-01-01";input.max=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
     const lcFormat=n=>n==null?"—":Number(n).toLocaleString("en-PH",{minimumFractionDigits:3,maximumFractionDigits:3});
     const localDay=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
     function sameHistoricalBalance(row,f){const b=sourceEvidence?.baseline,v=row.bucket==="vacation"?b?.vacation:row.bucket==="sick"?b?.sick:null;return !row.snapshot&&v!=null&&f.balance.value!==""&&Number(f.balance.value)===Number(v)&&f.as_of.value===b.as_of;}
