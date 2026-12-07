@@ -198,14 +198,14 @@
 /* Leave list uses the same profile-table, filing toolbar, chips and row actions as AJA. */
 .workspace #leave-list-panel .panel-header{justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
 .workspace #leave-list-panel .panel-header h2{font-size:15px;color:#20375f;font-weight:700}
-.workspace #leave-list-panel .leave-table:not(.hr-filing-table){table-layout:fixed;width:100%;min-width:830px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table){table-layout:fixed;width:100%;min-width:875px}
 .workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-number{width:42px}
 .workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-employee{width:21%}
-.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-reference{width:132px}
-.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-filed{width:103px}
-.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-dates{width:184px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-reference{width:clamp(132px,14%,180px)}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-filed{width:clamp(103px,12%,145px)}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-dates{width:clamp(184px,20%,250px)}
 .workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-type{width:auto}
-.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-status{width:145px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-status{width:190px}
 .workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-actions,.workspace #leave-list-panel .actions-column{width:60px;min-width:60px;max-width:60px}
 .workspace #leave-list-panel .admin-aja-table :is(.leave-col-actions,.actions-column){width:90px;min-width:90px;max-width:90px}
 .workspace #leave-list-panel .leave-number{text-align:center;font-variant-numeric:tabular-nums;padding-inline:4px}
@@ -1292,3 +1292,15 @@
 /* Distinct status for unresolved cancellation requests. */
 :is(.admin-aja-status-chip,.aja-filing-status,#leave-review-status)[data-status="cancellation_requested"]{color:#e1b76d;background:rgba(202,147,63,.15);border-color:transparent}
 :is(.admin-aja-status-chip,.aja-filing-status,#leave-review-status)[data-status="cancellation_overdue"]{color:#f1a49d;background:rgba(222,92,81,.16);border-color:transparent}
+
+/* Keep full leave status labels visible and avoid a detached white action cell. */
+.workspace #leave-list-panel .leave-table.hr-filing-table{min-width:1100px}
+.workspace #leave-list-panel .leave-table.hr-filing-table col.leave-col-employee{width:17%}
+.workspace #leave-list-panel .leave-table.hr-filing-table col.leave-col-reference{width:13%}
+.workspace #leave-list-panel .leave-table.hr-filing-table col.leave-col-status{width:190px}
+.workspace #leave-list-panel .leave-table :is(th.actions-column,td.directory-action-cell){position:static;right:auto;z-index:auto;box-shadow:none;text-align:center}
+.workspace #leave-list-panel .leave-table tbody tr td.directory-action-cell{background:inherit;transition:background-color .22s ease}
+.workspace #leave-list-panel .leave-table tbody tr:hover td.directory-action-cell{background:inherit}
+.workspace #leave-list-panel .leave-table td :is(.aja-filing-status,.admin-aja-status-chip){white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;max-width:100%;line-height:15px}
+.workspace #leave-list-panel .leave-table td :is(.aja-filing-status,.admin-aja-status-chip)[data-status=cancellation_requested]{--filing-status-bg:#f3dfb8;--filing-status-ink:#805616;--filing-status-active:#a97627}
+.workspace #leave-list-panel .leave-table td :is(.aja-filing-status,.admin-aja-status-chip)[data-status=cancellation_overdue]{--filing-status-bg:#f1c7d3;--filing-status-ink:#92213f;--filing-status-active:#b13e5a}
