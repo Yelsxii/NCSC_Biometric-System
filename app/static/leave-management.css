@@ -942,3 +942,6 @@
   background:#e1eaf7;
   color:#244b9a;
 }
+
+/* Hide routine metadata only; unresolved values and reconciliation notes remain readable. */
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-status[hidden]{display:none!important}
