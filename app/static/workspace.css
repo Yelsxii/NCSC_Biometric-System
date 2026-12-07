@@ -2031,3 +2031,35 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 
 .workspace #leave-list-panel #leave-credit-open:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.workspace #leave-list-panel #leave-credit-open{transition:none;transform:none}}
+
+/* Employee filing histories share the same white, rounded table surface.
+   HR retains the existing shared register layout and sticky header. */
+.workspace :is(#aja-filings-panel,#employee-travel-panel,#leave-list-panel):not(:has(.hr-filing-table))>.table-wrap{
+  flex:1 1 0;min-width:0;min-height:0;width:100%;max-width:100%;box-sizing:border-box;
+  overflow:auto;background:#fff;border:1px solid #dce5f2;border-radius:9px;
+}
+/* One action-column treatment for every AJA, travel and leave history.
+   Keep the subtle separator and opaque sticky cells on horizontal scroll. */
+.workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel) .profile-table th.actions-column{
+  position:sticky;top:0;right:0;z-index:4;text-align:center;
+  box-shadow:0 2px 3px #304d7510,-3px 0 8px #263b600d;
+}
+.workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel) .profile-table td.directory-action-cell{
+  position:sticky;right:0;z-index:2;text-align:center;padding-inline:4px;
+  background:#fff;box-shadow:-3px 0 8px #263b601c;
+  transition:background-color .22s cubic-bezier(.4,0,.2,1);
+}
+.workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel) .profile-table tbody tr:nth-child(even) td.directory-action-cell{background:#f7f9fc}
+.workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel) .profile-table tbody tr:hover td.directory-action-cell{background:#dbe7f7}
+.workspace :is(#aja-filings-panel,#admin-travel-panel,#leave-list-panel) .profile-table tbody tr.admin-aja-unread:not(:hover) td.directory-action-cell{background:#d2e2fa}
+.workspace :is(#aja-filings-panel,#admin-travel-panel,#leave-list-panel) .profile-table tbody tr.admin-aja-unread:hover td.directory-action-cell{background:#c3d8f6}
+/* Keep the same mobile proportions across employee histories. */
+@media(max-width:1250px){
+  .workspace #aja-filings-panel .aja-filings-table .aja-col-reference{width:145px}
+  .workspace #aja-filings-panel .aja-filings-table .aja-col-filed{width:105px}
+  .workspace #aja-filings-panel .aja-filings-table .aja-col-dates{width:172px}
+  .workspace #aja-filings-panel .aja-filings-table .aja-col-destination{width:auto}
+}
+@media(prefers-reduced-motion:reduce){
+  .workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel) .profile-table td.directory-action-cell{transition:none}
+}
