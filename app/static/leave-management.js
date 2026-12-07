@@ -476,7 +476,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const year=current?.year??row?.year;
     $("lc-employee-year").textContent=year?String(year):"";
     text("lc-employee-balance",creditFormat(snap?.balance));
-    text("lc-employee-remainder",creditFormat(current?.projected));
+    const hasDates=!!form.elements.start_date.value&&!!form.elements.end_date.value;
+    text("lc-employee-remainder",current?.projected!=null?creditFormat(current.projected):!hasDates?"Select dates":quotePending?"Calculating…":"Review needed");
     const note=$("lc-employee-note");
     const balanceDetail=snap?.balance==null?"No certified balance available.":"Last certified balance"+(snap.as_of?" as of "+dateText(snap.as_of):"")+(snap.needs_reconciliation?". HR reconciliation required after a subsequent approval.":".");
     $("lc-employee-balance").title=balanceDetail;
@@ -490,15 +491,24 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const mandatory=$("lc-forced-summary"),show=type==="Mandatory/Forced Leave"||type==="Vacation Leave";
     mandatory.hidden=!show;
     if(show){
-      const m=quoteResult?.mandatory_preview||(creditOverviewOwner===identity()?creditOverview?.mandatory:null);
-      text("lc-forced-year",m?.year?String(m.year):"");
-      text("lc-forced-used",m?.used==null?"—":creditFormat(m.used)+"/5");
-      text("lc-forced-remaining",creditFormat(m?.remaining));
+      const from=form.elements.start_date.value,to=form.elements.end_date.value;
+      const requestedYear=from?Number(from.slice(0,4)):null;
+      const overviewMandatory=creditOverviewOwner===identity()?creditOverview?.mandatory:null;
+      const m=quoteResult?.mandatory_preview||((!requestedYear||requestedYear===overviewMandatory?.year)&&(!from||!to||from.slice(0,4)===to.slice(0,4))?overviewMandatory:null);
+      const report=m?.used==null?m?.reported:null;
+      const count=m?.used??report?.used;
+      const remaining=m?.used!=null?m.remaining:report?.remaining;
+      const formatCount=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
+      text("lc-forced-year",m?.year?String(m.year):requestedYear?String(requestedYear):"");
+      text("lc-forced-used-label",report?"Reported used":"Certified utilized");
+      text("lc-forced-remaining-label",report?"Reported remaining":"Outstanding days");
+      text("lc-forced-used",count==null?"—":formatCount(count)+"/5");
+      text("lc-forced-remaining",remaining==null?"—":formatCount(remaining));
       const status=m?.obligation==="required"||m?.obligation==="monetization"?"Required":m?.obligation==="optional"?"Optional":m?.obligation==="separated"?"Separation exception":"Applicability not certified";
       const forcedNote=$("lc-forced-note");
       const detail=m?.used==null?"Annual utilization not certified.":status+(m.closed?" · Year closed":m.needs_reconciliation||m.uncertain?" · HR reconciliation required":m.scheduled?" · "+m.scheduled+" days in other filings":"")+(m.projected!=null?" · Projected "+m.projected+"/5":"");
-      mandatory.title=detail;
-      forcedNote.textContent=m?.needs_reconciliation||m?.uncertain?"HR reconciliation required":m?.used==null?"Not certified":m.closed?"Year closed":m.obligation==="optional"||m.obligation==="separated"||m.obligation==="monetization"?status:m.scheduled?"Other filings: "+m.scheduled+" days":"";
+      mandatory.title=report?"Historical report as of "+dateText(report.as_of)+". Not certified; later filings and exceptions may change outstanding days. "+detail:detail;
+      forcedNote.textContent=report?"Provisional · "+dateText(report.as_of)+(m?.needs_reconciliation||m?.uncertain?" · Review needed":""):m?.needs_reconciliation||m?.uncertain?"HR reconciliation required":m?.used==null?"Not certified":m.closed?"Year closed":m.obligation==="optional"||m.obligation==="separated"||m.obligation==="monetization"?status:m.scheduled?"Other filings: "+m.scheduled+" days":"";
       forcedNote.hidden=!forcedNote.textContent;
     }
   }

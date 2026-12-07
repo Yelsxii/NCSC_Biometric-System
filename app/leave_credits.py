@@ -135,9 +135,27 @@ def reconciliation_preview(con, code, snapshot, *, through=None):
             "requires_availment_verification":bool(elapsed)}
 
 
+def mandatory_report(con,code,year):
+    """Same historical source as the HR card; never a certification or live balance."""
+    if year != 2026:
+        return None
+    roster=con.execute("SELECT employee_code,display_name FROM employees").fetchall()
+    baseline=matched_baseline(roster,baseline_rows(),code)
+    usage=july_annual_usage(baseline).get("mandatory")
+    if usage is None:
+        return None
+    return {"used":usage["used"],"entitlement":usage["entitlement"],
+            "remaining":usage["remaining"],"as_of":baseline["as_of"]}
+
 def employee_balances(code,year=None):
+    year=year or today().year
     with closing(connect()) as con:
-        return {"year":year or today().year,"balances":balances(con,code,year or today().year),"mandatory":forced_summary(con,code,year or today().year) if any(r["bucket"]=="vacation" for r in balances(con,code,year or today().year)) else None}
+        rows=balances(con,code,year)
+        permanent=any(r["bucket"]=="vacation" for r in rows)
+        mandatory=forced_summary(con,code,year) if permanent else None
+        if mandatory is not None and mandatory["used"] is None:
+            mandatory["reported"]=mandatory_report(con,code,year)
+        return {"year":year,"balances":rows,"mandatory":mandatory}
 
 def july_candidates(con):
     """Read fixed July report; annual SPL/WL fractions represent utilization."""

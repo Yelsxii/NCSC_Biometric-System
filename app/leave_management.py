@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
-from app.leave_credits import credit_quote
+from app.leave_credits import credit_quote, mandatory_report
 from app.forced_leave import apply_forced_quote, FL, VL
 
 LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
@@ -160,7 +160,13 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
             calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
             calculation = validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
             credit_quote(con,employee_code,effective,start_date,end_date,vacation_eligibility_note(con,calculation,effective,employee_code))
-            return apply_forced_quote(con,employee_code,effective,start_date,end_date,session,calculation)
+            apply_forced_quote(con,employee_code,effective,start_date,end_date,session,calculation)
+            # Display evidence only on the live quote. Do not treat it as a
+            # certified compliance balance or persist it in filing calculations.
+            mandatory=calculation.get("mandatory_preview")
+            if mandatory is not None and mandatory["used"] is None:
+                mandatory["reported"]=mandatory_report(con,employee_code,mandatory["year"])
+            return calculation
         except ValueError as exc:
             raise HTTPException(422,str(exc)) from exc
 

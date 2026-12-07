@@ -19,6 +19,22 @@ class CreditTests(unittest.TestCase):
         self.con.close()
     def calc(self):
         return {"working_days":3,"warnings":[]}
+    def test_mandatory_report_is_employee_and_year_scoped(self):
+        from unittest.mock import patch
+        from app.leave_credits import mandatory_report
+        self.con.executescript("""
+        CREATE TABLE employees(employee_code TEXT,display_name TEXT);
+        INSERT INTO employees VALUES ('1','Jane Q Doe'),('2','Alex B Smith');
+        """)
+        rows=[{"name":"Doe Jane Quinn","as_of":"2026-07-31","forced_reported":"0/5"},
+              {"name":"Smith Alex B","as_of":"2026-07-31","forced_reported":"3/5"}]
+        with patch("app.leave_credits.baseline_rows",return_value=rows):
+            self.assertEqual(mandatory_report(self.con,"1",2026),{"used":0,"entitlement":5,"remaining":5,"as_of":"2026-07-31"})
+            self.assertEqual(mandatory_report(self.con,"2",2026)["remaining"],2)
+            self.assertIsNone(mandatory_report(self.con,"1",2027))
+            self.assertIsNone(mandatory_report(self.con,"unknown",2026))
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM leave_credit_entries").fetchone()[0],0)
+
     def test_categories(self):
         self.assertEqual(eligible_buckets("COS"),["wellness"])
         self.assertEqual(eligible_buckets("OJT"),[])
