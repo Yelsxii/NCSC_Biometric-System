@@ -9,19 +9,20 @@ function filingStatusLabel(status,filing){return status==='cancelled'&&filing?(a
 function ajaCancellationKind(f){
   return f.status==='cancelled'?(f.cancellation_request?.decision==='confirmed'?'late':'early'):'';
 }
+function meaningfulAjaNote(value){
+  const note=String(value??'').trim();
+  return /^(?:none|n\/?a|not applicable|[-—]+)$/i.test(note)?'':note;
+}
 function ajaAuthorizationMessage(f){
-  const decision=f.authorization?.decision;
-  if(f.status==='cancelled'||f.status==='plan_cancelled'){
-    return decision==='authorized'?'Authorization recorded before cancellation.':decision==='denied'?'Authorization was denied.':decision==='pending'?'Filing cancelled before authorization.':'';
-  }
-  if(f.status==='cancellation_pending')return 'Cancellation request awaiting HR review.';
-  return decision==='authorized'?'Prior authorization recorded':decision==='denied'?'Authorization denied':decision==='pending'?'Awaiting confirmation of authorization.':'';
+  // The status chip already conveys authorization and cancellation states.
+  // Retain only distinct prior-authorization context for completed forms.
+  return f.status==='awaiting_signatures'&&f.authorization?.decision==='authorized'
+    ?'Prior authorization recorded':'';
 }
 function ajaDocumentNotice(f){
-  if(f.status==='cancelled'||f.status==='plan_cancelled')return 'Cancelled filing · For reference only.';
-  if(f.status==='cancellation_pending')return 'Preview only · Cancellation request under review.';
-  if(f.status==='authorization_denied')return 'Preview only · Authorization was denied.';
-  return f.is_plan?'Preview only · Actual times will be filled after completion.':'';
+  // A status chip and available actions already describe preview-only states.
+  return f.is_plan&&!['cancelled','plan_cancelled','cancellation_pending','authorization_denied'].includes(f.status)
+    ?'Actual times will be added after completion.':'';
 }
 function renderAjaCancellation(f,formatDate){
   const late=ajaCancellationKind(f)==='late';
@@ -33,7 +34,7 @@ function renderAjaCancellation(f,formatDate){
   const copy=card.querySelector('.aja-cancellation-copy');
   copy.append(timing);
   card.querySelector('small').textContent=formatDate(late?(f.cancellation_request.decided_at||f.cancelled_at):f.cancelled_at);
-  if(late&&f.cancellation_request.reason){
+  if(late&&meaningfulAjaNote(f.cancellation_request?.reason)){
     const reason=document.createElement('div');reason.className='aja-cancellation-reason';
     const label=document.createElement('span');label.textContent='Cancellation reason';
     const value=document.createElement('p');value.textContent=f.cancellation_request.reason;
@@ -1197,12 +1198,9 @@ async function openFiledDocument(reference,owner=account){
   const review=$('aja-employee-review');review.replaceChildren();
   const reviewed=filing.status!=='awaiting_signatures';
   review.classList.toggle('hidden',!planned&&!filing.authorization&&(!reviewed||(!filing.reviewed_at&&!filing.review_remarks&&!filing.cancelled_at)));
-  const authorizationMessage=ajaAuthorizationMessage(filing);
-  if(authorizationMessage){
-    review.classList.remove('hidden');
-    const info=document.createElement('p');info.textContent=authorizationMessage;review.append(info);
-    if(filing.authorization?.remarks){const note=document.createElement('p');note.textContent=filing.authorization.remarks;review.append(note);}
-  }
+  const authorizationMessage=ajaAuthorizationMessage(filing),authorizationNote=meaningfulAjaNote(filing.authorization?.remarks);
+  if(authorizationMessage){const info=document.createElement('p');info.textContent=authorizationMessage;review.append(info);}
+  if(authorizationNote){const note=document.createElement('p');note.textContent=authorizationNote;review.append(note);}
   if(reviewed){
     if(filing.status==='approved'){
       const mark=document.createElement('div');mark.className='admin-aja-verified-result';
@@ -1213,13 +1211,14 @@ async function openFiledDocument(reference,owner=account){
     }else if(filing.status==='cancellation_pending'){
       const date=document.createElement('p');date.textContent='Requested '+filedDate(filing.cancellation_request.requested_at);review.append(date);
     }else if(filing.reviewed_at){const date=document.createElement('p');date.textContent='Decision recorded '+filedDate(filing.reviewed_at);review.append(date);}
-    if(filing.review_remarks){const note=document.createElement('p');note.textContent=filing.review_remarks;review.append(note);}
+    if(meaningfulAjaNote(filing.review_remarks)){const note=document.createElement('p');note.textContent=filing.review_remarks;review.append(note);}
     const request=filing.cancellation_request;
     if(request&&filing.status!=='cancelled'){
       if(request.decision==='declined'){const notice=document.createElement('p');notice.textContent='Cancellation request declined '+filedDate(request.decided_at);review.append(notice);}
-      if(request.decision==='pending'||request.decision==='confirmed'){const reason=document.createElement('p');reason.textContent=request.reason;review.append(reason);}
+      if(meaningfulAjaNote(request.reason)){const reason=document.createElement('p');reason.textContent=request.reason;review.append(reason);}
     }
   }
+  review.classList.toggle('hidden',!review.childElementCount);
     zoom=.75;fit=false;
     dialog.classList.remove('is-loading');dialog.removeAttribute('aria-busy');$('aja-preview-loading').hidden=true;
     showPreviewPage(0);
@@ -1619,8 +1618,8 @@ function openTravelDetails(record=null){
     const item=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');item.dataset.field=label;dt.textContent=label;dd.textContent=value;item.append(dt,dd);details.append(item);
   }
   $('travel-draft-title').textContent=record?'Travel Order details':'Review Travel Order';
-  $('travel-draft-dialog-notice').hidden=!!record;
-  $('travel-draft-dialog-notice').textContent='Confirm the details before submitting to HR.';
+  $('travel-draft-dialog-notice').hidden=true;
+  $('travel-draft-dialog-notice').textContent='';
   $('travel-draft-dialog-meta').hidden=!record;
   $('travel-draft-dialog-filed').textContent=record?filedDate(record.filed_at):'';
   const status=$('travel-draft-dialog-status');status.hidden=!record;status.dataset.status=record?.status||'';status.textContent=record?travelStatusLabels[record.status]:'';
