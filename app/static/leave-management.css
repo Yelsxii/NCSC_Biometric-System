@@ -274,7 +274,7 @@
 #leave-list-panel .list-footer{display:flex;justify-content:space-between;align-items:center}
 
 /* Compact cancellation confirmation, no decorative deletion artwork. */
-#leave-cancel-dialog .app-dialog-body{padding:20px 22px 14px}
+/* Leave and Travel Order cancellation use the same body spacing as AJA. */
 
 /* HR only: keep the recommendation and decision actions in the same
    compact top-aligned reading flow as the filing details. */

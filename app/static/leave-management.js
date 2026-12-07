@@ -1442,7 +1442,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     submit.addEventListener("click",async()=>{
       const context=cancelContext;
       if(!context||busy||!isCurrent(context.owner,context.token))return;
-      const feedback=beginActionFeedback(submit,context.requested?"Requesting…":"Cancelling…",context.requested?"Requested":"Cancelled",true);
+      const feedback=beginActionFeedback(submit,context.requested?"Requesting…":"Cancelling…",context.requested?"Requested":"Cancelled",!context.requested);
       writing=true;setBusy(true);submit.disabled=back.disabled=true;error("leave-cancel-error","");
       try{
         const result=context.kind==="travel"?await call("travel/orders/"+encodeURIComponent(context.reference)+"/cancel",{}):await request(listPath+"/"+encodeURIComponent(context.reference)+"/cancel",{});

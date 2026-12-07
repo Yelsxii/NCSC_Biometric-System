@@ -1277,9 +1277,9 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 :is(#profile-archive-dialog,#leave-cancel-dialog) .profile-archive-art svg{width:100%;height:100%;overflow:visible}
 :is(#profile-archive-dialog,#leave-cancel-dialog) .archive-restore,:is(#profile-archive-dialog,#leave-cancel-dialog)[data-action=restore] .archive-trash{display:none}
 :is(#profile-archive-dialog,#leave-cancel-dialog)[data-action=restore] .archive-restore{display:block}
-#profile-archive-heading{font-size:16px;font-weight:700;letter-spacing:-.025em;color:#243e68;line-height:1.35;margin:0 0 7px}
+:is(#profile-archive-heading,#leave-cancel-heading){font-size:16px;font-weight:700;letter-spacing:-.025em;color:#243e68;line-height:1.35;margin:0 0 7px}
 :is(#profile-archive-name,#leave-cancel-reference){display:block;color:#385780;font-size:11.5px;font-weight:650;line-height:1.45;overflow-wrap:anywhere}
-#profile-archive-description{max-width:252px;margin:6px auto 0;color:#637c9e;font-size:11.5px;line-height:1.55}
+:is(#profile-archive-description,#leave-cancel-description){max-width:252px;margin:6px auto 0;color:#637c9e;font-size:11.5px;line-height:1.55}
 :is(#profile-archive-dialog,#leave-cancel-dialog) .form-error{background:#fbe2e7;color:#b32638}
 :is(#profile-archive-dialog,#leave-cancel-dialog) .app-dialog-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:5px 13px 13px;border:0;background:#fff;gap:9px}
 :is(#profile-archive-dialog,#leave-cancel-dialog) .app-dialog-footer .button{height:34px;min-height:34px;width:100%;padding:0 12px;border-radius:7px;font-size:11px;font-weight:650;box-shadow:none;transform:none;transition:background-color .22s ease,color .22s ease,border-color .22s ease,transform .22s ease}
