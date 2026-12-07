@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.db import connect
-from app.leave_management import LeaveInput, LeaveArchiveInput, list_leaves, get_leave, submit_leave, cancel_leave, quote_leave, set_leave_archive, allowed_leave_types
+from app.leave_management import LeaveInput, LeaveArchiveInput, LeaveCancelInput, list_leaves, get_leave, submit_leave, cancel_leave, quote_leave, set_leave_archive, allowed_leave_types
 from app.leave_print import build_leave_pdf
 from app.security import check_password
 from app.aja_print import AjaPrintInput, AjaDraftPreviewInput, build_aja_pdf, folio_print_pdf
@@ -1014,7 +1014,7 @@ def employee_leave_archive(reference: str,payload: LeaveArchiveInput,request: Re
     return set_leave_archive(reference,payload.archived,user["id"],user["employee_code"])
 
 @router.post("/api/employee-portal/leave/applications/{reference}/cancel")
-def employee_leave_cancel(reference: str,request: Request,response: Response,user=Depends(employee_user)):
+def employee_leave_cancel(reference: str,request: Request,response: Response,payload: LeaveCancelInput | None = None,user=Depends(employee_user)):
     check_csrf(request)
     response.headers["Cache-Control"] = "no-store"
-    return cancel_leave(reference,user)
+    return cancel_leave(reference,user,payload.expected_status if payload else None)

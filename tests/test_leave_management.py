@@ -74,17 +74,25 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     assert "pdf" not in client.get(document).json()
     assert client.get(document,params={"download_ready":True}).json()["pdf"] == "c2FtcGxlLXBkZg=="
     assert client.get(document,params={"print_ready":True}).json()["previews"] == ["front","back"]
-    requested=client.post(employee+"/"+ref+"/cancel",json={},headers=headers)
+    assert client.post(employee+"/"+ref+"/cancel",json={"expected_status":"pending"},headers=headers).status_code==409
+    requested=client.post(employee+"/"+ref+"/cancel",json={"expected_status":"approval_recorded"},headers=headers)
     assert requested.status_code==200,requested.text
     assert requested.json()["cancellation_requested"] is True
     assert requested.json()["status"]=="approval_recorded"
+    assert client.post(employee+"/"+ref+"/cancel",json={"expected_status":"approval_recorded"},headers=headers).json()["cancellation_requested"] is True
     assert client.post(action,json={"action":"confirm_utilization","utilization_verified":True},headers=admin_headers).status_code==409
     assert client.post(action,json={"action":"approve_cancellation","utilization_verified":True},headers=admin_headers).json()["status"]=="cancelled"
     second = dict(payload,start_date="2026-12-14",end_date="2026-12-14",session="am")
     r = client.post(employee,json=second,headers=headers)
     assert r.status_code == 201
     assert r.json()["estimated_weekdays"] == 0.5
-    assert client.post(employee+"/"+r.json()["reference"]+"/cancel",json={},headers=headers).json()["status"] == "cancelled"
+    pending_ref=r.json()["reference"]
+    for _ in range(2):
+        response=client.post(employee+"/"+pending_ref+"/cancel",json={"expected_status":"pending"},headers=headers)
+        assert response.status_code==200,response.text
+        assert response.json()["status"]=="cancelled"
+    with closing(connect()) as con:
+        assert con.execute("SELECT COUNT(*) FROM leave_application_events WHERE reference=? AND action='cancelled'",(pending_ref,)).fetchone()[0]==1
     with closing(connect()) as con:
         assert list(map(tuple,con.execute("SELECT * FROM punches"))) == before
         assert con.execute("SELECT COUNT(*) FROM leave_application_events WHERE reference=?",(ref,)).fetchone()[0] == 5

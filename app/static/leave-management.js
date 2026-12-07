@@ -1512,7 +1512,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function openLeaveCancellation(row,trigger,kind="leave",onDone=null){
     if(admin||busy||archiveBusy||!identity()||!row||(kind==="leave"?!row.can_cancel:row.status!=="pending")||row.archived||$("leave-cancel-dialog").open)return false;
     const requested=kind==="leave"&&row.status!=="pending";
-    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,requested};
+    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,requested,status:row.status};
     text("leave-cancel-heading",requested?"Request cancellation?":"Cancel filing?");
     text("leave-cancel-description",requested?"HR will verify whether the leave was used before cancelling the filing.":"Are you sure you want to cancel this filing?");
     text("leave-cancel-submit",requested?"Request cancellation":"Cancel filing");
@@ -1536,10 +1536,30 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     submit.addEventListener("click",async()=>{
       const context=cancelContext;
       if(!context||busy||!isCurrent(context.owner,context.token))return;
-      const feedback=beginActionFeedback(submit,context.requested?"Requesting…":"Cancelling…",context.requested?"Requested":"Cancelled",!context.requested);
+      let feedback=null;
       writing=true;setBusy(true);submit.disabled=back.disabled=true;error("leave-cancel-error","");
       try{
-        const result=context.kind==="travel"?await call("travel/orders/"+encodeURIComponent(context.reference)+"/cancel",{}):await request(listPath+"/"+encodeURIComponent(context.reference)+"/cancel",{});
+        if(context.kind==="leave"){
+          const fresh=await request(listPath+"/"+encodeURIComponent(context.reference));
+          if(!isCurrent(context.owner,context.token))return;
+          rows=rows.map(row=>row.reference===fresh.reference?{...row,status:fresh.status,can_cancel:fresh.can_cancel,cancellation_requested:fresh.cancellation_requested,utilization_confirmed:fresh.utilization_confirmed}:row);
+          if(!fresh.can_cancel){
+            closeLeaveCancellation(true);
+            if(dialog.open)dialog.close();
+            notify(fresh.status==="cancelled"?"Leave application already cancelled.":fresh.cancellation_requested?"Cancellation request already submitted.":fresh.utilization_confirmed?"Utilization confirmed. Contact HR for a correction.":"Filing status changed. Cancellation is no longer available.");
+            void load();return;
+          }
+          if(fresh.status!==context.status){
+            context.status=fresh.status;context.requested=fresh.status!=="pending";
+            text("leave-cancel-heading",context.requested?"Request cancellation?":"Cancel filing?");
+            text("leave-cancel-description",context.requested?"HR will verify whether the leave was used before cancelling the filing.":"Are you sure you want to cancel this filing?");
+            text("leave-cancel-submit",context.requested?"Request cancellation":"Cancel filing");
+            error("leave-cancel-error","Filing status updated. Please confirm the updated action.");
+            return;
+          }
+        }
+        feedback=beginActionFeedback(submit,context.requested?"Requesting…":"Cancelling…",context.requested?"Requested":"Cancelled",!context.requested);
+        const result=context.kind==="travel"?await call("travel/orders/"+encodeURIComponent(context.reference)+"/cancel",{}):await request(listPath+"/"+encodeURIComponent(context.reference)+"/cancel",{expected_status:context.status});
         if(!isCurrent(context.owner,context.token))return;
         await feedback.success();
         if(!isCurrent(context.owner,context.token))return;
@@ -1547,7 +1567,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         if(context.kind==="travel"){context.onDone?.(result);notify("Travel Order cancelled.");}
         else{if(dialog.open)dialog.close();notify(result?.cancellation_requested?"Cancellation requested.":"Leave application cancelled.");void load();}
       }catch(e){if(isCurrent(context.owner,context.token))error("leave-cancel-error",e.message);}
-      finally{feedback.reset();submit.disabled=back.disabled=false;if(context.owner===identity()){writing=false;setBusy(false);}}
+      finally{feedback?.reset();submit.disabled=back.disabled=false;if(context.owner===identity()){writing=false;setBusy(false);}}
     });
   }
   function syncOutcomeActions(){

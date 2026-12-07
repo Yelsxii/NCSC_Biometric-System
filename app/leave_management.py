@@ -177,6 +177,10 @@ def estimated_weekdays(start, end, session):
     count = sum((start + timedelta(days=i)).weekday() < 5 for i in range((end-start).days+1))
     return count * (0.5 if session != "full" else 1)
 
+class LeaveCancelInput(BaseModel):
+    model_config={"extra":"forbid"}
+    expected_status: Literal["pending","recommended","approval_recorded"] | None = None
+
 class LeaveArchiveInput(BaseModel):
     model_config = {"extra": "forbid"}
     archived: bool = Field(strict=True)
@@ -300,22 +304,29 @@ def submit_leave(payload, user):
                     (ref,"employee",user["id"],"submitted"))
     return get_leave(ref, code)
 
-def cancel_leave(reference,user):
+def cancel_leave(reference,user,expected_status=None):
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         row = con.execute("SELECT * FROM leave_applications WHERE reference=? AND employee_code=?",
                           (reference,user["employee_code"])).fetchone()
         if row is None:
             raise HTTPException(404,"Leave application not found.")
-        if not lifecycle(con,row)["can_cancel"]:
-            raise HTTPException(409,"Cancellation is unavailable for this record or already requested.")
-        action="cancelled" if row["status"]=="pending" else "cancellation_requested"
-        if action=="cancellation_requested":
-            con.execute("DELETE FROM filing_hr_seen WHERE kind='leave' AND reference=?",(reference,))
-        if action=="cancelled":
-            con.execute("UPDATE leave_applications SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE reference=?", (reference,))
-        con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",
-                    (reference,"employee",user["id"],action))
+        state=lifecycle(con,row)
+        if state["utilization_confirmed"]:
+            raise HTTPException(409,"Leave utilization is already confirmed. Contact HR for a correction.")
+        # Retries are safe: return the existing outcome without another event.
+        if row["status"]!="cancelled" and not state["cancellation_requested"]:
+            if not state["can_cancel"]:
+                raise HTTPException(409,"This application is no longer pending or approved; current status: "+row["status"]+".")
+            if expected_status is not None and row["status"]!=expected_status:
+                raise HTTPException(409,"The filing status changed. Review the updated status before cancelling.")
+            action="cancelled" if row["status"]=="pending" else "cancellation_requested"
+            if action=="cancellation_requested":
+                con.execute("DELETE FROM filing_hr_seen WHERE kind='leave' AND reference=?",(reference,))
+            if action=="cancelled":
+                con.execute("UPDATE leave_applications SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE reference=?", (reference,))
+            con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",
+                        (reference,"employee",user["id"],action))
     return get_leave(reference,user["employee_code"])
 
 def live_vl_review(con,row):
