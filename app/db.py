@@ -166,6 +166,31 @@ CREATE TABLE IF NOT EXISTS leave_credit_entries (
  recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_leave_credit_entries ON leave_credit_entries(employee_code,bucket,credit_year,id);
+CREATE TABLE IF NOT EXISTS leave_forced_certifications (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ employee_code TEXT NOT NULL REFERENCES employees(employee_code),
+ credit_year INTEGER NOT NULL,
+ as_of TEXT NOT NULL,
+ used_units INTEGER NOT NULL CHECK(used_units BETWEEN 0 AND 5000),
+ protected_units INTEGER NOT NULL CHECK(protected_units BETWEEN 0 AND 5000),
+ obligation TEXT NOT NULL CHECK(obligation IN ('required','optional','monetization','separated','unverified')),
+ closed INTEGER NOT NULL CHECK(closed IN (0,1)),
+ forfeited_units INTEGER NOT NULL CHECK(forfeited_units>=0),
+ reference TEXT NOT NULL,
+ recorded_by INTEGER NOT NULL REFERENCES users(id),
+ recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ vl_entry_id INTEGER REFERENCES leave_credit_entries(id),
+ CHECK(used_units+protected_units<=5000)
+);
+CREATE INDEX IF NOT EXISTS idx_leave_forced_year ON leave_forced_certifications(employee_code,credit_year,id);
+CREATE TABLE IF NOT EXISTS leave_forced_reviews (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ reference TEXT NOT NULL REFERENCES leave_applications(reference),
+ action TEXT NOT NULL,
+ calculation_json TEXT NOT NULL,
+ recorded_by INTEGER NOT NULL REFERENCES users(id),
+ recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS leave_computations (
  reference TEXT PRIMARY KEY REFERENCES leave_applications(reference),
  calculation_json TEXT NOT NULL
@@ -513,7 +538,8 @@ def initialize() -> None:
                  "filing-hr-inbox" if "filing_hr_seen" not in tables else
                  "leave-computation" if "leave_computations" not in tables else
                  "work-calendar" if "work_arrangements" not in tables else
-                 "leave-credits" if "leave_credit_entries" not in tables else None)
+                 "leave-credits" if "leave_credit_entries" not in tables else
+                 "mandatory-leave" if "leave_forced_certifications" not in tables or "leave_forced_reviews" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
