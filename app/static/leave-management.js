@@ -414,17 +414,28 @@
     const note=$("lc-employee-note");
     note.textContent=snap?.balance==null?"No certified balance available.":snap.needs_reconciliation?"HR reconciliation required after a subsequent approval.":"Certified as of "+dateText(snap.as_of)+". Estimate excludes other pending requests.";
     $("lc-employee-remainder").classList.toggle("lc-negative",current?.projected<0);
+    const mandatory=$("lc-forced-summary"),show=type==="Mandatory/Forced Leave"||type==="Vacation Leave";
+    mandatory.hidden=!show;
+    if(show){
+      const m=quoteResult?.mandatory_preview||(creditOverviewOwner===identity()?creditOverview?.mandatory:null);
+      text("lc-forced-year",m?.year?String(m.year):"");
+      text("lc-forced-used",m?.used==null?"—":creditFormat(m.used)+"/5");
+      text("lc-forced-remaining",creditFormat(m?.remaining));
+      const status=m?.obligation==="required"||m?.obligation==="monetization"?"Required":m?.obligation==="optional"?"Optional":m?.obligation==="separated"?"Separation exception":"Applicability not certified";
+      $("lc-forced-note").textContent=m?.used==null?"Annual utilization not certified.":status+(m.closed?" · Year closed":m.needs_reconciliation||m.uncertain?" · HR reconciliation required":m.scheduled?" · "+m.scheduled+" days in other filings":"")+(m.projected!=null?" · Projected "+m.projected+"/5":"");
+    }
   }
   if(admin){
     const creditsDialog=$("leave-credit-dialog"),employee=$("lc-employee"),year=$("lc-year"),creditForm=$("lc-form");
+    const forcedForm=$("lc-forced-form");
     let creditToken=0,creditBusy=false,creditRows=[];
     const creditError=message=>{$("lc-error").textContent=message||"";$("lc-error").hidden=!message;};
     function setCreditBusy(value){
-      creditBusy=value;for(const el of [employee,year,$("lc-close"),...creditForm.elements])el.disabled=value;
+      creditBusy=value;for(const el of [employee,year,$("lc-close"),...creditForm.elements,...forcedForm.elements])el.disabled=value;
     }
     async function loadCreditDetail(){
       const owner=identity(),token=++creditToken,code=employee.value;
-      creditForm.hidden=true;$("lc-history").hidden=true;$("lc-balances").replaceChildren();creditError("");
+      creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-balances").replaceChildren();creditError("");
       if(!code)return;
       if(!year.reportValidity())return;
       try{
@@ -440,6 +451,17 @@
         const select=creditForm.elements.bucket;select.replaceChildren(...creditRows.map(r=>new Option(r.label,r.bucket)));
         creditForm.reset();creditForm.elements.as_of.value=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
         creditForm.hidden=!creditRows.length;
+        forcedForm.hidden=!result.mandatory;
+        if(result.mandatory){
+          const m=result.mandatory,f=forcedForm.elements;
+          forcedForm.reset();
+          f.used.value=m.used??"";f.protected.value=m.protected??0;
+          f.obligation.value=m.obligation;f.as_of.value=m.as_of||creditForm.elements.as_of.value;
+          f.reference.value=m.reference||"";f.closed.checked=!!m.closed;
+          f.forfeited_credits.value=m.forfeited_credits??0;
+          $("lc-forfeiture-field").hidden=!f.closed.checked;
+          $("lc-forced-status").textContent=(m.used==null?"No certified annual record.":creditFormat(m.used)+"/5 utilized · "+creditFormat(m.remaining)+" outstanding")+(m.needs_reconciliation||m.uncertain?" · Reconcile prior filings.":"")+(m.suggested_obligation?" · Current VL suggests "+m.suggested_obligation+"; verify exceptions.":"");
+        }
         $("lc-history").hidden=!result.history.length;
         $("lc-history-rows").replaceChildren(...result.history.map(r=>{
           const tr=document.createElement("tr");for(const v of [creditRows.find(b=>b.bucket===r.bucket)?.label||r.bucket,creditFormat(r.balance),dateText(r.as_of),r.reference]){const td=document.createElement("td");td.textContent=v;tr.append(td);}return tr;
@@ -449,12 +471,22 @@
     $("leave-credit-open").addEventListener("click",async()=>{
       if(!identity()||creditBusy)return;
       const owner=identity(),token=++creditToken;
-      employee.replaceChildren(new Option("Select employee",""));creditForm.hidden=true;$("lc-history").hidden=true;$("lc-balances").replaceChildren();creditError("");creditsDialog.showModal();setCreditBusy(true);
+      employee.replaceChildren(new Option("Select employee",""));creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-balances").replaceChildren();creditError("");creditsDialog.showModal();setCreditBusy(true);
       try{const result=await request("leave/credits");if(token!==creditToken||owner!==identity()||!creditsDialog.open)return;year.value=result.year;employee.append(...result.employees.map(e=>new Option(e.display_name+" · "+e.employment_type,e.employee_code)));}
       catch(e){if(owner===identity())creditError(e.message);}
       finally{setCreditBusy(false);}
     });
     employee.addEventListener("change",loadCreditDetail);year.addEventListener("change",loadCreditDetail);
+    forcedForm.elements.closed.addEventListener("change",()=>{$("lc-forfeiture-field").hidden=!forcedForm.elements.closed.checked;if(!forcedForm.elements.closed.checked)forcedForm.elements.forfeited_credits.value="0";});
+    forcedForm.addEventListener("submit",async e=>{
+      e.preventDefault();if(creditBusy||!forcedForm.reportValidity()||!year.reportValidity())return;
+      const owner=identity(),f=forcedForm.elements;if(!owner||!employee.value)return;
+      const payload={employee_code:employee.value,year:Number(year.value),as_of:f.as_of.value,used:f.used.value,protected:f.protected.value,obligation:f.obligation.value,closed:f.closed.checked,forfeited_credits:f.closed.checked?f.forfeited_credits.value:"0",reference:f.reference.value.trim()};
+      creditError("");setCreditBusy(true);
+      try{await request("leave/forced-certifications",payload);if(owner===identity()&&creditsDialog.open){notify("Mandatory leave compliance saved.");await loadCreditDetail();}}
+      catch(e){if(owner===identity())creditError(e.message);}
+      finally{setCreditBusy(false);}
+    });
     $("lc-close").addEventListener("click",()=>{if(!creditBusy){creditToken++;creditsDialog.close();}});
     creditsDialog.addEventListener("cancel",e=>{if(creditBusy)e.preventDefault();else creditToken++;});
     creditForm.addEventListener("submit",async e=>{
@@ -508,7 +540,7 @@
   const leavePlanningNotes={
     "Wellness Leave":["Up to 5 days annually under the standard CSC policy, subject to authorized allowance; maximum 3 consecutive days per availment.","Filing","File five days ahead except emergencies. Non-cumulative and non-commutable."],
     "Vacation Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Filing","File at least 5 days in advance whenever possible for leave of one full day or more."],
-    "Mandatory/Forced Leave":["5 working days annually, charged to vacation leave credits.","Conditions","Subject to eligibility and prior availment."],
+    "Mandatory/Forced Leave":["Five working days annually for employees with at least 10 VL credits. Charged to Vacation Leave.","Conditions","Below 10 generally optional; monetization and forfeiture exceptions apply. Qualifying VL also counts."],
     "Sick Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Requirement","Medical evidence is generally required for more than 5 successive days."],
     "Maternity Leave":["105 calendar days for standard maternity leave (live childbirth).","Requirement","Provide proof of pregnancy; other applicable entitlements require HR verification."],
     "Paternity Leave":["7 working days per eligible delivery.","Conditions","Subject to the first four deliveries and prior availment."],
@@ -655,6 +687,8 @@
       field("Leave location",r.detail_option);
       field(r.detail_option==="Abroad"?"Country / destination":"Location",r.details);
     }
+    const m=r.calculation?.mandatory_preview;
+    if(m){field("Mandatory leave",m.used==null?"Not certified":creditFormat(m.used)+"/5 utilized · "+creditFormat(m.remaining)+" outstanding");field("VL charge estimate",creditFormat(r.calculation?.vl_charge_estimate));if(m.needs_reconciliation||m.uncertain)field("Annual compliance","HR reconciliation required");}
     if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);
     if(isAllocation(r.leave_type,r.details)||r.leave_type===allocationLabel)field("Allocation verification","Approved CS Form 6a, recipient and remaining days must be verified by HR.");
     field("Recommendation",r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"");
