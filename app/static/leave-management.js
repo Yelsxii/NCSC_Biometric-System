@@ -480,7 +480,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const note=$("lc-employee-note");
     const balanceDetail=snap?.balance==null?"No certified balance available.":"Last certified balance"+(snap.as_of?" as of "+dateText(snap.as_of):"")+(snap.needs_reconciliation?". HR reconciliation required after a subsequent approval.":".");
     $("lc-employee-balance").title=balanceDetail;
-    $("lc-employee-remainder").title="Estimated remainder; excludes other pending requests.";
+    $("lc-employee-remainder").title="Estimated balance after this leave is utilized. No actual deduction has been made; excludes other pending requests.";
     note.textContent=snap?.balance==null?"Not certified":snap.needs_reconciliation?"HR reconciliation required":current?.projected<0?"Estimated insufficient credits":"";
     note.hidden=!note.textContent;
     $("lc-employee-year").title=balanceDetail;
