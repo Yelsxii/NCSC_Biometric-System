@@ -756,37 +756,109 @@
   color:rgba(255,255,255,.88);
 }
 
-/* Compact leave-credit dashboard: keep the existing 3+4 hierarchy. */
+/* Leave credits: full-width, equal card tracks on wide panels.
+   Respond to available content width, not the viewport or sidebar width. */
+#leave-credit-register #lc-detail{
+  container:leave-credit-layout / inline-size;
+}
 #leave-credit-register #leave-credit-dialog .lc-balances{
   width:100%;
-  max-width:1060px;
+  max-width:none;
   min-width:0;
   box-sizing:border-box;
-  margin-inline:0 auto;
-  gap:12px;
-  padding:5px 6px 12px;
+  margin:0;
+  padding:5px 0 12px;
+  gap:10px;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));
+  align-items:stretch;
 }
-.workspace #leave-credit-register .lc-balances>.live-kpi.lc-credit-card{
+.workspace #leave-credit-register #lc-balances>.live-kpi.lc-credit-card{
+  grid-column:auto;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto;
   box-sizing:border-box;
   min-width:0;
   height:auto;
-  min-height:94px;
-  padding:12px 13px;
-}
-.workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi.lc-credit-card:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]){
   min-height:100px;
+  padding:11px 12px;
+  gap:0;
+  align-items:start;
 }
-@media(max-width:1040px){
-  .workspace #leave-credit-register .lc-balances>.live-kpi.lc-credit-card,
-  .workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi.lc-credit-card:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),
-  .workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi.lc-credit-card{
-    grid-column:span 6;
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-icon{
+  position:absolute;
+  top:11px;
+  right:12px;
+  width:23px;
+  height:23px;
+  border-radius:7px;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-icon svg{
+  width:17px;
+  height:17px;
+  max-width:17px;
+  max-height:17px;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-text{
+  grid-column:1;
+  grid-row:1;
+  width:100%;
+  min-width:0;
+  gap:5px;
+  justify-content:flex-start;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-label{
+  width:100%;
+  box-sizing:border-box;
+  padding-right:28px;
+  min-height:23px;
+  white-space:normal;
+  overflow-wrap:break-word;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-status{
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-segments{
+  max-width:100%;
+}
+@container leave-credit-layout (min-width:1100px){
+  #leave-credit-register #leave-credit-dialog .lc-balances:has(>.lc-credit-card:nth-child(7):last-child){
+    grid-template-columns:repeat(7,minmax(0,1fr));
+  }
+  .workspace #leave-credit-register #lc-balances:has(>.lc-credit-card:nth-child(7):last-child)>.lc-credit-card{
+    min-height:110px;
+    padding:10px;
+  }
+  .workspace #leave-credit-register #lc-balances:has(>.lc-credit-card:nth-child(7):last-child)>.lc-credit-card .kpi-icon{
+    top:10px;
+    right:10px;
+  }
+  .workspace #leave-credit-register #lc-balances:has(>.lc-credit-card:nth-child(7):last-child)>.lc-credit-card .lc-credit-label{
+    min-height:2.5em;
+    padding-right:27px;
   }
 }
-@media(max-width:460px){
-  .workspace #leave-credit-register .lc-balances>.live-kpi.lc-credit-card,
-  .workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi.lc-credit-card:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),
-  .workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi.lc-credit-card{
-    grid-column:span 12;
+@container leave-credit-layout (min-width:1100px) and (max-width:1199px){
+  .workspace #leave-credit-register #lc-balances:has(>.lc-credit-card:nth-child(7):last-child)>.lc-credit-card .lc-credit-label{
+    min-height:3.75em;
+  }
+}
+/* At intermediate widths, balance seven cards across 4 + 3
+   instead of leaving a single orphan card or empty right gutter. */
+@container leave-credit-layout (min-width:740px) and (max-width:1099.99px){
+  #leave-credit-register #leave-credit-dialog .lc-balances:has(>.lc-credit-card:nth-child(7):last-child){
+    grid-template-columns:repeat(12,minmax(0,1fr));
+  }
+  .workspace #leave-credit-register #lc-balances:has(>.lc-credit-card:nth-child(7):last-child)>.live-kpi.lc-credit-card{
+    grid-column:span 3;
+  }
+  .workspace #leave-credit-register #lc-balances:has(>.lc-credit-card:nth-child(7):last-child)>.live-kpi.lc-credit-card:nth-child(n+5){
+    grid-column:span 4;
+  }
+}
+@container leave-credit-layout (max-width:739.99px){
+  #leave-credit-register #leave-credit-dialog .lc-balances{
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
   }
 }
