@@ -47,9 +47,9 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     monkeypatch.setattr("app.employee_portal._render_pdf_images",lambda *args: ["front","back"])
     document=employee+"/"+ref+"/document"
     pending=client.get(document).json()
-    assert pending["can_export"] is False and "pdf" not in pending
-    for mode in ("print_ready","download_ready"):
-        assert client.get(document,params={mode:True}).status_code==409
+    assert pending["can_export"] is True and "pdf" not in pending
+    assert client.get(document,params={"download_ready":True}).json()["pdf"] == "c2FtcGxlLXBkZg=="
+    assert client.get(document,params={"print_ready":True}).json()["previews"] == ["front","back"]
     assert client.post(employee,json=payload,headers=headers).status_code == 409
     assert "details" not in client.get(employee).json()["applications"][0]
     assert client.get(employee+"/"+ref).json()["details"] == "Private sample"
@@ -61,12 +61,12 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     assert client.get(hr+"/"+ref).status_code == 200
     action = hr+"/"+ref+"/review"
     assert client.post(action,json={"action":"recommend"}).status_code == 403
-    assert client.post(action,json={"action":"record_approved","signed_decision_verified":True},headers=admin_headers).status_code == 422
+    assert client.post(action,json={"action":"record_approved"},headers=admin_headers).status_code == 422
     assert client.post(action,json={"action":"recommend"},headers=admin_headers).status_code == 422
     assert client.post(action,json={"action":"recommend_disapproval","recommendation_verified":True},headers=admin_headers).status_code == 422
     assert client.post(action,json={"action":"recommend","recommendation_verified":True},headers=admin_headers).json()["status"] == "recommended"
     assert client.get(hr+"/"+ref).json()["recommendation"] == "recommend"
-    assert client.post(action,json={"action":"record_disapproved","signed_decision_verified":True},headers=admin_headers).status_code == 422
+    assert client.post(action,json={"action":"record_disapproved"},headers=admin_headers).status_code == 422
     assert client.post(action,json={"action":"record_approved"},headers=admin_headers).status_code == 422
     assert client.post(action,json={"action":"record_approved","signed_decision_verified":True},headers=admin_headers).json()["status"] == "approval_recorded"
     headers = login("leave-test-1")
@@ -79,6 +79,9 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     assert requested.status_code==200,requested.text
     assert requested.json()["cancellation_requested"] is True
     assert requested.json()["status"]=="approval_recorded"
+    assert client.get(document).json()["can_export"] is False
+    for mode in ("print_ready","download_ready"):
+        assert client.get(document,params={mode:True}).status_code==409
     assert client.post(employee+"/"+ref+"/cancel",json={"expected_status":"approval_recorded"},headers=headers).json()["cancellation_requested"] is True
     assert client.post(action,json={"action":"confirm_utilization","utilization_verified":True},headers=admin_headers).status_code==409
     assert client.post(action,json={"action":"approve_cancellation","utilization_verified":True},headers=admin_headers).json()["status"]=="cancelled"
@@ -121,7 +124,7 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     # No synthetic recommendation, no credit deduction, and no repeated approval.
     direct=hr+"/"+note_ref+"/review"
     assert client.post(direct,json={"action":"record_approved","recommendation_verified":True},headers=admin_headers).status_code==422
-    decision={"action":"record_approved","recommendation_verified":True,"signed_decision_verified":True}
+    decision={"action":"record_approved","signed_decision_verified":True}
     assert client.post(direct,json=decision,headers=admin_headers).json()["status"]=="approval_recorded"
     assert client.get(hr+"/"+note_ref).json()["recommendation"] is None
     assert client.post(direct,json=decision,headers=admin_headers).status_code==409
@@ -131,8 +134,11 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     assert declined.status_code==201,declined.text
     route=hr+"/"+declined.json()["reference"]+"/review"
     reject=dict(decision,action="record_disapproved")
-    assert client.post(route,json=reject,headers=admin_headers).status_code==422
-    assert client.post(route,json=dict(reject,note="Signed disapproval reason"),headers=admin_headers).json()["status"]=="disapproval_recorded"
+    assert client.post(route,json={"action":"record_disapproved"},headers=admin_headers).status_code==422
+    assert client.post(route,json=reject,headers=admin_headers).json()["status"]=="disapproval_recorded"
+    declined_document=employee+"/"+declined.json()["reference"]+"/document"
+    assert client.get(declined_document).json()["can_export"] is False
+    assert client.get(declined_document,params={"download_ready":True}).status_code==409
 
 
 

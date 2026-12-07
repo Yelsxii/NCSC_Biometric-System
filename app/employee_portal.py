@@ -986,11 +986,11 @@ def employee_leave_document(reference: str,response: Response,print_ready: bool=
     import json
     response.headers["Cache-Control"] = "no-store"
     row=get_leave(reference,user["employee_code"])
-    allowed=row["status"] == "approval_recorded" and not row["cancellation_requested"]
+    allowed=row["status"] in ("pending", "recommended", "approval_recorded") and not row["cancellation_requested"]
     if print_ready and download_ready:
         raise HTTPException(400,"Select either printing or downloading.")
     if (print_ready or download_ready) and not allowed:
-        raise HTTPException(409,"Print and download require an approved filing with no pending cancellation.")
+        raise HTTPException(409,"Print and download are available for active filings with no pending cancellation.")
     version=hashlib.sha256(json.dumps(row,sort_keys=True,default=str).encode("utf-8")).hexdigest()
     pdf,warnings=build_leave_pdf(row)
     if print_ready:

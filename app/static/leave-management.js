@@ -4,9 +4,9 @@
   "use strict";
   const $=id=>document.getElementById(id), form=$("leave-form"), admin=!form;
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
-  const labels={"pending":"Pending review","recommended":"For decision","returned":"Returned","approval_recorded":"Approved","disapproval_recorded":"Disapproved","cancelled":"Cancelled"};
+  const labels={"pending":"For approval","recommended":"For approval","returned":"Returned","approval_recorded":"Approved","disapproval_recorded":"Disapproved","cancelled":"Cancelled"};
   const statusKey=r=>r.cancellation_requested?(r.cancellation_overdue?"cancellation_overdue":"cancellation_requested"):r.status;
-  const statusLabel=r=>r.cancellation_requested?(r.cancellation_overdue?"Cancellation overdue":"Cancellation pending"):r.status==="cancelled"?(r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?"Utilization confirmed":r.can_confirm_utilization?"Awaiting utilization":r.status==="recommended"?(r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"For decision"):(labels[r.status]||"For review");
+  const statusLabel=r=>r.cancellation_requested?(r.cancellation_overdue?"Cancellation overdue":"Cancellation pending"):r.status==="cancelled"?(r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?"Utilization confirmed":r.can_confirm_utilization?"Awaiting utilization":(labels[r.status]||"For review");
   const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave","Wellness Leave"]); // legacy records retain their purpose
   const allocationLabel="Allocated Maternity Leave";
   const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
@@ -342,7 +342,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function render(){
     closeActionMenu();
     const q=$("leave-search").value.trim().toLowerCase(),filter=$("leave-filter").value;
-    const scoped=rows.filter(r=>!!r.archived===showArchived&&(filter==="all"||statusKey(r)===filter)&&[r.reference,r.employee_name,r.department,r.leave_type,r.start_date,r.end_date].some(v=>String(v||"").toLowerCase().includes(q)));
+    const scoped=rows.filter(r=>!!r.archived===showArchived&&(filter==="all"||statusKey(r)===filter||(filter==="pending"&&statusKey(r)==="recommended"))&&[r.reference,r.employee_name,r.department,r.leave_type,r.start_date,r.end_date].some(v=>String(v||"").toLowerCase().includes(q)));
     rowsNode.replaceChildren();
     if(!scoped.length){const tr=rowsNode.insertRow(),td=tr.insertCell();td.colSpan=admin?8:7;td.className="table-empty";td.textContent=showArchived?"No matching archived applications.":rows.some(r=>!r.archived)?"No matching applications.":"No leave applications yet.";}
     for(const [i,r] of scoped.entries()){
@@ -1229,7 +1229,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const checked=$("leave-certification-verified").checked;
     dialog.querySelectorAll("[data-leave-action]").forEach(b=>{
       const a=b.dataset.leaveAction;
-      b.disabled=busy||!availableReviewAction(a)||(a.startsWith("record_")&&(!checked||formPages.length!==2))||(reasonAction===a&&!$("leave-review-note").value.trim());
+      b.disabled=busy||!availableReviewAction(a)||(a.startsWith("record_")&&(!checked||formPages.length!==2))||(reasonAction===a&&a==="return"&&!$("leave-review-note").value.trim());
     });
     $("leave-review-back").disabled=busy;
   }
@@ -1306,7 +1306,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const openPeriod=["pending","recommended","approval_recorded"].includes(r.status)&&!r.utilization_confirmed&&!r.cancellation_requested;
     if(q||m){
       const vl=q?.bucket==="vacation"||!!m;
-      const credit=group(vl?"Vacation Leave credits":(q?.label||"Leave")+" credits");
+      const credit=group(vl?"Vacation Leave credits":(q?.label||"Leave")+" credits","Internal reference only. Official Section 7.A certification is completed by Central Office.");
       const balanceHelp=q?.balance==null?"No certified balance available.":"Certified balance"+(q.as_of?" as of "+dateText(q.as_of):"")+(live?".": " recorded in the filing calculation; may not be the current balance.");
       credit(live?"Last certified balance":"Balance at filing/review",q?.balance==null?"Not available":creditFormat(q.balance),balanceHelp);
       const charge=q?.requested??(!r.calculation?.working_days_provisional&&!r.calculation?.requires_correction&&vl?r.calculation?.vl_charge_estimate:null);
@@ -1332,7 +1332,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);
     else if(!mappedDetailTypes.has(r.leave_type))field("Employee notes",r.details);
     if(isAllocation(r.leave_type,r.details)||r.leave_type===allocationLabel)field("Allocation verification","Approved CS Form 6a, recipient and remaining days must be verified by HR.");
-    field("Recommendation",r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"");
+    // Historical recommendation remains in the audit record, not a current workflow stage.
+    if(r.status==="disapproval_recorded")field("Internal note",r.review_note);
     if(r.status==="returned")field("Reason for return",r.review_note);
     if(r.cancellation_requested){
       field("Leave outcome",statusLabel(r));
@@ -1403,7 +1404,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function syncLeavePreviewControls(){
     const ready=formPages.length===2;
     for(const id of ["leave-form-zoom-out","leave-form-zoom-in","leave-form-zoom-fit"])$(id).disabled=busy||!ready;
-    if(!admin){const allowed=ready&&formCanExport&&selected?.status==="approval_recorded";const locked=busy||!allowed||printLoading||downloadLoading;$("leave-form-print").disabled=locked;$("leave-form-download").disabled=locked;$("leave-form-print").title=allowed?"Print Leave Form on Folio paper":"Available after approval is recorded";$("leave-form-download").title=allowed?"Download PDF":"Available after approval is recorded";$("leave-form-download").setAttribute("aria-busy",String(downloadLoading));}
+    if(!admin){const allowed=ready&&formCanExport&&!!selected;const locked=busy||!allowed||printLoading||downloadLoading;$("leave-form-print").disabled=locked;$("leave-form-download").disabled=locked;$("leave-form-print").title=allowed?"Print Leave Form on Folio paper":"Unavailable for closed filings or pending cancellations";$("leave-form-download").title=allowed?"Download PDF":"Unavailable for closed filings or pending cancellations";$("leave-form-download").setAttribute("aria-busy",String(downloadLoading));}
     $("leave-form-retry").disabled=busy;
   }
   function closeLeavePreview(){
@@ -1488,7 +1489,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   if(!admin){
     $("leave-form-download").addEventListener("click",async()=>{
-      if(busy||!formCanExport||selected?.status!=="approval_recorded"||!identity()||formPages.length!==2||printLoading||downloadLoading)return;
+      if(busy||!formCanExport||!selected||!identity()||formPages.length!==2||printLoading||downloadLoading)return;
       const owner=identity(),epoch=formPreviewEpoch,ref=formRef;
       downloadLoading=true;syncLeavePreviewControls();
       try{
@@ -1501,7 +1502,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       finally{if(epoch===formPreviewEpoch){downloadLoading=false;syncLeavePreviewControls();}}
     });
     $("leave-form-print").addEventListener("click",async()=>{
-      if(busy||!formCanExport||selected?.status!=="approval_recorded"||!identity()||formPages.length!==2||printFrame||printLoading||downloadLoading)return;
+      if(busy||!formCanExport||!selected||!identity()||formPages.length!==2||printFrame||printLoading||downloadLoading)return;
       const owner=identity(),epoch=formPreviewEpoch,button=$("leave-form-print");printLoading=true;syncLeavePreviewControls();
       try{
         const fresh=await request(listPath+"/"+encodeURIComponent(formRef)+"/document?print_ready=true");
@@ -1620,23 +1621,20 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!admin||!availableReviewAction(action))return;
     const checked=$("leave-certification-verified").checked;
     if(action.startsWith("record_")&&(!checked||formPages.length!==2)){
-      error("leave-review-error","Verify the signed application, applicable credits and authorized final decision first.");return;
+      error("leave-review-error","Confirm the final decision on the signed physical form first.");return;
     }
-    // Approve is one action. Only disapproval/return needs a reason step.
+    // Approve is one action. Disapproval allows an optional internal note; return requires a reason.
     if(reasonActions.has(action)&&reasonAction!==action){
       resetLeaveReason();reasonAction=action;
-      $("leave-review-note-label").textContent=action==="return"?"Reason for return":"Reason for disapproval";
-      $("leave-review-note").placeholder="Enter reason";
-      if(action==="record_disapproved"&&selected.recommendation==="recommend_disapproval"){
-        $("leave-review-note").value=String(selected.recommendation_note||"").trim();
-      }
+      $("leave-review-note-label").textContent=action==="return"?"Reason for return":"Internal note (optional)";
+      $("leave-review-note").placeholder=action==="return"?"Enter reason":"Optional internal note";
       $("leave-reason-field").hidden=false;
       syncReviewChoice();updateReviewActions();error("leave-review-error","");
       $("leave-review-note").focus({preventScroll:true});return;
     }
     const payload={action,note:reasonActions.has(action)?$("leave-review-note").value.trim():"",
-      recommendation_verified:checked,signed_decision_verified:action.startsWith("record_")&&checked};
-    if(reasonActions.has(action)&&!payload.note){error("leave-review-error","Enter the reason.");$("leave-review-note").focus();return;}
+      signed_decision_verified:action.startsWith("record_")&&checked};
+    if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason.");$("leave-review-note").focus();return;}
 
     const copy={return:["Returning…","Returned"],record_approved:["Approving…","Approved"],record_disapproved:["Disapproving…","Disapproved"]}[action]||["Saving…","Saved"];
     error("leave-review-error","");

@@ -405,17 +405,10 @@ def _build_leave_pdf(row, folder=TEMPLATE):
             # display information without a corresponding original field.
             pass
     marks.append(23 if row["commutation"]=="requested" else 22)
-    recommendation=row.get("recommendation")
-    if recommendation=="recommend":
-        marks.append(24)
-    elif recommendation=="recommend_disapproval":
-        marks.append(25)
-        put("44",row.get("recommendation_note"),"Recommendation reason")
-    if row["status"]=="disapproval_recorded":
-        put("53",row.get("review_note"),"Disapproval reason")
-    # The form has no verified salary, certification figures, actual requested
-    # working-day count, paid/unpaid split, or authentic electronic signatures.
-    # Leave these original blanks intact for the authorized officers.
+    # Regional filing automation ends at Section 6.D. Keep all Section 7
+    # certification, recommendation and final-action fields on the original
+    # physical form blank, even after an internal outcome is recorded.
+    # No salary or signature is inferred or printed by the system.
     # Larger black ticks extend slightly beyond the old native glyph,
     # without moving the original checkbox or its label.
     c.setStrokeColorRGB(0,0,0)

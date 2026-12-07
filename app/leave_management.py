@@ -112,7 +112,7 @@ class LeaveReview(BaseModel):
             raise ValueError("Provide a reason for returning the application.")
         if self.action in ("recommend", "recommend_disapproval") and not self.recommendation_verified:
             raise ValueError("Confirm the signed application and applicable leave-credit certification.")
-        if self.action in ("recommend_disapproval", "record_disapproved") and not self.note:
+        if self.action == "recommend_disapproval" and not self.note:
             raise ValueError("Provide the reason for disapproval.")
         if self.action.startswith("record_") and not self.signed_decision_verified:
             raise ValueError("Confirm the signed final decision.")
@@ -453,10 +453,9 @@ def review_leave(reference,payload,actor):
             raise HTTPException(404,"Leave application not found.")
         if row["status"] not in allowed_before or lifecycle(con,row)["cancellation_requested"]:
             raise HTTPException(409,"Application status changed or cancellation is pending. Reopen the record.")
-        # A direct final decision records only the actual signed outcome.
-        # It does not manufacture a recommendation or a signature.
-        if payload.action.startswith("record_") and row["status"]=="pending" and not payload.recommendation_verified:
-            raise HTTPException(422,"Verify the signed application and applicable leave-credit certification before recording the signed final decision.")
+        # Record the signed physical final outcome only. Section 7.A and 7.B
+        # remain paper-based; no separate digital certification or recommendation
+        # is required. LeaveReview still requires signed_decision_verified.
         if row["leave_type"] in (FL,VL) and payload.action in ("recommend","record_approved"):
             calc=live_vl_review(con,row)
             if calc.get("requires_correction"):
