@@ -327,8 +327,8 @@
    lists use their existing viewport-aware height cap and a visible thin thumb.
    Do not hide the scrollbar through the workspace-wide scrollbar reset. */
 :root{
-  --picker-scroll-thumb:#a0b5d0;
-  --picker-scroll-thumb-hover:#7895bb;
+  --picker-scroll-thumb:#b8c6dd;
+  --picker-scroll-thumb-hover:#9aafcd;
 }
 :is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
   :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover]){
@@ -338,7 +338,7 @@
 }
 :is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
   :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar{
-  display:block;width:5px;height:0;
+  display:block;width:6px;height:0;
 }
 :is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
   :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar-thumb{
@@ -379,14 +379,15 @@
   }
   :is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
     :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar-thumb{
-    background:#8ca6c9;border-radius:999px;
+    background:var(--picker-scroll-thumb);border-radius:999px;
+    border:1px solid transparent;background-clip:padding-box;
   }
   :is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
     :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar-thumb:hover{
-    background:#6f8db6;
+    background:var(--picker-scroll-thumb-hover);
   }
   :is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
     :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar-track{
-    background:transparent;
+    background:transparent;margin-block:6px;
   }
 }
