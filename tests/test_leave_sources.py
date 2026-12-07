@@ -62,6 +62,21 @@ class LeaveSourceTests(unittest.TestCase):
         self.assertEqual(matched_source_rows(ambiguous,rows,"1"),[])
         self.assertIsNone(source_name_owner(roster+[dict(roster[0],employee_code="4")],"Jane Q Doe"))
 
+    def test_explicit_local_alias_matches_only_unique_profile(self):
+        from unittest.mock import patch
+        from app.leave_sources import source_name_owner, matched_baseline
+        roster=[{"employee_code":"1","display_name":"Jane Q Doe"}]
+        alias={"profile":"Jane Q Doe","aliases":["Dowe, Jane Quinn","Dowe, Jane Q."]}
+        row={"name":"Dowe, Jane Quinn","as_of":"2026-07-31","vacation":"14.881"}
+        with patch("app.leave_sources.identity_aliases",return_value=[alias]):
+            self.assertEqual(source_name_owner(roster,row["name"]),"1")
+            self.assertEqual(matched_baseline(roster,[row],"1")["vacation"],"14.881")
+            duplicate=dict(row,name="Dowe, Jane Q.")
+            self.assertEqual(matched_baseline(roster,[row,duplicate],"1")["vacation"],"14.881")
+            self.assertIsNone(matched_baseline(roster,[row,dict(duplicate,vacation="15")],"1"))
+            self.assertIsNone(source_name_owner(roster+[dict(roster[0],employee_code="2")],row["name"]))
+            self.assertIsNone(source_name_owner(roster+[{"employee_code":"2","display_name":"Jane Quinn Dowe"}],row["name"]))
+            self.assertIsNone(source_name_owner(roster,"Dowe, Other Quinn"))
     def test_relative_baseline_path_uses_project_root(self):
         import tempfile, json, os
         from pathlib import Path

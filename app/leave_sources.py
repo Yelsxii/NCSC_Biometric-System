@@ -140,11 +140,41 @@ def compatible_baseline_name(left, right):
                    and pair(xs[1:], ys[:i]+ys[i+1:]) for i,other in enumerate(ys))
     return pair(x,y)
 
+def identity_aliases():
+    """Explicit, locally maintained name mappings; personal names stay out of Git."""
+    path=project_data_path(os.getenv("LEAVE_IDENTITY_ALIASES_PATH") or "data/leave-identity-aliases.json")
+    try:
+        if not path.is_file() or path.stat().st_size>1024*1024:
+            return []
+        rows=json.loads(path.read_text(encoding="utf-8-sig"))
+        return rows if isinstance(rows,list) else []
+    except (OSError,ValueError,TypeError):
+        return []
+
+def alias_profile_keys(name):
+    key=name_key(name)
+    targets=set()
+    for row in identity_aliases():
+        if not isinstance(row,dict) or not isinstance(row.get("aliases"),list):
+            continue
+        profile=name_key(row.get("profile"))
+        if len(profile)>=2 and any(isinstance(alias,str) and name_key(alias)==key for alias in row["aliases"]):
+            targets.add(profile)
+    return targets
+
 def source_name_owner(roster, name):
     key=name_key(name)
     if len(key)<2:
         return None
     exact=[p for p in roster if name_key(p["display_name"])==key]
+    targets=alias_profile_keys(name)
+    if targets:
+        if len(targets)!=1:
+            return None
+        linked=[p for p in roster if name_key(p["display_name"]) in targets]
+        if len(linked)!=1 or any(str(p["employee_code"])!=str(linked[0]["employee_code"]) for p in exact):
+            return None
+        return str(linked[0]["employee_code"])
     if exact:
         return str(exact[0]["employee_code"]) if len(exact)==1 else None
     matches=[p for p in roster if compatible_baseline_name(p["display_name"],name)]
@@ -163,6 +193,15 @@ def matched_baseline(roster, rows, code):
     if len(key)<2 or sum(name_key(p["display_name"])==key for p in roster)!=1:
         return None
     valid=[r for r in rows if isinstance(r,dict) and r.get("as_of")=="2026-07-31"]
+    # Explicit aliases may identify two copies of the same report entry.
+    # Collapse only identical payloads; differing credit values remain unresolved.
+    aliases=[r for r in valid if key in alias_profile_keys(r.get("name"))]
+    if aliases:
+        if any(source_name_owner(roster,r.get("name"))!=str(code) for r in aliases):
+            return None
+        matches=matched_source_rows(roster,valid,code)
+        payloads=[{k:v for k,v in r.items() if k!="name"} for r in matches]
+        return payloads[0] if payloads and all(p==payloads[0] for p in payloads) else None
     # Preserve previously working exact matches before trying initials.
     exact=[r for r in valid if name_key(r.get("name"))==key]
     if len(exact)>1:
