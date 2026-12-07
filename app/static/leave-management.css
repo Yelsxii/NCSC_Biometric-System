@@ -407,3 +407,12 @@
 #leave-credit-dialog th,#leave-credit-dialog td{padding:8px;border-bottom:1px solid #dce5f2;overflow-wrap:anywhere}
 #leave-credit-dialog [hidden]{display:none!important}
 @media(max-width:520px){#leave-credit-dialog .lc-grid,#leave-credit-dialog .lc-balances{grid-template-columns:1fr 1fr}#leave-credit-dialog .lc-body{padding:12px}}
+
+/* Mandatory leave compliance is an annual counter, not another paid balance. */
+#lc-forced-summary{border-top:1px solid #dce5f2;margin-top:10px;padding-top:9px}
+#lc-forced-summary[hidden]{display:none!important}
+#leave-credit-dialog #lc-forced-form{border-top:1px solid #dce5f2;padding:14px 0}
+#leave-credit-dialog #lc-forced-form .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#leave-credit-dialog #lc-forced-form .lc-hint input[type=checkbox]{width:15px;height:15px;vertical-align:middle;margin:0 6px 0 0;accent-color:#3155a0}
+#leave-credit-dialog #lc-forfeiture-field{margin:8px 0}
+@media(max-width:520px){#leave-credit-dialog #lc-forced-form .lc-grid{grid-template-columns:1fr}}
