@@ -1192,3 +1192,37 @@
   .workspace #leave-pilot-panel #leave-details-field{flex:0 0 auto}
   .workspace #leave-pilot-panel #leave-details-field textarea{flex:0 0 auto;height:120px}
 }
+
+/* Highlight credits without adding another tall summary card. */
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary{
+  margin-top:0;padding:8px 10px;border:0;border-radius:8px;
+  background:linear-gradient(115deg,rgba(208,224,247,.62),rgba(230,239,251,.62));
+  box-shadow:inset 2px 0 0 #6a91c9;
+}
+.workspace #leave-pilot-panel .lc-employee-summary .lc-credit-heading{
+  font-size:12px;font-weight:700;color:#294d84;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dd{
+  font-size:16px;font-weight:700;line-height:1.2;color:#244b82;
+  font-variant-numeric:tabular-nums;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dd.lc-negative{color:#9b3345}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dd.lc-credit-text-value{
+  font-size:12px;font-weight:600;color:#52688a;line-height:1.6;
+}
+.workspace #leave-pilot-panel #lc-forced-summary{
+  margin-top:7px;padding-top:6px;border-top:1px solid rgba(137,163,204,.28);
+}
+.workspace #leave-pilot-panel .lc-employee-summary .lc-report-info{
+  display:inline-flex;align-items:center;justify-content:center;position:relative;
+  width:18px;height:18px;flex:none;color:#856a37;cursor:help;border-radius:50%;
+}
+.workspace #leave-pilot-panel .lc-report-info[hidden]{display:none!important}
+.workspace #leave-pilot-panel .lc-report-info svg{width:16px;height:16px}
+.workspace #leave-pilot-panel .lc-report-info:focus-visible{outline:2px solid #6385bd;outline-offset:2px}
+.workspace #leave-pilot-panel .lc-report-info[data-tooltip]:is(:hover,:focus-visible)::after{
+  content:attr(data-tooltip);position:absolute;z-index:3;right:0;bottom:calc(100% + 5px);
+  width:min(195px,45vw);padding:7px 9px;border-radius:7px;
+  background:#29456d;color:#fff;box-shadow:0 4px 12px #14284e30;
+  font:500 11px/1.35 "Segoe UI",sans-serif;text-align:left;pointer-events:none;
+}
