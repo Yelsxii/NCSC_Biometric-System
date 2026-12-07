@@ -476,9 +476,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   if(admin){
     const creditRegister=$("leave-credit-register"),creditsDialog=$("leave-credit-dialog"),employee=$("lc-employee"),year=$("lc-year"),creditForm=$("lc-form");
     const forcedForm=$("lc-forced-form");
-    let creditToken=0,creditBusy=false,creditRows=[],sourceEvidence=null,creditEmployees=[],activeCreditRow=null,creditReturnFocus=null;
+    let creditToken=0,creditBusy=false,creditRows=[],sourceEvidence=null,creditEmployees=[];
     const overview=$("lc-overview"),editBalance=$("lc-edit-balance"),editForced=$("lc-edit-forced");
-    [year,creditForm.elements.bucket,forcedForm.elements.obligation].forEach(enhanceSelect);
+    [employee,year,creditForm.elements.bucket,forcedForm.elements.obligation].forEach(enhanceSelect);
     dateControl=enhanceDates([creditForm.elements.as_of,forcedForm.elements.as_of],creditsDialog.querySelector(".lc-body"));
     for(const input of [creditForm.elements.as_of,forcedForm.elements.as_of]){input.min="2000-01-01";input.max=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
     const lcFormat=n=>n==null?"—":Number(n).toLocaleString("en-PH",{minimumFractionDigits:3,maximumFractionDigits:3});
@@ -504,19 +504,23 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("lc-settings-toggle").addEventListener("click",()=>{if(creditBusy||overview.hidden)return;if(!$("lc-settings").hidden){hideCreditSettings();return;}$("lc-settings").hidden=false;$("lc-settings-toggle").setAttribute("aria-expanded","true");});
     $("lc-history-toggle").addEventListener("click",()=>{const show=$("lc-history").hidden;$("lc-history").hidden=!show;$("lc-history").open=show;$("lc-history-toggle").setAttribute("aria-expanded",String(show));});
     editForced.addEventListener("click",()=>toggleCreditEditor(forcedForm,creditForm,editForced,editBalance));
-    const creditError=message=>{const node=$(creditsDialog.open?"lc-error":"lc-register-error");node.textContent=message||"";node.hidden=!message;};
+    const creditError=message=>{const node=$("lc-register-error");node.textContent=message||"";node.hidden=!message;};
     function setCreditBusy(value){
-      creditBusy=value;for(const el of [employee,year,$("lc-close"),$("lc-modal-close"),$("lc-settings-toggle"),$("lc-history-toggle"),editBalance,editForced,...creditForm.elements,...forcedForm.elements])el.disabled=value;refreshPickers();
+      creditBusy=value;for(const el of [employee,year,$("lc-close"),$("lc-settings-toggle"),$("lc-history-toggle"),editBalance,editForced,...creditForm.elements,...forcedForm.elements])el.disabled=value;refreshPickers();
     }
     async function loadCreditDetail(){
       const owner=identity(),token=++creditToken,code=employee.value;
-      resetCreditOverview();$("lc-history").hidden=true;$("lc-history").open=false;$("lc-balances").replaceChildren();creditError("");
-      if(!code)return;
+      resetCreditOverview();creditRows=[];$("lc-history").hidden=true;$("lc-history").open=false;$("lc-balances").replaceChildren();creditError("");
+      const person=creditEmployees.find(e=>String(e.employee_code)===code);
+      creditsDialog.hidden=true;
+      if(!person){$("lc-register-status").textContent="Select an employee to view leave credits.";return;}
       if(!year.reportValidity())return;
+      $("lc-register-status").textContent="Loading leave credits…";
+      $("leave-credit-title").textContent=person.display_name;$("lc-avatar").textContent=registerInitials(person.display_name);$("lc-subtitle").textContent=person.employment_type+" · "+year.value;
       $("lc-settings-toggle").disabled=true;
       try{
         const result=await request("leave/credits?"+new URLSearchParams({employee_code:code,year:year.value}));
-        if(token!==creditToken||owner!==identity()||!creditsDialog.open)return;
+        if(token!==creditToken||owner!==identity()||creditRegister.hidden)return;
         creditRows=result.balances;
         sourceEvidence=result.source_evidence||null;
         const ev=sourceEvidence;
@@ -570,71 +574,42 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("lc-history-rows").replaceChildren(...result.history.map(r=>{
           const tr=document.createElement("tr");for(const v of [creditRows.find(b=>b.bucket===r.bucket)?.label||r.bucket,creditFormat(r.balance),dateText(r.as_of),r.reference]){const td=document.createElement("td");td.textContent=v;tr.append(td);}return tr;
         }));
+        creditsDialog.hidden=false;$("lc-register-status").textContent="";
         $("lc-settings-toggle").disabled=creditBusy;
         refreshPickers();
-      }catch(e){if(token===creditToken&&owner===identity())creditError(e.message);}
-    }
-    function renderCreditDirectory(){
-      const query=$("lc-search").value.trim().toLowerCase();
-      const matches=creditEmployees.filter(e=>[e.display_name,e.employee_code,e.employment_type].some(v=>String(v||"").toLowerCase().includes(query)));
-      const body=$("lc-directory-rows");body.replaceChildren();
-      if(!matches.length){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=4;td.className="table-empty";td.textContent="No matching employees."; }
-      matches.forEach((e,i)=>{
-        const tr=body.insertRow();tr.dataset.creditEmployee=e.employee_code;
-        const number=tr.insertCell();number.className="id-cell";number.textContent=String(creditEmployees.indexOf(e)+1);
-        const name=tr.insertCell();name.className="employee-name-cell";const ident=document.createElement("div");ident.className="register-identity";const avatar=document.createElement("span");avatar.className="name-avatar";avatar.setAttribute("aria-hidden","true");avatar.textContent=registerInitials(e.display_name);const strong=document.createElement("strong");strong.textContent=e.display_name;ident.append(avatar,strong);name.append(ident);
-        tr.insertCell().innerHTML=categoryBadge(e.employment_type);
-        const cell=tr.insertCell();cell.className="directory-action-cell";const button=document.createElement("button");button.type="button";button.className="button primary row-action";button.textContent="View";button.setAttribute("aria-label","View leave credits for "+e.display_name);button.addEventListener("click",()=>openCreditEmployee(e,tr,button));cell.append(button);
-        tr.addEventListener("dblclick",event=>{if(!event.target.closest("button"))openCreditEmployee(e,tr,button);});
-      });
-      $("lc-directory-count").textContent=matches.length+" employee"+(matches.length===1?"":"s");
-    }
-    function closeCreditDetail(restore=true){
-      creditToken++;resetCreditOverview();creditRows=[];employee.value="";$("lc-balances").replaceChildren();$("lc-error").hidden=true;
-      if(creditsDialog.open)creditsDialog.close();
-      activeCreditRow?.classList.remove("lc-selected");activeCreditRow=null;
-      if(restore&&creditReturnFocus?.isConnected)creditReturnFocus.focus({preventScroll:true});creditReturnFocus=null;
-    }
-    function openCreditEmployee(e,tr,button){
-      if(creditBusy||creditRegister.hidden||creditsDialog.open||!identity())return;
-      closePickers();activeCreditRow=tr;creditReturnFocus=button;tr.classList.add("lc-selected");
-      employee.value=String(e.employee_code);$("leave-credit-title").textContent=e.display_name;$("lc-avatar").textContent=registerInitials(e.display_name);
-      $("lc-subtitle").textContent=e.employment_type+" · "+year.value;
-      $("lc-error").hidden=true;creditsDialog.showModal();$("lc-detail").scrollTop=0;void loadCreditDetail();
+      }catch(e){if(token===creditToken&&owner===identity()){ $("lc-register-status").textContent="";creditError(e.message);}}
     }
     resetCreditPage=()=>{
-      closeCreditDetail(false);creditEmployees=[];employee.replaceChildren();$("lc-directory-rows").replaceChildren();$("lc-history-rows").replaceChildren();$("lc-search").value="";$("lc-register-error").hidden=true;
-      creditRegister.hidden=true;$("leave-list-panel").hidden=false;setCreditBusy(false);
+      creditToken++;resetCreditOverview();creditRows=[];creditEmployees=[];employee.replaceChildren(new Option("Select employee",""));
+      $("lc-balances").replaceChildren();$("lc-history-rows").replaceChildren();$("lc-register-status").textContent="";creditError("");
+      creditsDialog.hidden=true;creditRegister.hidden=true;$("leave-list-panel").hidden=false;setCreditBusy(false);
     };
     creditPageBusy=()=>creditBusy;
-    $("lc-search-form").addEventListener("submit",e=>e.preventDefault());
-    $("lc-search").addEventListener("input",renderCreditDirectory);
     $("leave-credit-open").addEventListener("click",async()=>{
       if(!identity()||creditBusy)return;
       resetCreditPage();const owner=identity(),requestToken=++creditToken;
       $("leave-list-panel").hidden=true;creditRegister.hidden=false;setCreditBusy(true);
-      $("lc-directory-count").textContent="Loading employees…";
+      $("lc-register-status").textContent="Loading employees…";
       try{
         const result=await request("leave/credits");
         if(requestToken!==creditToken||owner!==identity()||creditRegister.hidden)return;
         creditEmployees=(result.employees||[]).slice().sort((a,b)=>String(a.display_name).localeCompare(String(b.display_name),"en-PH",{sensitivity:"base"}));
         year.replaceChildren(...Array.from({length:Math.max(1,result.year-1999)},(_,i)=>result.year-i).map(y=>new Option(String(y),String(y))));year.value=String(result.year);
-        employee.replaceChildren(new Option("",""),...creditEmployees.map(e=>new Option(e.display_name,e.employee_code)));
-        renderCreditDirectory();
-      }catch(e){if(owner===identity()&&requestToken===creditToken)creditError(e.message);}
+        employee.replaceChildren(new Option("Select employee",""),...creditEmployees.map(e=>new Option(e.display_name,e.employee_code)));
+        employee.value="";
+        $("lc-register-status").textContent=creditEmployees.length?"Select an employee to view leave credits.":"No eligible employees found.";
+      }catch(e){if(owner===identity()&&requestToken===creditToken){$("lc-register-status").textContent="";creditError(e.message);}}
       finally{if(owner===identity()&&requestToken===creditToken)setCreditBusy(false);}
     });
-    $("lc-modal-close").addEventListener("click",()=>{if(!creditBusy)closeCreditDetail();});
-    creditsDialog.addEventListener("cancel",event=>{event.preventDefault();if(!creditBusy)closeCreditDetail();});
-    creditsDialog.addEventListener("click",event=>{if(event.target!==creditsDialog||creditBusy)return;const r=creditsDialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeCreditDetail();});
-    creditRegister.querySelector(".table-wrap").addEventListener("scroll",closePickers,{passive:true});
+    employee.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void loadCreditDetail();});
+    year.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void loadCreditDetail();});
     forcedForm.elements.closed.addEventListener("change",()=>{$("lc-forfeiture-field").hidden=!forcedForm.elements.closed.checked;if(!forcedForm.elements.closed.checked)forcedForm.elements.forfeited_credits.value="0";});
     forcedForm.addEventListener("submit",async e=>{
       e.preventDefault();if(creditBusy||!forcedForm.reportValidity()||!year.reportValidity())return;
       const owner=identity(),f=forcedForm.elements;if(!owner||!employee.value)return;
       const payload={employee_code:employee.value,year:Number(year.value),as_of:f.as_of.value,used:f.used.value,protected:f.protected.value,obligation:f.obligation.value,closed:f.closed.checked,forfeited_credits:f.closed.checked?f.forfeited_credits.value:"0",reference:f.reference.value.trim()};
       creditError("");setCreditBusy(true);
-      try{await request("leave/forced-certifications",payload);if(owner===identity()&&creditsDialog.open){notify("Mandatory leave compliance saved.");await loadCreditDetail();}}
+      try{await request("leave/forced-certifications",payload);if(owner===identity()&&!creditRegister.hidden){notify("Mandatory leave compliance saved.");await loadCreditDetail();}}
       catch(e){if(owner===identity())creditError(e.message);}
       finally{setCreditBusy(false);}
     });
@@ -645,7 +620,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(!owner||!row)return;
       const payload={employee_code:employee.value,bucket:row.bucket,year:row.year,balance:f.balance.value,as_of:f.as_of.value,reference:f.reference.value.trim()||(sameHistoricalBalance(row,f)?"July 31, 2026 historical leave report — HR verified":"")};
       creditError("");setCreditBusy(true);
-      try{await request("leave/credits",payload);if(owner===identity()&&creditsDialog.open){notify("Certified balance saved.");await loadCreditDetail();}}
+      try{await request("leave/credits",payload);if(owner===identity()&&!creditRegister.hidden){notify("Certified balance saved.");await loadCreditDetail();}}
       catch(e){if(owner===identity())creditError(e.message);}
       finally{setCreditBusy(false);}
     });
