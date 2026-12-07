@@ -483,19 +483,37 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     for(const input of [creditForm.elements.as_of,forcedForm.elements.as_of]){input.min="2000-01-01";input.max=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
     const lcFormat=n=>n==null?"—":Number(n).toLocaleString("en-PH",{minimumFractionDigits:3,maximumFractionDigits:3});
     const localDay=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-    function sameHistoricalBalance(row,f){const b=sourceEvidence?.baseline,v=row.bucket==="vacation"?b?.vacation:row.bucket==="sick"?b?.sick:null;return !row.snapshot&&v!=null&&f.balance.value!==""&&Number(f.balance.value)===Number(v)&&f.as_of.value===b.as_of;}
-    function updateBalanceAction(){const f=creditForm.elements,row=creditRows.find(r=>r.bucket===f.bucket.value);const baseline=!!row&&sameHistoricalBalance(row,f);f.reference.required=false;$("lc-save").textContent=baseline?"Verify balance":"Save adjustment";$("lc-adjust-note").hidden=true;}
+    function creditValue(row,evidence,day){
+      const b=evidence?.baseline;
+      const cos=row.bucket==="wellness"?evidence?.cos_wellness:null;
+      const defaultDate=row.year? (day.slice(0,4)>String(row.year)?String(row.year)+"-12-31":day):day;
+      if(row.snapshot)return {kind:"recorded",amount:row.snapshot.balance,display:cos?Number(row.snapshot.balance).toLocaleString("en-PH",{maximumFractionDigits:3}):lcFormat(row.snapshot.balance),asOf:row.snapshot.as_of};
+      if(cos)return {kind:"cos",amount:cos.remaining,display:Number(cos.remaining).toLocaleString("en-PH",{maximumFractionDigits:3}),asOf:defaultDate};
+      const amount=row.bucket==="vacation"?b?.vacation:row.bucket==="sick"?b?.sick:null;
+      if(amount!=null&&b?.as_of)return {kind:"july",amount,display:lcFormat(amount),asOf:b.as_of};
+      const reported=row.bucket==="wellness"?b?.wellness_reported:row.bucket==="special_privilege"?b?.spl_reported:null;
+      if(reported!=null&&String(reported).trim()!=="")return {kind:"reported",amount:null,display:String(reported),asOf:defaultDate};
+      return {kind:"unknown",amount:null,display:"—",asOf:defaultDate};
+    }
+    function sameHistoricalBalance(row,f){
+      const source=creditValue(row,sourceEvidence,localDay());
+      return ["cos","july"].includes(source.kind)&&f.balance.value!==""&&Number(f.balance.value)===Number(source.amount)&&f.as_of.value===source.asOf;
+    }
+    function updateBalanceAction(){const f=creditForm.elements,row=creditRows.find(r=>r.bucket===f.bucket.value);const baseline=!!row&&sameHistoricalBalance(row,f);f.reference.required=false;$("lc-save").textContent=baseline?"Verify balance":"Save adjustment";
+      const source=row?creditValue(row,sourceEvidence,localDay()):null,note=$("lc-adjust-note");
+      note.hidden=!(source&&["cos","reported"].includes(source.kind));
+      note.textContent=source?.kind==="cos"?"Tracker includes planned leave. Confirm the actual remaining balance before saving.":source?.kind==="reported"?"Reported "+source.display+" · verify whether this means used or remaining days.":"";
+    }
     function hideCreditSettings(){closePickers();if(settingsDialog.open)settingsDialog.close();$("lc-balances").querySelectorAll(".live-kpi").forEach(card=>card.setAttribute("aria-pressed","false"));$("lc-settings").hidden=true;$("lc-settings-toggle").setAttribute("aria-expanded","false");creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-history").open=false;$("lc-history-toggle").setAttribute("aria-expanded","false");}
     function resetCreditOverview(){sourceEvidence=null;hideCreditSettings();overview.hidden=true;$("lc-settings-toggle").disabled=true;}
     
     function fillBalanceEditor(){
       const f=creditForm.elements,row=creditRows.find(r=>r.bucket===f.bucket.value);
       if(!row)return;
-      const baseline=sourceEvidence?.baseline;
-      const value=row.snapshot?.balance;
-      const suggested=row.bucket==="vacation"?baseline?.vacation:row.bucket==="sick"?baseline?.sick:undefined;
-      f.balance.value=value??suggested??"";
-      f.as_of.value=row.snapshot?.as_of||(suggested!=null?baseline.as_of:new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()));
+      const source=creditValue(row,sourceEvidence,localDay());
+      f.balance.value=source.amount??"";
+      f.balance.placeholder=source.amount==null?"Enter verified balance":"";
+      f.as_of.value=source.asOf;
       f.reference.value="";updateBalanceAction();refreshPickers();
     }
     creditForm.addEventListener("input",updateBalanceAction);creditForm.addEventListener("change",updateBalanceAction);
@@ -558,16 +576,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           item.type="button";item.setAttribute("aria-pressed","false");label.className="lc-credit-label";note.className="lc-credit-status";
           item.dataset.bucket=row.bucket;
           label.textContent=row.label;
-          const cosTracker=person.employment_type==="COS"&&row.bucket==="wellness"?ev?.cos_wellness:null;
-          const provisional=row.bucket==="vacation"?sourceEvidence?.baseline?.vacation:row.bucket==="sick"?sourceEvidence?.baseline?.sick:cosTracker?.remaining??null;
-          value.textContent=row.snapshot?lcFormat(row.snapshot.balance):provisional!=null?lcFormat(provisional):"—";
-          note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Needs reconciliation":"As of "+dateText(row.snapshot.as_of)):cosTracker?"Tracker remaining · provisional":provisional!=null?"For verification · "+dateText(sourceEvidence.baseline.as_of):"Not verified";
-          if(!row.snapshot&&!cosTracker&&sourceEvidence?.baseline&&["wellness","special_privilege"].includes(row.bucket)){const reported=row.bucket==="wellness"?sourceEvidence.baseline.wellness_reported:sourceEvidence.baseline.spl_reported;if(reported!=null){value.textContent=reported;note.textContent="Reported · meaning to verify";}}
+          const source=creditValue(row,ev,localDay());
+          value.textContent=source.display;
           item.className="live-kpi lc-credit-card";
-          item.dataset.state=row.snapshot?(row.snapshot.needs_reconciliation?"review":"recorded"):(value.textContent==="—"?"empty":"provisional");
-          const originalNote=note.textContent;note.title=originalNote;
-          note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Review needed":dateText(row.snapshot.as_of)):value.textContent==="—"?"Not recorded":"Provisional";
-          if(!row.snapshot&&cosTracker){value.textContent=Number(cosTracker.remaining).toLocaleString("en-PH",{maximumFractionDigits:3});note.textContent="Tracker remaining · provisional";note.title="2026 COS Wellness Leave tracker: "+cosTracker.reported+" reported against "+cosTracker.entitlement+" days. Includes planned dates; not a certified current balance.";}else if(!row.snapshot&&sourceEvidence?.baseline&&value.textContent!=="—")note.title=originalNote+" · July 31, 2026; succeeding changes not included.";
+          item.dataset.state=row.snapshot?(row.snapshot.needs_reconciliation?"review":"recorded"):(source.kind==="unknown"?"empty":"provisional");
+          note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Review needed":dateText(row.snapshot.as_of)):source.kind==="unknown"?"Not recorded":source.kind==="cos"?"Tracker remaining · provisional":"Provisional";
+          if(source.kind==="cos")note.title="2026 COS Wellness Leave tracker: "+ev.cos_wellness.reported+" reported against "+ev.cos_wellness.entitlement+" days. Includes planned dates; not a certified current balance.";
+          else if(source.kind==="july")note.title="July 31, 2026 historical balance; succeeding changes not included.";
+          else if(source.kind==="reported")note.title="Historical fraction; meaning of used versus remaining days not verified.";
+          else note.title=note.textContent;
           const content=document.createElement("span"),flow=document.createElement("span");content.className="kpi-text";flow.className="kpi-glass-flow";flow.setAttribute("aria-hidden","true");content.append(label,value,note);item.append(flow,content,creditIcon(row.bucket));item.addEventListener("click",()=>openCreditSettings(row.bucket));return item;
         }));
         hasMandatory=!!result.mandatory;
@@ -679,7 +696,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       e.preventDefault();updateBalanceAction();if(creditBusy||!creditForm.reportValidity())return;
       const owner=identity(),f=creditForm.elements,row=creditRows.find(r=>r.bucket===f.bucket.value);
       if(!owner||!row)return;
-      const payload={employee_code:employee.value,bucket:row.bucket,year:row.year,balance:f.balance.value,as_of:f.as_of.value,reference:f.reference.value.trim()||(sameHistoricalBalance(row,f)?"July 31, 2026 historical leave report — HR verified":"")};
+      const payload={employee_code:employee.value,bucket:row.bucket,year:row.year,balance:f.balance.value,as_of:f.as_of.value,reference:f.reference.value.trim()||(sameHistoricalBalance(row,f)?(creditValue(row,sourceEvidence,localDay()).kind==="cos"?"2026 COS Wellness Leave tracker — remaining balance confirmed by HR":"July 31, 2026 historical leave report — HR verified"):"")};
       creditError("");setCreditBusy(true);
       try{await request("leave/credits",payload);if(owner===identity()&&!creditRegister.hidden){notify("Certified balance saved.");await loadCreditDetail();}}
       catch(e){if(owner===identity())creditError(e.message);}
