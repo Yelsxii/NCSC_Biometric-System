@@ -769,7 +769,7 @@
   margin:0;
   padding:5px 0 12px;
   gap:10px;
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));
   align-items:stretch;
 }
 .workspace #leave-credit-register #lc-balances>.live-kpi.lc-credit-card{
@@ -823,30 +823,33 @@
   max-width:100%;
 }
 @container leave-credit-layout (min-width:1100px){
-  #leave-credit-register #leave-credit-dialog .lc-balances:has(>.lc-credit-card:nth-child(7):last-child){
+  #leave-credit-register #leave-credit-dialog .lc-balances{
     grid-template-columns:repeat(7,minmax(0,1fr));
   }
-  .workspace #leave-credit-register #lc-balances:has(>.lc-credit-card:nth-child(7):last-child)>.lc-credit-card{
+  .workspace #leave-credit-register #lc-balances>.lc-credit-card{
     min-height:110px;
     padding:10px;
   }
-  .workspace #leave-credit-register #lc-balances:has(>.lc-credit-card:nth-child(7):last-child)>.lc-credit-card .kpi-icon{
+  .workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-icon{
     top:10px;
     right:10px;
   }
-  .workspace #leave-credit-register #lc-balances:has(>.lc-credit-card:nth-child(7):last-child)>.lc-credit-card .lc-credit-label{
+  .workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-label{
     min-height:2.5em;
     padding-right:27px;
   }
 }
 @container leave-credit-layout (min-width:1100px) and (max-width:1199px){
-  .workspace #leave-credit-register #lc-balances:has(>.lc-credit-card:nth-child(7):last-child)>.lc-credit-card .lc-credit-label{
+  .workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-label{
     min-height:3.75em;
   }
 }
 /* At intermediate widths, balance seven cards across 4 + 3
    instead of leaving a single orphan card or empty right gutter. */
 @container leave-credit-layout (min-width:740px) and (max-width:1099.99px){
+  #leave-credit-register #leave-credit-dialog .lc-balances{
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
   #leave-credit-register #leave-credit-dialog .lc-balances:has(>.lc-credit-card:nth-child(7):last-child){
     grid-template-columns:repeat(12,minmax(0,1fr));
   }
@@ -859,6 +862,12 @@
 }
 @container leave-credit-layout (max-width:739.99px){
   #leave-credit-register #leave-credit-dialog .lc-balances{
-    grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));
   }
 }
+
+/* Keep employee identification compact without reducing credit readability. */
+#leave-credit-register #leave-credit-dialog .lc-header{padding:10px 14px}
+#leave-credit-register #leave-credit-dialog .lc-modal-identity{gap:12px}
+#leave-credit-register #leave-credit-dialog .lc-modal-identity h2{font-size:14px;font-weight:650}
+#leave-credit-register #leave-credit-dialog .lc-modal-identity .name-avatar{width:36px;height:36px;flex:0 0 36px}
