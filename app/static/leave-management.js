@@ -1245,16 +1245,43 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       field("Leave location",r.detail_option);
       field(r.detail_option==="Abroad"?"Country / destination":"Location",r.details);
     }
-    const m=r.calculation?.mandatory_preview;
+    const m=r.calculation?.mandatory_preview, q=r.calculation?.credit_preview;
+    const count=n=>n==null?"—":Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
+    const group=(title)=>{
+      const section=document.createElement("section"),heading=document.createElement("h4");
+      section.className="leave-preview-credit-group";heading.textContent=title;section.append(heading);history.append(section);
+      return (label,value,help="",emphasis=false)=>{
+        const line=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");
+        line.className="leave-preview-credit-row";name.textContent=label;data.textContent=value;
+        if(help){data.title=help;data.setAttribute("aria-label",value+". "+help);}
+        if(emphasis){data.className="leave-preview-credit-value";if(typeof value==="string"&&value.startsWith("-"))data.classList.add("is-negative");}
+        line.append(name,data);section.append(line);
+      };
+    };
+    const live=["pending","recommended"].includes(r.status)&&!!m;
+    const openPeriod=["pending","recommended","approval_recorded"].includes(r.status)&&!r.utilization_confirmed&&!r.cancellation_requested;
+    if(q||m){
+      const vl=q?.bucket==="vacation"||!!m;
+      const credit=group(vl?"Vacation Leave credits":(q?.label||"Leave")+" credits");
+      const balanceHelp=q?.balance==null?"No certified balance available.":"Certified balance"+(q.as_of?" as of "+dateText(q.as_of):"")+(live?".": " recorded in the filing calculation; may not be the current balance.");
+      credit(live?"Last certified balance":"Balance at filing/review",q?.balance==null?"Not available":creditFormat(q.balance),balanceHelp);
+      const charge=q?.requested??(!r.calculation?.working_days_provisional&&!r.calculation?.requires_correction&&vl?r.calculation?.vl_charge_estimate:null);
+      if(openPeriod){
+        credit("Estimated deduction",charge==null?"Review needed":count(charge)+(Number(charge)===1?" day":" days"),"No actual deduction until utilization is confirmed.");
+        const estimate=q?.projected;
+        credit("Estimated remaining",estimate!=null&&!q?.needs_reconciliation&&!r.calculation?.requires_correction?creditFormat(estimate):"Review needed","Projected balance after this filing only, using the displayed certified balance; excludes other pending requests. Not an actual deduction.",estimate!=null&&!q?.needs_reconciliation&&!r.calculation?.requires_correction);
+      }else if(r.utilization_confirmed&&charge!=null){
+        credit("Deducted for this leave",count(charge)+(Number(charge)===1?" day":" days"),"Verified utilization recorded.");
+      }
+    }
     if(m){
       const report=m.used==null?m.reported:null;
-      const used=m.used??report?.used, remaining=m.used!=null?m.remaining:report?.remaining;
-      const count=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
-      const explanation=report?"Historical reported utilization; HR certification pending.": "Recorded mandatory leave utilization.";
-      field("Mandatory leave",used==null?"Awaiting verification":count(used)+"/5 used · "+count(remaining)+" remaining",explanation);
-      const charge=r.calculation?.vl_charge_estimate;
-      if(charge!=null)field(r.utilization_confirmed?"VL charge":"VL charge (estimate)",count(charge)+(Number(charge)===1?" day":" days"),r.utilization_confirmed?"Confirmed utilization.":"Estimated charge if this leave is utilized; no deduction yet.");
-      if(m.obligation==="unverified"||m.used==null||m.needs_reconciliation||m.uncertain)field("Credit verification","Required");
+      const used=m.used??report?.used,remaining=m.used!=null?m.remaining:report?.remaining;
+      const explanation=report?"Historical reported utilization; HR certification pending.":"Mandatory leave compliance count in the filing calculation.";
+      const mandatory=group("Mandatory leave");
+      mandatory("Days used",used==null?"Awaiting verification":count(used)+"/5",explanation);
+      mandatory("Remaining days",remaining==null?"Awaiting verification":count(remaining),explanation+" This is not the Vacation Leave credit balance.");
+      if(m.obligation==="unverified"||m.used==null||m.needs_reconciliation||m.uncertain)mandatory("Credit verification","Required");
     }
     if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);
     else if(!mappedDetailTypes.has(r.leave_type))field("Employee notes",r.details);

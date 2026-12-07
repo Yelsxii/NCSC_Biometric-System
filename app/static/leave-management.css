@@ -1244,3 +1244,14 @@
 #leave-review-dialog #leave-outcome-controls .leave-hr-actions:has(#leave-outcome-confirm:not([hidden])){grid-template-columns:minmax(0,1fr)}
 #leave-credit-register .lc-case-state[data-state=utilization_confirmed]{background:#e4f3ec;color:#2d7a60}
 #leave-credit-register .lc-case-state[data-state=cancellation_requested]{background:#f7f0df;color:#956e20}
+
+/* Filing preview: distinguish the credit balance from annual compliance.
+   Compact key/value rows; no extra blue card or redundant helper paragraphs. */
+#leave-review-dialog .leave-preview-credit-group{display:grid;gap:5px;min-width:0}
+#leave-review-dialog .leave-preview-credit-group+.leave-preview-credit-group{border-top:1px solid #dce5f1;padding-top:8px;margin-top:2px}
+#leave-review-dialog .leave-preview-credit-group h4{font-size:12px;font-weight:700;color:#294361;margin:0 0 2px}
+#leave-review-dialog .leave-preview-credit-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1.35;font-size:11px;color:#52688a}
+#leave-review-dialog .leave-preview-credit-row>span{min-width:0;flex:1}
+#leave-review-dialog .leave-preview-credit-row>strong{font-size:11.5px;color:#293e5a;font-weight:650;text-align:right;font-variant-numeric:tabular-nums;max-width:55%;overflow-wrap:anywhere}
+#leave-review-dialog .leave-preview-credit-row>.leave-preview-credit-value{padding:2px 8px;background:rgba(106,121,139,.15);border-radius:999px}
+#leave-review-dialog .leave-preview-credit-row>.leave-preview-credit-value.is-negative{background:#f7e7e9;color:#9b3345}
