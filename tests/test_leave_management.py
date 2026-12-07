@@ -74,7 +74,12 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     assert "pdf" not in client.get(document).json()
     assert client.get(document,params={"download_ready":True}).json()["pdf"] == "c2FtcGxlLXBkZg=="
     assert client.get(document,params={"print_ready":True}).json()["previews"] == ["front","back"]
-    assert client.post(employee+"/"+ref+"/cancel",json={},headers=headers).status_code == 409
+    requested=client.post(employee+"/"+ref+"/cancel",json={},headers=headers)
+    assert requested.status_code==200,requested.text
+    assert requested.json()["cancellation_requested"] is True
+    assert requested.json()["status"]=="approval_recorded"
+    assert client.post(action,json={"action":"confirm_utilization","utilization_verified":True},headers=admin_headers).status_code==409
+    assert client.post(action,json={"action":"approve_cancellation","utilization_verified":True},headers=admin_headers).json()["status"]=="cancelled"
     second = dict(payload,start_date="2026-12-14",end_date="2026-12-14",session="am")
     r = client.post(employee,json=second,headers=headers)
     assert r.status_code == 201
@@ -82,7 +87,7 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     assert client.post(employee+"/"+r.json()["reference"]+"/cancel",json={},headers=headers).json()["status"] == "cancelled"
     with closing(connect()) as con:
         assert list(map(tuple,con.execute("SELECT * FROM punches"))) == before
-        assert con.execute("SELECT COUNT(*) FROM leave_application_events WHERE reference=?",(ref,)).fetchone()[0] == 3
+        assert con.execute("SELECT COUNT(*) FROM leave_application_events WHERE reference=?",(ref,)).fetchone()[0] == 5
 
     cancelled_ref=r.json()["reference"]
     path=employee+"/"+cancelled_ref+"/archive"

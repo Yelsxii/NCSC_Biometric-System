@@ -13,7 +13,8 @@ class CreditTests(unittest.TestCase):
         CREATE TABLE leave_credit_entries(id INTEGER PRIMARY KEY, employee_code TEXT,
           bucket TEXT,credit_year INTEGER,balance_units INTEGER,as_of TEXT,reference TEXT,recorded_at TEXT);
         CREATE TABLE leave_credit_reversals(entry_id INTEGER PRIMARY KEY, reversed_by INTEGER, reason TEXT, reversed_at TEXT DEFAULT CURRENT_TIMESTAMP);
-        CREATE TABLE leave_applications(employee_code TEXT,leave_type TEXT,status TEXT,updated_at TEXT,start_date TEXT,end_date TEXT);
+        CREATE TABLE leave_applications(employee_code TEXT,leave_type TEXT,status TEXT,updated_at TEXT,start_date TEXT,end_date TEXT,reference TEXT);
+        CREATE TABLE leave_application_events(reference TEXT,action TEXT);
         """)
     def tearDown(self):
         self.con.close()
@@ -124,7 +125,7 @@ class CreditTests(unittest.TestCase):
 
     def test_conditional_filing_evidence_is_employee_and_year_scoped(self):
         from app.leave_credits import conditional_leave_filings
-        self.con.executemany("INSERT INTO leave_applications VALUES (?,?,?,?,?,?)",[
+        self.con.executemany("INSERT INTO leave_applications(employee_code,leave_type,status,updated_at,start_date,end_date) VALUES (?,?,?,?,?,?)",[
             ("1","Solo Parent Leave","approval_recorded","2026-02-01","2026-02-02","2026-02-02"),
             ("1","Solo Parent Leave","cancelled","2026-02-01","2026-02-02","2026-02-02"),
             ("2","Solo Parent Leave","approval_recorded","2026-02-01","2026-02-02","2026-02-02"),
@@ -142,7 +143,7 @@ class CreditTests(unittest.TestCase):
         calc=credit_quote(self.con,"1","Mandatory/Forced Leave",date(2026,12,14),date(2026,12,16),self.calc())
         self.assertEqual(calc["credit_preview"]["projected"],15.75)
         self.assertEqual(latest(self.con,"1","vacation",0)["balance"],18.75)
-        self.con.execute("INSERT INTO leave_applications VALUES ('1','Vacation Leave','approval_recorded','2026-12-04 02:00:00','2026-12-14','2026-12-14')")
+        self.con.execute("INSERT INTO leave_applications VALUES ('1','Vacation Leave','approval_recorded','2026-12-04 02:00:00','2026-12-14','2026-12-14','V')")
         calc=credit_quote(self.con,"1","Vacation Leave",date(2026,12,14),date(2026,12,16),self.calc())
         self.assertIsNone(calc["credit_preview"]["projected"])
         self.assertTrue(calc["credit_preview"]["needs_reconciliation"])

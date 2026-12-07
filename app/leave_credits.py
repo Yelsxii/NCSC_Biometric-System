@@ -11,7 +11,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
-from app.forced_leave import forced_summary
+from app.forced_leave import forced_summary, latest_forced, qualifying_days
 from app.leave_sources import overview as source_overview, baseline_rows, matched_baseline, july_annual_usage, source_name_owner
 import hashlib
 
@@ -60,8 +60,9 @@ def latest(con,code,bucket,year):
 def has_unreconciled_approval(con,code,bucket,year,snapshot):
     types=[k for k,v in TYPE_BUCKET.items() if v==bucket]
     placeholders=",".join("?" for _ in types)
-    row=con.execute(f"""SELECT 1 FROM leave_applications WHERE employee_code=?
+    row=con.execute(f"""SELECT 1 FROM leave_applications a WHERE employee_code=?
       AND leave_type IN ({placeholders}) AND status='approval_recorded' AND (updated_at>=? OR end_date>?)
+      AND NOT EXISTS (SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed')
       AND (?=0 OR substr(start_date,1,4)=CAST(? AS TEXT)) LIMIT 1""",
       (code,*types,snapshot["recorded_at"],snapshot["as_of"],year,year)).fetchone()
     # Same-second certification/approval is deliberately conservative.
@@ -98,6 +99,7 @@ def reconciliation_preview(con, code, snapshot, *, through=None):
         LEFT JOIN leave_computations c ON c.reference=a.reference
         WHERE a.employee_code=? AND a.leave_type IN ('Vacation Leave','Mandatory/Forced Leave')
         AND a.status='approval_recorded' AND (a.end_date>? OR a.updated_at>=?)
+        AND NOT EXISTS (SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed')
         ORDER BY a.start_date,a.reference""", (code,cutoff,snapshot["recorded_at"]))
     elapsed, scheduled, issues = [], [], []
     total = Decimal("0")
@@ -134,6 +136,76 @@ def reconciliation_preview(con, code, snapshot, *, through=None):
             "cutoff":cutoff,"through":through.isoformat(),
             "requires_availment_verification":bool(elapsed)}
 
+
+def post_verified_utilization(con,row,kind,calc,actor):
+    """Atomic with HR outcome event; no credit grant or unverified deduction."""
+    ref,code=row["reference"],row["employee_code"]
+    if con.execute("SELECT 1 FROM leave_application_events WHERE reference=? AND action='utilization_confirmed'",(ref,)).fetchone():
+        raise HTTPException(409,"Utilization already confirmed.")
+    if row["status"]!="approval_recorded" or row["end_date"]>=today().isoformat():
+        raise HTTPException(409,"Leave must be approved and the period must have ended.")
+    bucket=TYPE_BUCKET.get(kind)
+    if not bucket:
+        return
+    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    if start.year!=end.year:
+        raise HTTPException(409,"Cross-year credit allocation requires HR reconciliation.")
+    if (calc.get("version") in (None,"legacy","legacy-pending") or calc.get("working_days_provisional",True)
+            or calc.get("requires_correction") or calc.get("mode")!="working"):
+        raise HTTPException(409,"Chargeable days are not verified; reconcile the calculation first.")
+    amount=calc.get("vl_charge_estimate") if bucket=="vacation" else calc.get("working_days")
+    if (bucket=="vacation" and calc.get("fl_schedule_uncertain",True)) or (bucket!="vacation" and
+            (calc.get("compressed_workweek") or any("Work calendar changes" in w for w in calc.get("warnings",[])))):
+        raise HTTPException(409,"Chargeable days require schedule reconciliation.")
+    try:
+        units=Decimal(str(amount))*1000
+        if not units.is_finite() or units<=0 or units!=units.to_integral_value():
+            raise ValueError()
+        units=int(units)
+    except (ValueError,ArithmeticError,TypeError):
+        raise HTTPException(409,"No reliable chargeable credit amount.")
+    year=start.year if bucket in ANNUAL_CAP else 0
+    snap=latest(con,code,bucket,year)
+    if not snap:
+        raise HTTPException(409,"HR must establish the certified opening balance first.")
+    if row["start_date"]<=snap["as_of"]:
+        raise HTTPException(409,"Period overlaps the certified cutoff; reconcile to avoid duplicate deduction.")
+    types=[k for k,v in TYPE_BUCKET.items() if v==bucket]
+    older=con.execute(f"""SELECT 1 FROM leave_applications a WHERE a.employee_code=? AND a.reference<>?
+        AND a.status='approval_recorded' AND (a.leave_type IN ({','.join('?' for _ in types)})
+        OR (?='wellness' AND a.leave_type='Others' AND lower(trim(a.details))='wellness leave'))
+        AND a.start_date<=? AND (a.end_date>? OR a.updated_at>=?)
+        AND (?=0 OR substr(a.start_date,1,4)=CAST(? AS TEXT))
+        AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') LIMIT 1""",
+        (code,ref,*types,bucket,row["end_date"],snap["as_of"],snap["recorded_at"],year,year)).fetchone()
+    if older:
+        raise HTTPException(409,"Resolve earlier or overlapping approved leave first.")
+    balance_units=int(Decimal(str(snap["balance"]))*1000)
+    if units>balance_units:
+        raise HTTPException(409,"Insufficient certified credits; HR must reconcile paid/unpaid treatment.")
+    forced=None
+    if bucket=="vacation" and row["session"]=="full":
+        count=qualifying_days(calc,row["session"])
+        forced=latest_forced(con,code,start.year)
+        if count is None or not forced or forced["closed"] or forced["obligation"]=="unverified" or row["start_date"]<=forced["as_of"]:
+            raise HTTPException(409,"Verify the mandatory leave baseline and qualifying days before posting.")
+        prior=con.execute("""SELECT 1 FROM leave_applications a WHERE a.employee_code=? AND a.reference<>?
+            AND a.status='approval_recorded' AND a.leave_type IN ('Vacation Leave','Mandatory/Forced Leave')
+            AND a.start_date<=? AND a.end_date>? AND a.start_date>=?
+            AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') LIMIT 1""",
+            (code,ref,row["end_date"],forced["as_of"],f"{start.year:04d}-01-01")).fetchone()
+        if prior:
+            raise HTTPException(409,"Resolve earlier mandatory leave records before posting.")
+        protected=int(Decimal(str(forced["protected"]))*1000)
+        used=min(5000-protected,int(Decimal(str(forced["used"]))*1000)+count*1000)
+    elif kind=="Mandatory/Forced Leave":
+        raise HTTPException(409,"Mandatory leave needs a verified full-day period.")
+    cur=con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
+        VALUES(?,?,?,?,?,?,?)""",(code,bucket,year,balance_units-units,row["end_date"],"Utilization "+ref,actor))
+    if forced:
+        con.execute("""INSERT INTO leave_forced_certifications(employee_code,credit_year,as_of,used_units,protected_units,
+            obligation,closed,forfeited_units,reference,recorded_by,vl_entry_id) VALUES(?,?,?,?,?,?,0,0,?,?,?)""",
+            (code,start.year,row["end_date"],used,protected,forced["obligation"],"Utilization "+ref,actor,cur.lastrowid))
 
 def mandatory_report(con,code,year):
     """Same historical source as the HR card; never a certification or live balance."""
@@ -353,7 +425,7 @@ def admin_credits(code=None,year=None):
         rows=balances(con,code,year,True)
         active_ids={r["snapshot"]["id"] for r in rows if r["snapshot"] and r["bucket"] in ANNUAL_CAP}
         for entry in history:
-            entry["can_undo"]=entry["id"] in active_ids and not entry["reversed_at"]
+            entry["can_undo"]=entry["id"] in active_ids and not entry["reversed_at"] and not entry["reference"].startswith("Utilization ")
         vacation=next((r["snapshot"] for r in rows if r["bucket"]=="vacation"),None)
         return {"year":year,"balances":rows,"history":history,
                 "source_evidence":source_overview(con,code,year),
@@ -389,6 +461,8 @@ def undo_credit_in_transaction(con,payload,actor):
                     (payload.entry_id,payload.employee_code,payload.year)).fetchone()
     if not row or row["bucket"] not in ANNUAL_CAP:
         raise HTTPException(404,"Annual credit adjustment not found.")
+    if row["reference"].startswith("Utilization "):
+        raise HTTPException(409,"Verified utilization requires an audited HR correction, not adjustment undo.")
     current=latest(con,payload.employee_code,row["bucket"],payload.year)
     if not current or current["id"]!=payload.entry_id:
         raise HTTPException(409,"Only the latest active adjustment can be undone.")

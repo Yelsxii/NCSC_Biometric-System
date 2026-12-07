@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
-from app.leave_credits import credit_quote, mandatory_report
+from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization
 from app.forced_leave import apply_forced_quote, FL, VL
 
 LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
@@ -97,11 +97,12 @@ class LeaveInput(BaseModel):
 
 class LeaveReview(BaseModel):
     model_config = {"extra": "forbid", "str_strip_whitespace": True}
-    action: Literal["recommend", "recommend_disapproval", "return", "record_approved", "record_disapproved"]
+    action: Literal["recommend", "recommend_disapproval", "return", "record_approved", "record_disapproved", "confirm_utilization", "approve_cancellation", "decline_cancellation"]
     note: str = Field(default="", max_length=500)
     decision_reference: str = Field(default="", max_length=140)
     recommendation_verified: bool = Field(default=False, strict=True)
     signed_decision_verified: bool = Field(default=False, strict=True)
+    utilization_verified: bool = Field(default=False, strict=True)
 
     @model_validator(mode="after")
     def validate_review(self):
@@ -113,6 +114,8 @@ class LeaveReview(BaseModel):
             raise ValueError("Provide the reason for disapproval.")
         if self.action.startswith("record_") and not self.signed_decision_verified:
             raise ValueError("Confirm the signed final decision.")
+        if self.action in ("confirm_utilization","approve_cancellation","decline_cancellation") and not self.utilization_verified:
+            raise ValueError("Confirm the actual leave outcome and authorized HR review.")
         return self
 
 PUBLIC_COLUMNS = ("reference", "employee_name", "position", "department", "leave_type",
@@ -178,6 +181,18 @@ class LeaveArchiveInput(BaseModel):
     model_config = {"extra": "forbid"}
     archived: bool = Field(strict=True)
 
+def lifecycle(con,row):
+    events=con.execute("""SELECT action FROM leave_application_events WHERE reference=?
+        AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed')
+        ORDER BY id""",(row["reference"],)).fetchall()
+    actions=[e["action"] for e in events]
+    utilized="utilization_confirmed" in actions
+    requested=bool(actions and actions[-1]=="cancellation_requested")
+    day=datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+    return {"utilization_confirmed":utilized,"cancellation_requested":requested,
+            "can_cancel":not utilized and not requested and row["status"] in ("pending","recommended","approval_recorded"),
+            "can_confirm_utilization":row["status"]=="approval_recorded" and not utilized and not requested and row["end_date"]<day}
+
 def archive_eligible(row):
     return row["status"] in ("cancelled","returned","disapproval_recorded") or (
         row["status"] == "approval_recorded" and
@@ -192,7 +207,9 @@ def set_leave_archive(reference, archived, actor, code=None):
                         (reference,code) if code is not None else (reference,)).fetchone()
         if row is None:
             raise HTTPException(404,"Leave application not found.")
-        if archived and not archive_eligible(row):
+        state=lifecycle(con,row)
+        if archived and (not archive_eligible(row) or state["cancellation_requested"] or
+                         row["status"]=="approval_recorded" and not state["utilization_confirmed"]):
             raise HTTPException(409,"Only closed or completed leave applications can be archived.")
         prior=con.execute("SELECT action FROM leave_application_events WHERE reference=? AND actor_kind=? AND action IN ('archived','restored') ORDER BY id DESC LIMIT 1",(reference,kind)).fetchone()
         if bool(prior and prior["action"]=="archived") != archived:
@@ -211,8 +228,14 @@ def list_leaves(code=None):
         recommendations={r["reference"]:r["action"] for r in con.execute(
             "SELECT reference,action FROM leave_application_events WHERE actor_kind='hr' AND action IN ('recommend','recommend_disapproval') ORDER BY id")
             if r["reference"] in allowed_refs}
-    return {"applications": [view(row)|{"archived":archived.get(row["reference"],False),"can_archive":archive_eligible(row),
-                                      "recommendation":recommendations.get(row["reference"])} for row in rows]}
+        output=[]
+        for row in rows:
+            state=lifecycle(con,row)
+            output.append(view(row)|state|{"archived":archived.get(row["reference"],False),
+                "can_archive":archive_eligible(row) and not state["cancellation_requested"] and
+                    (row["status"]!="approval_recorded" or state["utilization_confirmed"]),
+                "recommendation":recommendations.get(row["reference"])})
+    return {"applications":output}
 
 def get_leave(reference, code=None):
     with closing(connect()) as con:
@@ -222,12 +245,13 @@ def get_leave(reference, code=None):
         recommendation = con.execute("""SELECT action,note FROM leave_application_events
             WHERE reference=? AND actor_kind='hr' AND action IN ('recommend','recommend_disapproval')
             ORDER BY id DESC LIMIT 1""", (reference,)).fetchone() if row is not None else None
+        state=lifecycle(con,row) if row is not None else {}
         calculation=calculation_for_row(con,row) if row is not None else None
         if row is not None and row["leave_type"] in (FL,VL) and row["status"] in ("pending","recommended"):
             calculation=live_vl_review(con,row)
     if row is None:
         raise HTTPException(404, "Leave application not found.")
-    return view(row, True) | {"calculation":calculation} | {"recommendation": recommendation["action"] if recommendation else None,
+    return view(row, True) | state | {"calculation":calculation} | {"recommendation": recommendation["action"] if recommendation else None,
                               "recommendation_note": recommendation["note"] if recommendation else ""}
 
 def submit_leave(payload, user):
@@ -274,15 +298,17 @@ def submit_leave(payload, user):
 def cancel_leave(reference,user):
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
-        row = con.execute("SELECT status FROM leave_applications WHERE reference=? AND employee_code=?",
+        row = con.execute("SELECT * FROM leave_applications WHERE reference=? AND employee_code=?",
                           (reference,user["employee_code"])).fetchone()
         if row is None:
             raise HTTPException(404,"Leave application not found.")
-        if row["status"] != "pending":
-            raise HTTPException(409,"Only pending applications can be cancelled directly. Contact HR for other changes.")
-        con.execute("UPDATE leave_applications SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE reference=?", (reference,))
+        if not lifecycle(con,row)["can_cancel"]:
+            raise HTTPException(409,"Cancellation is unavailable for this record or already requested.")
+        action="cancelled" if row["status"]=="pending" else "cancellation_requested"
+        if action=="cancelled":
+            con.execute("UPDATE leave_applications SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE reference=?", (reference,))
         con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",
-                    (reference,"employee",user["id"],"cancelled"))
+                    (reference,"employee",user["id"],action))
     return get_leave(reference,user["employee_code"])
 
 def live_vl_review(con,row):
@@ -297,7 +323,32 @@ def live_vl_review(con,row):
     apply_forced_quote(con,row["employee_code"],row["leave_type"],start,end,row["session"],calc,row["reference"])
     return calc
 
+def resolve_leave_outcome(reference,payload,actor):
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row=con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()
+        if not row:
+            raise HTTPException(404,"Leave application not found.")
+        state=lifecycle(con,row)
+        action=payload.action
+        if action=="confirm_utilization":
+            if not state["can_confirm_utilization"]:
+                raise HTTPException(409,"Confirm only once, after the approved period ends and cancellation is resolved.")
+            post_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calculation_for_row(con,row),actor)
+            event="utilization_confirmed"
+        else:
+            if not state["cancellation_requested"] or state["utilization_confirmed"]:
+                raise HTTPException(409,"No unresolved cancellation request.")
+            event="cancelled" if action=="approve_cancellation" else "cancellation_declined"
+            if event=="cancelled":
+                con.execute("UPDATE leave_applications SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE reference=?",(reference,))
+        con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
+                       VALUES(?,?,?,?,?)""",(reference,"hr",actor,event,payload.note))
+    return get_leave(reference)
+
 def review_leave(reference,payload,actor):
+    if payload.action in ("confirm_utilization","approve_cancellation","decline_cancellation"):
+        return resolve_leave_outcome(reference,payload,actor)
     transitions = {"recommend":("pending","recommended"),"recommend_disapproval":("pending","recommended"),"return":("pending","returned"),
                    "record_approved":("recommended","approval_recorded"),
                    "record_disapproved":("recommended","disapproval_recorded")}
@@ -307,8 +358,8 @@ def review_leave(reference,payload,actor):
         row = con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()
         if row is None:
             raise HTTPException(404,"Leave application not found.")
-        if row["status"] != before:
-            raise HTTPException(409,"Application status changed. Reopen the record.")
+        if row["status"] != before or lifecycle(con,row)["cancellation_requested"]:
+            raise HTTPException(409,"Application status changed or cancellation is pending. Reopen the record.")
         if row["leave_type"] in (FL,VL) and payload.action in ("recommend","record_approved"):
             calc=live_vl_review(con,row)
             if calc.get("requires_correction"):

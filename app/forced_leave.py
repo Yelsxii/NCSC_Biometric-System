@@ -113,7 +113,8 @@ def forced_summary(con,code,year,exclude_reference=None,include_history=False):
     rows=con.execute("""SELECT a.reference,a.start_date,a.end_date,a.session,a.status,
       a.updated_at,c.calculation_json FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
       WHERE a.employee_code=? AND a.leave_type IN (?,?) AND a.status IN ('pending','recommended','approval_recorded')
-      AND a.start_date<=? AND a.end_date>=?""",(code,FL,VL,last,first))
+      AND a.start_date<=? AND a.end_date>=?
+      AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed')""",(code,FL,VL,last,first))
     now=local_today().isoformat()
     for row in rows:
         if row["reference"]==exclude_reference:continue

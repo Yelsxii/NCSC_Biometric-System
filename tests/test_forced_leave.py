@@ -17,6 +17,7 @@ class MandatoryLeaveTests(unittest.TestCase):
         CREATE TABLE leave_credit_entries(employee_code TEXT,bucket TEXT,credit_year INT,balance_units INT,as_of TEXT,id INT);
         CREATE TABLE leave_applications(reference TEXT,employee_code TEXT,leave_type TEXT,start_date TEXT,end_date TEXT,session TEXT,status TEXT,updated_at TEXT);
         CREATE TABLE leave_computations(reference TEXT,calculation_json TEXT);
+        CREATE TABLE leave_application_events(reference TEXT,action TEXT);
         """)
     def tearDown(self):
         self.con.close()

@@ -5,7 +5,7 @@
   const $=id=>document.getElementById(id), form=$("leave-form"), admin=!form;
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
   const labels={"pending":"Pending review","recommended":"For decision","returned":"Returned","approval_recorded":"Approval recorded","disapproval_recorded":"Disapproval recorded","cancelled":"Cancelled"};
-  const statusLabel=r=>r.status==="recommended"?(r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"For decision"):(labels[r.status]||"For review");
+  const statusLabel=r=>r.cancellation_requested?"Cancellation requested":r.utilization_confirmed?"Utilization confirmed":r.status==="recommended"?(r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"For decision"):(labels[r.status]||"For review");
   const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave","Wellness Leave"]); // legacy records retain their purpose
   const allocationLabel="Allocated Maternity Leave";
   const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
@@ -289,7 +289,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     (scrollContainer||form.querySelector(".aja-form-body")).addEventListener("scroll",()=>{if(isOpen())place();},{passive:true});
     refresh();return {refresh,close};
   }
-  function setBusy(value){busy=value;leaveSelection?.sync();dialog.querySelectorAll("button,input,textarea").forEach(b=>b.disabled=value);if(admin)updateReviewActions();syncLeavePreviewControls();if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
+  function setBusy(value){busy=value;leaveSelection?.sync();dialog.querySelectorAll("button,input,textarea").forEach(b=>b.disabled=value);if(admin){updateReviewActions();syncOutcomeActions();}syncLeavePreviewControls();if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
   let resetCreditPage=()=>{}, creditPageBusy=()=>false;
   function reset(){
     resetCreditPage();
@@ -311,7 +311,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     closePickers();closeActionMenu();
     if(typeof actionMenu.showPopover!=="function"){void open(row.reference);return;}
     menuContext={trigger,row,owner:identity()};
-    actionMenu.querySelector('[data-action="cancel"]').hidden=row.status!=="pending"||!!row.archived;
+    const cancelAction=actionMenu.querySelector('[data-action="cancel"]');
+    cancelAction.hidden=!row.can_cancel||!!row.archived;
+    cancelAction.querySelector("span").textContent=row.status==="pending"?"Cancel filing":"Request cancellation";
     const archive=actionMenu.querySelector('[data-action="archive"]');archive.hidden=!row.archived&&!row.can_archive;archive.querySelector("span").textContent=row.archived?"Restore":"Archive";
     actionMenu.showPopover();
     const r=trigger.getBoundingClientRect(),w=actionMenu.offsetWidth,h=actionMenu.offsetHeight;
@@ -356,7 +358,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const cell=tr.insertCell();cell.className="directory-action-cell";
       const button=document.createElement("button");button.type="button";button.dataset.leaveReference=r.reference;
       if(admin){
-        const review=["pending","recommended"].includes(r.status);button.className="button "+(review?"primary":"outline")+" row-action admin-aja-review-action";button.dataset.actionKind=review?"review":"view";button.textContent=review?"Review":"View";
+        const review=["pending","recommended"].includes(r.status)||r.cancellation_requested||r.can_confirm_utilization;button.className="button "+(review?"primary":"outline")+" row-action admin-aja-review-action";button.dataset.actionKind=review?"review":"view";button.textContent=review?"Review":"View";
         button.setAttribute("aria-label",button.textContent+" "+r.reference);button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","leave-review-dialog");
         button.addEventListener("click",()=>open(r.reference));
       }else{
@@ -1244,6 +1246,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(isAllocation(r.leave_type,r.details)||r.leave_type===allocationLabel)field("Allocation verification","Approved CS Form 6a, recipient and remaining days must be verified by HR.");
     field("Recommendation",r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"");
     if(r.status==="returned")field("Reason for return",r.review_note);
+    if(r.cancellation_requested)field("Leave outcome","Cancellation requested");
+    if(r.utilization_confirmed)field("Leave outcome","Utilization confirmed");
     field("Previous office reference",r.decision_reference);
     history.hidden=!history.childElementCount;
   }
@@ -1262,16 +1266,27 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);
       showReviewHistory(r);
       error("leave-review-error","");
+      if(admin)error("leave-outcome-error","");
       if(admin){
         const listed=rows.find(row=>row.reference===reference);
         $("leave-modal-archive-row").hidden=!(listed?.archived||listed?.can_archive);
         $("leave-modal-archive").dataset.action=listed?.archived?"restore":"archive";
         $("leave-modal-archive").querySelector("span").textContent=listed?.archived?"Restore":"Archive";
         const finalStage=r.status==="recommended";
-        $("leave-review-controls").hidden=!["pending","recommended"].includes(r.status);
+        $("leave-review-controls").hidden=r.cancellation_requested||!["pending","recommended"].includes(r.status);
+        $("leave-outcome-controls").hidden=!(r.cancellation_requested||r.can_confirm_utilization);
+        $("leave-outcome-title").textContent=r.cancellation_requested?"Cancellation request":"Confirm utilization";
+        $("leave-outcome-check-text").textContent=r.cancellation_requested?"I verified the actual leave outcome and cancellation decision. Approve only if no leave was used.":"I verified the entire approved period was actually utilized and the applicable credit charge is correct.";
+        $("leave-outcome-verified").checked=false;
+        $("leave-outcome-note").value="";
+        $("leave-outcome-confirm").hidden=!r.can_confirm_utilization;
+        $("leave-outcome-cancel").hidden=!r.cancellation_requested;
+        $("leave-outcome-decline").hidden=!r.cancellation_requested;
+        syncOutcomeActions();
         resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions();
       }
-      dialog.querySelectorAll("[data-leave-action]").forEach(b=>{const action=b.dataset.leaveAction;b.hidden=admin?(r.status==="pending"?!["recommend","recommend_disapproval","return"].includes(action):r.status==="recommended"?!action.startsWith("record_"):true):r.status!=="pending";});
+      dialog.querySelectorAll("[data-leave-action]").forEach(b=>{const action=b.dataset.leaveAction;b.hidden=admin?(r.status==="pending"?!["recommend","recommend_disapproval","return"].includes(action):r.status==="recommended"?!action.startsWith("record_"):true):!r.can_cancel;});
+      if(!admin)$("leave-preview-cancel").querySelector("span").textContent=r.status==="pending"?"Cancel filing":"Request cancellation";
       closeLeavePreview();
       dialog.showModal();
       dialog.querySelector(".admin-aja-review-panel").scrollTop=0;
@@ -1401,8 +1416,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     });
   }
   function openLeaveCancellation(row,trigger,kind="leave",onDone=null){
-    if(admin||busy||archiveBusy||!identity()||row?.status!=="pending"||row.archived||$("leave-cancel-dialog").open)return false;
-    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone};
+    if(admin||busy||archiveBusy||!identity()||!row||(kind==="leave"?!row.can_cancel:row.status!=="pending")||row.archived||$("leave-cancel-dialog").open)return false;
+    const requested=kind==="leave"&&row.status!=="pending";
+    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,requested};
+    text("leave-cancel-heading",requested?"Request cancellation?":"Cancel filing?");
+    text("leave-cancel-description",requested?"HR will verify whether the leave was used before cancelling the filing.":"Are you sure you want to cancel this filing?");
+    text("leave-cancel-submit",requested?"Request cancellation":"Cancel filing");
     error("leave-cancel-error","");
     text("leave-cancel-reference",row.reference);
     $("leave-cancel-dialog").showModal();
@@ -1423,7 +1442,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     submit.addEventListener("click",async()=>{
       const context=cancelContext;
       if(!context||busy||!isCurrent(context.owner,context.token))return;
-      const feedback=beginActionFeedback(submit,"Cancelling…","Cancelled",true);
+      const feedback=beginActionFeedback(submit,context.requested?"Requesting…":"Cancelling…",context.requested?"Requested":"Cancelled",true);
       writing=true;setBusy(true);submit.disabled=back.disabled=true;error("leave-cancel-error","");
       try{
         const result=context.kind==="travel"?await call("travel/orders/"+encodeURIComponent(context.reference)+"/cancel",{}):await request(listPath+"/"+encodeURIComponent(context.reference)+"/cancel",{});
@@ -1432,10 +1451,34 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         if(!isCurrent(context.owner,context.token))return;
         feedback.reset();closeLeaveCancellation(true);
         if(context.kind==="travel"){context.onDone?.(result);notify("Travel Order cancelled.");}
-        else{if(dialog.open)dialog.close();notify("Leave application cancelled.");void load();}
+        else{if(dialog.open)dialog.close();notify(result?.cancellation_requested?"Cancellation requested.":"Leave application cancelled.");void load();}
       }catch(e){if(isCurrent(context.owner,context.token))error("leave-cancel-error",e.message);}
       finally{feedback.reset();submit.disabled=back.disabled=false;if(context.owner===identity()){writing=false;setBusy(false);}}
     });
+  }
+  function syncOutcomeActions(){
+    if(!admin)return;
+    for(const id of ["leave-outcome-confirm","leave-outcome-cancel","leave-outcome-decline"])
+      $(id).disabled=busy||!$("leave-outcome-verified").checked;
+  }
+  if(admin){
+    $("leave-outcome-verified").addEventListener("change",syncOutcomeActions);
+    for(const [id,action] of [["leave-outcome-confirm","confirm_utilization"],["leave-outcome-cancel","approve_cancellation"],["leave-outcome-decline","decline_cancellation"]]){
+      $(id).addEventListener("click",async()=>{
+        if(busy||!selected||!$("leave-outcome-verified").checked)return;
+        const owner=identity(),token=generation,ref=selected.reference,button=$(id);
+        const feedback=beginActionFeedback(button,"Recording…","Recorded",false,true);
+        writing=true;setBusy(true);error("leave-outcome-error","");
+        try{
+          await request(listPath+"/"+encodeURIComponent(ref)+"/review",{action,utilization_verified:true,note:$("leave-outcome-note").value.trim()});
+          if(!isCurrent(owner,token))return;
+          await feedback.success();
+          if(!isCurrent(owner,token))return;
+          feedback.reset();dialog.close();notify(action==="confirm_utilization"?"Utilization confirmed. Applicable credits updated.":"Cancellation decision recorded.");void load();
+        }catch(e){if(isCurrent(owner,token))error("leave-outcome-error",e.message);}
+        finally{feedback.reset();if(owner===identity()){writing=false;setBusy(false);syncOutcomeActions();}}
+      });
+    }
   }
   function close(){if(!busy&&dialog.open)dialog.close()}
   $("leave-close").addEventListener("click",close);
@@ -1446,8 +1489,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(busy||!selected)return;
     const action=b.dataset.leaveAction,owner=identity(),token=generation,ref=selected.reference;
     if(action==="cancel"){
-      if(admin||selected.status!=="pending"||selected.archived)return;
-      if(!armPreviewCancellation(b,ref))return;
+      if(admin||!selected.can_cancel||selected.archived)return;
+      openLeaveCancellation(selected,b);
+      return;
     }
     // Only one action can be armed at a time. The second click on a
     // signed decision records the explicit confirmation; no signature is created.
