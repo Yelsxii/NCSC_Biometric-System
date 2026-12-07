@@ -47,6 +47,28 @@ class CreditTests(unittest.TestCase):
             self.assertEqual(july_candidates(self.con)["pending"],[])
             with self.assertRaises(HTTPException):
                 verify_july_in_transaction(self.con,JulyVerification(token=p["token"]),1)
+    def test_july_review_distinguishes_unlinked_and_ineligible(self):
+        from unittest.mock import patch
+        from app.leave_credits import july_candidates
+        self.con.executescript("""
+        CREATE TABLE employees(employee_code TEXT,display_name TEXT);
+        CREATE TABLE employee_profiles(employee_code TEXT,employment_type TEXT);
+        CREATE TABLE employee_directory_archive(employee_code TEXT);
+        INSERT INTO employees VALUES ('1','Jane Q Doe'),('2','Other R Person'),('3','Alex B Smith');
+        INSERT INTO employee_profiles VALUES ('1','Permanent'),('2','COS'),('3','Permanent');
+        """)
+        rows=[{"name":"Doe Jane Quinn","as_of":"2026-07-31","vacation":"14"},
+              {"name":"Person Other Rose","as_of":"2026-07-31","vacation":"4"},
+              {"name":"Unknown Name","as_of":"2026-07-31","vacation":"5"},
+              {"name":"Smith Alex B","as_of":"2026-08-01","vacation":"5"}]
+        with patch("app.leave_credits.baseline_rows",return_value=rows):
+            p=july_candidates(self.con)
+            self.assertEqual(p["unmatched"],["Alex B Smith"])
+            self.assertEqual(p["source_issues"]["ineligible"][0]["name"],"Person Other Rose")
+            self.assertEqual(p["source_issues"]["unmatched"],[{"name":"Unknown Name"}])
+            self.assertEqual(p["source_issues"]["invalid_date"],[{"name":"Smith Alex B"}])
+            self.assertEqual([r["employee_code"] for r in p["pending"]],["1"])
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM leave_credit_entries").fetchone()[0],0)
     def test_conditional_filing_evidence_is_employee_and_year_scoped(self):
         from app.leave_credits import conditional_leave_filings
         self.con.executemany("INSERT INTO leave_applications VALUES (?,?,?,?,?,?)",[

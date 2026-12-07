@@ -154,17 +154,18 @@ def july_candidates(con):
         code=employee["employee_code"]
         baseline=matched_baseline(roster,rows,code)
         if not baseline:
-            unmatched.append(employee["display_name"])
+            if rows:
+                unmatched.append(employee["display_name"])
             continue
         annual=july_annual_usage(baseline)
         for bucket in ("vacation","sick","special_privilege","wellness"):
             keyyear=2026 if bucket in ANNUAL_CAP else 0
-            if keyyear and bucket not in annual:
-                invalid.append({"name":employee["display_name"],"bucket":bucket})
-                continue
-            # Do not recreate any prior entry, including an undone adjustment.
+            # Existing entries are retained even if the historical report has a missing value.
             if con.execute("SELECT 1 FROM leave_credit_entries WHERE employee_code=? AND bucket=? AND credit_year=?",(code,bucket,keyyear)).fetchone():
                 existing+=1
+                continue
+            if keyyear and bucket not in annual:
+                invalid.append({"name":employee["display_name"],"bucket":bucket})
                 continue
             try:
                 payload=CreditInput(employee_code=str(code),bucket=bucket,year=keyyear,balance=annual[bucket]["remaining"] if keyyear else baseline.get(bucket),as_of=date(2026,7,31))
@@ -175,8 +176,34 @@ def july_candidates(con):
                             "balance":str(payload.balance),"as_of":"2026-07-31"})
     token=hashlib.sha256(json.dumps(pending,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     eligible_codes={str(p["employee_code"]) for p in permanent}
-    unlinked_source=[str(r.get("name") or "Unnamed source row") for r in rows if isinstance(r,dict) and source_name_owner(roster,r.get("name")) not in eligible_codes]
-    return {"pending":pending,"existing":existing,"unmatched":unmatched,"invalid":invalid,"unlinked_source":unlinked_source,"token":token,"source_rows":len(rows)}
+    profiles={str(p["employee_code"]):p["employment_type"] for p in con.execute("SELECT employee_code,employment_type FROM employee_profiles")}
+    archived={str(p["employee_code"]) for p in con.execute("SELECT employee_code FROM employee_directory_archive")}
+    source_issues={"unmatched":[],"ineligible":[],"invalid_date":[],"ambiguous":[]}
+    unresolved_codes={str(p["employee_code"]) for p in permanent if not matched_baseline(roster,rows,p["employee_code"])}
+    for r in rows:
+        if not isinstance(r,dict):
+            continue
+        name=str(r.get("name") or "Unnamed source row")
+        owner=source_name_owner(roster,r.get("name"))
+        if r.get("as_of")!="2026-07-31":
+            kind="invalid_date"
+        elif owner is None:
+            kind="unmatched"
+        elif owner not in eligible_codes:
+            kind="ineligible"
+        elif owner in unresolved_codes:
+            kind="ambiguous"
+        else:
+            continue
+        if kind=="ineligible":
+            reason="Archived profile" if owner in archived else ("No completed employment profile" if not profiles.get(owner) else "Not an active Permanent profile ("+str(profiles[owner])+")")
+            entry={"name":name,"reason":reason}
+        else:
+            entry={"name":name}
+        if entry not in source_issues[kind]:
+            source_issues[kind].append(entry)
+    unlinked_source=[entry["name"] for kind in ("unmatched","ineligible","invalid_date","ambiguous") for entry in source_issues[kind]]
+    return {"pending":pending,"existing":existing,"unmatched":unmatched,"invalid":invalid,"unlinked_source":unlinked_source,"source_issues":source_issues,"token":token,"source_rows":len(rows)}
 
 def july_preview():
     with closing(connect()) as con:

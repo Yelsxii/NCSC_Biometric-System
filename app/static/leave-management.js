@@ -480,27 +480,52 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const overview=$("lc-overview"),bucketSelect=$("lc-bucket");
     const julyDialog=$("lc-july-dialog"),julySave=$("lc-july-save");
     let julyToken=null;
+    const julyRows=$("lc-july-rows"),julyTable=julyRows.closest(".lc-history-wrap");
+    function renderJulyIssues(r){
+      const target=$("lc-july-issues");target.replaceChildren();
+      function group(title,items,description){
+        if(!items.length)return;
+        const section=document.createElement("section"),heading=document.createElement("strong"),note=document.createElement("p"),list=document.createElement("ul");
+        section.className="lc-july-issue-group";heading.textContent=title+" ("+items.length+")";note.textContent=description;
+        for(const item of items){const li=document.createElement("li");li.textContent=typeof item==="string"?item:item.name+(item.reason?" — "+item.reason:"");list.append(li);}
+        section.append(heading,note,list);target.append(section);
+      }
+      if(r.existing){const p=document.createElement("p");p.className="lc-july-retained";p.textContent=r.existing+" existing balances retained. No existing credits were changed.";target.append(p);}
+      group("Employees needing a July record",r.unmatched||[],"No unique July report match. Confirm the official name and source record before recording credits.");
+      const source=r.source_issues;
+      if(source){
+        group("Report names needing identity review",source.unmatched||[],"Check spelling, middle initials and possible duplicate profiles. No automatic match was made.");
+        group("Outside this July import",source.ineligible||[],"The July batch only applies to active Permanent employees.");
+        group("Conflicting or duplicate source records",source.ambiguous||[],"Confirm the correct report entry with HR before importing.");
+        group("Wrong or missing report date",source.invalid_date||[],"Only July 31, 2026 records are accepted.");
+      }else group("Unlinked report rows",r.unlinked_source||[],"Review the report against the employee directory.");
+      group("Missing or invalid credit values",(r.invalid||[]).map(x=>x.name+" ("+x.bucket.replaceAll("_"," ")+")"),"No balance has been assumed or entered for these fields.");
+    }
     function showJulyError(message){$("lc-july-error").textContent=message||"";$("lc-july-error").hidden=!message;}
     function closeJuly(){if(!creditBusy&&julyDialog.open)julyDialog.close();}
     $("lc-july-close").addEventListener("click",closeJuly);
     julyDialog.addEventListener("cancel",e=>{e.preventDefault();closeJuly();});
     $("lc-july-open").addEventListener("click",async()=>{
       if(creditBusy||!identity())return;
-      julyToken=null;julySave.disabled=true;$("lc-july-rows").replaceChildren();$("lc-july-issues").textContent="";showJulyError("");
+      julyToken=null;julySave.disabled=true;julySave.textContent="Verify July balances";julyTable.hidden=true;julyRows.replaceChildren();$("lc-july-issues").replaceChildren();showJulyError("");
       $("lc-july-note").textContent="Loading local July report…";julyDialog.showModal();
       const owner=identity();setCreditBusy(true);
       try{
         const r=await request("leave/credits/july");
         if(owner!==identity()||!julyDialog.open)return;
         julyToken=r.pending.length?r.token:null;
-        $("lc-july-note").textContent=r.pending.length?r.pending.length+" VL/SL/SPL/WL balances to verify as of July 31, 2026. This does not certify current balances.":r.source_rows?"No new numerical balances to record.":"Local July baseline is missing or unreadable.";
+        const hasPending=r.pending.length>0;
+        julyTable.hidden=!hasPending;
+        julySave.textContent=hasPending?"Verify July balances":"Close";
+        $("lc-july-note").textContent=hasPending?r.pending.length+" historical balances ready for HR verification. This does not certify current balances.":r.source_rows?"No additional balances are ready to verify. Review any outstanding items below.":"Local July baseline is missing or unreadable. No balances were changed.";
         for(const entry of r.pending){const tr=$("lc-july-rows").insertRow();for(const value of [entry.name,({vacation:"VL",sick:"SL",special_privilege:"SPL",wellness:"WL"})[entry.bucket]||entry.bucket,entry.balance])tr.insertCell().textContent=value;}
-        $("lc-july-issues").textContent=[r.existing?r.existing+" existing balances retained.":"",r.unmatched.length?"Unmatched employees: "+r.unmatched.join(", "):"",r.unlinked_source?.length?"Report rows without an eligible matched profile: "+r.unlinked_source.join(", "):"",r.invalid.length?"Invalid or missing: "+r.invalid.map(x=>x.name+" ("+x.bucket+")").join(", "):""].filter(Boolean).join(" ");
-      }catch(e){if(owner===identity())showJulyError(e.message);}
-      finally{if(owner===identity()){setCreditBusy(false);julySave.disabled=!julyToken;}}
+        renderJulyIssues(r);
+      }catch(e){if(owner===identity()){showJulyError(e.message);julySave.textContent="Close";}}
+      finally{if(owner===identity()){setCreditBusy(false);julySave.disabled=false;}}
     });
     julySave.addEventListener("click",async()=>{
-      if(creditBusy||!julyToken||!identity())return;
+      if(creditBusy||!identity())return;
+      if(!julyToken){closeJuly();return;}
       const owner=identity();showJulyError("");const feedback=beginActionFeedback(julySave,"Verifying…","Verified",false,true);
       setCreditBusy(true);julySave.disabled=true;
       try{
