@@ -765,7 +765,7 @@
 .workspace #attendance-register-panel .live-kpi-strip{display:grid;min-width:0;max-width:100%;box-sizing:border-box;grid-template-columns:repeat(6,minmax(144px,1fr));gap:clamp(16px,1.5%,28px);padding:13px clamp(14px,1.3%,24px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:none;overflow-anchor:none;overscroll-behavior-inline:contain}
 .workspace #attendance-register-panel .live-kpi-strip::-webkit-scrollbar{display:none;width:0;height:0}
 /* Thin luminous glass edges rather than a raised, stacked card base. */
-.workspace #attendance-register-panel .live-kpi{
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi{
   --status-color:#527eb9;--count-bright:#2866be;--card-start:#294a80;--card-end:#386ca3;
   position:relative;isolation:isolate;overflow:hidden;display:grid;
   /* Center a compact text/icon pair instead of stretching the text column
@@ -781,7 +781,7 @@
 }
 /* Two nested, borderless glass surfaces: clear outer glass and a softly
    frosted inner pane. Scattered light is confined to the icon tile. */
- .workspace #attendance-register-panel .live-kpi .kpi-icon{
+ .workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi .kpi-icon{
   grid-column:2;grid-row:1;justify-self:end;
   position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;
   width:38px;height:38px;border-radius:9px;border:0;
@@ -791,7 +791,7 @@
   box-shadow:0 2px 5px #31578b14;
   color:var(--status-color);transition:color .28s cubic-bezier(.4,0,.2,1)
 }
-.workspace #attendance-register-panel .live-kpi .kpi-icon::before{
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi .kpi-icon::before{
   content:"";position:absolute;inset:2px;z-index:-2;pointer-events:none;border-radius:8px;
   background:
     radial-gradient(circle at 15% 20%,color-mix(in srgb,var(--status-color) 17%,transparent) 0%,transparent 58%),
@@ -801,29 +801,29 @@
     radial-gradient(circle at 53% 36%,#ffffff45 0%,transparent 55%);
   filter:blur(4px);opacity:.72;transition:opacity .32s cubic-bezier(.4,0,.2,1)
 }
-.workspace #attendance-register-panel .live-kpi .kpi-icon::after{
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi .kpi-icon::after{
   content:"";position:absolute;inset:1.5px;z-index:-1;pointer-events:none;border-radius:8px;
   border:0;background:#ffffff38;
   /* Radial light below is already blurred; avoid another backdrop pass. */
   -webkit-backdrop-filter:none;backdrop-filter:none;
   box-shadow:none
 }
-.workspace #attendance-register-panel .live-kpi .kpi-icon svg{
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi .kpi-icon svg{
   width:28px;height:28px;stroke-width:1.9;opacity:1;
   filter:drop-shadow(0 0 2px color-mix(in srgb,var(--status-color) 40%,transparent));
   transition:none
 }
 /* Keep mirrored attendance glyphs visually equal during the restored zoom. */
 @media(prefers-reduced-motion:no-preference){
-  .workspace #attendance-register-panel .live-kpi:is(.kpi-in,.kpi-out) .kpi-icon svg{transform-origin:center;transform:scale(1);transition:transform .56s cubic-bezier(.35,0,.22,1)}
-  .workspace #attendance-register-panel .live-kpi:is(.kpi-in,.kpi-out):not([aria-pressed=true]):is(:hover,:focus-visible) .kpi-icon svg{transform:scale(.9661835749)}
-  .workspace #attendance-register-panel .live-kpi:is(.kpi-in,.kpi-out)[aria-pressed=true] .kpi-icon svg{transform:scale(.9345794393)}
+  .workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi:is(.kpi-in,.kpi-out) .kpi-icon svg{transform-origin:center;transform:scale(1);transition:transform .56s cubic-bezier(.35,0,.22,1)}
+  .workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi:is(.kpi-in,.kpi-out):not([aria-pressed=true]):is(:hover,:focus-visible) .kpi-icon svg{transform:scale(.9661835749)}
+  .workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi:is(.kpi-in,.kpi-out)[aria-pressed=true] .kpi-icon svg{transform:scale(.9345794393)}
 }
- .workspace #attendance-register-panel .live-kpi .kpi-text{grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;min-width:0}
-.workspace #attendance-register-panel  .live-kpi small{font-size:12px;font-weight:600;color:#4e607d;line-height:1.15;white-space:nowrap}
-.workspace #attendance-register-panel  .live-kpi strong{font-size:27px;font-weight:700;line-height:1;color:#1b2e4e;letter-spacing:-.025em;font-variant-numeric:tabular-nums;text-shadow:none;transition:color .3s cubic-bezier(.4,0,.2,1)}
+ .workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi .kpi-text{grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;min-width:0}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi small{font-size:12px;font-weight:600;color:#4e607d;line-height:1.15;white-space:nowrap}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi strong{font-size:27px;font-weight:700;line-height:1;color:#1b2e4e;letter-spacing:-.025em;font-variant-numeric:tabular-nums;text-shadow:none;transition:color .3s cubic-bezier(.4,0,.2,1)}
 /* Sidebar-inspired luminous frosted base with independently moving glass overlays. */
-.workspace #attendance-register-panel .live-kpi::before{
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi::before{
   content:"";position:absolute;inset:-1px;border-radius:inherit;z-index:-2;pointer-events:none;
   background:
     radial-gradient(ellipse 105% 150% at -10% -20%,color-mix(in srgb,var(--card-start) 65%,white) 0%,transparent 79%),
@@ -834,54 +834,54 @@
 }
 /* Two distinct glass films separated by a softly parallel curved gap.
    Their entrances are staggered; their exits fade without reversing the sweep. */
-.workspace #attendance-register-panel .live-kpi::after,
-.workspace #attendance-register-panel .live-kpi .kpi-glass-flow{
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi::after,
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi .kpi-glass-flow{
   content:"";position:absolute;inset:-1px;border-radius:inherit;z-index:-1;pointer-events:none;
   background-repeat:no-repeat;background-position:center;background-size:100% 100%;
   opacity:0;transform-origin:top center;
   transition:opacity .42s ease,transform 0s linear .44s;
 }
-.workspace #attendance-register-panel .live-kpi::after{
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi::after{
   background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20110%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22veil%22%20x1%3D%220%25%22%20y1%3D%220%25%22%20x2%3D%22100%25%22%20y2%3D%2265%25%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.015%22%2F%3E%3Cstop%20offset%3D%22.20%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.07%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.15%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.23%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22endFade%22%20gradientUnits%3D%22userSpaceOnUse%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%22110%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22white%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22white%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.83%22%2F%3E%3Cstop%20offset%3D%22.78%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.48%22%2F%3E%3Cstop%20offset%3D%22.90%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.16%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22white%22%20stop-opacity%3D%220%22%2F%3E%3C%2FlinearGradient%3E%3Cmask%20id%3D%22softEnds%22%20maskUnits%3D%22userSpaceOnUse%22%20maskContentUnits%3D%22userSpaceOnUse%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22320%22%20height%3D%22110%22%3E%3Crect%20width%3D%22320%22%20height%3D%22110%22%20fill%3D%22url(%23endFade)%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%22url(%23veil)%22%20mask%3D%22url(%23softEnds)%22%20d%3D%22M100%200H320V88C260%2096%20209%2097%20169%2074C136%2053%20119%2020%20100%200Z%22%2F%3E%3C%2Fsvg%3E");
   transform:translate3d(13%,-12%,0) scale(1.10);
 }
-.workspace #attendance-register-panel .live-kpi .kpi-glass-flow{
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi .kpi-glass-flow{
   background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20110%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ribbon%22%20x1%3D%2210%25%22%20y1%3D%220%25%22%20x2%3D%2267%25%22%20y2%3D%22100%25%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.065%22%2F%3E%3Cstop%20offset%3D%22.16%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.10%22%2F%3E%3Cstop%20offset%3D%22.43%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.105%22%2F%3E%3Cstop%20offset%3D%22.83%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.035%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22white%22%20stop-opacity%3D%220%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22topFade%22%20gradientUnits%3D%22userSpaceOnUse%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%22110%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.48%22%2F%3E%3Cstop%20offset%3D%22.12%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.72%22%2F%3E%3Cstop%20offset%3D%22.29%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.95%22%2F%3E%3Cstop%20offset%3D%22.43%22%20stop-color%3D%22white%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22white%22%2F%3E%3C%2FlinearGradient%3E%3Cmask%20id%3D%22softTop%22%20maskUnits%3D%22userSpaceOnUse%22%20maskContentUnits%3D%22userSpaceOnUse%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22320%22%20height%3D%22110%22%3E%3Crect%20width%3D%22320%22%20height%3D%22110%22%20fill%3D%22url(%23topFade)%22%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%22url(%23ribbon)%22%20mask%3D%22url(%23softTop)%22%20d%3D%22M0%200H74C90%204%2095%2022%20108%2043C125%2072%20142%20101%20178%20110H0Z%22%2F%3E%3C%2Fsvg%3E");
   transform:translate3d(-10%,-19%,0) scale(1.10);
 }
-.workspace #attendance-register-panel .live-kpi[aria-pressed=true]{z-index:3;transform:scale(1.07);box-shadow:0 3px 9px #31578b20}
-.workspace #attendance-register-panel .live-kpi[aria-pressed=true]::before{opacity:1}
-.workspace #attendance-register-panel .live-kpi[aria-pressed=true]::after{
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi[aria-pressed=true]{z-index:3;transform:scale(1.07);box-shadow:0 3px 9px #31578b20}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi[aria-pressed=true]::before{opacity:1}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi[aria-pressed=true]::after{
   opacity:1;transform:translate3d(0,0,0) scale(1);
   transition:opacity .64s .04s ease,transform .88s .04s cubic-bezier(.22,1,.36,1);
 }
-.workspace #attendance-register-panel .live-kpi[aria-pressed=true] .kpi-glass-flow{
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi[aria-pressed=true] .kpi-glass-flow{
   opacity:1;transform:translate3d(0,0,0) scale(1);
   transition:opacity .72s .14s ease,transform 1s .14s cubic-bezier(.22,1,.36,1);
 }
-.workspace #attendance-register-panel .live-kpi:not([aria-pressed=true]):is(:hover,:focus-visible){box-shadow:inset 0 1px 0 #ffffffa8,0 4px 10px #31578b20}
-.workspace #attendance-register-panel .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .kpi-icon{
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi:not([aria-pressed=true]):is(:hover,:focus-visible){box-shadow:inset 0 1px 0 #ffffffa8,0 4px 10px #31578b20}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .kpi-icon{
   color:var(--status-color)
 }
-.workspace #attendance-register-panel .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .kpi-icon::before{opacity:.92}
-.workspace #attendance-register-panel .live-kpi:is([aria-pressed=true],:hover,:focus-visible) strong{color:var(--count-bright);text-shadow:none}
-.workspace #attendance-register-panel .live-kpi:not([aria-pressed=true]):is(:hover,:focus-visible){z-index:2;transform:scale(1.035)}
-.workspace #attendance-register-panel .live-kpi:focus-visible{outline:2px solid #315a96;outline-offset:-3px}
-.workspace #attendance-register-panel .live-kpi.kpi-in{--status-color:#367e67;--count-bright:#16805c;--card-start:#185d49;--card-end:#267e72}
-.workspace #attendance-register-panel .live-kpi.kpi-out{--status-color:#426da9;--count-bright:#246bb6;--card-start:#254b91;--card-end:#306da1}
-.workspace #attendance-register-panel .live-kpi.kpi-missing{--status-color:#ac4962;--count-bright:#c02e55;--card-start:#923252;--card-end:#b64b60}
-.workspace #attendance-register-panel .live-kpi.kpi-aja{--status-color:#956e20;--count-bright:#a36a0c;--card-start:#805518;--card-end:#9b6b29}
-.workspace #attendance-register-panel .live-kpi.kpi-travel{--status-color:#625b99;--count-bright:#7050b9;--card-start:#51418c;--card-end:#7861aa}
-.workspace #attendance-register-panel .live-kpi small{transition:color .36s ease}
-.workspace #attendance-register-panel .live-kpi .kpi-icon{transition:color .36s ease,background-color .42s ease,box-shadow .42s ease}
-.workspace #attendance-register-panel .live-kpi[aria-pressed=true] small,
-.workspace #attendance-register-panel .live-kpi[aria-pressed=true] strong{color:#fff;text-shadow:0 1px 2px #162e4b22}
-.workspace #attendance-register-panel .live-kpi[aria-pressed=true] .kpi-icon{color:#fff;background-color:#ffffff22;box-shadow:none}
-.workspace #attendance-register-panel .live-kpi[aria-pressed=true] .kpi-icon::after{background:transparent}
-.workspace #attendance-register-panel .live-kpi[aria-pressed=true] .kpi-icon::before{opacity:0}
-.workspace #attendance-register-panel .live-kpi[aria-pressed=true] .kpi-icon svg{filter:none}
-@media(prefers-reduced-motion:reduce){.workspace #attendance-register-panel .live-kpi::after,.workspace #attendance-register-panel .live-kpi[aria-pressed=true]::after,.workspace #attendance-register-panel .live-kpi .kpi-glass-flow,.workspace #attendance-register-panel .live-kpi[aria-pressed=true] .kpi-glass-flow{transition:none;transform:none}.workspace #attendance-register-panel .live-kpi::before{transform:none}}
-@media(prefers-reduced-motion:reduce){.workspace #attendance-register-panel .live-kpi,.workspace #attendance-register-panel .live-kpi::before,.workspace #attendance-register-panel .live-kpi *,.workspace #attendance-register-panel .live-kpi .kpi-icon::before{transition:none}.workspace #attendance-register-panel .live-kpi:is([aria-pressed=true],:hover,:focus-visible){transform:none}}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .kpi-icon::before{opacity:.92}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi:is([aria-pressed=true],:hover,:focus-visible) strong{color:var(--count-bright);text-shadow:none}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi:not([aria-pressed=true]):is(:hover,:focus-visible){z-index:2;transform:scale(1.035)}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi:focus-visible{outline:2px solid #315a96;outline-offset:-3px}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi.kpi-in{--status-color:#367e67;--count-bright:#16805c;--card-start:#185d49;--card-end:#267e72}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi.kpi-out{--status-color:#426da9;--count-bright:#246bb6;--card-start:#254b91;--card-end:#306da1}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi.kpi-missing{--status-color:#ac4962;--count-bright:#c02e55;--card-start:#923252;--card-end:#b64b60}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi.kpi-aja{--status-color:#956e20;--count-bright:#a36a0c;--card-start:#805518;--card-end:#9b6b29}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi.kpi-travel{--status-color:#625b99;--count-bright:#7050b9;--card-start:#51418c;--card-end:#7861aa}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi small{transition:color .36s ease}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi .kpi-icon{transition:color .36s ease,background-color .42s ease,box-shadow .42s ease}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi[aria-pressed=true] small,
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi[aria-pressed=true] strong{color:#fff;text-shadow:0 1px 2px #162e4b22}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi[aria-pressed=true] .kpi-icon{color:#fff;background-color:#ffffff22;box-shadow:none}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi[aria-pressed=true] .kpi-icon::after{background:transparent}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi[aria-pressed=true] .kpi-icon::before{opacity:0}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi[aria-pressed=true] .kpi-icon svg{filter:none}
+@media(prefers-reduced-motion:reduce){.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi::after,.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi[aria-pressed=true]::after,.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi .kpi-glass-flow,.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi[aria-pressed=true] .kpi-glass-flow{transition:none;transform:none}.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi::before{transform:none}}
+@media(prefers-reduced-motion:reduce){.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi,.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi::before,.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi *,.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi .kpi-icon::before{transition:none}.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi:is([aria-pressed=true],:hover,:focus-visible){transform:none}}
 .workspace #attendance-register-panel .attendance-directory{min-width:850px}
 .workspace #attendance-register-panel .directory-name{width:29%}
 .workspace #attendance-register-panel .directory-category{width:12%}
@@ -903,11 +903,11 @@
 @media(max-width:740px){
 .workspace #attendance-register-panel .live-overview{padding:7px 6px 2px}
 .workspace #attendance-register-panel .live-kpi-strip{grid-template-columns:repeat(6,minmax(134px,1fr));gap:14px}
-.workspace #attendance-register-panel .live-kpi{height:66px;min-height:66px;grid-template-columns:minmax(0,76px) 34px;gap:6px;padding:6px 9px}
- .workspace #attendance-register-panel .live-kpi small{font-size:11px}
-.workspace #attendance-register-panel .live-kpi strong{font-size:24px}
-.workspace #attendance-register-panel .live-kpi .kpi-icon{width:34px;height:34px;border-radius:8px}
-.workspace #attendance-register-panel .live-kpi .kpi-icon svg{width:25px;height:25px}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi{height:66px;min-height:66px;grid-template-columns:minmax(0,76px) 34px;gap:6px;padding:6px 9px}
+ .workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi small{font-size:11px}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi strong{font-size:24px}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi .kpi-icon{width:34px;height:34px;border-radius:8px}
+.workspace :is(#attendance-register-panel,#leave-credit-register) .live-kpi .kpi-icon svg{width:25px;height:25px}
 .workspace #attendance-register-panel .directory-action{width:140px}
 }
 

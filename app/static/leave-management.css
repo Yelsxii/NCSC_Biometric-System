@@ -564,47 +564,63 @@
 @media(max-width:740px){#leave-credit-register .lc-employee-field{flex:1 1 200px}#leave-credit-register #leave-credit-dialog .lc-balances{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){#leave-credit-register #leave-credit-dialog .lc-balances{grid-template-columns:1fr}}
 
-/* Compact credit dashboard: primary balances first, secondary annual
-   entitlements on a separate visual tier. Cards are read-only surfaces. */
+
+/* Shared Attendance KPI glass and motion are defined in workspace.css.
+   Only grid dimensions and credit-specific colors differ here. */
 .workspace .content-shell .page #leave-credit-register{padding:20px 22px}
 #leave-credit-register .lc-page-header{margin-bottom:13px}
-#leave-credit-register .lc-filter-row{margin-bottom:17px;gap:10px}
+#leave-credit-register .lc-filter-row{max-width:1120px;margin-bottom:16px;gap:10px}
 #leave-credit-register .lc-employee-field{flex:0 1 365px}
 #leave-credit-register .lc-filter-row :is(.profile-select-trigger,select){background:#f2f6fdbb;border-color:transparent}
+#leave-credit-register #lc-settings-toggle{margin-left:auto;display:grid;place-items:center;align-self:flex-end;width:38px;height:38px;flex:0 0 38px;padding:0;border:0;border-radius:9px;background:#f2f6fdbb;color:#345781;cursor:pointer;transition:background .18s,color .18s,box-shadow .18s}
+#leave-credit-register #lc-settings-toggle svg{width:18px;height:18px}
+#leave-credit-register #lc-settings-toggle:not(:disabled):is(:hover,[aria-expanded=true]){background:#d4e3f8;color:#244b9a;box-shadow:0 3px 9px #31578b15}
+#leave-credit-register #lc-settings-toggle:disabled{opacity:.45;cursor:default}
 #leave-credit-register #leave-credit-dialog{max-width:1120px;background:transparent;border-radius:0;box-shadow:none}
-#leave-credit-register #leave-credit-dialog .lc-header{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border:1px solid #ffffff8c;border-radius:12px;background:linear-gradient(105deg,#dce8f9,#e6eef9 72%,#e9f1fc);box-shadow:0 3px 10px #365d9010}
-#leave-credit-register #leave-credit-dialog .lc-modal-identity .name-avatar{background:#f6f9ffb0;color:#244b82;border:1px solid #ffffffa6;width:38px;height:38px;flex-basis:38px}
+#leave-credit-register #leave-credit-dialog .lc-header{display:flex;align-items:center;justify-content:space-between;padding:11px 0 12px;border:0;border-bottom:1px solid #dce6f3;background:transparent}
 #leave-credit-register #leave-credit-dialog .lc-modal-identity h2{font-size:16px;font-weight:700;color:#243b65;letter-spacing:-.02em}
 #leave-credit-register #leave-credit-dialog #lc-subtitle{font-size:11px;color:#536d90}
-#leave-credit-register #leave-credit-dialog .lc-page-actions{gap:10px}
 #leave-credit-register .lc-verification{font-size:11px;font-weight:600;color:#805f2d;background:#f7e8cbb0;padding:5px 9px;border-radius:7px;white-space:nowrap}
 #leave-credit-register .lc-verification[data-state=recorded]{background:#d9eae5;color:#376e5d}
-#leave-credit-register #lc-settings-toggle{background:#f4f8feaa;border:0;border-radius:9px;width:34px;height:34px;transition:background-color .2s,color .2s}
-#leave-credit-register #lc-settings-toggle:is(:hover,[aria-expanded=true]){background:#d4e3f8;color:#244b9a}
-#leave-credit-register #leave-credit-dialog .lc-body{padding:12px 0 0}
-#leave-credit-register #leave-credit-dialog .lc-balances{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;margin:0}
-#leave-credit-register #leave-credit-dialog .lc-balances>.lc-credit-card{--credit-accent:#466e9e;--credit-tint:#dce8f8;position:relative;grid-column:span 3;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;min-width:0;min-height:96px;padding:12px 48px 12px 14px;background:linear-gradient(125deg,#f8fbffe0,#edf3fac9);border:1px solid #ffffffa6;border-radius:11px;box-shadow:inset 0 1px 0 #ffffffa6,0 3px 10px #31578b0d;transition:background-color .2s,box-shadow .22s}
-#leave-credit-register #leave-credit-dialog .lc-balances.lc-has-primary>.lc-credit-card:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]){grid-column:span 4;min-height:112px;background:linear-gradient(125deg,#f8fbfff5,var(--credit-tint));padding-right:66px}
-#leave-credit-register #leave-credit-dialog .lc-credit-card[data-bucket=vacation]{--credit-accent:#2d6999;--credit-tint:#d9e8fa}
-#leave-credit-register #leave-credit-dialog .lc-credit-card[data-bucket=sick]{--credit-accent:#317762;--credit-tint:#d8ebe6}
-#leave-credit-register #leave-credit-dialog .lc-credit-card[data-bucket=mandatory]{--credit-accent:#a06d27;--credit-tint:#f1e5d1}
-#leave-credit-register #leave-credit-dialog .lc-credit-card[data-bucket=wellness]{--credit-accent:#317d84;--credit-tint:#d8ebec}
-#leave-credit-register #leave-credit-dialog .lc-credit-card[data-bucket=special_privilege]{--credit-accent:#6b609e;--credit-tint:#e5dff4}
-#leave-credit-register #leave-credit-dialog .lc-credit-card[data-bucket=solo_parent]{--credit-accent:#576f98;--credit-tint:#dee7f4}
-#leave-credit-register #leave-credit-dialog .lc-credit-card[data-bucket=emergency]{--credit-accent:#956c3e;--credit-tint:#efe6d9}
-#leave-credit-register #leave-credit-dialog .lc-credit-card>span:first-child{font-size:11.5px;font-weight:650;color:#4a607e;line-height:1.35;overflow-wrap:anywhere}
-#leave-credit-register #leave-credit-dialog .lc-credit-card>strong,#leave-credit-register #leave-credit-dialog .lc-credit-card>#lc-mandatory-value{font-size:25px;color:var(--credit-accent);line-height:1.1;letter-spacing:-.035em;margin:0}
-#leave-credit-register #leave-credit-dialog .lc-credit-card[data-state=empty]>strong{color:#8193aa}
-#leave-credit-register #leave-credit-dialog .lc-credit-card>small{font-size:10.5px;color:#647b98;line-height:1.3}
-#leave-credit-register #leave-credit-dialog .lc-credit-card[data-state=provisional]>small,#leave-credit-register #leave-credit-dialog .lc-credit-card[data-state=review]>small{color:#8a642d}
-#leave-credit-register #leave-credit-dialog .lc-card-icon{position:absolute;right:12px;top:13px;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--credit-tint);color:var(--credit-accent);box-shadow:inset 0 1px 0 #ffffff8c;pointer-events:none}
-#leave-credit-register #leave-credit-dialog .lc-has-primary>.lc-credit-card:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory])>.lc-card-icon{right:15px;top:17px;width:40px;height:40px;background:#ffffff94}
-#leave-credit-register #leave-credit-dialog .lc-card-icon svg{width:20px;height:20px;max-width:20px;max-height:20px}
-#leave-credit-register #leave-credit-dialog .lc-mandatory-card progress{width:min(130px,100%);height:4px;margin:0;accent-color:var(--credit-accent)}
-#leave-credit-register #leave-credit-dialog .lc-balances:not(.lc-has-primary)>.lc-credit-card{grid-column:span 4}
-#leave-credit-register #leave-credit-dialog .lc-overview-panel{margin-top:12px;background:#f3f7fdbb}
-#leave-credit-register #leave-credit-dialog :is(#lc-settings,#lc-form,#lc-forced-form){margin-top:12px;background:#f1f6fcbf}
-@media(max-width:1040px){#leave-credit-register #leave-credit-dialog .lc-balances>.lc-credit-card{grid-column:span 6}}
-@media(max-width:740px){.workspace .content-shell .page #leave-credit-register{padding:14px}#leave-credit-register #leave-credit-dialog .lc-balances.lc-has-primary>.lc-credit-card:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),#leave-credit-register #leave-credit-dialog .lc-balances:not(.lc-has-primary)>.lc-credit-card{grid-column:span 6}#leave-credit-register #leave-credit-dialog .lc-header{gap:8px;flex-wrap:wrap}}
-@media(max-width:460px){#leave-credit-register #leave-credit-dialog .lc-balances>.lc-credit-card,#leave-credit-register #leave-credit-dialog .lc-balances.lc-has-primary>.lc-credit-card:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),#leave-credit-register #leave-credit-dialog .lc-balances:not(.lc-has-primary)>.lc-credit-card{grid-column:span 12}}
-@media(prefers-reduced-motion:reduce){#leave-credit-register #leave-credit-dialog .lc-credit-card,#leave-credit-register #lc-settings-toggle{transition:none}}
+#leave-credit-register #leave-credit-dialog .lc-body{padding:15px 0 0;overflow:visible}
+#leave-credit-register #leave-credit-dialog .lc-balances{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;margin:0;padding:4px}
+.workspace #leave-credit-register .lc-balances>.live-kpi{grid-column:span 3;grid-template-columns:minmax(0,1fr) 38px;justify-content:stretch;gap:10px;height:auto;min-height:90px;padding:10px 13px;cursor:pointer}
+.workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]){grid-column:span 4;min-height:94px}
+.workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi{grid-column:span 4}
+.workspace #leave-credit-register .live-kpi .kpi-text{min-width:0;gap:4px}
+.workspace #leave-credit-register .live-kpi .lc-credit-label{white-space:normal;line-height:1.25;font-size:11.5px}
+.workspace #leave-credit-register .live-kpi strong,.workspace #leave-credit-register .live-kpi #lc-mandatory-value{font-size:25px;line-height:1.1;margin:0;font-weight:700;color:#1b2e4e}
+.workspace #leave-credit-register .live-kpi:not([aria-pressed=true])[data-state=empty] strong{color:#8193aa}
+.workspace #leave-credit-register .live-kpi .lc-credit-status{font-size:10px;font-weight:500;color:#647b98}
+.workspace #leave-credit-register .live-kpi:not([aria-pressed=true]):is([data-state=review],[data-state=provisional]) .lc-credit-status{color:#8a642d}
+.workspace #leave-credit-register .live-kpi[aria-pressed=true] :is(small,strong,#lc-mandatory-value){color:#fff}
+.workspace #leave-credit-register .live-kpi:not([aria-pressed=true]):is(:hover,:focus-visible) :is(strong,#lc-mandatory-value){color:var(--count-bright)}
+.workspace #leave-credit-register .live-kpi[data-bucket=vacation]{--status-color:#426da9;--count-bright:#246bb6;--card-start:#254b91;--card-end:#306da1}
+.workspace #leave-credit-register .live-kpi[data-bucket=sick]{--status-color:#367e67;--count-bright:#16805c;--card-start:#185d49;--card-end:#267e72}
+.workspace #leave-credit-register .live-kpi[data-bucket=mandatory]{--status-color:#956e20;--count-bright:#a36a0c;--card-start:#805518;--card-end:#9b6b29}
+.workspace #leave-credit-register .live-kpi[data-bucket=wellness]{--status-color:#317d84;--count-bright:#237b80;--card-start:#215d67;--card-end:#347d89}
+.workspace #leave-credit-register .live-kpi[data-bucket=special_privilege]{--status-color:#625b99;--count-bright:#7050b9;--card-start:#51418c;--card-end:#7861aa}
+.workspace #leave-credit-register .live-kpi[data-bucket=solo_parent]{--status-color:#527eb9;--count-bright:#2866be;--card-start:#294a80;--card-end:#386ca3}
+.workspace #leave-credit-register .live-kpi[data-bucket=emergency]{--status-color:#ac4962;--count-bright:#c02e55;--card-start:#923252;--card-end:#b64b60}
+.workspace #leave-credit-register .live-kpi progress{width:min(110px,100%);height:4px;margin:0;accent-color:var(--status-color)}
+.workspace #leave-credit-register .live-kpi progress[hidden]{display:none!important}
+#leave-credit-dialog #lc-settings-dialog{width:min(490px,calc(100vw - 28px));max-height:calc(100dvh - 32px);background:#f7f9fd;border:0;border-radius:16px;padding:0;overflow:hidden}
+#lc-settings-dialog .lc-settings-head{padding:15px 18px;flex:none;justify-content:space-between}
+#lc-settings-dialog .lc-settings-head h2{font-size:16px;margin:0;color:#243b65}
+#lc-settings-dialog .lc-settings-head p{margin:4px 0 0;font-size:11px;color:#657997}
+#lc-settings-dialog .lc-settings-body{padding:12px 18px 16px;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+#leave-credit-dialog #lc-settings-dialog #lc-settings{padding:0;margin:0;background:transparent}
+#lc-settings-dialog .lc-overview-actions{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+#lc-settings-dialog .lc-overview-actions .button{min-height:30px;font-size:11px}
+#lc-settings-dialog .lc-overview-actions .button[aria-expanded=true]{background:#244b9a;color:#fff}
+#leave-credit-dialog #lc-settings-dialog :is(#lc-form,#lc-forced-form){margin:0;padding:0;border:0;background:transparent}
+#lc-settings-dialog .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#lc-settings-dialog .lc-grid label{min-width:0}
+#lc-settings-dialog .lc-grid input:not([type=checkbox]),#lc-settings-dialog .profile-select-trigger,#lc-settings-dialog .travel-date-control{background:#e9eff9;border:0;border-radius:8px;min-height:34px;height:34px}
+#lc-settings-dialog input[type=checkbox]{width:14px;height:14px;min-height:14px;margin:0 5px 0 0;vertical-align:middle;accent-color:#244b9a}
+#lc-settings-dialog .lc-actions{justify-content:flex-end;margin-top:12px}
+#lc-settings-dialog #lc-error{padding:8px;margin:10px 0 0}
+#lc-settings-dialog #lc-reconcile-overview{margin:0 0 10px;background:#eaf0fa}
+@media(max-width:1040px){.workspace #leave-credit-register .lc-balances>.live-kpi{grid-column:span 6}}
+@media(max-width:740px){.workspace .content-shell .page #leave-credit-register{padding:14px}.workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),.workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi{grid-column:span 6}}
+@media(max-width:460px){.workspace #leave-credit-register .lc-balances>.live-kpi,.workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),.workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi{grid-column:span 12}#lc-settings-dialog .lc-grid{grid-template-columns:1fr}}
