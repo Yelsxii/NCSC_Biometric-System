@@ -49,6 +49,20 @@ class LeaveEligibilityTests(unittest.TestCase):
         self.assertEqual(LeaveInput(**args).details,"")
         self.assertEqual(LeaveInput(**args,details="Personal wellness").details,"Personal wellness")
 
+    def test_optional_notes_for_leaves_without_form_text_slots(self):
+        args=dict(start_date="2026-12-14",end_date="2026-12-14")
+        for kind in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave",
+                     "Study Leave","10-Day VAWC Leave","Rehabilitation Privilege",
+                     "Special Emergency (Calamity) Leave","Adoption Leave"):
+            with self.subTest(kind=kind):
+                options={"detail_option":"Completion of Master's Degree"} if kind=="Study Leave" else {}
+                self.assertEqual(LeaveInput(leave_type=kind,**args,**options).details,"")
+                self.assertEqual(LeaveInput(leave_type=kind,details="Optional note",**args,**options).details,"Optional note")
+        with self.assertRaises(ValidationError):
+            LeaveInput(leave_type="Solo Parent Leave",details="x"*501,**args)
+        with self.assertRaises(ValidationError):
+            LeaveInput(leave_type="Others",**args)
+
     def test_wellness_duration(self):
         start=date(2026,12,14)
         for end,valid in [(date(2026,12,16),True),(date(2026,12,17),False)]:

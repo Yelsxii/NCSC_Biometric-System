@@ -90,8 +90,9 @@ class LeaveInput(BaseModel):
             raise ValueError("Specify the foreign country or destination.")
         if self.leave_type == "Others" and not self.details:
             raise ValueError("Specify the other leave type.")
-        if self.details and self.leave_type not in ("Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Maternity Leave","Allocated Maternity Leave","Wellness Leave","Others"):
-            raise ValueError("This leave type has no additional text field on Form No. 6.")
+        # For types without a corresponding Form 6 text slot, details are
+        # optional application notes only. The print renderer leaves them off
+        # the official form; authorized application detail views retain them.
         return self
 
 class LeaveReview(BaseModel):

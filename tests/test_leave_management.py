@@ -92,3 +92,14 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     assert client.post(hr+"/"+cancelled_ref+"/archive",json={"archived":True},headers=admin_headers).json()["archived"] is True
     assert client.post(path,json={"archived":False},headers=headers).json()["archived"] is False
     assert next(x for x in client.get(hr).json()["applications"] if x["reference"]==cancelled_ref)["archived"] is True
+
+    # Notes on a type without a printed text slot are stored only in the
+    # authenticated application detail, not the list or attendance records.
+    note_payload={"leave_type":"Solo Parent Leave","start_date":"2026-12-15","end_date":"2026-12-15",
+                  "details":"Optional test note","commutation":"not_requested"}
+    note_response=client.post(employee,json=note_payload,headers=headers)
+    assert note_response.status_code==201,note_response.text
+    note_ref=note_response.json()["reference"]
+    assert client.get(employee+"/"+note_ref).json()["details"]=="Optional test note"
+    assert client.get(hr+"/"+note_ref).json()["details"]=="Optional test note"
+    assert "details" not in next(x for x in client.get(employee).json()["applications"] if x["reference"]==note_ref)

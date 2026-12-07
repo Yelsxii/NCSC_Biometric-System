@@ -419,15 +419,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const details=$("leave-details-field"),grid=details.parentElement;
     grid.dataset.leaveType=type;
     grid.dataset.hasOptions=String(!!values.length);
-    details.dataset.compact=String(type==="Vacation Leave"||type==="Special Privilege Leave");
+    details.dataset.compact="true";
     $("leave-option-caption").textContent=type==="Sick Leave"?"Classification":type==="Study Leave"?"Purpose of study leave":"Location";
     const medical=type==="Sick Leave"||type==="Special Leave Benefits for Women";
     const applicable=mappedDetailTypes.has(type);
     if(details.dataset.type!==type)form.elements.details.value="";
-    details.dataset.type=type;details.hidden=!applicable;
-    $("leave-details-label").textContent=type==="Others"?"Specify other leave type":purposeTypes.has(type)?"Purpose of leave (optional)":medical?"Specify illness (confidential)": "Specify location";
+    details.dataset.type=type;details.hidden=!type;
+    $("leave-details-label").textContent=!applicable?"Notes (optional)":type==="Others"?"Specify other leave type":purposeTypes.has(type)?"Purpose of leave (optional)":medical?"Specify illness (confidential)": "Specify location (optional)";
     form.elements.details.required=type==="Others";
-    form.elements.details.placeholder=type==="Wellness Leave"?"e.g., Personal wellness or rest and recovery (no medical details needed)":purposeTypes.has(type)?"Specify purpose or applicable arrangement, if needed":medical?"Enter applicable illness details":type==="Others"?"Enter leave type":"Specify place, if applicable";
+    form.elements.details.placeholder=!applicable?"Add relevant notes, if needed":type==="Wellness Leave"?"e.g., Personal wellness or rest and recovery (no medical details needed)":purposeTypes.has(type)?"Specify purpose or applicable arrangement, if needed":medical?"Enter applicable illness details":type==="Others"?"Enter leave type":"Specify place, if applicable";
   }
   function refreshLeaveProgress(){
     // Count only user-entered required fields, not default duration/commutation.
@@ -1209,6 +1209,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const m=r.calculation?.mandatory_preview;
     if(m){field("Mandatory leave",m.used==null?"Not certified":creditFormat(m.used)+"/5 utilized · "+creditFormat(m.remaining)+" outstanding");field("VL charge estimate",creditFormat(r.calculation?.vl_charge_estimate));if(m.needs_reconciliation||m.uncertain)field("Annual compliance","HR reconciliation required");}
     if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);
+    else if(!mappedDetailTypes.has(r.leave_type))field("Employee notes",r.details);
     if(isAllocation(r.leave_type,r.details)||r.leave_type===allocationLabel)field("Allocation verification","Approved CS Form 6a, recipient and remaining days must be verified by HR.");
     field("Recommendation",r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"");
     if(r.status==="returned")field("Reason for return",r.review_note);
