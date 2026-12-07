@@ -1625,7 +1625,7 @@ function openTravelDetails(record=null){
   $('travel-draft-dialog-filed').textContent=record?filedDate(record.filed_at):'';
   const status=$('travel-draft-dialog-status');status.hidden=!record;status.dataset.status=record?.status||'';status.textContent=record?travelStatusLabels[record.status]:'';
   $('employee-travel-footer').hidden=!!record&&record.status!=='pending';
-  $('travel-draft-submit').hidden=!!record;$('travel-draft-cancel').hidden=record?.status!=='pending';
+  $('travel-draft-submit').hidden=!!record;$('travel-draft-back').hidden=!!record;$('travel-draft-cancel').hidden=record?.status!=='pending';
   $('travel-draft-dialog').showModal();placeFilingToast();
 }
 function renderTravelHistory(){
@@ -1652,17 +1652,25 @@ async function loadTravelHistory(quiet=false){
   try{const data=await call('travel/orders');if(owner!==account||version!==travelHistoryVersion||travelArchiveBusy||(quiet&&filingMenuContext?.travel))return;travelHistoryRows=data.orders;travelHistoryReady=true;renderTravelHistory();}
   catch(err){if(owner===account&&version===travelHistoryVersion){travelHistoryReady=true;renderTravelHistory();if(!quiet){if(!travelHistoryRows.length)$('employee-travel-rows').querySelector('td').textContent='Could not load Travel Orders.';historyMessage(err.message,true);}}}
 }
-travelForm.addEventListener('submit',e=>{e.preventDefault();updateTravelSummary();if(!$('travel-submit').disabled&&!travelSaveBusy)openTravelDetails();});
+travelForm.addEventListener('submit',e=>{
+  e.preventDefault();updateTravelSummary();
+  if($('travel-submit').disabled||travelSaveBusy||$('travel-draft-dialog').open)return;
+  closeTravelCalendar();travelReferenceMonthPicker.close();openTravelDetails();
+});
+$('travel-draft-back').addEventListener('click',()=>{
+  if(!travelSaveBusy&&!travelModalRecord)$('travel-draft-dialog').close();
+});
 $('travel-draft-submit').addEventListener('click',async()=>{
   if(travelSaveBusy||travelModalRecord||!account)return;
   updateTravelSummary();if($('travel-submit').disabled||!travelForm.checkValidity()){$('travel-draft-dialog').close();travelForm.reportValidity();return;}
-  const owner=account,btn=$('travel-draft-submit');travelSaveBusy=true;btn.disabled=true;
-  const feedback=beginActionFeedback(btn,'Submitting…','Submitted',false,true);
+  const owner=account,btn=$('travel-draft-submit'),back=$('travel-draft-back'),close=$('travel-draft-close');
+  travelSaveBusy=true;btn.disabled=back.disabled=close.disabled=true;
+  const feedback=beginActionFeedback(btn,'Submitting…','Submitted');
   try{const result=await call('travel/orders',{...travelValues(),start_date:travelStart,end_date:travelEnd});if(owner!==account)return;
     await feedback.success(result.already_filed?'Already filed':'Submitted');if(owner!==account)return;feedback.reset();
     $('travel-draft-dialog').close();showArchivedTravel=false;travelHistoryVersion++;travelHistoryRows=[result.order,...travelHistoryRows.filter(r=>r.reference!==result.order.reference)];travelHistoryReady=true;travelForm.reset();selectPage('travel-history');historyMessage(result.already_filed?'Travel Order already filed.':'Travel Order submitted successfully.');
   }catch(err){if(owner===account)historyMessage(err.message,true);}
-  finally{feedback.reset();travelSaveBusy=false;btn.disabled=false;btn.textContent='Submit';}
+  finally{feedback.reset();travelSaveBusy=false;btn.disabled=back.disabled=close.disabled=false;btn.textContent='Submit';}
 });
 function requestTravelCancellation(record,trigger){
   if(!record||record.status!=='pending'||record.archived||!account||travelSaveBusy||travelArchiveBusy||window.NcscLeave?.busy())return;

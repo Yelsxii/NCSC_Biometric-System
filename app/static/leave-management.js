@@ -1178,12 +1178,18 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(busy||$("leave-submit").disabled)return;
       const owner=identity(),payload=Object.fromEntries(new FormData(form)),token=generation;
-      error("leave-form-error","");writing=true;setBusy(true);
+      closePickers();error("leave-form-error","");writing=true;setBusy(true);
+      const feedback=beginActionFeedback("leave-submit","Submitting…","Submitted");
       try{
         await request(listPath,payload);
-        if(isCurrent(owner,token)){form.reset();updateOptions();writing=false;setBusy(false);selectPage("leave-history");notify("Leave application submitted.");}
+        if(!isCurrent(owner,token))return;
+        await feedback.success();
+        if(!isCurrent(owner,token))return;
+        feedback.reset();
+        form.reset();updateOptions();writing=false;setBusy(false);
+        selectPage("leave-history");notify("Leave application submitted.");
       }catch(e){if(isCurrent(owner,token))error("leave-form-error",e.message)}
-      finally{if(owner===identity()){writing=false;setBusy(false);}}
+      finally{feedback.reset();if(owner===identity()){writing=false;setBusy(false);}}
     });
     $("leave-new").addEventListener("click",()=>selectPage("leave"));
   }

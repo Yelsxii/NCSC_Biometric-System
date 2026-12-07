@@ -429,9 +429,11 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 #travel-draft-dialog.is-submit-review .travel-record-sheet{padding:14px}
 #travel-draft-dialog.is-submit-review .travel-submit-review-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px 12px;flex-wrap:wrap}
 #travel-draft-dialog.is-submit-review .travel-submit-review-footer .travel-dialog-notice{flex:1 1 180px;margin:0;min-width:0}
-#travel-draft-dialog.is-submit-review .travel-submit-review-footer .travel-draft-footer{flex:0 0 144px;min-width:0;max-width:100%;border:0;padding:0;margin:0;justify-content:flex-end}
-#travel-draft-dialog.is-submit-review .travel-submit-review-footer #travel-draft-submit{min-width:88px}
-@media(max-width:420px){#travel-draft-dialog.is-submit-review .travel-submit-review-footer{gap:8px}#travel-draft-dialog.is-submit-review .travel-submit-review-footer .travel-draft-footer{flex:1 1 144px}}
+#travel-draft-dialog.is-submit-review .travel-submit-review-footer .travel-draft-footer{flex:0 0 202px;min-width:0;max-width:100%;border:0;padding:0;margin:0;justify-content:flex-end;flex-wrap:nowrap}
+#travel-draft-dialog.is-submit-review .travel-submit-review-footer :is(#travel-draft-back,#travel-draft-submit){flex:1 1 0;min-width:0}
+#travel-draft-dialog.is-submit-review #travel-draft-back:not(:disabled){background:#eaf0fa;color:#31588e}
+#travel-draft-dialog.is-submit-review #travel-draft-back:not(:disabled):is(:hover,:focus-visible){background:#dbe7fa;color:#244b9a}
+@media(max-width:420px){#travel-draft-dialog.is-submit-review .travel-submit-review-footer{gap:8px}#travel-draft-dialog.is-submit-review .travel-submit-review-footer .travel-draft-footer{flex:1 1 202px}}
 
 /* Filing status pickers only: flat, text-led selection across HR and employee portals.
    The AJA custom popover and Travel Order native picker retain their existing behavior. */
