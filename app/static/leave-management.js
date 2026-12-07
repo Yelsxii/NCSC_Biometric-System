@@ -684,9 +684,51 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function setCreditBusy(value){
       creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-july-open"),$("lc-july-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
+    const casePanel=$("lc-case-benefits"),caseList=$("lc-case-list");
+    const caseLabels={as_applicable:"As applicable",pending:"Pending",recommended:"For final decision",scheduled:"Scheduled",ongoing:"Approved · ongoing",period_ended:"Period ended",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",needs_review:"Review needed"};
+    function renderCaseBenefits(groups){
+      const openKeys=new Set([...caseList.querySelectorAll("details[open]")].map(x=>x.dataset.key));
+      caseList.replaceChildren();casePanel.hidden=!groups.length;
+      $("lc-case-count").textContent=groups.some(g=>g.filings.length)?groups.filter(g=>g.filings.length).length+" with filings":"";
+      for(const group of groups){
+        const node=document.createElement(group.filings.length?"details":"div"),head=document.createElement(group.filings.length?"summary":"div"),name=document.createElement("span"),status=document.createElement("span");
+        node.className="lc-case-item";node.dataset.key=group.key;
+        if(node.tagName==="DETAILS")node.open=openKeys.has(group.key);
+        head.className="lc-case-row";name.className="lc-case-name";name.textContent=group.label;
+        status.className="lc-case-state";status.dataset.state=group.status;status.textContent=caseLabels[group.status]||"Review needed";
+        head.append(name,status);node.append(head);
+        if(group.filings.length){
+          const list=document.createElement("div");list.className="lc-case-records";
+          for(const filing of group.filings){
+            const record=document.createElement("div"),top=document.createElement("div"),ref=document.createElement("strong"),state=document.createElement("span"),dates=document.createElement("small");
+            record.className="lc-case-record";top.className="lc-case-record-head";
+            ref.textContent=filing.reference;state.className="lc-case-state";state.dataset.state=filing.status;state.textContent=caseLabels[filing.status]||"Review needed";
+            top.append(ref,state);dates.textContent=dateText(filing.start_date)+" – "+dateText(filing.end_date);record.append(top,dates);
+            if(filing.calendar_days!=null){
+              const info=document.createElement("small");
+              if(group.key==="maternity"){
+                info.textContent=filing.calendar_days+" approved calendar days"+(filing.status==="ongoing"?" · Day "+filing.elapsed_calendar_days+" of "+filing.calendar_days:"");
+                if(filing.status==="ongoing"){
+                  const progress=document.createElement("progress");progress.max=filing.calendar_days;progress.value=filing.elapsed_calendar_days;progress.setAttribute("aria-label","Calendar position in approved period, not confirmed utilization");record.append(info,progress);
+                }else record.append(info);
+              }else if(group.key==="paternity"){
+                info.textContent=filing.working_days==null?"Working days require HR verification":filing.working_days+" "+(filing.working_days_provisional?"estimated":"calculated")+" working days";
+                record.append(info);
+              }else{
+                info.textContent=filing.calendar_days+" calendar days in approved date span";record.append(info);
+              }
+            }
+            list.append(record);
+          }
+          node.append(list);
+        }
+        caseList.append(node);
+      }
+    }
+    function clearCaseBenefits(){casePanel.hidden=true;casePanel.open=false;caseList.replaceChildren();}
     async function loadCreditDetail(){
       const owner=identity(),token=++creditToken,code=employee.value;
-      resetCreditOverview();creditRows=[];$("lc-history").hidden=true;$("lc-balances").replaceChildren();creditError("");
+      resetCreditOverview();clearCaseBenefits();creditRows=[];$("lc-history").hidden=true;$("lc-balances").replaceChildren();creditError("");
       const person=creditEmployees.find(e=>String(e.employee_code)===code);
       creditsDialog.hidden=true;
       if(!person){$("lc-register-status").textContent="";return;}
@@ -699,6 +741,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         if(token!==creditToken||owner!==identity()||creditRegister.hidden)return;
         creditRows=result.balances;
         sourceEvidence=result.source_evidence||null;
+        renderCaseBenefits(result.case_benefits||[]);
         const ev=sourceEvidence;
         const verification=$("lc-verification");
         const missing=!!(result.reconciliation&&(result.reconciliation.elapsed.length||result.reconciliation.issues.length))||creditRows.some(r=>!r.snapshot||r.snapshot.needs_reconciliation)||!!(result.mandatory&&(result.mandatory.used==null||result.mandatory.needs_reconciliation||result.mandatory.uncertain));
@@ -824,7 +867,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     resetCreditPage=()=>{
       if(julyDialog.open)julyDialog.close();julyToken=null;creditToken++;resetCreditOverview();creditRows=[];creditEmployees=[];category.replaceChildren(new Option("All categories",""));employee.replaceChildren(new Option("Select employee",""));
-      $("lc-balances").replaceChildren();$("lc-history-rows").replaceChildren();$("lc-register-status").textContent="";creditError("");
+      clearCaseBenefits();$("lc-balances").replaceChildren();$("lc-history-rows").replaceChildren();$("lc-register-status").textContent="";creditError("");
       creditsDialog.hidden=true;creditRegister.hidden=true;$("leave-list-panel").hidden=false;setCreditBusy(false);
     };
     creditPageBusy=()=>creditBusy;
@@ -846,6 +889,21 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     category.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void applyCreditEmployeeFilter();});
     employee.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void loadCreditDetail();});
     year.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void loadCreditDetail();});
+    // Refresh only this read-only section while the register is open; do not
+    // reset settings, edited fields or the expanded case details.
+    let caseRefreshBusy=false;
+    async function refreshCaseBenefits(){
+      if(caseRefreshBusy||creditBusy||creditRegister.hidden||creditsDialog.hidden||casePanel.hidden||document.hidden||!identity()||!employee.value)return;
+      const owner=identity(),token=creditToken,code=employee.value,selectedYear=year.value;
+      caseRefreshBusy=true;
+      try{
+        const result=await request("leave/credits?"+new URLSearchParams({employee_code:code,year:selectedYear}));
+        if(owner===identity()&&token===creditToken&&code===employee.value&&selectedYear===year.value&&!creditRegister.hidden&&!creditsDialog.hidden)renderCaseBenefits(result.case_benefits||[]);
+      }catch(e){/* Preserve the last loaded read-only view; reopening retries. */}
+      finally{caseRefreshBusy=false;}
+    }
+    setInterval(refreshCaseBenefits,60000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshCaseBenefits();});
     function updateForcedLimits(){
       const f=forcedForm.elements;
       const used=Number(f.used.value||0),protectedDays=Number(f.protected.value||0);

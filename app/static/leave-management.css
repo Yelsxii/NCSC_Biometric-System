@@ -945,3 +945,31 @@
 
 /* Hide routine metadata only; unresolved values and reconciliation notes remain readable. */
 .workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-status[hidden]{display:none!important}
+
+/* Case-specific leave benefits are a separate read-only register, not credit cards. */
+#leave-credit-register .lc-case-benefits[hidden]{display:none!important}
+#leave-credit-register .lc-case-benefits{margin:10px 0 0;background:#ffffff35;border-radius:11px;box-shadow:inset 0 1px 0 #ffffff78}
+#leave-credit-register .lc-case-benefits>summary{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;font-size:13px;font-weight:650;color:#28436a;list-style:none}
+#leave-credit-register .lc-case-benefits summary::-webkit-details-marker{display:none}
+#leave-credit-register .lc-case-count{margin-left:auto;font-size:11px;font-weight:500;color:#647b98}
+#leave-credit-register .lc-case-chevron{width:17px;height:17px;flex:none;transition:transform .2s ease;color:#547498}
+#leave-credit-register .lc-case-benefits[open]>summary .lc-case-chevron{transform:rotate(180deg)}
+#leave-credit-register .lc-case-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;padding:0 14px 8px;align-items:start}
+#leave-credit-register .lc-case-item{min-width:0;background:#ffffff38;border-radius:8px}
+#leave-credit-register .lc-case-row{display:flex;align-items:center;gap:9px;justify-content:space-between;padding:9px 10px;list-style:none}
+#leave-credit-register details.lc-case-item>summary{cursor:pointer}
+#leave-credit-register details.lc-case-item>summary:hover{background:#ffffff65;border-radius:8px}
+#leave-credit-register .lc-case-name{font-size:12px;color:#344e70;font-weight:600}
+#leave-credit-register .lc-case-state{font-size:11px;font-weight:600;color:#647b98;text-align:right}
+#leave-credit-register .lc-case-state[data-state=ongoing]{color:#28765d}
+#leave-credit-register .lc-case-state[data-state=scheduled]{color:#315f9c}
+#leave-credit-register .lc-case-state:is([data-state=pending],[data-state=recommended],[data-state=needs_review]){color:#956e20}
+#leave-credit-register .lc-case-state:is([data-state=disapproved],[data-state=cancelled]){color:#9b4759}
+#leave-credit-register .lc-case-records{padding:0 10px 9px;display:grid;gap:6px}
+#leave-credit-register .lc-case-record{display:grid;gap:4px;padding:8px;background:#eef3fa;border-radius:7px;color:#536d90;font-size:11px}
+#leave-credit-register .lc-case-record-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#leave-credit-register .lc-case-record small{font-size:11px;color:#536d90}
+#leave-credit-register .lc-case-record progress{width:100%;height:5px;accent-color:#398a72}
+#leave-credit-register .lc-case-footnote{font-size:11px;color:#647b98;margin:0;padding:0 14px 12px}
+@container leave-credit-layout (max-width:600px){#leave-credit-register .lc-case-list{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#leave-credit-register .lc-case-chevron{transition:none}}

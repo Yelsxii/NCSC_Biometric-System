@@ -69,6 +69,43 @@ class CreditTests(unittest.TestCase):
             self.assertEqual(p["source_issues"]["invalid_date"],[{"name":"Smith Alex B"}])
             self.assertEqual([r["employee_code"] for r in p["pending"]],["1"])
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM leave_credit_entries").fetchone()[0],0)
+    def test_case_benefits_follow_recorded_approval_and_period(self):
+        from app.leave_credits import case_benefits
+        import json
+        self.con.executescript("""
+        DROP TABLE leave_applications;
+        CREATE TABLE leave_applications(reference TEXT,employee_code TEXT,leave_type TEXT,details TEXT,start_date TEXT,end_date TEXT,status TEXT);
+        CREATE TABLE leave_computations(reference TEXT,calculation_json TEXT);
+        """)
+        rows=[
+            ("M","1","Maternity Leave","private reason","2026-12-01","2027-03-15","approval_recorded"),
+            ("P","1","Paternity Leave","","2026-12-14","2026-12-22","approval_recorded"),
+            ("A","1","Others","Allocated Maternity Leave","2026-12-08","2026-12-10","pending"),
+            ("C","1","Study Leave","","2026-12-01","2026-12-10","cancelled"),
+            ("R","1","Rehabilitation Privilege","","2026-12-01","2026-12-10","recommended"),
+            ("W","1","Others","Wellness Leave","2026-12-01","2026-12-02","approval_recorded"),
+            ("X","2","Maternity Leave","","2026-12-01","2027-03-15","approval_recorded")]
+        self.con.executemany("INSERT INTO leave_applications VALUES (?,?,?,?,?,?,?)",rows)
+        self.con.execute("INSERT INTO leave_computations VALUES (?,?)",("P",json.dumps({"version":"v1","mode":"working","working_days":7,"working_days_provisional":False})))
+        def groups(year,day):
+            return {r["key"]:r for r in case_benefits(self.con,"1",year,through=day)}
+        g=groups(2026,date(2026,12,7))
+        self.assertEqual(g["maternity"]["status"],"ongoing")
+        self.assertEqual(len(g["maternity"]["filings"]),1)
+        self.assertEqual(g["maternity"]["filings"][0]["calendar_days"],105)
+        self.assertEqual(g["maternity"]["filings"][0]["elapsed_calendar_days"],7)
+        self.assertNotIn("private reason",str(g))
+        self.assertEqual(g["paternity"]["status"],"scheduled")
+        self.assertEqual(g["paternity"]["filings"][0]["working_days"],7)
+        self.assertEqual(g["allocated_maternity"]["status"],"pending")
+        self.assertIsNone(g["allocated_maternity"]["filings"][0]["calendar_days"])
+        self.assertEqual(g["study"]["status"],"cancelled")
+        self.assertIsNone(g["study"]["filings"][0]["calendar_days"])
+        self.assertEqual(g["rehabilitation"]["status"],"recommended")
+        self.assertEqual(g["other"]["status"],"as_applicable")
+        self.assertEqual(groups(2027,date(2027,3,16))["maternity"]["status"],"period_ended")
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM leave_credit_entries").fetchone()[0],0)
+
     def test_conditional_filing_evidence_is_employee_and_year_scoped(self):
         from app.leave_credits import conditional_leave_filings
         self.con.executemany("INSERT INTO leave_applications VALUES (?,?,?,?,?,?)",[

@@ -240,6 +240,83 @@ def conditional_leave_filings(con,code,year):
         result[bucket]=count
     return result
 
+CASE_BENEFITS = (
+    ("maternity","Maternity Leave"),
+    ("paternity","Paternity Leave"),
+    ("allocated_maternity","Allocated Maternity Leave"),
+    ("study","Study Leave"),
+    ("rehabilitation","Rehabilitation Privilege"),
+    ("women","Special Leave Benefits for Women"),
+    ("adoption","Adoption Leave"),
+    ("vawc","10-Day VAWC Leave"),
+    ("other","Others"),
+)
+CASE_STATUS_PRIORITY={"ongoing":0,"scheduled":1,"pending":2,"recommended":3,
+                      "period_ended":4,"needs_review":5,"returned":6,"disapproved":7,"cancelled":8}
+
+def case_benefits(con,code,year,*,through=None):
+    """Read-only HR view. A recorded approval is not proof of actual utilization.
+    Dates spanning years remain one case; do not reset or grant an annual balance.
+    Never expose medical details, reasons, or supporting documents here.
+    """
+    through=through or today()
+    start,end=f"{year:04d}-01-01",f"{year:04d}-12-31"
+    groups={key:{"key":key,"label":label,"status":"as_applicable","filings":[]} for key,label in CASE_BENEFITS}
+    labels={label:key for key,label in CASE_BENEFITS}
+    rows=con.execute("""SELECT a.reference,a.leave_type,a.details,a.start_date,a.end_date,a.status,
+        c.calculation_json FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
+        WHERE a.employee_code=? AND a.start_date<=? AND a.end_date>=?
+        ORDER BY a.start_date DESC,a.end_date DESC,a.reference DESC""",(code,end,start))
+    for row in rows:
+        label=row["leave_type"]
+        if label=="Others":
+            detail=" ".join((row["details"] or "").split()).casefold()
+            if detail=="wellness leave":
+                continue
+            if detail=="allocated maternity leave":
+                label="Allocated Maternity Leave"
+        key=labels.get(label)
+        if key is None:
+            continue
+        status=row["status"]
+        case={"reference":row["reference"],"status":status,"start_date":row["start_date"],
+              "end_date":row["end_date"],"calendar_days":None,"elapsed_calendar_days":None,
+              "working_days":None,"working_days_provisional":False}
+        try:
+            first,last=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+            if last<first:
+                raise ValueError("Invalid period")
+        except (ValueError,TypeError):
+            case["status"]="needs_review"
+        else:
+            if status=="approval_recorded":
+                case["status"]="scheduled" if through<first else "period_ended" if through>last else "ongoing"
+                case["calendar_days"]=(last-first).days+1
+                if key=="maternity":
+                    case["elapsed_calendar_days"]=max(0,min(case["calendar_days"],(through-first).days+1))
+                # Use the filing's saved computation, not a new entitlement estimate.
+                # Legacy/uncertain schedules must not imply verified working days.
+                if key=="paternity":
+                    try:
+                        calc=json.loads(row["calculation_json"] or "{}")
+                        working=calc.get("working_days")
+                        if (calc.get("mode")=="working" and calc.get("version") not in (None,"legacy","legacy-pending")
+                            and isinstance(working,(int,float)) and not isinstance(working,bool) and 0<=working<=case["calendar_days"]):
+                            case["working_days"]=working
+                            case["working_days_provisional"]=bool(calc.get("working_days_provisional",True) or calc.get("compressed_workweek") or any("Work calendar changes" in w for w in calc.get("warnings",[])))
+                    except (ValueError,TypeError,AttributeError):
+                        pass
+            elif status=="disapproval_recorded":
+                case["status"]="disapproved"
+            elif status not in ("pending","recommended","returned","cancelled"):
+                case["status"]="needs_review"
+        groups[key]["filings"].append(case)
+    for group in groups.values():
+        if group["filings"]:
+            group["filings"].sort(key=lambda r:CASE_STATUS_PRIORITY.get(r["status"],99))
+            group["status"]=group["filings"][0]["status"]
+    return list(groups.values())
+
 def admin_credits(code=None,year=None):
     year=year or today().year
     with closing(connect()) as con:
@@ -263,6 +340,7 @@ def admin_credits(code=None,year=None):
         return {"year":year,"balances":rows,"history":history,
                 "source_evidence":source_overview(con,code,year),
                 "conditional_filings":conditional_leave_filings(con,code,year) if any(r["bucket"]=="solo_parent" for r in rows) else {},
+                "case_benefits":case_benefits(con,code,year) if any(r["bucket"]=="vacation" for r in rows) else [],
                 "reconciliation":reconciliation_preview(con,code,vacation) if year==today().year else None,
                 "mandatory":forced_summary(con,code,year,include_history=True) if any(e["employee_code"]==code and e["employment_type"]=="Permanent" for e in employees) else None}
 
