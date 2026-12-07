@@ -1378,7 +1378,7 @@ def admin_leave_list(response: Response,user=Depends(require_admin)):
     with closing(connect()) as con:
         seen = {row["reference"] for row in con.execute("SELECT reference FROM filing_hr_seen WHERE kind='leave'")}
     for row in result["applications"]:
-        row["unread"] = row["status"] == "pending" and row["reference"] not in seen
+        row["unread"] = (row["status"] == "pending" or row.get("cancellation_requested",False)) and row["reference"] not in seen
     return result
 
 @app.get("/api/leave/applications/{reference}")

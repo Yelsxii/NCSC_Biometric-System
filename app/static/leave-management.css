@@ -1234,3 +1234,13 @@
   background:#29456d;color:#fff;box-shadow:0 4px 12px #14284e30;
   font:500 11px/1.35 "Segoe UI",sans-serif;text-align:left;pointer-events:none;
 }
+
+/* Outcome controls use the existing review palette and cannot show while hidden. */
+#leave-review-dialog #leave-outcome-controls[hidden]{display:none!important}
+#leave-review-dialog #leave-outcome-controls{display:grid;gap:8px;min-width:0}
+#leave-review-dialog #leave-outcome-controls h4{margin:0;font-size:12px;color:#385780}
+#leave-review-dialog #leave-outcome-controls>label:not(.admin-aja-verification){font-size:11px;color:#52688a;font-weight:600}
+#leave-review-dialog #leave-outcome-note{box-sizing:border-box;width:100%;min-height:48px;padding:7px 9px;border:1px solid #dce5f1;border-radius:8px;background:#f7faff;color:#243e68;font:400 11px/1.45 "Segoe UI",sans-serif;resize:vertical}
+#leave-review-dialog #leave-outcome-controls .leave-hr-actions:has(#leave-outcome-confirm:not([hidden])){grid-template-columns:minmax(0,1fr)}
+#leave-credit-register .lc-case-state[data-state=utilization_confirmed]{background:#e4f3ec;color:#2d7a60}
+#leave-credit-register .lc-case-state[data-state=cancellation_requested]{background:#f7f0df;color:#956e20}

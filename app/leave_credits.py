@@ -342,7 +342,7 @@ CASE_BENEFITS = (
     ("other","Others"),
 )
 CASE_STATUS_PRIORITY={"ongoing":0,"scheduled":1,"pending":2,"recommended":3,
-                      "period_ended":4,"needs_review":5,"returned":6,"disapproved":7,"cancelled":8}
+                      "cancellation_requested":0,"period_ended":4,"utilization_confirmed":5,"needs_review":6,"returned":7,"disapproved":8,"cancelled":9}
 
 def case_benefits(con,code,year,*,through=None):
     """Read-only HR view. A recorded approval is not proof of actual utilization.
@@ -400,6 +400,12 @@ def case_benefits(con,code,year,*,through=None):
                 case["status"]="disapproved"
             elif status not in ("pending","recommended","returned","cancelled"):
                 case["status"]="needs_review"
+        outcome=con.execute("""SELECT action FROM leave_application_events WHERE reference=?
+            AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed')
+            ORDER BY rowid DESC LIMIT 1""",(row["reference"],)).fetchone()
+        if outcome and status in ("approval_recorded","recommended"):
+            if outcome["action"] in ("cancellation_requested","utilization_confirmed"):
+                case["status"]=outcome["action"]
         groups[key]["filings"].append(case)
     for group in groups.values():
         if group["filings"]:

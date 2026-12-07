@@ -5,7 +5,7 @@
   const $=id=>document.getElementById(id), form=$("leave-form"), admin=!form;
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
   const labels={"pending":"Pending review","recommended":"For decision","returned":"Returned","approval_recorded":"Approval recorded","disapproval_recorded":"Disapproval recorded","cancelled":"Cancelled"};
-  const statusLabel=r=>r.cancellation_requested?"Cancellation requested":r.utilization_confirmed?"Utilization confirmed":r.status==="recommended"?(r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"For decision"):(labels[r.status]||"For review");
+  const statusLabel=r=>r.cancellation_requested?"Cancellation requested":r.utilization_confirmed?"Utilization confirmed":r.can_confirm_utilization?"Awaiting utilization":r.status==="recommended"?(r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"For decision"):(labels[r.status]||"For review");
   const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave","Wellness Leave"]); // legacy records retain their purpose
   const allocationLabel="Allocated Maternity Leave";
   const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
@@ -736,7 +736,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-july-open"),$("lc-july-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
     const casePanel=$("lc-case-benefits"),caseList=$("lc-case-list");
-    const caseLabels={as_applicable:"As applicable",pending:"Pending",recommended:"For final decision",scheduled:"Scheduled",ongoing:"Approved ? ongoing",period_ended:"Period ended",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",needs_review:"Review needed"};
+    const caseLabels={as_applicable:"As applicable",pending:"Pending",recommended:"For final decision",scheduled:"Scheduled",ongoing:"Approved ? ongoing",period_ended:"Period ended",utilization_confirmed:"Utilization confirmed",cancellation_requested:"Cancellation requested",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",needs_review:"Review needed"};
 
     function caseSummary(group,filing){
       if(!filing)return "No recorded filing for this year.";

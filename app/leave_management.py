@@ -305,6 +305,8 @@ def cancel_leave(reference,user):
         if not lifecycle(con,row)["can_cancel"]:
             raise HTTPException(409,"Cancellation is unavailable for this record or already requested.")
         action="cancelled" if row["status"]=="pending" else "cancellation_requested"
+        if action=="cancellation_requested":
+            con.execute("DELETE FROM filing_hr_seen WHERE kind='leave' AND reference=?",(reference,))
         if action=="cancelled":
             con.execute("UPDATE leave_applications SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE reference=?", (reference,))
         con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",
