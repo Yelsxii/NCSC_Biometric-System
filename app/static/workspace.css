@@ -1,7 +1,7 @@
 /* Internal workspace only. The approved login markup and stylesheet stay intact. */
 .workspace,.app-dialog{--app-blue:#3657d6;--app-blue-dark:#2743b4;--app-ink:#233457;--app-muted:#8590a7;--app-line:#edf0f7;--app-surface:#f7f8fd;font-family:Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;color:var(--app-ink);font-size:13px;letter-spacing:-.015em}
-.workspace,.workspace *,.app-dialog,.app-dialog *{scrollbar-width:none;-ms-overflow-style:none}
-.workspace::-webkit-scrollbar,.workspace *::-webkit-scrollbar,.app-dialog::-webkit-scrollbar,.app-dialog *::-webkit-scrollbar{display:none;width:0;height:0}
+.workspace,.workspace *:where(:not(:is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover]))),.app-dialog,.app-dialog *:where(:not(:is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover]))){scrollbar-width:none;-ms-overflow-style:none}
+.workspace::-webkit-scrollbar,.workspace *:where(:not(:is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])))::-webkit-scrollbar,.app-dialog::-webkit-scrollbar,.app-dialog *:where(:not(:is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])))::-webkit-scrollbar{display:none;width:0;height:0}
 .workspace{height:100dvh;min-height:0;overflow:hidden;background:#f5f6fb}
 .workspace .sidebar{width:232px;min-width:232px;height:100%;position:relative;border-color:var(--app-line);padding:0 12px;background:#fff}
 .workspace .brand{padding:25px 9px 22px;gap:10px;border-bottom:1px solid var(--app-line);position:relative}

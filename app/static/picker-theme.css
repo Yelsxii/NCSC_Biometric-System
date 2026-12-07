@@ -362,3 +362,31 @@
     scrollbar-color:var(--picker-scroll-thumb) transparent;
   }
 }
+
+
+/* Chromium/Edge: non-auto standard scrollbar properties take precedence over
+   the WebKit pseudo-elements, defeating the explicitly styled visible thumb.
+   Keep standards-based thin scrollbars as the non-WebKit fallback. */
+@supports selector(::-webkit-scrollbar){
+  :is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
+    :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover]){
+    scrollbar-width:auto!important;scrollbar-color:auto!important;
+    overflow-y:auto;overflow-x:hidden;
+  }
+  :is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
+    :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar{
+    display:block!important;width:6px!important;height:0!important;
+  }
+  :is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
+    :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar-thumb{
+    background:#8ca6c9;border-radius:999px;
+  }
+  :is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
+    :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar-thumb:hover{
+    background:#6f8db6;
+  }
+  :is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
+    :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar-track{
+    background:transparent;
+  }
+}
