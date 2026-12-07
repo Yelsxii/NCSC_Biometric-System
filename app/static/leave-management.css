@@ -1257,8 +1257,9 @@
 #leave-review-dialog .leave-preview-credit-row>.leave-preview-credit-value.is-negative{background:#f7e7e9;color:#9b3345}
 
 /* Shared glass treatment, with a top-layer tooltip so the scrolling review
-   sidebar cannot clip it. Keep the icon beside its heading, not at the edge. */
-#leave-review-dialog .leave-preview-group-heading{display:flex;align-items:center;justify-content:flex-start;gap:6px}
+   sidebar cannot clip it. Align the info icon with the right-hand values. */
+#leave-review-dialog .leave-preview-group-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#leave-review-dialog .leave-preview-group-heading>.leave-preview-tooltip-trigger{margin-left:auto}
 #leave-review-dialog .leave-preview-tooltip-trigger{
   display:inline-flex;align-items:center;justify-content:center;flex:none;
   width:20px;height:20px;min-width:20px;min-height:20px;padding:0;border:0;border-radius:50%;
