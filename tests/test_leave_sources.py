@@ -19,3 +19,20 @@ class LeaveSourceTests(unittest.TestCase):
         self.assertEqual(rows[0]["status"],"cancelled")
         self.assertEqual(wellness[0]["reported_times"],"3")
         self.assertEqual(wellness[0]["dates"],"Feb 18-20")
+
+    def test_snapshot_is_local_and_not_overwritten(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from app.leave_sources import local_snapshot, save_snapshot, capture_once
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "history.json"
+            with patch.dict("os.environ", {"LEAVE_TRACKER_SNAPSHOT_PATH": str(path)}):
+                self.assertIsNone(local_snapshot())
+                save_snapshot(path, [{"name":"TEST PERSON"}], [])
+                self.assertEqual(local_snapshot()["tracker"], [{"name":"TEST PERSON"}])
+                with self.assertRaises(FileExistsError):
+                    save_snapshot(path, [], [])
+                with patch("urllib.request.urlopen", side_effect=AssertionError("unexpected network")):
+                    self.assertFalse(capture_once("unused"))
+                    self.assertEqual(local_snapshot()["tracker"], [{"name":"TEST PERSON"}])

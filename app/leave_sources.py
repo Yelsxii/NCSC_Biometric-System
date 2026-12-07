@@ -2,15 +2,11 @@
 import json
 import os
 import re
-import threading
 import unicodedata
-import urllib.request
 from datetime import datetime, timezone, timedelta
-from io import BytesIO
 from pathlib import Path
 
-_LOCK = threading.Lock()
-_STATE = {"available": False, "checked_at": None, "tracker": [], "wellness": []}
+DEFAULT_SNAPSHOT = "data/leave-tracker-2026.json"
 MAX_BYTES = 10 * 1024 * 1024
 
 def name_key(value):
@@ -49,32 +45,65 @@ def parse_tracker(workbook):
             wellness.append({"name":name,"reported_times":count,"dates":dates})
     return tracker, wellness
 
-def refresh():
-    sheet_id = os.getenv("LEAVE_TRACKER_GOOGLE_SHEET_ID", "").strip()
-    if not sheet_id:
-        return
-    now = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
+def snapshot_path():
+    return Path(os.path.expandvars(os.getenv("LEAVE_TRACKER_SNAPSHOT_PATH") or DEFAULT_SNAPSHOT)).expanduser()
+
+def local_snapshot():
+    """Read the fixed historical reference only; no network on the web server."""
+    path = snapshot_path()
     try:
-        if not re.fullmatch(r"[A-Za-z0-9_-]{20,150}", sheet_id):
-            raise ValueError("Invalid configured ID.")
-        request = urllib.request.Request(
-            "https://docs.google.com/spreadsheets/d/" + sheet_id + "/export?format=xlsx",
-            headers={"User-Agent":"NCSC-local-leave-evidence/1.0"})
-        with urllib.request.urlopen(request, timeout=15) as response:
-            data = response.read(MAX_BYTES+1)
-        if len(data) > MAX_BYTES:
-            raise ValueError("Workbook too large.")
-        from openpyxl import load_workbook
-        workbook = load_workbook(BytesIO(data), read_only=True, data_only=True)
-        try:
-            tracker, wellness = parse_tracker(workbook)
-        finally:
-            workbook.close()
-        with _LOCK:
-            _STATE.update(available=True, checked_at=now, tracker=tracker, wellness=wellness)
-    except Exception:
-        with _LOCK:
-            _STATE.update(available=False, checked_at=now)
+        if not path.is_file() or path.stat().st_size > MAX_BYTES:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        if not isinstance(data, dict) or data.get("year") != 2026:
+            return None
+        if not all(isinstance(data.get(k), list) for k in ("tracker", "wellness")):
+            return None
+        if not all(isinstance(row, dict) for k in ("tracker", "wellness") for row in data[k]):
+            return None
+        return data
+    except (OSError, ValueError, TypeError):
+        return None
+
+def save_snapshot(path, tracker, wellness):
+    """Never replace an existing historical snapshot, even on a repeated command."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {"year": 2026, "captured_at": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds"),
+            "tracker": tracker, "wellness": wellness}
+    payload = json.dumps(data, ensure_ascii=False, indent=2)
+    if len(payload.encode("utf-8")) > MAX_BYTES:
+        raise ValueError("Historical snapshot exceeds size limit.")
+    # Exclusive creation prevents concurrent or accidental replacement.
+    with path.open("x", encoding="utf-8") as handle:
+        handle.write(payload)
+
+def capture_once(sheet_id):
+    """Explicit developer-only setup command. Not called by any background worker."""
+    import urllib.request
+    from io import BytesIO
+    from openpyxl import load_workbook
+    path = snapshot_path()
+    if path.exists():
+        return False
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,150}", sheet_id or ""):
+        raise ValueError("Provide an authorized Google Sheet ID.")
+    request = urllib.request.Request(
+        "https://docs.google.com/spreadsheets/d/" + sheet_id + "/export?format=xlsx",
+        headers={"User-Agent":"NCSC-local-leave-evidence/1.0"})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        raw = response.read(MAX_BYTES+1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("Workbook exceeds size limit.")
+    workbook = load_workbook(BytesIO(raw), read_only=True, data_only=True)
+    try:
+        tracker, wellness = parse_tracker(workbook)
+    finally:
+        workbook.close()
+    if not tracker and not wellness:
+        raise ValueError("No historical leave evidence found; no snapshot saved.")
+    save_snapshot(path, tracker, wellness)
+    return True
 
 def baseline_rows():
     path = os.getenv("LEAVE_BASELINE_PATH", "").strip()
@@ -94,10 +123,9 @@ def overview(con, code, year):
     employee = next((r for r in roster if str(r["employee_code"]) == str(code)),None)
     key = name_key(employee["display_name"]) if employee else ()
     unique = len(key)>=2 and sum(name_key(r["display_name"])==key for r in roster)==1
-    with _LOCK:
-        state = dict(_STATE)
-    out = {"configured":bool(os.getenv("LEAVE_TRACKER_GOOGLE_SHEET_ID","").strip()),
-           "available":state["available"],"checked_at":state["checked_at"],
+    state = local_snapshot()
+    out = {"configured":snapshot_path().is_file(),
+           "available":state is not None,"checked_at":state.get("captured_at") if state else None,
            "baseline":None,"tracker":[],"wellness":[],"identity_matched":False}
     if not unique or year != 2026:
         return out
@@ -106,7 +134,26 @@ def overview(con, code, year):
     baseline = matches(baseline_rows())
     if len(baseline)==1:
         out["baseline"]={k:v for k,v in baseline[0].items() if k!="name"}
-    out["tracker"]=[{k:v for k,v in r.items() if k!="name"} for r in matches(state["tracker"])]
-    out["wellness"]=[{k:v for k,v in r.items() if k!="name"} for r in matches(state["wellness"])]
+    if state:
+        out["tracker"]=[{k:v for k,v in r.items() if k!="name"} for r in matches(state["tracker"])]
+        out["wellness"]=[{k:v for k,v in r.items() if k!="name"} for r in matches(state["wellness"])]
     out["identity_matched"]=bool(out["baseline"] or out["tracker"] or out["wellness"])
     return out
+
+def main():
+    import argparse
+    from dotenv import load_dotenv
+    load_dotenv()
+    parser = argparse.ArgumentParser(description="One-time local historical leave reference (no ongoing sync)")
+    parser.add_argument("--capture-once", action="store_true", required=True)
+    parser.add_argument("--sheet-id", default=os.getenv("LEAVE_TRACKER_GOOGLE_SHEET_ID", ""))
+    args = parser.parse_args()
+    try:
+        created = capture_once(args.sheet_id.strip())
+    except Exception:
+        raise SystemExit("Unable to capture historical tracker. Check authorized read access, file format and local storage. Existing records were not overwritten.")
+    print("Historical reference saved locally." if created else "Historical reference already exists; unchanged.")
+    print("No automatic Google Sheet retrieval is enabled.")
+
+if __name__ == "__main__":
+    main()

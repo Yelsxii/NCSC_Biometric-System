@@ -462,7 +462,7 @@
         sourceEvidence=result.source_evidence||null;
         const evidenceRows=$("lc-source-rows");evidenceRows.replaceChildren();
         const ev=sourceEvidence;
-        $("lc-source-status").textContent=ev?.available?" · Synced":ev?.configured?" · Not current":" · Not configured";
+        $("lc-source-status").textContent=ev?.available?" · Historical reference":ev?.configured?" · Unavailable":" · No saved reference";
         const evidenceLine=(s)=>{const p=document.createElement("p");p.className="lc-hint";p.textContent=s;evidenceRows.append(p);};
         if(ev?.baseline){const b=ev.baseline;evidenceLine("July report · "+b.as_of+" · VL "+creditFormat(b.vacation)+" · SL "+creditFormat(b.sick)+" · FL "+b.forced_reported+" · SPL "+b.spl_reported+" · WL "+b.wellness_reported+" (annual fractions not yet verified)");}
         for(const r of ev?.tracker||[])evidenceLine((r.type||"Type missing")+" · "+r.dates+" · "+(r.days_reported||"Days missing")+" · "+r.status+(r.remarks?" · "+r.remarks:""));
