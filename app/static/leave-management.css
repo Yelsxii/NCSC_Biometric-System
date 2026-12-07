@@ -1179,12 +1179,16 @@
 .workspace #leave-pilot-panel #lc-forced-summary{margin-top:7px;padding-top:6px;border-top:1px solid #dce5f2}
 .workspace #leave-pilot-panel #lc-forced-summary[hidden],
 .workspace #leave-pilot-panel #leave-credit-summary[hidden]{display:none!important}
+/* Let notes use the remaining desktop panel height, after reserving
+   space for any required documents and computation/validation notices. */
+.workspace #leave-pilot-panel #leave-details-field{
+  flex:1 0 auto;min-height:0;
+}
 .workspace #leave-pilot-panel #leave-details-field textarea{
-  flex:0 0 auto;min-height:110px;height:clamp(110px,15vh,150px);resize:vertical;
+  flex:1 0 110px;min-height:110px;height:110px;resize:vertical;
 }
 @media(max-width:1000px){
   .workspace #leave-pilot-panel .aja-side{grid-template-rows:auto}
-}
-@media(max-width:740px){
-  .workspace #leave-pilot-panel #leave-details-field textarea{height:110px}
+  .workspace #leave-pilot-panel #leave-details-field{flex:0 0 auto}
+  .workspace #leave-pilot-panel #leave-details-field textarea{flex:0 0 auto;height:120px}
 }
