@@ -513,7 +513,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       resetCreditOverview();creditRows=[];$("lc-history").hidden=true;$("lc-history").open=false;$("lc-balances").replaceChildren();creditError("");
       const person=creditEmployees.find(e=>String(e.employee_code)===code);
       creditsDialog.hidden=true;
-      if(!person){$("lc-register-status").textContent="Select an employee to view leave credits.";return;}
+      if(!person){$("lc-register-status").textContent="";return;}
       if(!year.reportValidity())return;
       $("lc-register-status").textContent="Loading leave credits…";
       $("leave-credit-title").textContent=person.display_name;$("lc-avatar").textContent=registerInitials(person.display_name);$("lc-subtitle").textContent=person.employment_type+" · "+year.value;
@@ -524,7 +524,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         creditRows=result.balances;
         sourceEvidence=result.source_evidence||null;
         const ev=sourceEvidence;
-        $("lc-basis-note").textContent=ev?.baseline?"Unverified values use the July baseline; subsequent accruals and deductions are not included.":"Balances reflect the last HR certification, not automatic accrual.";
+        const verification=$("lc-verification");
+        const missing=creditRows.some(r=>!r.snapshot||r.snapshot.needs_reconciliation)||!!(result.mandatory&&(result.mandatory.used==null||result.mandatory.needs_reconciliation||result.mandatory.uncertain));
+        verification.hidden=false;verification.textContent=missing?"For verification":"Recorded balances";verification.dataset.state=missing?"review":"recorded";
+        verification.title=missing?"Some credits are unverified or need reconciliation. Historical values exclude subsequent accruals and deductions.":"Last HR-certified balances; automatic accrual is not included.";
+        const iconPaths={vacation:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m5 5 2 2 4-4"/>',sick:'<path d="M20.8 5.9a5.3 5.3 0 0 0-7.5 0L12 7.2l-1.3-1.3a5.3 5.3 0 0 0-7.5 7.5L12 22l8.8-8.6a5.3 5.3 0 0 0 0-7.5Z"/><path d="M4 12h4l2-3 3 6 2-3h5"/>',mandatory:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v4H9zm0 11 2 2 4-4"/>',wellness:'<path d="M20 4c-8-1-15 3-15 10a5 5 0 0 0 5 5c7 0 11-7 10-15ZM4 21l10-10"/>',special_privilege:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',solo_parent:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2"/><circle cx="18" cy="12" r="2"/><path d="M16 20v-1a3 3 0 0 1 6 0v1"/>',emergency:'<path d="m12 3 10 18H2L12 3Zm0 6v5m0 3h.01"/>'};
+        function creditIcon(bucket){const wrap=document.createElement("span");wrap.className="lc-card-icon";wrap.setAttribute("aria-hidden","true");wrap.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+(iconPaths[bucket]||iconPaths.emergency)+'</svg>';return wrap;}
         $("lc-balances").replaceChildren(...creditRows.map(row=>{
           const item=document.createElement("div"),label=document.createElement("span"),value=document.createElement("strong"),note=document.createElement("small");
           item.dataset.bucket=row.bucket;
@@ -533,13 +538,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           value.textContent=row.snapshot?lcFormat(row.snapshot.balance):provisional!=null?lcFormat(provisional):"—";
           note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Needs reconciliation":"As of "+dateText(row.snapshot.as_of)):provisional!=null?"For verification · "+dateText(sourceEvidence.baseline.as_of):"Not verified";
           if(!row.snapshot&&sourceEvidence?.baseline&&["wellness","special_privilege"].includes(row.bucket)){const reported=row.bucket==="wellness"?sourceEvidence.baseline.wellness_reported:sourceEvidence.baseline.spl_reported;if(reported!=null){value.textContent=reported;note.textContent="Reported · meaning to verify";}}
-          item.append(label,value,note);return item;
+          item.className="lc-credit-card";
+          item.dataset.state=row.snapshot?(row.snapshot.needs_reconciliation?"review":"recorded"):(value.textContent==="—"?"empty":"provisional");
+          const originalNote=note.textContent;note.title=originalNote;
+          note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Review needed":dateText(row.snapshot.as_of)):value.textContent==="—"?"Not recorded":"Provisional";
+          if(!row.snapshot&&sourceEvidence?.baseline&&value.textContent!=="—")note.title=originalNote+" · July 31, 2026; succeeding changes not included.";
+          item.append(label,value,note,creditIcon(row.bucket));return item;
         }));
         const select=creditForm.elements.bucket;select.replaceChildren(...creditRows.map(r=>new Option(r.label,r.bucket)));
         creditForm.reset();creditForm.elements.as_of.value=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
         overview.hidden=false;editBalance.hidden=!creditRows.length;editForced.hidden=!result.mandatory;
         if(result.mandatory){
           const card=$("lc-mandatory-template").content.firstElementChild.cloneNode(true);
+          card.classList.add("lc-credit-card");card.dataset.bucket="mandatory";card.append(creditIcon("mandatory"));
           const grid=$("lc-balances"),sickCard=grid.querySelector('[data-bucket="sick"]');
           if(sickCard)sickCard.after(card);else grid.append(card);
         }
@@ -562,6 +573,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           $("lc-mandatory-progress").hidden=m.used==null;
           $("lc-mandatory-progress").value=m.used??0;
           $("lc-mandatory-note").textContent=(m.used==null?(ev?.baseline?.forced_reported?"Reported at July 31 · verify utilization":"Annual utilization not verified"):creditFormat(m.remaining)+" outstanding · "+m.obligation)+(m.scheduled?" · "+m.scheduled+" days in other filings (not certified as used)":"")+(m.needs_reconciliation||m.uncertain?" · Review needed":"")+(m.closed?" · Year closed":"");
+          const mandatoryNote=$("lc-mandatory-note"),mandatoryCard=$("lc-mandatory-overview");
+          mandatoryNote.title=mandatoryNote.textContent;
+          mandatoryCard.dataset.state=m.used==null?(ev?.baseline?.forced_reported?"provisional":"empty"):(m.needs_reconciliation||m.uncertain?"review":"recorded");
+          mandatoryNote.textContent=m.used==null?(ev?.baseline?.forced_reported?"Provisional":"Not recorded"):(m.needs_reconciliation||m.uncertain?"Review needed":m.closed?"Year closed":creditFormat(m.remaining)+" outstanding");
           f.used.value=m.used??"";f.protected.value=m.protected??0;
           f.obligation.value=m.obligation;f.as_of.value=m.as_of||creditForm.elements.as_of.value;
           f.reference.value="";f.closed.checked=!!m.closed;
@@ -574,6 +589,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("lc-history-rows").replaceChildren(...result.history.map(r=>{
           const tr=document.createElement("tr");for(const v of [creditRows.find(b=>b.bucket===r.bucket)?.label||r.bucket,creditFormat(r.balance),dateText(r.as_of),r.reference]){const td=document.createElement("td");td.textContent=v;tr.append(td);}return tr;
         }));
+        $("lc-balances").classList.toggle("lc-has-primary",!!result.mandatory);
         creditsDialog.hidden=false;$("lc-register-status").textContent="";
         $("lc-settings-toggle").disabled=creditBusy;
         refreshPickers();
@@ -596,10 +612,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         creditEmployees=(result.employees||[]).slice().sort((a,b)=>String(a.display_name).localeCompare(String(b.display_name),"en-PH",{sensitivity:"base"}));
         year.replaceChildren(...Array.from({length:Math.max(1,result.year-1999)},(_,i)=>result.year-i).map(y=>new Option(String(y),String(y))));year.value=String(result.year);
         employee.replaceChildren(new Option("Select employee",""),...creditEmployees.map(e=>new Option(e.display_name,e.employee_code)));
-        employee.value="";
-        $("lc-register-status").textContent=creditEmployees.length?"Select an employee to view leave credits.":"No eligible employees found.";
+        employee.value=creditEmployees.length?String(creditEmployees[0].employee_code):"";
+        $("lc-register-status").textContent=creditEmployees.length?"":"No eligible employees found.";
+        if(creditEmployees.length){await loadCreditDetail();}
       }catch(e){if(owner===identity()&&requestToken===creditToken){$("lc-register-status").textContent="";creditError(e.message);}}
-      finally{if(owner===identity()&&requestToken===creditToken)setCreditBusy(false);}
+      finally{if(owner===identity()&&!creditRegister.hidden)setCreditBusy(false);}
     });
     employee.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void loadCreditDetail();});
     year.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void loadCreditDetail();});
