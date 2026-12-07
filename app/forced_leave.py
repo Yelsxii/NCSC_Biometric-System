@@ -39,8 +39,10 @@ class ForcedCertification(BaseModel):
             if self.obligation=="unverified":
                 raise ValueError("Verify the annual obligation before closing the year.")
             due=self.obligation in ("required","monetization") and self.used+self.protected<5
-            if due != (self.forfeited_credits>0):
-                raise ValueError("Record the verified forfeiture if required days remain; otherwise record zero.")
+            if not due and self.forfeited_credits>0:
+                raise ValueError("No forfeiture is due under the certified annual status.")
+            if due and not self.forfeited_credits and len(self.reference)<12:
+                raise ValueError("Provide the HR basis for zero forfeiture despite outstanding required days.")
         elif self.forfeited_credits:
             raise ValueError("Forfeiture is a year-end settlement, not a filing deduction.")
         elif self.as_of.year!=self.year:
@@ -88,7 +90,7 @@ def qualifying_days(calculation,session):
     # Form 6 recognizes ordinary VL of at least one day. Do not infer half-day
     # compliance, provisional schedules, or unsupported chargeable periods.
     days=calculation.get("working_days")
-    if session!="full" or days is None or calculation.get("working_days_provisional") or calculation.get("fl_schedule_uncertain"):
+    if session!="full" or days is None or calculation.get("working_days_provisional") or calculation.get("fl_schedule_uncertain",True):
         return None
     return int(days) if days>=1 and float(days).is_integer() else None
 
