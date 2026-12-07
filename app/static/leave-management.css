@@ -517,3 +517,21 @@
 #leave-credit-dialog #lc-search{background:transparent;border:0;margin:0;padding-left:30px}
 @media(max-width:740px){#leave-credit-dialog .lc-page-header{padding:12px;gap:8px}#leave-credit-dialog .lc-year-field{width:75px}#leave-credit-dialog .lc-directory,#leave-credit-dialog .lc-body{padding-inline:12px}#leave-credit-dialog .lc-balances{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){#leave-credit-dialog #lc-form .lc-grid{grid-template-columns:1fr}#leave-credit-dialog .lc-balances strong{font-size:19px}}
+
+/* Match the existing filing search control; an unconstrained SVG otherwise
+   takes the full width of its container and pushes the table out of view. */
+#leave-credit-dialog #lc-search-form{display:flex;align-items:flex-end;gap:12px;min-width:0;flex:0 0 auto}
+#leave-credit-dialog #lc-search-form .search-box{width:min(420px,100%);min-width:0;max-width:100%;flex:0 1 420px}
+#leave-credit-dialog #lc-search-form .employee-search-field{position:relative;display:flex;align-items:center;width:100%;min-width:0}
+#leave-credit-dialog #lc-search-form .employee-search-field>.search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;max-width:17px;max-height:17px;flex:none;color:#6f86ae;pointer-events:none}
+#leave-credit-dialog #lc-search-form #lc-search{box-sizing:border-box;width:100%;min-width:0;height:38px;min-height:38px;margin:4px 0 0;padding:0 12px 0 37px;border:1px solid #e0e7f3;border-radius:9px;background:#f6f8fc;color:#203b67;font-family:inherit;font-size:12px;transition:background .18s,border-color .18s,box-shadow .18s}
+#leave-credit-dialog #lc-search-form .employee-search-field>.search-icon{margin-top:2px}
+#leave-credit-dialog #lc-search-form #lc-search:focus{border-color:#7295ce;background:#fff;outline:none;box-shadow:0 0 0 3px #244b9a12}
+#leave-credit-dialog .lc-directory>.table-wrap{flex:1 1 0;min-height:0;overflow:auto}
+#leave-credit-dialog .lc-directory>.list-footer{flex:none}
+#leave-credit-dialog .lc-balances>.lc-mandatory-card{min-width:0;display:flex;flex-direction:column;gap:4px}
+#leave-credit-dialog .lc-balances #lc-mandatory-value{margin:0;font-size:24px;line-height:1.15;font-weight:680}
+#leave-credit-dialog .lc-mandatory-card progress{width:100%;height:5px;margin:2px 0;accent-color:#3155a0}
+#leave-credit-dialog .lc-mandatory-card small{line-height:1.45;overflow-wrap:anywhere}
+@media(max-width:740px){#leave-credit-dialog #lc-search-form .search-box{width:100%;flex:1}}
+@media(max-width:480px){#leave-credit-dialog .lc-balances #lc-mandatory-value{font-size:19px}}

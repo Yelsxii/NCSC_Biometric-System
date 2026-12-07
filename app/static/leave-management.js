@@ -523,6 +523,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("lc-basis-note").textContent=ev?.baseline?"Unverified values use the July baseline; subsequent accruals and deductions are not included.":"Balances reflect the last HR certification, not automatic accrual.";
         $("lc-balances").replaceChildren(...creditRows.map(row=>{
           const item=document.createElement("div"),label=document.createElement("span"),value=document.createElement("strong"),note=document.createElement("small");
+          item.dataset.bucket=row.bucket;
           label.textContent=row.label;
           const provisional=row.bucket==="vacation"?sourceEvidence?.baseline?.vacation:row.bucket==="sick"?sourceEvidence?.baseline?.sick:null;
           value.textContent=row.snapshot?lcFormat(row.snapshot.balance):provisional!=null?lcFormat(provisional):"—";
@@ -533,7 +534,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const select=creditForm.elements.bucket;select.replaceChildren(...creditRows.map(r=>new Option(r.label,r.bucket)));
         creditForm.reset();creditForm.elements.as_of.value=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
         overview.hidden=false;editBalance.hidden=!creditRows.length;editForced.hidden=!result.mandatory;
-        $("lc-mandatory-overview").hidden=!result.mandatory;
+        if(result.mandatory){
+          const card=$("lc-mandatory-template").content.firstElementChild.cloneNode(true);
+          const grid=$("lc-balances"),sickCard=grid.querySelector('[data-bucket="sick"]');
+          if(sickCard)sickCard.after(card);else grid.append(card);
+        }
         const rec=result.reconciliation,recPanel=$("lc-reconcile-overview");
         recPanel.hidden=!rec||!(rec.elapsed.length||rec.scheduled.length||rec.issues.length);
         $("lc-reconcile-rows").replaceChildren();
@@ -549,8 +554,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         if(result.mandatory){
           const m=result.mandatory,f=forcedForm.elements;
           forcedForm.reset();
-          $("lc-mandatory-year").textContent=String(m.year);
-          $("lc-mandatory-value").textContent=m.used==null?(ev?.baseline?.forced_reported||"—"):creditFormat(m.used)+" / 5 days";
+          $("lc-mandatory-value").textContent=m.used==null?(ev?.baseline?.forced_reported||"—"):Number(m.used).toLocaleString("en-PH",{maximumFractionDigits:3})+" / 5";
           $("lc-mandatory-progress").hidden=m.used==null;
           $("lc-mandatory-progress").value=m.used??0;
           $("lc-mandatory-note").textContent=(m.used==null?(ev?.baseline?.forced_reported?"Reported at July 31 · verify utilization":"Annual utilization not verified"):creditFormat(m.remaining)+" outstanding · "+m.obligation)+(m.scheduled?" · "+m.scheduled+" days in other filings (not certified as used)":"")+(m.needs_reconciliation||m.uncertain?" · Review needed":"")+(m.closed?" · Year closed":"");
