@@ -130,7 +130,7 @@ def cos_wellness_summary(rows):
     used = integer(row.get("reported_times"))
     if used is None or not 0 <= used <= 5:
         return None
-    cap_raw = str(row.get("annual_entitlement") or "").strip()
+    cap_raw = str(row.get("annual_entitlement") if row.get("annual_entitlement") is not None else "").strip()
     left_raw = str(row.get("reported_remaining") if row.get("reported_remaining") is not None else "").strip()
     # Legacy 2026 snapshot predates storage of the last two columns. The
     # WL-COS CREDITS sheet uses 5 - reported count for the reported remainder.

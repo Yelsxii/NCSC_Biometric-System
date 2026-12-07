@@ -561,7 +561,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           const cosTracker=person.employment_type==="COS"&&row.bucket==="wellness"?ev?.cos_wellness:null;
           const provisional=row.bucket==="vacation"?sourceEvidence?.baseline?.vacation:row.bucket==="sick"?sourceEvidence?.baseline?.sick:cosTracker?.remaining??null;
           value.textContent=row.snapshot?lcFormat(row.snapshot.balance):provisional!=null?lcFormat(provisional):"—";
-          note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Needs reconciliation":"As of "+dateText(row.snapshot.as_of)):provisional!=null?"For verification · "+dateText(sourceEvidence.baseline.as_of):"Not verified";
+          note.textContent=row.snapshot?(row.snapshot.needs_reconciliation?"Needs reconciliation":"As of "+dateText(row.snapshot.as_of)):cosTracker?"Tracker remaining · provisional":provisional!=null?"For verification · "+dateText(sourceEvidence.baseline.as_of):"Not verified";
           if(!row.snapshot&&!cosTracker&&sourceEvidence?.baseline&&["wellness","special_privilege"].includes(row.bucket)){const reported=row.bucket==="wellness"?sourceEvidence.baseline.wellness_reported:sourceEvidence.baseline.spl_reported;if(reported!=null){value.textContent=reported;note.textContent="Reported · meaning to verify";}}
           item.className="live-kpi lc-credit-card";
           item.dataset.state=row.snapshot?(row.snapshot.needs_reconciliation?"review":"recorded"):(value.textContent==="—"?"empty":"provisional");
