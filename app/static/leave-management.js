@@ -508,7 +508,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function hideCreditSettings(){resetCreditSettingsHeading();closePickers();if(settingsDialog.open)settingsDialog.close();$("lc-balances").querySelectorAll(".live-kpi").forEach(card=>card.setAttribute("aria-pressed","false"));$("lc-settings").hidden=true;$("lc-settings-toggle").setAttribute("aria-expanded","false");creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-history-toggle").setAttribute("aria-expanded","false");}
     function resetCreditOverview(){sourceEvidence=null;hideCreditSettings();overview.hidden=true;$("lc-settings-toggle").disabled=true;}
     
-    let balanceDateExplicit=false;
+    let balanceDateExplicit=false,balanceDateRevealed=false;
+    function syncBalanceDateVisibility(){
+      const field=$("lc-balance-date-field"),input=creditForm.elements.as_of;
+      const visible=balanceDateRevealed||!input.validity.valid;
+      field.hidden=!visible;
+      $("lc-effective-date-toggle").setAttribute("aria-expanded",String(visible));
+    }
+    $("lc-effective-date-toggle").addEventListener("click",()=>{
+      if(creditBusy)return;
+      closePickers();balanceDateRevealed=$("lc-balance-date-field").hidden;
+      syncBalanceDateVisibility();refreshPickers();
+    });
+    creditForm.elements.as_of.addEventListener("invalid",()=>{balanceDateRevealed=true;syncBalanceDateVisibility();refreshPickers();$("lc-balance-date-trigger")?.focus({preventScroll:true});});
     function adjustmentEffectiveDate(source,amount,day,creditYear){
       const unchanged=source.amount!=null&&amount!==""&&Number(amount)===Number(source.amount);
       if(unchanged)return source.asOf;
@@ -523,14 +535,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const source=creditValue(row,sourceEvidence,localDay());
       f.balance.value=source.amount??"";
       f.balance.placeholder=source.amount==null?"Enter verified balance":"";
-      balanceDateExplicit=false;
+      balanceDateExplicit=false;balanceDateRevealed=false;
       const day=localDay(),annualYear=Number(row.year)||0;
       const minDate=annualYear?String(annualYear)+"-01-01":"2000-01-01";
       const latestDate=row.snapshot?.as_of||minDate;
       f.as_of.min=latestDate>minDate?latestDate:minDate;
       f.as_of.max=annualYear&&String(annualYear)+"-12-31"<day?String(annualYear)+"-12-31":day;
       f.as_of.value=source.amount==null&&annualYear&&annualYear!==Number(day.slice(0,4))?"":source.asOf;
-      f.reference.value="";updateBalanceAction();refreshPickers();
+      f.reference.value="";syncBalanceDateVisibility();updateBalanceAction();refreshPickers();
     }
     function handleBalanceEdit(e){
       const fields=creditForm.elements;
@@ -543,7 +555,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           refreshPickers();
         }
       }
-      updateBalanceAction();
+      syncBalanceDateVisibility();updateBalanceAction();
     }
     creditForm.addEventListener("input",handleBalanceEdit);creditForm.addEventListener("change",handleBalanceEdit);
     bucketSelect.addEventListener("change",()=>showCreditEditor(bucketSelect.value));
@@ -588,7 +600,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("lc-history-back").addEventListener("click",()=>setCreditHistoryVisible(false));
     const creditError=message=>{const node=$(settingsDialog.open?"lc-error":"lc-register-error");node.textContent=message||"";node.hidden=!message;if(!message){$("lc-error").hidden=true;$("lc-register-error").hidden=true;}};
     function setCreditBusy(value){
-      creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
+      creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),$("lc-effective-date-toggle"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
     async function loadCreditDetail(){
       const owner=identity(),token=++creditToken,code=employee.value;
