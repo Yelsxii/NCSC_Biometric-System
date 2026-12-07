@@ -321,3 +321,44 @@
 :is(.workspace,#aja-completion-dialog) #aja-time-picker .aja-picker-actions .button{
   height:30px;min-height:30px;padding:0 10px;font-size:11px;
 }
+
+
+/* Shared dropdown overflow: short lists keep their natural height; longer
+   lists use their existing viewport-aware height cap and a visible thin thumb.
+   Do not hide the scrollbar through the workspace-wide scrollbar reset. */
+:root{
+  --picker-scroll-thumb:#a0b5d0;
+  --picker-scroll-thumb-hover:#7895bb;
+}
+:is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
+  :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover]){
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
+  scrollbar-width:thin;scrollbar-color:var(--picker-scroll-thumb) transparent;
+  -ms-overflow-style:auto;
+}
+:is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
+  :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar{
+  display:block;width:5px;height:0;
+}
+:is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
+  :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar-thumb{
+  background:var(--picker-scroll-thumb);border-radius:999px;
+}
+:is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
+  :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar-thumb:hover{
+  background:var(--picker-scroll-thumb-hover);
+}
+:is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
+  :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar-track{
+  background:transparent;
+}
+:is(.workspace,.app-dialog,#profile-dialog,#aja-completion-dialog,#leave-credit-dialog,#leave-credit-register)
+  :is(.profile-select-menu,.profile-position-menu,.aja-actual-menu,.aja-time-list,[role="listbox"][popover])::-webkit-scrollbar-button{display:none}
+/* Native enhanced selects used in travel filters, DTR and admin dialogs. */
+@supports (appearance:base-select) and selector(::picker(select)){
+  :is(.preview-controls select,#admin-travel-filter,#employee-travel-filter,#calendar-date,#code-activity,#code-direction)::picker(select){
+    max-height:min(300px,50dvh);overflow-y:auto;overflow-x:hidden;
+    overscroll-behavior-y:contain;scrollbar-width:thin;
+    scrollbar-color:var(--picker-scroll-thumb) transparent;
+  }
+}

@@ -27,8 +27,6 @@
 .workspace #leave-pilot-panel .leave-top-row,.workspace #leave-pilot-panel .leave-period-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;align-items:start}
 .workspace #leave-pilot-panel .leave-type-field{width:100%;min-width:0}
 .workspace #leave-pilot-panel .leave-duration-field{grid-column:1/-1}
-.workspace #leave-pilot-panel .leave-type-field .profile-select-menu{scrollbar-width:none;-ms-overflow-style:none}
-.workspace #leave-pilot-panel .leave-type-field .profile-select-menu::-webkit-scrollbar{display:none;width:0;height:0}
  /* Exact AJA status row proportions and text-only state treatment. */
 .workspace #leave-pilot-panel .profile-select-menu{padding:5px 7px}
 .workspace #leave-pilot-panel .profile-select-menu button{min-height:31px;margin:0;padding:6px 8px;background:transparent;border-color:transparent;color:var(--picker-ink);font-weight:550;box-shadow:none;transition:color .18s ease}
@@ -217,8 +215,6 @@
 .workspace #leave-list-panel .leave-table tr:has(button[data-leave-reference])>td:not(.directory-action-cell){cursor:pointer}
 .workspace #leave-list-panel .directory-action-cell{padding-inline:4px}
 .workspace #leave-list-panel .leave-table td .aja-filing-status,.workspace #leave-list-panel .leave-table td .admin-aja-status-chip{max-width:100%}
-.workspace #leave-list-panel .profile-select-menu{scrollbar-width:none}
-.workspace #leave-list-panel .profile-select-menu::-webkit-scrollbar{display:none}
 #leave-action-menu button[data-action=cancel]{color:#a13b4e}
 #leave-action-menu button[data-action=cancel]:is(:hover,:focus-visible){color:#d0183d;background:transparent}
 
