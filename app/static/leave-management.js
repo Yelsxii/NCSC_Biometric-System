@@ -1236,7 +1236,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(prior)dialog.querySelector('[data-leave-action="'+prior+'"]')?.focus({preventScroll:true});
     });
   }
+  function closeReviewCreditTooltip(){
+    const tip=dialog.querySelector(".leave-preview-tooltip-bubble");
+    if(tip?.matches(":popover-open"))tip.hidePopover();
+  }
+  dialog.addEventListener("scroll",closeReviewCreditTooltip,true);
+  window.addEventListener("resize",closeReviewCreditTooltip);
   function showReviewHistory(r){
+    closeReviewCreditTooltip();
     const history=$("leave-review-history");history.replaceChildren();
     function field(label,value,help=""){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;if(help){data.title=help;data.setAttribute("aria-label",value+". "+help);}div.append(name,data);history.append(div);}
     if(r.leave_type==="Maternity Leave"&&r.calculation?.maternity_basis){field("Maternity entitlement",r.calculation.maternity_basis);if(r.calculation.allocated_days)field("Allocated days",String(r.calculation.allocated_days));}
@@ -1251,12 +1258,34 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const section=document.createElement("section"),heading=document.createElement("h4");
       section.className="leave-preview-credit-group";heading.textContent=title;
       if(help){
-        heading.style.display="flex";heading.style.alignItems="center";heading.style.justifyContent="space-between";heading.style.gap="6px";
-        const info=document.createElement("span");
-        info.className="lc-report-info";info.textContent="ⓘ";info.title=help;
-        info.setAttribute("role","img");info.setAttribute("aria-label",help);info.tabIndex=0;
-        info.style.color="#856a37";info.style.fontWeight="500";info.style.cursor="help";
-        heading.append(info);
+        heading.classList.add("leave-preview-group-heading");
+        const info=document.createElement("button"),tip=document.createElement("div");
+        info.type="button";info.className="leave-preview-tooltip-trigger";
+        info.setAttribute("aria-label","Credit verification details");
+        info.setAttribute("aria-describedby","leave-preview-compliance-tooltip");
+        info.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6v.4"/></svg>';
+        tip.id="leave-preview-compliance-tooltip";tip.className="leave-preview-tooltip-bubble";
+        tip.setAttribute("role","tooltip");tip.setAttribute("popover","manual");tip.textContent=help;
+        heading.append(info,tip);
+        function show(){
+          if(!info.isConnected||!dialog.open||info.disabled||tip.matches(":popover-open"))return;
+          if(typeof tip.showPopover!=="function"){info.title=help;return;}
+          tip.showPopover();
+          const anchor=info.getBoundingClientRect(),bounds=dialog.getBoundingClientRect();
+          const left=Math.max(8,bounds.left+8),right=Math.min(innerWidth-8,bounds.right-8);
+          const width=tip.offsetWidth,height=tip.offsetHeight;
+          const x=Math.max(left,Math.min(anchor.left+anchor.width/2-width/2,right-width));
+          const below=anchor.bottom+7,topLimit=Math.max(8,bounds.top+8);
+          const bottomLimit=Math.min(innerHeight-8,bounds.bottom-8);
+          const y=below+height<=bottomLimit?below:Math.max(topLimit,anchor.top-height-7);
+          tip.style.left=x+"px";tip.style.top=y+"px";
+        }
+        function hide(){if(tip.matches(":popover-open"))tip.hidePopover();}
+        info.addEventListener("pointerenter",show);
+        info.addEventListener("pointerleave",()=>{if(document.activeElement!==info)hide();});
+        info.addEventListener("focus",show);info.addEventListener("blur",hide);
+        info.addEventListener("click",show);
+        info.addEventListener("keydown",e=>{if(e.key==="Escape"&&tip.matches(":popover-open")){e.preventDefault();e.stopPropagation();hide();}});
       }
       section.append(heading);history.append(section);
       return (label,value,help="",emphasis=false)=>{
@@ -1544,7 +1573,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   $("leave-close").addEventListener("click",close);
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
-  dialog.addEventListener("close",()=>{if(dialog.open)return;closeLeavePreview();selected=null;$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions()}});
+  dialog.addEventListener("close",()=>{if(dialog.open)return;closeReviewCreditTooltip();closeLeavePreview();selected=null;$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions()}});
   dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.addEventListener("click",async()=>{
     if(busy||!selected)return;
     const action=b.dataset.leaveAction,owner=identity(),token=generation,ref=selected.reference;

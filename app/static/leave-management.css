@@ -1255,3 +1255,35 @@
 #leave-review-dialog .leave-preview-credit-row>strong{font-size:11.5px;color:#293e5a;font-weight:650;text-align:right;font-variant-numeric:tabular-nums;max-width:55%;overflow-wrap:anywhere}
 #leave-review-dialog .leave-preview-credit-row>.leave-preview-credit-value{padding:2px 8px;background:rgba(106,121,139,.15);border-radius:999px}
 #leave-review-dialog .leave-preview-credit-row>.leave-preview-credit-value.is-negative{background:#f7e7e9;color:#9b3345}
+
+/* Shared glass treatment, with a top-layer tooltip so the scrolling review
+   sidebar cannot clip it. Keep the icon beside its heading, not at the edge. */
+#leave-review-dialog .leave-preview-group-heading{display:flex;align-items:center;justify-content:flex-start;gap:6px}
+#leave-review-dialog .leave-preview-tooltip-trigger{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:20px;height:20px;min-width:20px;min-height:20px;padding:0;border:0;border-radius:50%;
+  background:rgba(124,145,173,.12);color:#667b98;cursor:help;
+  transition:background .18s ease,color .18s ease,transform .18s ease;
+}
+#leave-review-dialog .leave-preview-tooltip-trigger svg{display:block;width:14px;height:14px}
+#leave-review-dialog .leave-preview-tooltip-trigger:not(:disabled):is(:hover,:focus-visible){
+  background:var(--picker-hover-tint,rgba(195,218,252,.38));color:#31588e;transform:translateY(-1px)
+}
+#leave-review-dialog .leave-preview-tooltip-trigger:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+#leave-review-dialog .leave-preview-tooltip-bubble{
+  position:fixed;inset:auto;margin:0;box-sizing:border-box;
+  width:max-content;max-width:min(235px,calc(100vw - 16px));padding:9px 11px;
+  border:1px solid var(--picker-edge,#ffffff40);border-radius:var(--picker-radius,12px);
+  background:var(--picker-surface,rgba(255,255,255,.44));
+  box-shadow:var(--picker-shadow,0 8px 24px rgba(24,43,73,.12));
+  -webkit-backdrop-filter:var(--picker-backdrop,blur(16px) saturate(135%));
+  backdrop-filter:var(--picker-backdrop,blur(16px) saturate(135%));
+  color:#304967;font:500 11px/1.45 "Segoe UI",sans-serif;white-space:normal;
+  overflow-wrap:anywhere;pointer-events:none;
+}
+#leave-review-dialog .leave-preview-tooltip-bubble:popover-open{animation:leaveCreditTipEnter .18s ease both}
+@keyframes leaveCreditTipEnter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){
+  #leave-review-dialog .leave-preview-tooltip-trigger{transition:none;transform:none!important}
+  #leave-review-dialog .leave-preview-tooltip-bubble:popover-open{animation:none}
+}
