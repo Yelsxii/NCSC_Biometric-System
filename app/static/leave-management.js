@@ -508,16 +508,44 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function hideCreditSettings(){resetCreditSettingsHeading();closePickers();if(settingsDialog.open)settingsDialog.close();$("lc-balances").querySelectorAll(".live-kpi").forEach(card=>card.setAttribute("aria-pressed","false"));$("lc-settings").hidden=true;$("lc-settings-toggle").setAttribute("aria-expanded","false");creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-history-toggle").setAttribute("aria-expanded","false");}
     function resetCreditOverview(){sourceEvidence=null;hideCreditSettings();overview.hidden=true;$("lc-settings-toggle").disabled=true;}
     
+    let balanceDateExplicit=false;
+    function adjustmentEffectiveDate(source,amount,day,creditYear){
+      const unchanged=source.amount!=null&&amount!==""&&Number(amount)===Number(source.amount);
+      if(unchanged)return source.asOf;
+      // A new amount normally describes today's balance. For an older annual
+      // entitlement, require HR to choose its actual historical effective date.
+      if(creditYear&&Number(creditYear)!==Number(day.slice(0,4)))return "";
+      return day;
+    }
     function fillBalanceEditor(){
       const f=creditForm.elements,row=creditRows.find(r=>r.bucket===f.bucket.value);
       if(!row)return;
       const source=creditValue(row,sourceEvidence,localDay());
       f.balance.value=source.amount??"";
       f.balance.placeholder=source.amount==null?"Enter verified balance":"";
-      f.as_of.value=source.asOf;
+      balanceDateExplicit=false;
+      const day=localDay(),annualYear=Number(row.year)||0;
+      const minDate=annualYear?String(annualYear)+"-01-01":"2000-01-01";
+      const latestDate=row.snapshot?.as_of||minDate;
+      f.as_of.min=latestDate>minDate?latestDate:minDate;
+      f.as_of.max=annualYear&&String(annualYear)+"-12-31"<day?String(annualYear)+"-12-31":day;
+      f.as_of.value=source.amount==null&&annualYear&&annualYear!==Number(day.slice(0,4))?"":source.asOf;
       f.reference.value="";updateBalanceAction();refreshPickers();
     }
-    creditForm.addEventListener("input",updateBalanceAction);creditForm.addEventListener("change",updateBalanceAction);
+    function handleBalanceEdit(e){
+      const fields=creditForm.elements;
+      if(e.target===fields.as_of)balanceDateExplicit=true;
+      if(e.target===fields.balance&&!balanceDateExplicit){
+        const row=creditRows.find(r=>r.bucket===fields.bucket.value);
+        if(row){
+          const day=localDay(),source=creditValue(row,sourceEvidence,day);
+          fields.as_of.value=adjustmentEffectiveDate(source,fields.balance.value,day,row.year);
+          refreshPickers();
+        }
+      }
+      updateBalanceAction();
+    }
+    creditForm.addEventListener("input",handleBalanceEdit);creditForm.addEventListener("change",handleBalanceEdit);
     bucketSelect.addEventListener("change",()=>showCreditEditor(bucketSelect.value));
     function placeCreditHistory(mandatory){
       const button=$("lc-history-toggle");
@@ -699,10 +727,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       e.preventDefault();if(creditBusy||!forcedForm.reportValidity()||!year.reportValidity())return;
       const owner=identity(),f=forcedForm.elements;if(!owner||!employee.value)return;
       const payload={employee_code:employee.value,year:Number(year.value),as_of:f.as_of.value,used:f.used.value,protected:f.protected.value,obligation:f.obligation.value,closed:f.closed.checked,forfeited_credits:f.closed.checked?f.forfeited_credits.value:"0",reference:f.reference.value.trim()};
-      creditError("");setCreditBusy(true);
-      try{await request("leave/forced-certifications",payload);if(owner===identity()&&!creditRegister.hidden){notify("Mandatory leave compliance saved.");await loadCreditDetail();}}
+      creditError("");
+      const feedback=beginActionFeedback(forcedForm.querySelector('button[type=submit]'),"Saving…","Saved",false,true);
+      setCreditBusy(true);settingsDialog.setAttribute("aria-busy","true");
+      try{await request("leave/forced-certifications",payload);if(owner===identity()&&!creditRegister.hidden){await feedback.success();if(owner===identity()&&!creditRegister.hidden){feedback.reset();notify("Mandatory leave compliance saved.");await loadCreditDetail();}}}
       catch(e){if(owner===identity())creditError(e.message);}
-      finally{setCreditBusy(false);}
+      finally{feedback.reset();settingsDialog.removeAttribute("aria-busy");setCreditBusy(false);}
     });
     $("lc-close").addEventListener("click",()=>{if(creditBusy)return;resetCreditPage();$("leave-credit-open").focus({preventScroll:true});});
     creditForm.addEventListener("submit",async e=>{
@@ -710,10 +740,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const owner=identity(),f=creditForm.elements,row=creditRows.find(r=>r.bucket===f.bucket.value);
       if(!owner||!row)return;
       const payload={employee_code:employee.value,bucket:row.bucket,year:row.year,balance:f.balance.value,as_of:f.as_of.value,reference:f.reference.value.trim()||(sameHistoricalBalance(row,f)?(creditValue(row,sourceEvidence,localDay()).kind==="cos"?"2026 COS Wellness Leave tracker — remaining balance confirmed by HR":"July 31, 2026 historical leave report — HR verified"):"")};
-      creditError("");setCreditBusy(true);
-      try{await request("leave/credits",payload);if(owner===identity()&&!creditRegister.hidden){notify("Certified balance saved.");await loadCreditDetail();}}
+      creditError("");
+      const verifying=sameHistoricalBalance(row,f);
+      const feedback=beginActionFeedback($("lc-save"),verifying?"Verifying…":"Saving…",verifying?"Verified":"Saved",false,true);
+      setCreditBusy(true);settingsDialog.setAttribute("aria-busy","true");
+      try{await request("leave/credits",payload);if(owner===identity()&&!creditRegister.hidden){await feedback.success();if(owner===identity()&&!creditRegister.hidden){feedback.reset();notify("Certified balance saved.");await loadCreditDetail();}}}
       catch(e){if(owner===identity())creditError(e.message);}
-      finally{setCreditBusy(false);}
+      finally{feedback.reset();settingsDialog.removeAttribute("aria-busy");setCreditBusy(false);}
     });
   }
   let quoteKey="",quoteResult=null,quotePending=false,quoteTimer=null,quoteEpoch=0;
