@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.db import connect, initialize, register_scan_metadata
-from app.leave_management import LeaveReview, LeaveArchiveInput, list_leaves, get_leave, review_leave, set_leave_archive
+from app.leave_management import LeaveReview, LeaveArchiveInput, list_leaves, get_leave, review_leave, set_leave_archive, start_leave_cancellation_sync, stop_leave_cancellation_sync
 from app.leave_print import build_leave_pdf
 from app.parser import MAX_BYTES, digest, parse_attlog
 from app.ingestion import insert_punches
@@ -99,12 +99,14 @@ CODE_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 @app.on_event("startup")
 def on_startup() -> None:
     initialize()
+    start_leave_cancellation_sync()
     start_background_sync()
     start_local_source_sync()
 
 
 @app.on_event("shutdown")
 def on_shutdown() -> None:
+    stop_leave_cancellation_sync()
     stop_background_sync()
     stop_local_source_sync()
 

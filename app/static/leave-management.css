@@ -1288,3 +1288,7 @@
   #leave-review-dialog .leave-preview-tooltip-trigger{transition:none;transform:none!important}
   #leave-review-dialog .leave-preview-tooltip-bubble:popover-open{animation:none}
 }
+
+/* Distinct status for unresolved cancellation requests. */
+:is(.admin-aja-status-chip,.aja-filing-status,#leave-review-status)[data-status="cancellation_requested"]{color:#e1b76d;background:rgba(202,147,63,.15);border-color:transparent}
+:is(.admin-aja-status-chip,.aja-filing-status,#leave-review-status)[data-status="cancellation_overdue"]{color:#f1a49d;background:rgba(222,92,81,.16);border-color:transparent}

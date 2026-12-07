@@ -2,6 +2,8 @@
 from contextlib import closing
 from datetime import date, timedelta, datetime, timezone
 import secrets
+import logging
+import threading
 import json
 from app.leave_computation import compute_from_calendar, validate_new_request, MATERNITY_BASES
 from typing import Literal
@@ -185,15 +187,86 @@ class LeaveArchiveInput(BaseModel):
     model_config = {"extra": "forbid"}
     archived: bool = Field(strict=True)
 
+CANCELLATION_GRACE = timedelta(days=7)
+_MANILA = timezone(timedelta(hours=8))
+_cancel_stop = threading.Event()
+_cancel_worker = None
+_cancel_log = logging.getLogger(__name__)
+
+def _event_time(value):
+    parsed = datetime.fromisoformat(value)
+    return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
+
+def sweep_leave_cancellations(now=None):
+    """Close unresolved requests after seven days only before leave starts.
+    Never infer that a started or completed leave period was unused.
+    """
+    now = now or datetime.now(timezone.utc)
+    day = now.astimezone(_MANILA).date().isoformat()
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        candidates = con.execute("""SELECT a.reference,e.id,e.created_at
+            FROM leave_applications a JOIN leave_application_events e ON e.reference=a.reference
+            WHERE a.status IN ('recommended','approval_recorded') AND a.start_date>?
+            AND e.action='cancellation_requested'
+            AND NOT EXISTS (SELECT 1 FROM leave_application_events later
+                WHERE later.reference=a.reference AND later.id>e.id
+                AND later.action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed'))
+            AND NOT EXISTS (SELECT 1 FROM leave_application_events used
+                WHERE used.reference=a.reference AND used.action='utilization_confirmed')
+            AND NOT EXISTS (SELECT 1 FROM leave_auto_cancellations ac WHERE ac.reference=a.reference)""",(day,)).fetchall()
+        count=0
+        for item in candidates:
+            if now < _event_time(item["created_at"])+CANCELLATION_GRACE:
+                continue
+            con.execute("""INSERT INTO leave_auto_cancellations(reference,request_event_id,cancelled_at,note)
+                VALUES(?,?,?,?)""",(item["reference"],item["id"],now.astimezone(timezone.utc).isoformat(),
+                "Automatically cancelled after seven days without an HR decision, before the leave period began."))
+            con.execute("UPDATE leave_applications SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE reference=?",(item["reference"],))
+            con.execute("DELETE FROM filing_hr_seen WHERE kind='leave' AND reference=?",(item["reference"],))
+            count+=1
+    return count
+
+def _cancellation_loop():
+    while not _cancel_stop.wait(60):
+        try:
+            sweep_leave_cancellations()
+        except Exception:
+            _cancel_log.exception("Leave cancellation sweep failed")
+
+def start_leave_cancellation_sync():
+    global _cancel_worker
+    if _cancel_worker is not None and _cancel_worker.is_alive():
+        return
+    sweep_leave_cancellations()
+    _cancel_stop.clear()
+    _cancel_worker=threading.Thread(target=_cancellation_loop,name="leave-cancellation",daemon=True)
+    _cancel_worker.start()
+
+def stop_leave_cancellation_sync():
+    _cancel_stop.set()
+    if _cancel_worker is not None:
+        _cancel_worker.join(timeout=5)
+
 def lifecycle(con,row):
-    events=con.execute("""SELECT action FROM leave_application_events WHERE reference=?
+    events=con.execute("""SELECT action,created_at FROM leave_application_events WHERE reference=?
         AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed')
         ORDER BY id""",(row["reference"],)).fetchall()
     actions=[e["action"] for e in events]
     utilized="utilization_confirmed" in actions
-    requested=bool(actions and actions[-1]=="cancellation_requested")
-    day=datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+    requested=bool(row["status"] in ("recommended","approval_recorded") and actions and actions[-1]=="cancellation_requested")
+    now=datetime.now(timezone.utc)
+    day=now.astimezone(_MANILA).date().isoformat()
+    deadline=_event_time(events[-1]["created_at"])+CANCELLATION_GRACE if requested else None
+    auto=con.execute("SELECT cancelled_at FROM leave_auto_cancellations WHERE reference=?",(row["reference"],)).fetchone() if row["status"]=="cancelled" else None
+    prior_approval=bool(row["status"]=="cancelled" and con.execute(
+        "SELECT 1 FROM leave_application_events WHERE reference=? AND action='record_approved'",(row["reference"],)).fetchone())
     return {"utilization_confirmed":utilized,"cancellation_requested":requested,
+            "cancellation_deadline":deadline.isoformat() if deadline else None,
+            "cancellation_overdue":bool(deadline and now>=deadline),
+            "cancellation_auto_eligible":bool(deadline and row["start_date"]>deadline.astimezone(_MANILA).date().isoformat() and row["start_date"]>day),
+            "auto_cancelled_at":auto["cancelled_at"] if auto else None,
+            "cancelled_after_approval":prior_approval,
             "can_cancel":not utilized and not requested and row["status"] in ("pending","recommended","approval_recorded"),
             "can_confirm_utilization":row["status"]=="approval_recorded" and not utilized and not requested and row["end_date"]<day}
 
@@ -342,6 +415,7 @@ def live_vl_review(con,row):
     return calc
 
 def resolve_leave_outcome(reference,payload,actor):
+    sweep_leave_cancellations()
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         row=con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()

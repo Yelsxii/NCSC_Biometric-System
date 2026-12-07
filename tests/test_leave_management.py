@@ -133,3 +133,42 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     reject=dict(decision,action="record_disapproved")
     assert client.post(route,json=reject,headers=admin_headers).status_code==422
     assert client.post(route,json=dict(reject,note="Signed disapproval reason"),headers=admin_headers).json()["status"]=="disapproval_recorded"
+
+
+
+def test_seven_day_cancellation_sweep(admin):
+    from datetime import datetime, timezone
+    from app.leave_management import sweep_leave_cancellations, lifecycle
+    with closing(connect()) as con, con:
+        con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES('grace-test','Test','Test')")
+        for ref,start,requested,extra in (
+            ("GRACE-FUTURE","2027-01-20","2027-01-01 12:00:00",None),
+            ("GRACE-EARLY","2027-01-20","2027-01-01 12:00:01",None),
+            ("GRACE-STARTED","2027-01-08","2027-01-01 12:00:00",None),
+            ("GRACE-DECLINED","2027-01-20","2027-01-01 12:00:00","cancellation_declined"),
+            ("GRACE-USED","2027-01-20","2027-01-01 12:00:00","utilization_confirmed"),
+        ):
+            con.execute("""INSERT INTO leave_applications(reference,employee_code,employee_name,position,department,
+                leave_type,start_date,end_date,session,commutation,estimated_weekdays,status)
+                VALUES(?,'grace-test','Test','Officer','Test','Vacation Leave',?,?,'full','not_requested',1,'approval_recorded')""",
+                (ref,start,start))
+            con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,'hr',1,'record_approved')",(ref,))
+            con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,created_at) VALUES(?,'employee',1,'cancellation_requested',?)",(ref,requested))
+            if extra:
+                con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,'hr',1,?)",(ref,extra))
+        punches=con.execute("SELECT COUNT(*) FROM punches").fetchone()[0]
+        credits=con.execute("SELECT COUNT(*) FROM leave_credit_entries").fetchone()[0]
+    now=datetime(2027,1,8,12,tzinfo=timezone.utc)
+    assert sweep_leave_cancellations(now)==1
+    assert sweep_leave_cancellations(now)==0
+    with closing(connect()) as con:
+        statuses=dict(con.execute("SELECT reference,status FROM leave_applications WHERE employee_code='grace-test'"))
+        assert statuses["GRACE-FUTURE"]=="cancelled"
+        assert all(v=="approval_recorded" for k,v in statuses.items() if k!="GRACE-FUTURE")
+        row=con.execute("SELECT * FROM leave_applications WHERE reference='GRACE-FUTURE'").fetchone()
+        state=lifecycle(con,row)
+        assert state["auto_cancelled_at"] and state["cancelled_after_approval"]
+        assert not state["cancellation_requested"] and not state["can_cancel"]
+        assert con.execute("SELECT COUNT(*) FROM leave_auto_cancellations").fetchone()[0]==1
+        assert con.execute("SELECT COUNT(*) FROM punches").fetchone()[0]==punches
+        assert con.execute("SELECT COUNT(*) FROM leave_credit_entries").fetchone()[0]==credits

@@ -4,8 +4,9 @@
   "use strict";
   const $=id=>document.getElementById(id), form=$("leave-form"), admin=!form;
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
-  const labels={"pending":"Pending review","recommended":"For decision","returned":"Returned","approval_recorded":"Approval recorded","disapproval_recorded":"Disapproval recorded","cancelled":"Cancelled"};
-  const statusLabel=r=>r.cancellation_requested?"Cancellation requested":r.utilization_confirmed?"Utilization confirmed":r.can_confirm_utilization?"Awaiting utilization":r.status==="recommended"?(r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"For decision"):(labels[r.status]||"For review");
+  const labels={"pending":"Pending review","recommended":"For decision","returned":"Returned","approval_recorded":"Approved","disapproval_recorded":"Disapproved","cancelled":"Cancelled"};
+  const statusKey=r=>r.cancellation_requested?(r.cancellation_overdue?"cancellation_overdue":"cancellation_requested"):r.status;
+  const statusLabel=r=>r.cancellation_requested?(r.cancellation_overdue?"Cancellation overdue":"Cancellation pending"):r.status==="cancelled"?(r.auto_cancelled_at?"Auto-cancelled":r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?"Utilization confirmed":r.can_confirm_utilization?"Awaiting utilization":r.status==="recommended"?(r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"For decision"):(labels[r.status]||"For review");
   const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave","Wellness Leave"]); // legacy records retain their purpose
   const allocationLabel="Allocated Maternity Leave";
   const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
@@ -341,7 +342,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function render(){
     closeActionMenu();
     const q=$("leave-search").value.trim().toLowerCase(),filter=$("leave-filter").value;
-    const scoped=rows.filter(r=>!!r.archived===showArchived&&(filter==="all"||r.status===filter)&&[r.reference,r.employee_name,r.department,r.leave_type,r.start_date,r.end_date].some(v=>String(v||"").toLowerCase().includes(q)));
+    const scoped=rows.filter(r=>!!r.archived===showArchived&&(filter==="all"||statusKey(r)===filter)&&[r.reference,r.employee_name,r.department,r.leave_type,r.start_date,r.end_date].some(v=>String(v||"").toLowerCase().includes(q)));
     rowsNode.replaceChildren();
     if(!scoped.length){const tr=rowsNode.insertRow(),td=tr.insertCell();td.colSpan=admin?8:7;td.className="table-empty";td.textContent=showArchived?"No matching archived applications.":rows.some(r=>!r.archived)?"No matching applications.":"No leave applications yet.";}
     for(const [i,r] of scoped.entries()){
@@ -354,7 +355,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       addCell(filedText(r.filed_at),"department-name leave-filed");
       addCell(period(r),"department-name leave-period-cell");
       addCell(r.leave_type,(admin?"department-name":"profile-position-cell")+" leave-type-cell");
-      const status=tr.insertCell(),badge=document.createElement("span");badge.className=admin?"admin-aja-status-chip":"aja-filing-status";badge.dataset.status=r.status;badge.textContent=statusLabel(r);badge.title=badge.textContent;status.append(badge);
+      const status=tr.insertCell(),badge=document.createElement("span");badge.className=admin?"admin-aja-status-chip":"aja-filing-status";badge.dataset.status=statusKey(r);badge.textContent=statusLabel(r);badge.title=badge.textContent;status.append(badge);
       const cell=tr.insertCell();cell.className="directory-action-cell";
       const button=document.createElement("button");button.type="button";button.dataset.leaveReference=r.reference;
       if(admin){
@@ -1333,7 +1334,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(isAllocation(r.leave_type,r.details)||r.leave_type===allocationLabel)field("Allocation verification","Approved CS Form 6a, recipient and remaining days must be verified by HR.");
     field("Recommendation",r.recommendation==="recommend"?"For approval":r.recommendation==="recommend_disapproval"?"For disapproval":"");
     if(r.status==="returned")field("Reason for return",r.review_note);
-    if(r.cancellation_requested)field("Leave outcome","Cancellation requested");
+    if(r.cancellation_requested){
+      field("Leave outcome",statusLabel(r));
+      if(r.cancellation_deadline)field(r.cancellation_auto_eligible?"Automatic cancellation on":"HR review due",filedText(r.cancellation_deadline));
+      if(!r.cancellation_auto_eligible)field("Cancellation review","HR must verify actual leave use if the period begins before automatic cancellation.");
+    }
+    if(r.status==="cancelled"){
+      field("Leave outcome",statusLabel(r));
+      if(r.auto_cancelled_at)field("Cancelled on",filedText(r.auto_cancelled_at),"Automatically cancelled after seven days without HR action, before the leave began.");
+      if(r.cancelled_after_approval)field("Previous status","Approved");
+    }
     if(r.utilization_confirmed)field("Leave outcome","Utilization confirmed");
     field("Previous office reference",r.decision_reference);
     history.hidden=!history.childElementCount;
@@ -1349,7 +1359,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const r=await details;
       if(!isCurrent(owner,token)||!["leave-history","leave-management"].includes(activePage()))return;
       selected=r;
-      const status=$("leave-review-status");status.dataset.status=r.status;status.textContent=statusLabel(r);
+      const status=$("leave-review-status");status.dataset.status=statusKey(r);status.textContent=statusLabel(r);
       text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);
       showReviewHistory(r);
       error("leave-review-error","");
@@ -1514,7 +1524,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const requested=kind==="leave"&&row.status!=="pending";
     cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,requested,status:row.status};
     text("leave-cancel-heading",requested?"Request cancellation?":"Cancel filing?");
-    text("leave-cancel-description",requested?"HR will verify whether the leave was used before cancelling the filing.":"Are you sure you want to cancel this filing?");
+    text("leave-cancel-description",requested?"HR can review your request within 7 calendar days. If the leave has not started when the deadline is reached, it will be cancelled automatically. Otherwise HR must verify actual leave use.":"Are you sure you want to cancel this filing?");
     text("leave-cancel-submit",requested?"Request cancellation":"Cancel filing");
     error("leave-cancel-error","");
     text("leave-cancel-reference",row.reference);
@@ -1552,7 +1562,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           if(fresh.status!==context.status){
             context.status=fresh.status;context.requested=fresh.status!=="pending";
             text("leave-cancel-heading",context.requested?"Request cancellation?":"Cancel filing?");
-            text("leave-cancel-description",context.requested?"HR will verify whether the leave was used before cancelling the filing.":"Are you sure you want to cancel this filing?");
+            text("leave-cancel-description",context.requested?"HR can review your request within 7 calendar days. If the leave has not started when the deadline is reached, it will be cancelled automatically. Otherwise HR must verify actual leave use.":"Are you sure you want to cancel this filing?");
             text("leave-cancel-submit",context.requested?"Request cancellation":"Cancel filing");
             error("leave-cancel-error","Filing status updated. Please confirm the updated action.");
             return;

@@ -212,6 +212,14 @@ CREATE TABLE IF NOT EXISTS leave_application_events (
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- System cancellations must not be attributed to an HR user.
+CREATE TABLE IF NOT EXISTS leave_auto_cancellations (
+ reference TEXT PRIMARY KEY REFERENCES leave_applications(reference),
+ request_event_id INTEGER NOT NULL UNIQUE REFERENCES leave_application_events(id),
+ cancelled_at TEXT NOT NULL,
+ note TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS travel_orders (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  reference TEXT NOT NULL UNIQUE,
