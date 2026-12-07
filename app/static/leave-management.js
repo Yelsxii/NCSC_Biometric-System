@@ -473,8 +473,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const quoted=quoteResult?.credit_preview;
     const current=quoted?.bucket===bucket?quoted:null;
     const snap=current?{balance:current.balance,as_of:current.as_of,needs_reconciliation:current.needs_reconciliation}:row?.snapshot;
-    const year=current?.year??row?.year;
-    $("lc-employee-year").textContent=year?String(year):"";
+    $("lc-employee-year").textContent="";
     text("lc-employee-balance",creditFormat(snap?.balance));
     const hasDates=!!form.elements.start_date.value&&!!form.elements.end_date.value;
     text("lc-employee-remainder",current?.projected!=null?creditFormat(current.projected):!hasDates?"Select dates":quotePending?"Calculating…":"Review needed");
@@ -484,9 +483,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("lc-employee-remainder").title="Estimated remainder; excludes other pending requests.";
     note.textContent=snap?.balance==null?"Not certified":snap.needs_reconciliation?"HR reconciliation required":current?.projected<0?"Estimated insufficient credits":"";
     note.hidden=!note.textContent;
-    if(snap?.as_of&&snap.balance!=null){
-      $("lc-employee-year").textContent="As of "+dateText(snap.as_of);
-    }
+    $("lc-employee-year").title=balanceDetail;
     $("lc-employee-remainder").classList.toggle("lc-negative",current?.projected<0);
     const mandatory=$("lc-forced-summary"),show=type==="Mandatory/Forced Leave"||type==="Vacation Leave";
     mandatory.hidden=!show;
@@ -499,8 +496,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const count=m?.used??report?.used;
       const remaining=m?.used!=null?m.remaining:report?.remaining;
       const formatCount=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
-      const displayYear=m?.year??requestedYear;
-      text("lc-forced-year",[displayYear,report?"Reported":""].filter(Boolean).join(" · "));
+      text("lc-forced-year",report?"Reported":"");
       text("lc-forced-used-label","Days used");
       text("lc-forced-remaining-label","Remaining days");
       text("lc-forced-used",count==null?"—":formatCount(count)+"/5");
@@ -509,7 +505,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const forcedNote=$("lc-forced-note");
       const detail=m?.used==null?"Annual utilization not certified.":status+(m.closed?" · Year closed":m.needs_reconciliation||m.uncertain?" · HR reconciliation required":m.scheduled?" · "+m.scheduled+" days in other filings":"")+(m.projected!=null?" · Projected "+m.projected+"/5":"");
       mandatory.title=report?"Historical report as of "+dateText(report.as_of)+". Not certified; later filings and exceptions may change outstanding days. "+detail:detail;
-      $("lc-forced-year").title=mandatory.title;
+      $("lc-forced-year").title=(m?.year??requestedYear?String(m?.year??requestedYear)+" · ":"")+mandatory.title;
       $("lc-forced-used").title=report?"Historical reported usage; not certified.":"HR-certified usage when available.";
       $("lc-forced-remaining").title=report?"Reported days remaining before this request; later filings and exceptions may change the count.":"Remaining mandatory compliance days before this request, after certified exceptions.";
       forcedNote.textContent=m?.needs_reconciliation||m?.uncertain?"Review needed":report?"":m?.used==null?"Not certified":m.closed?"Year closed":m.obligation==="optional"||m.obligation==="separated"||m.obligation==="monetization"?status:m.scheduled?"Other filings: "+m.scheduled+" days":"";
