@@ -499,16 +499,20 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const count=m?.used??report?.used;
       const remaining=m?.used!=null?m.remaining:report?.remaining;
       const formatCount=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
-      text("lc-forced-year",m?.year?String(m.year):requestedYear?String(requestedYear):"");
-      text("lc-forced-used-label",report?"Reported used":"Certified utilized");
-      text("lc-forced-remaining-label",report?"Reported remaining":"Outstanding days");
+      const displayYear=m?.year??requestedYear;
+      text("lc-forced-year",[displayYear,report?"Reported":""].filter(Boolean).join(" · "));
+      text("lc-forced-used-label","Days used");
+      text("lc-forced-remaining-label","Remaining days");
       text("lc-forced-used",count==null?"—":formatCount(count)+"/5");
       text("lc-forced-remaining",remaining==null?"—":formatCount(remaining));
       const status=m?.obligation==="required"||m?.obligation==="monetization"?"Required":m?.obligation==="optional"?"Optional":m?.obligation==="separated"?"Separation exception":"Applicability not certified";
       const forcedNote=$("lc-forced-note");
       const detail=m?.used==null?"Annual utilization not certified.":status+(m.closed?" · Year closed":m.needs_reconciliation||m.uncertain?" · HR reconciliation required":m.scheduled?" · "+m.scheduled+" days in other filings":"")+(m.projected!=null?" · Projected "+m.projected+"/5":"");
       mandatory.title=report?"Historical report as of "+dateText(report.as_of)+". Not certified; later filings and exceptions may change outstanding days. "+detail:detail;
-      forcedNote.textContent=report?"Provisional · "+dateText(report.as_of)+(m?.needs_reconciliation||m?.uncertain?" · Review needed":""):m?.needs_reconciliation||m?.uncertain?"HR reconciliation required":m?.used==null?"Not certified":m.closed?"Year closed":m.obligation==="optional"||m.obligation==="separated"||m.obligation==="monetization"?status:m.scheduled?"Other filings: "+m.scheduled+" days":"";
+      $("lc-forced-year").title=mandatory.title;
+      $("lc-forced-used").title=report?"Historical reported usage; not certified.":"HR-certified usage when available.";
+      $("lc-forced-remaining").title=report?"Reported days remaining before this request; later filings and exceptions may change the count.":"Remaining mandatory compliance days before this request, after certified exceptions.";
+      forcedNote.textContent=m?.needs_reconciliation||m?.uncertain?"Review needed":report?"":m?.used==null?"Not certified":m.closed?"Year closed":m.obligation==="optional"||m.obligation==="separated"||m.obligation==="monetization"?status:m.scheduled?"Other filings: "+m.scheduled+" days":"";
       forcedNote.hidden=!forcedNote.textContent;
     }
   }
