@@ -4,7 +4,7 @@
   "use strict";
   const $=id=>document.getElementById(id), form=$("leave-form"), admin=!form;
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
-  const labels={"pending":"For approval","recommended":"For approval","returned":"Returned","approval_recorded":"Approved","disapproval_recorded":"Disapproved","cancelled":"Cancelled"};
+  const labels={"pending":"For approval","recommended":"For approval","returned":"Returned","approval_recorded":"Approved","disapproval_recorded":"Disapproved","cancelled":"Cancelled","deferred":"Deferred"};
   const statusKey=r=>r.cancellation_requested?(r.cancellation_overdue?"cancellation_overdue":"cancellation_requested"):r.status;
   const statusLabel=r=>r.cancellation_requested?(r.cancellation_overdue?"Cancellation overdue":"Cancellation pending"):r.status==="cancelled"?(r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?"Utilization confirmed":r.can_confirm_utilization?"Awaiting utilization":(labels[r.status]||"For review");
   const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave","Wellness Leave"]); // legacy records retain their purpose
@@ -359,7 +359,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const cell=tr.insertCell();cell.className="directory-action-cell";
       const button=document.createElement("button");button.type="button";button.dataset.leaveReference=r.reference;
       if(admin){
-        const review=["pending","recommended"].includes(r.status)||r.cancellation_requested||r.can_confirm_utilization;button.className="button "+(review?"primary":"outline")+" row-action admin-aja-review-action";button.dataset.actionKind=review?"review":"view";button.textContent=review?"Review":"View";
+        const review=["pending","recommended"].includes(r.status)||r.cancellation_requested||r.can_confirm_utilization||r.can_defer;button.className="button "+(review?"primary":"outline")+" row-action admin-aja-review-action";button.dataset.actionKind=review?"review":"view";button.textContent=review?"Review":"View";
         button.setAttribute("aria-label",button.textContent+" "+r.reference);button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","leave-review-dialog");
         button.addEventListener("click",()=>open(r.reference));
       }else{
@@ -737,7 +737,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-july-open"),$("lc-july-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
     const casePanel=$("lc-case-benefits"),caseList=$("lc-case-list");
-    const caseLabels={as_applicable:"As applicable",pending:"Pending",recommended:"For final decision",scheduled:"Scheduled",ongoing:"Approved ? ongoing",period_ended:"Period ended",utilization_confirmed:"Utilization confirmed",cancellation_requested:"Cancellation requested",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",needs_review:"Review needed"};
+    const caseLabels={as_applicable:"As applicable",pending:"Pending",recommended:"For final decision",scheduled:"Scheduled",ongoing:"Approved ? ongoing",period_ended:"Period ended",utilization_confirmed:"Utilization confirmed",cancellation_requested:"Cancellation requested",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",deferred:"Deferred",needs_review:"Review needed"};
 
     function caseSummary(group,filing){
       if(!filing)return "No recorded filing for this year.";
@@ -1315,6 +1315,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(r.auto_cancelled_at)field("Cancelled on",filedText(r.auto_cancelled_at),"Automatically cancelled after seven days without HR action, before the leave began.");
       if(r.cancelled_after_approval)field("Previous status","Approved");
     }
+    if(r.status==="deferred"){
+      field("Deferred on",r.deferred_at?filedText(r.deferred_at):"");
+      field("Credit deduction","None");
+    }
     if(r.utilization_confirmed)field("Leave outcome","Utilization confirmed");
     field("Previous office reference",r.decision_reference);
     history.hidden=!history.childElementCount;
@@ -1349,6 +1353,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("leave-outcome-confirm").hidden=!r.can_confirm_utilization;
         $("leave-outcome-cancel").hidden=!r.cancellation_requested;
         $("leave-outcome-decline").hidden=!r.cancellation_requested;
+        resetDeferChoice();
         syncOutcomeActions();
         resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions();
       }
@@ -1551,16 +1556,54 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       finally{feedback?.reset();submit.disabled=back.disabled=false;if(context.owner===identity()){writing=false;setBusy(false);}}
     });
   }
+  let deferConfirming=false;
+  function resetDeferChoice(){
+    if(!admin)return;
+    deferConfirming=false;
+    $("leave-defer-row").hidden=!selected?.can_defer;
+    $("leave-defer-start").hidden=false;
+    $("leave-defer-confirmation").hidden=true;
+    $("leave-defer-back").hidden=true;
+    $("leave-defer-confirm").hidden=true;
+    error("leave-defer-error","");
+  }
   function syncOutcomeActions(){
     if(!admin)return;
     for(const id of ["leave-outcome-confirm","leave-outcome-cancel","leave-outcome-decline"])
-      $(id).disabled=busy||!$("leave-outcome-verified").checked;
+      $(id).disabled=busy||deferConfirming||!$("leave-outcome-verified").checked;
+    for(const id of ["leave-defer-start","leave-defer-back","leave-defer-confirm"])$(id).disabled=busy||!selected?.can_defer;
   }
   if(admin){
+    $("leave-defer-start").addEventListener("click",()=>{
+      if(busy||!selected?.can_defer)return;
+      deferConfirming=true;
+      $("leave-defer-start").hidden=true;
+      $("leave-defer-confirmation").hidden=false;
+      $("leave-defer-back").hidden=false;
+      $("leave-defer-confirm").hidden=false;
+      $("leave-outcome-verified").checked=false;
+      syncOutcomeActions();
+      $("leave-defer-confirm").focus({preventScroll:true});
+    });
+    $("leave-defer-back").addEventListener("click",()=>{if(!busy){resetDeferChoice();syncOutcomeActions();$("leave-defer-start").focus({preventScroll:true});}});
+    $("leave-defer-confirm").addEventListener("click",async()=>{
+      if(busy||!deferConfirming||!selected?.can_defer)return;
+      const owner=identity(),token=generation,ref=selected.reference,button=$("leave-defer-confirm");
+      const feedback=beginActionFeedback(button,"Deferring…","Deferred",false,true);
+      writing=true;setBusy(true);syncOutcomeActions();error("leave-defer-error","");
+      try{
+        await request(listPath+"/"+encodeURIComponent(ref)+"/review",{action:"defer_leave",utilization_verified:true,note:"HR confirmed the original leave was not utilized."});
+        if(!isCurrent(owner,token))return;
+        await feedback.success();
+        if(!isCurrent(owner,token))return;
+        feedback.reset();dialog.close();notify("Leave deferred. No credits deducted.");void load();
+      }catch(e){if(isCurrent(owner,token))error("leave-defer-error",e.message);}
+      finally{feedback.reset();if(owner===identity()){writing=false;setBusy(false);syncOutcomeActions();}}
+    });
     $("leave-outcome-verified").addEventListener("change",syncOutcomeActions);
     for(const [id,action] of [["leave-outcome-confirm","confirm_utilization"],["leave-outcome-cancel","approve_cancellation"],["leave-outcome-decline","decline_cancellation"]]){
       $(id).addEventListener("click",async()=>{
-        if(busy||!selected||!$("leave-outcome-verified").checked)return;
+        if(busy||deferConfirming||!selected||!$("leave-outcome-verified").checked)return;
         const owner=identity(),token=generation,ref=selected.reference,button=$(id);
         const feedback=beginActionFeedback(button,"Recording…","Recorded",false,true);
         writing=true;setBusy(true);error("leave-outcome-error","");

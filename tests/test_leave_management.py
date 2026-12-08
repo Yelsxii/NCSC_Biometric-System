@@ -178,3 +178,34 @@ def test_seven_day_cancellation_sweep(admin):
         assert con.execute("SELECT COUNT(*) FROM leave_auto_cancellations").fetchone()[0]==1
         assert con.execute("SELECT COUNT(*) FROM punches").fetchone()[0]==punches
         assert con.execute("SELECT COUNT(*) FROM leave_credit_entries").fetchone()[0]==credits
+
+
+def test_deferred_leave_closes_original_without_credit_or_attendance_changes(admin):
+    from app.leave_management import LeaveReview, review_leave, get_leave
+    from fastapi import HTTPException
+    import pytest
+    client, headers=admin
+    with closing(connect()) as con, con:
+        actor=con.execute("SELECT id FROM users ORDER BY id LIMIT 1").fetchone()[0]
+        con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES('defer-test','Test','Test')")
+        for ref,status in (("DEFER-PAST","approval_recorded"),("DEFER-FUTURE","approval_recorded"),("DEFER-USED","approval_recorded"),("DEFER-PENDING","pending"),("DEFER-CANCEL","approval_recorded")):
+            start="2020-01-06" if ref=="DEFER-PAST" else "2099-01-05"
+            con.execute("""INSERT INTO leave_applications(reference,employee_code,employee_name,position,department,leave_type,start_date,end_date,session,commutation,estimated_weekdays,status)
+                VALUES(?,'defer-test','Test','Officer','Test','Mandatory/Forced Leave',?,?,'full','not_requested',1,?)""",(ref,start,start,status))
+            if status=="approval_recorded":
+                con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,'hr',?,'record_approved')",(ref,actor))
+        con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES('DEFER-USED','hr',?,'utilization_confirmed')",(actor,))
+        con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES('DEFER-CANCEL','employee',1,'cancellation_requested')")
+        before={table:list(map(tuple,con.execute("SELECT * FROM "+table))) for table in ("leave_credit_entries","leave_forced_certifications","punches")}
+    payload=LeaveReview(action="defer_leave",utilization_verified=True)
+    for ref in ("DEFER-PAST","DEFER-FUTURE"):
+        saved=review_leave(ref,payload,actor)
+        assert saved["status"]=="deferred" and saved["deferred_at"] and not saved["can_defer"] and not saved["can_cancel"] and not saved["can_confirm_utilization"]
+        assert not saved["utilization_confirmed"]
+    for ref in ("DEFER-PAST","DEFER-USED","DEFER-PENDING","DEFER-CANCEL"):
+        with pytest.raises(HTTPException) as exc:
+            review_leave(ref,payload,actor)
+        assert exc.value.status_code==409
+    with closing(connect()) as con:
+        assert [r[0] for r in con.execute("SELECT action FROM leave_application_events WHERE reference='DEFER-PAST' ORDER BY id")]==["record_approved","deferred"]
+        assert before=={table:list(map(tuple,con.execute("SELECT * FROM "+table))) for table in before}

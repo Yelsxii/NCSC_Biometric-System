@@ -99,7 +99,7 @@ class LeaveInput(BaseModel):
 
 class LeaveReview(BaseModel):
     model_config = {"extra": "forbid", "str_strip_whitespace": True}
-    action: Literal["recommend", "recommend_disapproval", "return", "record_approved", "record_disapproved", "confirm_utilization", "approve_cancellation", "decline_cancellation"]
+    action: Literal["recommend", "recommend_disapproval", "return", "record_approved", "record_disapproved", "confirm_utilization", "approve_cancellation", "decline_cancellation", "defer_leave"]
     note: str = Field(default="", max_length=500)
     decision_reference: str = Field(default="", max_length=140)
     recommendation_verified: bool = Field(default=False, strict=True)
@@ -116,7 +116,7 @@ class LeaveReview(BaseModel):
             raise ValueError("Provide the reason for disapproval.")
         if self.action.startswith("record_") and not self.signed_decision_verified:
             raise ValueError("Confirm the signed final decision.")
-        if self.action in ("confirm_utilization","approve_cancellation","decline_cancellation") and not self.utilization_verified:
+        if self.action in ("confirm_utilization","approve_cancellation","decline_cancellation","defer_leave") and not self.utilization_verified:
             raise ValueError("Confirm the actual leave outcome and authorized HR review.")
         return self
 
@@ -250,7 +250,7 @@ def stop_leave_cancellation_sync():
 
 def lifecycle(con,row):
     events=con.execute("""SELECT action,created_at FROM leave_application_events WHERE reference=?
-        AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed')
+        AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed','deferred')
         ORDER BY id""",(row["reference"],)).fetchall()
     actions=[e["action"] for e in events]
     utilized="utilization_confirmed" in actions
@@ -261,7 +261,10 @@ def lifecycle(con,row):
     auto=con.execute("SELECT cancelled_at FROM leave_auto_cancellations WHERE reference=?",(row["reference"],)).fetchone() if row["status"]=="cancelled" else None
     prior_approval=bool(row["status"]=="cancelled" and con.execute(
         "SELECT 1 FROM leave_application_events WHERE reference=? AND action='record_approved'",(row["reference"],)).fetchone())
+    deferred=next((e for e in reversed(events) if e["action"]=="deferred"),None) if row["status"]=="deferred" else None
     return {"utilization_confirmed":utilized,"cancellation_requested":requested,
+            "deferred_at":_event_time(deferred["created_at"]).isoformat() if deferred else None,
+            "can_defer":row["status"]=="approval_recorded" and not utilized and not requested,
             "cancellation_deadline":deadline.isoformat() if deadline else None,
             "cancellation_overdue":bool(deadline and now>=deadline),
             "cancellation_auto_eligible":bool(deadline and row["start_date"]>deadline.astimezone(_MANILA).date().isoformat() and row["start_date"]>day),
@@ -271,7 +274,7 @@ def lifecycle(con,row):
             "can_confirm_utilization":row["status"]=="approval_recorded" and not utilized and not requested and row["end_date"]<day}
 
 def archive_eligible(row):
-    return row["status"] in ("cancelled","returned","disapproval_recorded") or (
+    return row["status"] in ("cancelled","returned","disapproval_recorded","deferred") or (
         row["status"] == "approval_recorded" and
         row["end_date"] < datetime.now(timezone(timedelta(hours=8))).date().isoformat())
 
@@ -423,7 +426,15 @@ def resolve_leave_outcome(reference,payload,actor):
             raise HTTPException(404,"Leave application not found.")
         state=lifecycle(con,row)
         action=payload.action
-        if action=="confirm_utilization":
+        if action=="defer_leave":
+            if not state["can_defer"]:
+                raise HTTPException(409,"Only unused approved leave without a pending cancellation can be deferred. Posted utilization requires a separate audited correction.")
+            # Approval and the original dates remain in the audit history. No
+            # credit entry, mandatory leave usage or attendance row is changed.
+            # The closed status releases the original filing from active quotes.
+            con.execute("UPDATE leave_applications SET status='deferred',updated_at=CURRENT_TIMESTAMP WHERE reference=?",(reference,))
+            event="deferred"
+        elif action=="confirm_utilization":
             if not state["can_confirm_utilization"]:
                 raise HTTPException(409,"Confirm only once, after the approved period ends and cancellation is resolved.")
             post_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calculation_for_row(con,row),actor)
@@ -439,7 +450,7 @@ def resolve_leave_outcome(reference,payload,actor):
     return get_leave(reference)
 
 def review_leave(reference,payload,actor):
-    if payload.action in ("confirm_utilization","approve_cancellation","decline_cancellation"):
+    if payload.action in ("confirm_utilization","approve_cancellation","decline_cancellation","defer_leave"):
         return resolve_leave_outcome(reference,payload,actor)
     transitions = {"recommend":("pending","recommended"),"recommend_disapproval":("pending","recommended"),"return":("pending","returned"),
                    "record_approved":(("pending","recommended"),"approval_recorded"),

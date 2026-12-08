@@ -147,7 +147,7 @@ CREATE TABLE IF NOT EXISTS leave_applications (
  details TEXT NOT NULL DEFAULT '',
  commutation TEXT NOT NULL CHECK(commutation IN ('not_requested','requested')),
  estimated_weekdays REAL NOT NULL,
- status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','recommended','returned','approval_recorded','disapproval_recorded','cancelled')),
+ status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','recommended','returned','approval_recorded','disapproval_recorded','cancelled','deferred')),
  review_note TEXT NOT NULL DEFAULT '',
  decision_reference TEXT NOT NULL DEFAULT '',
  filed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -558,8 +558,12 @@ def initialize() -> None:
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
             phase = "aja-verification"
+        leave_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='leave_applications'").fetchone()
+        expand_leave = bool(leave_schema and "'deferred'" not in leave_schema[0])
+        if expand_leave and not phase:
+            phase = "leave-deferred"
         if phase and "punches" in tables:
-            if relax_review or con.execute("SELECT COUNT(*) FROM punches").fetchone()[0]:
+            if relax_review or expand_leave or con.execute("SELECT COUNT(*) FROM punches").fetchone()[0]:
                 folder = database_path().parent / "backups"
                 folder.mkdir(parents=True, exist_ok=True)
                 name = f"before-{phase}-{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}.sqlite3"
@@ -580,12 +584,47 @@ def initialize() -> None:
                     SELECT filing_id,decision,remarks,authorized_decision_verified,reviewed_by,reviewed_at,original_fingerprint
                     FROM aja_filing_reviews_legacy""")
                 con.execute("DROP TABLE aja_filing_reviews_legacy")
+        if expand_leave:
+            migrate_leave_deferred(con)
         migrate(con)
         con.executemany(
             "INSERT OR IGNORE INTO k14_authorizations(employee_code,sync_authorized) VALUES(?,1)",
             [(code,) for code in sorted(LEGACY_ALLOWED_IDS)],
         )
         register_scan_metadata(con)
+
+
+def migrate_leave_deferred(con: sqlite3.Connection) -> None:
+    """Expand the status constraint without changing references or audit rows."""
+    # SQLite cannot alter a CHECK constraint. Disable FK enforcement only on
+    # this private migration connection, outside a transaction; validate
+    # references before committing. Never rename the original parent first.
+    con.commit()
+    con.execute("PRAGMA foreign_keys=OFF")
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        old_sql=con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='leave_applications'").fetchone()[0]
+        if "'deferred'" not in old_sql:
+            seq=con.execute("SELECT seq FROM sqlite_sequence WHERE name='leave_applications'").fetchone()
+            definition=SCHEMA.split("CREATE TABLE IF NOT EXISTS leave_applications (",1)[1].split(";",1)[0]
+            con.execute("CREATE TABLE leave_applications_new ("+definition)
+            columns=[r[1] for r in con.execute("PRAGMA table_info(leave_applications)")]
+            names=",".join('"'+name+'"' for name in columns)
+            con.execute(f"INSERT INTO leave_applications_new({names}) SELECT {names} FROM leave_applications")
+            con.execute("DROP TABLE leave_applications")
+            con.execute("ALTER TABLE leave_applications_new RENAME TO leave_applications")
+            con.execute("CREATE INDEX idx_leave_employee_period ON leave_applications(employee_code,start_date,end_date)")
+            if seq:
+                con.execute("INSERT INTO sqlite_sequence(name,seq) SELECT 'leave_applications',? WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='leave_applications')",(seq[0],))
+                con.execute("UPDATE sqlite_sequence SET seq=max(seq,?) WHERE name='leave_applications'",(seq[0],))
+            if con.execute("PRAGMA foreign_key_check").fetchone():
+                raise sqlite3.IntegrityError("Leave status migration would leave invalid foreign keys")
+        con.commit()
+    except BaseException:
+        con.rollback()
+        raise
+    finally:
+        con.execute("PRAGMA foreign_keys=ON")
 
 
 def migrate(con: sqlite3.Connection) -> None:

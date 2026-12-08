@@ -342,7 +342,7 @@ CASE_BENEFITS = (
     ("other","Others"),
 )
 CASE_STATUS_PRIORITY={"ongoing":0,"scheduled":1,"pending":2,"recommended":3,
-                      "cancellation_requested":0,"period_ended":4,"utilization_confirmed":5,"needs_review":6,"returned":7,"disapproved":8,"cancelled":9}
+                      "cancellation_requested":0,"period_ended":4,"utilization_confirmed":5,"needs_review":6,"returned":7,"disapproved":8,"cancelled":9,"deferred":9}
 
 def case_benefits(con,code,year,*,through=None):
     """Read-only HR view. A recorded approval is not proof of actual utilization.
@@ -398,7 +398,7 @@ def case_benefits(con,code,year,*,through=None):
                         pass
             elif status=="disapproval_recorded":
                 case["status"]="disapproved"
-            elif status not in ("pending","recommended","returned","cancelled"):
+            elif status not in ("pending","recommended","returned","cancelled","deferred"):
                 case["status"]="needs_review"
         outcome=con.execute("""SELECT action FROM leave_application_events WHERE reference=?
             AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed')

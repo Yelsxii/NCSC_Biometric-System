@@ -1301,3 +1301,13 @@
   .workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-filed{width:105px}
   .workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-dates{width:172px}
 }
+
+/* Deferred is a closed, unused filing, not a cancellation or approved usage. */
+:is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status)[data-status=deferred]{--filing-status-bg:#f3dfb8;--filing-status-ink:#805616;--filing-status-active:#a97627}
+#leave-credit-register .lc-case-state[data-state=deferred]{background:#f3dfb8;color:#805616}
+#leave-review-dialog #leave-defer-row[hidden],#leave-review-dialog #leave-defer-row [hidden]{display:none!important}
+#leave-review-dialog #leave-defer-row{display:flex;flex-direction:column;gap:8px;margin-top:auto;min-width:0}
+#leave-review-dialog #leave-defer-confirmation{margin:0;font-size:11px;color:#52688a;line-height:1.45}
+#leave-review-dialog #leave-defer-row .admin-aja-review-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+#leave-review-dialog #leave-defer-start{background:#f3e8d6;color:#805616}
+#leave-review-dialog #leave-defer-start:not(:disabled):hover{background:#eddcbd;color:#714b13}
