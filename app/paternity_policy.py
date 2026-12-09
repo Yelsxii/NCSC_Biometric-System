@@ -5,7 +5,7 @@ the delivery, the authorized leave window and prior usage. Each Form 6 retains
 one inclusive range. Intermittent claims share the same delivery number.
 """
 import json
-from datetime import date
+from datetime import date, timedelta
 from pydantic import BaseModel, ConfigDict, Field
 from fastapi import HTTPException
 
@@ -21,6 +21,22 @@ class PaternityDecision(BaseModel):
 
 def fail(message):
     raise HTTPException(422, message)
+
+
+def group_dates(dates):
+    """Split explicitly selected dates into consecutive calendar ranges."""
+    if not dates or len(dates)>CAP or len(set(dates))!=len(dates):
+        fail("Select one to seven unique working dates.")
+    dates=sorted(dates)
+    if (dates[-1]-dates[0]).days>365:
+        fail("Select dates within a single authorized leave period.")
+    groups=[]
+    for day in dates:
+        if groups and day==groups[-1][1]+timedelta(days=1):
+            groups[-1]=(groups[-1][0],day)
+        else:
+            groups.append((day,day))
+    return groups
 
 
 def requested_dates(calc):
@@ -86,8 +102,13 @@ def validate_request(con,code,number,delivery_date,calc,exclude=None):
         for row in con.execute("""SELECT c.calculation_json FROM leave_applications a JOIN leave_computations c ON c.reference=a.reference
             WHERE a.employee_code=? AND a.leave_type=? AND a.reference<>? AND a.status IN ('pending','recommended','approval_recorded')""",(code,PATERNITY,exclude or "")):
             old=json.loads(row[0]).get("paternity_declared") or {}
-            if old.get("delivery_date")==delivery_date.isoformat() and old.get("delivery")!=number:
-                fail("This delivery date is associated with another delivery number. Contact HR for reconciliation.")
+            if not old.get("delivery_date") or not old.get("delivery"): continue
+            old_date=date.fromisoformat(old["delivery_date"])
+            old_number=old["delivery"]
+            if old_number==number and old_date!=delivery_date:
+                fail("This delivery already has a recorded date. Contact HR to reconcile a changed expected or actual date.")
+            if old_number!=number and (old_date==delivery_date or (old_number<number)!=(old_date<delivery_date)):
+                fail("Delivery number and date conflict with existing delivery history. Contact HR for reconciliation.")
     return context
 
 
