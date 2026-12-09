@@ -1414,3 +1414,21 @@
 .filing-void-menu{color:#805616!important}
 :is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status,.travel-status)[data-status=void_pending]{background:#f4e5c7;color:#805616;--filing-status-bg:#f4e5c7;--filing-status-ink:#805616}
 :is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status,.travel-status)[data-status=voided]{background:#e6e8ec;color:#657083;--filing-status-bg:#e6e8ec;--filing-status-ink:#657083}
+
+
+/* HR-only attendance evidence flags for actual Sick Leave dates. */
+#leave-review-dialog .leave-adjust-trigger[data-conflict=true]{background:#f4e2e7;color:#a13e53}
+#leave-review-dialog .leave-adjust-trigger[data-conflict=true]:not(:disabled):is(:hover,:focus-visible){background:#efd3dc;color:#873247}
+#leave-review-dialog .leave-adjust-date[data-conflict=true]{border-color:#e4c3cc;color:#956273;background:#f7eff2}
+#leave-review-dialog .leave-adjust-date[data-conflict=true][aria-pressed=true]{border-color:#dca5b3;background:#f6e3e9;color:#96384e}
+#leave-review-dialog .leave-adjust-date[data-conflict=true]:not(:disabled):hover{background:#f2dbe3}
+#leave-review-dialog .leave-adjust-date[data-conflict=true] .leave-adjust-tick{color:#a13e53;background:transparent;border-color:#d6a5b1;font-weight:750}
+#leave-review-dialog .leave-adjust-date[data-conflict=true][aria-pressed=true] .leave-adjust-tick{background:#a13e53;color:#fff;border-color:#a13e53}
+#leave-review-dialog .leave-adjust-summary[data-conflict=true]{color:#a13e53}
+#leave-review-dialog .leave-adjust-conflict-note{display:flex;align-items:flex-start;gap:5px;color:#a13e53;font-size:10.5px;font-weight:600;line-height:1.4}
+#leave-review-dialog .leave-adjust-alert{display:grid;place-items:center;flex:0 0 13px;height:13px;margin-top:1px;border:1px solid currentColor;border-radius:50%;font-size:9px;font-weight:750}
+#leave-review-dialog .leave-adjust-conflict-sources{display:grid;gap:3px;max-height:96px;overflow:auto;scrollbar-width:thin;font-size:10px;line-height:1.35;color:#687b96}
+#leave-review-dialog .leave-adjust-conflict-sources>div{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:6px;align-items:start}
+#leave-review-dialog .leave-adjust-conflict-sources>div>span:last-child{text-align:right;overflow-wrap:anywhere}
+#leave-review-dialog .leave-adjust-conflict-sources>div[data-selected=true]{color:#96384e}
+#leave-review-dialog :is(.leave-adjust-conflict-note,.leave-adjust-conflict-sources,.leave-adjust-summary)[hidden]{display:none!important}
