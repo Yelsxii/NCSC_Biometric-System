@@ -370,6 +370,19 @@ CREATE TABLE IF NOT EXISTS aja_hr_seen (
  seen_by INTEGER NOT NULL REFERENCES users(id),
  seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS filing_void_requests (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ kind TEXT NOT NULL CHECK(kind IN ('leave','aja','travel')),
+ reference TEXT NOT NULL,
+ employee_code TEXT NOT NULL REFERENCES employees(employee_code),
+ requested_by INTEGER NOT NULL REFERENCES employee_portal_accounts(id),
+ reason TEXT NOT NULL CHECK(length(trim(reason)) BETWEEN 3 AND 500),
+ decision TEXT NOT NULL DEFAULT 'pending' CHECK(decision IN ('pending','approved','declined')),
+ requested_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ decided_by INTEGER REFERENCES users(id),
+ decided_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_void_open ON filing_void_requests(kind,reference) WHERE decision IN ('pending','approved');
 CREATE TABLE IF NOT EXISTS filing_hr_seen (
  kind TEXT NOT NULL CHECK(kind IN ('travel','leave')),
  reference TEXT NOT NULL,
