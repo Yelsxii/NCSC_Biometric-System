@@ -1,3 +1,24 @@
+/* Shared employee calendar controls, including modal-hosted date pickers. */
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-picker-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-picker-actions .button{height:30px;min-height:30px;border:0;border-radius:8px}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-picker-actions .button.outline{background:#eaf0fa;color:#31588e}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-picker-actions .button.outline:hover{background:#dbe7fa;color:#244b9a}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-picker-actions .button.primary{background:#244b9a;color:#fff}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-picker-actions .button.primary:hover{background:#173b80}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-calendar-days{gap:2px;grid-auto-rows:28px;justify-items:center;align-items:center}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-calendar-days button{height:27px;min-height:27px;max-height:27px;width:27px;min-width:0;max-width:100%;padding:0;aspect-ratio:1;font-size:11px;line-height:1}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .month-picker-heading{font-size:10.5px;min-height:22px;padding:0;color:#52688a}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-picker-actions{margin-top:6px;gap:5px}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-picker-actions .button{height:27px;min-height:27px;padding:0 10px;font-size:10.5px}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-calendar-days button.is-current:not([aria-pressed=true])::after{bottom:2px}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-calendar-days button:active{transform:scale(.94)}
+@media(prefers-reduced-motion:reduce){:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .aja-calendar-days button:active{transform:none}}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .month-picker-year .calendar-period-part{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:auto;min-width:0;height:24px;min-height:24px;padding:0 6px;border:0;border-radius:6px;background:transparent;box-shadow:none;font-size:12px;font-weight:650;line-height:1;color:#203b67;white-space:nowrap;user-select:none;touch-action:manipulation;cursor:pointer;transition:background-color .2s ease,color .2s ease}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .month-picker-year .calendar-period-part:is(:hover,[aria-pressed=true]){background:#e7effc;color:#244b9a;border-radius:6px;box-shadow:none}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .calendar-period-part:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .calendar-period-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:5px 0}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .calendar-period-grid button{height:31px;min-height:31px;padding:0;font-size:11px;border-radius:7px}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker .calendar-period-grid[hidden]{display:none!important}
 /* Unified floating picker theme for HR and Employee Portal.
    Match status/action menus without changing layout, selection state or interaction logic. */
 :root{
@@ -19,7 +40,7 @@
   --rail-popover-hover:#ffffff;
   --rail-popover-selected:#ffffff;
 }
-:is(.workspace,#leave-credit-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker),
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker),
 #aja-completion-dialog :is(#aja-time-picker,.aja-actual-menu),
 :is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register) .profile-select-menu,
 #day-review-dialog #clock-picker,
@@ -36,19 +57,19 @@
 }
 /* Unselected calendar/time choices use the same text-only hover as dropdowns.
    Keep committed dates, ranges and time selections visibly filled. */
-:is(.workspace,#leave-credit-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button,
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button,
 #aja-completion-dialog #aja-time-picker .month-picker-grid button{
   transition:color .18s ease,background-color .18s ease,border-color .18s ease;
 }
-:is(.workspace,#leave-credit-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button:not(:disabled):not([aria-pressed=true]):not(.is-range-middle):is(:hover,:focus-visible),
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button:not(:disabled):not([aria-pressed=true]):not(.is-range-middle):is(:hover,:focus-visible),
 #aja-completion-dialog #aja-time-picker .month-picker-grid button:not(:disabled):not([aria-pressed=true]):is(:hover,:focus-visible){
   background:transparent;color:var(--picker-hover);box-shadow:none;
 }
-:is(.workspace,#leave-credit-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button[aria-pressed=true],
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button[aria-pressed=true],
 #aja-completion-dialog #aja-time-picker .month-picker-grid button[aria-pressed=true]{
   background:var(--picker-choice-bg);color:#fff;box-shadow:none;
 }
-:is(.workspace,#leave-credit-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button[aria-pressed=true]:not(:disabled):is(:hover,:focus-visible),
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .month-picker-grid button[aria-pressed=true]:not(:disabled):is(:hover,:focus-visible),
 #aja-completion-dialog #aja-time-picker .month-picker-grid button[aria-pressed=true]:not(:disabled):is(:hover,:focus-visible){
   background:var(--picker-selected);color:#fff;
 }
@@ -56,14 +77,14 @@
   background:#dce8fa;color:var(--picker-hover);
 }
 /* Year/month navigation, close controls and time steppers remain stationary on hover. */
-:is(.workspace,#leave-credit-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker) .month-picker-year button:not(:disabled):is(:hover,:focus-visible),
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .month-picker-year .calendar-period-part:not(:disabled):is(:hover,:focus-visible),
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) :is(.aja-picker-close,#aja-time-close):not(:disabled):is(:hover,:focus-visible),
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker) .month-picker-year button:not(:disabled):is(:hover,:focus-visible),
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .month-picker-year .calendar-period-part:not(:disabled):is(:hover,:focus-visible),
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) :is(.aja-picker-close,#aja-time-close):not(:disabled):is(:hover,:focus-visible),
 #aja-completion-dialog #aja-time-picker #aja-time-close:not(:disabled):is(:hover,:focus-visible),
 #day-review-dialog #clock-picker :is(.clock-part button,#clock-picker-close):not(:disabled):is(:hover,:focus-visible){
   background:transparent;color:var(--picker-hover);transform:none;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-date-modes{
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-date-modes{
   background:rgba(203,217,236,.45);
 }
 #day-review-dialog #clock-picker .clock-part input{
@@ -110,18 +131,18 @@
   }
 }
 /* Keep Apply distinct from Clear and retain keyboard outlines and disabled states. */
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .aja-picker-actions .button.outline:not(:disabled):is(:hover,:focus-visible),
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .aja-picker-actions .button.outline:not(:disabled):is(:hover,:focus-visible),
 #aja-completion-dialog #aja-time-picker .aja-picker-actions .button.outline:not(:disabled):is(:hover,:focus-visible),
 #day-review-dialog #clock-picker .clock-picker-actions .button.outline:not(:disabled):is(:hover,:focus-visible){
   background:var(--picker-hover-tint);color:var(--picker-hover);transform:none;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .aja-picker-actions .button.primary:not(:disabled):is(:hover,:focus-visible),
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) .aja-picker-actions .button.primary:not(:disabled):is(:hover,:focus-visible),
 #aja-completion-dialog #aja-time-picker .aja-picker-actions .button.primary:not(:disabled):is(:hover,:focus-visible),
 #day-review-dialog #clock-picker .clock-picker-actions .button.primary:not(:disabled):is(:hover,:focus-visible){
   background:var(--picker-hover);color:#fff;transform:none;
 }
 @media(prefers-reduced-motion:reduce){
-  :is(.workspace,#leave-credit-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) button,
+  :is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) button,
   #aja-completion-dialog :is(#aja-time-picker,.aja-actual-menu) button,
   :is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register) .profile-select-menu button,
   #day-review-dialog #clock-picker button{transition:none}
@@ -216,77 +237,77 @@
 
 /* Day calendars are not the four-column attendance month chooser.
    Keep the employee and HR variants on the same explicit layout. */
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker){
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker){
   width:min(244px,calc(100vw - 16px));padding:9px;box-sizing:border-box;
   /* Surface comes from the shared picker theme above. */
   overflow:auto;overscroll-behavior:contain;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) :is(.aja-calendar-week,.aja-calendar-days){
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) :is(.aja-calendar-week,.aja-calendar-days){
   display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;
   text-align:center;align-items:center;justify-items:center;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-calendar-week{
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-calendar-week{
   margin:5px 0;font-size:10px;color:#657997;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-calendar-days{grid-auto-rows:27px}
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-calendar-days>button{
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-calendar-days{grid-auto-rows:27px}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-calendar-days>button{
   box-sizing:border-box;width:26px;min-width:0;max-width:100%;height:26px;min-height:26px;padding:0;font-size:11px;line-height:1;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .month-picker-year{
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .month-picker-year{
   display:grid;grid-template-columns:24px minmax(0,1fr) 24px;gap:3px;align-items:center;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .calendar-period-heading{
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .calendar-period-heading{
   display:flex;justify-content:center;align-items:center;gap:4px;min-width:0;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .month-picker-year .calendar-period-part{
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .month-picker-year .calendar-period-part{
   display:inline-flex;flex:0 0 auto;width:auto;min-width:0;max-width:none;
   height:24px;min-height:24px;padding:0 4px;align-items:center;justify-content:center;
   font-size:12px;font-weight:650;line-height:1;white-space:nowrap;box-shadow:none;
   background:transparent;border:0;border-radius:6px;color:#203b67;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .calendar-period-grid:not([hidden]){
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .calendar-period-grid:not([hidden]){
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker)[data-period-mode=months] :is(.aja-calendar-week,.aja-calendar-days,.aja-date-modes,.aja-picker-actions,#aja-calendar-status,#travel-calendar-status,#leave-calendar-status),
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker)[data-period-mode=years] :is(.aja-calendar-week,.aja-calendar-days,.aja-date-modes,.aja-picker-actions,#aja-calendar-status,#travel-calendar-status,#leave-calendar-status){display:none}
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-picker-actions{
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker)[data-period-mode=months] :is(.aja-calendar-week,.aja-calendar-days,.aja-date-modes,.aja-picker-actions,#aja-calendar-status,#travel-calendar-status,#leave-calendar-status),
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker)[data-period-mode=years] :is(.aja-calendar-week,.aja-calendar-days,.aja-date-modes,.aja-picker-actions,#aja-calendar-status,#travel-calendar-status,#leave-calendar-status){display:none}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-picker-actions{
   display:flex;justify-content:flex-end;gap:5px;margin-top:6px;position:sticky;bottom:0;
   background:transparent;padding:3px 0 0;z-index:1;
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-picker-actions .button{
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-picker-actions .button{
   height:27px;min-height:27px;padding:0 10px;font-size:10.5px;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) :is(#aja-calendar-status,#travel-calendar-status,#leave-calendar-status){
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) :is(#aja-calendar-status,#travel-calendar-status,#leave-calendar-status){
   font-size:10.5px;line-height:1.3;margin:5px 0 0;min-height:13px;color:#52688a;
 }
 
 /* Picker layout contracts: never inherit the attendance four-column grid
    for date modes or time wheels. Keep the same palette and motion. */
-:is(.workspace,#leave-credit-dialog) #aja-date-picker .aja-date-modes{
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) #aja-date-picker .aja-date-modes{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;
   margin:5px 0;padding:3px;border-radius:8px;
 }
-:is(.workspace,#leave-credit-dialog) #aja-date-picker .aja-date-modes>button{
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) #aja-date-picker .aja-date-modes>button{
   border-radius:6px;min-width:0;height:24px;min-height:24px;padding:0 2px;font-size:10.5px;
 }
-:is(.workspace,#leave-credit-dialog) #aja-date-picker:is([data-period-mode=months],[data-period-mode=years]) .aja-date-modes{display:none}
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days{column-gap:0}
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button:is(.is-range-start,.is-range-middle,.is-range-end){
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) #aja-date-picker:is([data-period-mode=months],[data-period-mode=years]) .aja-date-modes{display:none}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days{column-gap:0}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button:is(.is-range-start,.is-range-middle,.is-range-end){
   width:100%;max-width:100%;border-radius:0;transform:none;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:is([aria-pressed=true],[aria-pressed=false]),
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:is(:hover,:focus-visible){
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:is([aria-pressed=true],[aria-pressed=false]),
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:is(:hover,:focus-visible){
   background:#dce8fa;color:#244b9a;box-shadow:none;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-start{
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-start{
   border-radius:999px 0 0 999px;background:var(--picker-choice-bg);color:white;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-end{
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-end{
   border-radius:0 999px 999px 0;background:var(--picker-choice-bg);color:white;
 }
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:nth-child(7n+1){border-radius:999px 0 0 999px}
-:is(.workspace,#leave-credit-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:nth-child(7n){border-radius:0 999px 999px 0}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:nth-child(7n+1){border-radius:999px 0 0 999px}
+:is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker) .aja-calendar-days>button.is-range-middle:nth-child(7n){border-radius:0 999px 999px 0}
 :is(.workspace,#aja-completion-dialog) #aja-time-picker{
   width:min(248px,calc(100vw - 16px));padding:10px;box-sizing:border-box;
   overflow:auto;overscroll-behavior:contain;

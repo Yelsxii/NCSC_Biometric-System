@@ -235,7 +235,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function close(restore=false){
       const trigger=triggers.get(active);
       if(isOpen())menu.hidePopover();
-      if(menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
       for(const b of triggers.values())b.setAttribute("aria-expanded","false");
       active=null;if(restore&&trigger&&!trigger.disabled)trigger.focus({preventScroll:true});
     }
@@ -272,7 +271,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       closePickers();active=input;draft=input.value;
       month=new Date((draft||input.min&&input.name==="end_date"&&input.min!=="2000-01-01"&&input.min||currentDay()).slice(0,7)+"-01T00:00:00Z");
       const reportDate=input.id.startsWith("leave-report-");
-      if(reportDate)input.closest("dialog").append(menu);
+      if(reportDate){const host=input.closest("dialog");if(menu.parentNode!==host)host.append(menu);}
+      else if(menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
       nav.reset();$("leave-picker-title").textContent=customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
       render();menu.showPopover();place();triggers.get(input).setAttribute("aria-expanded","true");
       (menu.querySelector(".aja-calendar-days [aria-pressed=true]:not(:disabled)")||menu.querySelector(".aja-calendar-days button:not(:disabled)"))?.focus({preventScroll:true});
