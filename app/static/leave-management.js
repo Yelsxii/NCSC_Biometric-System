@@ -537,7 +537,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const start=fields.start_date.value,end=fields.end_date.value;
     const span=start&&end?(Date.parse(end)-Date.parse(start))/86400000:NaN;
     const periodValid=Number.isFinite(span)&&span>=0&&span<=365&&(fields.session.value==="full"||span===0);
-    const checks=[filled(fields.leave_type),filled(fields.start_date),filled(fields.end_date)&&(!start||periodValid)];
+    const checks=[filled(fields.leave_type),filled(fields.start_date)];
+    if(!intermittentPaternity())checks.push(filled(fields.end_date)&&(!start||periodValid));
     for(const field of [fields.detail_option,fields.details,$("leave-maternity-entitlement"),$("leave-allocation-days"),$("leave-paternity-delivery"),$("leave-paternity-date")])if(field.required)checks.push(filled(field));
     const count=checks.filter(Boolean).length,progress=$("leave-progress");
     progress.max=checks.length;progress.value=count;
@@ -1257,9 +1258,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-paternity-fields").hidden=!paternity;
     pDelivery.required=pDate.required=paternity;
     const arrangement=$("leave-paternity-arrangement");
-    if(!paternity){pDelivery.value="";pDate.value="";arrangement.value="continuous";paternitySelectedDates=[];}
+    if(!paternity){if(paternitySelectedDates.length){fields.start_date.value="";fields.end_date.value="";}pDelivery.value="";pDate.value="";arrangement.value="continuous";paternitySelectedDates=[];}
     const intermittent=intermittentPaternity(),ineligible=paternity&&pDelivery.value==="5";
     $("leave-paternity-ineligible").hidden=!ineligible;
+    pDate.disabled=arrangement.disabled=fields.start_date.disabled=fields.end_date.disabled=busy||ineligible;
     pDelivery.setCustomValidity(ineligible?"Paternity Leave is limited to the first four qualifying deliveries.":"");
     $("leave-start-date-caption").textContent=intermittent?"Selected working dates":"From";
     fields.end_date.closest(".leave-date-field").hidden=intermittent;
