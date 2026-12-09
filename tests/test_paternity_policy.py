@@ -1,0 +1,59 @@
+"""Synthetic tests for delivery-based paternity entitlement."""
+from datetime import date
+import json
+import sqlite3
+import pytest
+from fastapi import HTTPException
+from app.paternity_policy import validate_request, verify_approval, PaternityDecision, complete, case_context
+
+@pytest.fixture
+def con():
+    db=sqlite3.connect(":memory:")
+    db.row_factory=sqlite3.Row
+    db.executescript("""
+    CREATE TABLE leave_applications(reference TEXT,employee_code TEXT,leave_type TEXT,status TEXT);
+    CREATE TABLE leave_computations(reference TEXT,calculation_json TEXT);
+    CREATE TABLE leave_application_events(reference TEXT,action TEXT);
+    """)
+    yield db
+    db.close()
+
+def calc(*dates):
+    return {"chargeable_dates":list(dates),"paternity_declared":{"delivery":2,"delivery_date":"2026-12-20"}}
+
+def store(db,ref,status,value):
+    db.execute("INSERT INTO leave_applications VALUES(?,?,?,?)",(ref,"E","Paternity Leave",status))
+    db.execute("INSERT INTO leave_computations VALUES(?,?)",(ref,json.dumps(value)))
+
+def test_intermitttent_and_cross_year_cap(con):
+    first=calc("2026-12-21","2026-12-22","2026-12-23")
+    store(con,"A","pending",first)
+    assert validate_request(con,"E",2,date(2026,12,20),calc("2027-01-04","2027-01-05","2027-01-06","2027-01-07"))["remaining"]==4
+    with pytest.raises(HTTPException):
+        validate_request(con,"E",2,date(2026,12,20),calc("2027-01-04","2027-01-05","2027-01-06","2027-01-07","2027-01-08"))
+    with pytest.raises(HTTPException):
+        validate_request(con,"E",3,date(2026,12,20),calc("2027-01-04"))
+
+def test_verified_window_and_outside_usage(con):
+    value=calc("2026-12-21","2026-12-22")
+    row={"employee_code":"E","reference":"A"}
+    info=verify_approval(con,row,value,value,PaternityDecision(window_start=date(2026,12,19),window_end=date(2027,2,1),prior_days=2))
+    value["paternity_verified"]=info
+    store(con,"A","approval_recorded",value)
+    assert case_context(con,"E",2)["remaining"]==3
+    with pytest.raises(HTTPException):
+        validate_request(con,"E",2,date(2026,12,20),calc("2027-02-02"))
+
+def test_pending_cancel_and_partial_completion(con):
+    value=calc("2026-12-21","2026-12-22","2026-12-23")
+    value["paternity_verified"]={"delivery":2,"window_start":"2026-12-19","window_end":"2027-02-01","prior_days":0,"dates":value["chargeable_dates"]}
+    store(con,"A","approval_recorded",value)
+    con.execute("INSERT INTO leave_application_events VALUES('A','cancellation_requested')")
+    assert case_context(con,"E",2)["remaining"]==4
+    value["verified_utilization_dates"]=complete(value,value,[date(2026,12,21)])
+    con.execute("UPDATE leave_computations SET calculation_json=? WHERE reference='A'",(json.dumps(value),))
+    con.execute("INSERT INTO leave_application_events VALUES('A','utilization_confirmed')")
+    assert case_context(con,"E",2)["used"]==1
+    assert case_context(con,"E",2)["remaining"]==6
+    con.execute("UPDATE leave_applications SET status='deferred' WHERE reference='A'")
+    assert case_context(con,"E",2)["remaining"]==7
