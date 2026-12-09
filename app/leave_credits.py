@@ -11,6 +11,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
+from app.paternity_policy import case_context as paternity_case_context
 from app.forced_leave import forced_summary, latest_forced, qualifying_days
 from app.leave_sources import overview as source_overview, baseline_rows, matched_baseline, july_annual_usage, source_name_owner
 import hashlib
@@ -472,7 +473,7 @@ def case_benefits(con,code,year,*,through=None):
     labels={label:key for key,label in CASE_BENEFITS}
     rows=con.execute("""SELECT a.reference,a.leave_type,a.details,a.start_date,a.end_date,a.status,
         c.calculation_json FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
-        WHERE a.employee_code=? AND a.start_date<=? AND a.end_date>=?
+        WHERE a.employee_code=? AND (a.leave_type='Paternity Leave' OR (a.start_date<=? AND a.end_date>=?))
         ORDER BY a.start_date DESC,a.end_date DESC,a.reference DESC""",(code,end,start))
     for row in rows:
         label=row["leave_type"]
@@ -538,7 +539,32 @@ def case_benefits(con,code,year,*,through=None):
             if (status=="approval_recorded" and (not info or info.get("manual_reconciliation"))) or status=="deferred":
                 case["status"]="needs_review"
                 case["elapsed_calendar_days"]=None
+        if key=="paternity":
+            try:
+                pcalc=json.loads(row["calculation_json"] or "{}")
+                declared=pcalc.get("paternity_declared") or {}
+                case["delivery"]=declared.get("delivery") or case.get("delivery")
+                case["paternity_review_required"]=not bool(pcalc.get("paternity_verified"))
+            except (ValueError,TypeError,AttributeError):
+                case["paternity_review_required"]=True
         groups[key]["filings"].append(case)
+    paternity=groups["paternity"]
+    paternity["lifetime"]=True
+    paternity["delivery_cases"]=[]
+    for number in range(1,5):
+        linked=[f for f in paternity["filings"] if f.get("delivery")==number]
+        if not linked:
+            paternity["delivery_cases"].append({"delivery":number,"linked":False})
+            continue
+        try:
+            ctx=paternity_case_context(con,code,number)
+            paternity["delivery_cases"].append({"delivery":number,"linked":True,
+                "used":ctx["used"],"reserved":ctx["reserved"],"prior_days":ctx["prior_days"],
+                "remaining":ctx["remaining"],"verified":bool(ctx["window_end"]),
+                "review_required":ctx["legacy_review"] or not bool(ctx["window_end"]),
+                "window_end":ctx["window_end"]})
+        except (HTTPException,ValueError,TypeError,KeyError):
+            paternity["delivery_cases"].append({"delivery":number,"linked":True,"review_required":True})
     for group in groups.values():
         if group["filings"]:
             group["filings"].sort(key=lambda r:CASE_STATUS_PRIORITY.get(r["status"],99))
