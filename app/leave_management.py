@@ -723,6 +723,10 @@ def complete_maternity(con,row,calc,payload,actor):
     # evidence. HR must resolve any real work activity separately.
     start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
     days=[(start+timedelta(days=i)).isoformat() for i in range((end-start).days+1)]
+    if info.get("kind")=="allocation" and info.get("counting")=="working":
+        days=info.get("claim_dates") or []
+        if len(days)!=info.get("claim_days") or not days:
+            raise HTTPException(409,"The original allocation dates require verification.")
     conflicts=sick_attendance_conflicts(con,row,days)
     if conflicts:
         raise HTTPException(409,"Attendance evidence conflicts with maternity coverage. Reconcile actual work activity before confirming; do not reduce the statutory entitlement automatically.")

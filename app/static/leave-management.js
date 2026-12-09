@@ -1699,7 +1699,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       // Show list metadata immediately, but enable decisions only after the
       // current document and credit assessment have arrived.
       requestedLeaveReference=reference;
-      selected=null;sickAdjustment=null;closeLeavePreview();
+      selected=null;sickAdjustment=null;maternityDraft=null;maternityOutcome=null;closeLeavePreview();
       const listedRow=rows.find(row=>row.reference===reference);
       text("leave-review-reference",reference);text("leave-review-employee",listedRow?.employee_name);text("leave-review-dates",filingDates(listedRow));
       const initialStatus=$("leave-review-status");

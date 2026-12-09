@@ -22,6 +22,7 @@ class UtilizationTests(unittest.TestCase):
         CREATE TABLE leave_applications(reference TEXT,employee_code TEXT,leave_type TEXT,start_date TEXT,end_date TEXT,
             status TEXT,session TEXT,details TEXT,updated_at TEXT);
         CREATE TABLE leave_application_events(reference TEXT,action TEXT);
+        CREATE TABLE leave_computations(reference TEXT PRIMARY KEY,calculation_json TEXT);
         INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by,recorded_at)
             VALUES('1','vacation',0,14881,'2026-07-31','Baseline',1,'2026-08-01 00:00:00');
         INSERT INTO leave_forced_certifications(employee_code,credit_year,as_of,used_units,protected_units,obligation,closed,forfeited_units,reference,recorded_by)

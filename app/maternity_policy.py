@@ -131,7 +131,13 @@ def validate_decision(con,row,calc,decision):
     result=d.model_dump(mode="json")
     result["case_key"]=key
     result["calendar_days"]=duration
-    if d.kind=="allocation": result["claim_days"]=int(amount)
+    if d.kind=="allocation":
+        result["claim_days"]=int(amount)
+        if d.counting=="working":
+            dates=calc.get("chargeable_dates")
+            if not isinstance(dates,list) or len(dates)!=int(amount) or len(set(dates))!=len(dates) or any(not start.isoformat()<=day<=end.isoformat() for day in dates):
+                fail("The approved working-day allocation requires exact verified dates.")
+            result["claim_dates"]=sorted(dates)
     if d.kind=="exception": result["manual_reconciliation"]=True
     return result
 

@@ -554,3 +554,67 @@ def apply_sick_filing(day,plan,records):
     day["missing_entries"]=[]
     metrics.update(remarks="SICK LEAVE",total_seconds=None,undertime_seconds=None,
         overtime_seconds=None,undertime_origin="not_applicable",metrics_origin="verified_leave")
+
+
+def maternity_filing_days(con,employee_code,start,end,today):
+    """Read-only coverage of verified maternity decisions, never raw-log edits."""
+    records={}
+    rows=con.execute("""SELECT a.reference,a.leave_type,a.details,a.start_date,a.end_date,a.session,c.calculation_json,
+        EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS used,
+        (SELECT e.action FROM leave_application_events e WHERE e.reference=a.reference
+          AND e.action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed','deferred','utilization_voided')
+          ORDER BY e.id DESC LIMIT 1) AS last_outcome
+        FROM leave_applications a JOIN leave_computations c ON c.reference=a.reference
+        WHERE a.employee_code=? AND a.status='approval_recorded' AND a.start_date<? AND a.end_date>=?
+          AND a.leave_type IN ('Maternity Leave','Allocated Maternity Leave','Others')""",(employee_code,end,start))
+    for row in rows:
+        if row["leave_type"]=="Others" and " ".join((row["details"] or "").split()).casefold()!="allocated maternity leave":
+            continue
+        if row["last_outcome"] in ("cancellation_requested","cancelled","deferred","utilization_voided") or row["session"]!="full":
+            continue
+        try:
+            calc=json.loads(row["calculation_json"] or "{}")
+            info=calc.get("maternity_verified") or {}
+            if info.get("manual_reconciliation") or info.get("kind") not in ("live","solo","loss","extension","allocation"):
+                continue
+            first=max(dt.date.fromisoformat(start),dt.date.fromisoformat(row["start_date"]))
+            last=min(dt.date.fromisoformat(end)-dt.timedelta(days=1),dt.date.fromisoformat(row["end_date"]))
+            label="Allocated Maternity Leave" if info["kind"]=="allocation" else "Maternity Leave"
+            if info["kind"]=="allocation" and info.get("counting")=="working":
+                exact=info.get("claim_dates")
+                if not isinstance(exact,list) or len(exact)!=info.get("claim_days") or not exact:
+                    continue
+                days=[d for d in exact if first.isoformat()<=d<=last.isoformat()]
+            else:
+                days=[(first+dt.timedelta(days=i)).isoformat() for i in range((last-first).days+1)]
+        except (ValueError,TypeError,AttributeError,KeyError):
+            continue
+        for day in days:
+            status="confirmed" if row["used"] and calc.get("verified_maternity_utilization") else "scheduled" if day>today else "approved"
+            records.setdefault(day,[]).append({"reference":row["reference"],"status":status,"label":label})
+    return records
+
+
+def apply_maternity_filing(day,plan,records):
+    """Use verified approval for authorized absence, not proof of utilization."""
+    if not records or day.get("calendar",{}).get("holiday_name") or not plan.get("required_minutes"):
+        return
+    day["maternity_leave_records"]=records
+    label=records[0]["label"]
+    if len(records)!=1 or day.get("has_attendance_entries") or day.get("travel_order") or day.get("aja_periods") or day.get("source_conflicts") or day.get("sick_leave_records") or day.get("remark_issues"):
+        issue="Maternity leave / attendance conflict"
+        day["remark_issues"]=list(dict.fromkeys(day.get("remark_issues",[])+[issue]))
+        day["display_remark"]=issue
+        return
+    if day.get("documented_status") not in (None,"","ABSENT",label.upper(),"MATERNITY LEAVE","ALLOCATED MATERNITY LEAVE"):
+        return
+    status=records[0]["status"]
+    if status=="scheduled":
+        day["display_remark"]="Scheduled "+label
+        return
+    day["leave_status"]=label.upper()
+    day["tone"]="leave"
+    day["display_remark"]=label.upper() if status=="confirmed" else "Approved "+label
+    day["missing_entries"]=[]
+    day["monitoring"].update(remarks=day["display_remark"],total_seconds=None,undertime_seconds=None,
+        overtime_seconds=None,undertime_origin="not_applicable",metrics_origin="verified_leave" if status=="confirmed" else "approved_leave")

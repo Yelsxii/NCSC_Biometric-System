@@ -99,7 +99,7 @@ def reconciliation_preview(con, code, snapshot, *, through=None):
         return None
     through = through or today()
     cutoff = snapshot["as_of"]
-    rows = con.execute(f"""SELECT a.reference,a.start_date,a.end_date,a.updated_at,
+    rows = con.execute(f"""SELECT a.reference,a.start_date,a.end_date,a.updated_at,a.leave_type,
         c.calculation_json FROM leave_applications a
         LEFT JOIN leave_computations c ON c.reference=a.reference
         WHERE a.employee_code=? AND (a.leave_type IN ('Vacation Leave','Mandatory/Forced Leave') OR {MATERNITY_CREDIT_RISK})
@@ -111,6 +111,9 @@ def reconciliation_preview(con, code, snapshot, *, through=None):
     previous_end = None
     for row in rows:
         ref = row["reference"]
+        if row["leave_type"]=="Maternity Leave":
+            issues.append(ref)
+            continue
         if row["start_date"] <= cutoff or row["updated_at"] <= snapshot["recorded_at"]:
             issues.append(ref)
             continue
