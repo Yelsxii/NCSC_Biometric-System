@@ -557,7 +557,11 @@ def apply_sick_filing(day,plan,records):
 
 
 def maternity_filing_days(con,employee_code,start,end,today):
-    """Read-only coverage of verified maternity decisions, never raw-log edits."""
+    """Read-only coverage of verified maternity decisions, never raw-log edits.
+
+    A pending cancellation request is not an authorized cancellation.
+    Retain coverage until the signed correction is recorded.
+    """
     records={}
     rows=con.execute("""SELECT a.reference,a.leave_type,a.details,a.start_date,a.end_date,a.session,c.calculation_json,
         EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS used,
@@ -570,7 +574,7 @@ def maternity_filing_days(con,employee_code,start,end,today):
     for row in rows:
         if row["leave_type"]=="Others" and " ".join((row["details"] or "").split()).casefold()!="allocated maternity leave":
             continue
-        if row["last_outcome"] in ("cancellation_requested","cancelled","deferred","utilization_voided") or row["session"]!="full":
+        if row["last_outcome"] in ("cancelled","deferred","utilization_voided") or row["session"]!="full":
             continue
         try:
             calc=json.loads(row["calculation_json"] or "{}")
