@@ -1225,7 +1225,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   function sickExceptionPayload(){
     const box=$("leave-sick-exception");
-    if(!admin||box.hidden||!box.open)return {};
+    if(!admin||box.hidden)return {};
     const inputs=[...$("leave-actual-dates").querySelectorAll("input")];
     const checked=inputs.filter(x=>x.checked).map(x=>x.value);
     return {...(inputs.length&&checked.length!==inputs.length?{actual_dates:checked}:{}),
@@ -1663,6 +1663,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       }
     });
     $("leave-outcome-verified").addEventListener("change",syncOutcomeActions);
+    $("leave-sick-exception").addEventListener("input",()=>{
+      $("leave-certification-verified").checked=false;
+      $("leave-outcome-verified").checked=false;
+      updateReviewActions();syncOutcomeActions();
+    });
     for(const [id,action] of [["leave-outcome-confirm","confirm_utilization"],["leave-outcome-cancel","approve_cancellation"],["leave-outcome-decline","decline_cancellation"]]){
       $(id).addEventListener("click",async()=>{
         if(busy||deferContext||!selected||!$("leave-outcome-verified").checked)return;
