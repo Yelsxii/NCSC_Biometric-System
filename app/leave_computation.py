@@ -74,6 +74,11 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
         calculation["warnings"].extend("Submit " + item[0].lower() + item[1:] + " to HR." for item in requirements)
     if leave_type == "Maternity Leave":
         days = calculation["calendar_days"]
+        filed_on = filed_on or datetime.now(timezone(timedelta(hours=8))).date()
+        # Filing time is not proof of the date of notice. Never block entitlement.
+        # Short requests may be extensions, which have a separate notice rule.
+        if days > 30 and (start-filed_on).days < 30:
+            calculation["warnings"].append("Filing is less than 30 days before the leave starts. HR may verify prior notice when applicable.")
         # Keep support for earlier clients, but do not require classification.
         if detail_option:
             if detail_option not in MATERNITY_BASES:
