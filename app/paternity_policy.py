@@ -55,7 +55,7 @@ def case_context(con, code, number, exclude=None):
     rows=con.execute("""SELECT a.reference,a.status,c.calculation_json,
         EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS completed
         FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
-        WHERE a.employee_code=? AND a.leave_type=? AND a.status IN ('pending','recommended','approval_recorded')
+        WHERE a.employee_code=? AND a.leave_type=? AND a.status IN ('pending','recommended','approval_recorded','cancelled','deferred')
         AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_voided')""",(code,PATERNITY))
     for row in rows:
         if row["reference"]==exclude: continue
@@ -63,7 +63,7 @@ def case_context(con, code, number, exclude=None):
             calc=json.loads(row["calculation_json"] or "{}")
             declared=calc.get("paternity_declared") or {}
             if not declared:
-                unknown=True
+                if row["status"] in ("pending","recommended","approval_recorded"): unknown=True
                 continue
             if declared.get("delivery")!=number: continue
             verified=calc.get("paternity_verified") or {}
@@ -73,6 +73,8 @@ def case_context(con, code, number, exclude=None):
                     fail("Existing paternity case has inconsistent authorized records. Contact HR.")
                 window=current
                 prior=current[2]
+            # Closed unused forms release their dates, not verified outside-system usage.
+            if row["status"] in ("cancelled","deferred"): continue
             claimed=calc.get("verified_utilization_dates") if row["completed"] else (verified.get("dates") or calc.get("chargeable_dates"))
             if not isinstance(claimed,list) or not claimed or len(claimed)!=len(set(claimed)) or dates.intersection(claimed):
                 fail("Existing paternity dates require HR reconciliation.")
