@@ -101,6 +101,11 @@ def test_maternity_dtr_approved_without_overwriting_evidence(con):
     assert conflict["monitoring"]["undertime_seconds"]==1800
     assert "conflict" in conflict["display_remark"]
     con.execute("INSERT INTO leave_application_events(reference,action) VALUES('M','cancellation_requested')")
+    assert maternity_filing_days(con,"1","2026-01-02","2026-01-04","2026-01-02")==records
+    con.execute("INSERT INTO leave_application_events(reference,action) VALUES(\'M\',\'cancellation_declined\')")
+    assert maternity_filing_days(con,"1","2026-01-02","2026-01-04","2026-01-02")==records
+    con.execute("UPDATE leave_applications SET status=\'cancelled\' WHERE reference=\'M\'")
+    con.execute("INSERT INTO leave_application_events(reference,action) VALUES(\'M\',\'cancelled\')")
     assert not maternity_filing_days(con,"1","2026-01-02","2026-01-04","2026-01-02")
 
 
@@ -110,7 +115,43 @@ def test_form6a_required_only_for_allocation(con):
     info=validate_decision(con,row,{},decision())
     store(con,row,info)
     assert not any("6a" in item for item in sick_requirements_for_row(row,con))
-    row2=filing("ALLOC-M",days=98)
+    row2=filing("ALLOC-M",start=date(2026,5,1),days=98)
     info2=validate_decision(con,row2,{},decision(allocated_days=7))
     store(con,row2,info2)
     assert any("6a" in item for item in sick_requirements_for_row(row2,con))
+
+
+@pytest.mark.parametrize("notice,expected",[(29,True),(30,False),(45,False),(-1,True)])
+def test_maternity_notice_is_advisory(notice,expected):
+    from app.leave_computation import compute_period,validate_new_request
+    start=date(2026,5,1)
+    end=start+timedelta(days=104)
+    calc=compute_period("Maternity Leave",start,end)
+    result=validate_new_request("Maternity Leave",start,end,"full",calc,filed_on=start-timedelta(days=notice))
+    assert any("Filing is less than 30 days" in w for w in result["warnings"]) is expected
+    assert result["calendar_days"]==105
+
+
+def test_distinct_consecutive_cases_and_duplicate_guard(con):
+    from app.maternity_policy import adjacent_maternity_case
+    first=filing(days=60)
+    info=validate_decision(con,first,{},decision("loss"))
+    store(con,first,info)
+    start=date.fromisoformat(first["end_date"])+timedelta(days=1)
+    second=filing("M2",start=start,days=105)
+    assert adjacent_maternity_case(con,second)
+    second_info=validate_decision(con,second,{},decision())
+    assert second_info["case_key"]!=info["case_key"]
+    store(con,second,second_info)
+    with pytest.raises(HTTPException,match="overlaps"):
+        validate_decision(con,filing("DUP",start=start,days=105),{},decision())
+    with pytest.raises(HTTPException,match="overlaps"):
+        validate_decision(con,filing("OVERLAP",start=start-timedelta(days=1),days=105),{},decision())
+
+
+def test_exception_requires_manual_reconciliation(con):
+    row=filing("EX",days=40)
+    info=validate_decision(con,row,{},decision("exception",pay="manual",exception_reason="Signed exceptional determination verified by HR"))
+    assert info["manual_reconciliation"] is True
+    store(con,row,info)
+    assert not maternity_filing_days(con,"1","2026-01-02","2026-01-04","2026-01-02")
