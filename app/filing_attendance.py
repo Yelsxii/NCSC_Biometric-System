@@ -41,6 +41,7 @@ def filing_days(con, employee_code, start, end, today):
           AND COALESCE(r.decision,'pending') NOT IN ('returned','disapproved')
           AND NOT EXISTS(SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=f.id)
           AND NOT EXISTS(SELECT 1 FROM aja_filing_cancellations x WHERE x.filing_id=f.id)
+          AND NOT EXISTS(SELECT 1 FROM filing_void_requests v WHERE v.kind='aja' AND v.reference=f.reference AND v.decision='approved')
         """, (employee_code,start,end)):
         date = row["business_date"]
         actual = row["plan_id"] is not None and row["decision"] == "approved" and not row["pending"] and date <= today
