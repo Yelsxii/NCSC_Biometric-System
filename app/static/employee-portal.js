@@ -4,7 +4,7 @@ let account=null, ajaExportReady=false, epoch=0, zoom=1, fit=true, previewPages=
 let busyFiling=false, historyVersion=0, activeReference='', previewFiling=null, filingHistoryKey='', filingRefreshPending=false;
 // Archive selection reads completionBusy during its initial synchronous sync.
 let completionContext=null,completionBusy=false;
-const filingStatusLabels={pending_authorization:'Pending authorization',authorized:'Authorized',authorization_denied:'Not authorized',scheduled:'Scheduled',awaiting_completion:'Awaiting completion',plan_cancelled:'Plan cancelled',awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
+const filingStatusLabels={pending_authorization:'Pending authorization',authorized:'Authorized',authorization_denied:'Not authorized',scheduled:'Scheduled',awaiting_completion:'Awaiting completion',plan_cancelled:'Plan cancelled',awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending',void_pending:'Void requested',voided:'Voided'};
 function filingStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(filingStatusLabels[status]||'For review');}
 function ajaCancellationKind(f){
   return f.status==='cancelled'?(f.cancellation_request?.decision==='confirmed'?'late':'early'):'';
@@ -613,6 +613,14 @@ function filedDate(value){
 }
 // Same popover and circular action styling as the Employees directory.
 const filingMenu=$('profile-action-menu');
+const voidMenuAction=FilingVoid.menuButton('aja-menu-void');filingMenu.querySelector('#aja-menu-archive').before(voidMenuAction);
+voidMenuAction.addEventListener('click',()=>{
+  const context=filingMenuContext;if(!context||context.owner!==account)return;
+  const row=context.travel||cachedFilings?.find(f=>f.reference===context.reference);
+  if(!row?.can_request_void)return;
+  closeFilingMenu();
+  FilingVoid.requestDialog(context.travel?'travel':'aja',row,call,()=>{if(context.owner===account){historyMessage('Void requested.');if(context.travel)void loadTravelHistory();else void loadFilings();}});
+});
 let filingMenuContext=null, filingActionBusy=false, filingDeleteContext=null, showArchivedFilings=false, cachedFilings=null, employeeArchiveSelection=null, employeeAjaBulkRestoring=false;
 function closeFilingMenu(restore=false){
   const context=filingMenuContext;filingMenuContext=null;
@@ -623,7 +631,7 @@ function closeFilingMenu(restore=false){
   }
 }
 function filingActions(status,canCancel,canRequestCancel){
-  return {download:status!=='cancelled',modify:status!=='cancelled'&&(status==='awaiting_signatures'||!!canCancel||!!canRequestCancel)};
+  return {download:!['cancelled','voided','void_pending'].includes(status),modify:!['cancelled','voided','void_pending'].includes(status)&&(status==='awaiting_signatures'||!!canCancel||!!canRequestCancel)};
 }
 function openFilingMenu(trigger,reference,owner,travel=null){
   if(!owner||owner!==account||filingActionBusy)return;
@@ -640,11 +648,13 @@ function openFilingMenu(trigger,reference,owner,travel=null){
   $('profile-menu-delete').hidden=!available.modify;
   $('profile-menu-delete').querySelector('span').textContent=late?'Request cancellation':cancelApproved?'Cancel filing':'Delete';
   $('aja-menu-download').hidden=!available.download;
-  const archive=$('aja-menu-archive');archive.hidden=trigger.dataset.status!=='cancelled'&&trigger.dataset.archived!=='true';archive.querySelector('span').textContent=trigger.dataset.archived==='true'?'Restore':'Archive';
+  const archive=$('aja-menu-archive');archive.hidden=!['cancelled','voided'].includes(trigger.dataset.status)&&trigger.dataset.archived!=='true';archive.querySelector('span').textContent=trigger.dataset.archived==='true'?'Restore':'Archive';
   if(travel){$('aja-menu-complete').hidden=true;$('aja-menu-download').hidden=true;$('profile-menu-delete').hidden=travel.status!=='pending'||!!travel.archived;$('profile-menu-delete').querySelector('span').textContent='Cancel filing';archive.hidden=!travel.archived&&!travelArchiveEligible(travel);archive.querySelector('span').textContent=travel.archived?'Restore':'Archive';}
   const cancelIcon=$('profile-menu-delete').querySelector('svg');
   cancelIcon.innerHTML=travel||cancelApproved||late?'<circle cx="12" cy="12" r="9"/><path d="m5.65 5.65 12.7 12.7"/>':'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>';
   archive.dataset.action=(travel?travel.archived:trigger.dataset.archived==='true')?'restore':'archive';
+  const voidRow=travel||cachedFilings?.find(f=>f.reference===reference);
+  voidMenuAction.hidden=!voidRow?.can_request_void||!!voidRow.archived;
   filingMenu.showPopover();
   const r=trigger.getBoundingClientRect(),w=filingMenu.offsetWidth,h=filingMenu.offsetHeight;
   filingMenu.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';
@@ -1601,8 +1611,8 @@ travelForm.addEventListener('reset',()=>{travelStart=travelEnd='';closeTravelCal
 
 let travelHistoryRows=[],travelHistoryVersion=0,travelModalRecord=null,travelSaveBusy=false,travelHistoryReady=false,showArchivedTravel=false,travelArchiveBusy=false;
 let travelSelection=null;
-function travelArchiveEligible(r){return ['cancelled','disapproved'].includes(r.status);}
-const travelStatusLabels={pending:'Pending verification',approved:'Verified',disapproved:'Declined',cancelled:'Cancelled'};
+function travelArchiveEligible(r){return ['cancelled','disapproved','voided'].includes(r.status);}
+const travelStatusLabels={pending:'Pending verification',approved:'Verified',disapproved:'Declined',cancelled:'Cancelled',void_pending:'Void requested',voided:'Voided'};
 function resetTravelHistory(){
   travelHistoryVersion++;travelHistoryRows=[];travelHistoryReady=false;travelModalRecord=null;showArchivedTravel=false;travelArchiveBusy=false;travelSelection?.reset();employeeArchiveSelection?.reset();
   $('employee-travel-search').value='';$('employee-travel-filter').value='all';renderTravelHistory();
