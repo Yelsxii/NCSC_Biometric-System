@@ -1393,3 +1393,23 @@
 #leave-review-dialog .leave-adjust-classification.has-leave-adjust>span{grid-column:1;grid-row:1;align-self:center;min-width:0}
 #leave-review-dialog .leave-adjust-classification.has-leave-adjust>strong{grid-column:1 / -1;grid-row:2;min-width:0;overflow-wrap:anywhere}
 #leave-review-dialog .leave-adjust-classification.has-leave-adjust>.leave-adjust-trigger{grid-column:2;grid-row:1;justify-self:end;align-self:start;margin:0}
+
+/* Shared exception-only request and review controls. */
+.filing-void-review{display:grid;gap:8px;padding:12px;border:1px solid rgba(182,150,90,.22);border-radius:11px;background:rgba(250,245,234,.58);min-width:0}
+.filing-void-review h4{margin:0;color:#805616;font-size:12px}
+.filing-void-reason-display{display:grid;gap:4px;overflow-wrap:anywhere;padding:8px;border-radius:7px;background:rgba(255,255,255,.6)}
+.filing-void-reason-display small{color:#6b7890;font-size:11px}
+.filing-void-reason-display strong{color:#344763;font-size:12px;font-weight:600;white-space:pre-wrap}
+.filing-void-review-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.filing-void-review-actions>.button.primary:not(:disabled),.filing-void-dialog .app-dialog-footer>.button.primary:not(:disabled){background:#e9c987;color:#67460f;border-color:transparent}
+.filing-void-art{display:grid;place-items:center;margin:0 auto 10px;width:70px;height:70px;border-radius:20px;background:#f5ead2;color:#a77b32}
+.filing-void-art svg{width:36px;height:36px}
+.filing-void-reason{width:100%;text-align:left;display:grid;gap:5px}
+.filing-void-reason label{font-size:12px;font-weight:600;color:#52688a}
+.filing-void-reason textarea{box-sizing:border-box;width:100%;border:1px solid #e2d6bd;border-radius:8px;background:#fffaf2;color:#594524;padding:8px 10px;resize:vertical;font:inherit}
+.filing-void-correction{font-size:11px;color:#667b98;text-align:right}
+.filing-void-correction summary{cursor:pointer}
+.filing-void-correction button{margin-top:6px;font-size:11px;color:#805616}
+.filing-void-menu{color:#805616!important}
+:is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status,.travel-status)[data-status=void_pending]{background:#f4e5c7;color:#805616;--filing-status-bg:#f4e5c7;--filing-status-ink:#805616}
+:is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status,.travel-status)[data-status=voided]{background:#e6e8ec;color:#657083;--filing-status-bg:#e6e8ec;--filing-status-ink:#657083}
