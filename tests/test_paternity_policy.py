@@ -57,3 +57,20 @@ def test_pending_cancel_and_partial_completion(con):
     assert case_context(con,"E",2)["remaining"]==6
     con.execute("UPDATE leave_applications SET status='deferred' WHERE reference='A'")
     assert case_context(con,"E",2)["remaining"]==7
+
+
+def test_group_intermitttent_dates():
+    from app.paternity_policy import group_dates
+    assert group_dates([date(2027,1,11),date(2027,1,12),date(2027,1,15)])==[(date(2027,1,11),date(2027,1,12)),(date(2027,1,15),date(2027,1,15))]
+    with pytest.raises(HTTPException):
+        group_dates([date(2027,1,11)]*2)
+
+def test_fifth_and_inconsistent_delivery(con):
+    value=calc("2026-12-21")
+    store(con,"A","pending",value)
+    with pytest.raises(HTTPException):
+        validate_request(con,"E",5,date(2027,1,1),calc("2027-01-04"))
+    with pytest.raises(HTTPException):
+        validate_request(con,"E",2,date(2027,1,1),calc("2027-01-04"))
+    with pytest.raises(HTTPException):
+        validate_request(con,"E",1,date(2027,1,1),calc("2027-01-04"))
