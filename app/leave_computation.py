@@ -142,6 +142,8 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
         # aggregate cap during HR verification, not from a guessed calendar.
         if calculation["working_days"] is not None and calculation["working_days"] > 7:
             calculation["warnings"].append("Ordinary allocation is limited to seven days; exceptional remaining-benefit claims require HR reconciliation.")
+    if leave_type == "Paternity Leave" and session != "full":
+        raise ValueError("Paternity Leave in this pilot is filed as full working days. Contact HR for other arrangements.")
     working = calculation["working_days"]
     if calculation["mode"] == "working" and working == 0:
         raise ValueError("Select a period with at least one scheduled working day.")
