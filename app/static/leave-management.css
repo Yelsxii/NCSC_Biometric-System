@@ -1334,5 +1334,13 @@
 #leave-review-dialog #leave-outcome-controls{flex:0 0 auto}
 
 
-#leave-review-dialog #leave-defer-confirmation{text-align:justify;text-align-last:left;overflow-wrap:break-word}
+#leave-review-dialog #leave-defer-confirmation{text-align:left;text-align-last:auto;word-spacing:normal;letter-spacing:normal;overflow-wrap:break-word}
 #leave-review-dialog #leave-defer-row{box-sizing:border-box}
+
+/* Keep the action row anchored. Only the note slot expands or collapses. */
+#leave-review-dialog #leave-defer-row{gap:0}
+#leave-review-dialog #leave-defer-note-slot{display:grid;grid-template-rows:0fr;min-height:0;opacity:0;visibility:hidden;margin-bottom:0;transition:grid-template-rows 250ms cubic-bezier(.22,.75,.25,1),opacity 180ms ease,margin-bottom 250ms cubic-bezier(.22,.75,.25,1),visibility 0s linear 250ms}
+#leave-review-dialog #leave-defer-note-slot>div{min-height:0;overflow:hidden}
+#leave-review-dialog #leave-defer-row[data-confirming] #leave-defer-note-slot{grid-template-rows:1fr;opacity:1;visibility:visible;margin-bottom:6px;transition-delay:0s}
+#leave-review-dialog #leave-defer-error:not(.hidden){margin-bottom:6px}
+@media(prefers-reduced-motion:reduce){#leave-review-dialog #leave-defer-note-slot{transition:none}}

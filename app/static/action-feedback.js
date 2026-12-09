@@ -45,48 +45,43 @@ function beginActionFeedback(buttonId,loadingText,successText,negative=false,exp
 
 
 
-/* Inline confirmation changes share restrained motion in both portals.
-   The underlying state changes synchronously. Animations never gate a
-   decision, delay a request, or leave hidden buttons keyboard-accessible. */
+/* Animate action changes horizontally. Notes have independent reveal motion.
+   Never resize the containing footer or translate a button vertically. */
 const filingTransitionAnimations=new WeakMap();
-function animateFilingChange(root,change,resize=false){
+function animateFilingChange(root,change){
   if(!root||typeof root.animate!=="function"||matchMedia("(prefers-reduced-motion: reduce)").matches||!root.getClientRects().length){
     change();return;
   }
-  const selector="button,#leave-defer-confirmation,#leave-reason-field";
-  const elements=()=>root.matches("button")?[root]:[...root.querySelectorAll(selector)];
+  const elements=()=>root.matches("button")?[root]:[...root.querySelectorAll("button,#leave-reason-field")];
   const visible=node=>node.getClientRects().length>0&&getComputedStyle(node).visibility!=="hidden";
-  const before=new Map(elements().filter(visible).map(node=>[node,{rect:node.getBoundingClientRect(),text:node.textContent}]));
-  const oldBounds=root.getBoundingClientRect();
+  const before=new Map(elements().filter(visible).map(node=>[node,{rect:node.getBoundingClientRect(),text:node.textContent,parent:node.parentElement}]));
   filingTransitionAnimations.get(root)?.forEach(a=>a.cancel());
   change();
   if(!root.getClientRects().length)return;
-  const newBounds=root.getBoundingClientRect(),animations=[];
-  const timing={duration:250,easing:"cubic-bezier(.22,.75,.25,1)"};
-  const play=(node,frames,options=timing)=>{animations.push(node.animate(frames,options));};
-  if(resize&&Math.abs(oldBounds.height-newBounds.height)>1){
-    play(root,[{height:oldBounds.height+"px",overflow:"clip"},{height:newBounds.height+"px",overflow:"clip"}]);
-  }
-  const previousButtons=[...before].filter(([node])=>node.matches("button"));
-  for(const node of elements().filter(visible)){
-    const prior=before.get(node),rect=node.getBoundingClientRect();
-    if(node===root&&node.matches("button")){
-      if(prior&&prior.text!==node.textContent)play(node,[{width:prior.rect.width+"px",opacity:.65},{width:rect.width+"px",opacity:1}]);
+  // Measure the final positions before starting any animation.
+  const after=elements().filter(visible).map(node=>({node,rect:node.getBoundingClientRect()}));
+  const animations=[],timing={duration:250,easing:"cubic-bezier(.22,.75,.25,1)"};
+  const play=(node,frames,options=timing)=>animations.push(node.animate(frames,options));
+  const center=rect=>rect.left+rect.width/2;
+  for(const {node,rect} of after){
+    const prior=before.get(node);
+    if(!node.matches("button")){
+      if(!prior)play(node,[{opacity:0},{opacity:1}],{...timing,duration:190});
       continue;
     }
-    if(!prior){
-      if(node.matches("button")){
-        const origin=previousButtons.length===1?previousButtons[0][1].rect:null;
-        const dx=origin?(origin.left+origin.width/2)-(rect.left+rect.width/2):0;
-        play(node,[{opacity:0,transform:"translate("+dx+"px, 3px) scale(.96)"},{opacity:1,transform:"translate(0,0) scale(1)"}]);
-      }else{
-        play(node,[{opacity:0,clipPath:"inset(100% 0 0 0)",transform:"translateY(4px)"},{opacity:1,clipPath:"inset(0 0 0 0)",transform:"translateY(0)"}]);
-      }
-    }else if(node.matches("button")){
-      const dx=prior.rect.left-rect.left,dy=resize?0:prior.rect.top-rect.top;
-      if(Math.abs(dx)>1||Math.abs(dy)>1||prior.text!==node.textContent){
-        play(node,[{opacity:prior.text!==node.textContent ? .7 : 1,transform:"translate("+dx+"px,"+dy+"px)"},{opacity:1,transform:"translate(0,0)"}]);
-      }
+    if(node===root){
+      if(prior&&prior.text!==node.textContent)play(node,[{width:prior.rect.width+"px",opacity:.75},{width:rect.width+"px",opacity:1}]);
+      continue;
+    }
+    const oldGroup=[...before].filter(([b,p])=>b.matches("button")&&p.parent===node.parentElement).map(([,p])=>p.rect).sort((a,b)=>a.left-b.left);
+    const newGroup=after.filter(x=>x.node.matches("button")&&x.node.parentElement===node.parentElement);
+    // A pair spreads left from the original right-hand action. Returning to
+    // one action starts at the former Back position and travels right.
+    const origin=prior?.rect||(newGroup.length===1?oldGroup[0]:oldGroup.at(-1));
+    const dx=origin?center(origin)-center(rect):0;
+    const changed=!prior||prior.text!==node.textContent;
+    if(Math.abs(dx)>1||changed){
+      play(node,[{opacity:changed ? .65 : 1,transform:"translateX("+dx+"px)"},{opacity:1,transform:"translateX(0px)"}]);
     }
   }
   filingTransitionAnimations.set(root,animations);

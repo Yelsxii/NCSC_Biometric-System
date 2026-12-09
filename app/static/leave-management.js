@@ -1588,7 +1588,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-defer-row").removeAttribute("data-confirming");
     $("leave-defer-row").hidden=!selected?.can_defer;
     $("leave-defer-start").hidden=false;
-    $("leave-defer-confirmation").hidden=true;
+    $("leave-defer-note-slot").setAttribute("aria-hidden","true");
     $("leave-defer-back").hidden=true;
     $("leave-defer-confirm").hidden=true;
     error("leave-defer-error","");
@@ -1606,15 +1606,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         deferConfirming=true;
         $("leave-defer-row").setAttribute("data-confirming","");
         $("leave-defer-start").hidden=true;
-        $("leave-defer-confirmation").hidden=false;
+        $("leave-defer-note-slot").setAttribute("aria-hidden","false");
         $("leave-defer-back").hidden=false;
         $("leave-defer-confirm").hidden=false;
         $("leave-outcome-verified").checked=false;
         syncOutcomeActions();
-      },true);
+      });
       $("leave-defer-confirm").focus({preventScroll:true});
     });
-    $("leave-defer-back").addEventListener("click",()=>{if(!busy){animateFilingChange($("leave-defer-row"),()=>{resetDeferChoice();syncOutcomeActions();},true);$("leave-defer-start").focus({preventScroll:true});}});
+    $("leave-defer-back").addEventListener("click",()=>{if(!busy){animateFilingChange($("leave-defer-row"),()=>{resetDeferChoice();syncOutcomeActions();});$("leave-defer-start").focus({preventScroll:true});}});
     $("leave-defer-confirm").addEventListener("click",async()=>{
       if(busy||!deferConfirming||!selected?.can_defer)return;
       const owner=identity(),token=generation,ref=selected.reference,button=$("leave-defer-confirm");
