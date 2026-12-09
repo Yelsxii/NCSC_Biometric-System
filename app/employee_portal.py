@@ -1012,9 +1012,9 @@ def employee_leave_credits(response: Response,user=Depends(employee_user)):
 
 @router.get("/api/employee-portal/leave/computation")
 def employee_leave_computation(leave_type: str,start_date: CalendarDate,end_date: CalendarDate,response: Response,
-                               session: str="full",detail_option: str="",allocated_days: int=0,details: str="",user=Depends(employee_user)):
+                               session: str="full",detail_option: str="",allocated_days: int=0,details: str="",paternity_delivery: int | None=None,user=Depends(employee_user)):
     response.headers["Cache-Control"]="no-store"
-    return quote_leave(leave_type,start_date,end_date,session,detail_option,allocated_days,user["employee_code"],details)
+    return quote_leave(leave_type,start_date,end_date,session,detail_option,allocated_days,user["employee_code"],details,paternity_delivery)
 
 
 @router.get("/api/employee-portal/leave/applications")
