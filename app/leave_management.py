@@ -174,6 +174,8 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 check_filing_eligibility(con,employee_code,effective)
             calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
             calculation = validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
+            if effective=="Sick Leave":
+                sick_chain_warning(con,employee_code,start_date,end_date,session,calculation)
             credit_quote(con,employee_code,effective,start_date,end_date,vacation_eligibility_note(con,calculation,effective,employee_code))
             apply_forced_quote(con,employee_code,effective,start_date,end_date,session,calculation)
             # Display evidence only on the live quote. Do not treat it as a
@@ -306,11 +308,60 @@ def list_leaves(code=None):
                 "recommendation":recommendations.get(row["reference"])})
     return {"applications":output}
 
-def sick_requirements_for_row(row):
+def sick_chain(con,code,start,end,reference=None):
+    """Find potentially connected full-day absences; continuity is verified by HR."""
+    first,last=start,end
+    connected=[]
+    candidates=con.execute("""SELECT a.reference,a.start_date,a.end_date,c.calculation_json,
+        EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS used
+        FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
+        WHERE a.employee_code=? AND a.leave_type='Sick Leave' AND a.session='full'
+        AND a.status IN ('pending','recommended','approval_recorded') AND a.reference<>?
+        ORDER BY a.start_date""",(code,reference or "")).fetchall()
+    changed=True
+    while changed:
+        changed=False
+        for item in candidates:
+            if item["reference"] in connected:
+                continue
+            lo,hi=date.fromisoformat(item["start_date"]),date.fromisoformat(item["end_date"])
+            if item["used"]:
+                calc=json.loads(item["calculation_json"] or "{}")
+                actual=calc.get("verified_utilization_dates")
+                planned=calc.get("chargeable_dates")
+                # Do not infer continuity through dates explicitly not utilized.
+                if actual is not None and (planned is None or set(actual)!=set(planned)):
+                    continue
+            if lo<=last+timedelta(days=1) and hi>=first-timedelta(days=1):
+                first,last=min(first,lo),max(last,hi)
+                connected.append(item["reference"])
+                changed=True
+    return first,last,connected
+
+
+def sick_requirements_for_row(row,con=None):
     if row["leave_type"] != "Sick Leave":
         return []
-    return sick_document_requirements(date.fromisoformat(row["start_date"]),
-        date.fromisoformat(row["end_date"]), filed_date_manila(row), row["session"])
+    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    requirements=sick_document_requirements(start,end,filed_date_manila(row),row["session"])
+    if con is not None and row["session"]=="full":
+        first,last,links=sick_chain(con,row["employee_code"],start,end,row["reference"])
+        if links:
+            span=(last-first).days+1
+            if span>5 and not any("Medical certificate" in x for x in requirements):
+                requirements.append("Verify continuity with adjacent Sick Leave; medical certificate or applicable affidavit if continuous")
+            if span>=30 and not any("Clearance" in x for x in requirements):
+                requirements.append("Verify applicable accountability clearance if continuous absence reaches 30 calendar days")
+    return requirements
+
+
+def sick_chain_warning(con,code,start,end,session,calculation):
+    if session!="full" or not code:
+        return
+    first,last,links=sick_chain(con,code,start,end)
+    if links:
+        calculation["warnings"].append("Potential extension of adjacent Sick Leave ("+", ".join(links)+"). HR verifies continuous absence and combined documentary requirements.")
+        calculation["potential_extension_references"]=links
 
 
 def sick_completion(con,row,calc,payload):
@@ -369,10 +420,11 @@ def get_leave(reference, code=None):
             WHERE reference=? AND actor_kind='hr' AND action IN ('recommend','recommend_disapproval')
             ORDER BY id DESC LIMIT 1""", (reference,)).fetchone() if row is not None else None
         state=lifecycle(con,row) if row is not None else {}
+        requirements=sick_requirements_for_row(row,con) if row is not None else []
         if row is not None:
-            state["supporting_documents_recorded"]=bool(con.execute(
-                "SELECT 1 FROM leave_application_events WHERE reference=? AND action='supporting_documents_verified'",
-                (reference,)).fetchone())
+            state["supporting_documents_recorded"]=not requirements or bool(con.execute(
+                "SELECT 1 FROM leave_application_events WHERE reference=? AND action='supporting_documents_verified' AND note=?",
+                (reference,"; ".join(requirements))).fetchone())
         calculation=calculation_for_row(con,row) if row is not None else None
         if row is not None and row["leave_type"]=="Sick Leave" and (state["can_approve_and_complete"] or state["can_confirm_utilization"]):
             fresh=compute_from_calendar(con,"Sick Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
@@ -386,7 +438,7 @@ def get_leave(reference, code=None):
             mandatory["reported"]=mandatory_report(con,row["employee_code"],mandatory["year"])
     if row is None:
         raise HTTPException(404, "Leave application not found.")
-    return view(row, True) | state | {"calculation":calculation, "document_requirements":sick_requirements_for_row(row)} | {"recommendation": recommendation["action"] if recommendation else None,
+    return view(row, True) | state | {"calculation":calculation, "document_requirements":requirements} | {"recommendation": recommendation["action"] if recommendation else None,
                               "recommendation_note": recommendation["note"] if recommendation else ""}
 
 def submit_leave(payload, user):
@@ -399,10 +451,15 @@ def submit_leave(payload, user):
         # Pending and recorded approvals reserve dates. Separate AM/PM on one
         # date is permitted. Entitlement, holidays and other filing conflicts
         # still require HR review in this pilot.
-        rows = con.execute("""SELECT start_date,end_date,session FROM leave_applications
-            WHERE employee_code=? AND status IN ('pending','recommended','approval_recorded')
-            AND start_date<=? AND end_date>=?""", (code, end, start)).fetchall()
+        rows = con.execute("""SELECT a.start_date,a.end_date,a.session,c.calculation_json,
+            EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS utilized
+            FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
+            WHERE a.employee_code=? AND a.status IN ('pending','recommended','approval_recorded')
+            AND a.start_date<=? AND a.end_date>=?""", (code, end, start)).fetchall()
         for row in rows:
+            verified=json.loads(row["calculation_json"] or "{}").get("verified_utilization_dates") if row["utilized"] else None
+            if verified is not None and not any(start<=d<=end for d in verified):
+                continue
             if (start == end == row["start_date"] == row["end_date"]
                     and payload.session != "full" and row["session"] != "full"
                     and payload.session != row["session"]):
@@ -413,6 +470,8 @@ def submit_leave(payload, user):
             check_filing_eligibility(con,code,effective)
             calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
             calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
+            if effective=="Sick Leave":
+                sick_chain_warning(con,code,payload.start_date,payload.end_date,payload.session,calculation)
             vacation_eligibility_note(con,calculation,effective,code)
             credit_quote(con,code,effective,payload.start_date,payload.end_date,calculation)
             apply_forced_quote(con,code,effective,payload.start_date,payload.end_date,payload.session,calculation)
@@ -487,10 +546,10 @@ def resolve_leave_outcome(reference,payload,actor):
         elif action=="confirm_utilization":
             if not state["can_confirm_utilization"]:
                 raise HTTPException(409,"Confirm only once, after the approved period ends and cancellation is resolved.")
-            requirements=sick_requirements_for_row(row)
+            requirements=sick_requirements_for_row(row,con)
             if requirements and not con.execute(
-                    "SELECT 1 FROM leave_application_events WHERE reference=? AND action='supporting_documents_verified'",
-                    (reference,)).fetchone():
+                    "SELECT 1 FROM leave_application_events WHERE reference=? AND action='supporting_documents_verified' AND note=?",
+                    (reference,"; ".join(requirements))).fetchone():
                 if not payload.supporting_documents_verified:
                     raise HTTPException(422,"Verify applicable supporting documents together with actual utilization.")
                 con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
@@ -534,7 +593,7 @@ def review_leave(reference,payload,actor):
         if not combined and (payload.actual_dates is not None or payload.authorized_unpaid_days):
             raise HTTPException(422,"Actual dates and unpaid days require a completed Sick Leave period.")
         combined_calc=sick_completion(con,row,calculation_for_row(con,row),payload) if combined else None
-        requirements = sick_requirements_for_row(row)
+        requirements = sick_requirements_for_row(row,con)
         if payload.action in ("recommend","record_approved") and requirements:
             if not payload.supporting_documents_verified:
                 raise HTTPException(422,"Verify the applicable supporting documents before recording approval.")
