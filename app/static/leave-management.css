@@ -1384,3 +1384,12 @@
 @media(prefers-reduced-motion:reduce){#leave-review-dialog .leave-adjust-panel{animation:none}#leave-review-dialog .leave-adjust-date,#leave-review-dialog .leave-adjust-trigger{transition:none}}
 
 #leave-review-dialog .leave-adjust-summary[data-warning=true]{color:#987128}
+
+
+/* Keep utilization adjustment at the top-right of the entire details card. */
+#leave-review-dialog .admin-aja-review-result .leave-adjust-classification.has-leave-adjust{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;row-gap:3px;align-items:start;min-width:0;
+}
+#leave-review-dialog .leave-adjust-classification.has-leave-adjust>span{grid-column:1;grid-row:1;align-self:center;min-width:0}
+#leave-review-dialog .leave-adjust-classification.has-leave-adjust>strong{grid-column:1 / -1;grid-row:2;min-width:0;overflow-wrap:anywhere}
+#leave-review-dialog .leave-adjust-classification.has-leave-adjust>.leave-adjust-trigger{grid-column:2;grid-row:1;justify-self:end;align-self:start;margin:0}
