@@ -1561,3 +1561,12 @@
 @media(prefers-reduced-motion:reduce){.workspace #leave-pilot-panel #leave-allocation-controls,.workspace #leave-pilot-panel #leave-allocation-controls .leave-allocation-days-slot{transition:none;transform:none}}
 .workspace #leave-pilot-panel #leave-summary-entitlement-field{margin-top:8px}
 .workspace #leave-pilot-panel #leave-summary-entitlement{font-size:12px;font-weight:650;line-height:1.4;color:#385780;overflow-wrap:anywhere}
+
+/* Compact delivery declaration, scoped to Paternity Leave. */
+.workspace #leave-pilot-panel #leave-paternity-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}
+.workspace #leave-pilot-panel #leave-paternity-fields[hidden]{display:none!important}
+.workspace #leave-pilot-panel #leave-paternity-fields>*{min-width:0}
+.workspace #leave-pilot-panel #leave-paternity-date{box-sizing:border-box;width:100%;min-width:0}
+.workspace #leave-pilot-panel #leave-paternity-summary{margin-top:8px}
+.workspace #leave-pilot-panel #leave-paternity-summary small{font-size:11px;color:#526783}
+@container(max-width:420px){.workspace #leave-pilot-panel #leave-paternity-fields{grid-template-columns:1fr}}
