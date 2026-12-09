@@ -88,10 +88,17 @@ class LeaveInput(BaseModel):
         if ((options and self.detail_option not in options and not (self.leave_type == "Maternity Leave" and not self.detail_option))
                 or (not options and self.detail_option)):
             raise ValueError("Select the applicable leave details.")
-        if self.leave_type == "Vacation Leave" and self.detail_option == "Abroad" and not self.details:
-            raise ValueError("Specify the foreign country or destination.")
-        if self.leave_type == "Others" and not self.details:
-            raise ValueError("Specify the other leave type.")
+        # Section 6.B: require complete location/illness entries for new filings.
+        # Domestic location is an office form-completeness rule, not a new CSC entitlement rule.
+        if self.leave_type in ("Vacation Leave", "Special Privilege Leave") and not self.details.strip():
+            raise ValueError("Specify the foreign country or destination." if self.detail_option == "Abroad" else "Specify the location within the Philippines.")
+        if self.leave_type in ("Sick Leave", "Special Leave Benefits for Women") and not self.details.strip():
+            raise ValueError("Specify the illness for Section 6.B.")
+        if self.leave_type == "Others":
+            if not self.details.strip():
+                raise ValueError("Specify the other leave type.")
+            if " ".join(self.details.split()).casefold() in ("monetization", "monetization of leave credits", "terminal leave"):
+                raise ValueError("Monetization and terminal leave require separate HR processing; do not file them as ordinary leave.")
         # For types without a corresponding Form 6 text slot, details are
         # optional application notes only. The print renderer leaves them off
         # the official form; authorized application detail views retain them.
