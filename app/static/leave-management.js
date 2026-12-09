@@ -1089,9 +1089,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         finally{if(epoch===quoteEpoch&&owner===identity()){quotePending=false;refreshForm();}}
       },160);
     }
-    const note=$("leave-computation-note");
     text("leave-summary-days-label",quoteResult?.summary_label||"Working days");
     text("leave-summary-days",quotePending?"…":quoteResult?.summary_days==null?"—":String(quoteResult.summary_days));
+    renderQuoteNotes(d);
+    return !!key&&!quotePending&&!!quoteResult&&!quoteResult.error;
+  }
+  function renderQuoteNotes(d){
+    const note=$("leave-computation-note");
     let items=quoteResult?.error?[{kind:"error",message:quoteResult.error}]:[
       {kind:"guidance",message:quoteResult?.instruction},
       ...(quoteResult?.warnings||[]).map(message=>({kind:"warning",message}))
@@ -1120,7 +1124,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       }));
     }
     note.hidden=!items.length;
-    return !!key&&!quotePending&&!!quoteResult&&!quoteResult.error;
   }
   // Concise planning guidance, not a balance, eligibility decision or new form field.
   const leavePlanningNotes={
@@ -1140,6 +1143,27 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "Adoption Leave":["Based on the applicable adoption entitlement.","Requirement","Confirm eligibility and supporting authority with HR."],
     "Others":["Based on the applicable leave policy.","Requirement","Confirm supporting requirements with HR."]
   };
+  function refreshAllocation(leaveType,allocation){
+    const allocateToggle=$("leave-allocating-toggle"),mother=leaveType==="Maternity Leave";
+    if(!mother)allocateToggle.checked=false;
+    $("leave-allocating-field").hidden=!mother;
+    $("leave-allocating-field").classList.toggle("is-selected",mother&&allocateToggle.checked);
+    const showAllocation=allocation||(mother&&allocateToggle.checked);
+    $("leave-allocation-guidance").hidden=!(mother||leaveType==="Others");
+    $("leave-use-allocation").hidden=leaveType!=="Others"||allocation;
+    const allocationReveal=$("leave-allocation-reveal");
+    if(allocationReveal){
+      if(allocationReveal.classList.contains("is-open")!==showAllocation){
+        allocationReveal.inert=!showAllocation;
+        allocationReveal.setAttribute("aria-hidden",String(!showAllocation));
+        allocationReveal.classList.toggle("is-open",showAllocation);
+      }
+    }else{
+      $("leave-allocation-guidance").querySelector(".leave-allocation-document").hidden=!showAllocation;
+    }
+    const hint=$("leave-allocation-hint"),message=mother?"Submit a signed Form 6a and applicable supporting documents to HR.":allocation?"Present the approved Form 6a and requested dates to HR.":"";
+    if(hint.textContent!==message)hint.textContent=message;
+  }
   function refreshForm(){
     if(!form)return;
     syncEligibleTypes();
@@ -1164,22 +1188,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0);
     const allocation=isAllocation(d.leave_type,d.details);
-    const allocateToggle=$("leave-allocating-toggle"),mother=d.leave_type==="Maternity Leave";
-    if(!mother)allocateToggle.checked=false;
-    $("leave-allocating-field").hidden=!mother;
-    $("leave-allocating-field").classList.toggle("is-selected",mother&&allocateToggle.checked);
-    const showAllocation=allocation||(mother&&allocateToggle.checked);
-    $("leave-allocation-guidance").hidden=!(mother||d.leave_type==="Others");
-    $("leave-use-allocation").hidden=d.leave_type!=="Others"||allocation;
-    const allocationReveal=$("leave-allocation-reveal");
-    if(allocationReveal){
-      allocationReveal.classList.toggle("is-open",showAllocation);
-      allocationReveal.inert=!showAllocation;
-      allocationReveal.setAttribute("aria-hidden",String(!showAllocation));
-    }else{
-      $("leave-allocation-guidance").querySelector(".leave-allocation-document").hidden=!showAllocation;
-    }
-    $("leave-allocation-hint").textContent=mother?"Submit a signed Form 6a and applicable supporting documents to HR.":allocation?"Present the approved Form 6a and requested dates to HR.":"";
+    refreshAllocation(d.leave_type,allocation);
     text("leave-summary-type",allocation?"Others · "+allocationLabel:d.leave_type);
     text("leave-summary-start",dateText(s));text("leave-summary-end",dateText(e));
     // Reuse the AJA route animation. Do not replay it on unrelated edits.
@@ -1192,7 +1201,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-submit").disabled=busy||!identity()||!allowedTypes().includes(d.leave_type)||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
   }
   if(form){
-    $("leave-allocating-toggle").addEventListener("change",refreshForm);
+    const allocationToggle=$("leave-allocating-toggle");
+    allocationToggle.addEventListener("change",()=>{
+      const leaveType=form.elements.leave_type.value;
+      refreshAllocation(leaveType,isAllocation(leaveType,form.elements.details.value));
+      renderQuoteNotes({leave_type:leaveType});
+    });
     $("leave-download-allocation").addEventListener("click",async()=>{
       const button=$("leave-download-allocation"),label=button.querySelector("span"),note=$("leave-allocation-download-error"),owner=identity();
       if(button.disabled||!owner)return;
@@ -1209,7 +1223,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     });
     $("leave-use-allocation").addEventListener("click",()=>{if(form.elements.leave_type.value==="Others"){form.elements.details.value=allocationLabel;refreshForm();}});
     form.elements.leave_type.addEventListener("change",()=>{updateOptions();refreshForm()});
-    form.addEventListener("input",refreshForm);form.addEventListener("change",refreshForm);
+    const refreshFromField=e=>{if(e.target!==allocationToggle)refreshForm();};
+    form.addEventListener("input",refreshFromField);form.addEventListener("change",refreshFromField);
     form.addEventListener("reset",()=>{closePickers();queueMicrotask(()=>{error("leave-form-error","");updateOptions();refreshForm();});});
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(busy||$("leave-submit").disabled)return;
