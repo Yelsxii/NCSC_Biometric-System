@@ -6,7 +6,7 @@
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
   const labels={"pending":"For approval","recommended":"For approval","returned":"Returned","approval_recorded":"Approved","disapproval_recorded":"Disapproved","cancelled":"Cancelled","deferred":"Deferred"};
   const statusKey=r=>r.cancellation_requested?(r.cancellation_overdue?"cancellation_overdue":"cancellation_requested"):r.status;
-  const statusLabel=r=>r.cancellation_requested?(r.cancellation_overdue?"Cancellation overdue":"Cancellation pending"):r.status==="cancelled"?(r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?(r.leave_type==="Sick Leave"?"Completed":"Utilization confirmed"):r.can_confirm_utilization?"Awaiting utilization":(labels[r.status]||"For review");
+  const statusLabel=r=>r.utilization_voided?"Voided":r.cancellation_requested?(r.cancellation_overdue?"Cancellation overdue":"Cancellation pending"):r.status==="cancelled"?(r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?(r.leave_type==="Sick Leave"?"Completed":"Utilization confirmed"):r.can_confirm_utilization?"Awaiting utilization":(labels[r.status]||"For review");
   const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave","Wellness Leave"]); // legacy records retain their purpose
   const allocationLabel="Allocated Maternity Leave";
   const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
@@ -359,7 +359,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const cell=tr.insertCell();cell.className="directory-action-cell";
       const button=document.createElement("button");button.type="button";button.dataset.leaveReference=r.reference;
       if(admin){
-        const review=["pending","recommended"].includes(r.status)||r.cancellation_requested||r.can_confirm_utilization||r.can_defer;button.className="button "+(review?"primary":"outline")+" row-action admin-aja-review-action";button.dataset.actionKind=review?"review":"view";button.textContent=review?"Review":"View";
+        const review=["pending","recommended"].includes(r.status)||r.cancellation_requested||r.can_confirm_utilization||r.can_defer||r.can_void_completed;button.className="button "+(review?"primary":"outline")+" row-action admin-aja-review-action";button.dataset.actionKind=review?"review":"view";button.textContent=review?"Review":"View";
         button.setAttribute("aria-label",button.textContent+" "+r.reference);button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","leave-review-dialog");
         button.addEventListener("click",()=>open(r.reference));
       }else{
@@ -1421,13 +1421,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     if(r.status==="deferred"){
       const result=document.createElement("div"),label=document.createElement("strong"),date=document.createElement("span");
-      result.className="leave-deferred-result";label.textContent="No credits deducted";
+      result.className="leave-deferred-result";label.textContent=r.utilization_voided?"Utilization voided":"No credits deducted";
       date.textContent=r.deferred_at?filedText(r.deferred_at):"";
       if(date.textContent)date.title="Deferred on "+date.textContent;
       result.append(label,date);history.append(result);
     }
     if(r.utilization_confirmed)field("Leave outcome",statusLabel(r));
-    if(r.calculation?.verified_utilization_dates?.length)field("Verified absence dates",r.calculation.verified_utilization_dates.map(dateText).join(", "));
+    if(r.calculation?.verified_utilization_dates?.length)field(r.utilization_voided?"Previously verified dates":"Verified absence dates",r.calculation.verified_utilization_dates.map(dateText).join(", "));
+    if(r.utilization_voided){
+      const correction=r.calculation?.voided_utilization;
+      const restored=Object.entries(correction?.restored_credits||{}).map(([bucket,days])=>count(days)+" "+({sick:"SL",vacation:"VL",wellness:"Wellness",special_privilege:"SPL",solo_parent:"Solo Parent",emergency:"Calamity"}[bucket]||bucket)+" day(s)");
+      field("Credit correction",restored.length?restored.join(" · ")+" restored":"No linked credit deduction");
+      field("Correction reason",correction?.reason);
+    }
     field("Previous office reference",r.decision_reference);
     history.hidden=!history.childElementCount;
   }
@@ -1702,27 +1708,35 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function resetDeferChoice(){
     if(!admin)return;
     closeLeaveDefer(true);
-    $("leave-defer-row").hidden=!selected?.can_defer;
+    $("leave-defer-row").hidden=!(selected?.can_defer||selected?.can_void_completed);
+    $("leave-defer-start").textContent=selected?.can_void_completed?"Void leave":"Defer leave";
     error("leave-defer-error","");
   }
   function syncOutcomeActions(){
     if(!admin)return;
     for(const id of ["leave-outcome-confirm","leave-outcome-cancel","leave-outcome-decline"])
       $(id).disabled=busy||!!deferContext||!$("leave-outcome-verified").checked||(id==="leave-outcome-confirm"&&!sickAdjustmentValid());
-    $("leave-defer-start").disabled=busy||!!deferContext||!selected?.can_defer;
+    $("leave-defer-start").disabled=busy||!!deferContext||!(selected?.can_defer||selected?.can_void_completed);
   }
   if(admin){
     const deferModal=$("leave-defer-dialog"),deferBack=$("leave-defer-back"),deferSubmit=$("leave-defer-confirm");
     $("leave-defer-start").addEventListener("click",()=>{
-      if(busy||writing||archiveBusy||!selected?.can_defer||!identity()||!dialog.open||deferModal.open)return;
-      deferContext={owner:identity(),token:generation,reference:selected.reference,trigger:$("leave-defer-start")};
+      if(busy||writing||archiveBusy||!(selected?.can_defer||selected?.can_void_completed)||!identity()||!dialog.open||deferModal.open)return;
+      const voiding=!!selected.can_void_completed;
+      deferContext={owner:identity(),token:generation,reference:selected.reference,trigger:$("leave-defer-start"),voiding};
+      text("leave-defer-heading",voiding?"Void completed leave?":"Defer leave?");
+      text("leave-defer-description",voiding?"Confirm the authorized correction of this completed filing. Linked credits will be restored only if safe. Reconcile any external payroll or paper records separately.":"Confirm that the approved leave was not utilized. No leave credits will be deducted.");
+      $("leave-void-reason-field").hidden=!voiding;
+      $("leave-void-reason").value="";
+      deferSubmit.textContent=voiding?"Void leave":"Defer leave";
       text("leave-defer-reference",selected.reference);
       error("leave-defer-error","");
-      deferBack.disabled=deferSubmit.disabled=false;
+      deferBack.disabled=false;deferSubmit.disabled=voiding;
       $("leave-outcome-verified").checked=false;
       deferModal.showModal();syncOutcomeActions();
       deferBack.focus({preventScroll:true});
     });
+    $("leave-void-reason").addEventListener("input",()=>{if(deferContext?.voiding&&!writing)deferSubmit.disabled=$("leave-void-reason").value.trim().length<3;});
     deferBack.addEventListener("click",()=>closeLeaveDefer());
     deferModal.addEventListener("cancel",e=>{e.preventDefault();closeLeaveDefer();});
     deferModal.addEventListener("click",e=>{
@@ -1730,18 +1744,20 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     });
     deferSubmit.addEventListener("click",async()=>{
       const context=deferContext;
-      if(busy||!context||!deferModal.open||!isCurrent(context.owner,context.token)||selected?.reference!==context.reference||!selected?.can_defer)return;
-      const feedback=beginActionFeedback(deferSubmit,"Deferring…","Deferred");
+      if(busy||!context||!deferModal.open||!isCurrent(context.owner,context.token)||selected?.reference!==context.reference||!(context.voiding?selected?.can_void_completed:selected?.can_defer))return;
+      const note=context.voiding?$("leave-void-reason").value.trim():"HR confirmed the original leave was not utilized.";
+      if(context.voiding&&note.length<3)return;
+      const feedback=beginActionFeedback(deferSubmit,context.voiding?"Voiding…":"Deferring…",context.voiding?"Voided":"Deferred");
       writing=true;setBusy(true);deferSubmit.disabled=deferBack.disabled=true;error("leave-defer-error","");
       try{
-        await request(listPath+"/"+encodeURIComponent(context.reference)+"/review",{action:"defer_leave",utilization_verified:true,note:"HR confirmed the original leave was not utilized."});
+        await request(listPath+"/"+encodeURIComponent(context.reference)+"/review",{action:context.voiding?"void_completed_leave":"defer_leave",utilization_verified:true,signed_decision_verified:context.voiding,note});
         if(!isCurrent(context.owner,context.token))return;
         await feedback.success();
         if(!isCurrent(context.owner,context.token))return;
-        feedback.reset();closeLeaveDefer(true);dialog.close();notify("Leave deferred. No credits deducted.");void load();
+        feedback.reset();closeLeaveDefer(true);dialog.close();notify(context.voiding?"Completed leave voided. Applicable credit corrections recorded.":"Leave deferred. No credits deducted.");void load();
       }catch(e){if(isCurrent(context.owner,context.token))error("leave-defer-error",e.message);}
       finally{
-        feedback.reset();deferSubmit.disabled=deferBack.disabled=false;
+        feedback.reset();deferBack.disabled=false;deferSubmit.disabled=!!(context.voiding&&$("leave-void-reason").value.trim().length<3);
         if(context.owner===identity()){writing=false;setBusy(false);syncOutcomeActions();}
       }
     });
