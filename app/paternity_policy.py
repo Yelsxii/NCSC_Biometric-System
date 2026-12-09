@@ -111,7 +111,9 @@ def validate_request(con,code,number,delivery_date,calc,exclude=None,maternity_e
             old_date=date.fromisoformat(old["delivery_date"])
             old_number=old["delivery"]
             if old_number==number and old_date!=delivery_date:
-                fail("This delivery already has a recorded date. Contact HR to reconcile a changed expected or actual date.")
+                # A corrected expected/actual date never creates a fresh entitlement.
+                # The delivery number still shares the same reserved/used balance.
+                context["delivery_date_review"]=True
             if old_number!=number and (old_date==delivery_date or (old_number<number)!=(old_date<delivery_date)):
                 fail("Delivery number and date conflict with existing delivery history. Contact HR for reconciliation.")
     return context
@@ -134,8 +136,8 @@ def verify_approval(con,row,saved,fresh,decision):
         fail("The requested dates exceed the employee-declared maternity leave period. Return for correction.")
     # HR may establish a shorter actual period than declared, or a corrected
     # longer period based on official records. No guessed statutory cutoff.
-    if not start<=declared["delivery_date"]<=end:
-        fail("The authorized period must include the declared delivery date. Reconcile a changed delivery date with HR.")
+    # The declared delivery date may be an estimate. HR verifies the actual
+    # event and authorized window, rather than forcing the estimate into it.
     if ctx["window_start"] and (start,end,decision.prior_days)!=(ctx["window_start"],ctx["window_end"],ctx["prior_days"]):
         fail("Use the same authorized period and outside-system usage for this delivery. Contact HR for corrections.")
     if ctx["used"]+ctx["reserved"]+decision.prior_days+len(dates)>CAP:
