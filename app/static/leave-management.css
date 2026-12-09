@@ -1307,7 +1307,7 @@
 #leave-credit-register .lc-case-state[data-state=deferred]{background:#f3dfb8;color:#805616}
 #leave-review-dialog #leave-defer-row[hidden],#leave-review-dialog #leave-defer-row [hidden]{display:none!important}
 #leave-review-dialog #leave-defer-row{display:flex;flex:0 0 auto;flex-direction:column;align-items:stretch;gap:6px;margin-top:auto;padding-top:6px;min-width:0}
-#leave-review-dialog #leave-defer-confirmation{margin:0;font-size:10.5px;color:#61718a;line-height:1.4;font-style:italic}
+#leave-review-dialog #leave-defer-confirmation{margin:0;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #aec5e8;border-radius:9px;background:#e7effc;color:#385780;font-size:11px;font-weight:550;line-height:1.45;font-style:normal}
 /* A single secondary action sits at the right edge, as with Return/Cancel.
    A paired confirmation uses the same proportional grid as leave decisions. */
 #leave-review-dialog #leave-defer-row .admin-aja-review-actions{display:flex;flex:0 0 auto;justify-content:flex-end;align-items:center;flex-wrap:nowrap;gap:8px;padding:0}
@@ -1335,6 +1335,4 @@
 #leave-review-dialog #leave-outcome-decline:not(:disabled){background:#f7edf1;color:var(--filing-danger-ink,#92213f);border:0;box-shadow:none}
 #leave-review-dialog #leave-outcome-decline:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
 #leave-review-dialog #leave-outcome-controls{flex:0 0 auto}
-#leave-review-dialog #leave-outcome-notes{font-size:10.5px;color:#61718a;min-width:0}
-#leave-review-dialog #leave-outcome-notes summary{cursor:pointer;width:fit-content;color:#52688a;line-height:1.4}
-#leave-review-dialog #leave-outcome-notes textarea{display:block;margin-top:6px}
+

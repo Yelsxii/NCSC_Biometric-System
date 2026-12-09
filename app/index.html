@@ -9,18 +9,18 @@
   <link rel="stylesheet" href="/static/workspace.css?v=employees-251-scrollbar-reset">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-48">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=70-paired-actions">
-  <link rel="stylesheet" href="/static/leave-management.css?v=117-paired-actions">
+  <link rel="stylesheet" href="/static/leave-management.css?v=118-live-filings">
   <link rel="stylesheet" href="/static/picker-theme.css?v=19-consistent-scrollbar">
   <script src="/static/dtr-preview.js?v=25" defer></script>
   <script src="/static/aja-archive-selection.js?v=6" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
   <script src="/static/travel-order-display.js?v=1" defer></script>
   <script src="/static/action-feedback.js?v=1" defer></script>
-  <script src="/static/app.js?v=employees-142-clean-review" defer></script>
+  <script src="/static/app.js?v=employees-143-live-filings" defer></script>
   <link rel="stylesheet" href="/static/work-calendar.css?v=1">
   <script src="/static/work-calendar.js?v=2" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=112-paired-actions" defer></script>
+  <script src="/static/leave-management.js?v=113-live-filings" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -282,10 +282,10 @@
  <div class="admin-aja-review-actions leave-hr-actions filing-paired-actions" id="leave-review-actions"><button type="button" id="leave-review-back" class="button outline leave-review-back" hidden>Cancel</button><button type="button" class="button outline" data-leave-action="record_disapproved" hidden>Disapprove</button><button type="button" class="button primary" data-leave-action="record_approved" hidden>Approve</button></div></div><div class="admin-aja-review-actions leave-return-footer"><button type="button" id="leave-return-button" class="button outline leave-return-action" data-leave-action="return" hidden>Return</button></div><section id="leave-outcome-controls" class="admin-aja-review-summary" hidden>
  <h4 id="leave-outcome-title">Leave outcome</h4>
  <label class="admin-aja-verification leave-verify-check"><input type="checkbox" id="leave-outcome-verified"><span class="admin-aja-check-visual" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 10 3 3 6-6"/></svg></span><span id="leave-outcome-check-text"></span></label>
- <details id="leave-outcome-notes"><summary>HR notes (optional)</summary><textarea id="leave-outcome-note" aria-label="HR notes (optional)" maxlength="500" rows="2"></textarea></details>
+ 
  <p id="leave-outcome-error" class="admin-aja-review-error hidden" role="alert"></p>
  <div class="admin-aja-review-actions leave-hr-actions filing-paired-actions"><button type="button" id="leave-outcome-decline" class="button outline" hidden>Decline</button><button type="button" id="leave-outcome-cancel" class="button primary" hidden>Approve</button><button type="button" id="leave-outcome-confirm" class="button primary" hidden>Confirm utilization</button></div>
- </section><div id="leave-defer-row" hidden><p id="leave-defer-confirmation" hidden>Confirm unused leave; credits remain unchanged.</p><p id="leave-defer-error" class="admin-aja-review-error hidden" role="alert"></p><div class="admin-aja-review-actions filing-paired-actions"><button type="button" id="leave-defer-start" class="button outline">Defer leave</button><button type="button" id="leave-defer-back" class="button outline" hidden>Back</button><button type="button" id="leave-defer-confirm" class="button primary" hidden>Confirm</button></div></div><div id="leave-modal-archive-row" class="hr-modal-archive-row" hidden><button type="button" id="leave-modal-archive" class="hr-modal-archive-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v12h14V8M10 12h4"/></svg><span>Archive</span></button></div>
+ </section><div id="leave-defer-row" hidden><p id="leave-defer-confirmation" hidden>I confirm that the leave was not utilized. Leave credits will remain unchanged.</p><p id="leave-defer-error" class="admin-aja-review-error hidden" role="alert"></p><div class="admin-aja-review-actions filing-paired-actions"><button type="button" id="leave-defer-start" class="button outline">Defer leave</button><button type="button" id="leave-defer-back" class="button outline" hidden>Back</button><button type="button" id="leave-defer-confirm" class="button primary" hidden>Confirm</button></div></div><div id="leave-modal-archive-row" class="hr-modal-archive-row" hidden><button type="button" id="leave-modal-archive" class="hr-modal-archive-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v12h14V8M10 12h4"/></svg><span>Archive</span></button></div>
  
  </aside>
  </div></dialog>

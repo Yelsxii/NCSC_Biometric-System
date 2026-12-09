@@ -1178,7 +1178,7 @@ def admin_aja_document(reference: str, user: dict = Depends(require_admin)):
         pdf = row["pdf"]
         metadata["event_version"] = admin_aja_event_version(metadata)
         metadata["hr_archived"] = hr_aja_document_archived(con, metadata)
-    return {"filing": metadata, "previews": render_saved_pdf(pdf, include_pdf=False)["previews"]}
+    return {"filing": metadata, "previews": render_saved_pdf(pdf, include_pdf=False, scale=2.0)["previews"]}
 
 
 

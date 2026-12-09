@@ -408,11 +408,35 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   $("leave-archive-toggle").addEventListener("click",()=>navigateLeaveArchive(true));
   $("leave-archive-back").addEventListener("click",()=>navigateLeaveArchive(false));
   if(admin)$("leave-modal-archive").addEventListener("click",()=>{if(selected)void changeSelectedLeave([selected.reference],!showArchived);});
-  async function load(){
-    if(archiveBusy)return;const owner=identity(),token=++generation;if(!owner)return;
-    try{const result=await request(listPath);if(isCurrent(owner,token)){rows=result.applications||[];render();}}
-    catch(e){if(isCurrent(owner,token)){rows=[];render();text("leave-count","Unable to load applications: "+e.message);}}
+  let listRequests=0;
+  function canRefreshLeaveList(){
+    const page=activePage();
+    return !!identity()&&!document.hidden&&["leave-history","leave-management"].includes(page)
+      &&!busy&&!writing&&!archiveBusy&&!dialog.open&&!$("leave-cancel-dialog")?.open
+      &&!menuContext&&!document.querySelector("#leave-list-panel [aria-expanded='true']")
+      &&(!admin||$("leave-credit-register").hidden);
   }
+  async function load(quiet=false){
+    if(archiveBusy||(quiet&&(!canRefreshLeaveList()||listRequests)))return;
+    const owner=identity();if(!owner)return;
+    const token=quiet?generation:++generation;
+    listRequests++;
+    try{
+      const result=await request(listPath);
+      if(!isCurrent(owner,token)||(quiet&&!canRefreshLeaveList()))return;
+      const next=result.applications||[];
+      if(!quiet||JSON.stringify(rows)!==JSON.stringify(next)){rows=next;render();}
+    }catch(e){
+      if(!quiet&&isCurrent(owner,token)){
+        if(!rows.length)render();
+        text("leave-count","Unable to refresh applications: "+e.message);
+      }
+    }finally{listRequests--;}
+  }
+  function refreshLeaveList(){if(canRefreshLeaveList())void load(true);}
+  window.setInterval(refreshLeaveList,5000);
+  document.addEventListener("visibilitychange",refreshLeaveList);
+  window.addEventListener("focus",refreshLeaveList);
   function updateOptions(){
     if(!form)return;
     const field=form.elements.detail_option,type=form.elements.leave_type.value,values=options[type]||[],prior=field.value;
@@ -1348,10 +1372,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
          $("leave-review-controls").hidden=r.cancellation_requested||!["pending","recommended"].includes(r.status);
         $("leave-outcome-controls").hidden=!(r.cancellation_requested||r.can_confirm_utilization);
         $("leave-outcome-title").textContent=r.cancellation_requested?"Cancellation request":"Confirm utilization";
-        $("leave-outcome-check-text").textContent=r.cancellation_requested?"I reviewed the request. Approve only if no leave was used.":"I verified full leave utilization and the credit charge.";
+        $("leave-outcome-check-text").textContent=r.cancellation_requested?"I reviewed the request. Approve only if no leave was utilized.":"I verified full leave utilization and the applicable credit charge.";
         $("leave-outcome-verified").checked=false;
-        $("leave-outcome-note").value="";
-        $("leave-outcome-notes").open=false;
+
         $("leave-outcome-confirm").hidden=!r.can_confirm_utilization;
         $("leave-outcome-cancel").hidden=!r.cancellation_requested;
         $("leave-outcome-decline").hidden=!r.cancellation_requested;
@@ -1612,7 +1635,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const feedback=beginActionFeedback(button,"Recording…","Recorded",false,true);
         writing=true;setBusy(true);error("leave-outcome-error","");
         try{
-          await request(listPath+"/"+encodeURIComponent(ref)+"/review",{action,utilization_verified:true,note:$("leave-outcome-note").value.trim()});
+          await request(listPath+"/"+encodeURIComponent(ref)+"/review",{action,utilization_verified:true,note:""});
           if(!isCurrent(owner,token))return;
           await feedback.success();
           if(!isCurrent(owner,token))return;

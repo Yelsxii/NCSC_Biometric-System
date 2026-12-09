@@ -444,7 +444,22 @@ def build_leave_pdf(row, folder=TEMPLATE):
         try:
             stamp = tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size)
                           for p in (folder / "blank.pdf", folder / "checked.pdf", folder / "layout.json", font))
-            row_json = json.dumps(row, sort_keys=True, ensure_ascii=False, allow_nan=False)
+            # Section 7 and review state are never printed. Cache only fields
+            # that the renderer actually reads, including current days/warnings.
+            printable = {key: row[key] for key in (
+                "filed_at", "department", "employee_name", "position",
+                "start_date", "end_date", "session", "leave_type", "commutation"
+            )}
+            for key in ("details", "detail_option", "estimated_weekdays"):
+                if key in row:
+                    printable[key] = row[key]
+            calculation = row.get("calculation")
+            if calculation is not None:
+                printable["calculation"] = {
+                    "working_days": calculation.get("working_days"),
+                    "warnings": calculation.get("warnings", [])
+                }
+            row_json = json.dumps(printable, sort_keys=True, ensure_ascii=False, allow_nan=False)
         except (OSError, TypeError, ValueError):
             # Preserve the original validation/error handling for unusual input.
             return _build_leave_pdf(row, folder)

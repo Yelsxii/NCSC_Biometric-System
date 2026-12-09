@@ -206,7 +206,7 @@ def employee_logout(request: Request, user=Depends(employee_user)):
     request.session.clear()
     return {"ok": True}
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=16)
 def _render_pdf_images(pdf, scale=2.5):
     # Immutable PDF bytes are the cache key; preserve original resolution.
     import pypdfium2 as pdfium
@@ -350,7 +350,7 @@ def _plan_preview_images(schedule_json, origin, destination, purpose, name, posi
                               destination=destination, purpose=purpose)
     identity = {"name": name, "position": position, "department": department}
     pdf = build_aja_packet(payload, identity, ROOT / "aja-template.pdf", preview_only=True)
-    return tuple(_render_pdf_images(pdf))
+    return tuple(_render_pdf_images(pdf, 2.0))
 
 
 def render_plan_preview(con, row):
@@ -647,7 +647,7 @@ def employee_aja_document(reference: str, response: Response, user=Depends(emplo
             raise HTTPException(404, "AJA filing not found.")
         metadata = filing_metadata(con, row)
         pdf = row["pdf"]
-    rendered = render_saved_pdf(pdf)
+    rendered = render_saved_pdf(pdf, include_pdf=metadata["status"] != "cancelled", scale=2.0)
     if metadata["status"] == "cancelled":
         rendered.pop("pdf", None)
     return {"filing": metadata, **rendered}
