@@ -527,7 +527,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const balanceDetail=snap?.balance==null?"No certified balance available.":"Last certified balance"+(snap.as_of?" as of "+dateText(snap.as_of):"")+(snap.needs_reconciliation?". HR reconciliation required after a subsequent approval.":".");
     $("lc-employee-balance").title=balanceDetail;
     $("lc-employee-remainder").title="Estimated balance after this leave is utilized. No actual deduction has been made; excludes other pending requests.";
-    note.textContent=snap?.balance==null?"Not certified":snap.needs_reconciliation?"HR reconciliation required":current?.projected<0?"Estimated insufficient credits":"";
+    note.textContent=snap?.balance==null?"Not certified":snap.needs_reconciliation?"HR reconciliation required":current?.vacation_fallback>0?"Estimated VL fallback: "+creditFormat(current.vacation_fallback)+" days":current?.projected<0?"Estimated insufficient credits":"";
     note.hidden=!note.textContent;
     $("lc-employee-year").title=balanceDetail;
     $("lc-employee-remainder").classList.toggle("lc-negative",current?.projected<0);
@@ -1261,8 +1261,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const charge=q?.requested??(!r.calculation?.working_days_provisional&&!r.calculation?.requires_correction&&vl?r.calculation?.vl_charge_estimate:null);
       if(openPeriod){
         credit("Estimated deduction",charge==null?"Review needed":count(charge)+(Number(charge)===1?" day":" days"),"No actual deduction until utilization is confirmed.");
+        if(q?.vacation_fallback>0)credit("Estimated VL fallback",count(q.vacation_fallback)+" days","Sick Leave credits are exhausted first; subject to HR verification.");
         const estimate=q?.projected;
         credit("Estimated remaining",estimate!=null&&!q?.needs_reconciliation&&!r.calculation?.requires_correction?creditFormat(estimate):"Review needed","Projected balance after this filing only, using the displayed certified balance; excludes other pending requests. Not an actual deduction.",estimate!=null&&!q?.needs_reconciliation&&!r.calculation?.requires_correction);
+      }else if(r.utilization_confirmed&&r.calculation?.verified_credit_split){
+        const split=r.calculation.verified_credit_split;
+        credit("Deducted from SL",count(split.sick)+" days","Verified utilization recorded.");
+        credit("Deducted from VL",count(split.vacation)+" days","Verified Section 56 fallback.");
       }else if(r.utilization_confirmed&&charge!=null){
         credit("Deducted for this leave",count(charge)+(Number(charge)===1?" day":" days"),"Verified utilization recorded.");
       }
