@@ -572,7 +572,8 @@ def initialize() -> None:
                  "leave-computation" if "leave_computations" not in tables else
                  "work-calendar" if "work_arrangements" not in tables else
                  "leave-credits" if "leave_credit_entries" not in tables else
-                 "mandatory-leave" if "leave_forced_certifications" not in tables or "leave_forced_reviews" not in tables else None)
+                 "mandatory-leave" if "leave_forced_certifications" not in tables or "leave_forced_reviews" not in tables else
+                 "filing-void" if "filing_void_requests" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
