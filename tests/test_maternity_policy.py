@@ -198,3 +198,37 @@ def test_form6a_rejects_non_pdf_responses(tmp_path,monkeypatch):
         portal.download_allocation_form(user={})
     assert exc.value.status_code==503
     assert not (tmp_path/"forms"/"CS-Form-6a-2020.pdf").exists()
+
+
+@pytest.mark.parametrize("option,days,allocation,kind",[
+    ("105-day entitlement",98,7,"live"),("105-day entitlement",105,0,"live"),
+    ("120-day solo parent entitlement",113,7,"solo"),("60-day entitlement",60,0,"loss"),
+    ("30-day extension",20,0,"extension"),("Other HR-verified arrangement",40,0,"exception")])
+def test_employee_maternity_declaration(option,days,allocation,kind):
+    from app.leave_computation import compute_period,validate_new_request
+    start=date(2026,5,1)
+    end=start+timedelta(days=days-1)
+    result=validate_new_request("Maternity Leave",start,end,"full",compute_period("Maternity Leave",start,end),option,allocation)
+    assert result["maternity_declared"]=={"kind":kind,"allocated_days":allocation,"calendar_days":days}
+
+
+@pytest.mark.parametrize("option,days,allocation",[
+    ("105-day entitlement",105,7),("120-day solo parent entitlement",105,0),
+    ("60-day entitlement",59,1),("30-day extension",31,0),("30-day extension",20,1)])
+def test_employee_maternity_declaration_rejects_invalid_period(option,days,allocation):
+    from app.leave_computation import compute_period,validate_new_request
+    start=date(2026,5,1)
+    end=start+timedelta(days=days-1)
+    with pytest.raises(ValueError):
+        validate_new_request("Maternity Leave",start,end,"full",compute_period("Maternity Leave",start,end),option,allocation)
+
+
+def test_hr_must_match_employee_declaration():
+    from app.maternity_policy import validate_declared_decision
+    saved={"maternity_declared":{"kind":"live","allocated_days":7,"calendar_days":98}}
+    validate_declared_decision(saved,decision("live",allocated_days=7))
+    validate_declared_decision({},decision("solo"))
+    with pytest.raises(HTTPException,match="Return"):
+        validate_declared_decision(saved,decision("live",allocated_days=0))
+    with pytest.raises(HTTPException,match="Return"):
+        validate_declared_decision(saved,decision("solo",allocated_days=7))
