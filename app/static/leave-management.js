@@ -1241,7 +1241,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const est=sickAdjustmentEstimate(a.row,[...a.dates]),adjusted=a.dates.size!==a.options.length;
     if(resetUnpaid)a.unpaid.value="";
     a.tiles.forEach((button,day)=>{const active=a.dates.has(day);button.setAttribute("aria-pressed",String(active));button.disabled=busy;});
-    a.used.textContent=adjustmentDays(est.used)+" / "+adjustmentDays(a.options.length*(a.row.session==="full"?1:.5));
+    a.used.textContent=est.used+" of "+adjustmentDays(a.options.length*(a.row.session==="full"?1:.5));
     a.unused.textContent=adjustmentDays((a.options.length-a.dates.size)*(a.row.session==="full"?1:.5));
     a.deduction.label.textContent=adjusted?"Adjusted deduction":"Estimated deduction";
     a.deduction.value.textContent=est.sick==null?"Review needed":adjustmentDays(est.sick);
@@ -1253,8 +1253,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(a.unpaidRow.hidden)a.unpaid.value="";
     a.note.hidden=est.ready&&a.dates.size>0;
     a.note.textContent=!a.dates.size?"Select at least one utilized date, or use cancellation/deferment if none were used.":"Certified balances or work dates require HR reconciliation.";
-    a.summary.hidden=!adjusted||a.expanded;
-    a.summary.textContent="Adjusted to "+adjustmentDays(est.used);
+    const unpaidMissing=est.unpaid>0&&(a.unpaid.value===""||Number(a.unpaid.value)!==est.unpaid);
+    a.summary.hidden=a.expanded||(!adjusted&&!unpaidMissing&&a.dates.size>0);
+    a.summary.dataset.warning=String(unpaidMissing||!a.dates.size);
+    a.summary.textContent=!a.dates.size?"Select utilized dates":unpaidMissing?"Confirm "+adjustmentDays(est.unpaid)+" without pay": "Adjusted to "+adjustmentDays(est.used);
     syncSickException();
   }
   function invalidateSickAdjustment(){
@@ -1293,7 +1295,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     panel.append(top,make("small","leave-adjust-hint","Select only the dates utilized."),grid,unusedLine,unpaidRow,note);section.append(panel);
     sickAdjustment={row,options,dates:new Set(options),tiles,trigger,triggerText,panel,expanded:false,used,unused,unpaid,unpaidRow,unpaidHint,summary,note,deduction,vacation,remaining};
     trigger.addEventListener("click",()=>{if(busy)return;sickAdjustment.expanded=!sickAdjustment.expanded;refreshSickAdjustment();});
-    unpaid.addEventListener("input",invalidateSickAdjustment);
+    unpaid.addEventListener("input",()=>{refreshSickAdjustment();invalidateSickAdjustment();});
     refreshSickAdjustment();return true;
   }
   function sickExceptionPayload(){
