@@ -50,6 +50,15 @@ def existing_cases(con,reference):
         except (ValueError,TypeError,AttributeError): continue
         if isinstance(data,dict): yield r,data
 
+def validate_declared_decision(saved, decision):
+    """New employee declarations must match the signed decision, not be silently reclassified."""
+    declared = saved.get("maternity_declared")
+    if not declared:
+        return  # Historical filings still use HR classification.
+    if decision is None or decision.kind != declared["kind"] or decision.allocated_days != declared["allocated_days"]:
+        fail("The signed determination differs from the employee declaration. Return the application for correction.")
+
+
 def validate_decision(con,row,calc,decision):
     if decision is None or not decision.verified:
         fail("Verify the maternity entitlement against the signed decision and applicable documents.")
