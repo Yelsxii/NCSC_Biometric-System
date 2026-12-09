@@ -1143,6 +1143,54 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "Adoption Leave":["Based on the applicable adoption entitlement.","Requirement","Confirm eligibility and supporting authority with HR."],
     "Others":["Based on the applicable leave policy.","Requirement","Confirm supporting requirements with HR."]
   };
+  const allocationMotion=new Map();
+  function stopAllocationMotion(){
+    for(const motion of allocationMotion.values())motion.cancel();
+    allocationMotion.clear();
+    $("leave-allocation-reveal")?.classList.remove("is-exiting");
+  }
+  function animateAllocationNode(node,keyframes,options,onFinish){
+    const motion=node.animate(keyframes,options);
+    allocationMotion.set(node,motion);
+    motion.onfinish=()=>{
+      if(allocationMotion.get(node)!==motion)return;
+      allocationMotion.delete(node);
+      if(onFinish)onFinish();
+      motion.cancel();
+    };
+  }
+  function toggleAllocationMotion(leaveType,allocation){
+    const reveal=$("leave-allocation-reveal"),guidance=$("leave-allocation-guidance");
+    const next=allocation||(leaveType==="Maternity Leave"&&$("leave-allocating-toggle").checked);
+    const update=()=>{refreshAllocation(leaveType,allocation);renderQuoteNotes({leave_type:leaveType});};
+    if(!reveal||!guidance||typeof reveal.animate!=="function"||window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      stopAllocationMotion();update();return;
+    }
+    if(reveal.classList.contains("is-open")===next){update();return;}
+    // Read the current visual positions, including any interrupted animation.
+    const siblings=[];
+    for(let node=guidance.nextElementSibling;node;node=node.nextElementSibling){
+      if(!node.hidden)siblings.push([node,node.getBoundingClientRect().top]);
+    }
+    const inner=reveal.firstElementChild,visible=reveal.classList.contains("is-open")||reveal.classList.contains("is-exiting");
+    const current=visible?getComputedStyle(inner):null;
+    const fromOpacity=current?current.opacity:"0";
+    const fromTransform=current?current.transform:"translateY(-9px)";
+    const fromClip=current?current.clipPath:"inset(0 0 100% 0)";
+    stopAllocationMotion();
+    // Commit the final geometry once, then animate only the painted layers.
+    update();
+    if(!next)reveal.classList.add("is-exiting");
+    const moves=siblings.filter(([node])=>!node.hidden).map(([node,top])=>[node,top-node.getBoundingClientRect().top]);
+    const options={duration:300,easing:"cubic-bezier(.25,.7,.25,1)",fill:"both"};
+    for(const [node,dy] of moves){
+      if(Math.abs(dy)>.5)animateAllocationNode(node,[{transform:"translate3d(0,"+dy+"px,0)"},{transform:"translate3d(0,0,0)"}],options);
+    }
+    animateAllocationNode(inner,[
+      {opacity:fromOpacity,transform:fromTransform,clipPath:fromClip==="none"?"inset(0 0 0% 0)":fromClip},
+      {opacity:next?1:0,transform:next?"translateY(0)":"translateY(-9px)",clipPath:next?"inset(0 0 0% 0)":"inset(0 0 100% 0)"}
+    ],options,()=>reveal.classList.remove("is-exiting"));
+  }
   function refreshAllocation(leaveType,allocation){
     const allocateToggle=$("leave-allocating-toggle"),mother=leaveType==="Maternity Leave";
     if(!mother)allocateToggle.checked=false;
@@ -1154,6 +1202,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const allocationReveal=$("leave-allocation-reveal");
     if(allocationReveal){
       if(allocationReveal.classList.contains("is-open")!==showAllocation){
+        stopAllocationMotion();
         allocationReveal.inert=!showAllocation;
         allocationReveal.setAttribute("aria-hidden",String(!showAllocation));
         allocationReveal.classList.toggle("is-open",showAllocation);
@@ -1204,8 +1253,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const allocationToggle=$("leave-allocating-toggle");
     allocationToggle.addEventListener("change",()=>{
       const leaveType=form.elements.leave_type.value;
-      refreshAllocation(leaveType,isAllocation(leaveType,form.elements.details.value));
-      renderQuoteNotes({leave_type:leaveType});
+      toggleAllocationMotion(leaveType,isAllocation(leaveType,form.elements.details.value));
     });
     $("leave-download-allocation").addEventListener("click",async()=>{
       const button=$("leave-download-allocation"),label=button.querySelector("span"),note=$("leave-allocation-download-error"),owner=identity();
