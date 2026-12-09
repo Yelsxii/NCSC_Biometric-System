@@ -207,28 +207,35 @@ def employee_logout(request: Request, user=Depends(employee_user)):
     request.session.clear()
     return {"ok": True}
 
-@lru_cache(maxsize=16)
 def _render_pdf_images(pdf, scale=2.5):
-    # Immutable PDF bytes are the cache key; preserve original resolution.
-    import pypdfium2 as pdfium
+    # Lock before looking up the cache: concurrent views of the same PDF
+    # must not both miss and queue duplicate rasterization work.
     with _PDF_RENDER_LOCK:
-        doc = pdfium.PdfDocument(pdf)
-        try:
-            previews = []
-            for index in range(len(doc)):
-                page = doc[index]
+        return _cached_pdf_images(pdf, scale)
+
+
+@lru_cache(maxsize=32)
+def _cached_pdf_images(pdf, scale):
+    # Immutable PDF bytes and resolution form the key. Print-quality and
+    # preview-quality rasters remain separate.
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(pdf)
+    try:
+        previews = []
+        for index in range(len(doc)):
+            page = doc[index]
+            try:
+                bitmap = page.render(scale=scale)
                 try:
-                    bitmap = page.render(scale=scale)
-                    try:
-                        image = BytesIO()
-                        bitmap.to_pil().save(image, format="PNG", compress_level=1)
-                        previews.append(b64encode(image.getvalue()).decode("ascii"))
-                    finally:
-                        bitmap.close()
+                    image = BytesIO()
+                    bitmap.to_pil().save(image, format="PNG", compress_level=1)
+                    previews.append(b64encode(image.getvalue()).decode("ascii"))
                 finally:
-                    page.close()
-        finally:
-            doc.close()
+                    bitmap.close()
+            finally:
+                page.close()
+    finally:
+        doc.close()
     return tuple(previews)
 
 

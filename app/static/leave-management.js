@@ -1522,7 +1522,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(openPeriod){
         const estimate=filingComplianceEstimate(r,m);
         const help="Projected annual utilization if this filing is fully utilized and verified. Excludes other scheduled filings. No additional credit deduction."+(estimate?.reported?" Based on historical reported usage, not certified utilization.":"");
-        mandatory(estimate?.reported?"Reported estimate":"Estimated compliance",estimate?count(estimate.used)+"/5":"Review needed",estimate?help:"A reliable estimate requires verified qualifying dates and an annual compliance baseline.",!!estimate);
+        mandatory("Compliance after leave",estimate?count(estimate.used)+"/5":"Review needed",estimate?help:"A reliable estimate requires verified qualifying dates and an annual compliance baseline.",!!estimate);
       }
       if(admin&&(m.needs_reconciliation||m.uncertain))mandatory("Prior leave records","Review needed",verificationHelp);
     }

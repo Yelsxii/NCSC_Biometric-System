@@ -14,8 +14,7 @@ import os
 import sys
 
 from fastapi import HTTPException
-from app.aja_print import folio_print_pdf
-
+ 
 TEMPLATE = Path(__file__).resolve().parent.parent / "data" / "leave-print-template"
 TYPE_BOX = {
     "Vacation Leave": 3, "Mandatory/Forced Leave": 1, "Sick Leave": 2,
@@ -287,7 +286,7 @@ def fit_position_text(value, font, preferred, width, height):
 
 def _build_leave_pdf(row, folder=TEMPLATE):
     from pypdf import PdfReader, PdfWriter
-    from pypdf.generic import NameObject, DictionaryObject
+    from pypdf.generic import NameObject, DictionaryObject, BooleanObject
     from reportlab.pdfgen import canvas
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
@@ -430,10 +429,14 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     writer=PdfWriter()
     writer.add_page(front)
     writer.add_page(blank.pages[1])  # untouched original back page
+    # read_folio already verified both physical pages. Set the same print
+    # preferences on the first write instead of parsing and cloning the PDF again.
     writer.root_object[NameObject("/ViewerPreferences")]=DictionaryObject({
-        NameObject("/Duplex"):NameObject("/DuplexFlipLongEdge")})
+        NameObject("/Duplex"):NameObject("/DuplexFlipLongEdge"),
+        NameObject("/PrintScaling"):NameObject("/None"),
+        NameObject("/PickTrayByPDFSize"):BooleanObject(True)})
     buf=BytesIO();writer.write(buf)
-    return folio_print_pdf(buf.getvalue()),warnings
+    return buf.getvalue(),warnings
 
 
 # Cache only in server memory, after the caller has authorized and fetched the
@@ -441,7 +444,7 @@ def _build_leave_pdf(row, folder=TEMPLATE):
 # key. Stable PDF bytes also let the existing raster cache hit on repeat views.
 _LEAVE_BUILD_LOCK = RLock()
 
-@lru_cache(maxsize=12)
+@lru_cache(maxsize=32)
 def _cached_leave_pdf(row_json, folder, template_stamp):
     pdf, warnings = _build_leave_pdf(json.loads(row_json), Path(folder))
     return pdf, tuple(warnings)
@@ -455,7 +458,8 @@ def build_leave_pdf(row, folder=TEMPLATE):
             stamp = tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size)
                           for p in (folder / "blank.pdf", folder / "checked.pdf", folder / "layout.json", font))
             # Section 7 and review state are never printed. Cache only fields
-            # that the renderer actually reads, including current days/warnings.
+            # that change the PDF artwork. Live policy warnings are returned
+            # independently so status and compliance changes cannot churn this cache.
             printable = {key: row[key] for key in (
                 "filed_at", "department", "employee_name", "position",
                 "start_date", "end_date", "session", "leave_type", "commutation"
@@ -464,17 +468,15 @@ def build_leave_pdf(row, folder=TEMPLATE):
                 if key in row:
                     printable[key] = row[key]
             calculation = row.get("calculation")
+            current_warnings = list(calculation.get("warnings", [])) if calculation else []
             if calculation is not None:
-                printable["calculation"] = {
-                    "working_days": calculation.get("working_days"),
-                    "warnings": calculation.get("warnings", [])
-                }
+                printable["calculation"] = {"working_days": calculation.get("working_days")}
             row_json = json.dumps(printable, sort_keys=True, ensure_ascii=False, allow_nan=False)
         except (OSError, TypeError, ValueError):
             # Preserve the original validation/error handling for unusual input.
             return _build_leave_pdf(row, folder)
         pdf, warnings = _cached_leave_pdf(row_json, str(folder), stamp)
-        return pdf, list(warnings)
+        return pdf, list(warnings) + current_warnings
 
 
 if __name__=="__main__":
