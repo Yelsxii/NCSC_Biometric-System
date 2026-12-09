@@ -162,6 +162,7 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
     calendar_days = (end-start).days+1
     factor = 1 if session == "full" else .5
     working = 0
+    chargeable_dates = []
     unknown = set()
     provisional = set()
     excluded = []
@@ -216,6 +217,7 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
         elif plan["required_minutes"]:
             if session=="full" or any(a<720 for a,b in plan["required"]) and session=="am" or any(b>780 for a,b in plan["required"]) and session=="pm":
                 working += 1
+                chargeable_dates.append(key)
     estimate = working*factor
     working = None if unknown else estimate
     warnings = []
@@ -243,7 +245,7 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
             "compressed_workweek":compressed_workweek,
             "fl_schedule_uncertain":fl_schedule_uncertain,
             "vl_charge_estimate":round(vl_charge_minutes/480,3) if leave_type in ("Vacation Leave","Mandatory/Forced Leave") and not (unknown or provisional or fl_schedule_uncertain) else None,
-            "calendar_days":calendar_days,"summary_days":calendar_days if mode!="working" else estimate,
+            "calendar_days":calendar_days,"chargeable_dates":chargeable_dates,"summary_days":calendar_days if mode!="working" else estimate,
             "summary_label":("Estimated working days" if unknown or provisional else "Working days") if mode=="working" else "Calendar duration" if mode=="calendar" else "Selected calendar days",
             "instruction":instruction,"warnings":warnings,"excluded_holidays":excluded}
 
