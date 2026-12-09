@@ -86,7 +86,7 @@
 .workspace .aja-picker-actions .button.primary{background:#244b9a;color:#fff}
 .workspace .aja-picker-actions .button.primary:hover{background:#173b80}
 #aja-paper{display:block;margin:0 auto;max-width:none;background:#fff;box-shadow:0 6px 25px #243e6b24}
-@media(max-width:1000px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-layout{grid-template-columns:minmax(0,1fr);min-height:0}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-trip-grid>.aja-purpose-field>textarea{height:100px;flex:none}}
+@media(max-width:1000px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-trip-grid>.aja-purpose-field>textarea{height:100px;flex:none}}
 @media(max-width:740px){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(fieldset,.aja-summary-card){padding:12px}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(.aja-form-grid,.aja-side){grid-template-columns:minmax(0,1fr);gap:10px}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-trip-grid{grid-template-rows:auto}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-trip-grid>.aja-purpose-field>textarea{height:100px;flex:none}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions{width:100%}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-actions .button{flex:1}}
 @media(prefers-reduced-motion:reduce){.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(input,textarea,.aja-time-trigger,.button){transition:none}.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) :is(#aja-progress,#travel-progress,#leave-progress)::-webkit-progress-value{transition:none}}
 
@@ -746,3 +746,24 @@
 
 /* Progress stays a fixed-height row when the summary grows. */
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-side :is(#aja-progress,#travel-progress,#leave-progress){flex:none}
+
+/* Employee filing layouts follow the space available to the form, not the
+   monitor size. In compact windows stack the form, employee information and
+   application summary in DOM order, each at its natural height. The added
+   form-body scope wins over leave-specific desktop geometry loaded later. */
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body{container:employee-filing-layout / inline-size}
+@container employee-filing-layout (max-width:820px){
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body .aja-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;min-height:0;align-items:start;align-content:start}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body .aja-side{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;grid-auto-rows:auto;align-items:start;align-content:start}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body .aja-side>.aja-summary-card{min-height:0;height:auto;align-self:start;box-sizing:border-box;width:100%}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body .aja-main fieldset{flex:0 0 auto;min-height:0}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body .aja-side .filing-summary-ticket{flex:0 0 auto}
+}
+/* Match the compact sidebar breakpoint and support older browsers. */
+@media(max-width:1100px){
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body .aja-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;min-height:0;align-items:start;align-content:start}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body .aja-side{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;grid-auto-rows:auto;align-items:start;align-content:start}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body .aja-side>.aja-summary-card{min-height:0;height:auto;align-self:start;box-sizing:border-box;width:100%}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body .aja-main fieldset{flex:0 0 auto;min-height:0}
+  .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel) .aja-form-body .aja-side .filing-summary-ticket{flex:0 0 auto}
+}
