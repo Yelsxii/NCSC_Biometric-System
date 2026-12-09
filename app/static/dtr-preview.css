@@ -554,3 +554,13 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 /* Retain the compact neutral Back treatment for employee submission. */
 #travel-draft-dialog.is-submit-review #travel-draft-back:not(:disabled){background:#f7faff;color:#52688a;border:1px solid #dce5f1}
 #travel-draft-dialog.is-submit-review #travel-draft-back:not(:disabled):is(:hover,:focus-visible){background:#eaf0fa;color:#243e68;border-color:#b9cdef}
+
+
+/* Explanatory prose is justified across filing screens. Keep labels, data,
+   status chips, error headings and action buttons in their existing alignment. */
+:is(.workspace,dialog) :is(.aja-filing-note,.travel-reference-hint,.leave-hint,.leave-allocation-reminder,.leave-computation-line,.leave-preview-warning-line,.leave-form-exception,.admin-aja-review-hint,.travel-dialog-notice,.export-preview-note,.field-hint,.lc-hint,.lc-case-footnote,#profile-archive-description,#leave-cancel-description,#leave-defer-confirmation),
+:is(#admin-aja-preview-dialog,#leave-review-dialog,#admin-travel-dialog,#dtr-preview-dialog) .admin-aja-verification>span:not(.admin-aja-check-visual),
+:is(#admin-aja-preview-dialog,#leave-review-dialog,#dtr-preview-dialog) :is(.admin-aja-review-result,.admin-aja-authorization-summary) p{
+  text-align:justify;text-align-last:left;overflow-wrap:break-word;
+}
+:is(#admin-aja-preview-dialog,#leave-review-dialog,#admin-travel-dialog,#dtr-preview-dialog) .admin-aja-verification>span:not(.admin-aja-check-visual){flex:1;min-width:0}

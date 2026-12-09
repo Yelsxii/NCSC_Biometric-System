@@ -1262,7 +1262,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-review-note").addEventListener("input",updateReviewActions);
     $("leave-review-back").addEventListener("click",()=>{
       const prior=reasonAction;
-      resetLeaveReason();error("leave-review-error","");updateReviewActions();
+      animateFilingChange(dialog.querySelector(".admin-aja-review-panel"),()=>{resetLeaveReason();error("leave-review-error","");updateReviewActions();});
       if(prior)dialog.querySelector('[data-leave-action="'+prior+'"]')?.focus({preventScroll:true});
     });
   }
@@ -1602,17 +1602,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   if(admin){
     $("leave-defer-start").addEventListener("click",()=>{
       if(busy||!selected?.can_defer)return;
-      deferConfirming=true;
-      $("leave-defer-row").setAttribute("data-confirming","");
-      $("leave-defer-start").hidden=true;
-      $("leave-defer-confirmation").hidden=false;
-      $("leave-defer-back").hidden=false;
-      $("leave-defer-confirm").hidden=false;
-      $("leave-outcome-verified").checked=false;
-      syncOutcomeActions();
+      animateFilingChange($("leave-defer-row"),()=>{
+        deferConfirming=true;
+        $("leave-defer-row").setAttribute("data-confirming","");
+        $("leave-defer-start").hidden=true;
+        $("leave-defer-confirmation").hidden=false;
+        $("leave-defer-back").hidden=false;
+        $("leave-defer-confirm").hidden=false;
+        $("leave-outcome-verified").checked=false;
+        syncOutcomeActions();
+      },true);
       $("leave-defer-confirm").focus({preventScroll:true});
     });
-    $("leave-defer-back").addEventListener("click",()=>{if(!busy){resetDeferChoice();syncOutcomeActions();$("leave-defer-start").focus({preventScroll:true});}});
+    $("leave-defer-back").addEventListener("click",()=>{if(!busy){animateFilingChange($("leave-defer-row"),()=>{resetDeferChoice();syncOutcomeActions();},true);$("leave-defer-start").focus({preventScroll:true});}});
     $("leave-defer-confirm").addEventListener("click",async()=>{
       if(busy||!deferConfirming||!selected?.can_defer)return;
       const owner=identity(),token=generation,ref=selected.reference,button=$("leave-defer-confirm");
@@ -1665,11 +1667,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     // Approve is one action. Disapproval allows an optional internal note; return requires a reason.
     if(reasonActions.has(action)&&reasonAction!==action){
-      resetLeaveReason();reasonAction=action;
-      $("leave-review-note-label").textContent=action==="return"?"Reason for return":"Internal note (optional)";
-      $("leave-review-note").placeholder=action==="return"?"Enter reason":"Optional internal note";
-      $("leave-reason-field").hidden=false;
-      syncReviewChoice();updateReviewActions();error("leave-review-error","");
+      animateFilingChange(dialog.querySelector(".admin-aja-review-panel"),()=>{
+        resetLeaveReason();reasonAction=action;
+        $("leave-review-note-label").textContent=action==="return"?"Reason for return":"Internal note (optional)";
+        $("leave-review-note").placeholder=action==="return"?"Enter reason":"Optional internal note";
+        $("leave-reason-field").hidden=false;
+        syncReviewChoice();updateReviewActions();error("leave-review-error","");
+      });
       $("leave-review-note").focus({preventScroll:true});return;
     }
     const payload={action,note:reasonActions.has(action)?$("leave-review-note").value.trim():"",

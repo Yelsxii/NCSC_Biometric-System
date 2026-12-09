@@ -303,10 +303,7 @@
    as the shared decision feedback. No additional confirmation panel. */
 @keyframes leave-review-reveal{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
 @keyframes leave-review-confirm-enter{from{opacity:.55;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:no-preference){
-  #leave-review-dialog[data-review-confirming] #leave-reason-field:not([hidden]){animation:leave-review-reveal .22s cubic-bezier(.22,.75,.25,1) both}
-  #leave-review-dialog[data-review-confirming] :is(.leave-hr-actions,.leave-return-footer)>:is([data-review-confirm],.leave-review-back):not([hidden]){animation:leave-review-confirm-enter .18s ease-out}
-}
+/* Inline confirmation motion is now shared through animateFilingChange. */
 
 /* Advisory copy is deliberately quieter than form fields and action labels.
    Keep actionable warnings visible, separate from ordinary guidance. */
@@ -1307,7 +1304,7 @@
 #leave-credit-register .lc-case-state[data-state=deferred]{background:#f3dfb8;color:#805616}
 #leave-review-dialog #leave-defer-row[hidden],#leave-review-dialog #leave-defer-row [hidden]{display:none!important}
 #leave-review-dialog #leave-defer-row{display:flex;flex:0 0 auto;flex-direction:column;align-items:stretch;gap:6px;margin-top:auto;padding-top:6px;min-width:0}
-#leave-review-dialog #leave-defer-confirmation{margin:0;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #aec5e8;border-radius:9px;background:#e7effc;color:#385780;font-size:11px;font-weight:550;line-height:1.45;font-style:normal}
+#leave-review-dialog #leave-defer-confirmation{margin:0;box-sizing:border-box;display:block;padding:10px;border:1px solid #aec5e8;border-radius:9px;background:#e7effc;color:#385780;font-size:11px;font-weight:550;line-height:1.45;font-style:normal}
 /* A single secondary action sits at the right edge, as with Return/Cancel.
    A paired confirmation uses the same proportional grid as leave decisions. */
 #leave-review-dialog #leave-defer-row .admin-aja-review-actions{display:flex;flex:0 0 auto;justify-content:flex-end;align-items:center;flex-wrap:nowrap;gap:8px;padding:0}
@@ -1326,7 +1323,7 @@
 #leave-review-dialog .leave-deferred-result strong{font-size:11px;color:#805616;font-weight:650}
 #leave-review-dialog .leave-deferred-result span{font-size:10.5px;color:#61718a;text-align:right;overflow-wrap:anywhere}
 @media(max-width:360px){#leave-review-dialog #leave-defer-row[data-confirming] .admin-aja-review-actions .button{height:auto;min-height:33px;padding:7px 5px}}
-@media(prefers-reduced-motion:no-preference){#leave-review-dialog #leave-defer-row[data-confirming] :is(#leave-defer-back,#leave-defer-confirm,#leave-defer-confirmation):not([hidden]){animation:leave-review-confirm-enter .18s ease-out}}
+
 
 /* Match the original Approve/Disapprove pair, including outcome and defer. */
 #leave-review-dialog :is(#leave-review-actions,#leave-outcome-controls,#leave-defer-row) .filing-paired-actions:has(>button:not([hidden]) ~ button:not([hidden])),#leave-review-dialog #leave-review-actions.filing-paired-actions:has(>button:not([hidden]) ~ button:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
@@ -1336,3 +1333,6 @@
 #leave-review-dialog #leave-outcome-decline:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
 #leave-review-dialog #leave-outcome-controls{flex:0 0 auto}
 
+
+#leave-review-dialog #leave-defer-confirmation{text-align:justify;text-align-last:left;overflow-wrap:break-word}
+#leave-review-dialog #leave-defer-row{box-sizing:border-box}

@@ -744,16 +744,20 @@ async function changeSelectedEmployeeAja(references,archived){
 const previewCancelIds=['aja-preview-cancel','leave-preview-cancel','travel-draft-cancel'];
 function resetPreviewCancellation(button){
   if(!button?.dataset.confirm)return;
-  (button.querySelector('span')||button).textContent=button.dataset.confirmLabel||'Cancel filing';
-  delete button.dataset.confirm;delete button.dataset.confirmLabel;
+  animateFilingChange(button,()=>{
+    (button.querySelector('span')||button).textContent=button.dataset.confirmLabel||'Cancel filing';
+    delete button.dataset.confirm;delete button.dataset.confirmLabel;
+  });
 }
 function armPreviewCancellation(button,reference){
   if(button.dataset.confirm===reference)return true;
   resetPreviewCancellation(button);
   const label=button.querySelector('span')||button;
-  button.dataset.confirmLabel=label.textContent;
-  button.dataset.confirm=reference;
-  label.textContent='Confirm cancellation';
+  animateFilingChange(button,()=>{
+    button.dataset.confirmLabel=label.textContent;
+    button.dataset.confirm=reference;
+    label.textContent='Confirm cancellation';
+  });
   return false;
 }
 for(const id of previewCancelIds){
