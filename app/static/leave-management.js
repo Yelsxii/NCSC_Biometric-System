@@ -1271,7 +1271,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const trigger=make("button","leave-adjust-trigger");trigger.type="button";trigger.setAttribute("aria-controls","leave-sick-exception");
     trigger.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="2" fill="currentColor" stroke="none"/><circle cx="13" cy="10" r="2" fill="currentColor" stroke="none"/><circle cx="8" cy="15" r="2" fill="currentColor" stroke="none"/></svg>';
     const triggerText=make("span","","Adjust");trigger.append(triggerText);
-    const header=make("div","leave-preview-group-heading");heading.replaceWith(header);header.append(heading,trigger);
+    const classification=section.parentElement.querySelector(".leave-adjust-classification");
+    if(classification){
+      classification.classList.add("has-leave-adjust");
+      classification.append(trigger);
+    }else{
+      const header=make("div","leave-preview-group-heading");heading.replaceWith(header);header.append(heading,trigger);
+    }
     credit("Certified SL balance",ctx.sick?.balance==null?"Not available":creditFormat(ctx.sick.balance),"Latest certified balance at review; subject to final posting checks.");
     const deduction=credit("Estimated deduction","—","Estimated Sick Leave charge only. No deduction until verified completion.");
     const vacation=credit("Estimated VL fallback","—","Section 56 fallback; subject to verification.");
@@ -1335,14 +1341,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function showReviewHistory(r){
     closeReviewCreditTooltip();
     const history=$("leave-review-history");sickAdjustment=null;history.replaceChildren();
-    function field(label,value,help=""){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;if(help){data.title=help;data.setAttribute("aria-label",value+". "+help);}div.append(name,data);history.append(div);}
+    function field(label,value,help=""){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;if(help){data.title=help;data.setAttribute("aria-label",value+". "+help);}div.append(name,data);history.append(div);return div;}
     if(r.leave_type==="Maternity Leave"&&r.calculation?.maternity_basis){field("Maternity entitlement",r.calculation.maternity_basis);if(r.calculation.allocated_days)field("Allocated days",String(r.calculation.allocated_days));}
     else if(r.leave_type==="Maternity Leave"&&r.calculation?.possible_allocated_days){field("Possible allocation",r.calculation.possible_allocated_days+" day(s) · unverified");}
     if(r.leave_type==="Vacation Leave"||r.leave_type==="Special Privilege Leave"){
       field("Leave location",r.detail_option);
       field(r.detail_option==="Abroad"?"Country / destination":"Location",r.details);
     }else if(r.leave_type==="Sick Leave"){
-      field("Classification",r.detail_option);
+      const classification=field("Classification",r.detail_option);
+      classification?.classList.add("leave-adjust-classification");
     }else if(r.leave_type==="Study Leave"){
       field("Purpose of study leave",r.detail_option);
     }
