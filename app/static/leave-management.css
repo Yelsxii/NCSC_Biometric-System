@@ -289,7 +289,7 @@
 
 /* A decision has one cancel and one explicit confirmation, never a competing
    approval option. Keep the existing shared feedback surface and button sizes. */
-#leave-review-dialog[data-review-confirming] .leave-hr-actions{grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr)}
+#leave-review-dialog[data-review-confirming] .leave-hr-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 #leave-review-dialog .leave-hr-actions .leave-review-back,#leave-review-dialog .leave-return-footer .leave-review-back{background:#f7faff;color:#52688a;border:1px solid #dce5f1;box-shadow:none}
 #leave-review-dialog .leave-review-back:not(:disabled):is(:hover,:focus-visible){background:#eaf0fa;color:#243e68;border-color:#b9cdef}
 #leave-review-dialog .leave-hr-actions [data-review-confirm]:not(:disabled){white-space:normal}
@@ -1307,23 +1307,34 @@
 #leave-credit-register .lc-case-state[data-state=deferred]{background:#f3dfb8;color:#805616}
 #leave-review-dialog #leave-defer-row[hidden],#leave-review-dialog #leave-defer-row [hidden]{display:none!important}
 #leave-review-dialog #leave-defer-row{display:flex;flex:0 0 auto;flex-direction:column;align-items:stretch;gap:6px;margin-top:auto;padding-top:6px;min-width:0}
-#leave-review-dialog #leave-defer-confirmation{margin:0;font-size:10.5px;color:#61718a;line-height:1.4}
+#leave-review-dialog #leave-defer-confirmation{margin:0;font-size:10.5px;color:#61718a;line-height:1.4;font-style:italic}
 /* A single secondary action sits at the right edge, as with Return/Cancel.
    A paired confirmation uses the same proportional grid as leave decisions. */
 #leave-review-dialog #leave-defer-row .admin-aja-review-actions{display:flex;flex:0 0 auto;justify-content:flex-end;align-items:center;flex-wrap:nowrap;gap:8px;padding:0}
 #leave-review-dialog #leave-defer-row .admin-aja-review-actions .button{flex:0 0 auto;width:auto;min-width:0;min-height:33px;height:33px;padding:0 14px;border-radius:8px;font-size:11px;font-weight:650;white-space:nowrap}
-#leave-review-dialog #leave-defer-row[data-confirming] .admin-aja-review-actions{display:grid;grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr);align-items:stretch}
+#leave-review-dialog #leave-defer-row[data-confirming] .admin-aja-review-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
 #leave-review-dialog #leave-defer-row[data-confirming] .admin-aja-review-actions .button{width:100%;padding:0 5px;white-space:normal;line-height:1.2}
 #leave-review-dialog #leave-defer-row #leave-defer-start:not(:disabled){background:#f3e8d6;color:#805616;border:1px solid transparent;box-shadow:none}
-#leave-review-dialog #leave-defer-row #leave-defer-confirm:not(:disabled){background:#9a6822;color:#fff;border:1px solid transparent;box-shadow:none}
+#leave-review-dialog #leave-defer-row #leave-defer-confirm:not(:disabled){background:#244b9a;color:#fff;border:1px solid transparent;box-shadow:none}
 #leave-review-dialog #leave-defer-row #leave-defer-start:not(:disabled):is(:hover,:focus-visible){background:#eddcbd;color:#714b13;transform:translateY(-1px)}
-#leave-review-dialog #leave-defer-row #leave-defer-confirm:not(:disabled):is(:hover,:focus-visible){background:#84571b;color:#fff;transform:translateY(-1px);box-shadow:0 3px 8px #80561620}
+#leave-review-dialog #leave-defer-row #leave-defer-confirm:not(:disabled):is(:hover,:focus-visible){background:#3065c4;color:#fff;transform:translateY(-1px);box-shadow:0 3px 8px #244b9a22}
 #leave-review-dialog #leave-defer-row #leave-defer-back:not(:disabled){background:#f7faff;color:#52688a;border:1px solid #dce5f1;box-shadow:none}
 #leave-review-dialog #leave-defer-row #leave-defer-back:not(:disabled):is(:hover,:focus-visible){background:#eaf0fa;color:#243e68;border-color:#b9cdef}
-#leave-review-dialog #leave-defer-row #leave-defer-confirm:not(:disabled):active{background:#714b13;color:#fff;transform:scale(.98);box-shadow:none}
+#leave-review-dialog #leave-defer-row #leave-defer-confirm:not(:disabled):active{background:#173b83;color:#fff;transform:scale(.98);box-shadow:none}
 #leave-review-dialog #leave-defer-error{margin:0}
 #leave-review-dialog .leave-deferred-result{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;line-height:1.4}
 #leave-review-dialog .leave-deferred-result strong{font-size:11px;color:#805616;font-weight:650}
 #leave-review-dialog .leave-deferred-result span{font-size:10.5px;color:#61718a;text-align:right;overflow-wrap:anywhere}
 @media(max-width:360px){#leave-review-dialog #leave-defer-row[data-confirming] .admin-aja-review-actions .button{height:auto;min-height:33px;padding:7px 5px}}
 @media(prefers-reduced-motion:no-preference){#leave-review-dialog #leave-defer-row[data-confirming] :is(#leave-defer-back,#leave-defer-confirm,#leave-defer-confirmation):not([hidden]){animation:leave-review-confirm-enter .18s ease-out}}
+
+/* Match the original Approve/Disapprove pair, including outcome and defer. */
+#leave-review-dialog :is(#leave-review-actions,#leave-outcome-controls,#leave-defer-row) .filing-paired-actions:has(>button:not([hidden]) ~ button:not([hidden])),#leave-review-dialog #leave-review-actions.filing-paired-actions:has(>button:not([hidden]) ~ button:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+#leave-review-dialog :is(#leave-review-actions,#leave-outcome-controls,#leave-defer-row) .filing-paired-actions>button,#leave-review-dialog #leave-review-actions.filing-paired-actions>button{width:100%;min-width:0;min-height:33px;height:33px;padding:0 5px;font-size:11px;font-weight:650;line-height:1.2;border-radius:8px;white-space:normal}
+#leave-review-dialog #leave-defer-row:not([data-confirming]) .filing-paired-actions>button{width:auto;padding-inline:14px}
+#leave-review-dialog #leave-outcome-decline:not(:disabled){background:#f7edf1;color:var(--filing-danger-ink,#92213f);border:0;box-shadow:none}
+#leave-review-dialog #leave-outcome-decline:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
+#leave-review-dialog #leave-outcome-controls{flex:0 0 auto}
+#leave-review-dialog #leave-outcome-notes{font-size:10.5px;color:#61718a;min-width:0}
+#leave-review-dialog #leave-outcome-notes summary{cursor:pointer;width:fit-content;color:#52688a;line-height:1.4}
+#leave-review-dialog #leave-outcome-notes textarea{display:block;margin-top:6px}

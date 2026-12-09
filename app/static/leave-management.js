@@ -1306,9 +1306,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(r.status==="disapproval_recorded")field("Internal note",r.review_note);
     if(r.status==="returned")field("Reason for return",r.review_note);
     if(r.cancellation_requested){
-      field("Leave outcome",statusLabel(r));
       if(r.cancellation_deadline)field(r.cancellation_auto_eligible?"Automatic cancellation on":"HR review due",filedText(r.cancellation_deadline));
-      if(!r.cancellation_auto_eligible)field("Cancellation review","HR must verify actual leave use if the period begins before automatic cancellation.");
     }
     if(r.status==="cancelled"){
       field("Leave outcome",statusLabel(r));
@@ -1350,9 +1348,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
          $("leave-review-controls").hidden=r.cancellation_requested||!["pending","recommended"].includes(r.status);
         $("leave-outcome-controls").hidden=!(r.cancellation_requested||r.can_confirm_utilization);
         $("leave-outcome-title").textContent=r.cancellation_requested?"Cancellation request":"Confirm utilization";
-        $("leave-outcome-check-text").textContent=r.cancellation_requested?"I verified the actual leave outcome and cancellation decision. Approve only if no leave was used.":"I verified the entire approved period was actually utilized and the applicable credit charge is correct.";
+        $("leave-outcome-check-text").textContent=r.cancellation_requested?"I reviewed the request. Approve only if no leave was used.":"I verified full leave utilization and the credit charge.";
         $("leave-outcome-verified").checked=false;
         $("leave-outcome-note").value="";
+        $("leave-outcome-notes").open=false;
         $("leave-outcome-confirm").hidden=!r.can_confirm_utilization;
         $("leave-outcome-cancel").hidden=!r.cancellation_requested;
         $("leave-outcome-decline").hidden=!r.cancellation_requested;
@@ -1503,7 +1502,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const requested=kind==="leave"&&row.status!=="pending";
     cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,requested,status:row.status};
     text("leave-cancel-heading",requested?"Request cancellation?":"Cancel filing?");
-    text("leave-cancel-description",requested?"HR can review your request within 7 calendar days. If the leave has not started when the deadline is reached, it will be cancelled automatically. Otherwise HR must verify actual leave use.":"Are you sure you want to cancel this filing?");
+    text("leave-cancel-description",requested?"After 7 days, unused future leave may be auto-cancelled. If the period has started, HR must verify actual use.":"Are you sure you want to cancel this filing?");
     text("leave-cancel-submit",requested?"Request cancellation":"Cancel filing");
     error("leave-cancel-error","");
     text("leave-cancel-reference",row.reference);
@@ -1541,7 +1540,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           if(fresh.status!==context.status){
             context.status=fresh.status;context.requested=fresh.status!=="pending";
             text("leave-cancel-heading",context.requested?"Request cancellation?":"Cancel filing?");
-            text("leave-cancel-description",context.requested?"HR can review your request within 7 calendar days. If the leave has not started when the deadline is reached, it will be cancelled automatically. Otherwise HR must verify actual leave use.":"Are you sure you want to cancel this filing?");
+            text("leave-cancel-description",context.requested?"After 7 days, unused future leave may be auto-cancelled. If the period has started, HR must verify actual use.":"Are you sure you want to cancel this filing?");
             text("leave-cancel-submit",context.requested?"Request cancellation":"Cancel filing");
             error("leave-cancel-error","Filing status updated. Please confirm the updated action.");
             return;

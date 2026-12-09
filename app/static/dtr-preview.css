@@ -540,3 +540,17 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 :is(#dtr-preview-dialog #aja-preview-cancel,#leave-review-dialog #leave-preview-cancel,#travel-draft-dialog #travel-draft-cancel)[data-confirm]:not(:disabled):active{background:var(--filing-danger-active);color:#fff}
 
 @media(prefers-reduced-motion:reduce){#lc-settings-dialog .preview-close{transition:none;transform:none!important}}
+
+/* Shared paired review controls. Only activate when two visible buttons exist;
+   existing single-action and print/download toolbars keep their alignment. */
+:is(#admin-aja-preview-dialog,#leave-review-dialog,#admin-travel-dialog,#travel-draft-dialog) .filing-paired-actions:has(>button:not([hidden]) ~ button:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px;min-width:0}
+:is(#admin-aja-preview-dialog,#leave-review-dialog,#admin-travel-dialog,#travel-draft-dialog) .filing-paired-actions:has(>button:not([hidden]) ~ button:not([hidden]))>button{width:100%;min-width:0;min-height:33px;height:33px;padding:0 5px;font-size:11px;font-weight:650;line-height:1.2;white-space:normal;border-radius:8px}
+#admin-aja-preview-dialog :is(#admin-aja-cancel-decline,#admin-aja-auth-deny,#admin-aja-disapprove):not(:disabled),#admin-travel-dialog #admin-travel-decline:not(:disabled){background:#f7edf1;color:var(--filing-danger-ink,#92213f);border:0;box-shadow:none}
+#admin-aja-preview-dialog :is(#admin-aja-cancel-decline,#admin-aja-auth-deny,#admin-aja-disapprove):not(:disabled):is(:hover,:focus-visible),#admin-travel-dialog #admin-travel-decline:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
+#admin-aja-preview-dialog #admin-aja-cancel-confirm:not(:disabled){background:#244b9a;color:#fff;border:0;box-shadow:none}
+#admin-aja-preview-dialog #admin-aja-cancel-confirm:not(:disabled):is(:hover,:focus-visible){background:#3065c4;color:#fff;transform:translateY(-1px);box-shadow:0 3px 8px #244b9a22}
+#admin-aja-preview-dialog #admin-aja-cancel-confirm:not(:disabled):active{background:#173b83;color:#fff;transform:scale(.98);box-shadow:none}
+#travel-draft-dialog.is-submit-review #travel-submit-review-footer #employee-travel-footer.filing-paired-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+/* Retain the compact neutral Back treatment for employee submission. */
+#travel-draft-dialog.is-submit-review #travel-draft-back:not(:disabled){background:#f7faff;color:#52688a;border:1px solid #dce5f1}
+#travel-draft-dialog.is-submit-review #travel-draft-back:not(:disabled):is(:hover,:focus-visible){background:#eaf0fa;color:#243e68;border-color:#b9cdef}
