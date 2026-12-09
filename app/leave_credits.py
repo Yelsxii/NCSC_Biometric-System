@@ -516,7 +516,7 @@ def case_benefits(con,code,year,*,through=None):
                                 case["delivery"]=verified["delivery"]
                                 case["prior_days"]=verified["prior_days"]
                             else:
-                                case["status"]="needs_review"
+                                case["paternity_review_required"]=True
                     except (ValueError,TypeError,AttributeError):
                         pass
             elif status=="disapproval_recorded":
