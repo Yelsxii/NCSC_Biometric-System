@@ -392,18 +392,28 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     else:
         raise HTTPException(422,"Leave type not mapped to the original Form No. 6.")
     detail=row.get("detail_option","")
-    if detail in DETAIL_BOX:
+    applicable_options={
+        "Vacation Leave": ("Within the Philippines", "Abroad"),
+        "Special Privilege Leave": ("Within the Philippines", "Abroad"),
+        "Sick Leave": ("In Hospital", "Out Patient"),
+        "Study Leave": ("Completion of Master's Degree", "BAR/Board Examination Review"),
+    }
+    allowed=applicable_options.get(leave, ())
+    slot=None
+    if detail in allowed:
         marks.append(DETAIL_BOX[detail])
-    if leave!="Others" and row.get("details"):
         slot=DETAIL_SLOT.get(detail)
-        if leave=="Special Leave Benefits for Women":
-            slot="38"
-        if slot:
+    elif allowed:
+        warnings.append("Section 6.B: select the applicable leave details on the original form.")
+    if leave=="Special Leave Benefits for Women":
+        slot="38"
+    if slot:
+        if str(row.get("details") or "").strip():
             put(slot,row["details"],"Leave details")
         else:
-            # Keep legacy details in the application record only; do not
-            # display information without a corresponding original field.
-            pass
+            warnings.append("Section 6.B: complete the required location or illness on the original form.")
+    # Other notes and mismatched legacy choices must never populate unrelated
+    # official checkboxes or text slots.
     marks.append(23 if row["commutation"]=="requested" else 22)
     # Regional filing automation ends at Section 6.D. Keep all Section 7
     # certification, recommendation and final-action fields on the original
