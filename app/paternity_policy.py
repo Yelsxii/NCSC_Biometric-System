@@ -87,6 +87,11 @@ def case_context(con, code, number, exclude=None):
             "dates":sorted(dates)}
 
 
+def retrospective_dates(calc, filed_on):
+    """Use scheduled working dates, not the calendar span or delivery date."""
+    return any(day < filed_on.isoformat() for day in requested_dates(calc))
+
+
 def validate_request(con,code,number,delivery_date,calc,exclude=None,maternity_end=None):
     if number not in (1,2,3,4): fail("Select the applicable first through fourth delivery.")
     dates=requested_dates(calc)
