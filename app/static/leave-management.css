@@ -1448,3 +1448,14 @@
 #leave-review-dialog .leave-adjust-conflict-sources>div>span:last-child{text-align:right;overflow-wrap:anywhere}
 #leave-review-dialog .leave-adjust-conflict-sources>div[data-selected=true]{color:#96384e}
 #leave-review-dialog :is(.leave-adjust-conflict-note,.leave-adjust-conflict-sources,.leave-adjust-summary)[hidden]{display:none!important}
+
+/* Return shares the existing compact confirmation dialog, with a neutral corrective accent. */
+#leave-defer-dialog[data-action=return]{--confirm-accent:#466b9e;--confirm-hover:#365985;--confirm-soft:#edf3fc}
+#leave-defer-dialog:not([data-action=return]) .leave-return-art,#leave-defer-dialog[data-action=return] .profile-archive-art:not(.leave-return-art){display:none!important}
+#leave-defer-dialog[data-action=return] #leave-defer-description{text-align:center}
+#leave-defer-dialog[data-action=return] #leave-defer-confirm:disabled{background:#e4ebf5;color:#637b9a;opacity:1}
+#leave-defer-dialog #leave-return-reason-field{width:100%;max-width:252px;margin:9px auto 0;text-align:left;display:grid;gap:4px}
+#leave-defer-dialog #leave-return-reason-field[hidden]{display:none!important}
+#leave-defer-dialog #leave-return-reason-field label{font-size:11.5px;font-weight:600;color:#52688a}
+#leave-defer-dialog #leave-return-reason{box-sizing:border-box;width:100%;min-height:48px;max-height:140px;resize:vertical;padding:6px 9px;border:1px solid #dce4ef;border-radius:8px;background:#f5f7fb;color:#294361;font:inherit;font-size:11.5px;line-height:1.45}
+#leave-defer-dialog #leave-return-reason:focus{outline:2px solid #dce8f8;border-color:#93adcf;background:#f8fafd}

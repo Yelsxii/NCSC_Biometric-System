@@ -1174,8 +1174,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     });
     $("leave-new").addEventListener("click",()=>selectPage("leave"));
   }
-  let reasonAction=null;
-  const reasonActions=new Set(["return","record_disapproved"]);
+  let reasonAction=null,deferContext=null;
+  const reasonActions=new Set(["record_disapproved"]);
   const reviewActionLabels={return:"Return",record_approved:"Approve",record_disapproved:"Disapprove"};
   function availableReviewAction(action,row=selected){
     if(!row||row.cancellation_requested)return false;
@@ -1185,19 +1185,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function syncReviewChoice(){
     if(!admin)return;
     const active=reasonAction;
-    const cancel=$("leave-review-back"),actions=$("leave-review-actions"),returnButton=$("leave-return-button");
-    (active==="return"?returnButton.parentElement:actions).prepend(cancel);
+    const cancel=$("leave-review-back"),actions=$("leave-review-actions");
+    actions.prepend(cancel);
     cancel.hidden=!active;
     dialog.toggleAttribute("data-review-confirming",!!active);
     for(const b of dialog.querySelectorAll("[data-leave-action]")){
       const a=b.dataset.leaveAction;
       const available=availableReviewAction(a);
       b.hidden=!available||!!active&&active!==a;
-      b.textContent=active===a?({return:"Confirm return",record_disapproved:"Confirm disapproval"}[a]||reviewActionLabels[a]):reviewActionLabels[a];
+      b.textContent=active===a&&a==="record_disapproved"?"Confirm disapproval":reviewActionLabels[a];
       b.toggleAttribute("data-review-confirm",active===a);
     }
-    $("leave-stage-title").textContent=active==="return"?"Return application":"Decision";
-    $("leave-recommendation-check").hidden=!availableReviewAction("record_approved")||active==="return";
+    $("leave-stage-title").textContent="Decision";
+    $("leave-recommendation-check").hidden=!availableReviewAction("record_approved");
     const requirements=selected?.document_requirements||[];
     const requiresDocuments=!!requirements.length;
     const combined=!!selected?.can_approve_and_complete&&active!=="record_disapproved";
@@ -1422,7 +1422,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const checked=$("leave-certification-verified").checked;
     dialog.querySelectorAll("[data-leave-action]").forEach(b=>{
       const a=b.dataset.leaveAction;
-      b.disabled=busy||!availableReviewAction(a)||(a.startsWith("record_")&&(!checked||formPages.length!==2))||(a==="record_approved"&&!sickAdjustmentValid())||(reasonAction===a&&a==="return"&&!$("leave-review-note").value.trim());
+      b.disabled=busy||!!deferContext||!availableReviewAction(a)||(a.startsWith("record_")&&!checked)||(a==="record_approved"&&!sickAdjustmentValid());
     });
     $("leave-review-back").disabled=busy;
   }
@@ -1808,7 +1808,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       finally{feedback?.reset();submit.disabled=back.disabled=false;if(context.owner===identity()){writing=false;setBusy(false);}}
     });
   }
-  let deferContext=null;
   function closeLeaveDefer(force=false){
     if(!admin||(!force&&writing))return;
     const context=deferContext;deferContext=null;
@@ -1821,8 +1820,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!admin)return;
     closeLeaveDefer(true);
     $("leave-defer-row").hidden=!selected?.can_defer;
-    const correction=$("leave-hr-correction");if(correction){correction.hidden=!selected?.can_void_completed||!!selected?.void_requested;correction.open=false;}
-    $("leave-defer-start").textContent="Defer leave";
+     $("leave-defer-start").textContent="Defer leave";
     error("leave-defer-error","");
   }
   function syncOutcomeActions(){
@@ -1830,29 +1828,32 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     for(const id of ["leave-outcome-confirm","leave-outcome-cancel","leave-outcome-decline"])
       $(id).disabled=busy||!!deferContext||!$("leave-outcome-verified").checked||(id==="leave-outcome-confirm"&&!sickAdjustmentValid());
     $("leave-defer-start").disabled=busy||!!deferContext||!selected?.can_defer;
-    $("leave-hr-void-start").disabled=busy||!!deferContext||!selected?.can_void_completed||!!selected?.void_requested;
+    updateReviewActions();
   }
   if(admin){
     const deferModal=$("leave-defer-dialog"),deferBack=$("leave-defer-back"),deferSubmit=$("leave-defer-confirm");
-    const openDeferOrVoid=(event)=>{
-      const voiding=event.currentTarget.id==="leave-hr-void-start";
-      if(busy||writing||archiveBusy||!(voiding?selected?.can_void_completed&&!selected?.void_requested:selected?.can_defer)||!identity()||!dialog.open||deferModal.open)return;
-      deferContext={owner:identity(),token:generation,reference:selected.reference,trigger:event.currentTarget,voiding};
-      text("leave-defer-heading",voiding?"Void completed leave?":"Defer leave?");
-      text("leave-defer-description",voiding?"Confirm the authorized correction of this completed filing. Linked credits will be restored only if safe. Reconcile any external payroll or paper records separately.":"Confirm that the approved leave was not utilized. No leave credits will be deducted.");
-      $("leave-void-reason-field").hidden=!voiding;
-      $("leave-void-reason").value="";
-      deferSubmit.textContent=voiding?"Void leave":"Defer leave";
+    const reason=$("leave-return-reason");
+    const openDeferOrReturn=(event)=>{
+      const returning=event.currentTarget.id==="leave-return-button";
+      if(busy||writing||archiveBusy||!(returning?availableReviewAction("return"):selected?.can_defer)||!identity()||!dialog.open||deferModal.open)return;
+      deferContext={owner:identity(),token:generation,reference:selected.reference,trigger:event.currentTarget,returning};
+      deferModal.dataset.action=returning?"return":"defer";
+      text("leave-defer-heading",returning?"Return application?":"Defer leave?");
+      text("leave-defer-description",returning?"Return this application to the employee for correction.":"Confirm that the approved leave was not utilized. No leave credits will be deducted.");
+      $("leave-return-reason-field").hidden=!returning;
+      reason.value="";reason.disabled=false;
+      deferBack.textContent=returning?"Cancel":"Keep filing";
+      deferSubmit.textContent=returning?"Return":"Defer leave";
       text("leave-defer-reference",selected.reference);
       error("leave-defer-error","");
-      deferBack.disabled=false;deferSubmit.disabled=voiding;
-      $("leave-outcome-verified").checked=false;
+      deferBack.disabled=false;deferSubmit.disabled=returning;
+      if(!returning)$("leave-outcome-verified").checked=false;
       deferModal.showModal();syncOutcomeActions();
       deferBack.focus({preventScroll:true});
     };
-    $("leave-defer-start").addEventListener("click",openDeferOrVoid);
-    $("leave-hr-void-start").addEventListener("click",openDeferOrVoid);
-    $("leave-void-reason").addEventListener("input",()=>{if(deferContext?.voiding&&!writing)deferSubmit.disabled=$("leave-void-reason").value.trim().length<3;});
+    $("leave-defer-start").addEventListener("click",openDeferOrReturn);
+    $("leave-return-button").addEventListener("click",openDeferOrReturn);
+    reason.addEventListener("input",()=>{if(deferContext?.returning&&!writing)deferSubmit.disabled=!reason.value.trim();});
     deferBack.addEventListener("click",()=>closeLeaveDefer());
     deferModal.addEventListener("cancel",e=>{e.preventDefault();closeLeaveDefer();});
     deferModal.addEventListener("click",e=>{
@@ -1860,20 +1861,20 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     });
     deferSubmit.addEventListener("click",async()=>{
       const context=deferContext;
-      if(busy||!context||!deferModal.open||!isCurrent(context.owner,context.token)||selected?.reference!==context.reference||!(context.voiding?selected?.can_void_completed:selected?.can_defer))return;
-      const note=context.voiding?$("leave-void-reason").value.trim():"HR confirmed the original leave was not utilized.";
-      if(context.voiding&&note.length<3)return;
-      const feedback=beginActionFeedback(deferSubmit,context.voiding?"Voiding…":"Deferring…",context.voiding?"Voided":"Deferred");
-      writing=true;setBusy(true);deferSubmit.disabled=deferBack.disabled=true;error("leave-defer-error","");
+      if(busy||!context||!deferModal.open||!isCurrent(context.owner,context.token)||selected?.reference!==context.reference||!(context.returning?availableReviewAction("return"):selected?.can_defer))return;
+      const note=context.returning?reason.value.trim():"HR confirmed the original leave was not utilized.";
+      if(context.returning&&!note)return;
+      const feedback=beginActionFeedback(deferSubmit,context.returning?"Returning…":"Deferring…",context.returning?"Returned":"Deferred",false,true);
+      writing=true;setBusy(true);deferSubmit.disabled=deferBack.disabled=reason.disabled=true;error("leave-defer-error","");
       try{
-        await request(listPath+"/"+encodeURIComponent(context.reference)+"/review",{action:context.voiding?"void_completed_leave":"defer_leave",utilization_verified:true,signed_decision_verified:context.voiding,note});
+        await request(listPath+"/"+encodeURIComponent(context.reference)+"/review",context.returning?{action:"return",note}:{action:"defer_leave",utilization_verified:true,note});
         if(!isCurrent(context.owner,context.token))return;
         await feedback.success();
         if(!isCurrent(context.owner,context.token))return;
-        feedback.reset();closeLeaveDefer(true);dialog.close();notify(context.voiding?"Completed leave voided. Applicable credit corrections recorded.":"Leave deferred. No credits deducted.");void load();
+        feedback.reset();closeLeaveDefer(true);dialog.close();notify(context.returning?"Leave application returned.":"Leave deferred. No credits deducted.");void load();
       }catch(e){if(isCurrent(context.owner,context.token))error("leave-defer-error",e.message);}
       finally{
-        feedback.reset();deferBack.disabled=false;deferSubmit.disabled=!!(context.voiding&&$("leave-void-reason").value.trim().length<3);
+        feedback.reset();deferBack.disabled=reason.disabled=false;deferSubmit.disabled=!!(context.returning&&!reason.value.trim());
         if(context.owner===identity()){writing=false;setBusy(false);syncOutcomeActions();}
       }
     });
@@ -1919,17 +1920,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       openLeaveCancellation(selected,b);
       return;
     }
-    if(!admin||!availableReviewAction(action)||(action==="record_approved"&&!sickAdjustmentValid()))return;
+    if(!admin||action==="return"||!availableReviewAction(action)||(action==="record_approved"&&!sickAdjustmentValid()))return;
     const checked=$("leave-certification-verified").checked;
-    if(action.startsWith("record_")&&(!checked||formPages.length!==2)){
+    if(action.startsWith("record_")&&!checked){
       error("leave-review-error","Confirm the final decision on the signed physical form first.");return;
     }
-    // Approve is one action. Disapproval allows an optional internal note; return requires a reason.
+    // Approve records the verified signed decision; Return has its own modal.
     if(reasonActions.has(action)&&reasonAction!==action){
       animateFilingChange(dialog.querySelector(".admin-aja-review-panel"),()=>{
         resetLeaveReason();reasonAction=action;
-        $("leave-review-note-label").textContent=action==="return"?"Reason for return":"Internal note (optional)";
-        $("leave-review-note").placeholder=action==="return"?"Enter reason":"Optional internal note";
+        $("leave-review-note-label").textContent="Internal note (optional)";
+        $("leave-review-note").placeholder="Optional internal note";
         $("leave-reason-field").hidden=false;
         syncReviewChoice();updateReviewActions();error("leave-review-error","");
       });
@@ -1940,8 +1941,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       supporting_documents_verified:action==="record_approved"&&checked&&!!selected.document_requirements?.length,
       utilization_verified:action==="record_approved"&&checked&&!!selected.can_approve_and_complete,
       ...(action==="record_approved"&&selected.can_approve_and_complete?sickExceptionPayload():{})};
-    if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason.");$("leave-review-note").focus();return;}
-
+ 
     const copy={return:["Returning…","Returned"],record_approved:["Approving…","Approved"],record_disapproved:["Disapproving…","Disapproved"]}[action]||["Saving…","Saved"];
     error("leave-review-error","");
     const feedback=beginActionFeedback(b,copy[0],copy[1],["return","record_disapproved"].includes(action),true);
