@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/workspace.css?v=employees-251-scrollbar-reset">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-48">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=69-submit-feedback">
-  <link rel="stylesheet" href="/static/leave-management.css?v=114-deferred-leave">
+  <link rel="stylesheet" href="/static/leave-management.css?v=115-compact-defer">
   <link rel="stylesheet" href="/static/picker-theme.css?v=19-consistent-scrollbar">
   <script src="/static/dtr-preview.js?v=25" defer></script>
   <script src="/static/aja-archive-selection.js?v=6" defer></script>
@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="/static/work-calendar.css?v=1">
   <script src="/static/work-calendar.js?v=2" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=110-deferred-leave" defer></script>
+  <script src="/static/leave-management.js?v=111-compact-defer" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -285,7 +285,7 @@
  <label for="leave-outcome-note">HR notes (optional)</label><textarea id="leave-outcome-note" maxlength="500" rows="2"></textarea>
  <p id="leave-outcome-error" class="admin-aja-review-error hidden" role="alert"></p>
  <div class="admin-aja-review-actions leave-hr-actions"><button type="button" id="leave-outcome-decline" class="button outline" hidden>Decline cancellation</button><button type="button" id="leave-outcome-cancel" class="button primary" hidden>Approve cancellation</button><button type="button" id="leave-outcome-confirm" class="button primary" hidden>Confirm utilization</button></div>
- </section><div id="leave-defer-row" hidden><p id="leave-defer-confirmation" hidden>Confirm that none of the original leave was used. The original filing will close without any credit deduction; file again for the new dates.</p><p id="leave-defer-error" class="admin-aja-review-error hidden" role="alert"></p><div class="admin-aja-review-actions"><button type="button" id="leave-defer-start" class="button outline">Defer leave</button><button type="button" id="leave-defer-back" class="button outline" hidden>Back</button><button type="button" id="leave-defer-confirm" class="button primary" hidden>Confirm deferment</button></div></div><div id="leave-modal-archive-row" class="hr-modal-archive-row" hidden><button type="button" id="leave-modal-archive" class="hr-modal-archive-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v12h14V8M10 12h4"/></svg><span>Archive</span></button></div>
+ </section><div id="leave-defer-row" hidden><p id="leave-defer-confirmation" hidden>Confirm no leave was used. No credits will be deducted.</p><p id="leave-defer-error" class="admin-aja-review-error hidden" role="alert"></p><div class="admin-aja-review-actions"><button type="button" id="leave-defer-start" class="button outline">Defer leave</button><button type="button" id="leave-defer-back" class="button outline" hidden>Back</button><button type="button" id="leave-defer-confirm" class="button primary" hidden>Confirm defer</button></div></div><div id="leave-modal-archive-row" class="hr-modal-archive-row" hidden><button type="button" id="leave-modal-archive" class="hr-modal-archive-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v12h14V8M10 12h4"/></svg><span>Archive</span></button></div>
  
  </aside>
  </div></dialog>

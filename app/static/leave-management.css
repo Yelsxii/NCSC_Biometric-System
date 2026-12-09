@@ -1306,8 +1306,19 @@
 :is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status)[data-status=deferred]{--filing-status-bg:#f3dfb8;--filing-status-ink:#805616;--filing-status-active:#a97627}
 #leave-credit-register .lc-case-state[data-state=deferred]{background:#f3dfb8;color:#805616}
 #leave-review-dialog #leave-defer-row[hidden],#leave-review-dialog #leave-defer-row [hidden]{display:none!important}
-#leave-review-dialog #leave-defer-row{display:flex;flex-direction:column;gap:8px;margin-top:auto;min-width:0}
-#leave-review-dialog #leave-defer-confirmation{margin:0;font-size:11px;color:#52688a;line-height:1.45}
-#leave-review-dialog #leave-defer-row .admin-aja-review-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
-#leave-review-dialog #leave-defer-start{background:#f3e8d6;color:#805616}
-#leave-review-dialog #leave-defer-start:not(:disabled):hover{background:#eddcbd;color:#714b13}
+#leave-review-dialog #leave-defer-row{display:flex;flex:0 0 auto;flex-direction:column;align-items:stretch;gap:6px;margin-top:auto;padding-top:6px;min-width:0}
+#leave-review-dialog #leave-defer-confirmation{margin:0;font-size:10.5px;color:#61718a;line-height:1.4}
+#leave-review-dialog #leave-defer-row .admin-aja-review-actions{display:flex;flex:0 0 auto;justify-content:flex-end;align-items:center;flex-wrap:nowrap;gap:7px;padding:0}
+#leave-review-dialog #leave-defer-row .admin-aja-review-actions .button{flex:0 0 auto;width:auto;min-width:0;min-height:33px;height:33px;padding:0 12px;border-radius:8px;font-size:11px;white-space:nowrap}
+#leave-review-dialog #leave-defer-row .button:is(#leave-defer-start,#leave-defer-confirm):not(:disabled){background:#f3e8d6;color:#805616;border:0;box-shadow:none}
+#leave-review-dialog #leave-defer-row #leave-defer-confirm:not(:disabled){background:#9a6822;color:white}
+#leave-review-dialog #leave-defer-row #leave-defer-start:not(:disabled):is(:hover,:focus-visible){background:#eddcbd;color:#714b13;transform:translateY(-1px)}
+#leave-review-dialog #leave-defer-row #leave-defer-confirm:not(:disabled):is(:hover,:focus-visible){background:#84571b;color:white;transform:translateY(-1px);box-shadow:0 3px 8px #80561620}
+#leave-review-dialog #leave-defer-row #leave-defer-back:not(:disabled){background:transparent;color:#52688a;box-shadow:none}
+#leave-review-dialog #leave-defer-row #leave-defer-back:not(:disabled):is(:hover,:focus-visible){background:#e4ebf5;color:#294361}
+#leave-review-dialog #leave-defer-error{margin:0}
+#leave-review-dialog .leave-deferred-result{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;line-height:1.4}
+#leave-review-dialog .leave-deferred-result strong{font-size:11px;color:#805616;font-weight:650}
+#leave-review-dialog .leave-deferred-result span{font-size:10.5px;color:#61718a;text-align:right;overflow-wrap:anywhere}
+@media(max-width:360px){#leave-review-dialog #leave-defer-row .admin-aja-review-actions .button{white-space:normal;height:auto;padding:7px 9px}}
+@media(prefers-reduced-motion:no-preference){#leave-review-dialog #leave-defer-row[data-confirming] :is(#leave-defer-back,#leave-defer-confirm,#leave-defer-confirmation):not([hidden]){animation:leave-review-confirm-enter .18s ease-out}}

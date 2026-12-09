@@ -1274,7 +1274,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     };
     const live=["pending","recommended"].includes(r.status)&&!!m;
     const openPeriod=["pending","recommended","approval_recorded"].includes(r.status)&&!r.utilization_confirmed&&!r.cancellation_requested;
-    if(q||m){
+    if((q||m)&&r.status!=="deferred"){
       const vl=q?.bucket==="vacation"||!!m;
       const credit=group(vl?"Vacation Leave credits":(q?.label||"Leave")+" credits");
       const balanceHelp=q?.balance==null?"No certified balance available.":"Certified balance"+(q.as_of?" as of "+dateText(q.as_of):"")+(live?".": " recorded in the filing calculation; may not be the current balance.");
@@ -1288,7 +1288,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         credit("Deducted for this leave",count(charge)+(Number(charge)===1?" day":" days"),"Verified utilization recorded.");
       }
     }
-    if(m){
+    if(m&&r.status!=="deferred"){
       const report=m.used==null?m.reported:null;
       const used=m.used??report?.used,remaining=m.used!=null?m.remaining:report?.remaining;
       const explanation=report?"Historical reported utilization; HR certification pending.":"Mandatory leave compliance count in the filing calculation.";
@@ -1316,8 +1316,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(r.cancelled_after_approval)field("Previous status","Approved");
     }
     if(r.status==="deferred"){
-      field("Deferred on",r.deferred_at?filedText(r.deferred_at):"");
-      field("Credit deduction","None");
+      const result=document.createElement("div"),label=document.createElement("strong"),date=document.createElement("span");
+      result.className="leave-deferred-result";label.textContent="No credits deducted";
+      date.textContent=r.deferred_at?filedText(r.deferred_at):"";
+      if(date.textContent)date.title="Deferred on "+date.textContent;
+      result.append(label,date);history.append(result);
     }
     if(r.utilization_confirmed)field("Leave outcome","Utilization confirmed");
     field("Previous office reference",r.decision_reference);
@@ -1560,6 +1563,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function resetDeferChoice(){
     if(!admin)return;
     deferConfirming=false;
+    $("leave-defer-row").removeAttribute("data-confirming");
     $("leave-defer-row").hidden=!selected?.can_defer;
     $("leave-defer-start").hidden=false;
     $("leave-defer-confirmation").hidden=true;
@@ -1577,6 +1581,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-defer-start").addEventListener("click",()=>{
       if(busy||!selected?.can_defer)return;
       deferConfirming=true;
+      $("leave-defer-row").setAttribute("data-confirming","");
       $("leave-defer-start").hidden=true;
       $("leave-defer-confirmation").hidden=false;
       $("leave-defer-back").hidden=false;
