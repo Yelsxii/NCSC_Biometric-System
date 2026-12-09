@@ -376,6 +376,32 @@ def sick_chain_warning(con,code,start,end,session,calculation):
         calculation["potential_extension_references"]=links
 
 
+def sick_attendance_conflicts(con,row,dates):
+    """Read-only source flags shared by HR preview and transactional completion."""
+    conflicts={}
+    if row["session"]!="full":
+        return conflicts
+    for day in sorted(set(dates)):
+        next_day=(date.fromisoformat(day)+timedelta(days=1)).isoformat()
+        punch=con.execute("""SELECT 1 FROM punches p WHERE p.employee_code=? AND p.happened_at>=? AND p.happened_at<?
+            AND NOT EXISTS (SELECT 1 FROM punch_voids v WHERE v.employee_code=p.employee_code AND v.happened_at=p.happened_at) LIMIT 1""",
+            (row["employee_code"],day,next_day)).fetchone()
+        manual=con.execute("SELECT normalized_json FROM manual_dtr_entries WHERE employee_code=? AND attendance_date=?",(row["employee_code"],day)).fetchone()
+        manual_times=bool(manual and any(json.loads(manual[0]).get("times",{}).values()))
+        activity=con.execute("""SELECT 1 FROM activity_records WHERE employee_code=? AND status='recorded'
+            AND start_at<? AND end_at>? LIMIT 1""",(row["employee_code"],next_day,day+" 00:00:00")).fetchone()
+        sources=[]
+        if punch:
+            sources.append("Biometric punches")
+        if manual_times:
+            sources.append("Manual DTR")
+        if activity:
+            sources.append("Recorded activity")
+        if sources:
+            conflicts[day]=sources
+    return conflicts
+
+
 def sick_completion(con,row,calc,payload):
     """Record verified dates separately; preserve the original filed period."""
     if row["leave_type"]!="Sick Leave":
@@ -395,21 +421,9 @@ def sick_completion(con,row,calc,payload):
     if row["session"]!="full" and set(actual)!=set(allowed):
         raise HTTPException(422,"Partial hours within a half-day require HR attendance reconciliation.")
     actual=sorted(actual)
-    if row["session"]=="full":
-        conflicts=[]
-        for day in actual:
-            next_day=(date.fromisoformat(day)+timedelta(days=1)).isoformat()
-            punch=con.execute("""SELECT 1 FROM punches p WHERE p.employee_code=? AND p.happened_at>=? AND p.happened_at<?
-                AND NOT EXISTS (SELECT 1 FROM punch_voids v WHERE v.employee_code=p.employee_code AND v.happened_at=p.happened_at) LIMIT 1""",
-                (row["employee_code"],day,next_day)).fetchone()
-            manual=con.execute("SELECT normalized_json FROM manual_dtr_entries WHERE employee_code=? AND attendance_date=?",(row["employee_code"],day)).fetchone()
-            manual_times=bool(manual and any(json.loads(manual[0]).get("times",{}).values()))
-            activity=con.execute("""SELECT 1 FROM activity_records WHERE employee_code=? AND status='recorded'
-                AND start_at<? AND end_at>? LIMIT 1""",(row["employee_code"],next_day,day+" 00:00:00")).fetchone()
-            if punch or manual_times or activity:
-                conflicts.append(day)
-        if conflicts:
-            raise HTTPException(409,"Attendance evidence conflicts with full-day Sick Leave on "+", ".join(conflicts)+". Reconcile evidence or select only verified absence dates.")
+    conflicts=sick_attendance_conflicts(con,row,actual)
+    if conflicts:
+        raise HTTPException(409,"Attendance evidence conflicts with full-day Sick Leave on "+", ".join(conflicts)+". Reconcile evidence or select only verified absence dates.")
     calc=dict(calc)
     calc["verified_utilization_dates"]=actual
     calc["verified_utilization_days"]=len(actual)*(1 if row["session"]=="full" else .5)
@@ -471,6 +485,7 @@ def get_leave(reference, code=None):
             state["utilization_date_options"]=fresh["chargeable_dates"]
             if code is None:
                 state["utilization_credit_context"]=sick_adjustment_context(con,row,fresh,calculation)
+                state["utilization_attendance_conflicts"]=sick_attendance_conflicts(con,row,fresh["chargeable_dates"])
         if row is not None and row["leave_type"] in (FL,VL) and row["status"] in ("pending","recommended"):
             calculation=live_vl_review(con,row)
         # Display-only historical evidence, identical to the employee filing
