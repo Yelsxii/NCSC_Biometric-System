@@ -1353,3 +1353,32 @@
 #leave-credit-register .lc-case-card.lc-case-has-filings{justify-content:flex-start}
 #leave-credit-register .lc-case-has-filings>.lc-case-records{min-width:0;grid-template-columns:minmax(0,1fr)}
 #leave-credit-register .lc-case-record small{overflow-wrap:break-word}
+
+
+/* Compact exception editor inside the Sick Leave credit summary. */
+#leave-review-dialog .leave-adjust-trigger{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;min-height:25px;padding:4px 8px;border:0;border-radius:7px;background:rgba(125,164,218,.16);color:#315b98;font:600 11px/1.15 "Segoe UI",sans-serif;cursor:pointer;transition:background .18s,color .18s,transform .18s}
+#leave-review-dialog .leave-adjust-trigger svg{width:13px;height:13px;flex:none}
+#leave-review-dialog .leave-adjust-trigger:not(:disabled):is(:hover,:focus-visible),#leave-review-dialog .leave-adjust-trigger[data-expanded=true]{background:rgba(112,153,216,.25);color:#244b86}
+#leave-review-dialog .leave-adjust-trigger:not(:disabled):hover{transform:translateY(-1px)}
+#leave-review-dialog .leave-adjust-panel{display:grid;gap:7px;min-width:0;margin-top:5px;padding-top:8px;border-top:1px solid rgba(146,164,189,.24);animation:leave-adjust-reveal .18s ease-out}
+@keyframes leave-adjust-reveal{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+#leave-review-dialog .leave-adjust-top,#leave-review-dialog .leave-adjust-unused{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:11px;color:#52688a}
+#leave-review-dialog .leave-adjust-top>span{color:#294361;font-weight:650}
+#leave-review-dialog .leave-adjust-top>strong{color:#315b98;font-size:10.5px;font-variant-numeric:tabular-nums}
+#leave-review-dialog .leave-adjust-unused>strong{color:#497d61;font-size:11px}
+#leave-review-dialog .leave-adjust-hint,#leave-review-dialog .leave-adjust-note,#leave-review-dialog .leave-adjust-unpaid small{font-size:10.5px;line-height:1.35;color:#687b96}
+#leave-review-dialog .leave-adjust-note{color:#987128}
+#leave-review-dialog .leave-adjust-dates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-height:192px;overflow:auto;scrollbar-width:thin;scrollbar-color:#a8bbd5 transparent;padding:2px}
+#leave-review-dialog .leave-adjust-date{min-width:0;min-height:43px;display:grid;align-content:center;gap:3px;padding:6px;border:1px solid rgba(159,177,200,.24);border-radius:8px;background:rgba(228,234,243,.44);color:#718199;text-align:left;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+#leave-review-dialog .leave-adjust-date[aria-pressed=true]{background:rgba(149,182,232,.23);border-color:rgba(112,153,216,.42);color:#284f85}
+#leave-review-dialog .leave-adjust-date:not(:disabled):hover{background:rgba(149,182,232,.34)}
+#leave-review-dialog .leave-adjust-date:focus-visible,#leave-review-dialog .leave-adjust-trigger:focus-visible{outline:2px solid #6385bd;outline-offset:1px}
+#leave-review-dialog .leave-adjust-date-top{display:flex;justify-content:space-between;align-items:center;gap:2px;font-size:10px;line-height:1.1}
+#leave-review-dialog .leave-adjust-date>strong{font-size:11px;line-height:1.2;font-weight:650;color:inherit;white-space:nowrap}
+#leave-review-dialog .leave-adjust-tick{width:12px;height:12px;display:grid;place-items:center;border:1px solid #a7b6ca;border-radius:50%;font-size:9px;line-height:1;color:transparent}
+#leave-review-dialog .leave-adjust-date[aria-pressed=true] .leave-adjust-tick{background:#416daa;border-color:#416daa;color:#fff}
+#leave-review-dialog .leave-adjust-summary{font-size:10.5px;color:#497d61;font-weight:600;margin-top:3px}
+#leave-review-dialog .leave-adjust-unpaid{display:grid;gap:4px;padding-top:6px;border-top:1px solid rgba(146,164,189,.24)}
+#leave-review-dialog .leave-adjust-unpaid label{font-size:11px;font-weight:600;color:#52688a}
+#leave-review-dialog .leave-adjust-unpaid input{box-sizing:border-box;width:100%;min-height:32px;padding:5px 8px;border:1px solid rgba(139,163,194,.35);border-radius:7px;background:rgba(255,255,255,.5);color:#294361;font:600 12px "Segoe UI",sans-serif}
+@media(prefers-reduced-motion:reduce){#leave-review-dialog .leave-adjust-panel{animation:none}#leave-review-dialog .leave-adjust-date,#leave-review-dialog .leave-adjust-trigger{transition:none}}
