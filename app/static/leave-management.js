@@ -1207,8 +1207,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const days=$("leave-allocation-days");
     if(!mother)allocateToggle.checked=false;
     if(!allocateToggle.checked)days.value="";
-    days.required=mother&&allocateToggle.checked;
-    $("leave-allocation-days-field").hidden=!mother;
+    const allocating=mother&&allocateToggle.checked;
+    days.required=allocating;
+    const controls=$("leave-allocation-controls"),slot=controls.querySelector(".leave-allocation-days-slot");
+    controls.hidden=!mother;
+    controls.classList.toggle("is-allocating",allocating);
+    slot.inert=!allocating;
+    slot.setAttribute("aria-hidden",String(!allocating));
+    $("leave-allocation-days-field").hidden=!allocating;
     $("leave-allocating-field").hidden=!mother;
     $("leave-allocating-field").classList.toggle("is-selected",mother&&allocateToggle.checked);
     const showAllocation=allocation||(mother&&allocateToggle.checked);
