@@ -290,7 +290,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     (scrollContainer||form.querySelector(".aja-form-body")).addEventListener("scroll",()=>{if(isOpen())place();},{passive:true});
     refresh();return {refresh,close};
   }
-  function setBusy(value){busy=value;leaveSelection?.sync();dialog.querySelectorAll("button,input,textarea").forEach(b=>b.disabled=value);if(admin){updateReviewActions();syncOutcomeActions();}syncLeavePreviewControls();if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
+  function setBusy(value){busy=value;leaveSelection?.sync();dialog.querySelectorAll("button,input,textarea").forEach(b=>b.disabled=value);if(admin){updateReviewActions();syncOutcomeActions();if(!value)dialog.querySelector(".filing-void-review")?.syncVoidReview?.();}syncLeavePreviewControls();if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
   let resetCreditPage=()=>{}, creditPageBusy=()=>false;
   function reset(){
     resetCreditPage();
