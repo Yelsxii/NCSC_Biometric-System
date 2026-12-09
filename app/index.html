@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="/static/work-calendar.css?v=1">
   <script src="/static/work-calendar.js?v=2" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=131-adjust-corner" defer></script>
+  <script src="/static/leave-management.js?v=132-void-completed" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -578,6 +578,7 @@
     <h2 id="leave-defer-heading">Defer leave?</h2>
     <strong id="leave-defer-reference"></strong>
     <p id="leave-defer-description">Confirm that the approved leave was not utilized. No leave credits will be deducted.</p>
+    <div id="leave-void-reason-field" hidden style="width:100%;text-align:left;margin-top:8px"><label for="leave-void-reason" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px">Authorized correction reason</label><textarea id="leave-void-reason" maxlength="500" rows="3" placeholder="Reason for voiding this completed filing" style="box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid #e2d6bd;border-radius:8px;background:#fffaf2;color:#594524;font:inherit;resize:vertical"></textarea></div>
     <p id="leave-defer-error" class="form-error hidden" role="alert"></p>
   </div>
   <div class="app-dialog-footer"><button id="leave-defer-back" type="button" class="button outline" autofocus>Keep filing</button><button id="leave-defer-confirm" type="button" class="button primary">Defer leave</button></div>
