@@ -1168,6 +1168,7 @@ async function openFiledDocument(reference,owner=account){
   dialog.classList.add('is-loading');dialog.setAttribute('aria-busy','true');
   $('aja-preview-loading').hidden=false;
   $('aja-preview-cancel').hidden=true;
+  $('aja-preview-void').hidden=true;
   $('aja-preview-manage-plan').hidden=true;
   for(const id of ['dtr-preview-print','dtr-preview-download'])$(id).disabled=true;
   dialog.showModal();placeFilingToast();
@@ -1192,7 +1193,9 @@ async function openFiledDocument(reference,owner=account){
   previewFiling=filing;
   const cancel=$('aja-preview-cancel');
   const canDelete=filing.status==='awaiting_signatures'&&!planned&&!filing.can_cancel&&!filing.can_request_cancel;
-  cancel.hidden=!filing.can_cancel&&!filing.can_request_cancel&&!canDelete;
+  const canVoid=!!filing.can_request_void&&!filing.archived&&!cachedFilings?.find(r=>r.reference===filing.reference)?.archived;
+  $('aja-preview-void').hidden=!canVoid;
+  cancel.hidden=canVoid||(!filing.can_cancel&&!filing.can_request_cancel&&!canDelete);
   cancel.querySelector('span').textContent=filing.can_request_cancel?'Request cancellation':canDelete?'Delete filing':'Cancel filing';
   $('aja-preview-action-stack').hidden=manage.hidden&&$('aja-preview-export-actions').hidden;
   $('dtr-preview-context').textContent=filing.employee_name;
@@ -1250,6 +1253,15 @@ $('aja-preview-manage-plan').addEventListener('click',async()=>{
   const owner=account,reference=activeReference;filingActionBusy=true;
   $('dtr-preview-dialog').close();
   try{await openPlanCompletion(reference,owner);}catch(err){if(owner===account)historyMessage(err.message,true);}finally{filingActionBusy=false;}
+});
+$('aja-preview-void').addEventListener('click',()=>{
+  const filing=previewFiling,owner=account,host=$('dtr-preview-dialog'),button=$('aja-preview-void');
+  if(!owner||!filing?.can_request_void||filing.archived||cachedFilings?.find(r=>r.reference===filing.reference)?.archived||!host.open||filing.reference!==activeReference||button.hidden||button.disabled||filingActionBusy||completionBusy||ajaPrintJob||window.NcscLeave?.busy())return;
+  FilingVoid.requestDialog('aja',filing,call,()=>{
+    if(owner!==account)return;
+    if(host.open&&previewFiling?.reference===filing.reference)clearPreview();
+    historyMessage('Void requested.');void loadFilings();
+  });
 });
 $('aja-preview-cancel').addEventListener('click',async()=>{
   const filing=previewFiling,host=$('dtr-preview-dialog'),button=$('aja-preview-cancel'),owner=account;
@@ -1645,8 +1657,10 @@ function openTravelDetails(record=null){
   $('travel-draft-dialog-meta').hidden=!record;
   $('travel-draft-dialog-filed').textContent=record?filedDate(record.filed_at):'';
   const status=$('travel-draft-dialog-status');status.hidden=!record;status.dataset.status=record?.status||'';status.textContent=record?travelStatusLabels[record.status]:'';
-  $('employee-travel-footer').hidden=!!record&&record.status!=='pending';
-  $('travel-draft-submit').hidden=!!record;$('travel-draft-back').hidden=!!record;$('travel-draft-cancel').hidden=record?.status!=='pending';
+  const canVoid=!!record?.can_request_void&&!record.archived;
+  $('employee-travel-footer').hidden=!!record&&record.status!=='pending'&&!canVoid;
+  $('travel-preview-void').hidden=!canVoid;
+  $('travel-draft-submit').hidden=!!record;$('travel-draft-back').hidden=!!record;$('travel-draft-cancel').hidden=canVoid||record?.status!=='pending';
   $('travel-draft-dialog').showModal();placeFilingToast();
 }
 function renderTravelHistory(){
@@ -1706,6 +1720,15 @@ function requestTravelCancellation(record,trigger){
     renderTravelHistory();void loadTravelHistory(true);
   });
 }
+$('travel-preview-void').addEventListener('click',()=>{
+  const record=travelModalRecord,owner=account,host=$('travel-draft-dialog'),button=$('travel-preview-void');
+  if(!owner||!record?.can_request_void||record.archived||!host.open||button.hidden||button.disabled||travelSaveBusy||travelArchiveBusy||window.NcscLeave?.busy())return;
+  FilingVoid.requestDialog('travel',record,call,()=>{
+    if(owner!==account)return;
+    if(host.open&&travelModalRecord?.reference===record.reference)host.close();
+    historyMessage('Void requested.');void loadTravelHistory();
+  });
+});
 $('travel-draft-cancel').addEventListener('click',async()=>{
   const record=travelModalRecord,owner=account,button=$('travel-draft-cancel');
   if(!record||record.status!=='pending'||record.archived||!owner||travelSaveBusy||travelArchiveBusy||window.NcscLeave?.busy())return;
