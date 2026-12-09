@@ -1190,7 +1190,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-stage-title").textContent=active==="return"?"Return application":"Decision";
     $("leave-recommendation-check").hidden=!availableReviewAction("record_approved")||active==="return";
     const requirements=selected?.document_requirements||[];
-    $("leave-supporting-check").hidden=!requirements.length||!availableReviewAction("record_approved")||!!active;
+    const requiresDocuments=!!requirements.length;
+    $("leave-certification-text").textContent=requiresDocuments
+      ?"I verified the signed decision and, if approving, the required supporting documents."
+      :"I verified the final decision on the signed application.";
+    $("leave-supporting-list").hidden=!requiresDocuments||!availableReviewAction("record_approved")||!!active;
     $("leave-supporting-list").textContent=requirements.join("; ");
   }
   function resetLeaveReason(){
@@ -1203,13 +1207,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const checked=$("leave-certification-verified").checked;
     dialog.querySelectorAll("[data-leave-action]").forEach(b=>{
       const a=b.dataset.leaveAction;
-      b.disabled=busy||!availableReviewAction(a)||(a.startsWith("record_")&&(!checked||formPages.length!==2))||(a==="record_approved"&&!!selected?.document_requirements?.length&&!$("leave-supporting-verified").checked)||(reasonAction===a&&a==="return"&&!$("leave-review-note").value.trim());
+      b.disabled=busy||!availableReviewAction(a)||(a.startsWith("record_")&&(!checked||formPages.length!==2))||(reasonAction===a&&a==="return"&&!$("leave-review-note").value.trim());
     });
     $("leave-review-back").disabled=busy;
   }
   if(admin){
     $("leave-certification-verified").addEventListener("change",updateReviewActions);
-    $("leave-supporting-verified").addEventListener("change",updateReviewActions);
     $("leave-review-note").addEventListener("input",updateReviewActions);
     $("leave-review-back").addEventListener("click",()=>{
       const prior=reasonAction;
@@ -1364,7 +1367,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("leave-outcome-decline").hidden=!r.cancellation_requested;
         resetDeferChoice();
         syncOutcomeActions();
-        resetLeaveReason();$("leave-certification-verified").checked=false;$("leave-supporting-verified").checked=false;updateReviewActions();
+        resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions();
       }
       if(admin)syncReviewChoice();
       else dialog.querySelectorAll("[data-leave-action]").forEach(b=>{b.hidden=!r.can_cancel;});
@@ -1642,7 +1645,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   $("leave-close").addEventListener("click",close);
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
-  dialog.addEventListener("close",()=>{if(dialog.open)return;closeLeaveDefer(true);closeReviewCreditTooltip();closeLeavePreview();selected=null;$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){resetLeaveReason();$("leave-certification-verified").checked=false;$("leave-supporting-verified").checked=false;updateReviewActions()}});
+  dialog.addEventListener("close",()=>{if(dialog.open)return;closeLeaveDefer(true);closeReviewCreditTooltip();closeLeavePreview();selected=null;$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions()}});
   dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.addEventListener("click",async()=>{
     if(busy||!selected)return;
     const action=b.dataset.leaveAction,owner=identity(),token=generation,ref=selected.reference;
@@ -1655,9 +1658,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const checked=$("leave-certification-verified").checked;
     if(action.startsWith("record_")&&(!checked||formPages.length!==2)){
       error("leave-review-error","Confirm the final decision on the signed physical form first.");return;
-    }
-    if(action==="record_approved"&&selected.document_requirements?.length&&!$("leave-supporting-verified").checked){
-      error("leave-review-error","Verify the required supporting documents first.");return;
     }
     // Approve is one action. Disapproval allows an optional internal note; return requires a reason.
     if(reasonActions.has(action)&&reasonAction!==action){
@@ -1672,7 +1672,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     const payload={action,note:reasonActions.has(action)?$("leave-review-note").value.trim():"",
       signed_decision_verified:action.startsWith("record_")&&checked,
-      supporting_documents_verified:action==="record_approved"&&$("leave-supporting-verified").checked};
+      supporting_documents_verified:action==="record_approved"&&checked&&!!selected.document_requirements?.length};
     if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason.");$("leave-review-note").focus();return;}
 
     const copy={return:["Returning…","Returned"],record_approved:["Approving…","Approved"],record_disapproved:["Disapproving…","Disapproved"]}[action]||["Saving…","Saved"];
