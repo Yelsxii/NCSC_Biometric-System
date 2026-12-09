@@ -1537,3 +1537,9 @@
    filings, instead of stretching and shrinking it while Form 6a opens. */
 .workspace #leave-pilot-panel .leave-fields:has(#leave-allocating-field:not([hidden])) #leave-details-field{flex:0 0 auto}
 .workspace #leave-pilot-panel .leave-fields:has(#leave-allocating-field:not([hidden])) #leave-details-field textarea{flex:0 0 auto}
+
+/* Employee-declared maternity entitlement reuses the shared dropdown theme. */
+.workspace #leave-pilot-panel #leave-maternity-entitlement-field{max-width:100%}
+.workspace #leave-pilot-panel #leave-allocation-days-field{max-width:220px;margin:0 0 8px}
+.workspace #leave-pilot-panel #leave-summary-entitlement-field{margin-top:8px}
+.workspace #leave-pilot-panel #leave-summary-entitlement{font-size:12px;font-weight:650;line-height:1.4;color:#385780;overflow-wrap:anywhere}
