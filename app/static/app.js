@@ -650,7 +650,7 @@ function placeProfileMenu(anchor,menu,{maxHeight=Infinity,preferBelow=false,exac
   menu.style.maxHeight='none';
   const below=Math.max(0,window.innerHeight-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin);
   const desired=Math.min(menu.scrollHeight+2,maxHeight);
-  const up=desired>below&&above>below&&(!preferBelow||below<Math.min(68,desired));
+  const up=desired>below&&above>below&&below<Math.min(68,desired);
   const height=Math.min(desired,Math.max(0,up?above:below));
   menu.dataset.direction=up?'up':'down';
   menu.style.maxHeight=height+'px';
@@ -1700,10 +1700,7 @@ function initializeAttendanceMonthPicker(){
   }
   function position(){
     if(!anchor||!dialog.open)return;
-    const rect=anchor.getBoundingClientRect(),width=dialog.offsetWidth,height=dialog.offsetHeight;
-    const left=Math.max(8,Math.min(rect.left,innerWidth-width-8));
-    const top=rect.bottom+height+16<=innerHeight?rect.bottom+8:Math.max(8,rect.top-height-8);
-    dialog.style.left=left+'px';dialog.style.top=top+'px';
+    NCSCPickerPosition.place(anchor,dialog,{gap:8,minVisible:120});
   }
   function focusGrid(active){
     (active.querySelector('[aria-pressed="true"]')||active.firstElementChild)?.focus();

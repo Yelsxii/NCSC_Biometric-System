@@ -90,11 +90,7 @@
       const width=Math.min(r.width,innerWidth-2*margin);
       menu.style.width=width+"px";menu.style.left=Math.max(margin,Math.min(r.left,innerWidth-width-margin))+"px";
       menu.style.maxHeight="none";
-      const below=Math.max(0,innerHeight-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin);
-      const desired=Math.min(menu.scrollHeight+2,select.name==="leave_type"?320:300),up=desired>below&&above>below;
-      const height=Math.min(desired,up?above:below);
-      menu.dataset.direction=up?"up":"down";menu.style.maxHeight=height+"px";
-      menu.style.top=Math.max(margin,up?r.top-gap-height:r.bottom+gap)+"px";
+      NCSCPickerPosition.place(trigger,menu,{maxHeight:select.name==="leave_type"?320:300,minVisible:68,horizontal:false});
     }
     function open(){
       if(trigger.disabled||field.hidden)return;
@@ -224,20 +220,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const isOpen=()=>menu.matches(":popover-open");
     function place(){
       if(!isOpen()||!active)return;
-      const r=triggers.get(active).getBoundingClientRect(),margin=8,gap=5;
-      menu.style.maxHeight="";
-      const height=menu.offsetHeight,below=Math.max(0,innerHeight-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin);
-      // Prefer below the field. Only flip when the full picker cannot fit
-      // below and there is more usable room above.
-      const up=below<height&&above>below;
-      menu.dataset.direction=up?"up":"down";
-      menu.style.left=Math.max(margin,Math.min(r.left,innerWidth-menu.offsetWidth-margin))+"px";
-      menu.style.maxHeight=Math.max(40,up?above:below)+"px";
-      menu.style.top=Math.max(margin,up?r.top-gap-menu.offsetHeight:r.bottom+gap)+"px";
+      NCSCPickerPosition.place(triggers.get(active),menu);
     }
     function close(restore=false){
       const trigger=triggers.get(active);
       if(isOpen())menu.hidePopover();
+      NCSCPickerPosition.release(menu);
       for(const b of triggers.values())b.setAttribute("aria-expanded","false");
       active=null;if(restore&&trigger&&!trigger.disabled)trigger.focus({preventScroll:true});
     }
@@ -277,7 +265,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(reportDate){const host=input.closest("dialog");if(menu.parentNode!==host)host.append(menu);}
       else if(menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
       nav.reset();$("leave-picker-title").textContent=customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
-      render();menu.showPopover();place();triggers.get(input).setAttribute("aria-expanded","true");
+      render();menu.showPopover();NCSCPickerPosition.place(triggers.get(input),menu,{reveal:true});triggers.get(input).setAttribute("aria-expanded","true");
       (menu.querySelector(".aja-calendar-days [aria-pressed=true]:not(:disabled)")||menu.querySelector(".aja-calendar-days button:not(:disabled)"))?.focus({preventScroll:true});
     }
     for(const input of inputs){

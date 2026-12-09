@@ -372,18 +372,12 @@ function selectDate(date){
 }
 function placeCalendar(){
   if(!calendar.matches(':popover-open'))return;
-  const r=$('aja-date-control').getBoundingClientRect();
-  calendar.style.maxHeight='';
-  const height=calendar.offsetHeight,below=Math.max(0,innerHeight-r.bottom-13),above=Math.max(0,r.top-13),up=below<height&&above>below;
-  calendar.dataset.direction=up?'up':'down';
-  calendar.style.left=Math.max(8,Math.min(r.left,innerWidth-calendar.offsetWidth-8))+'px';
-  calendar.style.maxHeight=Math.max(40,up?above:below)+'px';
-  calendar.style.top=(up?Math.max(8,r.top-5-calendar.offsetHeight):r.bottom+5)+'px';
+  NCSCPickerPosition.place($('aja-date-control'),calendar);
 }
 function closeCalendar(restore=false){
   if(calendar.matches(':popover-open'))calendar.hidePopover();
   $('aja-date-trigger').setAttribute('aria-expanded','false');
-  document.querySelector('.aja-form-body').style.removeProperty('--aja-picker-space');
+  NCSCPickerPosition.release(calendar);
   if(restore)$('aja-date-trigger').focus({preventScroll:true});
 }
 $('aja-date-trigger').addEventListener('click',()=>{
@@ -393,9 +387,7 @@ $('aja-date-trigger').addEventListener('click',()=>{
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   calendarMonth=new Date((dates[0]||today).slice(0,7)+'-01T00:00:00Z');ajaPeriodNav.reset();
   calendarRender();calendar.style.maxHeight='';calendar.showPopover();
-  const body=document.querySelector('.aja-form-body'),extra=Math.max(0,Math.ceil(calendar.offsetHeight-(innerHeight-$('aja-date-control').getBoundingClientRect().bottom-13)));
-  if(extra){body.style.setProperty('--aja-picker-space',extra+'px');body.scrollTop+=extra;}
-  placeCalendar();$('aja-date-trigger').setAttribute('aria-expanded','true');
+  NCSCPickerPosition.place($('aja-date-control'),calendar,{reveal:true});$('aja-date-trigger').setAttribute('aria-expanded','true');
 });
 $('aja-date-control').addEventListener('click',e=>{if(!e.target.closest('button'))$('aja-date-trigger').click();});
 calendar.querySelectorAll('[data-date-mode]').forEach(b=>b.addEventListener('click',()=>{
@@ -435,20 +427,13 @@ function closeTimePicker(restore=false){
   if(trigger)trigger.setAttribute('aria-expanded','false');
   timeTarget=null;
   if(timePicker.matches(':popover-open'))timePicker.hidePopover();
-  document.querySelector('.aja-form-body').style.removeProperty('--aja-picker-space');
+  NCSCPickerPosition.release(timePicker);
   if(restore&&trigger)trigger.focus({preventScroll:true});
 }
 const timePickerHome=timePicker.parentElement;
 function placeTimePicker(){
   if(!timeTarget||!timePicker.matches(':popover-open'))return;
-  const trigger=$(timeTarget+'-display'),r=trigger.getBoundingClientRect(),gap=5,margin=8;
-  timePicker.style.left=Math.max(margin,Math.min(r.left,window.innerWidth-timePicker.offsetWidth-margin))+'px';
-  timePicker.style.maxHeight='';
-  const below=Math.max(0,window.innerHeight-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin);
-  const up=below<timePicker.offsetHeight&&above>below;
-  timePicker.dataset.direction=up?'up':'down';
-  timePicker.style.maxHeight=Math.max(40,up?above:below)+'px';
-  timePicker.style.top=(up?Math.max(margin,r.top-gap-timePicker.offsetHeight):r.bottom+gap)+'px';
+  NCSCPickerPosition.place($(timeTarget+'-display'),timePicker);
 }
 function centerTimeChoice(list){
   const selected=list.querySelector('[aria-pressed=true]');
@@ -465,18 +450,10 @@ function openTimePicker(target){
   }else{hour=8;minute=0;period='AM';}
   $('aja-time-title').textContent=$(target+'-label').textContent.replace('*','').trim();
   refreshTimePicker();
-  const trigger=$(target+'-trigger'),body=document.querySelector('.aja-form-body'),gap=5,margin=8;
+  const trigger=$(target+'-trigger');
   timePicker.style.left='0px';timePicker.style.top='0px';timePicker.style.maxHeight='';
   timePicker.showPopover();
-  const height=timePicker.offsetHeight,below=window.innerHeight-trigger.getBoundingClientRect().bottom-gap-margin;
-  // Keep the picker below the field. If the viewport is short, create
-  // temporary scrolling room and raise the field rather than flipping above.
-  if(!target.startsWith('actual-')&&below<height){
-    const extra=Math.ceil(height-below);
-    body.style.setProperty('--aja-picker-space',extra+'px');
-    body.scrollTop+=extra;
-  }
-  placeTimePicker();
+  NCSCPickerPosition.place($(target+'-display')||trigger,timePicker,{reveal:true});
   trigger.setAttribute('aria-expanded','true');
   centerTimeChoice($('aja-hours'));centerTimeChoice($('aja-minutes'));
   $('aja-hours').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
@@ -934,7 +911,7 @@ function placeEmployeeAjaFilterMenu(anchor,menu,{maxHeight=Infinity,preferBelow=
   menu.style.maxHeight='none';
   const below=Math.max(0,window.innerHeight-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin);
   const desired=Math.min(menu.scrollHeight+2,maxHeight);
-  const up=desired>below&&above>below&&(!preferBelow||below<Math.min(68,desired));
+  const up=desired>below&&above>below&&below<Math.min(68,desired);
   const height=Math.min(desired,Math.max(0,up?above:below));
   menu.dataset.direction=up?'up':'down';
   menu.style.maxHeight=height+'px';
@@ -1496,13 +1473,7 @@ function initializeTravelReferenceMonth(){
  function open(){
   if(isOpen())return;
   closeTravelCalendar();closeCalendar();closeTimePicker();refresh();picker.showPopover();
-  const r=trigger.getBoundingClientRect(),margin=8,gap=5;
-  picker.style.maxHeight='';const h=picker.offsetHeight,w=picker.offsetWidth;
-  const below=Math.max(0,innerHeight-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin),up=h>below&&above>below;
-  picker.dataset.direction=up?'up':'down';
-  picker.style.left=Math.max(margin,Math.min(r.left,innerWidth-w-margin))+'px';
-  picker.style.maxHeight=Math.max(0,up?above:below)+'px';
-  picker.style.top=(up?Math.max(margin,r.top-gap-picker.offsetHeight):r.bottom+gap)+'px';
+  NCSCPickerPosition.place(trigger,picker);
   trigger.setAttribute('aria-expanded','true');
   (buttons.find(b=>b.dataset.value===select.value)||buttons[0]).focus({preventScroll:true});
  }
@@ -1590,12 +1561,12 @@ function renderTravelCalendar(){
 }
 function placeTravelCalendar(){
  if(!travelCalendar.matches(':popover-open'))return;
- const r=$('travel-date-trigger').getBoundingClientRect(),gap=5,margin=8;travelCalendar.style.maxHeight='';const height=travelCalendar.offsetHeight,below=innerHeight-r.bottom-gap-margin,above=r.top-gap-margin,up=below<height&&above>below;
- travelCalendar.style.left=Math.max(margin,Math.min(r.left,innerWidth-travelCalendar.offsetWidth-margin))+'px';travelCalendar.style.maxHeight=Math.max(40,up?above:below)+'px';travelCalendar.style.top=(up?Math.max(margin,r.top-gap-travelCalendar.offsetHeight):r.bottom+gap)+'px';
+ NCSCPickerPosition.place($('travel-date-trigger'),travelCalendar);
 }
 function travelPickerTrigger(){return $('travel-date-trigger');}
 function closeTravelCalendar(restore=false){
  if(travelCalendar.matches(':popover-open'))travelCalendar.hidePopover();
+ NCSCPickerPosition.release(travelCalendar);
  $('travel-date-trigger').setAttribute('aria-expanded','false');
  if(restore)travelPickerTrigger().focus({preventScroll:true});
 }
@@ -1604,7 +1575,7 @@ function openTravelCalendar(){
  closeCalendar();closeTimePicker();travelReferenceMonthPicker.close();travelChoosingEnd=false;
  travelDraftStart=travelStart;travelDraftEnd=travelEnd;
  travelMonth=new Date((travelDraftStart||travelToday()).slice(0,7)+'-01T00:00:00Z');travelPeriodNav.reset();
- renderTravelCalendar();travelCalendar.showPopover();placeTravelCalendar();travelPickerTrigger().setAttribute('aria-expanded','true');
+ renderTravelCalendar();travelCalendar.showPopover();NCSCPickerPosition.place(travelPickerTrigger(),travelCalendar,{reveal:true});travelPickerTrigger().setAttribute('aria-expanded','true');
 }
 $('travel-date-trigger').addEventListener('click',openTravelCalendar);
 
