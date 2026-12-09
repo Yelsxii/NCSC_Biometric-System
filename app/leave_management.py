@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
-from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization
+from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest
 from app.forced_leave import apply_forced_quote, FL, VL
 
 LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
@@ -411,6 +411,34 @@ def store_completed_calculation(con,reference,calc):
         (reference,json.dumps(calc,sort_keys=True)))
 
 
+def sick_adjustment_context(con,row,fresh,saved):
+    """Read-only certified balances and conservative posting constraints for HR."""
+    result={"schedule_verified": bool(saved and fresh.get("chargeable_dates")
+        and not fresh.get("working_days_provisional")
+        and not saved.get("working_days_provisional",True)
+        and not saved.get("requires_correction")
+        and fresh.get("working_days")==saved.get("working_days")
+        and not any("Work calendar changes" in w for w in fresh.get("warnings",[]))
+        and not any("Work calendar changes" in w for w in saved.get("warnings",[]))
+        and not saved.get("compressed_workweek")
+        and saved.get("mode")=="working"
+        and saved.get("version") not in (None,"legacy","legacy-pending"))}
+    for bucket,types in (("sick",("Sick Leave",)),("vacation",("Vacation Leave","Mandatory/Forced Leave","Sick Leave"))):
+        snap=latest(con,row["employee_code"],bucket,0)
+        if not snap:
+            result[bucket]=None
+            continue
+        blocker=con.execute(f"""SELECT MIN(a.start_date) FROM leave_applications a
+            WHERE a.employee_code=? AND a.reference<>? AND a.status='approval_recorded'
+            AND a.leave_type IN ({','.join('?' for _ in types)})
+            AND (a.end_date>? OR a.updated_at>=?)
+            AND NOT EXISTS (SELECT 1 FROM leave_application_events e
+                WHERE e.reference=a.reference AND e.action='utilization_confirmed')""",
+            (row["employee_code"],row["reference"],*types,snap["as_of"],snap["recorded_at"])).fetchone()[0]
+        result[bucket]={"balance":snap["balance"],"as_of":snap["as_of"],"blocker_start":blocker}
+    return result
+
+
 def get_leave(reference, code=None):
     with closing(connect()) as con:
         row = con.execute("SELECT * FROM leave_applications WHERE reference=?" +
@@ -429,6 +457,8 @@ def get_leave(reference, code=None):
         if row is not None and row["leave_type"]=="Sick Leave" and (state["can_approve_and_complete"] or state["can_confirm_utilization"]):
             fresh=compute_from_calendar(con,"Sick Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
             state["utilization_date_options"]=fresh["chargeable_dates"]
+            if code is None:
+                state["utilization_credit_context"]=sick_adjustment_context(con,row,fresh,calculation)
         if row is not None and row["leave_type"] in (FL,VL) and row["status"] in ("pending","recommended"):
             calculation=live_vl_review(con,row)
         # Display-only historical evidence, identical to the employee filing
