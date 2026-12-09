@@ -84,7 +84,7 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             if base is not None and days != base-allocated_days:
                 raise ValueError(f"Select exactly {base-allocated_days} calendar days for this maternity leave option.")
         candidates = [(base,base-days) for base in (105,120) if 0 <= base-days <= 7]
-        standard = days in (30,60) or bool(candidates)
+        standard = 1<=days<=30 or days==60 or bool(candidates)
         calculation["warnings"] = [w for w in calculation["warnings"]
             if not w.startswith("The requested period is not a standard full maternity period")]
         if not standard:
@@ -93,8 +93,8 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             calculation["warnings"].append("Nonstandard maternity duration requires HR verification.")
         elif candidates and candidates[0][1]:
             calculation["warnings"].append("Reduced maternity duration requires Form 6a verification.")
-        if days==30:
-            calculation["warnings"].append("Maternity leave extension requires HR verification.")
+        if 1<=days<=30:
+            calculation["warnings"].append("A short maternity period requires verification of an authorized extension or exceptional case.")
         if detail_option:
             calculation["maternity_basis"] = detail_option
             calculation["allocated_days"] = allocated_days

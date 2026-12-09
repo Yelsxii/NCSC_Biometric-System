@@ -100,6 +100,8 @@ class LeaveInput(BaseModel):
         if self.leave_type == "Others":
             if not self.details.strip():
                 raise ValueError("Specify the other leave type.")
+            if " ".join(self.details.split()).casefold() in ("maternity leave","extended maternity leave","maternity leave extension"):
+                raise ValueError("Select Maternity Leave for the basic entitlement or extension.")
             if " ".join(self.details.split()).casefold() in ("monetization", "monetization of leave credits", "terminal leave"):
                 raise ValueError("Monetization and terminal leave require separate HR processing; do not file them as ordinary leave.")
         # For types without a corresponding Form 6 text slot, details are
@@ -120,7 +122,7 @@ class LeaveReview(BaseModel):
     actual_dates: list[date] | None = Field(default=None, max_length=366)
     authorized_unpaid_days: float = Field(default=0, ge=0, le=366)
     maternity: MaternityDecision | None = None
-    maternity_credit_days: float | None = Field(default=None,gt=0,le=30)
+    maternity_credit_days: float | None = Field(default=None,ge=0,le=30)
 
     @model_validator(mode="after")
     def validate_review(self):
@@ -509,10 +511,12 @@ def get_leave(reference, code=None):
             if code is None and info.get("kind")=="extension" and info.get("pay")=="credits" and state["can_confirm_utilization"]:
                 fresh=compute_from_calendar(con,"Sick Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),"full",row["employee_code"])
                 state["maternity_extension_charge"]=fresh.get("working_days") if not fresh.get("working_days_provisional") and not any("Work calendar changes" in w for w in fresh["warnings"]) else None
+            if state["maternity_review_required"]:
+                state["can_confirm_utilization"]=False
             if code is not None and info:
                 # Do not disclose linked case identifiers or documentary references.
                 calculation=dict(calculation)
-                calculation["maternity_verified"]={k:v for k,v in info.items() if k not in ("case_reference","case_key","authority","exception_reason")}
+                calculation["maternity_verified"]={k:v for k,v in info.items() if k not in ("case_reference","case_key","authority","exception_reason","extension_notice","emergency_notice_reason")}
         if row is not None and row["leave_type"]=="Sick Leave" and (state["can_approve_and_complete"] or state["can_confirm_utilization"]):
             fresh=compute_from_calendar(con,"Sick Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
             state["utilization_date_options"]=fresh["chargeable_dates"]
@@ -661,6 +665,8 @@ def resolve_leave_outcome(reference,payload,actor):
             con.execute("UPDATE leave_applications SET status='deferred',updated_at=CURRENT_TIMESTAMP WHERE reference=?",(reference,))
             event="utilization_voided"
         elif action=="defer_leave":
+            if is_maternity(row):
+                raise HTTPException(409,"Maternity leave cannot be deferred for later enjoyment. Review the authorized correction instead.")
             if not state["can_defer"]:
                 raise HTTPException(409,"Only unused approved leave whose period has ended and has no pending cancellation can be deferred. Posted utilization requires a separate audited correction.")
             # Approval and the original dates remain in the audit history. No
@@ -729,7 +735,12 @@ def complete_maternity(con,row,calc,payload,actor):
         fresh["verified_utilization_dates"]=fresh["chargeable_dates"]
         fresh["verified_utilization_days"]=fresh["working_days"]
         fresh["authorized_unpaid_days"]=payload.authorized_unpaid_days
-        post_verified_utilization(con,row,"Sick Leave",fresh,actor)
+        if fresh["verified_utilization_days"]==0:
+            if payload.authorized_unpaid_days:
+                raise HTTPException(422,"No chargeable working days are indicated.")
+            fresh["verified_credit_split"]={"sick":0,"vacation":0,"unpaid":0}
+        else:
+            post_verified_utilization(con,row,"Sick Leave",fresh,actor)
         calc["verified_credit_split"]=fresh["verified_credit_split"]
         calc["extension_charge_days"]=fresh["verified_utilization_days"]
         calc["extension_charge_dates"]=fresh["chargeable_dates"]
@@ -753,6 +764,9 @@ def verify_existing_maternity(reference,payload,actor):
         if state["utilization_confirmed"]:
             calc["maternity_verified"]["historical"]=True
         store_completed_calculation(con,reference,calc)
+        requirements=sick_requirements_for_row(row,con)
+        con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
+            VALUES(?,?,?,?,?)""",(reference,"hr",actor,"supporting_documents_verified","; ".join(requirements)))
         con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note,decision_reference)
             VALUES(?,?,?,?,?,?)""",(reference,"hr",actor,"maternity_case_verified","Historical case reviewed; no retroactive credit posting.",payload.maternity.authority))
     return get_leave(reference)

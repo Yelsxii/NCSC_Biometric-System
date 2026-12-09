@@ -24,6 +24,8 @@ class MaternityDecision(BaseModel):
     counting: Literal["calendar","working"]="calendar"
     pay: Literal["full","without_pay","credits","manual"]="full"
     exception_reason: str=Field(default="",max_length=500)
+    extension_notice: date | None=None
+    emergency_notice_reason: str=Field(default="",max_length=300)
     verified: bool=Field(default=False,strict=True)
 
 def fail(message):
@@ -63,6 +65,8 @@ def validate_decision(con,row,calc,decision):
     base=[(r,x) for r,x in cases if x.get("kind") in BASES]
     if d.kind!="allocation" and (d.allocation_limit or d.window_start or d.window_end or d.counting!="calendar"):
         fail("Allocation fields apply only to a recipient claim.")
+    if d.kind!="extension" and (d.extension_notice or d.emergency_notice_reason):
+        fail("Extension notice fields apply only to extended maternity leave.")
     if d.kind!="exception" and d.exception_reason:
         fail("Exception details apply only to an exceptional determination.")
     if d.kind in BASES:
@@ -78,11 +82,16 @@ def validate_decision(con,row,calc,decision):
                   or r["employee_code"]==row["employee_code"]):
                 fail("The existing allocation does not match this maternity case.")
     elif d.kind=="extension":
-        if d.allocated_days or d.pay not in ("without_pay","credits") or duration!=30:
-            fail("File the 30-calendar-day extension separately, with the authorized pay treatment.")
+        if d.allocated_days or d.pay not in ("without_pay","credits") or not 1<=duration<=30:
+            fail("File a separate extension of up to 30 calendar days with the authorized pay treatment.")
         parents=[(r,x) for r,x in base if r["employee_code"]==row["employee_code"] and x.get("kind") in ("live","solo")]
         if len(parents)!=1 or start!=date.fromisoformat(parents[0][0]["end_date"])+timedelta(days=1):
             fail("Link the extension to the same verified live-childbirth case, immediately after its basic period.")
+        parent_end=date.fromisoformat(parents[0][0]["end_date"])
+        if d.extension_notice and d.extension_notice>start:
+            fail("The extension notice cannot be dated after the extension begins.")
+        if (not d.extension_notice or d.extension_notice>parent_end-timedelta(days=45)) and len(d.emergency_notice_reason.strip())<12:
+            fail("Verify written notice at least 45 days before maternity leave ends, or document the medical emergency exception.")
         if any(x.get("kind")=="extension" for r,x in cases):
             fail("An extension for this case already exists.")
     elif d.kind=="allocation":

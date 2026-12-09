@@ -15,6 +15,7 @@ class CreditTests(unittest.TestCase):
         CREATE TABLE leave_credit_reversals(entry_id INTEGER PRIMARY KEY, reversed_by INTEGER, reason TEXT, reversed_at TEXT DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE leave_applications(employee_code TEXT,leave_type TEXT,status TEXT,updated_at TEXT,start_date TEXT,end_date TEXT,reference TEXT);
         CREATE TABLE leave_application_events(reference TEXT,action TEXT);
+        CREATE TABLE IF NOT EXISTS leave_computations(reference TEXT,calculation_json TEXT);
         """)
     def tearDown(self):
         self.con.close()
@@ -92,7 +93,7 @@ class CreditTests(unittest.TestCase):
         self.con.executescript("""
         DROP TABLE leave_applications;
         CREATE TABLE leave_applications(reference TEXT,employee_code TEXT,leave_type TEXT,details TEXT,start_date TEXT,end_date TEXT,status TEXT);
-        CREATE TABLE leave_computations(reference TEXT,calculation_json TEXT);
+        CREATE TABLE IF NOT EXISTS leave_computations(reference TEXT,calculation_json TEXT);
         """)
         rows=[
             ("M","1","Maternity Leave","private reason","2026-12-01","2027-03-15","approval_recorded"),
@@ -106,6 +107,9 @@ class CreditTests(unittest.TestCase):
         self.con.execute("INSERT INTO leave_computations VALUES (?,?)",("P",json.dumps({"version":"v1","mode":"working","working_days":7,"working_days_provisional":False})))
         def groups(year,day):
             return {r["key"]:r for r in case_benefits(self.con,"1",year,through=day)}
+        g=groups(2026,date(2026,12,7))
+        self.assertEqual(g["maternity"]["status"],"needs_review")
+        self.con.execute("INSERT INTO leave_computations VALUES (?,?)",("M",json.dumps({"maternity_verified":{"kind":"live","pay":"full"}})))
         g=groups(2026,date(2026,12,7))
         self.assertEqual(g["maternity"]["status"],"ongoing")
         self.assertEqual(len(g["maternity"]["filings"]),1)
@@ -151,7 +155,7 @@ class CreditTests(unittest.TestCase):
         self.con.executescript("""
         DROP TABLE leave_applications;
         CREATE TABLE leave_applications(reference TEXT,employee_code TEXT,leave_type TEXT,status TEXT,updated_at TEXT,start_date TEXT,end_date TEXT);
-        CREATE TABLE leave_computations(reference TEXT,calculation_json TEXT);
+        CREATE TABLE IF NOT EXISTS leave_computations(reference TEXT,calculation_json TEXT);
         INSERT INTO leave_credit_entries VALUES (1,'1','vacation',0,20000,'2026-12-01','TEST','2026-12-01 08:00:00');
         INSERT INTO leave_applications VALUES ('A','1','Mandatory/Forced Leave','approval_recorded','2026-12-02 08:00:00','2026-12-03','2026-12-03');
         INSERT INTO leave_applications VALUES ('B','1','Vacation Leave','approval_recorded','2026-12-02 09:00:00','2026-12-20','2026-12-20');
