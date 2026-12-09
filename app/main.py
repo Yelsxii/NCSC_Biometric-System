@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.db import connect, initialize, register_scan_metadata
+from app.filing_void import Kind, VoidDecisionInput, review_void
 from app.leave_management import LeaveReview, LeaveArchiveInput, list_leaves, get_leave, review_leave, set_leave_archive, start_leave_cancellation_sync, stop_leave_cancellation_sync
 from app.leave_print import build_leave_pdf
 from app.parser import MAX_BYTES, digest, parse_attlog
@@ -1032,7 +1033,8 @@ def admin_aja_event_version(filing):
     """Only new employee submission, completion or cancellation request changes the inbox event."""
     phase = "plan" if filing.get("is_plan") else "completed"
     cancellation = filing.get("cancellation_request") or {}
-    return f"{phase}:{cancellation.get('id', 0)}"
+    void=filing.get("void_request") or {}
+    return f"void:{void['id']}" if void else f"{phase}:{cancellation.get('id', 0)}"
 
 
 def admin_aja_inbox_metadata(filing, seen_version=None):
@@ -1040,7 +1042,7 @@ def admin_aja_inbox_metadata(filing, seen_version=None):
     # There is no pre-deployment view history. Existing decided filings
     # default to read; existing actionable/unreviewed submissions to unread.
     if seen_version is None:
-        unread = (filing["status"] in ("pending_authorization", "awaiting_signatures", "cancellation_pending")
+        unread = (filing["status"] in ("pending_authorization", "awaiting_signatures", "cancellation_pending", "void_pending")
                   or (filing["status"] == "awaiting_completion"
                       and (filing.get("authorization") or {}).get("decision") == "pending"))
     else:
@@ -1079,7 +1081,7 @@ def admin_aja_active_filing(con, reference):
 
 def hr_aja_archive_allowed(filing):
     return filing["status"] in ("approved", "cancelled", "plan_cancelled",
-                                 "authorization_denied", "disapproved", "returned")
+                                 "authorization_denied", "disapproved", "returned", "voided")
 
 
 def hr_aja_document_archived(con, filing):
@@ -1120,9 +1122,9 @@ def admin_aja_archive(reference: str, payload: AdminAjaArchiveInput, request: Re
 def admin_travel_orders(response: Response, user: dict = Depends(require_admin)):
     response.headers["Cache-Control"] = "no-store"
     with closing(connect()) as con:
-        return {"orders": [travel_order_metadata(row) | {"unread": bool(row["unread"]), "archived": bool(row["hr_archived"])} for row in con.execute(
+        return {"orders": [travel_order_metadata(row,con) | {"unread": bool(row["unread"]), "archived": bool(row["hr_archived"])} for row in con.execute(
             """SELECT t.*, EXISTS (SELECT 1 FROM travel_hr_archive a WHERE a.order_id=t.id) AS hr_archived,
-                (t.status='pending' AND NOT EXISTS
+                ((t.status='pending' OR EXISTS(SELECT 1 FROM filing_void_requests v WHERE v.kind='travel' AND v.reference=t.reference AND v.decision='pending')) AND NOT EXISTS
                 (SELECT 1 FROM filing_hr_seen s WHERE s.kind='travel' AND s.reference=t.reference)) AS unread
                 FROM travel_orders t ORDER BY t.id DESC""")]}
 
@@ -1208,7 +1210,7 @@ def admin_aja_document(reference: str, user: dict = Depends(require_admin)):
 
 class AdminAjaSeenInput(BaseModel):
     model_config = {"extra": "forbid"}
-    event_version: str = Field(pattern=r"^(plan|completed):[0-9]+$", max_length=40)
+    event_version: str = Field(pattern=r"^(plan|completed|void):[0-9]+$", max_length=40)
 
 
 @app.post("/api/admin/aja/filings/{reference}/seen")
@@ -1404,7 +1406,7 @@ def admin_leave_list(response: Response,user=Depends(require_admin)):
     with closing(connect()) as con:
         seen = {row["reference"] for row in con.execute("SELECT reference FROM filing_hr_seen WHERE kind='leave'")}
     for row in result["applications"]:
-        row["unread"] = (row["status"] == "pending" or row.get("cancellation_requested",False)) and row["reference"] not in seen
+        row["unread"] = (row["status"] == "pending" or row.get("cancellation_requested",False) or row.get("void_requested",False)) and row["reference"] not in seen
     return result
 
 @app.get("/api/leave/applications/{reference}")
@@ -1431,3 +1433,9 @@ def admin_leave_review(reference: str,payload: LeaveReview,request: Request,resp
     require_csrf(request)
     response.headers["Cache-Control"] = "no-store"
     return review_leave(reference,payload,user["id"])
+
+
+@app.post("/api/admin/filings/{kind}/{reference}/review-void")
+def admin_review_void(kind: Kind, reference: str, payload: VoidDecisionInput, request: Request, user=Depends(require_admin)):
+    require_csrf(request)
+    return review_void(kind,reference,payload,user["id"])
