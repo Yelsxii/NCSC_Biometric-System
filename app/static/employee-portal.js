@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let account=null, pdfUrl=null, epoch=0, zoom=1, fit=true, previewPages=[], previewIndex=0;
+let account=null, ajaExportReady=false, epoch=0, zoom=1, fit=true, previewPages=[], previewIndex=0;
 let busyFiling=false, historyVersion=0, activeReference='', previewFiling=null, filingHistoryKey='', filingRefreshPending=false;
 // Archive selection reads completionBusy during its initial synchronous sync.
 let completionContext=null,completionBusy=false;
@@ -74,8 +74,7 @@ function clearPreview(){
   const dialog=$('dtr-preview-dialog');
   dialog.classList.remove('is-loading');dialog.removeAttribute('aria-busy');$('aja-preview-loading').hidden=true;
   if(dialog.open)dialog.close();
-  if(pdfUrl)URL.revokeObjectURL(pdfUrl);
-  pdfUrl=null;previewPages=[];previewIndex=0;activeReference='';previewFiling=null;$('aja-paper').removeAttribute('src');
+  ajaExportReady=false;previewPages=[];previewIndex=0;activeReference='';previewFiling=null;$('aja-paper').removeAttribute('src');
 }
 const ajaForm=$('aja-form'),timePicker=$('aja-time-picker');
 const timeNames=['departure','return_time'];
@@ -848,7 +847,11 @@ async function downloadFiledPdf(reference,owner){
   const blob=await response.blob();
   if(!owner||owner!==account)return;
   const url=URL.createObjectURL(blob),anchor=document.createElement('a');
-  anchor.href=url;anchor.download=reference+'.pdf';document.body.append(anchor);anchor.click();anchor.remove();
+  const disposition=response.headers.get('Content-Disposition')||'';
+  const encoded=disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  let filename=disposition.match(/filename="([^"]+)"/i)?.[1]||('AJA - '+(owner.name||'Employee')+' - '+reference+'.pdf');
+  if(encoded){try{filename=decodeURIComponent(encoded);}catch(e){/* Use the safe fallback. */}}
+  anchor.href=url;anchor.download=filename;document.body.append(anchor);anchor.click();anchor.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 async function loadFilings(quiet=false){
@@ -1160,15 +1163,12 @@ async function openFiledDocument(reference,owner=account){
   dialog.showModal();placeFilingToast();
   // Open the shell before requesting the server-rendered document.
   try{
-    const data=await call('aja/filings/'+encodeURIComponent(reference)+'/document');
+    const data=await call('aja/filings/'+encodeURIComponent(reference)+'/document?preview_only=true');
     if(owner!==account||version!==epoch||!dialog.open)return;
-  if(data.pdf){
-    const bytes=Uint8Array.from(atob(data.pdf),char=>char.charCodeAt(0));
-    pdfUrl=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-  }
+  ajaExportReady=data.can_export===true||!!data.pdf;
   const planned=!!data.filing.is_plan;
   for(const id of ['dtr-preview-print','dtr-preview-download']){
-    const button=$(id);button.hidden=data.filing.status==='cancelled';button.disabled=planned||!pdfUrl||button.hidden;
+    const button=$(id);button.hidden=data.filing.status==='cancelled';button.disabled=planned||!ajaExportReady||button.hidden;
     button.title=planned?'Available after actual-time completion':(id==='dtr-preview-print'?'Print AJA on Folio paper':'Download PDF');
   }
   $('aja-preview-export-actions').hidden=data.filing.status==='cancelled';
@@ -1359,7 +1359,14 @@ if(typeof ResizeObserver!=='undefined'){
   const previewSizeObserver=new ResizeObserver(()=>{if(fit&&$('dtr-preview-dialog').open)applyZoom();});
   previewSizeObserver.observe($('aja-stage'));
 }
-$('dtr-preview-download').addEventListener('click',()=>{if(pdfUrl){const a=document.createElement('a');a.href=pdfUrl;a.download=(activeReference||'AJA-OB')+'.pdf';a.click();}});
+$('dtr-preview-download').addEventListener('click',async()=>{
+  const button=$('dtr-preview-download'),owner=account,version=epoch,reference=activeReference;
+  if(!ajaExportReady||!owner||!reference||button.disabled)return;
+  button.disabled=true;button.setAttribute('aria-busy','true');
+  try{await downloadFiledPdf(reference,owner);}
+  catch(e){if(owner===account&&version===epoch){const note=$('dtr-preview-note');note.textContent=e.message;note.hidden=false;}}
+  finally{if(owner===account&&version===epoch){button.disabled=!ajaExportReady;button.removeAttribute('aria-busy');}}
+});
 // Print from a same-page HTML frame. Native PDF viewer printing is not
 // reliably scriptable across Chrome versions, and a new tab is not wanted.
 let ajaPrintJob=null;
@@ -1378,7 +1385,7 @@ $('dtr-preview-dialog').addEventListener('close',()=>{
 });
 $('dtr-preview-print').addEventListener('click',async()=>{
   const button=$('dtr-preview-print'),dialog=$('dtr-preview-dialog');
-  if(!account||!pdfUrl||!activeReference||!previewPages.length||!dialog.open||button.hidden||ajaPrintJob)return;
+  if(!account||!ajaExportReady||!activeReference||!previewPages.length||!dialog.open||button.hidden||ajaPrintJob)return;
   const owner=account,reference=activeReference,version=epoch,pages=previewPages.slice();
   const job={controller:new AbortController(),frame:null};ajaPrintJob=job;
   button.disabled=true;button.setAttribute('aria-busy','true');

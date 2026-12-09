@@ -80,7 +80,7 @@ def test_aja_filing_persistence_and_ownership(admin, monkeypatch):
             con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",
                         (code,code,hash_password("local-test-password")))
     monkeypatch.setattr(portal, "build_aja_packet", lambda *args: b"saved-pdf")
-    monkeypatch.setattr(portal, "render_saved_pdf", lambda pdf: {"pdf":"test", "previews":["test"]})
+    monkeypatch.setattr(portal, "render_saved_pdf", lambda pdf, **kwargs: {"pdf":"test", "previews":["test"]})
     def login(code):
         response = client.post("/api/employee-portal/login", json={"username":code,"password":"local-test-password"})
         assert response.status_code == 200
@@ -100,6 +100,11 @@ def test_aja_filing_persistence_and_ownership(admin, monkeypatch):
     assert len(client.get("/api/employee-portal/aja/filings").json()["filings"]) == 1
     url = "/api/employee-portal/aja/filings/"+ref+"/document"
     assert client.get(url).status_code == 200
+    preview = client.get(url, params={"preview_only":True}).json()
+    assert preview["can_export"] is True and "pdf" not in preview
+    download = client.get(url.replace("/document","/pdf"))
+    assert download.status_code == 200 and ref in download.headers["Content-Disposition"]
+    assert "filename*=UTF-8" in download.headers["Content-Disposition"]
     other_headers = login("aja-test-2")
     assert client.get(url).status_code == 404
     assert client.get("/api/employee-portal/aja/filings").json()["filings"] == []
@@ -155,7 +160,7 @@ def test_aja_filing_persistence_and_ownership(admin, monkeypatch):
 def test_admin_aja_monitor_reads_active_filings_only(admin, monkeypatch):
     import app.main as main
     client, headers = admin
-    monkeypatch.setattr(main, "render_saved_pdf", lambda pdf: {"pdf":"test", "previews":["test"]})
+    monkeypatch.setattr(main, "render_saved_pdf", lambda pdf, **kwargs: {"pdf":"test", "previews":["test"]})
     with closing(connect()) as con, con:
         con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",
                     ("aja-monitor-test","Test Employee","Operations"))
@@ -271,7 +276,7 @@ def test_approved_filing_cancellation_preserves_review_and_allows_refile(admin, 
     client, admin_headers = admin
     monkeypatch.setattr(portal, "local_aja_now", lambda: datetime(2026, 12, 1, 9, 0))
     monkeypatch.setattr(portal, "build_aja_packet", lambda *args: b"saved-pdf")
-    monkeypatch.setattr(portal, "render_saved_pdf", lambda pdf: {"pdf":"test", "previews":["test"]})
+    monkeypatch.setattr(portal, "render_saved_pdf", lambda pdf, **kwargs: {"pdf":"test", "previews":["test"]})
     with closing(connect()) as con, con:
         for code in ("cancel-test-1","cancel-test-2"):
             con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(code,"Test Employee","Division"))
@@ -340,7 +345,7 @@ def test_late_cancellation_request_hr_decision(admin, monkeypatch):
     client, admin_headers = admin
     monkeypatch.setattr(portal, "local_aja_now", lambda: datetime(2026,12,1,9,0))
     monkeypatch.setattr(portal, "build_aja_packet", lambda *args: b"saved-pdf")
-    monkeypatch.setattr(portal, "render_saved_pdf", lambda pdf: {"pdf":"test","previews":["test"]})
+    monkeypatch.setattr(portal, "render_saved_pdf", lambda pdf, **kwargs: {"pdf":"test","previews":["test"]})
     with closing(connect()) as con, con:
         for code in ("late-test-1","late-test-2"):
             con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(code,"Test Employee","Division"))

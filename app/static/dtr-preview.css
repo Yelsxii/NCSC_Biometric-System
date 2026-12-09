@@ -564,3 +564,6 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
   text-align:left;text-align-last:auto;word-spacing:normal;letter-spacing:normal;overflow-wrap:break-word;
 }
 :is(#admin-aja-preview-dialog,#leave-review-dialog,#admin-travel-dialog,#dtr-preview-dialog) .admin-aja-verification>span:not(.admin-aja-check-visual){flex:1;min-width:0}
+
+/* Show basic filing identity immediately while the original PDF is prepared. */
+#leave-review-dialog.is-loading .admin-aja-review-panel>.admin-aja-review-summary{display:flex!important}

@@ -220,7 +220,7 @@ def _render_pdf_images(pdf, scale=2.5):
                     bitmap = page.render(scale=scale)
                     try:
                         image = BytesIO()
-                        bitmap.to_pil().save(image, format="PNG", compress_level=3)
+                        bitmap.to_pil().save(image, format="PNG", compress_level=1)
                         previews.append(b64encode(image.getvalue()).decode("ascii"))
                     finally:
                         bitmap.close()
@@ -523,7 +523,7 @@ def employee_aja_complete(reference: str, payload: CompleteAjaInput, request: Re
         actual = EmployeeAjaInput(days=[AjaDay(date=d.date,departure=d.departure,return_time=d.return_time) for d in payload.days],
                                   origin=row["origin"],destination=row["destination"],purpose=row["purpose"])
         pdf = build_aja_packet(actual, {"name":row["employee_name"],"position":row["position"],"department":row["department"]}, ROOT/"aja-template.pdf")
-        render_saved_pdf(pdf)
+        render_saved_pdf(pdf, include_pdf=False, scale=2.0)
         cursor = con.execute("""INSERT INTO aja_filings(employee_code,reference,fingerprint,employee_name,
             position,department,origin,destination,purpose,pdf) VALUES(?,?,?,?,?,?,?,?,?,?)""",
             (row["employee_code"],reference,"completed:"+reference,row["employee_name"],row["position"],row["department"],
@@ -554,7 +554,7 @@ def employee_aja_file(payload: EmployeeAjaInput, request: Request, response: Res
             return {"filing": filing_metadata(con, row), "already_filed": True}
     pdf = build_aja_packet(payload, user, ROOT / "aja-template.pdf")
     # Preflight page rendering before accepting a filing.
-    render_saved_pdf(pdf)
+    render_saved_pdf(pdf, include_pdf=False, scale=2.0)
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         row = con.execute("SELECT * FROM aja_filings WHERE employee_code=? AND fingerprint=? AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id)",
@@ -635,7 +635,7 @@ def employee_aja_archive(reference: str, payload: AjaArchiveInput, request: Requ
 
 
 @router.get("/api/employee-portal/aja/filings/{reference}/document")
-def employee_aja_document(reference: str, response: Response, user=Depends(employee_user)):
+def employee_aja_document(reference: str, response: Response, preview_only: bool=False, user=Depends(employee_user)):
     response.headers['Cache-Control'] = 'no-store'
     with closing(connect()) as con:
         plan = open_plan(con, reference, user["employee_code"])
@@ -647,30 +647,46 @@ def employee_aja_document(reference: str, response: Response, user=Depends(emplo
             raise HTTPException(404, "AJA filing not found.")
         metadata = filing_metadata(con, row)
         pdf = row["pdf"]
-    rendered = render_saved_pdf(pdf, include_pdf=metadata["status"] != "cancelled", scale=2.0)
+    can_export=metadata["status"] != "cancelled"
+    rendered = render_saved_pdf(pdf, include_pdf=can_export and not preview_only, scale=2.0)
     if metadata["status"] == "cancelled":
         rendered.pop("pdf", None)
-    return {"filing": metadata, **rendered}
+    if preview_only:
+        rendered.pop("pdf", None)
+    return {"filing": metadata, "can_export": can_export, **rendered}
+
+
+def filing_download_filename(kind, employee_name, reference):
+    """Use the name captured on the filing, retaining Unicode and initials."""
+    import re
+    def clean(value):
+        value = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', " ", str(value or ""))
+        return " ".join(value.split()).strip(" .")
+    name = clean(employee_name)[:120].rstrip(" .") or "Employee"
+    ref = clean(reference)[:60].rstrip(" .") or "Filing"
+    return f"{kind} - {name} - {ref}.pdf"
 
 
 @router.get("/api/employee-portal/aja/filings/{reference}/pdf")
 def employee_aja_download(reference: str, print_ready: bool = False, user=Depends(employee_user)):
     with closing(connect()) as con:
-        row = con.execute("SELECT reference,pdf FROM aja_filings WHERE reference=? AND employee_code=? AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id) AND NOT EXISTS (SELECT 1 FROM aja_filing_cancellations c WHERE c.filing_id=aja_filings.id)",
+        row = con.execute("SELECT reference,employee_name,pdf FROM aja_filings WHERE reference=? AND employee_code=? AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=aja_filings.id) AND NOT EXISTS (SELECT 1 FROM aja_filing_cancellations c WHERE c.filing_id=aja_filings.id)",
                           (reference, user["employee_code"])).fetchone()
         if not row:
             raise HTTPException(404, "AJA filing not found.")
         original = row["pdf"]
-        filename = row["reference"] + ".pdf"
+        filename = filing_download_filename("AJA", row["employee_name"], row["reference"])
     if print_ready:
         try:
             original = folio_print_pdf(original)
         except (ValueError, TypeError) as exc:
             raise HTTPException(422, str(exc)) from exc
+    from urllib.parse import quote
     disposition = "inline" if print_ready else "attachment"
+    fallback = filename.encode("ascii", "replace").decode("ascii").replace("?", "_")
     return Response(content=original, media_type="application/pdf", headers={
         "Cache-Control": "no-store",
-        "Content-Disposition": f'{disposition}; filename="{filename}"',
+        "Content-Disposition": f'{disposition}; filename="{fallback}"' + "; filename*=UTF-8''" + quote(filename, safe=""),
         "X-Content-Type-Options": "nosniff",
     })
 
@@ -996,7 +1012,8 @@ def employee_leave_document(reference: str,response: Response,print_ready: bool=
     if print_ready:
         return {"previews":list(_render_pdf_images(pdf,300/72)), "version":version, "can_export":True}
     if download_ready:
-        return {"pdf":b64encode(pdf).decode("ascii"), "version":version, "can_export":True}
+        return {"pdf":b64encode(pdf).decode("ascii"), "version":version, "can_export":True,
+                "filename":filing_download_filename("Leave",row["employee_name"],reference)}
     return {"previews":list(_render_pdf_images(pdf, 2.0)), "warnings":warnings,
             "version":version, "can_export":allowed, "filing":row}
 

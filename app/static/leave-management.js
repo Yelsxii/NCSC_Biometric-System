@@ -1289,15 +1289,39 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     field("Previous office reference",r.decision_reference);
     history.hidden=!history.childElementCount;
   }
+  let requestedLeaveReference="";
   async function open(reference){
     if(busy||archiveBusy||!identity())return;
     const owner=identity(),token=++generation;setBusy(true);
     try{
-      // Start rendering alongside the lightweight detail request, not after it.
+      // The document response already contains the authorized current filing.
+      // Show list metadata immediately, but enable decisions only after the
+      // current document and credit assessment have arrived.
+      requestedLeaveReference=reference;
+      selected=null;closeLeavePreview();
+      const listedRow=rows.find(row=>row.reference===reference);
+      text("leave-review-reference",reference);text("leave-review-employee",listedRow?.employee_name);
+      const initialStatus=$("leave-review-status");
+      initialStatus.dataset.status=listedRow?statusKey(listedRow):"pending";
+      initialStatus.textContent=listedRow?statusLabel(listedRow):"Loading";
+      $("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;
+      error("leave-review-error","");
+      if(admin){
+        for(const id of ["leave-review-controls","leave-outcome-controls","leave-defer-row","leave-modal-archive-row"])$(id).hidden=true;
+        resetLeaveReason();
+        error("leave-outcome-error","");
+      }else dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.hidden=true);
+      preview.classList.add("is-loading");
+      $("leave-form-preview-loading").hidden=false;
+      const loading=$("leave-form-preview-loading");
+      loading.replaceChildren(document.createElement("span"),document.createTextNode("Preparing document…"));
+      if(!dialog.open)dialog.showModal();
+      dialog.querySelector(".admin-aja-review-panel").scrollTop=0;
       const route=listPath+"/"+encodeURIComponent(reference);
-      const details=request(route);
-      const documentRequest=request(route+"/document").then(value=>({value}),error=>({error}));
-      const r=await details;
+      const documentResult=await request(route+"/document");
+      const r=documentResult.filing;
+      if(!r||r.reference!==reference)throw Error("The current filing could not be loaded.");
+      const documentRequest=Promise.resolve({value:documentResult});
       if(!isCurrent(owner,token)||!["leave-history","leave-management"].includes(activePage()))return;
       selected=r;
       const status=$("leave-review-status");status.dataset.status=statusKey(r);status.textContent=statusLabel(r);
@@ -1327,7 +1351,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       else dialog.querySelectorAll("[data-leave-action]").forEach(b=>{b.hidden=!r.can_cancel;});
       if(!admin)$("leave-preview-cancel").querySelector("span").textContent=r.status==="pending"?"Cancel filing":"Request cancellation";
       closeLeavePreview();
-      dialog.showModal();
+      if(!dialog.open)dialog.showModal();
       dialog.querySelector(".admin-aja-review-panel").scrollTop=0;
       void loadLeavePreview(r.reference,owner,documentRequest);
 
@@ -1336,7 +1360,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           if(isCurrent(owner,token)){rows=rows.map(row=>row.reference===reference?{...row,unread:false}:row);render();}
         }catch(e){if(isCurrent(owner,token))notify(e.message);}
       }
-    }catch(e){if(isCurrent(owner,token))text("leave-count",e.message)}
+    }catch(e){if(isCurrent(owner,token)){if(dialog.open){preview.classList.remove("is-loading");preview.classList.add("preview-failed");$("leave-form-preview-loading").hidden=false;$("leave-form-preview-loading").textContent="Document preview unavailable";$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;$("leave-form-retry").hidden=false;}else text("leave-count",e.message);}}
     finally{if(isCurrent(owner,token))setBusy(false)}
   }
   const preview=dialog,paper=$("leave-form-preview-image"),backPaper=$("leave-form-back-image"),pagesHost=$("leave-form-pages"),stage=$("leave-form-preview-stage");
@@ -1380,7 +1404,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   $("leave-form-zoom-out").addEventListener("click",()=>{formScale=Math.max(.12,(formScale??fitScale)-.15);applyLeaveZoom();});
   $("leave-form-zoom-in").addEventListener("click",()=>{formScale=Math.min(2,(formScale??fitScale)+.15);applyLeaveZoom();});
   if(typeof ResizeObserver!=="undefined")new ResizeObserver(()=>{if(preview.open&&formScale===null)applyLeaveZoom();}).observe(stage);
-  $("leave-form-retry").addEventListener("click",()=>{if(selected&&!busy&&identity())void loadLeavePreview(selected.reference,identity());});
+  $("leave-form-retry").addEventListener("click",()=>{if(!busy&&identity()&&requestedLeaveReference)void open(requestedLeaveReference);});
   async function loadLeavePreview(ref,owner,documentRequest=null,keepPosition=false){
     const position=keepPosition?{scale:formScale,fit:fitScale,top:stage.scrollTop,left:stage.scrollLeft}:null;
     closeLeavePreview();const epoch=++formPreviewEpoch;
@@ -1438,7 +1462,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         if(owner!==identity()||epoch!==formPreviewEpoch||!preview.open)return;
         if(!fresh.can_export||fresh.version!==formVersion||!fresh.pdf)throw Error("This filing changed. Reopen the preview.");
         const bytes=Uint8Array.from(atob(fresh.pdf),ch=>ch.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
-        const a=document.createElement("a");a.href=url;a.download=ref+".pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        const a=document.createElement("a");a.href=url;a.download=fresh.filename||("Leave - "+(selected.employee_name||"Employee")+" - "+ref+".pdf");document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
       }catch(e){if(epoch===formPreviewEpoch&&preview.open){$("leave-form-preview-error").textContent=e.message;$("leave-form-preview-error").hidden=false;}}
       finally{if(epoch===formPreviewEpoch){downloadLoading=false;syncLeavePreviewControls();}}
     });
