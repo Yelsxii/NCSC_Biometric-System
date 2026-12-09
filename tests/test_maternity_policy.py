@@ -155,3 +155,46 @@ def test_exception_requires_manual_reconciliation(con):
     assert info["manual_reconciliation"] is True
     store(con,row,info)
     assert not maternity_filing_days(con,"1","2026-01-02","2026-01-04","2026-01-02")
+
+
+def test_form6a_download_fallback_and_offline_cache(tmp_path,monkeypatch):
+    from io import BytesIO
+    from app import employee_portal as portal
+    monkeypatch.setattr("app.db.database_path",lambda:tmp_path/"attendance.sqlite3")
+    # Synthetic bytes exercise download transport and caching only.
+    sample=b"%PDF-1.4\\nsynthetic test\\n%%EOF"
+    calls=[]
+    class Remote(BytesIO):
+        def __init__(self,url,content):
+            super().__init__(content)
+            self.url=url
+        def geturl(self):
+            return self.url
+    def remote(request,timeout):
+        url=request.full_url
+        calls.append(url)
+        return Remote(url,b"<html>survey</html>" if url==portal._FORM_6A_MIRROR else sample)
+    monkeypatch.setattr("urllib.request.urlopen",remote)
+    response=portal.download_allocation_form(user={})
+    assert response.body==sample
+    assert response.media_type=="application/pdf"
+    assert calls==[portal._FORM_6A_MIRROR,portal._FORM_6A_URL]
+    assert (tmp_path/"forms"/"CS-Form-6a-2020.pdf").read_bytes()==sample
+    def offline(*args,**kwargs):
+        raise AssertionError("Cached form should not use the network")
+    monkeypatch.setattr("urllib.request.urlopen",offline)
+    assert portal.download_allocation_form(user={}).body==sample
+
+
+def test_form6a_rejects_non_pdf_responses(tmp_path,monkeypatch):
+    from io import BytesIO
+    from app import employee_portal as portal
+    monkeypatch.setattr("app.db.database_path",lambda:tmp_path/"attendance.sqlite3")
+    class Remote(BytesIO):
+        def geturl(self):
+            return portal._FORM_6A_MIRROR
+    monkeypatch.setattr("urllib.request.urlopen",lambda *a,**k:Remote(b"<html>survey</html>"))
+    with pytest.raises(HTTPException) as exc:
+        portal.download_allocation_form(user={})
+    assert exc.value.status_code==503
+    assert not (tmp_path/"forms"/"CS-Form-6a-2020.pdf").exists()
