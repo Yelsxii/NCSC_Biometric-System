@@ -213,6 +213,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const menu=$("leave-date-picker");
     if(!menu||typeof menu.showPopover!=="function")return null;
     const inputs=customInputs||[form.elements.start_date,form.elements.end_date],triggers=new Map();
+    const menuHome=menu.parentNode,menuNext=menu.nextSibling;
     const today=()=>new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Manila"}).format(new Date());
     // ISO date via formatToParts, independent of locale punctuation.
     function currentDay(){const p=new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Manila"}).formatToParts(new Date());return ["year","month","day"].map(k=>p.find(x=>x.type===k).value).join("-");}
@@ -234,6 +235,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function close(restore=false){
       const trigger=triggers.get(active);
       if(isOpen())menu.hidePopover();
+      if(menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
       for(const b of triggers.values())b.setAttribute("aria-expanded","false");
       active=null;if(restore&&trigger&&!trigger.disabled)trigger.focus({preventScroll:true});
     }
@@ -257,7 +259,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           draft=day;
           // Employee From/To are single dates. Commit immediately so the
           // native value, date summary and quote update on the same click.
-          if(!customInputs){commitDate(day);return;}
+          if(!customInputs||active.id.startsWith("leave-report-")){commitDate(day);return;}
           render();grid.querySelectorAll("button")[n-1]?.focus({preventScroll:true});
         });grid.append(b);
       }
@@ -269,7 +271,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(active===input&&isOpen()){close(true);return;}
       closePickers();active=input;draft=input.value;
       month=new Date((draft||input.min&&input.name==="end_date"&&input.min!=="2000-01-01"&&input.min||currentDay()).slice(0,7)+"-01T00:00:00Z");
-      nav.reset();$("leave-picker-title").textContent=customInputs?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
+      const reportDate=input.id.startsWith("leave-report-");
+      if(reportDate)input.closest("dialog").append(menu);
+      nav.reset();$("leave-picker-title").textContent=customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
       render();menu.showPopover();place();triggers.get(input).setAttribute("aria-expanded","true");
       (menu.querySelector(".aja-calendar-days [aria-pressed=true]:not(:disabled)")||menu.querySelector(".aja-calendar-days button:not(:disabled)"))?.focus({preventScroll:true});
     }
@@ -298,9 +302,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     refresh();return {refresh,close};
   }
   function setBusy(value){busy=value;leaveSelection?.sync();dialog.querySelectorAll("button,input,textarea").forEach(b=>b.disabled=value);if(admin){updateReviewActions();syncOutcomeActions();if(!value)dialog.querySelector(".filing-void-review")?.syncVoidReview?.();}syncLeavePreviewControls();if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
-  let resetCreditPage=()=>{}, creditPageBusy=()=>false;
+  let resetCreditPage=()=>{}, creditPageBusy=()=>false,resetReport=()=>{};
   function reset(){
-    resetCreditPage();
+    resetReport();resetCreditPage();
     closeLeaveCancellation(true);closeLeaveDefer(true);closeLeavePreview();
     closePickers();closeActionMenu();generation++;rows=[];selected=null;busy=false;writing=false;showArchived=false;archiveBusy=false;leaveSelection?.reset();if(dialog.open)dialog.close();
     rowsNode.replaceChildren();$("leave-search").value="";$("leave-filter").value="all";text("leave-count","0 applications");refreshPickers();
@@ -583,7 +587,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     let creditToken=0,creditBusy=false,creditRows=[],sourceEvidence=null,creditEmployees=[],hasMandatory=false;
     const overview=$("lc-overview"),bucketSelect=$("lc-bucket");
     [employee,category,year,creditForm.elements.bucket,forcedForm.elements.obligation].forEach(enhanceSelect);
-    dateControl=enhanceDates([forcedForm.elements.as_of],settingsDialog.querySelector(".lc-settings-body"));
+    dateControl=enhanceDates([forcedForm.elements.as_of,$("leave-report-start"),$("leave-report-end")],settingsDialog.querySelector(".lc-settings-body"));
     for(const input of [creditForm.elements.as_of,forcedForm.elements.as_of]){input.min="2000-01-01";input.max=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
     const lcFormat=n=>n==null?"—":Number(n).toLocaleString("en-PH",{minimumFractionDigits:3,maximumFractionDigits:3});
     const localDay=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -1975,25 +1979,115 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     finally{feedback.reset();if(owner===identity()){writing=false;setBusy(false)}}
   }));
   if(admin){
-    const reportDialog=$("leave-report-dialog"),reportForm=$("leave-report-form");
+    const reportDialog=$("leave-report-dialog"),reportForm=$("leave-report-form"),reportPreview=$("leave-report-preview");
+    const startInput=$("leave-report-start"),endInput=$("leave-report-end"),reportStage=$("leave-report-stage"),reportPages=$("leave-report-pages");
+    const printButton=$("leave-report-print"),downloadButton=$("leave-report-download"),loading=$("leave-report-loading"),zoomBar=$("leave-report-preview-zoom");
+    let reportEpoch=0,reportData=null,reportRange=null,reportScale=.75,reportFit=.75,reportPrinting=false,reportFrame=null,reportAbort=null;
+    function reportControls(){
+      const ready=!!reportData&&reportPreview.open;
+      printButton.disabled=downloadButton.disabled=!ready||reportPrinting;
+      printButton.setAttribute("aria-busy",String(reportPrinting));
+      for(const id of ["leave-report-zoom-in","leave-report-zoom-out","leave-report-zoom-fit"])$(id).disabled=!ready;
+    }
+    function reportError(message){
+      const node=$("leave-report-preview-error");node.textContent=message||"";node.hidden=!message;
+    }
+    function clearReport(){
+      reportEpoch++;reportAbort?.abort();reportAbort=null;reportData=null;reportRange=null;reportPrinting=false;
+      reportFrame?.remove();reportFrame=null;reportPages.replaceChildren();reportPages.hidden=true;zoomBar.hidden=true;
+      reportControls();
+    }
+    function closeReportSettings(){closePickers();if(reportDialog.open)reportDialog.close();}
+    resetReport=()=>{closeReportSettings();if(reportPreview.open)reportPreview.close();clearReport();};
+    function updateReportRange(){
+      if(startInput.value&&endInput.value&&endInput.value<startInput.value)endInput.value="";
+      endInput.min=startInput.value||"2000-01-01";
+      startInput.max=endInput.max;
+      dateControl?.refresh();
+    }
+    for(const input of [startInput,endInput])input.addEventListener("change",updateReportRange);
     $("leave-report-open").addEventListener("click",()=>{
       if(busy||archiveBusy||!identity())return;
       const day=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
-      const part=key=>day.find(x=>x.type===key)?.value;
-      const month=part("year")+"-"+part("month");
-      $("leave-report-start").value=month+"-01";
-      $("leave-report-end").value=month+"-"+part("day");
-      error("leave-report-error","");reportDialog.showModal();
+      const part=key=>day.find(x=>x.type===key)?.value,month=part("year")+"-"+part("month"),today=month+"-"+part("day");
+      startInput.min="2000-01-01";startInput.max=endInput.max=today;startInput.value=month+"-01";endInput.value=today;
+      updateReportRange();error("leave-report-error","");reportDialog.showModal();
     });
-    $("leave-report-close").addEventListener("click",()=>reportDialog.close());
+    for(const id of ["leave-report-close","leave-report-x"])$(id).addEventListener("click",closeReportSettings);
+    reportDialog.addEventListener("close",closePickers);
+    reportDialog.addEventListener("cancel",e=>{e.preventDefault();closeReportSettings();});
+    function closePreview(){if(reportPreview.open)reportPreview.close();clearReport();}
+    $("leave-report-preview-close").addEventListener("click",closePreview);
+    reportPreview.addEventListener("close",()=>{if(!reportPreview.open)clearReport();});
+    reportPreview.addEventListener("cancel",e=>{e.preventDefault();closePreview();});
+    function applyReportZoom(){
+      if(!reportData||!reportPreview.open)return;
+      if(reportScale===null){
+        const style=getComputedStyle(reportStage),px=v=>parseFloat(v)||0;
+        const w=reportStage.clientWidth-px(style.paddingLeft)-px(style.paddingRight),h=reportStage.clientHeight-px(style.paddingTop)-px(style.paddingBottom);
+        if(w>0&&h>0)reportFit=Math.max(.12,Math.min(w/816,h/1248,1));
+      }
+      const scale=reportScale??reportFit;
+      for(const img of reportPages.children){img.style.width=Math.round(816*scale)+"px";img.style.height=Math.round(1248*scale)+"px";}
+      $("leave-report-zoom-value").textContent=Math.round(scale*100)+"%";
+      $("leave-report-zoom-fit").setAttribute("aria-pressed",String(reportScale===null));
+    }
+    $("leave-report-zoom-out").addEventListener("click",()=>{reportScale=Math.max(.12,(reportScale??reportFit)-.15);applyReportZoom();});
+    $("leave-report-zoom-in").addEventListener("click",()=>{reportScale=Math.min(2,(reportScale??reportFit)+.15);applyReportZoom();});
+    $("leave-report-zoom-fit").addEventListener("click",()=>{reportScale=null;applyReportZoom();});
+    if(typeof ResizeObserver!=="undefined")new ResizeObserver(()=>{if(reportScale===null)applyReportZoom();}).observe(reportStage);
+    async function loadReport(start,end){
+      clearReport();const epoch=reportEpoch,owner=identity();
+      reportRange={start,end};reportScale=.75;reportFit=.75;
+      text("leave-report-period",conflictDateRange(start,end)+(start.slice(0,4)===end.slice(0,4)?", "+start.slice(0,4):""));
+      text("leave-report-page-count","—");reportError("");$("leave-report-retry").hidden=true;
+      loading.replaceChildren(document.createElement("span"),document.createTextNode("Preparing document…"));loading.hidden=false;
+      reportPreview.classList.add("is-loading");if(!reportPreview.open)reportPreview.showModal();
+      reportControls();reportAbort=new AbortController();
+      try{
+        const data=await api("/api/leave/adjustment-report?"+new URLSearchParams({start,end,preview:"true"}),{cache:"no-store",signal:reportAbort.signal});
+        if(epoch!==reportEpoch||owner!==identity()||!reportPreview.open)return;
+        if(!Array.isArray(data.previews)||!data.previews.length||!data.pdf||!data.version)throw Error("The report could not be prepared.");
+        reportData=data;
+        const pages=data.previews.map((page,i)=>{const img=document.createElement("img");img.alt="Report page "+(i+1);img.src="data:image/png;base64,"+page;return img;});
+        reportPages.replaceChildren(...pages);reportPages.hidden=false;loading.hidden=true;zoomBar.hidden=false;
+        reportPreview.classList.remove("is-loading");text("leave-report-page-count",String(pages.length));
+        reportStage.scrollTop=reportStage.scrollLeft=0;applyReportZoom();requestAnimationFrame(applyReportZoom);
+      }catch(e){
+        if(epoch===reportEpoch&&reportPreview.open){reportPreview.classList.remove("is-loading");loading.textContent="Document preview unavailable";reportError(e.message);$("leave-report-retry").hidden=false;}
+      }finally{if(epoch===reportEpoch){reportAbort=null;reportControls();}}
+    }
+    $("leave-report-retry").addEventListener("click",()=>{if(reportRange)void loadReport(reportRange.start,reportRange.end);});
     reportForm.addEventListener("submit",e=>{
       e.preventDefault();if(!identity())return;
-      const start=$("leave-report-start").value,end=$("leave-report-end").value;
+      const start=startInput.value,end=endInput.value;
       if(!start||!end||end<start||(Date.parse(end)-Date.parse(start))/86400000>366){
         error("leave-report-error","Select a valid reporting period of up to 367 days.");return;
       }
-      window.open("/api/leave/adjustment-report?"+new URLSearchParams({start,end}),"_blank","noopener,noreferrer");
-      reportDialog.close();
+      closeReportSettings();void loadReport(start,end);
+    });
+    downloadButton.addEventListener("click",()=>{
+      if(!reportData||!identity()||reportPrinting)return;
+      const bytes=Uint8Array.from(atob(reportData.pdf),ch=>ch.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+      const a=document.createElement("a");a.href=url;a.download=reportData.filename||"Leave Adjustment Report.pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    });
+    printButton.addEventListener("click",async()=>{
+      if(!reportData||!reportRange||reportPrinting||!identity())return;
+      const epoch=reportEpoch,owner=identity(),version=reportData.version;
+      reportPrinting=true;reportControls();reportError("");
+      try{
+        const fresh=await api("/api/leave/adjustment-report?"+new URLSearchParams({...reportRange,print_ready:"true",version}),{cache:"no-store"});
+        if(epoch!==reportEpoch||owner!==identity()||!reportPreview.open)return;
+        if(fresh.version!==version||fresh.previews?.length!==reportData.previews.length)throw Error("The report changed. Reopen the preview before printing.");
+        const frame=document.createElement("iframe");reportFrame=frame;frame.className="aja-print-frame";frame.title="Printable leave adjustment report";frame.setAttribute("aria-hidden","true");frame.tabIndex=-1;document.body.append(frame);
+        const doc=frame.contentDocument;doc.open();
+        doc.write('<!doctype html><html><head><meta charset="utf-8"><title>Leave Adjustment Report</title><style>@page{size:215.9mm 330.2mm;margin:0}html,body{margin:0;padding:0;width:215.9mm;background:#fff}img{display:block;width:215.9mm;height:330.2mm;object-fit:contain;break-inside:avoid;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}</style></head><body></body></html>');doc.close();
+        const images=fresh.previews.map(page=>{const img=doc.createElement("img");img.src="data:image/png;base64,"+page;doc.body.append(img);return img;});
+        await Promise.all(images.map(img=>img.decode()));
+        if(epoch!==reportEpoch||owner!==identity()||!reportPreview.open)return;
+        frame.contentWindow.focus();frame.contentWindow.print();
+      }catch(e){if(epoch===reportEpoch&&reportPreview.open)reportError(e.message);}
+      finally{if(epoch===reportEpoch){reportFrame?.remove();reportFrame=null;reportPrinting=false;reportControls();}}
     });
   }
   $("leave-filter-form").addEventListener("submit",e=>e.preventDefault());
@@ -2004,7 +2098,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     reset,
     enter(page,before=false){
       closePickers();closeActionMenu();
-      if(admin&&(before||page!=="leave-management"))resetCreditPage();
+      if(admin&&(before||page!=="leave-management")){resetReport();resetCreditPage();}
       if(before||!["leave-history","leave-management"].includes(page)){if(!archiveBusy){showArchived=false;leaveSelection?.reset();}if(!writing){closeLeaveCancellation(true);closeLeaveDefer(true);}closeLeavePreview();generation++;if(!writing){setBusy(false);if(dialog.open)dialog.close();}}
       if(before||!["leave","leave-history","leave-management"].includes(page))return;
       if(page==="leave"&&form){quoteKey="";void loadEmployeeCredits();const user=identity();if(user){text("leave-employee-name",user.name);text("leave-avatar",user.name?.split(",").map(part=>part.trim()[0]||"").join("").toUpperCase());text("leave-employee-position",user.position);text("leave-employee-department",user.department);}refreshForm();}

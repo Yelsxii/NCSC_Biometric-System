@@ -8,8 +8,8 @@
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/workspace.css?v=employees-257-confirm-alignment">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-48">
-  <link rel="stylesheet" href="/static/dtr-preview.css?v=73-document-loading">
-  <link rel="stylesheet" href="/static/leave-management.css?v=137-adjustment-report">
+  <link rel="stylesheet" href="/static/dtr-preview.css?v=74-report-preview">
+  <link rel="stylesheet" href="/static/leave-management.css?v=138-report-preview">
   <link rel="stylesheet" href="/static/picker-theme.css?v=19-consistent-scrollbar">
   <script src="/static/dtr-preview.js?v=25" defer></script>
   <script src="/static/aja-archive-selection.js?v=7-travel-hr" defer></script>
@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="/static/work-calendar.css?v=1">
   <script src="/static/work-calendar.js?v=2" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=145-adjustment-report" defer></script>
+  <script src="/static/leave-management.js?v=146-report-preview" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -586,7 +586,17 @@
   <div class="app-dialog-footer"><button id="leave-defer-back" type="button" class="button outline" autofocus>Keep filing</button><button id="leave-defer-confirm" type="button" class="button primary">Defer leave</button></div>
 </dialog>
 <dialog id="leave-report-dialog" class="app-dialog" aria-labelledby="leave-report-title">
-<div class="app-dialog-head"><div><h2 id="leave-report-title">Leave adjustment report</h2><p>Select the period of finalized corrections.</p></div></div>
-<form id="leave-report-form"><div class="app-dialog-body"><div class="leave-report-date-grid"><label for="leave-report-start">From<input id="leave-report-start" type="date" required></label><label for="leave-report-end">To<input id="leave-report-end" type="date" required></label></div><p id="leave-report-error" class="form-error hidden" role="alert"></p></div>
-<div class="app-dialog-footer"><button type="button" id="leave-report-close" class="button outline">Cancel</button><button type="submit" class="button primary">View PDF</button></div></form></dialog>
+<div class="app-dialog-head lc-settings-head"><div><h2 id="leave-report-title">Leave adjustment report</h2></div><button type="button" id="leave-report-x" class="preview-close" aria-label="Close report settings" title="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<form id="leave-report-form"><div class="app-dialog-body"><div class="leave-report-date-grid"><div class="leave-date-field"><label id="leave-report-start-label" for="leave-report-start">From</label><input id="leave-report-start" name="start_date" type="date" required></div><div class="leave-date-field"><label id="leave-report-end-label" for="leave-report-end">To</label><input id="leave-report-end" name="end_date" type="date" required></div></div><p id="leave-report-error" class="form-error hidden" role="alert"></p></div>
+<div class="app-dialog-footer"><button type="button" id="leave-report-close" class="button outline">Cancel</button><button type="submit" id="leave-report-generate" class="button primary">View report</button></div></form></dialog>
+<dialog id="leave-report-preview" class="leave-document-dialog" aria-labelledby="leave-report-preview-title">
+<div class="export-preview-toolbar"><div class="preview-identity"><h2 id="leave-report-preview-title" class="preview-person" tabindex="-1" autofocus>Leave Adjustment Report</h2></div><button type="button" id="leave-report-preview-close" class="preview-close" aria-label="Close report preview" title="Close preview"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="dtr-workspace"><div class="dtr-document-area"><div id="leave-report-stage" class="export-preview-stage"><div id="leave-report-loading" class="admin-aja-loading" role="status"><span aria-hidden="true"></span>Preparing document…</div><div id="leave-report-pages" hidden></div></div><div class="preview-zoom-bar" id="leave-report-preview-zoom" role="group" aria-label="Paper preview zoom" hidden>
+          <button type="button" id="leave-report-zoom-out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <output id="leave-report-zoom-value" aria-live="polite">75%</output>
+          <button type="button" id="leave-report-zoom-in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+          <span class="zoom-divider" aria-hidden="true"></span>
+          <button type="button" id="leave-report-zoom-fit" title="Fit page to preview" aria-label="Fit page to preview" aria-pressed="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><rect x="9" y="7" width="6" height="10" rx="1"/></svg><span>Fit Page</span></button>
+        </div></div>
+<aside class="preview-controls admin-aja-review-panel" aria-labelledby="leave-report-details"><div class="admin-aja-review-heading"><h3 id="leave-report-details">Report details</h3></div><div class="admin-aja-review-summary"><div class="admin-aja-review-field"><span>Reporting period</span><strong id="leave-report-period">—</strong></div><div class="admin-aja-review-field"><span>Pages</span><strong id="leave-report-page-count">—</strong></div></div><p id="leave-report-preview-error" class="admin-aja-review-error" role="alert" hidden></p><button type="button" id="leave-report-retry" class="button outline" hidden>Retry preview</button><div class="preview-actions leave-report-export-actions"><button type="button" id="leave-report-print" disabled><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM17 12h1"/></svg><span>Print</span></button><button type="button" id="leave-report-download" class="preview-download" disabled><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Download PDF</span></button></div></aside></div></dialog>
 </body></html>

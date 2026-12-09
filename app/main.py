@@ -1413,9 +1413,20 @@ def admin_leave_list(response: Response,user=Depends(require_admin)):
     return result
 
 @app.get("/api/leave/adjustment-report")
-def admin_leave_adjustment_report(start: dt.date,end: dt.date,user=Depends(require_admin)):
+def admin_leave_adjustment_report(start: dt.date,end: dt.date,response: Response,
+                                  preview: bool=False,print_ready: bool=False,
+                                  version: str="",user=Depends(require_admin)):
+    import hashlib
     pdf=build_leave_adjustment_report(start,end)
     filename=f"Leave Adjustment Report - {start} to {end}.pdf"
+    response.headers["Cache-Control"]="no-store"
+    digest=hashlib.sha256(pdf).hexdigest()
+    if print_ready:
+        if version!=digest:
+            raise HTTPException(409,"The report changed. Reopen the preview before printing.")
+        return {"previews":render_saved_pdf(pdf,include_pdf=False,scale=300/72)["previews"],"version":digest}
+    if preview:
+        return {**render_saved_pdf(pdf,include_pdf=True,scale=2.0),"version":digest,"filename":filename}
     return Response(content=pdf,media_type="application/pdf",headers={
         "Cache-Control":"no-store","Content-Disposition":f'inline; filename="{filename}"'})
 

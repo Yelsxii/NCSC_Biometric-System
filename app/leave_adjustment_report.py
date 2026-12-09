@@ -143,5 +143,8 @@ def build_report(start,end,folder=TEMPLATE):
             canvas.setFont("LeaveReportGothic",9);canvas.drawCentredString(306,813,"Reporting period: "+period_label(start.isoformat(),end.isoformat()))
             canvas.setFont("LeaveReportGothic",8);canvas.drawRightString(584,21,"Page "+str(document.page))
             canvas.restoreState()
-        doc.build(story,onFirstPage=page_header,onLaterPages=page_header)
+        # Identical report content must produce identical bytes for print verification.
+        from functools import partial
+        from reportlab.pdfgen.canvas import Canvas
+        doc.build(story,onFirstPage=page_header,onLaterPages=page_header,canvasmaker=partial(Canvas,invariant=1))
         return out.getvalue()

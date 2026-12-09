@@ -1462,8 +1462,31 @@
 
 .leave-report-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 #leave-report-dialog{width:min(390px,calc(100vw - 24px))}
-#leave-report-dialog .app-dialog-head h2{margin:0 0 4px}
-#leave-report-dialog .app-dialog-head p{margin:0;color:#657b98;font-size:12px}
-#leave-report-dialog .leave-report-date-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#leave-report-dialog .leave-report-date-grid label{display:grid;gap:5px;font-size:12px;font-weight:600;color:#52688a}
-#leave-report-dialog .leave-report-date-grid input{box-sizing:border-box;min-width:0;width:100%;padding:9px;border:1px solid #dce4ef;border-radius:8px;background:#f5f7fb;color:#294361;font:inherit}
+#leave-report-dialog .app-dialog-head{display:flex;align-items:center;padding:12px 16px;gap:10px}
+#leave-report-dialog .app-dialog-head h2{margin:0;color:#243b65;font-size:16px}
+#leave-report-dialog .app-dialog-body{padding:14px 16px}
+#leave-report-dialog .leave-report-date-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#leave-report-dialog .leave-date-field{position:relative;min-width:0}
+#leave-report-dialog .leave-date-field label{display:block;font-size:11.5px;font-weight:650;color:#52688a}
+#leave-report-dialog .leave-date-field.enhanced input{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;opacity:0;pointer-events:none}
+#leave-report-dialog .travel-date-control{display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;min-width:0;min-height:34px;margin-top:4px;padding:6px 9px;border:0;border-radius:8px;background:#e9eff9;color:#29456d;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:background .18s,color .18s}
+#leave-report-dialog .travel-date-control svg{width:14px;height:14px;flex:none;color:#31599b}
+#leave-report-dialog .travel-date-control:is(:hover,:focus-visible,[aria-expanded=true]){background:#dde8fa;color:#244b9a}
+#leave-report-dialog .travel-date-control[data-empty=true] span{color:#8698b3}
+#leave-report-dialog .app-dialog-footer{padding:8px 16px 14px;gap:8px}
+#leave-report-dialog .app-dialog-footer .button{min-height:33px;height:33px;border:0;border-radius:8px;font-size:11px;font-weight:650;transition:background .22s,color .22s,transform .22s,box-shadow .22s}
+#leave-report-dialog .app-dialog-footer .button.outline{background:#eaf0fa;color:#31588e}
+#leave-report-dialog .app-dialog-footer .button.primary{background:#244b9a;color:#fff}
+#leave-report-dialog .app-dialog-footer .button:not(:disabled):hover{transform:translateY(-1px)}
+#leave-report-dialog .app-dialog-footer .button.primary:not(:disabled):hover{background:#3065c4}
+#leave-report-preview{inset:0;margin:auto}
+#leave-report-preview[open]{animation:ncsc-modal-enter 260ms cubic-bezier(.22,.75,.25,1) both}
+#leave-report-preview::backdrop{animation:ncsc-modal-backdrop-enter 230ms ease-out both}
+#leave-report-preview [hidden]{display:none!important}
+#leave-report-preview.is-loading #leave-report-stage{display:grid;place-items:center}
+#leave-report-pages{display:flex;flex-direction:column;align-items:center;gap:14px;width:max-content;min-width:100%;margin:0 auto}
+#leave-report-pages img{display:block;max-width:none;flex:none;background:#fff;box-shadow:0 6px 25px #243e6b24;object-fit:contain}
+#leave-report-preview .leave-report-export-actions{display:grid;grid-template-columns:1fr 1.25fr;gap:7px;margin-top:auto}
+#leave-report-preview .leave-report-export-actions button{box-sizing:border-box;min-width:0;width:100%;height:36px;min-height:36px;padding:0 5px;border-radius:8px;font-size:11px;gap:5px;white-space:nowrap}
+#leave-report-print[aria-busy=true] svg{animation:admin-aja-loading-spin .8s linear infinite}
+@media(prefers-reduced-motion:reduce){#leave-report-preview[open],#leave-report-preview::backdrop{animation:none}#leave-report-dialog button{transition:none;transform:none!important}#leave-report-print[aria-busy=true] svg{animation:none}}
