@@ -171,6 +171,9 @@ def post_verified_utilization(con,row,kind,calc,actor):
     if row["start_date"]<=snap["as_of"]:
         raise HTTPException(409,"Period overlaps the certified cutoff; reconcile to avoid duplicate deduction.")
     types=[k for k,v in TYPE_BUCKET.items() if v==bucket]
+    if bucket=="vacation":
+        # An unresolved earlier SL filing may consume VL under Section 56.
+        types.append("Sick Leave")
     older=con.execute(f"""SELECT 1 FROM leave_applications a WHERE a.employee_code=? AND a.reference<>?
         AND a.status='approval_recorded' AND (a.leave_type IN ({','.join('?' for _ in types)})
         OR (?='wellness' AND a.leave_type='Others' AND lower(trim(a.details))='wellness leave'))
@@ -182,7 +185,35 @@ def post_verified_utilization(con,row,kind,calc,actor):
         raise HTTPException(409,"Resolve earlier or overlapping approved leave first.")
     balance_units=int(Decimal(str(snap["balance"]))*1000)
     if units>balance_units:
-        raise HTTPException(409,"Insufficient certified credits; HR must reconcile paid/unpaid treatment.")
+        if bucket!="sick":
+            raise HTTPException(409,"Insufficient certified credits; HR must reconcile paid/unpaid treatment.")
+        # Section 56: exhaust certified SL first, then charge the shortfall to VL.
+        # Never infer unpaid days or change mandatory/forced leave utilization.
+        vacation=latest(con,code,"vacation",0)
+        if not vacation or row["start_date"]<=vacation["as_of"]:
+            raise HTTPException(409,"HR must reconcile the certified Vacation Leave balance before Sick Leave fallback.")
+        pending_vl=con.execute("""SELECT 1 FROM leave_applications a WHERE a.employee_code=?
+            AND a.reference<>? AND a.status='approval_recorded'
+            AND a.leave_type IN ('Vacation Leave','Mandatory/Forced Leave','Sick Leave')
+            AND a.start_date<=? AND (a.end_date>? OR a.updated_at>=?)
+            AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference
+                AND e.action='utilization_confirmed') LIMIT 1""",
+            (code,ref,row["end_date"],vacation["as_of"],vacation["recorded_at"])).fetchone()
+        if pending_vl:
+            raise HTTPException(409,"Resolve earlier or overlapping approved leave before using Vacation Leave credits.")
+        vacation_units=int(Decimal(str(vacation["balance"]))*1000)
+        shortfall=units-balance_units
+        if shortfall>vacation_units:
+            raise HTTPException(409,"Combined Sick and Vacation Leave credits are insufficient; HR must reconcile paid/unpaid treatment.")
+        for charge_bucket,opening,charge in (("sick",balance_units,balance_units),("vacation",vacation_units,shortfall)):
+            if charge:
+                con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
+                    VALUES(?,?,?,?,?,?,?)""",(code,charge_bucket,0,opening-charge,row["end_date"],"Utilization "+ref,actor))
+        calc["verified_credit_split"]={"sick":balance_units/1000,"vacation":shortfall/1000}
+        con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
+            ON CONFLICT(reference) DO UPDATE SET calculation_json=excluded.calculation_json""",
+            (ref,json.dumps(calc,sort_keys=True)))
+        return
     forced=None
     if bucket=="vacation" and row["session"]=="full":
         count=qualifying_days(calc,row["session"])
@@ -519,5 +550,18 @@ def credit_quote(con,code,leave_type,start,end,calculation):
         return calculation
     result["projected"]=round(snapshot["balance"]-requested,3)
     if result["projected"]<0:
-        calculation["warnings"].append("Requested days exceed the last certified balance; HR must determine the applicable treatment.")
+        if bucket=="sick":
+            vacation=latest(con,code,"vacation",0)
+            shortfall=round(requested-snapshot["balance"],3)
+            if (vacation and start.isoformat()>vacation["as_of"] and start.isoformat()>snapshot["as_of"]
+                    and not has_unreconciled_approval(con,code,"vacation",0,vacation)
+                    and shortfall<=vacation["balance"]):
+                result["requested"]=snapshot["balance"]
+                result["projected"]=0
+                result["vacation_fallback"]=shortfall
+                calculation["warnings"].append(f"Estimated charge: {snapshot['balance']:g} SL and {shortfall:g} VL credits; subject to HR verification.")
+            else:
+                calculation["warnings"].append("Sick Leave credits are insufficient; available Vacation Leave credits and any unpaid days require HR reconciliation.")
+        else:
+            calculation["warnings"].append("Requested days exceed the last certified balance; HR must determine the applicable treatment.")
     return calculation
