@@ -37,3 +37,33 @@ def test_report_final_corrections_only_and_no_double_count():
     assert [r["days"] for r in rows]==[3,3,1]
     assert rows[-1]["dates"]=="Dec 16, 2026"
     con.close()
+
+
+def test_report_build_cache_refreshes_rows_and_assets(monkeypatch,tmp_path):
+    import app.leave_adjustment_report as report
+    template=tmp_path/"blank.pdf"
+    regular=tmp_path/"GOTHIC.TTF"
+    bold=tmp_path/"GOTHICB.TTF"
+    for path in (template,regular,bold): path.write_bytes(b"synthetic")
+    monkeypatch.setenv("LEAVE_REPORT_GOTHIC_FONT",str(regular))
+    monkeypatch.setenv("LEAVE_REPORT_GOTHIC_BOLD_FONT",str(bold))
+    class Connection:
+        def close(self): pass
+    monkeypatch.setattr(report,"connect",Connection)
+    state=[{"employee":"Test employee","days":1}]
+    monkeypatch.setattr(report,"report_rows",lambda con,start,end:list(state))
+    from functools import lru_cache
+    calls=[]
+    @lru_cache(maxsize=16)
+    def render(start,end,snapshot,assets):
+        calls.append((snapshot,assets))
+        return str(len(calls)).encode()
+    monkeypatch.setattr(report,"_cached_report",render)
+    start=end=date(2026,12,9)
+    assert report.build_report(start,end,tmp_path)==b"1"
+    assert report.build_report(start,end,tmp_path)==b"1"
+    state[0]["days"]=2
+    assert report.build_report(start,end,tmp_path)==b"2"
+    template.write_bytes(b"changed asset")
+    assert report.build_report(start,end,tmp_path)==b"3"
+    assert len(calls)==3

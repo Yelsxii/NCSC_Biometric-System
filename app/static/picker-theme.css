@@ -23,6 +23,7 @@
    Match status/action menus without changing layout, selection state or interaction logic. */
 :root{
   --picker-surface:rgba(255,255,255,.44);
+  --picker-modal-surface:rgba(248,251,255,.85);
   --picker-edge:rgba(255,255,255,.25);
   --picker-radius:12px;
   --picker-backdrop:blur(16px) saturate(135%);
@@ -54,6 +55,14 @@
 }
 @supports not (backdrop-filter:blur(7px)){
   :root{--picker-surface:rgba(255,255,255,.88);--rail-popover-surface:#14284e}
+}
+/* A calendar floating over a modal has a second darkened backdrop behind it.
+   Use the same glass treatment with a denser surface for readable dates. */
+:is(#leave-credit-dialog,#leave-report-dialog) #leave-date-picker{
+  --picker-surface:var(--picker-modal-surface);
+}
+@supports not (backdrop-filter:blur(7px)){
+  :is(#leave-credit-dialog,#leave-report-dialog) #leave-date-picker{--picker-surface:rgba(248,251,255,.96)}
 }
 /* Unselected calendar/time choices use the same text-only hover as dropdowns.
    Keep committed dates, ranges and time selections visibly filled. */
@@ -271,9 +280,11 @@
 :is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker)[data-period-mode=months] :is(.aja-calendar-week,.aja-calendar-days,.aja-date-modes,.aja-picker-actions,#aja-calendar-status,#travel-calendar-status,#leave-calendar-status),
 :is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker)[data-period-mode=years] :is(.aja-calendar-week,.aja-calendar-days,.aja-date-modes,.aja-picker-actions,#aja-calendar-status,#travel-calendar-status,#leave-calendar-status){display:none}
 :is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-picker-actions{
-  display:flex;justify-content:flex-end;gap:5px;margin-top:6px;position:sticky;bottom:0;
-  background:transparent;padding:3px 0 0;z-index:1;
-  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  display:flex;justify-content:flex-end;gap:5px;margin-top:6px;
+  /* The calendar itself is the glass surface. A nested sticky blur layer
+     creates a visible rectangular strip and an extra compositor pass. */
+  position:static;background:transparent;padding:3px 0 0;
+  -webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;
 }
 :is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#aja-date-picker,#travel-date-picker,#leave-date-picker) .aja-picker-actions .button{
   height:27px;min-height:27px;padding:0 10px;font-size:10.5px;

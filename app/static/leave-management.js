@@ -33,7 +33,10 @@
   const error=(id,message)=>{const node=$(id);node.textContent=message||"";node.classList.toggle("hidden",!message)};
   const notify=message=>admin?toast(message):historyMessage(message);
   const isCurrent=(owner,token)=>owner===identity()&&token===generation;
-  function dateText(value){if(!value)return "—";const d=new Date(value+"T00:00:00Z");return Number.isNaN(+d)?value:new Intl.DateTimeFormat("en-PH",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(d)}
+  const leaveDateFormatter=new Intl.DateTimeFormat("en-PH",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
+  const localDateFormatter=new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Manila"});
+  function dateText(value){if(!value)return "—";const d=new Date(value+"T00:00:00Z");return Number.isNaN(+d)?value:leaveDateFormatter.format(d)}
+  function localReportDay(){const p=localDateFormatter.formatToParts(new Date());return ["year","month","day"].map(k=>p.find(x=>x.type===k).value).join("-");}
   function period(row){return dateText(row.start_date)+(row.end_date!==row.start_date?" – "+dateText(row.end_date):"")+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"")}
 
   function filingDates(row){
@@ -214,9 +217,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!menu||typeof menu.showPopover!=="function")return null;
     const inputs=customInputs||[form.elements.start_date,form.elements.end_date],triggers=new Map();
     const menuHome=menu.parentNode,menuNext=menu.nextSibling;
-    const today=()=>new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Manila"}).format(new Date());
-    // ISO date via formatToParts, independent of locale punctuation.
-    function currentDay(){const p=new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Manila"}).formatToParts(new Date());return ["year","month","day"].map(k=>p.find(x=>x.type===k).value).join("-");}
+    const currentDay=localReportDay;
     let active=null,draft="",month=new Date(currentDay().slice(0,7)+"-01T00:00:00Z");
     const isOpen=()=>menu.matches(":popover-open");
     function place(){
@@ -246,13 +247,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function allowed(day){return day>=(active?.min||"2000-01-01")&&day<=(active?.max||"2100-12-31");}
     function render(){
       if(nav.render())return;
-      const grid=$("leave-calendar-days"),y=month.getUTCFullYear(),m=month.getUTCMonth();
+      const grid=$("leave-calendar-days"),y=month.getUTCFullYear(),m=month.getUTCMonth(),today=currentDay();
       grid.replaceChildren();
       for(let i=0;i<new Date(Date.UTC(y,m,1)).getUTCDay();i++)grid.append(document.createElement("span"));
       for(let n=1;n<=new Date(Date.UTC(y,m+1,0)).getUTCDate();n++){
         const day=new Date(Date.UTC(y,m,n)).toISOString().slice(0,10),b=document.createElement("button");b.type="button";b.textContent=n;b.disabled=!allowed(day);
         b.setAttribute("aria-label",dateText(day));b.setAttribute("aria-pressed",String(day===draft));
-        if(day===currentDay()){b.classList.add("is-current");b.setAttribute("aria-current","date");}
+        if(day===today){b.classList.add("is-current");b.setAttribute("aria-current","date");}
         b.addEventListener("click",()=>{
           if(!active||!allowed(day))return;
           draft=day;
@@ -2008,8 +2009,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     for(const input of [startInput,endInput])input.addEventListener("change",updateReportRange);
     $("leave-report-open").addEventListener("click",()=>{
       if(busy||archiveBusy||!identity())return;
-      const day=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
-      const part=key=>day.find(x=>x.type===key)?.value,month=part("year")+"-"+part("month"),today=month+"-"+part("day");
+      const today=localReportDay(),month=today.slice(0,7);
       startInput.min="2000-01-01";startInput.max=endInput.max=today;startInput.value=month+"-01";endInput.value=today;
       updateReportRange();error("leave-report-error","");reportDialog.showModal();
     });

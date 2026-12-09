@@ -96,55 +96,77 @@ def original_header(path,stamp):
         out=BytesIO(); image.save(out,format="PNG")
         return out.getvalue(),image.width,image.height
 
+def _asset_stamp(path):
+    stat=path.stat()
+    return str(path.resolve()),stat.st_mtime_ns,stat.st_size
+
 def build_report(start,end,folder=TEMPLATE):
+    # Always read current, authorized report rows. Only cache the expensive
+    # PDF build for an identical snapshot and identical installed assets.
+    with closing(connect()) as con:
+        rows=report_rows(con,start,end)
+    template=Path(folder)/"blank.pdf"
+    font_dir=Path(os.environ.get("WINDIR",r"C:\Windows"))/"Fonts"
+    regular=Path(os.environ.get("LEAVE_REPORT_GOTHIC_FONT",str(font_dir/"GOTHIC.TTF")))
+    bold=Path(os.environ.get("LEAVE_REPORT_GOTHIC_BOLD_FONT",str(font_dir/"GOTHICB.TTF")))
+    if not template.is_file() or not regular.is_file() or not bold.is_file():
+        raise HTTPException(503,"Install the original Leave template and Century Gothic regular/bold on the website host.")
+    snapshot=json.dumps(rows,ensure_ascii=False,sort_keys=True,separators=(",",":"))
+    assets=tuple(_asset_stamp(path) for path in (template,regular,bold))
+    with _LOCK:
+        return _cached_report(start,end,snapshot,assets)
+
+@lru_cache(maxsize=16)
+def _cached_report(start,end,snapshot,assets):
+    from hashlib import sha256
     from reportlab.lib import colors
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.utils import ImageReader
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
-    with closing(connect()) as con: rows=report_rows(con,start,end)
-    with _LOCK:
-        template=Path(folder)/"blank.pdf"
-        font_dir=Path(os.environ.get("WINDIR",r"C:\Windows"))/"Fonts"
-        regular=Path(os.environ.get("LEAVE_REPORT_GOTHIC_FONT",str(font_dir/"GOTHIC.TTF")))
-        bold=Path(os.environ.get("LEAVE_REPORT_GOTHIC_BOLD_FONT",str(font_dir/"GOTHICB.TTF")))
-        if not template.is_file() or not regular.is_file() or not bold.is_file():
-            raise HTTPException(503,"Install the original Leave template and Century Gothic regular/bold on the website host.")
-        header,w,h=original_header(str(template.resolve()),(template.stat().st_mtime_ns,template.stat().st_size))
-        for name,path in (("LeaveReportGothic",regular),("LeaveReportGothicBold",bold)):
-            if name not in pdfmetrics.getRegisteredFontNames(): pdfmetrics.registerFont(TTFont(name,str(path)))
-        out=BytesIO()
-        doc=SimpleDocTemplate(out,pagesize=(612,936),leftMargin=28,rightMargin=28,topMargin=132,bottomMargin=38,
-                              title="Leave Adjustment Report",author="NCSC Regional Office I")
-        body=ParagraphStyle("body",fontName="LeaveReportGothic",fontSize=9,leading=12)
-        head=ParagraphStyle("head",parent=body,fontName="LeaveReportGothicBold")
-        center=ParagraphStyle("center",parent=body,alignment=1)
-        def para(value,style=body): return Paragraph(escape(str(value)),style)
-        grid=[[para(x,head) for x in ["No.","Employee name","Type of leave","Approved dates","Dates for adjustment","No. of days"]]]
-        for i,row in enumerate(rows,1):
-            grid.append([para(i,center),para(row["employee"]),para(row["type"]),para(row["approved"]),
-                         para(row["dates"]),para("Verify" if row["days"] is None else f'{row["days"]:g}',center)])
-        if not rows: grid.append([para("No finalized leave corrections for this reporting period.")]+[""]*5)
-        table=Table(grid,colWidths=[28,126,98,104,136,52],repeatRows=1,hAlign="CENTER",splitInRow=1)
-        commands=[("BACKGROUND",(0,0),(-1,0),colors.HexColor("#E9EDF2")),("VALIGN",(0,0),(-1,-1),"TOP"),
-                  ("GRID",(0,0),(-1,-1),.4,colors.HexColor("#A7ADB5")),
-                  ("LEFTPADDING",(0,0),(-1,-1),6),("RIGHTPADDING",(0,0),(-1,-1),6),
-                  ("TOPPADDING",(0,0),(-1,-1),8),("BOTTOMPADDING",(0,0),(-1,-1),8)]
-        if not rows: commands.append(("SPAN",(0,1),(-1,1)))
-        table.setStyle(TableStyle(commands))
-        note=ParagraphStyle("note",parent=body,fontSize=8,leading=11,textColor=colors.HexColor("#444444"))
-        story=[table,Spacer(1,10),para("For internal reference. Compare with Central Office records before making adjustments. Days shown are affected leave days, not automatic credit restorations.",note)]
-        def page_header(canvas,document):
-            canvas.saveState()
-            iw=min(doc.width,78*w/h); ih=iw*h/w
-            canvas.drawImage(ImageReader(BytesIO(header)),(612-iw)/2,936-20-ih,width=iw,height=ih,mask="auto")
-            canvas.setFont("LeaveReportGothicBold",14);canvas.drawCentredString(306,830,"LEAVE ADJUSTMENT REPORT")
-            canvas.setFont("LeaveReportGothic",9);canvas.drawCentredString(306,813,"Reporting period: "+period_label(start.isoformat(),end.isoformat()))
-            canvas.setFont("LeaveReportGothic",8);canvas.drawRightString(584,21,"Page "+str(document.page))
-            canvas.restoreState()
-        # Identical report content must produce identical bytes for print verification.
-        from functools import partial
-        from reportlab.pdfgen.canvas import Canvas
-        doc.build(story,onFirstPage=page_header,onLaterPages=page_header,canvasmaker=partial(Canvas,invariant=1))
-        return out.getvalue()
+    rows=json.loads(snapshot)
+    template,regular,bold=assets
+    header,w,h=original_header(template[0],template[1:])
+    # Include asset identity in registered font names to handle a font
+    # replacement without returning a stale glyph set.
+    suffix=sha256(repr((regular,bold)).encode()).hexdigest()[:16]
+    regular_name="LeaveReportGothic"+suffix
+    bold_name="LeaveReportGothicBold"+suffix
+    for name,asset in ((regular_name,regular),(bold_name,bold)):
+        if name not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont(name,asset[0]))
+    out=BytesIO()
+    doc=SimpleDocTemplate(out,pagesize=(612,936),leftMargin=28,rightMargin=28,topMargin=132,bottomMargin=38,
+                          title="Leave Adjustment Report",author="NCSC Regional Office I")
+    body=ParagraphStyle("body",fontName=regular_name,fontSize=9,leading=12)
+    head=ParagraphStyle("head",parent=body,fontName=bold_name)
+    center=ParagraphStyle("center",parent=body,alignment=1)
+    def para(value,style=body): return Paragraph(escape(str(value)),style)
+    grid=[[para(x,head) for x in ["No.","Employee name","Type of leave","Approved dates","Dates for adjustment","No. of days"]]]
+    for i,row in enumerate(rows,1):
+        grid.append([para(i,center),para(row["employee"]),para(row["type"]),para(row["approved"]),
+                     para(row["dates"]),para("Verify" if row["days"] is None else f'{row["days"]:g}',center)])
+    if not rows: grid.append([para("No finalized leave corrections for this reporting period.")]+[""]*5)
+    table=Table(grid,colWidths=[28,126,98,104,136,52],repeatRows=1,hAlign="CENTER",splitInRow=1)
+    commands=[("BACKGROUND",(0,0),(-1,0),colors.HexColor("#E9EDF2")),("VALIGN",(0,0),(-1,-1),"TOP"),
+              ("GRID",(0,0),(-1,-1),.4,colors.HexColor("#A7ADB5")),
+              ("LEFTPADDING",(0,0),(-1,-1),6),("RIGHTPADDING",(0,0),(-1,-1),6),
+              ("TOPPADDING",(0,0),(-1,-1),8),("BOTTOMPADDING",(0,0),(-1,-1),8)]
+    if not rows: commands.append(("SPAN",(0,1),(-1,1)))
+    table.setStyle(TableStyle(commands))
+    note=ParagraphStyle("note",parent=body,fontSize=8,leading=11,textColor=colors.HexColor("#444444"))
+    story=[table,Spacer(1,10),para("For internal reference. Compare with Central Office records before making adjustments. Days shown are affected leave days, not automatic credit restorations.",note)]
+    def page_header(canvas,document):
+        canvas.saveState()
+        iw=min(doc.width,78*w/h); ih=iw*h/w
+        canvas.drawImage(ImageReader(BytesIO(header)),(612-iw)/2,936-20-ih,width=iw,height=ih,mask="auto")
+        canvas.setFont(bold_name,14);canvas.drawCentredString(306,830,"LEAVE ADJUSTMENT REPORT")
+        canvas.setFont(regular_name,9);canvas.drawCentredString(306,813,"Reporting period: "+period_label(start.isoformat(),end.isoformat()))
+        canvas.setFont(regular_name,8);canvas.drawRightString(584,21,"Page "+str(document.page))
+        canvas.restoreState()
+    # Identical report content must produce identical bytes for print verification.
+    from functools import partial
+    from reportlab.pdfgen.canvas import Canvas
+    doc.build(story,onFirstPage=page_header,onLaterPages=page_header,canvasmaker=partial(Canvas,invariant=1))
+    return out.getvalue()
