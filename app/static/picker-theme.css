@@ -43,7 +43,7 @@
 }
 :is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker),
 #aja-completion-dialog :is(#aja-time-picker,.aja-actual-menu),
-:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register) .profile-select-menu,
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register,#leave-review-dialog) .profile-select-menu,
 #day-review-dialog #clock-picker,
 :is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu){
   background:var(--picker-surface);
@@ -103,21 +103,21 @@
   transition:background-color .18s ease,color .18s ease;
 }
 /* List-style dropdowns: brighter text, no filled selection row. */
-:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register) .profile-select-menu button,
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register,#leave-review-dialog) .profile-select-menu button,
 #aja-completion-dialog .aja-actual-menu button{
   background:transparent;border-color:transparent;color:var(--picker-ink);box-shadow:none;
   transition:color .18s ease;
 }
-:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register) .profile-select-menu button:not([aria-selected=true]):not(:disabled):is(:hover,:focus-visible),
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register,#leave-review-dialog) .profile-select-menu button:not([aria-selected=true]):not(:disabled):is(:hover,:focus-visible),
 #profile-dialog .profile-position-menu button[data-keyboard-active]:not([aria-selected=true]),
 #aja-completion-dialog .aja-actual-menu button:not([aria-selected=true]):not(:disabled):is(:hover,:focus-visible){
   background:transparent;border-color:transparent;color:var(--picker-hover);
 }
-:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register) .profile-select-menu button[aria-selected=true],
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register,#leave-review-dialog) .profile-select-menu button[aria-selected=true],
 #aja-completion-dialog .aja-actual-menu button[aria-selected=true]{
   background:transparent;border-color:transparent;color:var(--picker-selected);font-weight:700;box-shadow:none;
 }
-:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register) .profile-select-menu button[aria-selected=true]:is(:hover,:focus-visible),
+:is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register,#leave-review-dialog) .profile-select-menu button[aria-selected=true]:is(:hover,:focus-visible),
 #aja-completion-dialog .aja-actual-menu button[aria-selected=true]:is(:hover,:focus-visible){
   background:transparent;border-color:transparent;color:var(--picker-hover);
 }
@@ -153,7 +153,7 @@
 @media(prefers-reduced-motion:reduce){
   :is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#attendance-month-picker,#travel-reference-month-picker,#aja-date-picker,#travel-date-picker,#leave-date-picker,#aja-time-picker) button,
   #aja-completion-dialog :is(#aja-time-picker,.aja-actual-menu) button,
-  :is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register) .profile-select-menu button,
+  :is(#profile-dialog,#aja-filings-panel,#leave-pilot-panel,#leave-list-panel,#leave-credit-dialog,#leave-credit-register,#leave-review-dialog) .profile-select-menu button,
   #day-review-dialog #clock-picker button{transition:none}
 }
 
@@ -423,3 +423,5 @@
     background:transparent;margin-block:6px;
   }
 }
+
+#leave-review-dialog .maternity-review .profile-select-menu{--picker-surface:var(--picker-modal-surface);scrollbar-width:thin}

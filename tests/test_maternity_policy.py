@@ -27,7 +27,7 @@ def filing(ref="M",code="1",start=date(2026,1,1),days=105,kind="Maternity Leave"
         "status":"approval_recorded"}
 
 def decision(kind="live",**kw):
-    return MaternityDecision(**({"kind":kind,"case_reference":"CASE-001","authority":"AUTH-001","verified":True}|kw))
+    return MaternityDecision(**({"kind":kind,"verified":True}|kw))
 
 def store(con,row,info,**calc):
     con.execute("INSERT INTO leave_applications VALUES(:reference,:employee_code,:leave_type,:details,:start_date,:end_date,:session,:commutation,:status)",row)
@@ -38,6 +38,8 @@ def test_basic_entitlement(con,kind,days,allocated):
     info=validate_decision(con,filing(days=days),{},decision(kind,allocated_days=allocated))
     assert info["calendar_days"]==days
     assert info["pay"]=="full"
+    assert info["case_key"]=="MLM"
+    assert not info["authority"]
 
 @pytest.mark.parametrize("kind,days,allocated",[("live",3,0),("live",104,0),("solo",121,0),("loss",59,1),("loss",60,1)])
 def test_wrong_entitlement_blocked(con,kind,days,allocated):
@@ -57,23 +59,23 @@ def test_extension_notice_duration_and_duplicate(con):
     store(con,base,validate_decision(con,base,{},decision()))
     start=date.fromisoformat(base["end_date"])+timedelta(days=1)
     ext=filing("E",start=start,days=20)
-    d=decision("extension",pay="credits",extension_notice=start-timedelta(days=60))
+    d=decision("extension",linked_filing=base["reference"],pay="credits",extension_notice=start-timedelta(days=60))
     info=validate_decision(con,ext,{},d)
     assert info["calendar_days"]==20
     with pytest.raises(HTTPException):
-        validate_decision(con,ext,{},decision("extension",pay="credits"))
+        validate_decision(con,ext,{},decision("extension",linked_filing=base["reference"],pay="credits"))
     with pytest.raises(HTTPException):
         validate_decision(con,filing("E2",start=start,days=31),{},d)
     store(con,ext,info)
     with pytest.raises(HTTPException):
         validate_decision(con,filing("E2",start=start,days=20),{},d)
     with pytest.raises(HTTPException):
-        require_no_dependent_case(con,base,{"maternity_verified":{"kind":"live","case_key":"CASE001"}})
+        require_no_dependent_case(con,base,{"maternity_verified":{"kind":"live","case_key":"MLM"}})
 
 def test_allocation_aggregate_and_identity(con):
     base=filing(days=98)
     store(con,base,validate_decision(con,base,{},decision(allocated_days=7)))
-    d=decision("allocation",allocation_limit=7,window_start=base["start_date"],window_end=base["end_date"])
+    d=decision("allocation",linked_filing=base["reference"],allocation_limit=7,window_start=base["start_date"],window_end=base["end_date"])
     first=filing("A1","2",date(2026,1,10),4,"Allocated Maternity Leave")
     store(con,first,validate_decision(con,first,{},d))
     second=filing("A2","2",date(2026,1,20),3,"Allocated Maternity Leave")

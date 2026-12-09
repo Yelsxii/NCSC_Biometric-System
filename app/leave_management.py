@@ -12,7 +12,7 @@ from app.db import connect
 from app.filing_void import void_state, pending_request, decide_request
 from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization
 from app.forced_leave import apply_forced_quote, FL, VL
-from app.maternity_policy import MaternityDecision, is_maternity, validate_decision, require_no_dependent_case
+from app.maternity_policy import MaternityDecision, is_maternity, validate_decision, require_no_dependent_case, linked_maternity_options
 
 LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
 ALLOCATION_LABEL = "Allocated Maternity Leave"
@@ -368,7 +368,7 @@ def sick_chain(con,code,start,end,reference=None):
 def sick_requirements_for_row(row,con=None):
     if is_maternity(row):
         return (["Verify Form 6a, relationship, authorized dates and pay treatment"] if row["leave_type"]!="Maternity Leave"
-                else ["Medical certificate and applicable entitlement documents; verify Form 6a, solo parent evidence or extension notice when applicable"])
+                else ["Medical certificate and applicable entitlement documents"])
     if row["leave_type"] != "Sick Leave":
         return []
     start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
@@ -506,6 +506,8 @@ def get_leave(reference, code=None):
             info=calculation.get("maternity_verified") or {}
             state["maternity_case"]=True
             state["maternity_verified"]=bool(info)
+            if code is None and not info and row["status"] in ("pending","recommended","approval_recorded"):
+                state["maternity_link_options"]=linked_maternity_options(con,row)
             state["maternity_review_required"]=not info or bool(info.get("manual_reconciliation"))
             state["can_verify_maternity"]=code is None and row["status"]=="approval_recorded" and not info and not state["utilization_voided"] and not state["cancellation_requested"]
             if code is None and info.get("kind")=="extension" and info.get("pay")=="credits" and state["can_confirm_utilization"]:
@@ -516,7 +518,7 @@ def get_leave(reference, code=None):
             if code is not None and info:
                 # Do not disclose linked case identifiers or documentary references.
                 calculation=dict(calculation)
-                calculation["maternity_verified"]={k:v for k,v in info.items() if k not in ("case_reference","case_key","authority","exception_reason","extension_notice","emergency_notice_reason")}
+                calculation["maternity_verified"]={k:v for k,v in info.items() if k not in ("case_reference","case_key","authority","linked_filing","exception_reason","extension_notice","emergency_notice_reason")}
         if row is not None and row["leave_type"]=="Sick Leave" and (state["can_approve_and_complete"] or state["can_confirm_utilization"]):
             fresh=compute_from_calendar(con,"Sick Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
             state["utilization_date_options"]=fresh["chargeable_dates"]

@@ -15,8 +15,9 @@ BASES={"live":105,"solo":120,"loss":60}
 class MaternityDecision(BaseModel):
     model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
     kind: Literal["live","solo","loss","extension","allocation","exception"]
-    case_reference: str=Field(min_length=3,max_length=100)
-    authority: str=Field(min_length=3,max_length=140)
+    case_reference: str=Field(default="",max_length=100)
+    authority: str=Field(default="",max_length=140)
+    linked_filing: str=Field(default="",max_length=100)
     allocated_days: int=Field(default=0,ge=0,le=7,strict=True)
     allocation_limit: int=Field(default=0,ge=0,le=7,strict=True)
     window_start: date | None=None
@@ -57,11 +58,20 @@ def validate_decision(con,row,calc,decision):
     start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
     duration=(end-start).days+1
     d=decision
-    key=case_key(d.case_reference)
+    all_cases=list(existing_cases(con,row["reference"]))
+    if d.kind in ("extension","allocation"):
+        matches=[(r,x) for r,x in all_cases if r["reference"]==d.linked_filing and x.get("kind") in ("live","solo")]
+        if len(matches)!=1:
+            fail("Select a verified original maternity filing. External claims require documented manual reconciliation.")
+        key=matches[0][1].get("case_key")
+        if not key: fail("The original maternity filing requires case reconciliation.")
+    else:
+        if d.linked_filing: fail("An original maternity case cannot be linked to another filing.")
+        key=case_key("ML-"+row["reference"])
     recipient=row["leave_type"]!=MATERNITY
     if recipient!=(d.kind=="allocation") and d.kind!="exception":
         fail("Select the applicable maternity or allocated leave classification.")
-    cases=[(r,x) for r,x in existing_cases(con,row["reference"]) if x.get("case_key")==key]
+    cases=[(r,x) for r,x in all_cases if x.get("case_key")==key]
     base=[(r,x) for r,x in cases if x.get("kind") in BASES]
     if d.kind!="allocation" and (d.allocation_limit or d.window_start or d.window_end or d.counting!="calendar"):
         fail("Allocation fields apply only to a recipient claim.")
@@ -130,6 +140,7 @@ def validate_decision(con,row,calc,decision):
             fail("An existing case already uses this reference. HR must reconcile it before an exceptional correction.")
     result=d.model_dump(mode="json")
     result["case_key"]=key
+    result["case_reference"]=key
     result["calendar_days"]=duration
     if d.kind=="allocation":
         result["claim_days"]=int(amount)
@@ -139,6 +150,19 @@ def validate_decision(con,row,calc,decision):
                 fail("The approved working-day allocation requires exact verified dates.")
             result["claim_dates"]=sorted(dates)
     if d.kind=="exception": result["manual_reconciliation"]=True
+    return result
+
+def linked_maternity_options(con,row):
+    """Only HR detail responses expose candidate local filings."""
+    result=[]
+    start=date.fromisoformat(row["start_date"])
+    for r,x in existing_cases(con,row["reference"]):
+        if x.get("kind") not in ("live","solo") or not x.get("case_key") or x.get("manual_reconciliation"): continue
+        if row["leave_type"]==MATERNITY:
+            if r["employee_code"]!=row["employee_code"] or start!=date.fromisoformat(r["end_date"])+timedelta(days=1): continue
+        else:
+            if r["employee_code"]==row["employee_code"] or not x.get("allocated_days") or not r["start_date"]<=row["start_date"]<=row["end_date"]<=r["end_date"]: continue
+        result.append({"reference":r["reference"],"employee":r["employee_name"],"start":r["start_date"],"end":r["end_date"],"allocated_days":x.get("allocated_days",0)})
     return result
 
 def require_no_dependent_case(con,row,calc):
