@@ -148,7 +148,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
     if not bucket:
         return
     start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
-    if start.year!=end.year:
+    if start.year!=end.year and bucket!="sick":
         raise HTTPException(409,"Cross-year credit allocation requires HR reconciliation.")
     if (calc.get("version") in (None,"legacy","legacy-pending") or calc.get("working_days_provisional",True)
             or calc.get("requires_correction") or calc.get("mode")!="working"):
@@ -233,6 +233,11 @@ def post_verified_utilization(con,row,kind,calc,actor):
         raise HTTPException(409,"Mandatory leave needs a verified full-day period.")
     cur=con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
         VALUES(?,?,?,?,?,?,?)""",(code,bucket,year,balance_units-units,row["end_date"],"Utilization "+ref,actor))
+    if bucket=="sick":
+        calc["verified_credit_split"]={"sick":units/1000,"vacation":0}
+        con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
+            ON CONFLICT(reference) DO UPDATE SET calculation_json=excluded.calculation_json""",
+            (ref,json.dumps(calc,sort_keys=True)))
     if forced:
         con.execute("""INSERT INTO leave_forced_certifications(employee_code,credit_year,as_of,used_units,protected_units,
             obligation,closed,forfeited_units,reference,recorded_by,vl_entry_id) VALUES(?,?,?,?,?,?,0,0,?,?,?)""",
