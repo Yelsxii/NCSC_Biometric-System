@@ -9,6 +9,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
+from app.filing_void import void_state, pending_request, decide_request
 from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization
 from app.forced_leave import apply_forced_quote, FL, VL
 
@@ -104,13 +105,14 @@ class LeaveInput(BaseModel):
 
 class LeaveReview(BaseModel):
     model_config = {"extra": "forbid", "str_strip_whitespace": True}
-    action: Literal["recommend", "recommend_disapproval", "return", "record_approved", "record_disapproved", "confirm_utilization", "approve_cancellation", "decline_cancellation", "defer_leave", "void_completed_leave"]
+    action: Literal["recommend", "recommend_disapproval", "return", "record_approved", "record_disapproved", "confirm_utilization", "approve_cancellation", "decline_cancellation", "defer_leave", "void_completed_leave", "decline_void"]
     note: str = Field(default="", max_length=500)
     decision_reference: str = Field(default="", max_length=140)
     recommendation_verified: bool = Field(default=False, strict=True)
     signed_decision_verified: bool = Field(default=False, strict=True)
     supporting_documents_verified: bool = Field(default=False, strict=True)
     utilization_verified: bool = Field(default=False, strict=True)
+    void_request_id: int | None = Field(default=None, gt=0, strict=True)
     actual_dates: list[date] | None = Field(default=None, max_length=366)
     authorized_unpaid_days: float = Field(default=0, ge=0, le=366)
 
@@ -126,6 +128,10 @@ class LeaveReview(BaseModel):
             raise ValueError("Provide the reason for disapproval.")
         if self.action.startswith("record_") and not self.signed_decision_verified:
             raise ValueError("Confirm the signed final decision.")
+        if self.void_request_id is not None and self.action not in ("void_completed_leave","decline_void"):
+            raise ValueError("Void request ID applies only to a void decision.")
+        if self.action=="decline_void" and self.void_request_id is None:
+            raise ValueError("Select the pending void request.")
         if self.action=="void_completed_leave" and (len(self.note.strip())<3 or not self.signed_decision_verified):
             raise ValueError("Provide a correction reason and verify the authorized decision to void the completed leave.")
         if self.action in ("confirm_utilization","approve_cancellation","decline_cancellation","defer_leave","void_completed_leave") and not self.utilization_verified:
@@ -253,7 +259,8 @@ def lifecycle(con,row):
         "SELECT 1 FROM leave_application_events WHERE reference=? AND action='record_approved'",(row["reference"],)).fetchone())
     deferred=next((e for e in reversed(events) if e["action"]=="deferred"),None) if row["status"]=="deferred" else None
     retrospective=retrospective_sick_leave(row)
-    return {"utilization_confirmed":utilized,"cancellation_requested":requested,
+    void_meta=void_state(con,"leave",row["reference"],row["status"]=="approval_recorded" and utilized and not requested)
+    return {**void_meta,"utilization_confirmed":utilized,"cancellation_requested":requested,
             "utilization_voided":voided,
             "can_void_completed":row["status"]=="approval_recorded" and utilized and not requested,
             "retrospective_sick_leave":retrospective,
@@ -284,7 +291,7 @@ def set_leave_archive(reference, archived, actor, code=None):
         if row is None:
             raise HTTPException(404,"Leave application not found.")
         state=lifecycle(con,row)
-        if archived and (not archive_eligible(row) or state["cancellation_requested"] or
+        if archived and (not archive_eligible(row) or state["cancellation_requested"] or state["void_requested"] or
                          row["status"]=="approval_recorded" and not state["utilization_confirmed"]):
             raise HTTPException(409,"Only closed or completed leave applications can be archived.")
         prior=con.execute("SELECT action FROM leave_application_events WHERE reference=? AND actor_kind=? AND action IN ('archived','restored') ORDER BY id DESC LIMIT 1",(reference,kind)).fetchone()
@@ -307,8 +314,8 @@ def list_leaves(code=None):
         output=[]
         for row in rows:
             state=lifecycle(con,row)
-            output.append(view(row)|state|{"archived":archived.get(row["reference"],False),
-                "can_archive":archive_eligible(row) and not state["cancellation_requested"] and
+            output.append(view(row)|state|{"archived":archived.get(row["reference"],False) and not state["void_requested"],
+                "can_archive":archive_eligible(row) and not state["cancellation_requested"] and not state["void_requested"] and
                     (row["status"]!="approval_recorded" or state["utilization_confirmed"]),
                 "recommendation":recommendations.get(row["reference"])})
     return {"applications":output}
@@ -570,12 +577,22 @@ def resolve_leave_outcome(reference,payload,actor):
             raise HTTPException(404,"Leave application not found.")
         state=lifecycle(con,row)
         action=payload.action
-        if action=="void_completed_leave":
+        if action=="decline_void":
+            decide_request(con,"leave",reference,payload.void_request_id,"declined",actor)
+            event="void_declined"
+        elif action=="void_completed_leave":
             if not state["can_void_completed"]:
                 raise HTTPException(409,"Only a completed, non-voided leave may be corrected.")
+            if state["void_requested"] and payload.void_request_id is None:
+                raise HTTPException(409,"Review the pending employee void request first.")
+            reason=payload.note
+            if payload.void_request_id is not None:
+                reason=pending_request(con,"leave",reference,payload.void_request_id)["reason"]
             calc=calculation_for_row(con,row)
-            restored=void_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calc,actor,payload.note)
-            calc["voided_utilization"]={"restored_credits":restored,"reason":payload.note}
+            restored=void_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calc,actor,reason)
+            if payload.void_request_id is not None:
+                decide_request(con,"leave",reference,payload.void_request_id,"approved",actor)
+            calc["voided_utilization"]={"restored_credits":restored,"reason":reason}
             store_completed_calculation(con,reference,calc)
             con.execute("UPDATE leave_applications SET status='deferred',updated_at=CURRENT_TIMESTAMP WHERE reference=?",(reference,))
             event="utilization_voided"
@@ -614,7 +631,7 @@ def resolve_leave_outcome(reference,payload,actor):
     return get_leave(reference)
 
 def review_leave(reference,payload,actor):
-    if payload.action in ("confirm_utilization","approve_cancellation","decline_cancellation","defer_leave","void_completed_leave"):
+    if payload.action in ("confirm_utilization","approve_cancellation","decline_cancellation","defer_leave","void_completed_leave","decline_void"):
         return resolve_leave_outcome(reference,payload,actor)
     transitions = {"recommend":("pending","recommended"),"recommend_disapproval":("pending","recommended"),"return":("pending","returned"),
                    "record_approved":(("pending","recommended"),"approval_recorded"),
