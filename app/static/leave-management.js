@@ -219,7 +219,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function enhanceDates(customInputs=null,scrollContainer=null){
     const menu=$("leave-date-picker");
     if(!menu||typeof menu.showPopover!=="function")return null;
-    const inputs=customInputs||[form.elements.start_date,form.elements.end_date,$("leave-paternity-date")],triggers=new Map();
+    const inputs=customInputs||[form.elements.start_date,form.elements.end_date,$("leave-paternity-date"),$("leave-paternity-maternity-end")],triggers=new Map();
     const menuHome=menu.parentNode,menuNext=menu.nextSibling;
     const currentDay=localReportDay;
     let active=null,draft="",month=new Date(currentDay().slice(0,7)+"-01T00:00:00Z");
@@ -273,7 +273,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const reportDate=input.id.startsWith("leave-report-");
       if(reportDate){const host=input.closest("dialog");if(menu.parentNode!==host)host.append(menu);}
       else if(menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
-      nav.reset();$("leave-picker-title").textContent=multi()?"Select working dates":input.id==="leave-paternity-date"?"Select delivery date":customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
+      nav.reset();$("leave-picker-title").textContent=multi()?"Select working dates":input.id==="leave-paternity-maternity-end"?"Select maternity leave end":input.id==="leave-paternity-date"?"Select delivery date":customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
       render();menu.showPopover();NCSCPickerPosition.place(triggers.get(input),menu,{reveal:true});triggers.get(input).setAttribute("aria-expanded","true");
       (menu.querySelector(".aja-calendar-days [aria-pressed=true]:not(:disabled)")||menu.querySelector(".aja-calendar-days button:not(:disabled)"))?.focus({preventScroll:true});
     }
@@ -539,7 +539,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const periodValid=Number.isFinite(span)&&span>=0&&span<=365&&(fields.session.value==="full"||span===0);
     const checks=[filled(fields.leave_type),filled(fields.start_date)];
     if(!intermittentPaternity())checks.push(filled(fields.end_date)&&(!start||periodValid));
-    for(const field of [fields.detail_option,fields.details,$("leave-maternity-entitlement"),$("leave-allocation-days"),$("leave-paternity-delivery"),$("leave-paternity-date")])if(field.required)checks.push(filled(field));
+    for(const field of [fields.detail_option,fields.details,$("leave-maternity-entitlement"),$("leave-allocation-days"),$("leave-paternity-delivery"),$("leave-paternity-date"),$("leave-paternity-maternity-end")])if(field.required)checks.push(filled(field));
     const count=checks.filter(Boolean).length,progress=$("leave-progress");
     progress.max=checks.length;progress.value=count;
     $("leave-progress-label").textContent=count+" of "+checks.length;
@@ -1098,14 +1098,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   let quoteKey="",quoteResult=null,quotePending=false,quoteTimer=null,quoteEpoch=0;
   function refreshQuote(d,valid){
     const allocation=isAllocation(d.leave_type,d.details);
-    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,d.allocated_days,d.paternity_delivery||"",d.paternity_date||"",d.paternity_dates?.join(",")||"",allocation].join("|"):"";
+    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,d.allocated_days,d.paternity_delivery||"",d.paternity_date||"",d.paternity_maternity_end||"",d.paternity_dates?.join(",")||"",allocation].join("|"):"";
     if(key!==quoteKey){
       quoteKey=key;quoteResult=null;quotePending=!!key;
       clearTimeout(quoteTimer);const epoch=++quoteEpoch,owner=identity();
       if(key)quoteTimer=setTimeout(async()=>{
         try{
           const params=new URLSearchParams({leave_type:d.leave_type,start_date:d.start_date,end_date:d.end_date,session:d.session,detail_option:d.detail_option||"",allocated_days:String(d.allocated_days||0),details:allocation?allocationLabel:""});
-          if(d.paternity_delivery){params.set("paternity_delivery",d.paternity_delivery);params.set("paternity_date",d.paternity_date);}
+          if(d.paternity_delivery){params.set("paternity_delivery",d.paternity_delivery);params.set("paternity_date",d.paternity_date);params.set("paternity_maternity_end",d.paternity_maternity_end);}
           if(d.paternity_dates)params.set("paternity_dates",d.paternity_dates.join(","));
           const result=await request("leave/computation?"+params);
           if(epoch!==quoteEpoch||owner!==identity())return;
@@ -1139,6 +1139,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         return {...item,message:item.kind==="error"?item.message:(replacements[item.message]??item.message)};
       }).filter(item=>item.message);
     }
+    if(d.leave_type==="Paternity Leave")items=items.filter(item=>item.kind==="warning").map(item=>({...item,message:item.message.replace("Working-day estimate uses announced holidays. Later proclamations may change it.","Working-day count may change if additional holidays are declared.")}));
     items=items.filter((item,i,all)=>all.findIndex(x=>x.message===item.message)===i);
     const signature=JSON.stringify(items);
     if(note.dataset.signature!==signature){
@@ -1157,7 +1158,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "Mandatory/Forced Leave":["Five working days annually for employees with at least 10 VL credits. Charged to Vacation Leave.","Conditions","Below 10 generally optional; monetization and forfeiture exceptions apply. Qualifying VL also counts."],
     "Sick Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Requirement","File immediately upon return; advance filing or more than 5 successive days requires supporting evidence."],
     "Maternity Leave":["105 calendar days for childbirth, 120 for eligible solo mothers, or 60 for miscarriage or emergency termination.","Requirement","Give notice at least 30 days in advance whenever possible. Submit the required medical certificate to HR."],
-    "Paternity Leave":["7 working days with full pay per eligible delivery.","Conditions","First four deliveries. File preferably one week before the expected delivery. For separate dates, file each range under the same delivery number."],
+    "Paternity Leave":["7 working days with full pay per eligible delivery.","Conditions","First four deliveries only. Use within the applicable maternity leave period. File preferably one week before delivery."],
     "Special Privilege Leave":["Up to 3 working days per calendar year.","Filing","Seek approval one week in advance, except in emergencies."],
     "Solo Parent Leave":["Up to 7 working days annually.","Conditions","Subject to eligibility and prior availment."],
     "Study Leave":["Up to 6 months.","Conditions","Subject to eligibility and the approved study agreement."],
@@ -1254,14 +1255,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const fields=form.elements;
     if(fields.leave_type.value==="Maternity Leave")fields.detail_option.value=$("leave-maternity-entitlement").value;
     const paternity=fields.leave_type.value==="Paternity Leave";
-    const pDelivery=$("leave-paternity-delivery"),pDate=$("leave-paternity-date");
+    const pDelivery=$("leave-paternity-delivery"),pDate=$("leave-paternity-date"),pEnd=$("leave-paternity-maternity-end");
     $("leave-paternity-fields").hidden=!paternity;
-    pDelivery.required=pDate.required=paternity;
+    pDelivery.required=pDate.required=pEnd.required=paternity;
     const arrangement=$("leave-paternity-arrangement");
-    if(!paternity){if(paternitySelectedDates.length){fields.start_date.value="";fields.end_date.value="";}pDelivery.value="";pDate.value="";arrangement.value="continuous";paternitySelectedDates=[];}
+    if(!paternity){if(paternitySelectedDates.length){fields.start_date.value="";fields.end_date.value="";}pDelivery.value="";pDate.value="";pEnd.value="";arrangement.value="continuous";paternitySelectedDates=[];}
     const intermittent=intermittentPaternity(),ineligible=paternity&&pDelivery.value==="5";
     $("leave-paternity-ineligible").hidden=!ineligible;
-    pDate.disabled=arrangement.disabled=fields.start_date.disabled=fields.end_date.disabled=busy||ineligible;
+    pDate.disabled=pEnd.disabled=arrangement.disabled=fields.start_date.disabled=fields.end_date.disabled=busy||ineligible;
+    pEnd.min=pDate.value||"2000-01-01";
+    fields.start_date.max=fields.end_date.max=paternity&&pEnd.value?pEnd.value:"2100-12-31";
     pDelivery.setCustomValidity(ineligible?"Paternity Leave is limited to the first four qualifying deliveries.":"");
     $("leave-start-date-caption").textContent=intermittent?"Selected working dates":"From";
     fields.end_date.closest(".leave-date-field").hidden=intermittent;
@@ -1286,7 +1289,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     refreshAllocation(fields.leave_type.value,allocation);
     const d=Object.fromEntries([...form.querySelectorAll("input,select,textarea")].filter(el=>el.name).map(el=>[el.name,el.value])),s=d.start_date,e=d.end_date;
     d.allocated_days=allocatedMaternityDays();
-    if(paternity){d.paternity_delivery=pDelivery.value;d.paternity_date=pDate.value;if(intermittent)d.paternity_dates=paternitySelectedDates;}
+    if(paternity){d.paternity_delivery=pDelivery.value;d.paternity_date=pDate.value;d.paternity_maternity_end=pEnd.value;if(intermittent)d.paternity_dates=paternitySelectedDates;}
     form.elements.end_date.min=s||"2000-01-01";
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0);
@@ -1301,7 +1304,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-route-connector").classList.toggle("is-ready",!busy&&valid);
     const sessionLabel=d.session==="am"?"Half-day AM":d.session==="pm"?"Half-day PM":"Full day";
     $("leave-summary-session").textContent=sessionLabel;
-    const calculated=refreshQuote(d,valid&&entitlementReady&&(!paternity||!!pDelivery.value&&!!pDate.value&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
+    const periodError=$("leave-paternity-period-error");
+    const localError=paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
+    const calculated=refreshQuote(d,valid&&entitlementReady&&(!paternity||!!pDelivery.value&&!!pDate.value&&!!pEnd.value&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
+    const problem=paternity&&!ineligible?(localError||quoteResult?.error||""):"";
+    periodError.textContent=problem;periodError.hidden=!problem;
     $("leave-paternity-summary").hidden=!paternity;
     text("leave-paternity-summary-value",paternity&&pDelivery.value?pDelivery.selectedOptions[0].textContent:"—");
     $("leave-paternity-selected-summary").textContent=intermittent?paternitySelectedDates.map(dateText).join(" · "):"";
@@ -1342,7 +1349,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       e.preventDefault();if(busy||$("leave-submit").disabled)return;
       const owner=identity(),payload=Object.fromEntries(new FormData(form)),token=generation;
       if(payload.leave_type==="Maternity Leave")payload.allocated_days=allocatedMaternityDays();
-      if(payload.leave_type==="Paternity Leave"){payload.paternity_delivery=Number($("leave-paternity-delivery").value);payload.paternity_date=$("leave-paternity-date").value;if(intermittentPaternity())payload.paternity_dates=[...paternitySelectedDates];}
+      if(payload.leave_type==="Paternity Leave"){payload.paternity_delivery=Number($("leave-paternity-delivery").value);payload.paternity_date=$("leave-paternity-date").value;payload.paternity_maternity_end=$("leave-paternity-maternity-end").value;if(intermittentPaternity())payload.paternity_dates=[...paternitySelectedDates];}
       closePickers();error("leave-form-error","");writing=true;setBusy(true);
       const feedback=beginActionFeedback("leave-submit","Submitting…","Submitted");
       try{
@@ -1764,7 +1771,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     p.end=maternityField(section,"Authorized period ends","date");
     p.prior=maternityField(section,"Prior days outside linked filings","number");
     p.prior.input.min=0;p.prior.input.max=7;p.prior.input.step=1;
-    p.start.input.value=ctx.window_start||"";p.end.input.value=ctx.window_end||"";
+    p.start.input.value=ctx.window_start||"";p.end.input.value=ctx.window_end||declared.maternity_end||"";
     p.prior.input.value=ctx.window_start?String(ctx.prior_days):"";
     for(const f of [p.start,p.end,p.prior])f.input.readOnly=!!ctx.window_start;
     const note=document.createElement("p");note.className="maternity-review-note";
@@ -1831,6 +1838,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const declared=r.calculation?.paternity_declared,verified=r.calculation?.paternity_verified,ctx=r.paternity_context;
       field("Delivery",declared?["","First","Second","Third","Fourth"][declared.delivery]:"HR review required");
       if(declared)field("Expected or actual delivery date",dateText(declared.delivery_date));
+      if(declared?.maternity_end)field("Declared maternity leave end",dateText(declared.maternity_end));
       if(r.calculation?.paternity_batch)field("Intermittent filing group",r.calculation.paternity_batch);
       if(ctx&&!ctx.needs_reconciliation)field("Available before this filing",ctx.remaining+" working days");
       if(verified)field("Authorized period",dateText(verified.window_start)+" – "+dateText(verified.window_end));
