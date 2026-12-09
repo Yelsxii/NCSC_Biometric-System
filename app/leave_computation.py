@@ -22,11 +22,15 @@ STRICT_WORK_LIMITS = {"Paternity Leave": 7, "Special Privilege Leave": 3,
                       "Solo Parent Leave": 7}
 VALIDATION_VERSION = "2026-12-07-v8"
 
-def sick_document_requirements(start, end, filed_on):
-    """Form 6 back-page requirements; inclusive successive calendar dates."""
+def sick_document_requirements(start, end, filed_on, session="full"):
+    """Form 6 and Sec. 34: separate document thresholds from chargeable days."""
     days = (end - start).days + 1
     requirements = []
-    if filed_on < start or days > 5:
+    if session != "full":
+        requirements.append("Medical certificate for health-related partial-day absence")
+    elif filed_on < start:
+        requirements.append("Medical certificate for advance Sick Leave")
+    elif days > 5:
         requirements.append("Medical certificate (or affidavit if no medical consultation)")
     if days >= 30:
         requirements.append("Clearance for money, property and work-related accountabilities")
@@ -60,9 +64,11 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             calculation["warnings"].append("For the approved compressed workweek, HR must verify the 1.25 credits per full workday and schedule exceptions.")
     if leave_type == "Sick Leave":
         filed_on = filed_on or datetime.now(timezone(timedelta(hours=8))).date()
-        requirements = sick_document_requirements(start, end, filed_on)
+        requirements = sick_document_requirements(start, end, filed_on, session)
         calculation["document_requirements"] = requirements
-        calculation["instruction"] = "File immediately upon return; notify your supervisor of the absence."
+        calculation["instruction"] = ("Notify your supervisor; HR verifies health-related partial-day attendance and credit treatment." if session != "full" else "File immediately upon return; notify your supervisor of the absence.")
+        if session != "full":
+            calculation["warnings"].append("Half-day absence remains subject to applicable tardiness or undertime rules; HR must verify the chargeable duration.")
         calculation["warnings"] = [w for w in calculation["warnings"]
             if w != "Check the applicable clearance requirements on the original form."]
         calculation["warnings"].extend("Submit " + item[0].lower() + item[1:] + " to HR." for item in requirements)
