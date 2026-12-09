@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=75-report-actions">
   <link rel="stylesheet" href="/static/employee-portal.css?v=confirm-alignment-1">
-  <link rel="stylesheet" href="/static/leave-management.css?v=157-paternity-lifetime">
+  <link rel="stylesheet" href="/static/leave-management.css?v=158-paternity-summary">
   <link rel="stylesheet" href="/static/picker-theme.css?v=22-maternity-picker">
   <script src="/static/aja-archive-selection.js?v=7-travel-hr" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
@@ -20,7 +20,7 @@
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
   <script src="/static/employee-portal.js?v=100-picker-position" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=167-paternity-lifetime" defer></script>
+  <script src="/static/leave-management.js?v=168-paternity-summary" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -259,14 +259,15 @@
       <div class="aja-summary-heading"><h3>Application summary</h3><span id="leave-progress-label">0 of 3</span></div>
       <progress id="leave-progress" max="3" value="0" aria-label="Completed required fields"></progress>
       <div class="aja-trip-ticket filing-summary-ticket leave-summary-ticket">
-        <dl class="leave-summary-overview"><div><dt>Type of leave</dt><dd id="leave-summary-type">—</dd></div><div id="leave-summary-entitlement-field" hidden><dt>Declared entitlement</dt><dd id="leave-summary-entitlement">—</dd></div><div id="leave-paternity-summary" hidden><dt>Delivery case</dt><dd id="leave-paternity-summary-value">—</dd><small id="leave-paternity-summary-remaining"></small><small id="leave-paternity-selected-summary"></small></div></dl>
+        <dl class="leave-summary-overview"><div><dt>Type of leave</dt><dd id="leave-summary-type">—</dd></div><div id="leave-summary-entitlement-field" hidden><dt>Declared entitlement</dt><dd id="leave-summary-entitlement">—</dd></div><div id="leave-paternity-summary" hidden><dt>Delivery case</dt><dd id="leave-paternity-summary-value">—</dd><div id="leave-paternity-availability" class="leave-paternity-availability" hidden><span>Available before filing</span><strong id="leave-paternity-summary-remaining"></strong></div><small id="leave-paternity-summary-advisory" hidden></small></div></dl>
         <div class="leave-summary-period">
-          <div class="leave-summary-caption"><span>Inclusive dates</span><span id="leave-summary-session" class="leave-summary-session filing-summary-pill">Full day</span></div>
-          <div class="leave-summary-route">
+          <div class="leave-summary-caption"><span id="leave-summary-period-caption">Inclusive dates</span><span id="leave-summary-session" class="leave-summary-session filing-summary-pill">Full day</span></div>
+          <div class="leave-summary-route" id="leave-summary-continuous">
             <dl><dt>From</dt><dd id="leave-summary-start">—</dd></dl>
             <div class="aja-ticket-connector" id="leave-route-connector" aria-hidden="true"><span class="aja-route-track"></span><span class="aja-route-trail"><svg class="aja-route-head" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 2 4 4-4 4"/></svg></span></div>
             <dl><dt>To</dt><dd id="leave-summary-end">—</dd></dl>
           </div>
+          <div id="leave-summary-intermittent" hidden><div id="leave-paternity-selected-summary" class="aja-ticket-date-values"></div><div class="leave-paternity-form-count"><span id="leave-paternity-forms-expected"></span></div></div>
         </div>
         <dl class="filing-summary-metrics leave-summary-metrics"><div><dt id="leave-summary-days-label">Working days</dt><dd id="leave-summary-days" class="leave-day-total">—</dd></div><div><dt>Commutation</dt><dd id="leave-summary-commutation">Not requested</dd></div></dl><section id="leave-credit-summary" class="lc-employee-summary" hidden aria-label="Leave credit balance"><div class="lc-credit-heading">Leave credits <span id="lc-employee-year"></span></div><dl><div><dt>Last certified balance</dt><dd id="lc-employee-balance">—</dd></div><div><dt title="Hypothetical balance after this leave is utilized. No actual deduction has been made; excludes other pending requests.">After leave (estimate)</dt><dd id="lc-employee-remainder">—</dd></div></dl><p id="lc-employee-note"></p><div id="lc-forced-summary" hidden><div class="lc-credit-heading">Mandatory leave <span id="lc-forced-year" class="lc-report-info" role="img" tabindex="0" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6v.5"/></svg></span></div><dl><div><dt id="lc-forced-used-label">Days used</dt><dd id="lc-forced-used">—</dd></div><div><dt id="lc-forced-remaining-label">Remaining days</dt><dd id="lc-forced-remaining">—</dd></div></dl><p id="lc-forced-note"></p></div></section>
       </div>
