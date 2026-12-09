@@ -1382,3 +1382,5 @@
 #leave-review-dialog .leave-adjust-unpaid label{font-size:11px;font-weight:600;color:#52688a}
 #leave-review-dialog .leave-adjust-unpaid input{box-sizing:border-box;width:100%;min-height:32px;padding:5px 8px;border:1px solid rgba(139,163,194,.35);border-radius:7px;background:rgba(255,255,255,.5);color:#294361;font:600 12px "Segoe UI",sans-serif}
 @media(prefers-reduced-motion:reduce){#leave-review-dialog .leave-adjust-panel{animation:none}#leave-review-dialog .leave-adjust-date,#leave-review-dialog .leave-adjust-trigger{transition:none}}
+
+#leave-review-dialog .leave-adjust-summary[data-warning=true]{color:#987128}
