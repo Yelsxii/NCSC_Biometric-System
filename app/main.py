@@ -1140,6 +1140,8 @@ def admin_travel_archive(reference: str, payload: AdminAjaArchiveInput, request:
         if row is None:
             raise HTTPException(404, "Travel Order not found.")
         if payload.archived:
+            if con.execute("SELECT 1 FROM filing_void_requests WHERE kind='travel' AND reference=? AND decision='pending'",(reference,)).fetchone():
+                raise HTTPException(409,"Resolve the pending void request before archiving.")
             if row["status"] not in ("approved", "disapproved", "cancelled"):
                 raise HTTPException(409, "Resolve pending verification before archiving.")
             con.execute("INSERT OR IGNORE INTO travel_hr_archive(order_id,archived_by) VALUES(?,?)",
