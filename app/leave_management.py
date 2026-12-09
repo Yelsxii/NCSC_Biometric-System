@@ -12,6 +12,7 @@ from app.db import connect
 from app.filing_void import void_state, pending_request, decide_request
 from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization
 from app.forced_leave import apply_forced_quote, FL, VL
+from app.paternity_policy import PaternityDecision, case_context as paternity_context, validate_request as validate_paternity_request, verify_approval as verify_paternity_approval, complete as complete_paternity_dates
 from app.maternity_policy import MaternityDecision, is_maternity, validate_decision, require_no_dependent_case, linked_maternity_options, adjacent_maternity_case, validate_declared_decision
 
 LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
@@ -59,6 +60,8 @@ class LeaveInput(BaseModel):
     detail_option: str = Field(default="", max_length=100)
     details: str = Field(default="", max_length=500)
     allocated_days: int = Field(default=0, ge=0, le=7)
+    paternity_delivery: int | None = Field(default=None, ge=1, le=4, strict=True)
+    paternity_date: date | None = None
     commutation: Literal["not_requested", "requested"] = "not_requested"
 
     @model_validator(mode="after")
@@ -87,6 +90,13 @@ class LeaveInput(BaseModel):
                 raise ValueError("Maternity and allocated maternity leave require full days.")
             if self.commutation != "not_requested":
                 raise ValueError("Maternity leave is non-commutable.")
+        if self.leave_type=="Paternity Leave":
+            if self.paternity_delivery is None or self.paternity_date is None:
+                raise ValueError("Select the delivery number and expected or actual delivery date.")
+            if self.session!="full" or self.commutation!="not_requested":
+                raise ValueError("Paternity Leave requires full working days and is non-commutable in this pilot.")
+        elif self.paternity_delivery is not None or self.paternity_date is not None:
+            raise ValueError("Delivery details apply only to Paternity Leave.")
         options = DETAIL_OPTIONS.get(self.leave_type, ())
         if ((options and self.detail_option not in options and not (self.leave_type == "Maternity Leave" and not self.detail_option))
                 or (not options and self.detail_option)):
@@ -122,10 +132,13 @@ class LeaveReview(BaseModel):
     actual_dates: list[date] | None = Field(default=None, max_length=366)
     authorized_unpaid_days: float = Field(default=0, ge=0, le=366)
     maternity: MaternityDecision | None = None
+    paternity: PaternityDecision | None = None
     maternity_credit_days: float | None = Field(default=None,ge=0,le=30)
 
     @model_validator(mode="after")
     def validate_review(self):
+        if self.paternity is not None and self.action!="record_approved":
+            raise ValueError("Paternity verification applies only to recording approval.")
         if self.maternity is not None and self.action not in ("record_approved","verify_maternity"):
             raise ValueError("Maternity case verification applies only to approval or historical review.")
         if self.maternity_credit_days is not None and self.action!="confirm_utilization":
@@ -188,7 +201,7 @@ def vacation_eligibility_note(con, calculation, leave_type, employee_code):
     return calculation
 
 
-def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details=""):
+def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None):
     with closing(connect()) as con:
         try:
             effective = effective_leave_type(leave_type,details)
@@ -196,6 +209,8 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 check_filing_eligibility(con,employee_code,effective)
             calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
             calculation = validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
+            if effective=="Paternity Leave" and paternity_delivery is not None and employee_code is not None:
+                calculation["paternity_context"]=validate_paternity_request(con,employee_code,paternity_delivery,None,calculation)
             if effective=="Sick Leave":
                 sick_chain_warning(con,employee_code,start_date,end_date,session,calculation)
             credit_quote(con,employee_code,effective,start_date,end_date,vacation_eligibility_note(con,calculation,effective,employee_code))
@@ -366,6 +381,8 @@ def sick_chain(con,code,start,end,reference=None):
 
 
 def sick_requirements_for_row(row,con=None):
+    if row["leave_type"]=="Paternity Leave":
+        return ["Verify eligibility, delivery number and prior usage against applicable records", "Verify applicable marriage and delivery documents when available"]
     if is_maternity(row):
         if row["leave_type"]!="Maternity Leave":
             return ["Verify Form 6a, relationship, authorized dates and pay treatment"]
@@ -512,6 +529,20 @@ def get_leave(reference, code=None):
                 "SELECT 1 FROM leave_application_events WHERE reference=? AND action='supporting_documents_verified' AND note=?",
                 (reference,"; ".join(requirements))).fetchone())
         calculation=calculation_for_row(con,row) if row is not None else None
+        if row is not None and row["leave_type"]=="Paternity Leave":
+            declared=calculation.get("paternity_declared") or {}
+            verified=calculation.get("paternity_verified") or {}
+            state["paternity_review_required"]=not bool(verified)
+            if declared:
+                try:
+                    state["paternity_context"]=paternity_context(con,row["employee_code"],declared["delivery"],row["reference"])
+                except HTTPException:
+                    state["paternity_context"]={"needs_reconciliation":True}
+            if not verified:
+                state["can_confirm_utilization"]=False
+            elif code is None and state["can_confirm_utilization"]:
+                state["paternity_date_options"]=verified["dates"]
+                state["paternity_attendance_conflicts"]=sick_attendance_conflicts(con,row,verified["dates"])
         if row is not None and is_maternity(row):
             info=calculation.get("maternity_verified") or {}
             state["maternity_case"]=True
@@ -588,6 +619,9 @@ def submit_leave(payload, user):
             check_filing_eligibility(con,code,effective)
             calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
             calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
+            if effective=="Paternity Leave":
+                validate_paternity_request(con,code,payload.paternity_delivery,payload.paternity_date,calculation)
+                calculation["paternity_declared"]={"delivery":payload.paternity_delivery,"delivery_date":payload.paternity_date.isoformat()}
             if effective=="Sick Leave":
                 sick_chain_warning(con,code,payload.start_date,payload.end_date,payload.session,calculation)
             vacation_eligibility_note(con,calculation,effective,code)
@@ -706,6 +740,17 @@ def resolve_leave_outcome(reference,payload,actor):
             if is_maternity(row):
                 calc=complete_maternity(con,row,calculation_for_row(con,row),payload,actor)
                 store_completed_calculation(con,reference,calc)
+            elif row["leave_type"]=="Paternity Leave":
+                if payload.authorized_unpaid_days or payload.maternity_credit_days is not None:
+                    raise HTTPException(422,"Paternity Leave does not charge ordinary credits.")
+                calc=calculation_for_row(con,row)
+                fresh=compute_from_calendar(con,"Paternity Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
+                actual=complete_paternity_dates(calc,fresh,payload.actual_dates)
+                if sick_attendance_conflicts(con,row,actual):
+                    raise HTTPException(409,"Attendance evidence conflicts with the selected paternity dates. Reconcile evidence before confirming.")
+                calc["verified_utilization_dates"]=actual
+                calc["verified_utilization_days"]=len(actual)
+                store_completed_calculation(con,reference,calc)
             else:
                 if payload.maternity_credit_days is not None:
                     raise HTTPException(422,"Maternity extension credits apply only to maternity leave.")
@@ -812,6 +857,13 @@ def review_leave(reference,payload,actor):
         state=lifecycle(con,row)
         if row["status"] not in allowed_before or state["cancellation_requested"]:
             raise HTTPException(409,"Application status changed or cancellation is pending. Reopen the record.")
+        if payload.paternity is not None and row["leave_type"]!="Paternity Leave":
+            raise HTTPException(422,"Paternity verification applies only to Paternity Leave.")
+        if payload.action=="record_approved" and row["leave_type"]=="Paternity Leave":
+            calc=calculation_for_row(con,row)
+            fresh=compute_from_calendar(con,"Paternity Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
+            calc["paternity_verified"]=verify_paternity_approval(con,row,calc,fresh,payload.paternity)
+            store_completed_calculation(con,reference,calc)
         if payload.maternity is not None and not is_maternity(row):
             raise HTTPException(422,"Maternity verification applies only to maternity cases.")
         if payload.maternity_credit_days is not None:
