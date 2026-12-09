@@ -944,18 +944,18 @@
 #leave-credit-register .lc-case-benefits[hidden]{display:none!important}
 #leave-credit-register .lc-case-benefits{
   margin:16px 0 0;
-  padding:16px;
-  border-radius:14px;
+  padding:12px 14px;
+  border-radius:12px;
   background:rgba(255,255,255,.36);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 6px 18px rgba(49,87,139,.08);
 }
 
 #leave-credit-register .lc-case-head{
   display:flex;
-  align-items:flex-start;
+  align-items:center;
   justify-content:space-between;
-  gap:14px;
-  padding-bottom:12px;
+  gap:10px;
+  padding-bottom:9px;
   border-bottom:1px solid #dce6f3;
 }
 
@@ -984,16 +984,24 @@
 }
 
 #leave-credit-register .lc-case-list{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px;
-  margin-top:14px;
+  column-count:2;
+  column-gap:10px;
+  margin-top:10px;
+}
+@container leave-credit-layout (min-width:1100px){
+  #leave-credit-register .lc-case-list{column-count:3}
 }
 
 #leave-credit-register .lc-case-card{
+  display:inline-block;
+  vertical-align:top;
+  box-sizing:border-box;
+  width:100%;
   min-width:0;
-  border-radius:12px;
-  padding:12px 13px;
+  break-inside:avoid;
+  margin:0 0 10px;
+  border-radius:10px;
+  padding:10px 11px;
   background:rgba(255,255,255,.5);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 4px 14px rgba(49,87,139,.06);
   border:1px solid rgba(210,224,242,.7);
@@ -1020,7 +1028,7 @@
 
 #leave-credit-register .lc-case-card-head{
   display:flex;
-  align-items:flex-start;
+  align-items:center;
   justify-content:space-between;
   gap:10px;
 }
@@ -1049,10 +1057,11 @@
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  min-height:24px;
-  padding:4px 9px;
+  min-height:21px;
+  box-sizing:border-box;
+  padding:3px 8px;
   border-radius:999px;
-  font-size:11px;
+  font-size:10.5px;
   font-weight:650;
   background:#edf3fb;
   color:#5f7693;
@@ -1084,14 +1093,15 @@
 
 #leave-credit-register .lc-case-records{
   display:grid;
-  gap:8px;
+  gap:6px;
+  margin-top:8px;
 }
 
 #leave-credit-register .lc-case-record{
   display:grid;
-  gap:5px;
-  padding:9px 10px;
-  border-radius:9px;
+  gap:4px;
+  padding:8px 9px;
+  border-radius:8px;
   background:#eef4fb;
 }
 
@@ -1130,7 +1140,7 @@
 
 @container leave-credit-layout (max-width:760px){
   #leave-credit-register .lc-case-list{
-    grid-template-columns:1fr;
+    column-count:1;
   }
   #leave-credit-register .lc-case-head{
     flex-direction:column;
@@ -1344,3 +1354,10 @@
 #leave-review-dialog #leave-defer-row[data-confirming] #leave-defer-note-slot{grid-template-rows:1fr;opacity:1;visibility:visible;margin-bottom:6px;transition-delay:0s}
 #leave-review-dialog #leave-defer-error:not(.hidden){margin-bottom:6px}
 @media(prefers-reduced-motion:reduce){#leave-review-dialog #leave-defer-note-slot{transition:none}}
+
+/* Compact benefit cards: independent column flow, no equal-height rows. */
+#leave-credit-register .lc-case-filing-count{flex:none;color:#68809f;font-size:10.5px;font-weight:600}
+#leave-credit-register .lc-case-record-head{align-items:center}
+#leave-credit-register .lc-case-record .lc-case-duration{color:#385780;font-weight:600}
+#leave-credit-register .lc-case-name{min-width:0;overflow-wrap:break-word}
+#leave-credit-register .lc-case-state{max-width:55%;white-space:normal;line-height:1.25}

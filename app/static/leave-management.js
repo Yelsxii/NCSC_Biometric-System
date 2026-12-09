@@ -761,107 +761,83 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-july-open"),$("lc-july-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
     const casePanel=$("lc-case-benefits"),caseList=$("lc-case-list");
-    const caseLabels={as_applicable:"As applicable",pending:"Pending",recommended:"For final decision",scheduled:"Scheduled",ongoing:"Approved ? ongoing",period_ended:"Period ended",utilization_confirmed:"Utilization confirmed",cancellation_requested:"Cancellation requested",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",deferred:"Deferred",needs_review:"Review needed"};
+    const caseLabels={as_applicable:"As applicable",pending:"For approval",recommended:"For approval",scheduled:"Scheduled",ongoing:"Ongoing",period_ended:"Period ended",utilization_confirmed:"Utilization confirmed",cancellation_requested:"Cancellation pending",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",deferred:"Deferred",needs_review:"Review needed"};
 
-    function caseSummary(group,filing){
-      if(!filing)return "No recorded filing for this year.";
-      if(group.key==="maternity"){
-        if(filing.status==="ongoing" && filing.elapsed_calendar_days!=null && filing.calendar_days!=null){
-          return "Day "+filing.elapsed_calendar_days+" of "+filing.calendar_days+" approved calendar days.";
-        }
-        if(filing.calendar_days!=null)return filing.calendar_days+" approved calendar days.";
-      }
-      if(group.key==="paternity"){
-        if(filing.working_days!=null)return filing.working_days+" "+(filing.working_days_provisional?"estimated":"calculated")+" working days.";
-        return "Approved filing linked. Working days require HR verification.";
-      }
-      if(filing.calendar_days!=null)return filing.calendar_days+" calendar days in the approved date span.";
-      return "Linked to the recorded leave filing.";
+    function caseState(status){
+      const state=document.createElement("span");
+      state.className="lc-case-state";
+      state.dataset.state=status;
+      state.textContent=caseLabels[status]||"Review needed";
+      return state;
     }
 
     function renderCaseBenefits(groups){
       caseList.replaceChildren();
       casePanel.hidden=!groups.length;
-
-      const withFilings=groups.filter(g=>g.filings.length);
-      $("lc-case-count").textContent=withFilings.length ? withFilings.length+" with filings" : "No recorded filings";
-
+      const fragment=document.createDocumentFragment();
       for(const group of groups){
-        const card=document.createElement("section");
-        const head=document.createElement("div");
-        const name=document.createElement("strong");
-        const state=document.createElement("span");
-        const body=document.createElement("div");
-        const summary=document.createElement("p");
-
+        const filings=group.filings||[];
+        const card=document.createElement("section"),head=document.createElement("div"),name=document.createElement("strong");
         card.className="lc-case-card";
         card.dataset.state=group.status;
-
         head.className="lc-case-card-head";
         name.className="lc-case-name";
         name.textContent=group.label;
-
-        state.className="lc-case-state";
-        state.dataset.state=group.status;
-        state.textContent=caseLabels[group.status] || "Review needed";
-
-        head.append(name,state);
-
-        body.className="lc-case-card-body";
-        summary.className="lc-case-summary";
-        summary.textContent=group.filings.length ? caseSummary(group,group.filings[0]) : "No recorded filing for this year.";
-        body.append(summary);
-
-        if(group.filings.length){
+        head.append(name);
+        if(filings.length<=1){
+          head.append(caseState(filings[0]?.status||group.status));
+        }else{
+          const count=document.createElement("span");
+          count.className="lc-case-filing-count";
+          count.textContent=filings.length+" filings";
+          head.append(count);
+        }
+        card.append(head);
+        if(filings.length){
           const records=document.createElement("div");
           records.className="lc-case-records";
-
-          for(const filing of group.filings){
-            const record=document.createElement("div");
-            const top=document.createElement("div");
-            const ref=document.createElement("span");
-            const filingState=document.createElement("span");
-            const dates=document.createElement("small");
-
+          for(const filing of filings){
+            const record=document.createElement("div"),top=document.createElement("div"),ref=document.createElement("span"),dates=document.createElement("small");
             record.className="lc-case-record";
             top.className="lc-case-record-head";
-
             ref.className="lc-case-ref";
             ref.textContent=filing.reference;
-
-            filingState.className="lc-case-state";
-            filingState.dataset.state=filing.status;
-            filingState.textContent=caseLabels[filing.status] || "Review needed";
-
-            top.append(ref,filingState);
-
-            dates.textContent=dateText(filing.start_date)+" ? "+dateText(filing.end_date);
-
+            top.append(ref);
+            if(filings.length>1)top.append(caseState(filing.status));
+            const from=dateText(filing.start_date),to=dateText(filing.end_date);
+            dates.textContent=filing.start_date===filing.end_date?from:from+" \u2013 "+to;
             record.append(top,dates);
-
-            if(group.key==="maternity" && filing.status==="ongoing" && filing.calendar_days!=null && filing.elapsed_calendar_days!=null){
+            const ongoing=group.key==="maternity"&&filing.status==="ongoing"&&filing.calendar_days>0&&filing.elapsed_calendar_days!=null;
+            const duration=document.createElement("small");
+            duration.className="lc-case-duration";
+            if(ongoing){
+              duration.textContent="Day "+filing.elapsed_calendar_days+" of "+filing.calendar_days;
+            }else if(group.key==="paternity"&&filing.working_days!=null){
+              duration.textContent=(filing.working_days_provisional?"Estimated ":"")+filing.working_days+" working "+(filing.working_days===1?"day":"days");
+            }else if(filing.calendar_days!=null&&group.key!=="paternity"){
+              duration.textContent=filing.calendar_days+" calendar "+(filing.calendar_days===1?"day":"days");
+            }
+            if(duration.textContent)record.append(duration);
+            if(ongoing){
               const progress=document.createElement("progress");
               progress.max=filing.calendar_days;
               progress.value=filing.elapsed_calendar_days;
-              progress.setAttribute("aria-label","Calendar position in approved period, not confirmed utilization");
+              progress.setAttribute("aria-label","Elapsed calendar days in the approved period, not confirmed utilization");
+              progress.title="Elapsed calendar days, not confirmed leave utilization";
               record.append(progress);
             }
-
             records.append(record);
           }
-
-          body.append(records);
+          card.append(records);
         }
-
-        card.append(head,body);
-        caseList.append(card);
+        fragment.append(card);
       }
+      caseList.append(fragment);
     }
 
     function clearCaseBenefits(){
       casePanel.hidden=true;
       caseList.replaceChildren();
-      $("lc-case-count").textContent="";
     }
     async function loadCreditDetail(){
       const owner=identity(),token=++creditToken,code=employee.value;
