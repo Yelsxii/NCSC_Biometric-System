@@ -1175,20 +1175,20 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const inner=reveal.firstElementChild,visible=reveal.classList.contains("is-open")||reveal.classList.contains("is-exiting");
     const current=visible?getComputedStyle(inner):null;
     const fromOpacity=current?current.opacity:"0";
-    const fromTransform=current?current.transform:"translateY(-9px)";
+    const fromTransform=current?current.transform:"translateY(-6px)";
     const fromClip=current?current.clipPath:"inset(0 0 100% 0)";
     stopAllocationMotion();
     // Commit the final geometry once, then animate only the painted layers.
     update();
     if(!next)reveal.classList.add("is-exiting");
     const moves=siblings.filter(([node])=>!node.hidden).map(([node,top])=>[node,top-node.getBoundingClientRect().top]);
-    const options={duration:300,easing:"cubic-bezier(.25,.7,.25,1)",fill:"both"};
+    const options={duration:next?220:190,easing:"cubic-bezier(.2,.75,.25,1)",fill:"both"};
     for(const [node,dy] of moves){
       if(Math.abs(dy)>.5)animateAllocationNode(node,[{transform:"translate3d(0,"+dy+"px,0)"},{transform:"translate3d(0,0,0)"}],options);
     }
     animateAllocationNode(inner,[
       {opacity:fromOpacity,transform:fromTransform,clipPath:fromClip==="none"?"inset(0 0 0% 0)":fromClip},
-      {opacity:next?1:0,transform:next?"translateY(0)":"translateY(-9px)",clipPath:next?"inset(0 0 0% 0)":"inset(0 0 100% 0)"}
+      {opacity:next?1:0,transform:next?"translateY(0)":"translateY(-6px)",clipPath:next?"inset(0 0 0% 0)":"inset(0 0 100% 0)"}
     ],options,()=>reveal.classList.remove("is-exiting"));
   }
   function refreshAllocation(leaveType,allocation){
