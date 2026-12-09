@@ -2064,9 +2064,13 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
   .workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel) .profile-table td.directory-action-cell{transition:none}
 }
 
-:is(#leave-defer-dialog,#filing-void-request-dialog)[data-action=defer]{--confirm-accent:#e6bb5c;--confirm-hover:#d9a947;--confirm-soft:#f3e8d6;--defer-ink:#66450f}
-:is(#leave-defer-dialog,#filing-void-request-dialog)[data-action=defer] :is(#leave-defer-confirm,#filing-void-submit){color:var(--defer-ink)}
-:is(#leave-defer-dialog,#filing-void-request-dialog)[data-action=defer] :is(#leave-defer-confirm,#filing-void-submit):not(:disabled):is(:hover,:focus-visible){color:var(--defer-ink)}
-:is(#leave-defer-dialog,#filing-void-request-dialog)[data-action=defer] :is(#leave-defer-back,#filing-void-back){background:var(--confirm-soft);color:#805616}
-:is(#leave-defer-dialog,#filing-void-request-dialog)[data-action=defer] :is(#leave-defer-back,#filing-void-back):not(:disabled):is(:hover,:focus-visible){background:#eddcbd;color:#714b13}
+#leave-defer-dialog[data-action=defer]{--confirm-accent:#e6bb5c;--confirm-hover:#d9a947;--confirm-soft:#f3e8d6;--defer-ink:#66450f}
+#leave-defer-dialog[data-action=defer] #leave-defer-confirm{color:var(--defer-ink)}
+#leave-defer-dialog[data-action=defer] #leave-defer-confirm:not(:disabled):is(:hover,:focus-visible){color:var(--defer-ink)}
+#leave-defer-dialog[data-action=defer] #leave-defer-back{background:var(--confirm-soft);color:#805616}
+#leave-defer-dialog[data-action=defer] #leave-defer-back:not(:disabled):is(:hover,:focus-visible){background:#eddcbd;color:#714b13}
 #leave-defer-description{text-align:left;word-spacing:normal}
+
+/* Void: shared confirmation geometry, muted bronze emphasis, neutral secondary action. */
+#filing-void-request-dialog[data-action=defer]{--confirm-accent:#8d6536;--confirm-hover:#78542c;--confirm-soft:#f2ebe2}
+#filing-void-request-dialog[data-action=defer] #filing-void-submit:disabled{background:#ebe4da;color:#746452;opacity:1}
