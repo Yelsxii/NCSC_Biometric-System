@@ -256,6 +256,17 @@ def stop_leave_cancellation_sync():
     if _cancel_worker is not None:
         _cancel_worker.join(timeout=5)
 
+def filed_date_manila(row):
+    filed = datetime.fromisoformat(row["filed_at"].replace("Z", "+00:00"))
+    if filed.tzinfo is None:
+        filed = filed.replace(tzinfo=timezone.utc)
+    return filed.astimezone(_MANILA).date()
+
+
+def retrospective_sick_leave(row):
+    return row["leave_type"] == "Sick Leave" and date.fromisoformat(row["end_date"]) < filed_date_manila(row)
+
+
 def lifecycle(con,row):
     events=con.execute("""SELECT action,created_at FROM leave_application_events WHERE reference=?
         AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed','deferred')
@@ -270,7 +281,11 @@ def lifecycle(con,row):
     prior_approval=bool(row["status"]=="cancelled" and con.execute(
         "SELECT 1 FROM leave_application_events WHERE reference=? AND action='record_approved'",(row["reference"],)).fetchone())
     deferred=next((e for e in reversed(events) if e["action"]=="deferred"),None) if row["status"]=="deferred" else None
+    retrospective=retrospective_sick_leave(row)
     return {"utilization_confirmed":utilized,"cancellation_requested":requested,
+            "retrospective_sick_leave":retrospective,
+            "can_approve_and_complete":retrospective and row["status"] in ("pending","recommended")
+                and not utilized and not requested and row["end_date"]<day,
             "deferred_at":_event_time(deferred["created_at"]).isoformat() if deferred else None,
             "can_defer":row["status"]=="approval_recorded" and not utilized and not requested,
             "cancellation_deadline":deadline.isoformat() if deadline else None,
@@ -328,11 +343,8 @@ def list_leaves(code=None):
 def sick_requirements_for_row(row):
     if row["leave_type"] != "Sick Leave":
         return []
-    filed = datetime.fromisoformat(row["filed_at"].replace("Z", "+00:00"))
-    if filed.tzinfo is None:
-        filed = filed.replace(tzinfo=timezone.utc)
     return sick_document_requirements(date.fromisoformat(row["start_date"]),
-        date.fromisoformat(row["end_date"]), filed.astimezone(_MANILA).date())
+        date.fromisoformat(row["end_date"]), filed_date_manila(row))
 
 
 def get_leave(reference, code=None):
@@ -480,8 +492,15 @@ def review_leave(reference,payload,actor):
         row = con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()
         if row is None:
             raise HTTPException(404,"Leave application not found.")
-        if row["status"] not in allowed_before or lifecycle(con,row)["cancellation_requested"]:
+        state=lifecycle(con,row)
+        if row["status"] not in allowed_before or state["cancellation_requested"]:
             raise HTTPException(409,"Application status changed or cancellation is pending. Reopen the record.")
+        combined=payload.action=="record_approved" and state["can_approve_and_complete"]
+        if combined and not payload.utilization_verified:
+            raise HTTPException(422,"Verify actual full leave utilization together with the signed decision.")
+        if payload.action=="record_approved" and payload.utilization_verified and not combined:
+            raise HTTPException(409,"Combined completion is only available for Sick Leave filed after its period ended. Reopen the record.")
+        combined_calc=calculation_for_row(con,row) if combined else None
         requirements = sick_requirements_for_row(row)
         if payload.action in ("recommend","record_approved") and requirements:
             if not payload.supporting_documents_verified:
@@ -507,4 +526,17 @@ def review_leave(reference,payload,actor):
                     (after,payload.note,payload.decision_reference,reference))
         con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note,decision_reference)
                     VALUES(?,?,?,?,?,?)""",(reference,"hr",actor,payload.action,payload.note,payload.decision_reference))
+        if combined:
+            # Record approval, credit entries and actual utilization atomically.
+            # Any reconciliation error rolls back the entire approval.
+            approved=con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()
+            post_verified_utilization(con,approved,"Sick Leave",combined_calc,actor)
+            if not combined_calc.get("verified_credit_split"):
+                combined_calc["verified_credit_split"]={"sick":combined_calc["working_days"],"vacation":0}
+            con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
+                ON CONFLICT(reference) DO UPDATE SET calculation_json=excluded.calculation_json""",
+                (reference,json.dumps(combined_calc,sort_keys=True)))
+            con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
+                VALUES(?,?,?,?,?)""",(reference,"hr",actor,"utilization_confirmed",
+                "Actual full utilization verified with retrospective Sick Leave approval."))
     return get_leave(reference)
