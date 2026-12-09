@@ -533,6 +533,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     progress.max=checks.length;progress.value=count;
     $("leave-progress-label").textContent=count+" of "+checks.length;
   }
+  function formalLeaveNote(message){
+    return String(message||"").replace(/;\s*([a-z])/gi,(_,letter)=>". "+letter.toUpperCase()).replace(/;\s*/g,". ");
+  }
   function conciseLeaveNote(message){
     const missingCalendar=message.match(/^Working-day count unavailable: office holiday calendar not verified for (.+?)\. HR must complete Section 6\.C\.?$/i);
     if(missingCalendar)return "Working days cannot be calculated because the "+missingCalendar[1]+" holiday calendar is not yet verified.";
@@ -544,7 +547,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       "The selected date span is not an entitlement calculation. HR must verify the applicable leave period and chargeable days.":"Leave entitlement and chargeable days require HR verification.",
       "Continuous calendar period; HR verifies the applicable 105/60-day benefit, allocation or extension.":"Maternity leave entitlement requires HR verification."
     };
-    return copy[message]||message;
+    return formalLeaveNote(copy[message]||message);
   }
   let creditOverview=null,creditOverviewOwner=null;
   const creditBuckets={"Vacation Leave":"vacation","Mandatory/Forced Leave":"vacation","Sick Leave":"sick","Wellness Leave":"wellness","Special Privilege Leave":"special_privilege","Solo Parent Leave":"solo_parent","Special Emergency (Calamity) Leave":"emergency"};
@@ -1101,11 +1104,25 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const note=$("leave-computation-note");
     text("leave-summary-days-label",quoteResult?.summary_label||"Working days");
     text("leave-summary-days",quotePending?"…":quoteResult?.summary_days==null?"—":String(quoteResult.summary_days));
-    const items=quoteResult?.error?[{kind:"error",message:quoteResult.error}]:[
+    let items=quoteResult?.error?[{kind:"error",message:quoteResult.error}]:[
       {kind:"guidance",message:quoteResult?.instruction},
       ...(quoteResult?.warnings||[]).map(message=>({kind:"warning",message}))
-    ].filter(item=>item.message).map(item=>({...item,message:item.kind==="error"?item.message:conciseLeaveNote(item.message)}));
-    // Separate advisory lines without hiding any of the computation warnings.
+    ].filter(item=>item.message).map(item=>({...item,message:item.kind==="error"?formalLeaveNote(item.message):conciseLeaveNote(item.message)}));
+    // Routine maternity guidance is already shown in the planning card.
+    // Keep actionable warnings and all backend validation unchanged.
+    if(d.leave_type==="Maternity Leave"){
+      const covered=new Set(["Maternity leave entitlement requires HR verification.","Maternity leave includes weekends and holidays. Working days are counted separately.","Applicable clearance requires HR verification."]);
+      items=items.filter(item=>item.kind==="error"||!covered.has(item.message)).map(item=>{
+        const replacements={
+          "Working-day estimate uses announced holidays. Later proclamations may change it.":"Working-day estimates may change when additional holidays are declared.",
+          "Nonstandard maternity duration requires HR verification.":"HR must verify the requested maternity leave duration.",
+          "A short maternity period requires verification of an authorized extension or exceptional case.":"HR must verify an authorized extension or exceptional case.",
+          "If the reduced period is due to allocation, submit Form 6a for HR verification.":$("leave-allocating-toggle").checked?"":"If the period is reduced due to allocation, select the allocation option."
+        };
+        return {...item,message:item.kind==="error"?item.message:(replacements[item.message]??item.message)};
+      }).filter(item=>item.message);
+    }
+    items=items.filter((item,i,all)=>all.findIndex(x=>x.message===item.message)===i);
     const signature=JSON.stringify(items);
     if(note.dataset.signature!==signature){
       note.dataset.signature=signature;
@@ -1123,7 +1140,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "Vacation Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Filing","File at least 5 days in advance whenever possible for leave of one full day or more."],
     "Mandatory/Forced Leave":["Five working days annually for employees with at least 10 VL credits. Charged to Vacation Leave.","Conditions","Below 10 generally optional; monetization and forfeiture exceptions apply. Qualifying VL also counts."],
     "Sick Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Requirement","File immediately upon return; advance filing or more than 5 successive days requires supporting evidence."],
-    "Maternity Leave":["105 calendar days; 120 for eligible solo mothers; 60 for miscarriage or emergency termination.","Requirement","Submit applicable medical evidence. Give advance notice when possible; an extension of up to 30 days requires separate verification. Non-commutable."],
+    "Maternity Leave":["105 calendar days for childbirth, 120 for eligible solo mothers, or 60 for miscarriage or emergency termination.","Requirement","Give advance notice when possible. Submit medical evidence and applicable clearance for HR verification."],
     "Paternity Leave":["7 working days per eligible delivery.","Conditions","Subject to the first four deliveries and prior availment."],
     "Special Privilege Leave":["Up to 3 working days per calendar year.","Filing","Seek approval one week in advance, except in emergencies."],
     "Solo Parent Leave":["Up to 7 working days annually.","Conditions","Subject to eligibility and prior availment."],
@@ -1148,8 +1165,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const planningNode=$("leave-planning-note");
     planningNode.hidden=!planning;
     if(planning){
-      text("leave-planning-entitlement",planning[0]);
-      text("leave-planning-text",planning[2]);
+      text("leave-planning-entitlement",formalLeaveNote(planning[0]));
+      text("leave-planning-text",formalLeaveNote(planning[2]));
     }
     const fullOnly=maternity;
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
@@ -1162,6 +1179,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const allocateToggle=$("leave-allocating-toggle"),mother=d.leave_type==="Maternity Leave";
     if(!mother)allocateToggle.checked=false;
     $("leave-allocating-field").hidden=!mother;
+    $("leave-allocating-field").classList.toggle("is-selected",mother&&allocateToggle.checked);
     const showAllocation=allocation||(mother&&allocateToggle.checked);
     $("leave-allocation-guidance").hidden=!(mother||d.leave_type==="Others");
     $("leave-use-allocation").hidden=d.leave_type!=="Others"||allocation;
@@ -1260,7 +1278,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       certificationText.textContent=confirmation;
     }
     $("leave-supporting-list").hidden=!requiresDocuments||!availableReviewAction("record_approved")||!!active;
-    $("leave-supporting-list").textContent=requirements.join("; ");
+    $("leave-supporting-list").textContent=[...new Set(requirements)].map(item=>formalLeaveNote(item).replace(/\.?$/,".")).join(" ");
   }
   let sickAdjustment=null,maternityDraft=null,maternityOutcome=null;
   function sickAdjustmentEstimate(row,dates){
@@ -1799,7 +1817,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("leave-outcome-controls").hidden=!(r.cancellation_requested||r.can_confirm_utilization);
         $("leave-outcome-title").textContent=r.cancellation_requested?"Cancellation request":"Confirm utilization";
         const verifyOutstandingDocs=r.can_confirm_utilization&&r.document_requirements?.length&&!r.supporting_documents_recorded;
-        $("leave-outcome-check-text").textContent=r.cancellation_requested?(r.maternity_case?"I verified the authorized correction and actual outcome. Cancellation does not extinguish statutory entitlement.":"I reviewed the request. Approve only if no leave was utilized."):verifyOutstandingDocs?"I verified actual utilization, the applicable credit charge and required supporting documents: "+r.document_requirements.join("; ")+".":"I verified actual leave utilization and the applicable credit charge.";
+        $("leave-outcome-check-text").textContent=r.cancellation_requested?(r.maternity_case?"I verified the authorized correction and actual outcome. Cancellation does not extinguish statutory entitlement.":"I reviewed the request. Approve only if no leave was utilized."):verifyOutstandingDocs?"I verified actual utilization, the applicable credit charge and required supporting documents: "+r.document_requirements.map(item=>formalLeaveNote(item).replace(/\.?$/,".")).join(" "):"I verified actual leave utilization and the applicable credit charge.";
         $("leave-outcome-verified").checked=false;
 
         $("leave-outcome-confirm").hidden=!r.can_confirm_utilization;

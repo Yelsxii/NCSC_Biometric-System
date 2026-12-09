@@ -1505,5 +1505,13 @@
 #leave-review-dialog .maternity-review-check{display:flex;align-items:flex-start;gap:7px;color:#52688a;font-size:11px;line-height:1.4}
 #leave-review-dialog .maternity-review-check input{flex:none;margin:2px 0 0}
 #leave-review-dialog .maternity-review>.button{width:100%;min-height:34px;font-size:11px}
-.workspace #leave-pilot-panel #leave-allocating-field{display:flex;flex:1 1 100%;flex-direction:row;align-items:center;justify-content:flex-start;gap:7px;font-size:11px;font-weight:600;line-height:1.35;color:#52688a;margin:3px 0;padding:0;min-height:18px;cursor:pointer}
+.workspace #leave-pilot-panel #leave-allocating-field{box-sizing:border-box;display:flex;flex:1 1 100%;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;font-size:11px;font-weight:600;line-height:1.4;color:#52688a;margin:0;padding:9px 11px;min-height:42px;min-width:0;border:1px solid transparent;border-radius:8px;background:rgba(232,239,249,.72);cursor:pointer;transition:background .18s,border-color .18s,box-shadow .18s}
+.workspace #leave-pilot-panel #leave-allocating-field:hover{background:#e4edfa}
+.workspace #leave-pilot-panel #leave-allocating-field.is-selected{background:#e2ecfb;border-color:#b8cce9}
+.workspace #leave-pilot-panel #leave-allocating-field:focus-within{box-shadow:0 0 0 2px #7295ce40}
+.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-copy{display:flex;flex:1 1 auto;flex-direction:column;gap:2px;min-width:0;margin:0}
+.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-copy strong{color:#294b7d;font-size:12px;font-weight:650;line-height:1.35}
+.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-copy small{color:#63758e;font-size:10.5px;font-weight:400;line-height:1.35}
+.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-optional{flex:none;margin:0;color:#71839c;font-size:10px;font-weight:500}
+@media(max-width:380px){.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-optional{display:none}}
 .workspace #leave-pilot-panel #leave-allocating-field #leave-allocating-toggle{box-sizing:border-box;flex:0 0 13px;width:13px;min-width:13px;max-width:13px;height:13px;min-height:13px;max-height:13px;margin:0;padding:0;vertical-align:middle}
