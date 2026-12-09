@@ -1212,7 +1212,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     $("leave-stage-title").textContent="Decision";
     $("leave-recommendation-check").hidden=!availableReviewAction("record_approved");
-    const requirements=selected?.document_requirements||[];
+    const requirements=[...(selected?.document_requirements||[])];
+    const maternity=maternityDraft&&selected?.maternity_case?maternityPayload():null;
+    if(maternity){
+      if(maternity.kind==="solo")requirements.push("Solo parent eligibility evidence");
+      if(["live","solo"].includes(maternity.kind)&&maternity.allocated_days>0)requirements.push("Signed Form 6a and applicable recipient evidence");
+      if(maternity.kind==="extension")requirements.push("Written extension notice or documented medical emergency exception");
+      if(maternity.kind==="exception")requirements.push("Authorized exceptional determination");
+    }
     const requiresDocuments=!!requirements.length;
     const combined=!!selected?.can_approve_and_complete&&active!=="record_disapproved";
     syncSickException();

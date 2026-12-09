@@ -92,7 +92,7 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             # remaining benefits and agency-specific cases. Never auto-certify.
             calculation["warnings"].append("Nonstandard maternity duration requires HR verification.")
         elif candidates and candidates[0][1]:
-            calculation["warnings"].append("Reduced maternity duration requires Form 6a verification.")
+            calculation["warnings"].append("If the reduced period is due to allocation, submit Form 6a for HR verification.")
         if 1<=days<=30:
             calculation["warnings"].append("A short maternity period requires verification of an authorized extension or exceptional case.")
         if detail_option:

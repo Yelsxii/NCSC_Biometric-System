@@ -102,3 +102,15 @@ def test_maternity_dtr_approved_without_overwriting_evidence(con):
     assert "conflict" in conflict["display_remark"]
     con.execute("INSERT INTO leave_application_events(reference,action) VALUES('M','cancellation_requested')")
     assert not maternity_filing_days(con,"1","2026-01-02","2026-01-04","2026-01-02")
+
+
+def test_form6a_required_only_for_allocation(con):
+    from app.leave_management import sick_requirements_for_row
+    row=filing()
+    info=validate_decision(con,row,{},decision())
+    store(con,row,info)
+    assert not any("6a" in item for item in sick_requirements_for_row(row,con))
+    row2=filing("ALLOC-M",days=98)
+    info2=validate_decision(con,row2,{},decision(allocated_days=7))
+    store(con,row2,info2)
+    assert any("6a" in item for item in sick_requirements_for_row(row2,con))

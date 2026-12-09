@@ -367,8 +367,18 @@ def sick_chain(con,code,start,end,reference=None):
 
 def sick_requirements_for_row(row,con=None):
     if is_maternity(row):
-        return (["Verify Form 6a, relationship, authorized dates and pay treatment"] if row["leave_type"]!="Maternity Leave"
-                else ["Medical certificate and applicable entitlement documents"])
+        if row["leave_type"]!="Maternity Leave":
+            return ["Verify Form 6a, relationship, authorized dates and pay treatment"]
+        requirements=["Medical certificate and applicable entitlement documents"]
+        if con is not None:
+            saved=con.execute("SELECT calculation_json FROM leave_computations WHERE reference=?",(row["reference"],)).fetchone()
+            try: info=(json.loads(saved["calculation_json"] or "{}").get("maternity_verified") or {}) if saved else {}
+            except (ValueError,TypeError,AttributeError): info={}
+            if info.get("kind")=="solo": requirements.append("Solo parent eligibility evidence")
+            if info.get("kind") in ("live","solo") and info.get("allocated_days",0)>0: requirements.append("Signed Form 6a and applicable recipient evidence")
+            if info.get("kind")=="extension": requirements.append("Written extension notice or documented medical emergency exception")
+            if info.get("kind")=="exception": requirements.append("Authorized exceptional determination")
+        return requirements
     if row["leave_type"] != "Sick Leave":
         return []
     start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
