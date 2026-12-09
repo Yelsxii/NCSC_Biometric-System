@@ -554,65 +554,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const forcedForm=$("lc-forced-form"),settingsDialog=$("lc-settings-dialog");
     let creditToken=0,creditBusy=false,creditRows=[],sourceEvidence=null,creditEmployees=[],hasMandatory=false;
     const overview=$("lc-overview"),bucketSelect=$("lc-bucket");
-    const julyDialog=$("lc-july-dialog"),julySave=$("lc-july-save");
-    let julyToken=null;
-    const julyRows=$("lc-july-rows"),julyTable=julyRows.closest(".lc-history-wrap");
-    function renderJulyIssues(r){
-      const target=$("lc-july-issues");target.replaceChildren();
-      function group(title,items,description){
-        if(!items.length)return;
-        const section=document.createElement("section"),heading=document.createElement("strong"),note=document.createElement("p"),list=document.createElement("ul");
-        section.className="lc-july-issue-group";heading.textContent=title+" ("+items.length+")";note.textContent=description;
-        for(const item of items){const li=document.createElement("li");li.textContent=typeof item==="string"?item:item.name+(item.reason?" — "+item.reason:"");list.append(li);}
-        section.append(heading,note,list);target.append(section);
-      }
-      if(r.existing){const p=document.createElement("p");p.className="lc-july-retained";p.textContent=r.existing+" existing balances retained. No existing credits were changed.";target.append(p);}
-      group("Employees needing a July record",r.unmatched||[],"No unique July report match. Confirm the official name and source record before recording credits.");
-      const source=r.source_issues;
-      if(source){
-        group("Report names needing identity review",source.unmatched||[],"Check spelling, middle initials and possible duplicate profiles. No automatic match was made.");
-        group("Outside this July import",source.ineligible||[],"The July batch only applies to active Permanent employees.");
-        group("Conflicting or duplicate source records",source.ambiguous||[],"Confirm the correct report entry with HR before importing.");
-        group("Wrong or missing report date",source.invalid_date||[],"Only July 31, 2026 records are accepted.");
-      }else group("Unlinked report rows",r.unlinked_source||[],"Review the report against the employee directory.");
-      group("Missing or invalid credit values",(r.invalid||[]).map(x=>x.name+" ("+x.bucket.replaceAll("_"," ")+")"),"No balance has been assumed or entered for these fields.");
-    }
-    function showJulyError(message){$("lc-july-error").textContent=message||"";$("lc-july-error").hidden=!message;}
-    function closeJuly(){if(!creditBusy&&julyDialog.open)julyDialog.close();}
-    $("lc-july-close").addEventListener("click",closeJuly);
-    julyDialog.addEventListener("cancel",e=>{e.preventDefault();closeJuly();});
-    $("lc-july-open").addEventListener("click",async()=>{
-      if(creditBusy||!identity())return;
-      if(settingsDialog.open)hideCreditSettings();
-      julyToken=null;julySave.disabled=true;julySave.textContent="Verify July balances";julyTable.hidden=true;julyRows.replaceChildren();$("lc-july-issues").replaceChildren();showJulyError("");
-      $("lc-july-note").textContent="Loading local July report…";julyDialog.showModal();
-      const owner=identity();setCreditBusy(true);
-      try{
-        const r=await request("leave/credits/july");
-        if(owner!==identity()||!julyDialog.open)return;
-        julyToken=r.pending.length?r.token:null;
-        const hasPending=r.pending.length>0;
-        julyTable.hidden=!hasPending;
-        julySave.textContent=hasPending?"Verify July balances":"Close";
-        $("lc-july-note").textContent=hasPending?r.pending.length+" historical balances ready for HR verification. This does not certify current balances.":r.source_rows?"No additional balances are ready to verify. Review any outstanding items below.":"Local July baseline is missing or unreadable. No balances were changed.";
-        for(const entry of r.pending){const tr=$("lc-july-rows").insertRow();for(const value of [entry.name,({vacation:"VL",sick:"SL",special_privilege:"SPL",wellness:"WL"})[entry.bucket]||entry.bucket,entry.balance])tr.insertCell().textContent=value;}
-        renderJulyIssues(r);
-      }catch(e){if(owner===identity()){showJulyError(e.message);julySave.textContent="Close";}}
-      finally{if(owner===identity()){setCreditBusy(false);julySave.disabled=false;}}
-    });
-    julySave.addEventListener("click",async()=>{
-      if(creditBusy||!identity())return;
-      if(!julyToken){closeJuly();return;}
-      const owner=identity();showJulyError("");const feedback=beginActionFeedback(julySave,"Verifying…","Verified",false,true);
-      setCreditBusy(true);julySave.disabled=true;
-      try{
-        const r=await request("leave/credits/july",{token:julyToken});
-        if(owner!==identity())return;
-        julyToken=null;await feedback.success();if(owner!==identity())return;
-        feedback.reset();julyDialog.close();notify(r.saved+" July balances recorded.");await loadCreditDetail();
-      }catch(e){if(owner===identity())showJulyError(e.message);}
-      finally{feedback.reset();if(owner===identity()){setCreditBusy(false);julySave.disabled=!julyToken;}}
-    });
     [employee,category,year,creditForm.elements.bucket,forcedForm.elements.obligation].forEach(enhanceSelect);
     dateControl=enhanceDates([forcedForm.elements.as_of],settingsDialog.querySelector(".lc-settings-body"));
     for(const input of [creditForm.elements.as_of,forcedForm.elements.as_of]){input.min="2000-01-01";input.max=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
@@ -678,7 +619,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       note.hidden=!(source&&["cos","reported"].includes(source.kind));
       note.textContent=source?.kind==="cos"?"Tracker includes planned leave. Confirm the actual remaining balance before saving.":source?.kind==="reported"?"Reported "+source.display+" · verify whether this means used or remaining days.":"";
     }
-    function resetCreditSettingsHeading(){$("lc-history-back").hidden=true;$("lc-july-open").parentElement.hidden=false;$("lc-settings-title").textContent="Leave credit settings";}
+    function resetCreditSettingsHeading(){$("lc-history-back").hidden=true;$("lc-settings-title").textContent="Leave credit settings";}
     function hideCreditSettings(){resetCreditSettingsHeading();closePickers();if(settingsDialog.open)settingsDialog.close();$("lc-balances").querySelectorAll(".live-kpi").forEach(card=>card.setAttribute("aria-pressed","false"));$("lc-settings").hidden=true;$("lc-settings-toggle").setAttribute("aria-expanded","false");creditForm.hidden=true;forcedForm.hidden=true;$("lc-history").hidden=true;$("lc-history-toggle").setAttribute("aria-expanded","false");}
     function resetCreditOverview(){sourceEvidence=null;hideCreditSettings();overview.hidden=true;$("lc-settings-toggle").disabled=true;}
     
@@ -746,7 +687,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       $("lc-history-toggle").setAttribute("aria-expanded",String(show));
       $("lc-settings").hidden=show;
       $("lc-history-back").hidden=!show;
-      $("lc-july-open").parentElement.hidden=show;
       $("lc-settings-title").textContent=show?"Adjustment history":"Leave credit settings";
       const mandatory=bucketSelect.value==="mandatory"&&hasMandatory;
       creditForm.hidden=show||mandatory;forcedForm.hidden=show||!mandatory;
@@ -758,7 +698,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("lc-history-back").addEventListener("click",()=>setCreditHistoryVisible(false));
     const creditError=message=>{const node=$(settingsDialog.open?"lc-error":"lc-register-error");node.textContent=message||"";node.hidden=!message;if(!message){$("lc-error").hidden=true;$("lc-register-error").hidden=true;}};
     function setCreditBusy(value){
-      creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-july-open"),$("lc-july-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
+      creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
     const casePanel=$("lc-case-benefits"),caseList=$("lc-case-list");
     const caseLabels={as_applicable:"As applicable",pending:"For approval",recommended:"For approval",scheduled:"Scheduled",ongoing:"Ongoing",period_ended:"Period ended",utilization_confirmed:"Utilization confirmed",cancellation_requested:"Cancellation pending",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",deferred:"Deferred",needs_review:"Review needed"};
@@ -775,10 +715,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       caseList.replaceChildren();
       casePanel.hidden=!groups.length;
       const fragment=document.createDocumentFragment();
-      for(const group of groups){
+      // Show filed benefits first in stable, compact rows, followed by the available benefit tiles.
+      const ordered=[...groups.filter(g=>g.filings?.length),...groups.filter(g=>!g.filings?.length)];
+      for(const group of ordered){
         const filings=group.filings||[];
         const card=document.createElement("section"),head=document.createElement("div"),name=document.createElement("strong");
         card.className="lc-case-card";
+        card.classList.toggle("lc-case-has-filings",filings.length>0);
         card.dataset.state=group.status;
         head.className="lc-case-card-head";
         name.className="lc-case-name";
@@ -979,15 +922,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(!matches.length&&!creditRegister.hidden)$("lc-register-status").textContent="No employees found.";
     }
     resetCreditPage=()=>{
-      if(julyDialog.open)julyDialog.close();julyToken=null;creditToken++;resetCreditOverview();creditRows=[];creditEmployees=[];category.replaceChildren(new Option("All categories",""));employee.replaceChildren(new Option("Select employee",""));
+      creditToken++;resetCreditOverview();creditRows=[];creditEmployees=[];category.replaceChildren(new Option("All categories",""));employee.replaceChildren(new Option("Select employee",""));
       clearCaseBenefits();$("lc-balances").replaceChildren();$("lc-history-rows").replaceChildren();$("lc-register-status").textContent="";creditError("");
-      creditsDialog.hidden=true;creditRegister.hidden=true;$("leave-list-panel").hidden=false;setCreditBusy(false);
+      creditsDialog.hidden=true;creditRegister.hidden=true;$("lc-close").classList.add("hidden");$("leave-list-panel").hidden=false;setCreditBusy(false);
     };
     creditPageBusy=()=>creditBusy;
     $("leave-credit-open").addEventListener("click",async()=>{
       if(!identity()||creditBusy)return;
       resetCreditPage();const owner=identity(),requestToken=++creditToken;
-      $("leave-list-panel").hidden=true;creditRegister.hidden=false;setCreditBusy(true);
+      $("leave-list-panel").hidden=true;creditRegister.hidden=false;$("lc-close").classList.remove("hidden");setCreditBusy(true);
       $("lc-register-status").textContent="Loading employees…";
       try{
         const result=await request("leave/credits");
