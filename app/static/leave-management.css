@@ -1589,3 +1589,13 @@
 @container(max-width:520px){.workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date){grid-template-columns:minmax(0,1fr)}}
 
 .workspace #leave-pilot-panel #leave-paternity-maternity-end-field[hidden]{display:none!important}
+
+.workspace #leave-pilot-panel #leave-paternity-late-note{margin:0;color:#73521c;font:italic 10.5px/1.5 "Segoe UI",Arial,sans-serif}
+.workspace #leave-pilot-panel #leave-paternity-late-note[hidden]{display:none!important}
+.workspace #leave-rows .leave-paternity-batch-tag{display:block;margin-top:3px;font:italic 10.5px/1.4 "Segoe UI",Arial,sans-serif;color:#61718a}
+#leave-review-dialog .leave-paternity-related{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:11px;color:#526783}
+#leave-review-dialog .leave-paternity-related .button{justify-content:flex-start;font-size:11px;white-space:normal;text-align:left}
+#leave-credit-register .lc-paternity-lifetime-label{font:italic 10.5px/1.5 "Segoe UI",Arial,sans-serif;color:#61718a;margin-top:5px}
+#leave-credit-register .lc-paternity-deliveries{display:grid;gap:5px;margin-top:8px}
+#leave-credit-register .lc-paternity-deliveries>div{display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-radius:7px;background:rgba(225,235,248,.55);color:#294b7d;font-size:11px}
+#leave-credit-register .lc-paternity-deliveries small{font-size:10.5px;color:#526783;line-height:1.4}
