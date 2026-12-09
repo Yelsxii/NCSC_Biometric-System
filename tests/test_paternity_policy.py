@@ -70,8 +70,7 @@ def test_fifth_and_inconsistent_delivery(con):
     store(con,"A","pending",value)
     with pytest.raises(HTTPException):
         validate_request(con,"E",5,date(2027,1,1),calc("2027-01-04"))
-    with pytest.raises(HTTPException):
-        validate_request(con,"E",2,date(2027,1,1),calc("2027-01-04"))
+    assert validate_request(con,"E",2,date(2027,1,1),calc("2027-01-04"))["delivery_date_review"] is True
     with pytest.raises(HTTPException):
         validate_request(con,"E",1,date(2027,1,1),calc("2027-01-04"))
 
@@ -84,3 +83,22 @@ def test_declared_maternity_end_bounds_paternity(con):
         validate_request(con,"E",2,delivery,calc("2027-02-02"),maternity_end=cutoff)
     with pytest.raises(HTTPException,match="precede"):
         validate_request(con,"E",2,delivery,calc("2026-12-21"),maternity_end=date(2026,12,19))
+
+
+def test_paternity_without_spouse_maternity_leave(con):
+    from app.leave_management import LeaveInput
+    payload=LeaveInput(leave_type="Paternity Leave",start_date=date(2027,1,4),
+        end_date=date(2027,1,4),paternity_delivery=2,paternity_date=date(2026,12,20))
+    assert payload.paternity_maternity_end is None
+    value=calc("2027-01-04")
+    assert validate_request(con,"E",2,payload.paternity_date,value)["remaining"]==7
+    info=verify_approval(con,{"employee_code":"E","reference":"A"},value,value,
+        PaternityDecision(window_start=date(2026,12,22),window_end=date(2027,1,31),prior_days=0))
+    assert info["dates"]==["2027-01-04"]
+
+def test_corrected_delivery_date_keeps_same_balance(con):
+    store(con,"A","pending",calc("2026-12-21","2026-12-22","2026-12-23"))
+    context=validate_request(con,"E",2,date(2026,12,22),calc("2027-01-04"))
+    assert context["delivery_date_review"] and context["remaining"]==4
+    with pytest.raises(HTTPException):
+        validate_request(con,"E",2,date(2026,12,22),calc("2027-01-04","2027-01-05","2027-01-06","2027-01-07","2027-01-08"))
