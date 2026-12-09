@@ -211,6 +211,25 @@ def vacation_eligibility_note(con, calculation, leave_type, employee_code):
     return calculation
 
 
+def paternity_working_month(employee_code, month):
+    """Read-only planning calendar for the employee's own intermittent dates."""
+    if month.day!=1 or not 2000<=month.year<=2100:
+        raise HTTPException(422,"Select a valid calendar month.")
+    following=(month.replace(day=28)+timedelta(days=4)).replace(day=1)
+    with closing(connect()) as con:
+        check_filing_eligibility(con,employee_code,"Paternity Leave")
+        calc=compute_from_calendar(con,"Paternity Leave",month,following-timedelta(days=1),"full",employee_code)
+        return {"working_dates":calc["chargeable_dates"],"provisional":calc["working_days_provisional"]}
+
+
+def paternity_nonworking_message(dates):
+    formatted=[]
+    for value in sorted(dates):
+        day=date.fromisoformat(value)
+        formatted.append(f"{day.strftime('%b')} {day.day}, {day.year}")
+    return "Exclude non-working dates from your leave selection: "+", ".join(formatted)+". These do not count toward the seven working days."
+
+
 def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None):
     with closing(connect()) as con:
         try:
@@ -232,7 +251,7 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 exact=[d for part in parts for d in part["chargeable_dates"]]
                 if exact!=sorted(d.isoformat() for d in paternity_dates):
                     invalid=sorted(set(d.isoformat() for d in paternity_dates)-set(exact))
-                    raise ValueError("Remove non-working dates: "+", ".join(invalid)+".")
+                    raise ValueError(paternity_nonworking_message(invalid))
                 calculation=dict(parts[0])
                 calculation.update(chargeable_dates=exact,summary_days=len(exact),calendar_days=len(exact),
                     working_days=len(exact) if all(p["working_days"] is not None for p in parts) else None,
@@ -633,7 +652,7 @@ def submit_leave(payload, user):
                 part=compute_from_calendar(con,"Paternity Leave",a,b,"full",user["employee_code"])
                 exact.extend(part["chargeable_dates"])
             if exact!=expected:
-                raise HTTPException(422,"Select scheduled working days only. Check holidays and the employee work schedule.")
+                raise HTTPException(422,paternity_nonworking_message(set(expected)-set(exact)))
             validate_paternity_request(con,user["employee_code"],payload.paternity_delivery,payload.paternity_date,{"chargeable_dates":exact},maternity_end=payload.paternity_maternity_end)
             batch="PL-"+secrets.token_hex(6).upper()
             refs=[_submit_leave_in_transaction(con,payload.model_copy(update={"start_date":a,"end_date":b,"paternity_dates":None}),user,batch) for a,b in groups]
