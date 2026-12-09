@@ -382,7 +382,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function render(){
     closeActionMenu();
     const q=$("leave-search").value.trim().toLowerCase(),filter=$("leave-filter").value;
-    const scoped=rows.filter(r=>!!r.archived===showArchived&&(filter==="all"||statusKey(r)===filter||(filter==="pending"&&statusKey(r)==="recommended"))&&[r.reference,r.employee_name,r.department,r.leave_type,r.start_date,r.end_date].some(v=>String(v||"").toLowerCase().includes(q)));
+    const scoped=rows.filter(r=>!!r.archived===showArchived&&(filter==="all"||statusKey(r)===filter||(filter==="pending"&&statusKey(r)==="recommended"))&&[r.reference,r.employee_name,r.department,r.leave_type,r.start_date,r.end_date,r.paternity_batch].some(v=>String(v||"").toLowerCase().includes(q)));
+    // Keep sibling Form 6 rows adjacent without merging decisions or bulk actions.
+    if(admin){const ordered=[],seen=new Set();for(const r of scoped){if(seen.has(r.reference))continue;const siblings=r.paternity_batch?scoped.filter(x=>x.employee_code===r.employee_code&&x.paternity_batch===r.paternity_batch):[r];for(const item of siblings){ordered.push(item);seen.add(item.reference);}}scoped.splice(0,scoped.length,...ordered);}
     rowsNode.replaceChildren();
     if(!scoped.length){const tr=rowsNode.insertRow(),td=tr.insertCell();td.colSpan=admin?8:7;td.className="table-empty";td.textContent=showArchived?"No matching archived applications.":rows.some(r=>!r.archived)?"No matching applications.":"No leave applications yet.";}
     for(const [i,r] of scoped.entries()){
@@ -391,7 +393,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const addCell=(value,cls)=>{const td=tr.insertCell();td.className=cls;td.textContent=value??"—";return td};
       addCell(i+1,"id-cell leave-number");
       if(admin){const td=tr.insertCell(),name=document.createElement("strong"),dep=document.createElement("small");td.className="admin-aja-employee-cell";name.textContent=r.employee_name;dep.textContent=r.department||"—";td.append(name,dep);}
-      addCell(r.reference,"id-cell leave-reference"+(admin?" admin-aja-reference-cell":""));
+      const referenceCell=addCell(r.reference,"id-cell leave-reference"+(admin?" admin-aja-reference-cell":""));
+      if(r.paternity_batch){const label=document.createElement("small");label.className="leave-paternity-batch-tag";const siblings=scoped.filter(x=>x.employee_code===r.employee_code&&x.paternity_batch===r.paternity_batch);label.textContent="Intermittent · "+(siblings.indexOf(r)+1)+"/"+siblings.length;label.title=r.paternity_batch;referenceCell.append(label);}
+      if(admin&&r.retrospective_paternity){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Retrospective";referenceCell.append(label);}
       addCell(filedText(r.filed_at),"department-name leave-filed");
       addCell(period(r),"department-name leave-period-cell");
       addCell(r.leave_type,(admin?"department-name":"profile-position-cell")+" leave-type-cell");
@@ -528,27 +532,33 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     details.dataset.type=type;details.hidden=!type;
     refreshDetailRequirements();
   }
+  function retrospectivePaternity(){
+    if(!form||form.elements.leave_type.value!=="Paternity Leave")return false;
+    const dates=quoteResult?.chargeable_dates;
+    return Array.isArray(dates)?dates.some(day=>day<localReportDay()):intermittentPaternity()?paternitySelectedDates.some(day=>day<localReportDay()):!!form.elements.start_date.value&&form.elements.start_date.value<localReportDay();
+  }
   function refreshDetailRequirements(){
     const fields=form.elements,type=fields.leave_type.value,option=fields.detail_option.value;
     const wrapper=$("leave-details-field"),label=$("leave-details-label");
     const location=type==="Vacation Leave"||type==="Special Privilege Leave";
     const medical=type==="Sick Leave"||type==="Special Leave Benefits for Women";
-    const required=location||medical||type==="Others";
+    const late=retrospectivePaternity();
+    const required=location||medical||type==="Others"||late;
     const abroad=option==="Abroad";
     // Clear a previous location/illness when the applicable checkbox changes.
     if((location||type==="Sick Leave")&&wrapper.dataset.option&&wrapper.dataset.option!==option)fields.details.value="";
     wrapper.dataset.option=option;
-    const caption=location?(abroad?"Country / destination":"Location within the Philippines"):medical?"Specify illness (confidential)":type==="Others"?"Specify other leave type":purposeTypes.has(type)?"Purpose of leave (optional)":"Notes (optional; not printed)";
+    const caption=late?"Reason for retrospective filing":location?(abroad?"Country / destination":"Location within the Philippines"):medical?"Specify illness (confidential)":type==="Others"?"Specify other leave type":purposeTypes.has(type)?"Purpose of leave (optional)":"Notes (optional; not printed)";
     const signature=caption+(required?" *":"");
     if(label.textContent!==signature){
       label.textContent=caption;
       if(required){const mark=document.createElement("span");mark.className="required-mark";mark.textContent=" *";label.append(mark);}
     }
     fields.details.required=required;
-    fields.details.placeholder=location?(abroad?"Enter country or destination":"Enter city, municipality or province"):medical?"Enter a brief illness description":type==="Others"?"Enter leave type (not monetization or terminal leave)":type==="Wellness Leave"?"Personal wellness or rest and recovery (no medical details needed)":purposeTypes.has(type)?"Specify applicable purpose, if needed":"Add relevant notes for HR, if needed";
+    fields.details.placeholder=late?"Brief reason for filing after the leave date":location?(abroad?"Enter country or destination":"Enter city, municipality or province"):medical?"Enter a brief illness description":type==="Others"?"Enter leave type (not monetization or terminal leave)":type==="Wellness Leave"?"Personal wellness or rest and recovery (no medical details needed)":purposeTypes.has(type)?"Specify applicable purpose, if needed":"Add relevant notes for HR, if needed";
     const value=fields.details.value.trim();
     const otherPurpose=type==="Others"&&["monetization","monetization of leave credits","terminal leave"].includes(value.replace(/\s+/g," ").toLowerCase());
-    fields.details.setCustomValidity(otherPurpose?"Monetization and terminal leave require separate HR processing.":required&&!value?(location?(abroad?"Specify the foreign country or destination.":"Specify the location within the Philippines."):medical?"Specify the illness for Section 6.B.":"Specify the other leave type."):"");
+    fields.details.setCustomValidity(otherPurpose?"Monetization and terminal leave require separate HR processing.":required&&!value?(late?"Provide a brief reason for retrospective filing.":location?(abroad?"Specify the foreign country or destination.":"Specify the location within the Philippines."):medical?"Specify the illness for Section 6.B.":"Specify the other leave type."):"");
   }
   function refreshLeaveProgress(){
     // Count only user-entered required fields, not default duration/commutation.
@@ -855,6 +865,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           head.append(count);
         }
         card.append(head);
+        if(group.lifetime&&group.key==="paternity"){
+          const subtitle=document.createElement("small");subtitle.className="lc-paternity-lifetime-label";subtitle.textContent="Lifetime delivery history · not an annual balance";card.append(subtitle);
+          const cases=document.createElement("div");cases.className="lc-paternity-deliveries";
+          for(const c of group.delivery_cases||[]){const line=document.createElement("div"),name=document.createElement("strong"),detail=document.createElement("small");name.textContent=["","First delivery","Second delivery","Third delivery","Fourth delivery"][c.delivery];line.append(name);
+            detail.textContent=!c.linked?"No linked filing":c.review_required?"HR verification needed"+(c.reserved!=null?" · "+c.reserved+" reserved":""):(c.used+c.prior_days)+" used · "+c.reserved+" reserved · "+c.remaining+" unclaimed"+(c.window_end&&c.window_end<localReportDay()?" · Period ended":"");line.append(detail);cases.append(line);}
+          card.append(cases);
+          const note=document.createElement("small");note.className="lc-paternity-lifetime-label";note.textContent="Historical deliveries not recorded here require HR verification. Unused days do not carry over.";card.append(note);
+        }
         if(filings.length){
           const records=document.createElement("div");
           records.className="lc-case-records";
@@ -1336,6 +1354,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const calculated=refreshQuote(d,valid&&entitlementReady&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
     const problem=paternity&&!ineligible?(localError||quoteResult?.error||""):"";
     periodError.textContent=problem;periodError.hidden=!problem;
+    refreshDetailRequirements();
+    const lateNote=$("leave-paternity-late-note");lateNote.hidden=!retrospectivePaternity();
     $("leave-paternity-summary").hidden=!paternity;
     text("leave-paternity-summary-value",paternity&&pDelivery.value?pDelivery.selectedOptions[0].textContent:"—");
     $("leave-paternity-selected-summary").textContent=intermittent?paternitySelectedDates.map(dateText).join(" · "):"";
@@ -1866,7 +1886,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       field("Delivery",declared?["","First","Second","Third","Fourth"][declared.delivery]:"HR review required");
       if(declared)field("Expected or actual delivery date",dateText(declared.delivery_date));
       if(declared?.maternity_end)field("Declared maternity leave end",dateText(declared.maternity_end));
-      if(r.calculation?.paternity_batch)field("Intermittent filing group",r.calculation.paternity_batch);
+      if(r.calculation?.paternity_batch){const group=r.calculation.paternity_batch;field("Intermittent filing group",group);const related=rows.filter(x=>x.reference!==r.reference&&x.paternity_batch===group&&x.employee_code===r.employee_code);if(related.length){const section=document.createElement("div");section.className="leave-paternity-related";const title=document.createElement("span");title.textContent="Related forms";section.append(title);for(const item of related){const button=document.createElement("button");button.type="button";button.className="button outline";button.textContent=period(item)+" · "+statusLabel(item);button.addEventListener("click",()=>open(item.reference));section.append(button);}history.append(section);}}
+      if(r.retrospective_paternity)field("Filing timing","Retrospective filing");
       if(ctx&&!ctx.needs_reconciliation)field("Available before this filing",ctx.remaining+" working days");
       if(verified)field("Authorized period",dateText(verified.window_start)+" – "+dateText(verified.window_end));
       if(admin&&!verified&&["pending","recommended"].includes(r.status))createPaternityReview(r,history);
