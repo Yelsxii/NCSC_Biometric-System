@@ -1505,13 +1505,21 @@
 #leave-review-dialog .maternity-review-check{display:flex;align-items:flex-start;gap:7px;color:#52688a;font-size:11px;line-height:1.4}
 #leave-review-dialog .maternity-review-check input{flex:none;margin:2px 0 0}
 #leave-review-dialog .maternity-review>.button{width:100%;min-height:34px;font-size:11px}
-.workspace #leave-pilot-panel #leave-allocating-field{box-sizing:border-box;display:flex;flex:1 1 100%;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;font-size:11px;font-weight:600;line-height:1.4;color:#52688a;margin:0;padding:9px 11px;min-height:42px;min-width:0;border:1px solid transparent;border-radius:8px;background:rgba(232,239,249,.72);cursor:pointer;transition:background .18s,border-color .18s,box-shadow .18s}
-.workspace #leave-pilot-panel #leave-allocating-field:hover{background:#e4edfa}
-.workspace #leave-pilot-panel #leave-allocating-field.is-selected{background:#e2ecfb;border-color:#b8cce9}
+/* Maternity allocation: dedicated form checkbox and compact selection card. */
+.workspace #leave-pilot-panel #leave-allocating-field{box-sizing:border-box;display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:start;column-gap:10px;flex:1 1 100%;min-width:0;min-height:0;margin:0;padding:11px 13px;border:1px solid #dbe5f3;border-radius:8px;background:rgba(232,239,249,.72);color:#52688a;cursor:pointer;transition:background-color .22s ease,border-color .22s ease,box-shadow .22s ease}
+.workspace #leave-pilot-panel #leave-allocating-field:hover{background:#e5edfa;border-color:#c3d4eb}
+.workspace #leave-pilot-panel #leave-allocating-field:is(.is-selected,:has(#leave-allocating-toggle:checked)){background:#e2ecfb;border-color:#a8c1e5}
 .workspace #leave-pilot-panel #leave-allocating-field:focus-within{box-shadow:0 0 0 2px #7295ce40}
-.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-copy{display:flex;flex:1 1 auto;flex-direction:column;gap:2px;min-width:0;margin:0}
-.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-copy strong{color:#294b7d;font-size:12px;font-weight:650;line-height:1.35}
-.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-copy small{color:#63758e;font-size:10.5px;font-weight:400;line-height:1.35}
-.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-optional{flex:none;margin:0;color:#71839c;font-size:10px;font-weight:500}
-@media(max-width:380px){.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-optional{display:none}}
-.workspace #leave-pilot-panel #leave-allocating-field #leave-allocating-toggle{box-sizing:border-box;flex:0 0 13px;width:13px;min-width:13px;max-width:13px;height:13px;min-height:13px;max-height:13px;margin:0;padding:0;vertical-align:middle}
+.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-copy{display:flex;flex-direction:column;gap:3px;min-width:0;margin:0}
+.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-copy strong{display:block;margin:0;color:#294b7d;font-size:12px;font-weight:650;line-height:16px}
+.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-copy small{display:block;margin:0;color:#526783;font-size:11px;font-weight:400;line-height:1.4}
+.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-optional{align-self:start;white-space:nowrap;margin:0;color:#647792;font-size:10.5px;font-weight:500;line-height:16px}
+.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]{-webkit-appearance:none;appearance:none;box-sizing:border-box;display:grid;place-content:center;align-self:start;width:16px;min-width:16px;max-width:16px;height:16px;min-height:16px;max-height:16px;margin:0;padding:0;border:1.5px solid #829abd;border-radius:4px;background:#f8fbff;box-shadow:none;opacity:1;cursor:pointer;animation:none;transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease,transform .18s ease}
+.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]::before{content:"";box-sizing:border-box;width:8px;height:5px;border:0;border-left:1.7px solid #fff;border-bottom:1.7px solid #fff;opacity:0;transform:translateY(-1px) rotate(-45deg) scale(.35);transition:transform .22s cubic-bezier(.2,.8,.2,1.2),opacity .16s ease}
+.workspace #leave-pilot-panel #leave-allocating-field:hover input#leave-allocating-toggle[type=checkbox]:not(:checked){border-color:#3263ad;background:#fff;box-shadow:0 0 0 3px #3263ad12}
+.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]:checked{background:#3263ad;border-color:#3263ad}
+.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]:checked::before{opacity:1;transform:translateY(-1px) rotate(-45deg) scale(1)}
+.workspace #leave-pilot-panel #leave-allocating-field:active input#leave-allocating-toggle[type=checkbox]{transform:scale(.9)}
+.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+@media(max-width:380px){.workspace #leave-pilot-panel #leave-allocating-field{grid-template-columns:16px minmax(0,1fr)}.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-optional{display:none}}
+@media(prefers-reduced-motion:reduce){.workspace #leave-pilot-panel #leave-allocating-field,.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox],.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]::before{transition:none;animation:none}}
