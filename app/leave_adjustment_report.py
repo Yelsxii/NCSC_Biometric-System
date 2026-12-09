@@ -70,7 +70,10 @@ def report_rows(con,start,end):
             if r["leave_type"]!="Sick Leave" or not isinstance(calc.get("verified_utilization_dates"),list): continue
             original=calc.get("chargeable_dates")
             if not isinstance(original,list) or set(original)==set(calc["verified_utilization_dates"]): continue
-        dates=affected_dates(r,calc,action)
+        # A maternity correction is not evidence of refundable VL/SL or unused
+        # statutory days. Historical cases and allocation require Central Office review.
+        maternity=r["leave_type"] in ("Maternity Leave","Allocated Maternity Leave") or (r["leave_type"]=="Others" and " ".join((r["details"] or "").split()).casefold()=="allocated maternity leave")
+        dates=None if maternity else affected_dates(r,calc,action)
         if dates==[]: continue
         output.append({"employee":r["employee_name"],"type":r["leave_type"],
                        "approved":period_label(r["start_date"],r["end_date"],r["session"]),

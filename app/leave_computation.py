@@ -83,7 +83,7 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
                 raise ValueError("Allocation applies to live childbirth.")
             if base is not None and days != base-allocated_days:
                 raise ValueError(f"Select exactly {base-allocated_days} calendar days for this maternity leave option.")
-        candidates = [(base,base-days) for base in (105,120,135,150) if 0 <= base-days <= 7]
+        candidates = [(base,base-days) for base in (105,120) if 0 <= base-days <= 7]
         standard = days in (30,60) or bool(candidates)
         calculation["warnings"] = [w for w in calculation["warnings"]
             if not w.startswith("The requested period is not a standard full maternity period")]
@@ -93,7 +93,7 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             calculation["warnings"].append("Nonstandard maternity duration requires HR verification.")
         elif candidates and candidates[0][1]:
             calculation["warnings"].append("Reduced maternity duration requires Form 6a verification.")
-        if days in (30,) or any(base in (135,150) for base,_ in candidates):
+        if days==30:
             calculation["warnings"].append("Maternity leave extension requires HR verification.")
         if detail_option:
             calculation["maternity_basis"] = detail_option
@@ -114,8 +114,12 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
     if leave_type == "Allocated Maternity Leave":
         calculation["allocation_claim"] = True
         calculation["warnings"].append("HR must verify the approved Form 6a, remaining allocated days and applicable counting basis; maximum seven days in total per allocation.")
+        if session!="full":
+            raise ValueError("Allocated maternity leave must be filed as full days.")
+        # The signed Form 6a establishes the counting basis; validate the
+        # aggregate cap during HR verification, not from a guessed calendar.
         if calculation["working_days"] is not None and calculation["working_days"] > 7:
-            raise ValueError("The request exceeds seven scheduled working days. Verify the allocated period with HR.")
+            calculation["warnings"].append("Ordinary allocation is limited to seven days; exceptional remaining-benefit claims require HR reconciliation.")
     working = calculation["working_days"]
     if calculation["mode"] == "working" and working == 0:
         raise ValueError("Select a period with at least one scheduled working day.")

@@ -12,6 +12,7 @@ from app.db import connect
 from app.filing_void import void_state, pending_request, decide_request
 from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization
 from app.forced_leave import apply_forced_quote, FL, VL
+from app.maternity_policy import MaternityDecision, is_maternity, validate_decision, require_no_dependent_case
 
 LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
 ALLOCATION_LABEL = "Allocated Maternity Leave"
@@ -81,8 +82,11 @@ class LeaveInput(BaseModel):
             raise ValueError("Select a valid inclusive period of up to 366 days.")
         if self.session != "full" and self.start_date != self.end_date:
             raise ValueError("Half-day applications must cover one date.")
-        if self.leave_type == "Maternity Leave" and self.session != "full":
-            raise ValueError("Maternity leave uses continuous full calendar days.")
+        if effective_leave_type(self.leave_type,self.details) in ("Maternity Leave",ALLOCATION_LABEL):
+            if self.session != "full":
+                raise ValueError("Maternity and allocated maternity leave require full days.")
+            if self.commutation != "not_requested":
+                raise ValueError("Maternity leave is non-commutable.")
         options = DETAIL_OPTIONS.get(self.leave_type, ())
         if ((options and self.detail_option not in options and not (self.leave_type == "Maternity Leave" and not self.detail_option))
                 or (not options and self.detail_option)):
@@ -105,7 +109,7 @@ class LeaveInput(BaseModel):
 
 class LeaveReview(BaseModel):
     model_config = {"extra": "forbid", "str_strip_whitespace": True}
-    action: Literal["recommend", "recommend_disapproval", "return", "record_approved", "record_disapproved", "confirm_utilization", "approve_cancellation", "decline_cancellation", "defer_leave", "void_completed_leave", "decline_void"]
+    action: Literal["recommend", "recommend_disapproval", "return", "record_approved", "record_disapproved", "confirm_utilization", "approve_cancellation", "decline_cancellation", "defer_leave", "void_completed_leave", "decline_void", "verify_maternity"]
     note: str = Field(default="", max_length=500)
     decision_reference: str = Field(default="", max_length=140)
     recommendation_verified: bool = Field(default=False, strict=True)
@@ -115,9 +119,17 @@ class LeaveReview(BaseModel):
     void_request_id: int | None = Field(default=None, gt=0, strict=True)
     actual_dates: list[date] | None = Field(default=None, max_length=366)
     authorized_unpaid_days: float = Field(default=0, ge=0, le=366)
+    maternity: MaternityDecision | None = None
+    maternity_credit_days: float | None = Field(default=None,gt=0,le=30)
 
     @model_validator(mode="after")
     def validate_review(self):
+        if self.maternity is not None and self.action not in ("record_approved","verify_maternity"):
+            raise ValueError("Maternity case verification applies only to approval or historical review.")
+        if self.maternity_credit_days is not None and self.action!="confirm_utilization":
+            raise ValueError("Maternity extension credit days apply only to utilization review.")
+        if self.action=="verify_maternity" and not (self.signed_decision_verified and self.supporting_documents_verified):
+            raise ValueError("Verify the signed maternity decision and supporting documents.")
         if (self.actual_dates is not None or self.authorized_unpaid_days) and self.action not in ("record_approved","confirm_utilization"):
             raise ValueError("Actual dates and unpaid days apply only to verified utilization.")
         if self.action == "return" and not self.note:
@@ -267,7 +279,7 @@ def lifecycle(con,row):
             "can_approve_and_complete":row["leave_type"]=="Sick Leave" and row["status"] in ("pending","recommended")
                 and not utilized and not requested and row["end_date"]<day,
             "deferred_at":_event_time(deferred["created_at"]).isoformat() if deferred else None,
-            "can_defer":row["status"]=="approval_recorded" and not utilized and not requested and row["end_date"]<day,
+            "can_defer":not is_maternity(row) and row["status"]=="approval_recorded" and not utilized and not requested and not voided and row["end_date"]<day,
             "cancellation_deadline":deadline.isoformat() if deadline else None,
             "cancellation_overdue":bool(deadline and now>=deadline),
             "cancellation_auto_eligible":False,
@@ -352,6 +364,9 @@ def sick_chain(con,code,start,end,reference=None):
 
 
 def sick_requirements_for_row(row,con=None):
+    if is_maternity(row):
+        return (["Verify Form 6a, relationship, authorized dates and pay treatment"] if row["leave_type"]!="Maternity Leave"
+                else ["Medical certificate and applicable entitlement documents; verify Form 6a, solo parent evidence or extension notice when applicable"])
     if row["leave_type"] != "Sick Leave":
         return []
     start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
@@ -485,6 +500,19 @@ def get_leave(reference, code=None):
                 "SELECT 1 FROM leave_application_events WHERE reference=? AND action='supporting_documents_verified' AND note=?",
                 (reference,"; ".join(requirements))).fetchone())
         calculation=calculation_for_row(con,row) if row is not None else None
+        if row is not None and is_maternity(row):
+            info=calculation.get("maternity_verified") or {}
+            state["maternity_case"]=True
+            state["maternity_verified"]=bool(info)
+            state["maternity_review_required"]=not info or bool(info.get("manual_reconciliation"))
+            state["can_verify_maternity"]=code is None and row["status"]=="approval_recorded" and not info and not state["utilization_voided"] and not state["cancellation_requested"]
+            if code is None and info.get("kind")=="extension" and info.get("pay")=="credits" and state["can_confirm_utilization"]:
+                fresh=compute_from_calendar(con,"Sick Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),"full",row["employee_code"])
+                state["maternity_extension_charge"]=fresh.get("working_days") if not fresh.get("working_days_provisional") and not any("Work calendar changes" in w for w in fresh["warnings"]) else None
+            if code is not None and info:
+                # Do not disclose linked case identifiers or documentary references.
+                calculation=dict(calculation)
+                calculation["maternity_verified"]={k:v for k,v in info.items() if k not in ("case_reference","case_key","authority","exception_reason")}
         if row is not None and row["leave_type"]=="Sick Leave" and (state["can_approve_and_complete"] or state["can_confirm_utilization"]):
             fresh=compute_from_calendar(con,"Sick Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
             state["utilization_date_options"]=fresh["chargeable_dates"]
@@ -615,7 +643,17 @@ def resolve_leave_outcome(reference,payload,actor):
             if payload.void_request_id is not None:
                 reason=pending_request(con,"leave",reference,payload.void_request_id)["reason"]
             calc=calculation_for_row(con,row)
-            restored=void_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calc,actor,reason)
+            kind=effective_leave_type(row["leave_type"],row["details"])
+            if is_maternity(row):
+                info=calc.get("maternity_verified")
+                if not info or info.get("manual_reconciliation"):
+                    raise HTTPException(409,"Verify the historical maternity case and reconcile Central Office records before voiding.")
+                require_no_dependent_case(con,row,calc)
+                if info.get("kind")=="extension" and info.get("pay")=="credits":
+                    if not calc.get("verified_credit_split"):
+                        raise HTTPException(409,"Historical extension deductions are not verified. Reconcile the original credit ledger before voiding.")
+                    kind="Sick Leave"
+            restored=void_verified_utilization(con,row,kind,calc,actor,reason)
             if payload.void_request_id is not None:
                 decide_request(con,"leave",reference,payload.void_request_id,"approved",actor)
             calc["voided_utilization"]={"restored_credits":restored,"reason":reason}
@@ -641,22 +679,87 @@ def resolve_leave_outcome(reference,payload,actor):
                     raise HTTPException(422,"Verify applicable supporting documents together with actual utilization.")
                 con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
                     VALUES(?,?,?,?,?)""",(reference,"hr",actor,"supporting_documents_verified","; ".join(requirements)))
-            calc=sick_completion(con,row,calculation_for_row(con,row),payload)
-            post_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calc,actor)
-            if row["leave_type"]=="Sick Leave":
+            if is_maternity(row):
+                calc=complete_maternity(con,row,calculation_for_row(con,row),payload,actor)
                 store_completed_calculation(con,reference,calc)
+            else:
+                if payload.maternity_credit_days is not None:
+                    raise HTTPException(422,"Maternity extension credits apply only to maternity leave.")
+                calc=sick_completion(con,row,calculation_for_row(con,row),payload)
+                post_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calc,actor)
+                if row["leave_type"]=="Sick Leave":
+                    store_completed_calculation(con,reference,calc)
             event="utilization_confirmed"
         else:
             if not state["cancellation_requested"] or state["utilization_confirmed"]:
                 raise HTTPException(409,"No unresolved cancellation request.")
             event="cancelled" if action=="approve_cancellation" else "cancellation_declined"
             if event=="cancelled":
+                if is_maternity(row):
+                    if not payload.signed_decision_verified or len(payload.note.strip())<3:
+                        raise HTTPException(422,"Record the authorized maternity cancellation decision and reason. Cancellation does not extinguish statutory entitlement.")
+                    require_no_dependent_case(con,row,calculation_for_row(con,row))
+                    # Attendance evidence and actual benefit use must be checked by HR; no automatic credit reversal.
                 con.execute("UPDATE leave_applications SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE reference=?",(reference,))
         con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
                        VALUES(?,?,?,?,?)""",(reference,"hr",actor,event,payload.note))
     return get_leave(reference)
 
+def complete_maternity(con,row,calc,payload,actor):
+    info=calc.get("maternity_verified")
+    if not info:
+        raise HTTPException(409,"Verify the maternity case before confirming utilization.")
+    if info.get("manual_reconciliation"):
+        raise HTTPException(409,"This exceptional case requires separate Central Office reconciliation; automatic completion is disabled.")
+    if payload.actual_dates is not None:
+        raise HTTPException(422,"Maternity leave cannot use the ordinary partial-utilization adjustment.")
+    # Do not silently shorten a continuous statutory entitlement on attendance
+    # evidence. HR must resolve any real work activity separately.
+    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    days=[(start+timedelta(days=i)).isoformat() for i in range((end-start).days+1)]
+    conflicts=sick_attendance_conflicts(con,row,days)
+    if conflicts:
+        raise HTTPException(409,"Attendance evidence conflicts with maternity coverage. Reconcile actual work activity before confirming; do not reduce the statutory entitlement automatically.")
+    if info.get("kind")=="extension" and info.get("pay")=="credits":
+        fresh=compute_from_calendar(con,"Sick Leave",start,end,"full",row["employee_code"])
+        if (fresh.get("working_days_provisional") or fresh.get("working_days") is None or
+                any("Work calendar changes" in w for w in fresh["warnings"]) or
+                fresh.get("working_days")!=payload.maternity_credit_days):
+            raise HTTPException(409,"Verify the official work calendar and enter the authorized chargeable credit days. No credits were posted.")
+        fresh["verified_utilization_dates"]=fresh["chargeable_dates"]
+        fresh["verified_utilization_days"]=fresh["working_days"]
+        fresh["authorized_unpaid_days"]=payload.authorized_unpaid_days
+        post_verified_utilization(con,row,"Sick Leave",fresh,actor)
+        calc["verified_credit_split"]=fresh["verified_credit_split"]
+        calc["extension_charge_days"]=fresh["verified_utilization_days"]
+        calc["extension_charge_dates"]=fresh["chargeable_dates"]
+    elif payload.maternity_credit_days is not None or payload.authorized_unpaid_days:
+        raise HTTPException(422,"Ordinary credit deductions apply only to a verified paid maternity extension.")
+    calc["verified_maternity_utilization"]=True
+    return calc
+
+def verify_existing_maternity(reference,payload,actor):
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row=con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()
+        if not row: raise HTTPException(404,"Leave application not found.")
+        state=lifecycle(con,row)
+        calc=calculation_for_row(con,row)
+        if (not is_maternity(row) or row["status"]!="approval_recorded" or state["utilization_voided"]
+                or state["cancellation_requested"] or calc.get("maternity_verified")):
+            raise HTTPException(409,"Only a previously approved, unverified maternity case may be reviewed here.")
+        fresh=compute_from_calendar(con,effective_leave_type(row["leave_type"],row["details"]),date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
+        calc["maternity_verified"]=validate_decision(con,row,fresh,payload.maternity)
+        if state["utilization_confirmed"]:
+            calc["maternity_verified"]["historical"]=True
+        store_completed_calculation(con,reference,calc)
+        con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note,decision_reference)
+            VALUES(?,?,?,?,?,?)""",(reference,"hr",actor,"maternity_case_verified","Historical case reviewed; no retroactive credit posting.",payload.maternity.authority))
+    return get_leave(reference)
+
 def review_leave(reference,payload,actor):
+    if payload.action=="verify_maternity":
+        return verify_existing_maternity(reference,payload,actor)
     if payload.action in ("confirm_utilization","approve_cancellation","decline_cancellation","defer_leave","void_completed_leave","decline_void"):
         return resolve_leave_outcome(reference,payload,actor)
     transitions = {"recommend":("pending","recommended"),"recommend_disapproval":("pending","recommended"),"return":(("pending","recommended"),"returned"),
@@ -672,6 +775,17 @@ def review_leave(reference,payload,actor):
         state=lifecycle(con,row)
         if row["status"] not in allowed_before or state["cancellation_requested"]:
             raise HTTPException(409,"Application status changed or cancellation is pending. Reopen the record.")
+        if payload.maternity is not None and not is_maternity(row):
+            raise HTTPException(422,"Maternity verification applies only to maternity cases.")
+        if payload.maternity_credit_days is not None:
+            raise HTTPException(422,"Maternity credit days apply only after utilization.")
+        if payload.action=="record_approved" and is_maternity(row):
+            calc=calculation_for_row(con,row)
+            fresh=compute_from_calendar(con,effective_leave_type(row["leave_type"],row["details"]),date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
+            calc["maternity_verified"]=validate_decision(con,row,fresh,payload.maternity)
+            store_completed_calculation(con,reference,calc)
+            con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note,decision_reference)
+                VALUES(?,?,?,?,?,?)""",(reference,"hr",actor,"maternity_case_verified","Entitlement and pay treatment verified.",payload.maternity.authority))
         combined=payload.action=="record_approved" and state["can_approve_and_complete"]
         if combined and not payload.utilization_verified:
             raise HTTPException(422,"Verify actual full leave utilization together with the signed decision.")

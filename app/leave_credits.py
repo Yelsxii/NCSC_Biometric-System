@@ -20,6 +20,11 @@ BUCKETS = {"vacation":"Vacation Leave","sick":"Sick Leave","wellness":"Wellness 
            "emergency":"Special Emergency (Calamity) Leave"}
 TYPE_BUCKET = {label:key for key,label in BUCKETS.items()} | {"Mandatory/Forced Leave":"vacation"}
 ANNUAL_CAP = {"wellness":5,"special_privilege":3,"solo_parent":7,"emergency":5}
+# Unverified maternity filings and credit-funded extensions may affect SL/VL.
+# Verified basic benefits and unpaid extensions never reserve ordinary credits.
+MATERNITY_CREDIT_RISK = """(a.leave_type='Maternity Leave' AND NOT EXISTS(
+    SELECT 1 FROM leave_computations mc WHERE mc.reference=a.reference AND
+    CASE WHEN json_valid(mc.calculation_json) THEN json_extract(mc.calculation_json,'$.maternity_verified.pay') END IN ('full','without_pay')))"""
 
 def today():
     return datetime.now(timezone(timedelta(hours=8))).date()
@@ -61,10 +66,10 @@ def has_unreconciled_approval(con,code,bucket,year,snapshot):
     types=[k for k,v in TYPE_BUCKET.items() if v==bucket]
     placeholders=",".join("?" for _ in types)
     row=con.execute(f"""SELECT 1 FROM leave_applications a WHERE employee_code=?
-      AND leave_type IN ({placeholders}) AND status='approval_recorded' AND (updated_at>=? OR end_date>?)
+      AND (leave_type IN ({placeholders}) OR (? IN ('sick','vacation') AND {MATERNITY_CREDIT_RISK})) AND status='approval_recorded' AND (updated_at>=? OR end_date>?)
       AND NOT EXISTS (SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed')
       AND (?=0 OR substr(start_date,1,4)=CAST(? AS TEXT)) LIMIT 1""",
-      (code,*types,snapshot["recorded_at"],snapshot["as_of"],year,year)).fetchone()
+      (code,*types,bucket,snapshot["recorded_at"],snapshot["as_of"],year,year)).fetchone()
     # Same-second certification/approval is deliberately conservative.
     return bool(row)
 
@@ -180,11 +185,12 @@ def post_verified_utilization(con,row,kind,calc,actor):
         types.append("Sick Leave")
     older=con.execute(f"""SELECT 1 FROM leave_applications a WHERE a.employee_code=? AND a.reference<>?
         AND a.status='approval_recorded' AND (a.leave_type IN ({','.join('?' for _ in types)})
+        OR (? IN ('sick','vacation') AND {MATERNITY_CREDIT_RISK})
         OR (?='wellness' AND a.leave_type='Others' AND lower(trim(a.details))='wellness leave'))
         AND a.start_date<=? AND (a.end_date>? OR a.updated_at>=?)
         AND (?=0 OR substr(a.start_date,1,4)=CAST(? AS TEXT))
         AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') LIMIT 1""",
-        (code,ref,*types,bucket,last_charge,snap["as_of"],snap["recorded_at"],year,year)).fetchone()
+        (code,ref,*types,bucket,bucket,last_charge,snap["as_of"],snap["recorded_at"],year,year)).fetchone()
     if older:
         raise HTTPException(409,"Resolve earlier or overlapping approved leave first.")
     balance_units=int(Decimal(str(snap["balance"]))*1000)
@@ -198,9 +204,9 @@ def post_verified_utilization(con,row,kind,calc,actor):
         vacation=latest(con,code,"vacation",0)
         if not vacation or first_charge<=vacation["as_of"]:
             raise HTTPException(409,"HR must reconcile the certified Vacation Leave balance before Sick Leave fallback.")
-        pending_vl=con.execute("""SELECT 1 FROM leave_applications a WHERE a.employee_code=?
+        pending_vl=con.execute(f"""SELECT 1 FROM leave_applications a WHERE a.employee_code=?
             AND a.reference<>? AND a.status='approval_recorded'
-            AND a.leave_type IN ('Vacation Leave','Mandatory/Forced Leave','Sick Leave')
+            AND (a.leave_type IN ('Vacation Leave','Mandatory/Forced Leave','Sick Leave') OR {MATERNITY_CREDIT_RISK})
             AND a.start_date<=? AND (a.end_date>? OR a.updated_at>=?)
             AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference
                 AND e.action='utilization_confirmed') LIMIT 1""",
@@ -450,7 +456,7 @@ CASE_BENEFITS = (
     ("other","Others"),
 )
 CASE_STATUS_PRIORITY={"ongoing":0,"scheduled":1,"pending":2,"recommended":3,
-                      "cancellation_requested":0,"period_ended":4,"utilization_confirmed":5,"needs_review":6,"returned":7,"disapproved":8,"cancelled":9,"deferred":9}
+                      "cancellation_requested":0,"period_ended":4,"utilization_confirmed":5,"needs_review":6,"returned":7,"disapproved":8,"cancelled":9,"deferred":9,"voided":9}
 
 def case_benefits(con,code,year,*,through=None):
     """Read-only HR view. A recorded approval is not proof of actual utilization.
@@ -509,11 +515,20 @@ def case_benefits(con,code,year,*,through=None):
             elif status not in ("pending","recommended","returned","cancelled","deferred"):
                 case["status"]="needs_review"
         outcome=con.execute("""SELECT action FROM leave_application_events WHERE reference=?
-            AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed')
+            AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed','utilization_voided')
             ORDER BY rowid DESC LIMIT 1""",(row["reference"],)).fetchone()
         if outcome and status in ("approval_recorded","recommended"):
             if outcome["action"] in ("cancellation_requested","utilization_confirmed"):
                 case["status"]=outcome["action"]
+        if outcome and outcome["action"]=="utilization_voided":
+            case["status"]="voided"
+            case["elapsed_calendar_days"]=None
+        elif key in ("maternity","allocated_maternity"):
+            try: info=json.loads(row["calculation_json"] or "{}").get("maternity_verified")
+            except (ValueError,TypeError,AttributeError): info=None
+            if (status=="approval_recorded" and (not info or info.get("manual_reconciliation"))) or status=="deferred":
+                case["status"]="needs_review"
+                case["elapsed_calendar_days"]=None
         groups[key]["filings"].append(case)
     for group in groups.values():
         if group["filings"]:
