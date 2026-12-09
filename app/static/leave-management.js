@@ -1240,11 +1240,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function groupSickConflicts(row,dates){
     const groups=[];
     for(const day of [...new Set(dates)].sort()){
-      const sources=[...new Set(row.utilization_attendance_conflicts?.[day]||[])].sort();
-      if(!sources.length)continue;
-      const prior=groups[groups.length-1],key=JSON.stringify(sources);
-      if(prior&&prior.key===key&&Date.parse(day)-Date.parse(prior.end)===86400000)prior.end=day;
-      else groups.push({start:day,end:day,sources,key});
+      if(!row.utilization_attendance_conflicts?.[day]?.length)continue;
+      const prior=groups[groups.length-1];
+      if(prior&&Date.parse(day)-Date.parse(prior.end)===86400000)prior.end=day;
+      else groups.push({start:day,end:day});
     }
     return groups;
   }
@@ -1274,7 +1273,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const active=a.dates.has(day),sources=a.row.utilization_attendance_conflicts?.[day]||[];
       button.setAttribute("aria-pressed",String(active));button.disabled=busy;
       button.dataset.conflict=String(sources.length>0);
-      const detail=sources.length?" — Attendance conflict: "+sources.join(", "):"";
+      const detail=sources.length?" — Attendance conflict":"";
       button.title=dateText(day)+detail;
       button.setAttribute("aria-label",dateText(day)+detail);
       button.querySelector(".leave-adjust-tick").textContent=sources.length?"!":"✓";
@@ -1286,14 +1285,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     a.conflictText.textContent=count?"Attendance conflict · "+adjustmentDays(count):"Attendance conflicts · excluded";
     const groups=groupSickConflicts(a.row,count?conflicting:allConflicts);
     const first=groups[0];
-    a.conflictCaption.textContent=first?conflictDateRange(first.start,first.end)+" · "+first.sources.join(" / ")+(groups.length>1?" · +"+(groups.length-1)+" more":""):"";
-    a.conflictInstruction.textContent=count?(a.adjustable?"Reconcile attendance or select only verified absence dates.":"Reconcile attendance or return the application for correction."):"Conflicting dates are excluded from the current utilization selection.";
+    a.conflictCaption.textContent=first?conflictDateRange(first.start,first.end)+(groups.length>1?" · +"+(groups.length-1)+" more":""):"";
+    a.conflictInstruction.textContent=count?(a.adjustable?"Verify attendance records and confirm only actual leave dates.":"Attendance discrepancies must be resolved before approval. Return the application if correction is required."):"Conflicting dates have been excluded from the proposed utilization.";
     a.conflictSources.replaceChildren();
-    for(const day of allConflicts){
-      const item=document.createElement("div");
-      const label=document.createElement("span"),sources=document.createElement("span");
-      label.textContent=dateText(day);sources.textContent=a.row.utilization_attendance_conflicts[day].join(" · ")+(a.dates.has(day)?"":" · Excluded");
-      item.dataset.selected=String(a.dates.has(day));item.append(label,sources);a.conflictSources.append(item);
+    for(const group of [{dates:conflicting,selected:true},{dates:allConflicts.filter(day=>!a.dates.has(day)),selected:false}]){
+      for(const range of groupSickConflicts(a.row,group.dates)){
+        const item=document.createElement("div");
+        const label=document.createElement("span"),status=document.createElement("span");
+        label.textContent=conflictDateRange(range.start,range.end);
+        status.textContent=group.selected?"":"Excluded";
+        item.dataset.selected=String(group.selected);item.append(label,status);a.conflictSources.append(item);
+      }
     }
     a.conflictButton.disabled=busy;
     a.used.textContent=est.used+" of "+adjustmentDays(a.options.length*(a.row.session==="full"?1:.5));
@@ -1304,10 +1306,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     a.vacation.line.hidden=!(est.vacation>0);
     a.vacation.value.textContent=adjustmentDays(est.vacation||0);
     a.unpaidRow.hidden=!(est.unpaid>0);
-    a.unpaidHint.textContent=est.unpaid>0?"Expected: "+adjustmentDays(est.unpaid)+". Match the signed decision.":"";
+    a.unpaidHint.textContent=est.unpaid>0?"Required: "+adjustmentDays(est.unpaid)+", subject to the signed decision.":"";
     if(a.unpaidRow.hidden)a.unpaid.value="";
     a.note.hidden=est.ready&&a.dates.size>0;
-    a.note.textContent=!a.dates.size?"Select at least one utilized date, or use cancellation/deferment if none were used.":"Certified balances or work dates require HR reconciliation.";
+    a.note.textContent=!a.dates.size?"No leave utilization recorded. Defer the filing if the leave was not utilized.":"Leave credits or chargeable dates require verification.";
     const unpaidMissing=est.unpaid>0&&(a.unpaid.value===""||Number(a.unpaid.value)!==est.unpaid);
     a.showReadOnlyPanel=!!count||!est.ready||est.unpaid>0;
     a.summary.hidden=!a.adjustable||a.expanded||(!count&&!adjusted&&!unpaidMissing&&a.dates.size>0);
@@ -1367,7 +1369,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     conflictDetails.id="leave-conflict-details";conflictButton.setAttribute("aria-controls",conflictDetails.id);
     conflictDetails.setAttribute("aria-hidden","true");conflictNote.dataset.expanded="false";
     conflictCopy.append(conflictText,conflictCaption);conflictButton.append(alert,conflictCopy,chevron);
-    conflictSources.setAttribute("aria-label","Attendance evidence by date");
+    conflictSources.setAttribute("aria-label","Affected leave dates");
     conflictInner.append(conflictInstruction,conflictSources);conflictDetails.append(conflictInner);
     conflictNote.append(conflictButton,conflictDetails);
     conflictButton.addEventListener("click",()=>{
@@ -1375,7 +1377,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       conflictNote.dataset.expanded=String(expanded);conflictButton.setAttribute("aria-expanded",String(expanded));
       conflictDetails.setAttribute("aria-hidden",String(!expanded));
     });
-    if(adjustable)panel.append(top,make("small","leave-adjust-hint","Select only the dates utilized."),grid);
+    if(adjustable)panel.append(top,make("small","leave-adjust-hint","Select the actual leave dates."),grid);
     panel.append(conflictNote);
     if(adjustable)panel.append(unusedLine);
     panel.append(unpaidRow,note);section.append(panel);
