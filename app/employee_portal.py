@@ -1018,7 +1018,7 @@ def employee_leave_document(reference: str,response: Response,print_ready: bool=
     import json
     response.headers["Cache-Control"] = "no-store"
     row=get_leave(reference,user["employee_code"])
-    allowed=row["status"] in ("pending", "recommended", "approval_recorded") and not row["cancellation_requested"]
+    allowed=row["status"] in ("pending", "recommended", "approval_recorded") and not row["cancellation_requested"] and not row["void_requested"]
     if print_ready and download_ready:
         raise HTTPException(400,"Select either printing or downloading.")
     if (print_ready or download_ready) and not allowed:
