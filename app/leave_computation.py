@@ -18,6 +18,13 @@ MATERNITY_BASES = {
     "30-day extension": 30,
     "Other HR-verified arrangement": None,
 }
+MATERNITY_KINDS = {
+    "105-day entitlement": "live",
+    "120-day solo parent entitlement": "solo",
+    "60-day entitlement": "loss",
+    "30-day extension": "extension",
+    "Other HR-verified arrangement": "exception",
+}
 STRICT_WORK_LIMITS = {"Paternity Leave": 7, "Special Privilege Leave": 3,
                       "Solo Parent Leave": 7}
 VALIDATION_VERSION = "2026-12-07-v8"
@@ -86,7 +93,10 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             base = MATERNITY_BASES[detail_option]
             if allocated_days and base not in (105,120):
                 raise ValueError("Allocation applies to live childbirth.")
-            if base is not None and days != base-allocated_days:
+            if detail_option == "30-day extension":
+                if not 1 <= days <= 30:
+                    raise ValueError("Select an extension of 1 to 30 calendar days.")
+            elif base is not None and days != base-allocated_days:
                 raise ValueError(f"Select exactly {base-allocated_days} calendar days for this maternity leave option.")
         candidates = [(base,base-days) for base in (105,120) if 0 <= base-days <= 7]
         standard = 1<=days<=30 or days==60 or bool(candidates)
@@ -96,13 +106,20 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             # Preserve access to legitimate nonstandard arrangements, including
             # remaining benefits and agency-specific cases. Never auto-certify.
             calculation["warnings"].append("Nonstandard maternity duration requires HR verification.")
-        elif candidates and candidates[0][1]:
+        elif not detail_option and candidates and candidates[0][1]:
             calculation["warnings"].append("If the reduced period is due to allocation, submit Form 6a for HR verification.")
-        if 1<=days<=30:
+        if 1<=days<=30 and not detail_option:
             calculation["warnings"].append("A short maternity period requires verification of an authorized extension or exceptional case.")
+        if detail_option=="30-day extension":
+            calculation["warnings"].append("Submit the written extension notice or applicable emergency documentation to HR.")
         if detail_option:
             calculation["maternity_basis"] = detail_option
             calculation["allocated_days"] = allocated_days
+            calculation["maternity_declared"] = {
+                "kind": MATERNITY_KINDS[detail_option],
+                "allocated_days": allocated_days,
+                "calendar_days": days,
+            }
         elif candidates:
             calculation["possible_maternity_base"] = candidates[0][0]
             calculation["possible_allocated_days"] = candidates[0][1]
