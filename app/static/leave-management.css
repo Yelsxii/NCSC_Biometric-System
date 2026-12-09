@@ -1401,12 +1401,12 @@
 .filing-void-reason-display small{color:#6b7890;font-size:11px}
 .filing-void-reason-display strong{color:#344763;font-size:12px;font-weight:600;white-space:pre-wrap}
 .filing-void-review-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.filing-void-review-actions>.button.primary:not(:disabled),.filing-void-dialog .app-dialog-footer>.button.primary:not(:disabled){background:#e9c987;color:#67460f;border-color:transparent}
-.filing-void-art{display:grid;place-items:center;margin:0 auto 10px;width:70px;height:70px;border-radius:20px;background:#f5ead2;color:#a77b32}
-.filing-void-art svg{width:36px;height:36px}
-.filing-void-reason{width:100%;text-align:left;display:grid;gap:5px}
-.filing-void-reason label{font-size:12px;font-weight:600;color:#52688a}
-.filing-void-reason textarea{box-sizing:border-box;width:100%;border:1px solid #e2d6bd;border-radius:8px;background:#fffaf2;color:#594524;padding:8px 10px;resize:vertical;font:inherit}
+.filing-void-review-actions>.button.primary:not(:disabled){background:#e9c987;color:#67460f;border-color:transparent}
+#filing-void-request-dialog .filing-void-reason{width:100%;text-align:left;display:grid;gap:5px;margin:12px auto 0;max-width:252px}
+#filing-void-request-dialog .filing-void-reason label{font-size:11.5px;font-weight:600;color:#52688a}
+#filing-void-request-dialog .filing-void-reason textarea{box-sizing:border-box;width:100%;min-height:65px;max-height:140px;border:1px solid #e2d6bd;border-radius:8px;background:#fffaf2;color:#594524;padding:8px 10px;resize:vertical;font:inherit;font-size:11.5px;line-height:1.45;transition:background .18s,border-color .18s}
+#filing-void-request-dialog .filing-void-reason textarea:focus{border-color:#cba050;outline:2px solid #eddbb5;outline-offset:1px}
+#filing-void-request-dialog .filing-void-reason textarea::placeholder{color:#8c8170}
 .filing-void-correction{font-size:11px;color:#667b98;text-align:right}
 .filing-void-correction summary{cursor:pointer}
 .filing-void-correction button{margin-top:6px;font-size:11px;color:#805616}
