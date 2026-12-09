@@ -87,9 +87,14 @@ def case_context(con, code, number, exclude=None):
             "dates":sorted(dates)}
 
 
-def validate_request(con,code,number,delivery_date,calc,exclude=None):
+def validate_request(con,code,number,delivery_date,calc,exclude=None,maternity_end=None):
     if number not in (1,2,3,4): fail("Select the applicable first through fourth delivery.")
     dates=requested_dates(calc)
+    if maternity_end is not None:
+        if delivery_date is None or maternity_end<delivery_date:
+            fail("The declared maternity leave end must not precede the delivery date.")
+        if any(d>maternity_end.isoformat() for d in dates):
+            fail("Paternity Leave cannot extend beyond the declared maternity leave end date.")
     context=case_context(con,code,number,exclude)
     if set(dates).intersection(context["dates"]):
         fail("Paternity Leave is already reserved for one or more selected dates.")
@@ -124,6 +129,13 @@ def verify_approval(con,row,saved,fresh,decision):
     start,end=decision.window_start.isoformat(),decision.window_end.isoformat()
     if any(not start<=d<=end for d in dates):
         fail("The requested working dates must be within the signed authorized period.")
+    declared_end=declared.get("maternity_end")
+    if declared_end and any(d>declared_end for d in dates):
+        fail("The requested dates exceed the employee-declared maternity leave period. Return for correction.")
+    # HR may establish a shorter actual period than declared, or a corrected
+    # longer period based on official records. No guessed statutory cutoff.
+    if not start<=declared["delivery_date"]<=end:
+        fail("The authorized period must include the declared delivery date. Reconcile a changed delivery date with HR.")
     if ctx["window_start"] and (start,end,decision.prior_days)!=(ctx["window_start"],ctx["window_end"],ctx["prior_days"]):
         fail("Use the same authorized period and outside-system usage for this delivery. Contact HR for corrections.")
     if ctx["used"]+ctx["reserved"]+decision.prior_days+len(dates)>CAP:
