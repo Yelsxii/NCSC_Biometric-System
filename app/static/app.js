@@ -2051,7 +2051,7 @@ let adminAjaArchived=false,hrArchiveSelection=null,hrAjaBulkRestoring=false;
 let adminAjaRows=[],adminAjaReady=false,adminAjaTimer=null,adminAjaRequest=0,adminAjaLoading=false,adminAjaFilterControl=null,adminAjaBusy=false;
 let adminAjaPages=[],adminAjaPage=0,adminAjaZoom=1,adminAjaFit=true,adminAjaReview=null,adminAjaReviewSaving=false,adminAjaPreviewRequest=null;
 const adminAjaApi='/api/admin/aja/filings';
-const ajaStatusLabels={pending_authorization:'Pending authorization',authorized:'Authorized',authorization_denied:'Not authorized',scheduled:'Scheduled',awaiting_completion:'Awaiting completion',plan_cancelled:'Plan cancelled',awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending'};
+const ajaStatusLabels={pending_authorization:'Pending authorization',authorized:'Authorized',authorization_denied:'Not authorized',scheduled:'Scheduled',awaiting_completion:'Awaiting completion',plan_cancelled:'Plan cancelled',awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending',void_pending:'Void requested',voided:'Voided'};
 function ajaStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(ajaStatusLabels[status]||'For review');}
 function ajaCancellationKind(f){
   return f.status==='cancelled'?(f.cancellation_request?.decision==='confirmed'?'late':'early'):'';
@@ -2117,7 +2117,7 @@ function adminAjaTime(value){
 }
 // Match the available HR controls, not the unread state or the display label.
 function adminAjaActionLabel(f){
-  return f.can_authorize||f.status==='awaiting_signatures'||f.status==='cancellation_pending'?'Review':'View';
+  return f.can_authorize||f.status==='awaiting_signatures'||f.status==='cancellation_pending'||f.void_requested?'Review':'View';
 }
 function renderAdminAja(){
   const term=$('admin-aja-search').value.trim().toLowerCase();
@@ -2309,6 +2309,7 @@ function displayAdminAjaReview(f,animateVerification=false){
     }
   }
   result.classList.toggle('hidden',!result.childElementCount);
+  FilingVoid.reviewPanel($('admin-aja-preview-dialog').querySelector('.admin-aja-review-panel'),'aja',f,(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)}),decision=>{closeAdminAjaPreview();toast(decision==='approved'?'AJA voided.':'Void request declined.');void loadAdminAja();});
   $('admin-aja-verified').checked=false;adminAjaReviewError('');updateAdminAjaReviewButtons();
 }
 async function openAdminAjaDocument(reference,owner){
@@ -2437,7 +2438,7 @@ function updateHrArchiveNavigation(){
 }
 function hrModalArchiveState(f){
   // Never use the employee's archived flag for HR actions.
-  const allowed=['approved','cancelled','plan_cancelled','authorization_denied','disapproved','returned'].includes(f.status);
+  const allowed=['approved','cancelled','plan_cancelled','authorization_denied','disapproved','returned','voided'].includes(f.status);
   return {allowed,archived:allowed&&f.hr_archived===true};
 }
 function updateHrModalArchive(f){
@@ -2472,8 +2473,8 @@ async function changeHrArchive(){
 
 let adminTravelRows=[],adminTravelVersion=0,adminTravelReady=false,adminTravelBusy=false,adminTravelSelected=null;
 let adminTravelArchived=false,adminTravelSelection=null,adminTravelBulkBusy=false;
-const adminTravelArchiveEligible=r=>["approved","disapproved","cancelled"].includes(r.status);
-const adminTravelLabels={pending:'Pending verification',approved:'Verified',disapproved:'Declined',cancelled:'Cancelled'};
+const adminTravelArchiveEligible=r=>["approved","disapproved","cancelled","voided"].includes(r.status);
+const adminTravelLabels={pending:'Pending verification',approved:'Verified',disapproved:'Declined',cancelled:'Cancelled',void_pending:'Void requested',voided:'Voided'};
 function adminTravelPeriod(r){return r.start_date===r.end_date?adminAjaDate(r.start_date):adminAjaDate(r.start_date)+' – '+adminAjaDate(r.end_date);}
 function renderAdminTravel(){
   const host=$('admin-travel-rows'),term=$('admin-travel-search').value.trim().toLowerCase(),filter=$('admin-travel-filter').value;
@@ -2485,7 +2486,7 @@ function renderAdminTravel(){
     const employee=tr.insertCell(),name=document.createElement('strong'),dept=document.createElement('small');employee.className='admin-aja-employee-cell';name.textContent=r.employee_name;dept.textContent=r.department||'—';employee.append(name,dept);
     [formatTravelOrderNumber(r.order_number),adminAjaFiled(r.filed_at),adminTravelPeriod(r),r.destination].forEach((value,index)=>{const cell=tr.insertCell();cell.className=index===0?'id-cell admin-aja-reference-cell':'department-name';cell.textContent=value;});
     const badge=document.createElement('span');badge.className='travel-status';badge.dataset.status=r.status;badge.textContent=adminTravelLabels[r.status]||r.status;tr.insertCell().append(badge);
-    const cell=tr.insertCell(),btn=document.createElement('button');cell.className='directory-action-cell';btn.type='button';btn.className='button '+(r.status==='pending'?'primary':'outline')+' row-action admin-aja-review-action';btn.dataset.actionKind=r.status==='pending'?'review':'view';btn.textContent=r.status==='pending'?'Review':'View';btn.addEventListener('click',()=>openAdminTravel(r));cell.append(btn);tr.addEventListener('dblclick',e=>{if(!e.target.closest('button')&&!$('admin-travel-dialog').open)openAdminTravel(r);});
+    const cell=tr.insertCell(),btn=document.createElement('button');cell.className='directory-action-cell';btn.type='button';btn.className='button '+(r.status==='pending'||r.void_requested?'primary':'outline')+' row-action admin-aja-review-action';btn.dataset.actionKind=r.status==='pending'||r.void_requested?'review':'view';btn.textContent=r.status==='pending'||r.void_requested?'Review':'View';btn.addEventListener('click',()=>openAdminTravel(r));cell.append(btn);tr.addEventListener('dblclick',e=>{if(!e.target.closest('button')&&!$('admin-travel-dialog').open)openAdminTravel(r);});
   });const unread=scoped.filter(r=>r.unread).length;$('admin-travel-count').textContent=rows.length+' of '+scoped.length+' filings'+(unread?' · '+unread+' unread':'');
   $('admin-travel-archive-back').hidden=!adminTravelArchived;$('admin-travel-archive-toggle').hidden=adminTravelArchived;
   $('admin-travel-history-title').textContent=adminTravelArchived?'Archived Travel Orders':'Travel Orders';adminTravelSelection?.sync();
@@ -2513,6 +2514,7 @@ function openAdminTravel(r){
   const status=$('admin-travel-dialog-status');status.hidden=false;status.dataset.status=r.status;status.textContent=adminTravelLabels[r.status];
   const pending=r.status==='pending';$('admin-travel-confirm-wrap').hidden=!pending;$('admin-travel-confirm').checked=false;
   $('admin-travel-footer').hidden=!pending;$('admin-travel-approve').hidden=!pending;$('admin-travel-approve').disabled=true;$('admin-travel-decline').hidden=!pending;
+  FilingVoid.reviewPanel($('admin-travel-dialog').querySelector('.travel-preview-panel'),'travel',r,(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)}),decision=>{$('admin-travel-dialog').close();toast(decision==='approved'?'Travel Order voided.':'Void request declined.');void loadAdminTravel();});
   $('admin-travel-dialog').showModal();
   if(r.unread){
     const owner=session;
