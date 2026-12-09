@@ -1,0 +1,122 @@
+"""Per-delivery Paternity Leave tracking. RA 8187 and CSC MC 05, s. 2021, Sec. 19.
+
+Case numbers are employee declarations, not proof of eligibility. HR verifies
+the delivery, the authorized leave window and prior usage. Each Form 6 retains
+one inclusive range. Intermittent claims share the same delivery number.
+"""
+import json
+from datetime import date
+from pydantic import BaseModel, ConfigDict, Field
+from fastapi import HTTPException
+
+PATERNITY = "Paternity Leave"
+CAP = 7
+
+class PaternityDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    window_start: date
+    window_end: date
+    prior_days: int = Field(ge=0, le=7, strict=True)
+
+
+def fail(message):
+    raise HTTPException(422, message)
+
+
+def requested_dates(calc):
+    dates = calc.get("chargeable_dates")
+    if not isinstance(dates, list) or not dates or len(dates)!=len(set(dates)) or len(dates)>CAP:
+        fail("Select one to seven scheduled working days.")
+    return sorted(dates)
+
+
+def case_context(con, code, number, exclude=None):
+    """Reserve pending and approved claims, count actual dates after completion."""
+    reserved=used=prior=0
+    window=None
+    unknown=False
+    dates=set()
+    rows=con.execute("""SELECT a.reference,a.status,c.calculation_json,
+        EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS completed
+        FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
+        WHERE a.employee_code=? AND a.leave_type=? AND a.status IN ('pending','recommended','approval_recorded')
+        AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_voided')""",(code,PATERNITY))
+    for row in rows:
+        if row["reference"]==exclude: continue
+        try:
+            calc=json.loads(row["calculation_json"] or "{}")
+            declared=calc.get("paternity_declared") or {}
+            if not declared:
+                unknown=True
+                continue
+            if declared.get("delivery")!=number: continue
+            verified=calc.get("paternity_verified") or {}
+            if verified:
+                current=(verified["window_start"],verified["window_end"],verified["prior_days"])
+                if window is not None and window!=current:
+                    fail("Existing paternity case has inconsistent authorized records. Contact HR.")
+                window=current
+                prior=current[2]
+            claimed=calc.get("verified_utilization_dates") if row["completed"] else (verified.get("dates") or calc.get("chargeable_dates"))
+            if not isinstance(claimed,list) or not claimed or len(claimed)!=len(set(claimed)) or dates.intersection(claimed):
+                fail("Existing paternity dates require HR reconciliation.")
+            dates.update(claimed)
+            if row["completed"]: used+=len(claimed)
+            else: reserved+=len(claimed)
+        except (ValueError,TypeError,KeyError,AttributeError):
+            fail("Existing paternity records require HR reconciliation.")
+    return {"delivery":number,"used":used,"reserved":reserved,"prior_days":prior,
+            "remaining":max(0,CAP-used-reserved-prior),"window_start":window[0] if window else None,
+            "window_end":window[1] if window else None,"legacy_review":unknown,
+            "dates":sorted(dates)}
+
+
+def validate_request(con,code,number,delivery_date,calc,exclude=None):
+    if number not in (1,2,3,4): fail("Select the applicable first through fourth delivery.")
+    dates=requested_dates(calc)
+    context=case_context(con,code,number,exclude)
+    if set(dates).intersection(context["dates"]):
+        fail("Paternity Leave is already reserved for one or more selected dates.")
+    if len(dates)>context["remaining"]:
+        fail("This delivery has only "+str(context["remaining"])+" working days available after existing filings.")
+    if context["window_start"] and any(not context["window_start"]<=d<=context["window_end"] for d in dates):
+        fail("Select dates within the existing HR-authorized availment period.")
+    if delivery_date is not None:
+        # Prevent accidental reclassification of the same declared event.
+        for row in con.execute("""SELECT c.calculation_json FROM leave_applications a JOIN leave_computations c ON c.reference=a.reference
+            WHERE a.employee_code=? AND a.leave_type=? AND a.reference<>? AND a.status IN ('pending','recommended','approval_recorded')""",(code,PATERNITY,exclude or "")):
+            old=json.loads(row[0]).get("paternity_declared") or {}
+            if old.get("delivery_date")==delivery_date.isoformat() and old.get("delivery")!=number:
+                fail("This delivery date is associated with another delivery number. Contact HR for reconciliation.")
+    return context
+
+
+def verify_approval(con,row,saved,fresh,decision):
+    declared=saved.get("paternity_declared")
+    if not declared: fail("Return this historical filing for delivery declaration or reconcile it with HR.")
+    if decision is None: fail("Record the authorized paternity period and prior usage.")
+    if decision.window_end<decision.window_start: fail("Select a valid authorized availment period.")
+    dates=requested_dates(fresh)
+    if dates!=requested_dates(saved):
+        fail("The working calendar changed. Reconcile the filed dates before approval.")
+    ctx=validate_request(con,row["employee_code"],declared["delivery"],date.fromisoformat(declared["delivery_date"]),fresh,row["reference"])
+    start,end=decision.window_start.isoformat(),decision.window_end.isoformat()
+    if any(not start<=d<=end for d in dates):
+        fail("The requested working dates must be within the signed authorized period.")
+    if ctx["window_start"] and (start,end,decision.prior_days)!=(ctx["window_start"],ctx["window_end"],ctx["prior_days"]):
+        fail("Use the same authorized period and outside-system usage for this delivery. Contact HR for corrections.")
+    if ctx["used"]+ctx["reserved"]+decision.prior_days+len(dates)>CAP:
+        fail("Combined paternity claims and prior usage exceed seven working days for this delivery.")
+    return {"delivery":declared["delivery"],"window_start":start,"window_end":end,
+            "prior_days":decision.prior_days,"dates":dates}
+
+
+def complete(saved,fresh,actual_dates):
+    info=saved.get("paternity_verified")
+    if not info: fail("This paternity case requires HR reconciliation before completion.")
+    if requested_dates(fresh)!=info["dates"]:
+        fail("The work calendar changed. Reconcile the authorized dates before completion.")
+    actual=info["dates"] if actual_dates is None else [d.isoformat() for d in actual_dates]
+    if not actual or len(actual)!=len(set(actual)) or not set(actual)<=set(info["dates"]):
+        fail("Select unique utilized dates within the approved period, or cancel/defer if no leave was used.")
+    return sorted(actual)
