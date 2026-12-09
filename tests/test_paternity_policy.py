@@ -130,3 +130,76 @@ def test_retrospective_uses_workdays():
     from app.paternity_policy import retrospective_dates
     assert retrospective_dates(calc("2026-12-21","2026-12-23"),date(2026,12,22))
     assert not retrospective_dates(calc("2026-12-22","2026-12-23"),date(2026,12,22))
+
+
+def test_cancelled_case_preserves_verified_outside_usage(con):
+    value=calc("2026-12-21")
+    value["paternity_verified"]={"delivery":2,"window_start":"2026-12-19","window_end":"2027-02-01","prior_days":3,"dates":value["chargeable_dates"]}
+    store(con,"C","cancelled",value)
+    ctx=case_context(con,"E",2)
+    assert ctx["reserved"]==0 and ctx["prior_days"]==3 and ctx["remaining"]==4
+
+
+def test_paternity_employee_hr_dtr_workflow(admin):
+    from contextlib import closing
+    from app.db import connect
+    from app.security import hash_password
+    from app.dtr_sources import maternity_filing_days
+    from app.leave_credits import case_benefits
+    client,hr_headers=admin
+    code="paternity-workflow-test"
+    with closing(connect()) as db, db:
+        db.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(code,"Synthetic Employee","Test Division"))
+        db.execute("""INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by)
+            VALUES(?,?,?,?,?,(SELECT id FROM users ORDER BY id LIMIT 1))""",(code,"Synthetic","Employee","Permanent","Officer"))
+        db.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",(code,code,hash_password("local-test-password")))
+        punches=list(map(tuple,db.execute("SELECT * FROM punches")))
+        credits=db.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]
+    login=client.post("/api/employee-portal/login",json={"username":code,"password":"local-test-password"})
+    assert login.status_code==200,login.text
+    headers={"X-CSRF-Token":login.json()["csrf"]}
+    employee="/api/employee-portal/leave/applications"
+    hr="/api/leave/applications"
+    selected=["2025-11-03","2025-11-04","2025-11-06","2025-11-07","2025-11-10"]
+    payload={"leave_type":"Paternity Leave","start_date":selected[0],"end_date":selected[-1],
+        "paternity_delivery":2,"paternity_date":"2025-11-03","paternity_dates":selected}
+    assert client.post(employee,json=payload,headers=headers).status_code==422
+    response=client.post(employee,json=dict(payload,details="Unexpected delivery. Historical synthetic test."),headers=headers)
+    assert response.status_code==201,response.text
+    records=response.json()["applications"]
+    assert len(records)==3
+    refs=[r["reference"] for r in records]
+    listed=client.get(employee).json()["applications"]
+    assert len({r["paternity_batch"] for r in listed})==1
+    assert all(r["retrospective_paternity"] for r in listed)
+    assert all("details" not in r for r in listed)
+    with closing(connect()) as db:
+        assert not maternity_filing_days(db,code,selected[0],"2025-11-11","2026-12-10")
+        assert case_context(db,code,2)["reserved"]==5
+    decision={"action":"record_approved","signed_decision_verified":True,"supporting_documents_verified":True,
+        "paternity":{"window_start":"2025-11-01","window_end":"2025-12-31","prior_days":0}}
+    for ref in refs:
+        r=client.post(hr+"/"+ref+"/review",json=decision,headers=hr_headers)
+        assert r.status_code==200,r.text
+    with closing(connect()) as db:
+        assert set(maternity_filing_days(db,code,selected[0],"2025-11-11","2026-12-10"))==set(selected)
+    r=client.post(hr+"/"+refs[0]+"/review",json={"action":"confirm_utilization","utilization_verified":True,"actual_dates":[selected[0]]},headers=hr_headers)
+    assert r.status_code==200,r.text
+    r=client.post(employee+"/"+refs[1]+"/cancel",json={"expected_status":"approval_recorded"},headers=headers)
+    assert r.status_code==200,r.text
+    with closing(connect()) as db:
+        assert set(maternity_filing_days(db,code,selected[0],"2025-11-11","2026-12-10"))=={selected[0],selected[2],selected[3],selected[4]}
+    r=client.post(hr+"/"+refs[1]+"/review",json={"action":"approve_cancellation","utilization_verified":True},headers=hr_headers)
+    assert r.status_code==200,r.text
+    r=client.post(hr+"/"+refs[2]+"/review",json={"action":"defer_leave","utilization_verified":True,"note":"Unused test dates"},headers=hr_headers)
+    assert r.status_code==200,r.text
+    with closing(connect()) as db:
+        assert set(maternity_filing_days(db,code,selected[0],"2025-11-11","2026-12-10"))=={selected[0]}
+        ctx=case_context(db,code,2)
+        assert ctx["used"]==1 and ctx["reserved"]==0
+        for year in (2025,2026):
+            group=next(g for g in case_benefits(db,code,year) if g["key"]=="paternity")
+            assert group["lifetime"] and len(group["filings"])==3
+            assert group["delivery_cases"][1]["used"]==1
+        assert db.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]==credits
+        assert list(map(tuple,db.execute("SELECT * FROM punches")))==punches
