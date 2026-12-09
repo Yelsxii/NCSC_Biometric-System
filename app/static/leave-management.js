@@ -5,8 +5,8 @@
   const $=id=>document.getElementById(id), form=$("leave-form"), admin=!form;
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
   const labels={"pending":"For approval","recommended":"For approval","returned":"Returned","approval_recorded":"Approved","disapproval_recorded":"Disapproved","cancelled":"Cancelled","deferred":"Deferred"};
-  const statusKey=r=>r.cancellation_requested?(r.cancellation_overdue?"cancellation_overdue":"cancellation_requested"):r.status;
-  const statusLabel=r=>r.utilization_voided?"Voided":r.cancellation_requested?(r.cancellation_overdue?"Cancellation overdue":"Cancellation pending"):r.status==="cancelled"?(r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?(r.leave_type==="Sick Leave"?"Completed":"Utilization confirmed"):r.can_confirm_utilization?"Awaiting utilization":(labels[r.status]||"For review");
+  const statusKey=r=>r.void_requested?"void_pending":r.utilization_voided?"voided":r.cancellation_requested?(r.cancellation_overdue?"cancellation_overdue":"cancellation_requested"):r.status;
+  const statusLabel=r=>r.void_requested?"Void requested":r.utilization_voided?"Voided":r.cancellation_requested?(r.cancellation_overdue?"Cancellation overdue":"Cancellation pending"):r.status==="cancelled"?(r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?(r.leave_type==="Sick Leave"?"Completed":"Utilization confirmed"):r.can_confirm_utilization?"Awaiting utilization":(labels[r.status]||"For review");
   const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave","Wellness Leave"]); // legacy records retain their purpose
   const allocationLabel="Allocated Maternity Leave";
   const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
@@ -300,6 +300,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(form){creditOverview=null;creditOverviewOwner=null;clearTimeout(quoteTimer);quoteEpoch++;quoteKey="";quoteResult=null;quotePending=false;form.reset();form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=false);error("leave-form-error","");updateOptions();refreshForm();}
   }
   const actionMenu=$("leave-action-menu");
+  if(actionMenu){const b=FilingVoid.menuButton("leave-menu-void");b.dataset.action="void";b.setAttribute("role","menuitem");actionMenu.querySelector('[data-action="archive"]').before(b);}
   let menuContext=null,cancelContext=null;
   function closeActionMenu(restore=false){
     const context=menuContext;menuContext=null;
@@ -315,6 +316,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const cancelAction=actionMenu.querySelector('[data-action="cancel"]');
     cancelAction.hidden=!row.can_cancel||!!row.archived;
     cancelAction.querySelector("span").textContent=row.status==="pending"?"Cancel filing":"Request cancellation";
+    $("leave-menu-void").hidden=!row.can_request_void||!!row.archived;
     const archive=actionMenu.querySelector('[data-action="archive"]');archive.hidden=!row.archived&&!row.can_archive;archive.querySelector("span").textContent=row.archived?"Restore":"Archive";
     actionMenu.showPopover();
     const r=trigger.getBoundingClientRect(),w=actionMenu.offsetWidth,h=actionMenu.offsetHeight;
@@ -325,7 +327,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   actionMenu?.addEventListener("click",e=>{
     const action=e.target.closest("button[data-action]")?.dataset.action,context=menuContext;
     if(!action||!context||context.owner!==identity())return;
-    closeActionMenu();if(action==="cancel"){openLeaveCancellation(context.row,context.trigger);return;}if(action==="archive"){void changeSelectedLeave([context.row.reference],!context.row.archived);return;}void open(context.row.reference);
+    closeActionMenu();if(action==="void"){FilingVoid.requestDialog("leave",context.row,call,()=>{if(context.owner===identity()){notify("Void requested.");void load();}});return;}if(action==="cancel"){openLeaveCancellation(context.row,context.trigger);return;}if(action==="archive"){void changeSelectedLeave([context.row.reference],!context.row.archived);return;}void open(context.row.reference);
   });
   actionMenu?.addEventListener("keydown",e=>{
     if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeActionMenu(true);}
@@ -359,7 +361,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const cell=tr.insertCell();cell.className="directory-action-cell";
       const button=document.createElement("button");button.type="button";button.dataset.leaveReference=r.reference;
       if(admin){
-        const review=["pending","recommended"].includes(r.status)||r.cancellation_requested||r.can_confirm_utilization||r.can_defer||r.can_void_completed;button.className="button "+(review?"primary":"outline")+" row-action admin-aja-review-action";button.dataset.actionKind=review?"review":"view";button.textContent=review?"Review":"View";
+        const review=["pending","recommended"].includes(r.status)||r.cancellation_requested||r.can_confirm_utilization||r.can_defer||r.void_requested;button.className="button "+(review?"primary":"outline")+" row-action admin-aja-review-action";button.dataset.actionKind=review?"review":"view";button.textContent=review?"Review":"View";
         button.setAttribute("aria-label",button.textContent+" "+r.reference);button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","leave-review-dialog");
         button.addEventListener("click",()=>open(r.reference));
       }else{
@@ -1435,6 +1437,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       field("Correction reason",correction?.reason);
     }
     field("Previous office reference",r.decision_reference);
+    if(r.void_request)field("Void request",r.void_request.decision==="pending"?"Awaiting HR review":r.void_request.decision==="declined"?"Declined":"Approved");
     history.hidden=!history.childElementCount;
   }
   let requestedLeaveReference="";
@@ -1457,6 +1460,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(admin){
         for(const id of ["leave-review-controls","leave-outcome-controls","leave-defer-row","leave-modal-archive-row"])$(id).hidden=true;
         resetLeaveReason();
+        dialog.querySelector(".filing-void-review")?.remove();
         error("leave-outcome-error","");
       }else dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.hidden=true);
       preview.classList.add("is-loading");
@@ -1479,7 +1483,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(admin)error("leave-outcome-error","");
       if(admin){
         const listed=rows.find(row=>row.reference===reference);
-        $("leave-modal-archive-row").hidden=!(listed?.archived||listed?.can_archive);
+        $("leave-modal-archive-row").hidden=r.void_requested||!(listed?.archived||listed?.can_archive);
         $("leave-modal-archive").dataset.action=listed?.archived?"restore":"archive";
         $("leave-modal-archive").querySelector("span").textContent=listed?.archived?"Restore":"Archive";
          $("leave-review-controls").hidden=r.cancellation_requested||!["pending","recommended"].includes(r.status);
@@ -1493,6 +1497,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("leave-outcome-cancel").hidden=!r.cancellation_requested;
         $("leave-outcome-decline").hidden=!r.cancellation_requested;
         resetDeferChoice();
+        FilingVoid.reviewPanel(dialog.querySelector(".admin-aja-review-panel"),"leave",r,(path,body)=>api(path,{method:"POST",body:JSON.stringify(body)}),decision=>{if(isCurrent(owner,token)){dialog.close();notify(decision==="approved"?"Leave voided.":"Void request declined.");void load();}});
         syncSickException();
         syncOutcomeActions();
         resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions();
@@ -1708,22 +1713,24 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function resetDeferChoice(){
     if(!admin)return;
     closeLeaveDefer(true);
-    $("leave-defer-row").hidden=!(selected?.can_defer||selected?.can_void_completed);
-    $("leave-defer-start").textContent=selected?.can_void_completed?"Void leave":"Defer leave";
+    $("leave-defer-row").hidden=!selected?.can_defer;
+    const correction=$("leave-hr-correction");if(correction){correction.hidden=!selected?.can_void_completed||!!selected?.void_requested;correction.open=false;}
+    $("leave-defer-start").textContent="Defer leave";
     error("leave-defer-error","");
   }
   function syncOutcomeActions(){
     if(!admin)return;
     for(const id of ["leave-outcome-confirm","leave-outcome-cancel","leave-outcome-decline"])
       $(id).disabled=busy||!!deferContext||!$("leave-outcome-verified").checked||(id==="leave-outcome-confirm"&&!sickAdjustmentValid());
-    $("leave-defer-start").disabled=busy||!!deferContext||!(selected?.can_defer||selected?.can_void_completed);
+    $("leave-defer-start").disabled=busy||!!deferContext||!selected?.can_defer;
+    $("leave-hr-void-start").disabled=busy||!!deferContext||!selected?.can_void_completed||!!selected?.void_requested;
   }
   if(admin){
     const deferModal=$("leave-defer-dialog"),deferBack=$("leave-defer-back"),deferSubmit=$("leave-defer-confirm");
-    $("leave-defer-start").addEventListener("click",()=>{
-      if(busy||writing||archiveBusy||!(selected?.can_defer||selected?.can_void_completed)||!identity()||!dialog.open||deferModal.open)return;
-      const voiding=!!selected.can_void_completed;
-      deferContext={owner:identity(),token:generation,reference:selected.reference,trigger:$("leave-defer-start"),voiding};
+    const openDeferOrVoid=(event)=>{
+      const voiding=event.currentTarget.id==="leave-hr-void-start";
+      if(busy||writing||archiveBusy||!(voiding?selected?.can_void_completed&&!selected?.void_requested:selected?.can_defer)||!identity()||!dialog.open||deferModal.open)return;
+      deferContext={owner:identity(),token:generation,reference:selected.reference,trigger:event.currentTarget,voiding};
       text("leave-defer-heading",voiding?"Void completed leave?":"Defer leave?");
       text("leave-defer-description",voiding?"Confirm the authorized correction of this completed filing. Linked credits will be restored only if safe. Reconcile any external payroll or paper records separately.":"Confirm that the approved leave was not utilized. No leave credits will be deducted.");
       $("leave-void-reason-field").hidden=!voiding;
@@ -1735,7 +1742,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       $("leave-outcome-verified").checked=false;
       deferModal.showModal();syncOutcomeActions();
       deferBack.focus({preventScroll:true});
-    });
+    };
+    $("leave-defer-start").addEventListener("click",openDeferOrVoid);
+    $("leave-hr-void-start").addEventListener("click",openDeferOrVoid);
     $("leave-void-reason").addEventListener("input",()=>{if(deferContext?.voiding&&!writing)deferSubmit.disabled=$("leave-void-reason").value.trim().length<3;});
     deferBack.addEventListener("click",()=>closeLeaveDefer());
     deferModal.addEventListener("cancel",e=>{e.preventDefault();closeLeaveDefer();});
