@@ -95,9 +95,9 @@ class LeaveInput(BaseModel):
         if self.leave_type=="Paternity Leave":
             if self.paternity_delivery is None or self.paternity_date is None:
                 raise ValueError("Select the delivery number and expected or actual delivery date.")
-            if self.paternity_maternity_end is None:
-                raise ValueError("Enter the expected or actual end of the spouse’s maternity leave.")
-            if self.paternity_maternity_end<self.paternity_date or self.end_date>self.paternity_maternity_end:
+            if self.paternity_date<date(1996,7,15):
+                raise ValueError("Paternity Leave delivery counting starts on July 15, 1996.")
+            if self.paternity_maternity_end is not None and (self.paternity_maternity_end<self.paternity_date or self.end_date>self.paternity_maternity_end):
                 raise ValueError("The selected leave period must end within the declared maternity leave period.")
             if self.session!="full" or self.commutation!="not_requested":
                 raise ValueError("Paternity Leave requires full working days and is non-commutable in this pilot.")
@@ -218,9 +218,9 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
             if employee_code is not None:
                 check_filing_eligibility(con,employee_code,effective)
             if effective=="Paternity Leave" and paternity_delivery is not None:
-                if paternity_maternity_end is None or paternity_date is None:
-                    raise ValueError("Enter the delivery date and the expected or actual maternity leave end.")
-                if paternity_maternity_end<paternity_date or end_date>paternity_maternity_end:
+                if paternity_date is None or paternity_date<date(1996,7,15):
+                    raise ValueError("Select the applicable expected or actual delivery date.")
+                if paternity_maternity_end is not None and (paternity_maternity_end<paternity_date or end_date>paternity_maternity_end):
                     raise ValueError("Selected dates extend beyond the declared maternity leave period.")
             if paternity_dates is not None:
                 if effective!="Paternity Leave" or employee_code is None or session!="full":
@@ -416,7 +416,7 @@ def sick_chain(con,code,start,end,reference=None):
 
 def sick_requirements_for_row(row,con=None):
     if row["leave_type"]=="Paternity Leave":
-        return ["Verify eligibility, delivery number and prior usage against applicable records", "Verify applicable marriage and delivery documents when available"]
+        return ["Verify statutory eligibility, delivery number, prior usage and applicable authorized period", "Verify applicable marriage and delivery evidence when available. Obtain remaining evidence after delivery as needed"]
     if is_maternity(row):
         if row["leave_type"]!="Maternity Leave":
             return ["Verify Form 6a, relationship, authorized dates and pay treatment"]
@@ -675,7 +675,7 @@ def _submit_leave_in_transaction(con,payload,user,batch=None):
         calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
         if effective=="Paternity Leave":
             validate_paternity_request(con,code,payload.paternity_delivery,payload.paternity_date,calculation,maternity_end=payload.paternity_maternity_end)
-            calculation["paternity_declared"]={"delivery":payload.paternity_delivery,"delivery_date":payload.paternity_date.isoformat(),"maternity_end":payload.paternity_maternity_end.isoformat()}
+            calculation["paternity_declared"]={"delivery":payload.paternity_delivery,"delivery_date":payload.paternity_date.isoformat(),"maternity_end":payload.paternity_maternity_end.isoformat() if payload.paternity_maternity_end is not None else None}
             if batch: calculation["paternity_batch"]=batch
         if effective=="Sick Leave":
             sick_chain_warning(con,code,payload.start_date,payload.end_date,payload.session,calculation)
