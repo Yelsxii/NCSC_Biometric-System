@@ -985,14 +985,18 @@
 
 #leave-credit-register .lc-case-list{
   display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-columns:repeat(var(--lc-case-columns,1),minmax(0,1fr));
   gap:10px;
-  align-items:stretch;
+  align-items:start;
   margin-top:10px;
 }
-@container leave-credit-layout (min-width:1100px){
-  #leave-credit-register .lc-case-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+#leave-credit-register .lc-case-column{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  gap:10px;
 }
+#leave-credit-register .lc-case-column>.lc-case-card{flex:none;width:100%}
 
 #leave-credit-register .lc-case-card{
   display:flex;
@@ -1140,9 +1144,6 @@
 }
 
 @container leave-credit-layout (max-width:760px){
-  #leave-credit-register .lc-case-list{
-    grid-template-columns:minmax(0,1fr);
-  }
   #leave-credit-register .lc-case-head{
     flex-direction:column;
     align-items:flex-start;
@@ -1363,9 +1364,8 @@
 #leave-credit-register .lc-case-name{min-width:0;overflow-wrap:break-word}
 #leave-credit-register .lc-case-state{max-width:55%;white-space:normal;line-height:1.25}
 
-/* Filed benefits occupy a dedicated compact row. Regular tiles remain aligned
-   in a stable row-major grid regardless of the number of filing records. */
-#leave-credit-register .lc-case-card.lc-case-has-filings{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;align-items:start}
-#leave-credit-register .lc-case-has-filings>.lc-case-card-head{align-self:center}
-#leave-credit-register .lc-case-has-filings>.lc-case-records{margin:0;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
-@container leave-credit-layout (max-width:760px){#leave-credit-register .lc-case-card.lc-case-has-filings{grid-template-columns:minmax(0,1fr);gap:8px}}
+
+/* Filed benefits keep exactly the same width as every other benefit tile. */
+#leave-credit-register .lc-case-card.lc-case-has-filings{justify-content:flex-start}
+#leave-credit-register .lc-case-has-filings>.lc-case-records{min-width:0;grid-template-columns:minmax(0,1fr)}
+#leave-credit-register .lc-case-record small{overflow-wrap:break-word}

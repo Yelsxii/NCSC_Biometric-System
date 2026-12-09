@@ -711,13 +711,34 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       return state;
     }
 
+    // Fixed, equal-width columns with independent vertical stacks. Keep the
+    // original benefit order; an active filing must never change its width
+    // or push an adjacent column's next card down.
+    let caseCards=[],caseColumnCount=0;
+    function layoutCaseCards(force=false){
+      if(casePanel.hidden||!caseCards.length||!caseList.clientWidth)return;
+      const width=caseList.clientWidth;
+      const count=width>=1040?3:width>=700?2:1;
+      if(!force&&count===caseColumnCount)return;
+      caseColumnCount=count;
+      caseList.style.setProperty("--lc-case-columns",String(count));
+      const columns=Array.from({length:count},()=>{
+        const column=document.createElement("div");
+        column.className="lc-case-column";
+        return column;
+      });
+      caseCards.forEach((card,i)=>columns[i%count].append(card));
+      caseList.replaceChildren(...columns);
+    }
+    if(typeof ResizeObserver==="function"){
+      const observer=new ResizeObserver(()=>layoutCaseCards());
+      observer.observe(caseList);
+    }else window.addEventListener("resize",()=>layoutCaseCards());
+
     function renderCaseBenefits(groups){
-      caseList.replaceChildren();
       casePanel.hidden=!groups.length;
-      const fragment=document.createDocumentFragment();
-      // Show filed benefits first in stable, compact rows, followed by the available benefit tiles.
-      const ordered=[...groups.filter(g=>g.filings?.length),...groups.filter(g=>!g.filings?.length)];
-      for(const group of ordered){
+      caseCards=[];caseColumnCount=0;
+      for(const group of groups){
         const filings=group.filings||[];
         const card=document.createElement("section"),head=document.createElement("div"),name=document.createElement("strong");
         card.className="lc-case-card";
@@ -773,13 +794,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           }
           card.append(records);
         }
-        fragment.append(card);
+        caseCards.push(card);
       }
-      caseList.append(fragment);
+      if(caseCards.length){layoutCaseCards(true);}else{caseList.replaceChildren();caseColumnCount=0;}
     }
 
     function clearCaseBenefits(){
       casePanel.hidden=true;
+      caseCards=[];caseColumnCount=0;
       caseList.replaceChildren();
     }
     async function loadCreditDetail(){
