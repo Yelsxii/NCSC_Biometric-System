@@ -1524,11 +1524,16 @@
 @media(max-width:380px){.workspace #leave-pilot-panel #leave-allocating-field{grid-template-columns:16px minmax(0,1fr)}.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-optional{display:none}}
 @media(prefers-reduced-motion:reduce){.workspace #leave-pilot-panel #leave-allocating-field,.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox],.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]::before{transition:none;animation:none}}
 
-/* Single flow animation: no flex wrapping or competing slide transforms. */
-.workspace #leave-pilot-panel #leave-allocation-reveal{display:grid;grid-template-rows:minmax(0,0fr);flex:0 0 auto;min-width:0;min-height:0;pointer-events:none;transition:grid-template-rows 260ms cubic-bezier(.25,.65,.35,1)}
-.workspace #leave-pilot-panel #leave-allocation-reveal.is-open{grid-template-rows:minmax(0,1fr);pointer-events:auto}
-.workspace #leave-pilot-panel #leave-allocation-reveal>.leave-allocation-reveal-inner{min-height:0;min-width:0;overflow:hidden;opacity:0;transition:opacity 190ms ease}
-.workspace #leave-pilot-panel #leave-allocation-reveal.is-open>.leave-allocation-reveal-inner{opacity:1}
-.workspace #leave-pilot-panel #leave-allocation-reveal .leave-allocation-document{margin-top:6px}
+/* Dropdown-like motion: layout commits once, painted layers animate independently. */
+.workspace #leave-pilot-panel #leave-allocation-guidance{position:relative;overflow-anchor:none}
+.workspace #leave-pilot-panel #leave-allocation-reveal{display:none;flex:0 0 auto;min-width:0;min-height:0;pointer-events:none}
+.workspace #leave-pilot-panel #leave-allocation-reveal.is-open{display:block;pointer-events:auto}
+.workspace #leave-pilot-panel #leave-allocation-reveal.is-exiting{display:block;position:absolute;inset-inline:0;top:100%;z-index:1;pointer-events:none}
+.workspace #leave-pilot-panel #leave-allocation-reveal>.leave-allocation-reveal-inner{min-width:0;min-height:0;transform-origin:top center}
+.workspace #leave-pilot-panel #leave-allocation-reveal .leave-allocation-document{margin-top:0}
+.workspace #leave-pilot-panel #leave-allocation-reveal>.leave-allocation-reveal-inner{padding-top:6px}
 .workspace #leave-pilot-panel #leave-allocation-reveal .leave-allocation-download-error:not([hidden]){margin-top:5px}
-@media(prefers-reduced-motion:reduce){.workspace #leave-pilot-panel #leave-allocation-reveal,.workspace #leave-pilot-panel #leave-allocation-reveal>.leave-allocation-reveal-inner{transition:none}}
+/* Keep the optional purpose field at its natural minimum height in maternity
+   filings, instead of stretching and shrinking it while Form 6a opens. */
+.workspace #leave-pilot-panel .leave-fields:has(#leave-allocating-field:not([hidden])) #leave-details-field{flex:0 0 auto}
+.workspace #leave-pilot-panel .leave-fields:has(#leave-allocating-field:not([hidden])) #leave-details-field textarea{flex:0 0 auto}
