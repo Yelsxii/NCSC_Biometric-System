@@ -1299,7 +1299,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(r.status==="disapproval_recorded")field("Internal note",r.review_note);
     if(r.status==="returned")field("Reason for return",r.review_note);
     if(r.cancellation_requested){
-      if(r.cancellation_deadline)field(r.cancellation_auto_eligible?"Automatic cancellation on":"HR review due",filedText(r.cancellation_deadline));
+      if(r.cancellation_deadline)field("HR review due",filedText(r.cancellation_deadline));
     }
     if(r.status==="cancelled"){
       field("Leave outcome",statusLabel(r));
@@ -1519,7 +1519,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const requested=kind==="leave"&&row.status!=="pending";
     cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,requested,status:row.status};
     text("leave-cancel-heading",requested?"Request cancellation?":"Cancel filing?");
-    text("leave-cancel-description",requested?"After 7 days, unused future leave may be auto-cancelled. If the period has started, HR must verify actual use.":"Are you sure you want to cancel this filing?");
+    text("leave-cancel-description",requested?"HR will review your request. If unresolved after 7 days, it will be marked overdue, not automatically cancelled.":"Are you sure you want to cancel this filing?");
     text("leave-cancel-submit",requested?"Request cancellation":"Cancel filing");
     error("leave-cancel-error","");
     text("leave-cancel-reference",row.reference);
@@ -1557,7 +1557,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           if(fresh.status!==context.status){
             context.status=fresh.status;context.requested=fresh.status!=="pending";
             text("leave-cancel-heading",context.requested?"Request cancellation?":"Cancel filing?");
-            text("leave-cancel-description",context.requested?"After 7 days, unused future leave may be auto-cancelled. If the period has started, HR must verify actual use.":"Are you sure you want to cancel this filing?");
+            text("leave-cancel-description",context.requested?"HR will review your request. If unresolved after 7 days, it will be marked overdue, not automatically cancelled.":"Are you sure you want to cancel this filing?");
             text("leave-cancel-submit",context.requested?"Request cancellation":"Cancel filing");
             error("leave-cancel-error","Filing status updated. Please confirm the updated action.");
             return;
