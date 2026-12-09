@@ -12,7 +12,7 @@ from app.db import connect
 from app.filing_void import void_state, pending_request, decide_request
 from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization
 from app.forced_leave import apply_forced_quote, FL, VL
-from app.maternity_policy import MaternityDecision, is_maternity, validate_decision, require_no_dependent_case, linked_maternity_options, adjacent_maternity_case
+from app.maternity_policy import MaternityDecision, is_maternity, validate_decision, require_no_dependent_case, linked_maternity_options, adjacent_maternity_case, validate_declared_decision
 
 LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
 ALLOCATION_LABEL = "Allocated Maternity Leave"
@@ -583,6 +583,8 @@ def submit_leave(payload, user):
             raise HTTPException(409, "An existing leave application overlaps these dates.")
         try:
             effective = effective_leave_type(payload.leave_type,payload.details)
+            if effective=="Maternity Leave" and not payload.detail_option:
+                raise ValueError("Select the applicable maternity entitlement.")
             check_filing_eligibility(con,code,effective)
             calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
             calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
@@ -780,6 +782,7 @@ def verify_existing_maternity(reference,payload,actor):
                 or state["cancellation_requested"] or calc.get("maternity_verified")):
             raise HTTPException(409,"Only a previously approved, unverified maternity case may be reviewed here.")
         fresh=compute_from_calendar(con,effective_leave_type(row["leave_type"],row["details"]),date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
+        validate_declared_decision(calc,payload.maternity)
         calc["maternity_verified"]=validate_decision(con,row,fresh,payload.maternity)
         if state["utilization_confirmed"]:
             calc["maternity_verified"]["historical"]=True
@@ -816,6 +819,7 @@ def review_leave(reference,payload,actor):
         if payload.action=="record_approved" and is_maternity(row):
             calc=calculation_for_row(con,row)
             fresh=compute_from_calendar(con,effective_leave_type(row["leave_type"],row["details"]),date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
+            validate_declared_decision(calc,payload.maternity)
             calc["maternity_verified"]=validate_decision(con,row,fresh,payload.maternity)
             store_completed_calculation(con,reference,calc)
             con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note,decision_reference)
