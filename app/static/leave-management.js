@@ -11,7 +11,11 @@
   const allocationLabel="Allocated Maternity Leave";
   const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
   const mappedDetailTypes=new Set(["Vacation Leave","Special Privilege Leave","Sick Leave","Special Leave Benefits for Women","Others",...purposeTypes]);
-  const options={"Vacation Leave":["Within the Philippines","Abroad"],"Special Privilege Leave":["Within the Philippines","Abroad"],"Sick Leave":["In Hospital","Out Patient"],"Study Leave":["Completion of Master's Degree","BAR/Board Examination Review"]};
+  const maternityOptions={"105-day entitlement":"Childbirth (105 days)","120-day solo parent entitlement":"Qualified solo mother (120 days)","60-day entitlement":"60-day entitlement","30-day extension":"Extended maternity leave (up to 30 days)","Other HR-verified arrangement":"Other authorized arrangement"};
+  const maternityBase={"105-day entitlement":105,"120-day solo parent entitlement":120,"60-day entitlement":60};
+  const canAllocateMaternity=()=>form?.elements.leave_type.value==="Maternity Leave"&&["105-day entitlement","120-day solo parent entitlement"].includes($("leave-maternity-entitlement").value);
+  const allocatedMaternityDays=()=>canAllocateMaternity()&&$("leave-allocating-toggle").checked?Number($("leave-allocation-days").value||0):0;
+  const options={"Maternity Leave":Object.keys(maternityOptions),"Vacation Leave":["Within the Philippines","Abroad"],"Special Privilege Leave":["Within the Philippines","Abroad"],"Sick Leave":["In Hospital","Out Patient"],"Study Leave":["Completion of Master's Degree","BAR/Board Examination Review"]};
   const identity=()=>admin?session:account;
   const allowedTypes=()=>identity()?.allowed_leave_types||[];
   let leaveTypeSignature="";
@@ -475,7 +479,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const previousType=$("leave-details-field").dataset.type;
     field.replaceChildren(...(values.length?[new Option("Select details",""),...values.map(v=>new Option(v,v))]:[new Option("","")]));
     if(previousType===type&&values.includes(prior))field.value=prior;
-    $("leave-option-field").hidden=!values.length;field.required=!!values.length;
+    $("leave-option-field").hidden=!values.length||type==="Maternity Leave";field.required=!!values.length&&type!=="Maternity Leave";
+    const entitlement=$("leave-maternity-entitlement");
+    $("leave-maternity-entitlement-field").hidden=type!=="Maternity Leave";
+    entitlement.required=type==="Maternity Leave";
+    if(type!=="Maternity Leave"||previousType!==type){
+      entitlement.value="";$("leave-allocating-toggle").checked=false;$("leave-allocation-days").value="";
+    }
+    if(type==="Maternity Leave")field.value=entitlement.value;
     const details=$("leave-details-field"),grid=details.parentElement;
     grid.dataset.leaveType=type;
     grid.dataset.hasOptions=String(!!values.length);
@@ -516,7 +527,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const span=start&&end?(Date.parse(end)-Date.parse(start))/86400000:NaN;
     const periodValid=Number.isFinite(span)&&span>=0&&span<=365&&(fields.session.value==="full"||span===0);
     const checks=[filled(fields.leave_type),filled(fields.start_date),filled(fields.end_date)&&(!start||periodValid)];
-    for(const field of [fields.detail_option,fields.details])if(field.required)checks.push(filled(field));
+    for(const field of [fields.detail_option,fields.details,$("leave-maternity-entitlement"),$("leave-allocation-days")])if(field.required)checks.push(filled(field));
     const count=checks.filter(Boolean).length,progress=$("leave-progress");
     progress.max=checks.length;progress.value=count;
     $("leave-progress-label").textContent=count+" of "+checks.length;
@@ -1075,13 +1086,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   let quoteKey="",quoteResult=null,quotePending=false,quoteTimer=null,quoteEpoch=0;
   function refreshQuote(d,valid){
     const allocation=isAllocation(d.leave_type,d.details);
-    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,allocation].join("|"):"";
+    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,d.allocated_days,allocation].join("|"):"";
     if(key!==quoteKey){
       quoteKey=key;quoteResult=null;quotePending=!!key;
       clearTimeout(quoteTimer);const epoch=++quoteEpoch,owner=identity();
       if(key)quoteTimer=setTimeout(async()=>{
         try{
-          const params=new URLSearchParams({leave_type:d.leave_type,start_date:d.start_date,end_date:d.end_date,session:d.session,detail_option:d.detail_option||"",details:allocation?allocationLabel:""});
+          const params=new URLSearchParams({leave_type:d.leave_type,start_date:d.start_date,end_date:d.end_date,session:d.session,detail_option:d.detail_option||"",allocated_days:String(d.allocated_days||0),details:allocation?allocationLabel:""});
           const result=await request("leave/computation?"+params);
           if(epoch!==quoteEpoch||owner!==identity())return;
           quoteResult=result;
@@ -1161,7 +1172,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   function toggleAllocationMotion(leaveType,allocation){
     const reveal=$("leave-allocation-reveal"),guidance=$("leave-allocation-guidance");
-    const next=allocation||(leaveType==="Maternity Leave"&&$("leave-allocating-toggle").checked);
+    const next=allocation||(canAllocateMaternity()&&$("leave-allocating-toggle").checked);
     const update=()=>{refreshAllocation(leaveType,allocation);renderQuoteNotes({leave_type:leaveType});};
     if(!reveal||!guidance||typeof reveal.animate!=="function"||window.matchMedia("(prefers-reduced-motion: reduce)").matches){
       stopAllocationMotion();update();return;
@@ -1192,8 +1203,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     ],options,()=>reveal.classList.remove("is-exiting"));
   }
   function refreshAllocation(leaveType,allocation){
-    const allocateToggle=$("leave-allocating-toggle"),mother=leaveType==="Maternity Leave";
+    const allocateToggle=$("leave-allocating-toggle"),mother=canAllocateMaternity();
+    const days=$("leave-allocation-days");
     if(!mother)allocateToggle.checked=false;
+    if(!allocateToggle.checked)days.value="";
+    days.required=mother&&allocateToggle.checked;
+    $("leave-allocation-days-field").hidden=!mother;
     $("leave-allocating-field").hidden=!mother;
     $("leave-allocating-field").classList.toggle("is-selected",mother&&allocateToggle.checked);
     const showAllocation=allocation||(mother&&allocateToggle.checked);
@@ -1217,6 +1232,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!form)return;
     syncEligibleTypes();
     const fields=form.elements;
+    if(fields.leave_type.value==="Maternity Leave")fields.detail_option.value=$("leave-maternity-entitlement").value;
     const wellness=fields.leave_type.value==="Wellness Leave";
     const maternity=fields.leave_type.value==="Maternity Leave"||isAllocation(fields.leave_type.value,fields.details.value);
     for(const option of fields.commutation.options)option.disabled=(wellness||maternity)&&option.value==="requested";
@@ -1232,19 +1248,25 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const fullOnly=maternity;
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
+    const allocation=isAllocation(fields.leave_type.value,fields.details.value);
+    refreshAllocation(fields.leave_type.value,allocation);
     const d=Object.fromEntries([...form.querySelectorAll("input,select,textarea")].filter(el=>el.name).map(el=>[el.name,el.value])),s=d.start_date,e=d.end_date;
+    d.allocated_days=allocatedMaternityDays();
     form.elements.end_date.min=s||"2000-01-01";
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0);
-    const allocation=isAllocation(d.leave_type,d.details);
-    refreshAllocation(d.leave_type,allocation);
+    const isMother=d.leave_type==="Maternity Leave",declared=d.detail_option,base=maternityBase[declared];
+    const target=base?base-d.allocated_days:null;
+    const entitlementReady=!isMother||!!declared&&(!$("leave-allocating-toggle").checked||d.allocated_days>0);
+    $("leave-summary-entitlement-field").hidden=!isMother;
+    text("leave-summary-entitlement",isMother&&declared?(target?maternityOptions[declared]+(d.allocated_days?" · "+target+" days retained":""):maternityOptions[declared]):"—");
     text("leave-summary-type",allocation?"Others · "+allocationLabel:d.leave_type);
     text("leave-summary-start",dateText(s));text("leave-summary-end",dateText(e));
     // Reuse the AJA route animation. Do not replay it on unrelated edits.
     $("leave-route-connector").classList.toggle("is-ready",!busy&&valid);
     const sessionLabel=d.session==="am"?"Half-day AM":d.session==="pm"?"Half-day PM":"Full day";
     $("leave-summary-session").textContent=sessionLabel;
-    const calculated=refreshQuote(d,valid);
+    const calculated=refreshQuote(d,valid&&entitlementReady);
     renderCreditSummary(d.leave_type);
     text("leave-summary-commutation",d.commutation==="requested"?"Requested":"Not requested");
     $("leave-submit").disabled=busy||!identity()||!allowedTypes().includes(d.leave_type)||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
@@ -1254,6 +1276,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     allocationToggle.addEventListener("change",()=>{
       const leaveType=form.elements.leave_type.value;
       toggleAllocationMotion(leaveType,isAllocation(leaveType,form.elements.details.value));
+      refreshForm();
     });
     $("leave-download-allocation").addEventListener("click",async()=>{
       const button=$("leave-download-allocation"),label=button.querySelector("span"),note=$("leave-allocation-download-error"),owner=identity();
@@ -1277,6 +1300,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(busy||$("leave-submit").disabled)return;
       const owner=identity(),payload=Object.fromEntries(new FormData(form)),token=generation;
+      if(payload.leave_type==="Maternity Leave")payload.allocated_days=allocatedMaternityDays();
       closePickers();error("leave-form-error","");writing=true;setBusy(true);
       const feedback=beginActionFeedback("leave-submit","Submitting…","Submitted");
       try{
@@ -1561,10 +1585,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   function maternityPayload(){
     const d=maternityDraft;if(!d||d.reference!==selected?.reference)return null;
-    const kind=d.kind.input.value,v=x=>x.input.value.trim(),n=x=>Number(x.input.value||0);
+    const kind=d.declared?.kind||d.kind.input.value,v=x=>x.input.value.trim(),n=x=>Number(x.input.value||0);
     const base=["live","solo","loss"].includes(kind);
     return {kind,linked_filing:["extension","allocation"].includes(kind)?v(d.linked):"",verified:true,
-      allocated_days:base&&kind!=="loss"?n(d.allocated):0,
+      allocated_days:base&&kind!=="loss"?(d.declared?.allocated_days??n(d.allocated)):0,
       allocation_limit:kind==="allocation"?n(d.limit):0,
       window_start:kind==="allocation"?v(d.start)||null:null,
       window_end:kind==="allocation"?v(d.end)||null:null,
@@ -1596,7 +1620,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function createMaternityReview(row,history){
     const section=document.createElement("section"),heading=document.createElement("h4");
     section.className="leave-preview-credit-group maternity-review";heading.textContent="Verify maternity case";section.append(heading);history.append(section);
-    const d={reference:row.reference};maternityDraft=d;
+    const d={reference:row.reference,declared:row.calculation?.maternity_declared||null};maternityDraft=d;
     const recipient=row.leave_type!=="Maternity Leave";
     const kinds=recipient?["allocation","exception"]:["live","solo","loss","extension","exception"];
     d.kind=maternityField(section,"Entitlement","select",[["","Select entitlement"],...kinds.map(k=>[k,maternityKinds[k]])]);
@@ -1611,11 +1635,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     d.emergency=maternityField(section,"Medical emergency exception, if applicable","textarea");d.emergency.input.maxLength=300;
     d.exception=maternityField(section,"Authorized exception and legal basis","textarea");
     const hint=document.createElement("p");hint.className="maternity-review-note";section.append(hint);
+    if(d.declared){
+      d.kind.input.value=d.declared.kind;
+      d.allocated.input.value=String(d.declared.allocated_days);
+      d.kind.wrap.hidden=true;
+    }
     let priorKind="";
     function sync(){
-      const k=d.kind.input.value;
+      const k=d.declared?.kind||d.kind.input.value;
       if(k!==priorKind){d.pay.input.value="";priorKind=k;}
-      d.allocated.wrap.hidden=!["live","solo"].includes(k);
+      d.allocated.wrap.hidden=!!d.declared||!["live","solo"].includes(k);
       d.linked.wrap.hidden=!["extension","allocation"].includes(k);
       for(const f of [d.limit,d.start,d.end,d.counting])f.wrap.hidden=k!=="allocation";
       if(k==="allocation"){
@@ -1715,7 +1744,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function field(label,value,help=""){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;if(help){data.title=help;data.setAttribute("aria-label",value+". "+help);}div.append(name,data);history.append(div);return div;}
     if(r.maternity_case){
       const info=r.calculation?.maternity_verified;
-      field("Maternity entitlement",info?maternityKinds[info.kind]||"Review needed":"Awaiting verification");
+      const declared=r.calculation?.maternity_declared;
+      field("Maternity entitlement",info?maternityKinds[info.kind]||"Review needed":declared?maternityKinds[declared.kind]||"Awaiting verification":"Awaiting verification");
+      if(!info&&declared&&["live","solo"].includes(declared.kind))field("Declared allocation",declared.allocated_days?String(declared.allocated_days)+" days":"None");
       field("Calendar duration",String(r.calculation?.calendar_days??info?.calendar_days??"—")+" days");
       if(info){
         field("Pay treatment",maternityPay[info.pay]);
@@ -2379,6 +2410,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   if(form){
     updateOptions();
     enhanceSelect(form.elements.leave_type);
+    enhanceSelect($("leave-maternity-entitlement"));
+    enhanceSelect($("leave-allocation-days"));
     enhanceChoice(form.elements.session,()=>"segments");
     enhanceChoice(form.elements.commutation,()=>"radio");
     enhanceChoice(form.elements.detail_option,()=>form.elements.leave_type.value==="Study Leave"?"radio-stack":"radio");
