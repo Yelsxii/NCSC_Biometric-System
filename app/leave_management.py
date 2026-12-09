@@ -12,7 +12,7 @@ from app.db import connect
 from app.filing_void import void_state, pending_request, decide_request
 from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization
 from app.forced_leave import apply_forced_quote, FL, VL
-from app.maternity_policy import MaternityDecision, is_maternity, validate_decision, require_no_dependent_case, linked_maternity_options
+from app.maternity_policy import MaternityDecision, is_maternity, validate_decision, require_no_dependent_case, linked_maternity_options, adjacent_maternity_case
 
 LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
 ALLOCATION_LABEL = "Allocated Maternity Leave"
@@ -518,6 +518,8 @@ def get_leave(reference, code=None):
             state["maternity_verified"]=bool(info)
             if code is None and not info and row["status"] in ("pending","recommended","approval_recorded"):
                 state["maternity_link_options"]=linked_maternity_options(con,row)
+                if row["leave_type"]=="Maternity Leave":
+                    state["maternity_adjacent_case"]=adjacent_maternity_case(con,row)
             state["maternity_review_required"]=not info or bool(info.get("manual_reconciliation"))
             state["can_verify_maternity"]=code is None and row["status"]=="approval_recorded" and not info and not state["utilization_voided"] and not state["cancellation_requested"]
             if code is None and info.get("kind")=="extension" and info.get("pay")=="credits" and state["can_confirm_utilization"]:
@@ -563,7 +565,7 @@ def submit_leave(payload, user):
         # Pending and recorded approvals reserve dates. Separate AM/PM on one
         # date is permitted. Entitlement, holidays and other filing conflicts
         # still require HR review in this pilot.
-        rows = con.execute("""SELECT a.start_date,a.end_date,a.session,c.calculation_json,
+        rows = con.execute("""SELECT a.start_date,a.end_date,a.session,a.leave_type,a.details,c.calculation_json,
             EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS utilized
             FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
             WHERE a.employee_code=? AND a.status IN ('pending','recommended','approval_recorded')
@@ -576,6 +578,8 @@ def submit_leave(payload, user):
                     and payload.session != "full" and row["session"] != "full"
                     and payload.session != row["session"]):
                 continue
+            if payload.leave_type=="Maternity Leave" and is_maternity(row):
+                raise HTTPException(409, "An existing maternity filing overlaps these dates. Contact HR to verify distinct contingencies and their consecutive authorized periods, or correct a duplicate filing.")
             raise HTTPException(409, "An existing leave application overlaps these dates.")
         try:
             effective = effective_leave_type(payload.leave_type,payload.details)
