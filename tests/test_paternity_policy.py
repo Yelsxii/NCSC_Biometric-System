@@ -74,3 +74,13 @@ def test_fifth_and_inconsistent_delivery(con):
         validate_request(con,"E",2,date(2027,1,1),calc("2027-01-04"))
     with pytest.raises(HTTPException):
         validate_request(con,"E",1,date(2027,1,1),calc("2027-01-04"))
+
+
+def test_declared_maternity_end_bounds_paternity(con):
+    delivery=date(2026,12,20)
+    cutoff=date(2027,2,1)
+    assert validate_request(con,"E",2,delivery,calc("2027-02-01"),maternity_end=cutoff)["remaining"]==7
+    with pytest.raises(HTTPException,match="beyond"):
+        validate_request(con,"E",2,delivery,calc("2027-02-02"),maternity_end=cutoff)
+    with pytest.raises(HTTPException,match="precede"):
+        validate_request(con,"E",2,delivery,calc("2026-12-21"),maternity_end=date(2026,12,19))
