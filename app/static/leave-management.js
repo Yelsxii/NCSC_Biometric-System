@@ -425,10 +425,36 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   $("leave-archive-back").addEventListener("click",()=>navigateLeaveArchive(false));
   if(admin)$("leave-modal-archive").addEventListener("click",()=>{if(selected)void changeSelectedLeave([selected.reference],!showArchived);});
   let listRequests=0;
+  // Compare only authoritative lifecycle fields common to list and detail.
+  // Detail-only eligibility and computed credit information can differ.
+  function filingLifecycleKey(row){
+    if(!row)return "";
+    return JSON.stringify([row.status,row.updated_at,!!row.utilization_confirmed,
+      !!row.utilization_voided,!!row.cancellation_requested,!!row.cancellation_overdue,
+      !!row.cancelled_after_approval,!!row.void_requested,!!row.can_cancel,!!row.can_request_void]);
+  }
+  function employeePreviewCanRefresh(){
+    return !admin&&dialog.open&&!!selected&&
+      ![...document.querySelectorAll("dialog[open]")].some(node=>node!==dialog);
+  }
+  function reconcileEmployeePreview(next){
+    if(!employeePreviewCanRefresh())return "";
+    const prior=rows.find(row=>row.reference===selected.reference);
+    const fresh=next.find(row=>row.reference===selected.reference);
+    const changed=!fresh||filingLifecycleKey(selected)!==filingLifecycleKey(fresh)||
+      (!!prior&&!!prior.archived!==!!fresh.archived)||
+      (!!prior&&statusLabel(prior)!==statusLabel(fresh));
+    if(!changed)return "";
+    const message=fresh?"Leave application updated: "+statusLabel(fresh)+".":"This leave application is no longer available.";
+    // Invalidate the old preview and any outstanding export response before
+    // dismissing it. The next opening retrieves the current document.
+    closeLeavePreview();dialog.close();
+    return message;
+  }
   function canRefreshLeaveList(){
     const page=activePage();
     return !!identity()&&!document.hidden&&["leave-history","leave-management"].includes(page)
-      &&!busy&&!writing&&!archiveBusy&&!dialog.open&&!$("leave-cancel-dialog")?.open
+      &&!busy&&!writing&&!archiveBusy&&(!dialog.open||employeePreviewCanRefresh())&&!$("leave-cancel-dialog")?.open
       &&!menuContext&&!document.querySelector("#leave-list-panel [aria-expanded='true']")
       &&(!admin||$("leave-credit-register").hidden);
   }
@@ -441,7 +467,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const result=await request(listPath);
       if(!isCurrent(owner,token)||(quiet&&!canRefreshLeaveList()))return;
       const next=result.applications||[];
-      if(!quiet||JSON.stringify(rows)!==JSON.stringify(next)){rows=next;render();}
+      const changedMessage=quiet?reconcileEmployeePreview(next):"";
+      if(changedMessage||!quiet||JSON.stringify(rows)!==JSON.stringify(next)){rows=next;render();}
+      if(changedMessage)notify(changedMessage);
     }catch(e){
       if(!quiet&&isCurrent(owner,token)){
         if(!rows.length)render();
