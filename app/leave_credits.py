@@ -506,11 +506,17 @@ def case_benefits(con,code,year,*,through=None):
                 if key=="paternity":
                     try:
                         calc=json.loads(row["calculation_json"] or "{}")
-                        working=calc.get("working_days")
+                        verified=calc.get("paternity_verified") or {}
+                        working=calc.get("verified_utilization_days",len(verified["dates"]) if verified.get("dates") else calc.get("working_days"))
                         if (calc.get("mode")=="working" and calc.get("version") not in (None,"legacy","legacy-pending")
                             and isinstance(working,(int,float)) and not isinstance(working,bool) and 0<=working<=case["calendar_days"]):
                             case["working_days"]=working
-                            case["working_days_provisional"]=bool(calc.get("working_days_provisional",True) or calc.get("compressed_workweek") or any("Work calendar changes" in w for w in calc.get("warnings",[])))
+                            case["working_days_provisional"]=not bool(verified) or bool(calc.get("working_days_provisional",True) and not verified)
+                            if verified:
+                                case["delivery"]=verified["delivery"]
+                                case["prior_days"]=verified["prior_days"]
+                            else:
+                                case["status"]="needs_review"
                     except (ValueError,TypeError,AttributeError):
                         pass
             elif status=="disapproval_recorded":
