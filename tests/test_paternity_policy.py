@@ -102,3 +102,25 @@ def test_corrected_delivery_date_keeps_same_balance(con):
     assert context["delivery_date_review"] and context["remaining"]==4
     with pytest.raises(HTTPException):
         validate_request(con,"E",2,date(2026,12,22),calc("2027-01-04","2027-01-05","2027-01-06","2027-01-07","2027-01-08"))
+
+
+def test_nonworking_message_uses_friendly_dates():
+    from app.leave_management import paternity_nonworking_message
+    message=paternity_nonworking_message(["2027-01-01","2026-12-31"])
+    assert "Dec 31, 2026" in message and "Jan 1, 2027" in message
+    assert "seven working days" in message
+
+
+def test_paternity_calendar_is_read_only_and_employee_scoped(monkeypatch):
+    from app import leave_management as lm
+    db=sqlite3.connect(":memory:")
+    monkeypatch.setattr(lm,"connect",lambda:db)
+    monkeypatch.setattr(lm,"check_filing_eligibility",lambda con,code,kind:None)
+    calls=[]
+    def compute(con,kind,start,end,session,code):
+        calls.append((kind,start,end,session,code))
+        return {"chargeable_dates":["2026-12-29"],"working_days_provisional":False}
+    monkeypatch.setattr(lm,"compute_from_calendar",compute)
+    result=lm.paternity_working_month("E",date(2026,12,1))
+    assert calls==[("Paternity Leave",date(2026,12,1),date(2026,12,31),"full","E")]
+    assert result=={"working_dates":["2026-12-29"],"provisional":False}
