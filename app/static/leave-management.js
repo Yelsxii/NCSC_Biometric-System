@@ -36,6 +36,13 @@
   function dateText(value){if(!value)return "—";const d=new Date(value+"T00:00:00Z");return Number.isNaN(+d)?value:new Intl.DateTimeFormat("en-PH",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(d)}
   function period(row){return dateText(row.start_date)+(row.end_date!==row.start_date?" – "+dateText(row.end_date):"")+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"")}
 
+  function filingDates(row){
+    if(!row?.start_date||!row?.end_date)return "—";
+    const start=row.start_date,end=row.end_date;
+    const range=conflictDateRange(start,end)+(start.slice(0,4)===end.slice(0,4)?", "+start.slice(0,4):"");
+    return range+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"");
+  }
+
   // Keep the original select/date inputs as the only submitted values.
   // Use the same profile-select menu classes as AJA's filing status control.
   const pickerControls=[];
@@ -1545,7 +1552,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       requestedLeaveReference=reference;
       selected=null;sickAdjustment=null;closeLeavePreview();
       const listedRow=rows.find(row=>row.reference===reference);
-      text("leave-review-reference",reference);text("leave-review-employee",listedRow?.employee_name);
+      text("leave-review-reference",reference);text("leave-review-employee",listedRow?.employee_name);text("leave-review-dates",filingDates(listedRow));
       const initialStatus=$("leave-review-status");
       initialStatus.dataset.status=listedRow?statusKey(listedRow):"pending";
       initialStatus.textContent=listedRow?statusLabel(listedRow):"Loading";
@@ -1571,7 +1578,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(!isCurrent(owner,token)||!["leave-history","leave-management"].includes(activePage()))return;
       selected=r;
       const status=$("leave-review-status");status.dataset.status=statusKey(r);status.textContent=statusLabel(r);
-      text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);
+      text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);text("leave-review-dates",filingDates(r));
       showReviewHistory(r);
       error("leave-review-error","");
       if(admin)error("leave-outcome-error","");
