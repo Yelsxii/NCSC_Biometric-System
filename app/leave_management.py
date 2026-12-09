@@ -111,9 +111,13 @@ class LeaveReview(BaseModel):
     signed_decision_verified: bool = Field(default=False, strict=True)
     supporting_documents_verified: bool = Field(default=False, strict=True)
     utilization_verified: bool = Field(default=False, strict=True)
+    actual_dates: list[date] | None = Field(default=None, max_length=366)
+    authorized_unpaid_days: float = Field(default=0, ge=0, le=366)
 
     @model_validator(mode="after")
     def validate_review(self):
+        if (self.actual_dates is not None or self.authorized_unpaid_days) and self.action not in ("record_approved","confirm_utilization"):
+            raise ValueError("Actual dates and unpaid days apply only to verified utilization.")
         if self.action == "return" and not self.note:
             raise ValueError("Provide a reason for returning the application.")
         if self.action in ("recommend", "recommend_disapproval") and not self.recommendation_verified:
@@ -309,6 +313,53 @@ def sick_requirements_for_row(row):
         date.fromisoformat(row["end_date"]), filed_date_manila(row), row["session"])
 
 
+def sick_completion(con,row,calc,payload):
+    """Record verified dates separately; preserve the original filed period."""
+    if row["leave_type"]!="Sick Leave":
+        if payload.actual_dates is not None or payload.authorized_unpaid_days:
+            raise HTTPException(422,"Exception handling currently applies only to Sick Leave.")
+        return calc
+    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    fresh=compute_from_calendar(con,"Sick Leave",start,end,row["session"],row["employee_code"])
+    if fresh.get("working_days_provisional") or any("Work calendar changes" in w for w in fresh["warnings"]):
+        raise HTTPException(409,"Reconcile the official work calendar before confirming Sick Leave.")
+    allowed=fresh["chargeable_dates"]
+    if not allowed or fresh["working_days"]!=calc.get("working_days") or calc.get("working_days_provisional",True):
+        raise HTTPException(409,"The filed and current chargeable days differ or are unverified; HR must reconcile the approved period.")
+    actual=allowed if payload.actual_dates is None else [d.isoformat() for d in payload.actual_dates]
+    if not actual or len(actual)!=len(set(actual)) or not set(actual)<=set(allowed):
+        raise HTTPException(422,"Select unique actual working dates within the approved period. Use cancellation or deferment if none were utilized.")
+    if row["session"]!="full" and set(actual)!=set(allowed):
+        raise HTTPException(422,"Partial hours within a half-day require HR attendance reconciliation.")
+    actual=sorted(actual)
+    if row["session"]=="full":
+        conflicts=[]
+        for day in actual:
+            next_day=(date.fromisoformat(day)+timedelta(days=1)).isoformat()
+            punch=con.execute("""SELECT 1 FROM punches p WHERE p.employee_code=? AND p.happened_at>=? AND p.happened_at<?
+                AND NOT EXISTS (SELECT 1 FROM punch_voids v WHERE v.employee_code=p.employee_code AND v.happened_at=p.happened_at) LIMIT 1""",
+                (row["employee_code"],day,next_day)).fetchone()
+            manual=con.execute("SELECT normalized_json FROM manual_dtr_entries WHERE employee_code=? AND attendance_date=?",(row["employee_code"],day)).fetchone()
+            manual_times=bool(manual and any(json.loads(manual[0]).get("times",{}).values()))
+            activity=con.execute("""SELECT 1 FROM activity_records WHERE employee_code=? AND status='recorded'
+                AND start_at<? AND end_at>? LIMIT 1""",(row["employee_code"],next_day,day+" 00:00:00")).fetchone()
+            if punch or manual_times or activity:
+                conflicts.append(day)
+        if conflicts:
+            raise HTTPException(409,"Attendance evidence conflicts with full-day Sick Leave on "+", ".join(conflicts)+". Reconcile evidence or select only verified absence dates.")
+    calc=dict(calc)
+    calc["verified_utilization_dates"]=actual
+    calc["verified_utilization_days"]=len(actual)*(1 if row["session"]=="full" else .5)
+    calc["authorized_unpaid_days"]=payload.authorized_unpaid_days
+    return calc
+
+
+def store_completed_calculation(con,reference,calc):
+    con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
+        ON CONFLICT(reference) DO UPDATE SET calculation_json=excluded.calculation_json""",
+        (reference,json.dumps(calc,sort_keys=True)))
+
+
 def get_leave(reference, code=None):
     with closing(connect()) as con:
         row = con.execute("SELECT * FROM leave_applications WHERE reference=?" +
@@ -323,6 +374,9 @@ def get_leave(reference, code=None):
                 "SELECT 1 FROM leave_application_events WHERE reference=? AND action='supporting_documents_verified'",
                 (reference,)).fetchone())
         calculation=calculation_for_row(con,row) if row is not None else None
+        if row is not None and row["leave_type"]=="Sick Leave" and (state["can_approve_and_complete"] or state["can_confirm_utilization"]):
+            fresh=compute_from_calendar(con,"Sick Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
+            state["utilization_date_options"]=fresh["chargeable_dates"]
         if row is not None and row["leave_type"] in (FL,VL) and row["status"] in ("pending","recommended"):
             calculation=live_vl_review(con,row)
         # Display-only historical evidence, identical to the employee filing
@@ -441,7 +495,10 @@ def resolve_leave_outcome(reference,payload,actor):
                     raise HTTPException(422,"Verify applicable supporting documents together with actual utilization.")
                 con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
                     VALUES(?,?,?,?,?)""",(reference,"hr",actor,"supporting_documents_verified","; ".join(requirements)))
-            post_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calculation_for_row(con,row),actor)
+            calc=sick_completion(con,row,calculation_for_row(con,row),payload)
+            post_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calc,actor)
+            if row["leave_type"]=="Sick Leave":
+                store_completed_calculation(con,reference,calc)
             event="utilization_confirmed"
         else:
             if not state["cancellation_requested"] or state["utilization_confirmed"]:
@@ -474,7 +531,9 @@ def review_leave(reference,payload,actor):
             raise HTTPException(422,"Verify actual full leave utilization together with the signed decision.")
         if payload.action=="record_approved" and payload.utilization_verified and not combined:
             raise HTTPException(409,"Combined completion is only available for Sick Leave whose period has ended. Reopen the record.")
-        combined_calc=calculation_for_row(con,row) if combined else None
+        if not combined and (payload.actual_dates is not None or payload.authorized_unpaid_days):
+            raise HTTPException(422,"Actual dates and unpaid days require a completed Sick Leave period.")
+        combined_calc=sick_completion(con,row,calculation_for_row(con,row),payload) if combined else None
         requirements = sick_requirements_for_row(row)
         if payload.action in ("recommend","record_approved") and requirements:
             if not payload.supporting_documents_verified:
@@ -506,11 +565,11 @@ def review_leave(reference,payload,actor):
             approved=con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()
             post_verified_utilization(con,approved,"Sick Leave",combined_calc,actor)
             if not combined_calc.get("verified_credit_split"):
-                combined_calc["verified_credit_split"]={"sick":combined_calc["working_days"],"vacation":0}
+                combined_calc["verified_credit_split"]={"sick":combined_calc["verified_utilization_days"],"vacation":0,"unpaid":0}
             con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
                 ON CONFLICT(reference) DO UPDATE SET calculation_json=excluded.calculation_json""",
                 (reference,json.dumps(combined_calc,sort_keys=True)))
             con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
                 VALUES(?,?,?,?,?)""",(reference,"hr",actor,"utilization_confirmed",
-                "Actual full utilization verified with Sick Leave approval after the period ended."))
+                "Actual utilization verified with Sick Leave approval after the period ended."))
     return get_leave(reference)
