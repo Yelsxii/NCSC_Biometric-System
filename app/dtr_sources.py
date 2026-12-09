@@ -2,6 +2,7 @@
 from __future__ import annotations
 import datetime as dt
 import re
+import json
 from app.activity_mapping import sheet_aja_evidence, is_aja_note
 
 KEYS = ('am_in','am_out','pm_in','pm_out')
@@ -497,3 +498,59 @@ def present_day(day):
                        overtime_seconds=None, complete=False, undertime_origin="not_applicable",
                        metrics_origin="scheduled_sheet", remarks=text)
     day["display_remark"] = text
+
+
+def sick_filing_days(con,employee_code,start,end,today):
+    """Read-through evidence only: never expose illness or overwrite raw scans."""
+    records={}
+    for row in con.execute("""SELECT a.reference,a.start_date,a.end_date,a.session,c.calculation_json,
+        EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS used,
+        (SELECT e.action FROM leave_application_events e WHERE e.reference=a.reference
+          AND e.action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed','deferred')
+          ORDER BY e.id DESC LIMIT 1) AS last_outcome
+        FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
+        WHERE a.employee_code=? AND a.leave_type='Sick Leave' AND a.status='approval_recorded'
+          AND a.start_date<? AND a.end_date>=?""",(employee_code,end,start)):
+        if row["last_outcome"]=="cancellation_requested":
+            continue
+        calc=json.loads(row["calculation_json"] or "{}")
+        if row["used"]:
+            # Legacy confirmations without explicit verified dates are not inferred.
+            dates=calc.get("verified_utilization_dates") or []
+            status="confirmed"
+        else:
+            dates=calc.get("chargeable_dates") or []
+            status="scheduled"
+        for day in dates:
+            if start<=day<end and (status=="confirmed" or day>=today):
+                records.setdefault(day,[]).append({"reference":row["reference"],"session":row["session"],"status":status})
+    return records
+
+
+def apply_sick_filing(day,plan,records):
+    if not records or day.get("calendar",{}).get("holiday_name") or not plan.get("required_minutes"):
+        return
+    day["sick_leave_records"]=records
+    confirmed=[r for r in records if r["status"]=="confirmed"]
+    metrics=day["monitoring"]
+    if not confirmed:
+        if not day.get("has_attendance_entries") and not day.get("travel_order") and not day.get("documented_status") and not day.get("remark_issues"):
+            day["display_remark"]="Scheduled Sick Leave"
+        return
+    if any(r["session"]!="full" for r in confirmed):
+        # Preserve the actual tardiness/undertime and attendance classification.
+        day["sick_leave_partial"]=True
+        return
+    if day.get("has_attendance_entries") or day.get("travel_order") or day.get("aja_periods") or day.get("source_conflicts") or day.get("remark_issues"):
+        issue="Sick Leave / attendance conflict"
+        day["remark_issues"]=list(dict.fromkeys(day.get("remark_issues",[])+[issue]))
+        day["display_remark"]=issue
+        return
+    if day.get("documented_status") not in (None,"","ABSENT"):
+        return
+    day["leave_status"]="SICK LEAVE"
+    day["tone"]="leave"
+    day["display_remark"]="SICK LEAVE"
+    day["missing_entries"]=[]
+    metrics.update(remarks="SICK LEAVE",total_seconds=None,undertime_seconds=None,
+        overtime_seconds=None,undertime_origin="not_applicable",metrics_origin="verified_leave")
