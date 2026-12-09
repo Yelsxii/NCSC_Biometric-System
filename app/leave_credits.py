@@ -252,6 +252,69 @@ def post_verified_utilization(con,row,kind,calc,actor):
             obligation,closed,forfeited_units,reference,recorded_by,vl_entry_id) VALUES(?,?,?,?,?,?,0,0,?,?,?)""",
             (code,start.year,row["end_date"],used,protected,forced["obligation"],"Utilization "+ref,actor,cur.lastrowid))
 
+def void_verified_utilization(con,row,kind,calc,actor,reason):
+    """Reverse only the latest linked postings; caller owns the transaction."""
+    ref,code=row["reference"],row["employee_code"]
+    posting_ref="Utilization "+ref
+    entries=con.execute("""SELECT e.*,v.entry_id AS reversed_entry FROM leave_credit_entries e
+        LEFT JOIN leave_credit_reversals v ON v.entry_id=e.id
+        WHERE e.employee_code=? AND e.reference=? ORDER BY e.id""",(code,posting_ref)).fetchall()
+    bucket=TYPE_BUCKET.get(kind)
+    split=calc.get("verified_credit_split") if kind=="Sick Leave" else None
+    if kind=="Sick Leave" and split:
+        expected={key: int(Decimal(str(split.get(key,0)))*1000)
+                  for key in ("sick","vacation") if Decimal(str(split.get(key,0)))>0}
+    elif bucket:
+        amount=calc.get("vl_charge_estimate") if bucket=="vacation" else calc.get("working_days")
+        if amount is None or Decimal(str(amount))<=0:
+            raise HTTPException(409,"Original credit charge is not verifiable. Reconcile the ledger before voiding.")
+        expected={bucket:int(Decimal(str(amount))*1000)}
+    else:
+        expected={}
+    if len(entries)!=len(expected) or {e["bucket"] for e in entries}!=set(expected):
+        raise HTTPException(409,"Original utilization postings do not match the verified charge. Reconcile credits before voiding.")
+    forced_restores=[]
+    restored={}
+    for e in entries:
+        current=latest(con,code,e["bucket"],e["credit_year"])
+        if e["reversed_entry"] is not None or not current or current["id"]!=e["id"]:
+            raise HTTPException(409,"A later credit entry or prior reversal exists. HR must reconcile the balance before voiding this filing.")
+        prior=con.execute("""SELECT p.* FROM leave_credit_entries p
+            WHERE p.employee_code=? AND p.bucket=? AND p.credit_year=? AND p.id<?
+            AND NOT EXISTS(SELECT 1 FROM leave_credit_reversals v WHERE v.entry_id=p.id)
+            ORDER BY p.id DESC LIMIT 1""",(code,e["bucket"],e["credit_year"],e["id"])).fetchone()
+        if not prior or prior["balance_units"]-e["balance_units"]!=expected[e["bucket"]]:
+            raise HTTPException(409,"The original certified balance and deduction cannot be reconciled automatically.")
+        restored[e["bucket"]]=expected[e["bucket"]]/1000
+        if e["bucket"]=="vacation":
+            linked=con.execute("SELECT * FROM leave_forced_certifications WHERE vl_entry_id=? ORDER BY id",(e["id"],)).fetchall()
+            if linked:
+                if len(linked)!=1 or linked[0]["reference"]!=posting_ref:
+                    raise HTTPException(409,"Vacation credits are linked to another mandatory leave settlement. Reconcile before voiding.")
+                cert=linked[0]
+                active=latest_forced(con,code,cert["credit_year"])
+                prev=con.execute("""SELECT * FROM leave_forced_certifications
+                    WHERE employee_code=? AND credit_year=? AND id<? ORDER BY id DESC LIMIT 1""",
+                    (code,cert["credit_year"],cert["id"])).fetchone()
+                if not active or active["id"]!=cert["id"] or cert["closed"] or not prev or prev["closed"]:
+                    raise HTTPException(409,"Mandatory leave compliance has subsequent or closed-year records. Reconcile before voiding.")
+                forced_restores.append(prev)
+            elif con.execute("""SELECT 1 FROM leave_forced_certifications
+                    WHERE employee_code=? AND (recorded_at>=? OR as_of>=?) AND closed=1 LIMIT 1""",
+                    (code,e["recorded_at"],e["as_of"])).fetchone():
+                raise HTTPException(409,"A later closed-year certification may depend on this VL balance. Reconcile before voiding.")
+    for e in entries:
+        con.execute("INSERT INTO leave_credit_reversals(entry_id,reversed_by,reason) VALUES(?,?,?)",
+                    (e["id"],actor,"Void "+ref+": "+reason))
+    for prev in forced_restores:
+        con.execute("""INSERT INTO leave_forced_certifications(employee_code,credit_year,as_of,used_units,
+            protected_units,obligation,closed,forfeited_units,reference,recorded_by,vl_entry_id)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+            (code,prev["credit_year"],prev["as_of"],prev["used_units"],prev["protected_units"],
+             prev["obligation"],prev["closed"],prev["forfeited_units"],"Void "+ref,actor,prev["vl_entry_id"]))
+    return restored
+
+
 def mandatory_report(con,code,year):
     """Same historical source as the HR card; never a certification or live balance."""
     if year != 2026:
