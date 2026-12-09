@@ -1171,7 +1171,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const showAllocation=allocation||(mother&&allocateToggle.checked);
     $("leave-allocation-guidance").hidden=!(mother||d.leave_type==="Others");
     $("leave-use-allocation").hidden=d.leave_type!=="Others"||allocation;
-    $("leave-allocation-guidance").querySelector(".leave-allocation-document").hidden=!showAllocation;
+    const allocationReveal=$("leave-allocation-reveal");
+    if(allocationReveal){
+      allocationReveal.classList.toggle("is-open",showAllocation);
+      allocationReveal.inert=!showAllocation;
+      allocationReveal.setAttribute("aria-hidden",String(!showAllocation));
+    }else{
+      $("leave-allocation-guidance").querySelector(".leave-allocation-document").hidden=!showAllocation;
+    }
     $("leave-allocation-hint").textContent=mother?"Submit a signed Form 6a and applicable supporting documents to HR.":allocation?"Present the approved Form 6a and requested dates to HR.":"";
     text("leave-summary-type",allocation?"Others · "+allocationLabel:d.leave_type);
     text("leave-summary-start",dateText(s));text("leave-summary-end",dateText(e));
