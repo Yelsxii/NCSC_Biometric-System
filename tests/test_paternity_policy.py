@@ -124,3 +124,9 @@ def test_paternity_calendar_is_read_only_and_employee_scoped(monkeypatch):
     result=lm.paternity_working_month("E",date(2026,12,1))
     assert calls==[("Paternity Leave",date(2026,12,1),date(2026,12,31),"full","E")]
     assert result=={"working_dates":["2026-12-29"],"provisional":False}
+
+
+def test_retrospective_uses_workdays():
+    from app.paternity_policy import retrospective_dates
+    assert retrospective_dates(calc("2026-12-21","2026-12-23"),date(2026,12,22))
+    assert not retrospective_dates(calc("2026-12-22","2026-12-23"),date(2026,12,22))
