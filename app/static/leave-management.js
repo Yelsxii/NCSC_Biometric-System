@@ -1078,7 +1078,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "Wellness Leave":["Up to 5 days annually under the standard CSC policy, subject to authorized allowance; maximum 3 consecutive days per availment.","Filing","File five days ahead except emergencies. Non-cumulative and non-commutable."],
     "Vacation Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Filing","File at least 5 days in advance whenever possible for leave of one full day or more."],
     "Mandatory/Forced Leave":["Five working days annually for employees with at least 10 VL credits. Charged to Vacation Leave.","Conditions","Below 10 generally optional; monetization and forfeiture exceptions apply. Qualifying VL also counts."],
-    "Sick Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Requirement","Medical evidence is generally required for more than 5 successive days."],
+    "Sick Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Requirement","File immediately upon return; advance filing or more than 5 successive days requires supporting evidence."],
     "Maternity Leave":["105 calendar days for standard maternity leave (live childbirth).","Requirement","Provide proof of pregnancy; other applicable entitlements require HR verification."],
     "Paternity Leave":["7 working days per eligible delivery.","Conditions","Subject to the first four deliveries and prior availment."],
     "Special Privilege Leave":["Up to 3 working days per calendar year.","Filing","Seek approval one week in advance, except in emergencies."],
@@ -1189,6 +1189,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     $("leave-stage-title").textContent=active==="return"?"Return application":"Decision";
     $("leave-recommendation-check").hidden=!availableReviewAction("record_approved")||active==="return";
+    const requirements=selected?.document_requirements||[];
+    $("leave-supporting-check").hidden=!requirements.length||!availableReviewAction("record_approved")||!!active;
+    $("leave-supporting-list").textContent=requirements.join("; ");
   }
   function resetLeaveReason(){
     if(!admin)return;
@@ -1200,12 +1203,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const checked=$("leave-certification-verified").checked;
     dialog.querySelectorAll("[data-leave-action]").forEach(b=>{
       const a=b.dataset.leaveAction;
-      b.disabled=busy||!availableReviewAction(a)||(a.startsWith("record_")&&(!checked||formPages.length!==2))||(reasonAction===a&&a==="return"&&!$("leave-review-note").value.trim());
+      b.disabled=busy||!availableReviewAction(a)||(a.startsWith("record_")&&(!checked||formPages.length!==2))||(a==="record_approved"&&!!selected?.document_requirements?.length&&!$("leave-supporting-verified").checked)||(reasonAction===a&&a==="return"&&!$("leave-review-note").value.trim());
     });
     $("leave-review-back").disabled=busy;
   }
   if(admin){
     $("leave-certification-verified").addEventListener("change",updateReviewActions);
+    $("leave-supporting-verified").addEventListener("change",updateReviewActions);
     $("leave-review-note").addEventListener("input",updateReviewActions);
     $("leave-review-back").addEventListener("click",()=>{
       const prior=reasonAction;
@@ -1355,7 +1359,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("leave-outcome-decline").hidden=!r.cancellation_requested;
         resetDeferChoice();
         syncOutcomeActions();
-        resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions();
+        resetLeaveReason();$("leave-certification-verified").checked=false;$("leave-supporting-verified").checked=false;updateReviewActions();
       }
       if(admin)syncReviewChoice();
       else dialog.querySelectorAll("[data-leave-action]").forEach(b=>{b.hidden=!r.can_cancel;});
@@ -1633,7 +1637,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   $("leave-close").addEventListener("click",close);
   dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}});
-  dialog.addEventListener("close",()=>{if(dialog.open)return;closeLeaveDefer(true);closeReviewCreditTooltip();closeLeavePreview();selected=null;$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions()}});
+  dialog.addEventListener("close",()=>{if(dialog.open)return;closeLeaveDefer(true);closeReviewCreditTooltip();closeLeavePreview();selected=null;$("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;if(admin){resetLeaveReason();$("leave-certification-verified").checked=false;$("leave-supporting-verified").checked=false;updateReviewActions()}});
   dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.addEventListener("click",async()=>{
     if(busy||!selected)return;
     const action=b.dataset.leaveAction,owner=identity(),token=generation,ref=selected.reference;
@@ -1647,6 +1651,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(action.startsWith("record_")&&(!checked||formPages.length!==2)){
       error("leave-review-error","Confirm the final decision on the signed physical form first.");return;
     }
+    if(action==="record_approved"&&selected.document_requirements?.length&&!$("leave-supporting-verified").checked){
+      error("leave-review-error","Verify the required supporting documents first.");return;
+    }
     // Approve is one action. Disapproval allows an optional internal note; return requires a reason.
     if(reasonActions.has(action)&&reasonAction!==action){
       animateFilingChange(dialog.querySelector(".admin-aja-review-panel"),()=>{
@@ -1659,7 +1666,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       $("leave-review-note").focus({preventScroll:true});return;
     }
     const payload={action,note:reasonActions.has(action)?$("leave-review-note").value.trim():"",
-      signed_decision_verified:action.startsWith("record_")&&checked};
+      signed_decision_verified:action.startsWith("record_")&&checked,
+      supporting_documents_verified:action==="record_approved"&&$("leave-supporting-verified").checked};
     if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason.");$("leave-review-note").focus();return;}
 
     const copy={return:["Returning…","Returned"],record_approved:["Approving…","Approved"],record_disapproved:["Disapproving…","Disapproved"]}[action]||["Saving…","Saved"];
