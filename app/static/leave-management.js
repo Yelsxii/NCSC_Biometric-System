@@ -1192,9 +1192,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const requirements=selected?.document_requirements||[];
     const requiresDocuments=!!requirements.length;
     const combined=!!selected?.can_approve_and_complete&&active!=="record_disapproved";
+    syncSickException();
     const certificationText=$("leave-certification-text");
     const confirmation=combined
-      ?(requiresDocuments?"I verified the signed decision and, if approving, actual full utilization and required supporting documents.":"I verified the signed decision and, if approving, actual full leave utilization.")
+      ?(requiresDocuments?"I verified the signed decision and, if approving, actual utilization and required supporting documents.":"I verified the signed decision and, if approving, actual leave utilization.")
       :(requiresDocuments&&active!=="record_disapproved"?"I verified the signed decision and, if approving, the required supporting documents.":"I verified the final decision on the signed application.");
     if(certificationText.textContent!==confirmation){
       $("leave-certification-verified").checked=false;
@@ -1202,6 +1203,33 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     $("leave-supporting-list").hidden=!requiresDocuments||!availableReviewAction("record_approved")||!!active;
     $("leave-supporting-list").textContent=requirements.join("; ");
+  }
+  function syncSickException(){
+    if(!admin)return;
+    const box=$("leave-sick-exception"),combined=!!selected?.can_approve_and_complete&&!reasonAction;
+    const separate=!!selected?.can_confirm_utilization;
+    box.hidden=!(combined||separate)||selected?.leave_type!=="Sick Leave";
+    if(!box.hidden)(combined?$("leave-recommendation-check"):$("leave-outcome-verified").closest("label")).before(box);
+  }
+  function resetSickException(row){
+    if(!admin)return;
+    const box=$("leave-sick-exception"),list=$("leave-actual-dates");
+    box.open=false;list.replaceChildren();$("leave-unpaid-days").value="0";
+    for(const day of row.utilization_date_options||[]){
+      const label=document.createElement("label"),input=document.createElement("input");
+      input.type="checkbox";input.value=day;input.checked=true;
+      label.style.display="block";label.append(input,document.createTextNode(" "+dateText(day)));
+      list.append(label);
+    }
+    syncSickException();
+  }
+  function sickExceptionPayload(){
+    const box=$("leave-sick-exception");
+    if(!admin||box.hidden||!box.open)return {};
+    const inputs=[...$("leave-actual-dates").querySelectorAll("input")];
+    const checked=inputs.filter(x=>x.checked).map(x=>x.value);
+    return {...(inputs.length&&checked.length!==inputs.length?{actual_dates:checked}:{}),
+      authorized_unpaid_days:Number($("leave-unpaid-days").value||0)};
   }
   function resetLeaveReason(){
     if(!admin)return;
@@ -1277,6 +1305,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const split=r.calculation.verified_credit_split;
         credit("Deducted from SL",count(split.sick)+" days","Verified utilization recorded.");
         if(split.vacation>0)credit("Deducted from VL",count(split.vacation)+" days","Verified Section 56 fallback.");
+        if(split.unpaid>0)credit("Authorized without pay",count(split.unpaid)+" days");
+        if(r.calculation?.verified_utilization_days!=null)credit("Actual utilization",count(r.calculation.verified_utilization_days)+" days");
       }else if(r.utilization_confirmed&&charge!=null){
         credit("Deducted for this leave",count(charge)+(Number(charge)===1?" day":" days"),"Verified utilization recorded.");
       }
@@ -1314,6 +1344,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       result.append(label,date);history.append(result);
     }
     if(r.utilization_confirmed)field("Leave outcome",statusLabel(r));
+    if(r.calculation?.verified_utilization_dates?.length)field("Verified absence dates",r.calculation.verified_utilization_dates.map(dateText).join(", "));
     field("Previous office reference",r.decision_reference);
     history.hidden=!history.childElementCount;
   }
@@ -1366,13 +1397,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("leave-outcome-controls").hidden=!(r.cancellation_requested||r.can_confirm_utilization);
         $("leave-outcome-title").textContent=r.cancellation_requested?"Cancellation request":"Confirm utilization";
         const verifyOutstandingDocs=r.can_confirm_utilization&&r.document_requirements?.length&&!r.supporting_documents_recorded;
-        $("leave-outcome-check-text").textContent=r.cancellation_requested?"I reviewed the request. Approve only if no leave was utilized.":verifyOutstandingDocs?"I verified full utilization, the applicable credit charge and required supporting documents: "+r.document_requirements.join("; ")+".":"I verified full leave utilization and the applicable credit charge.";
+        $("leave-outcome-check-text").textContent=r.cancellation_requested?"I reviewed the request. Approve only if no leave was utilized.":verifyOutstandingDocs?"I verified actual utilization, the applicable credit charge and required supporting documents: "+r.document_requirements.join("; ")+".":"I verified actual leave utilization and the applicable credit charge.";
         $("leave-outcome-verified").checked=false;
 
         $("leave-outcome-confirm").hidden=!r.can_confirm_utilization;
         $("leave-outcome-cancel").hidden=!r.cancellation_requested;
         $("leave-outcome-decline").hidden=!r.cancellation_requested;
         resetDeferChoice();
+        resetSickException(r);
         syncOutcomeActions();
         resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions();
       }
@@ -1639,7 +1671,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         writing=true;setBusy(true);error("leave-outcome-error","");
         try{
           await request(listPath+"/"+encodeURIComponent(ref)+"/review",{action,utilization_verified:true,
-            supporting_documents_verified:action==="confirm_utilization"&&!!selected.document_requirements?.length&&!selected.supporting_documents_recorded,note:""});
+            supporting_documents_verified:action==="confirm_utilization"&&!!selected.document_requirements?.length&&!selected.supporting_documents_recorded,note:"",...(action==="confirm_utilization"?sickExceptionPayload():{})});
           if(!isCurrent(owner,token))return;
           await feedback.success();
           if(!isCurrent(owner,token))return;
@@ -1681,7 +1713,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const payload={action,note:reasonActions.has(action)?$("leave-review-note").value.trim():"",
       signed_decision_verified:action.startsWith("record_")&&checked,
       supporting_documents_verified:action==="record_approved"&&checked&&!!selected.document_requirements?.length,
-      utilization_verified:action==="record_approved"&&checked&&!!selected.can_approve_and_complete};
+      utilization_verified:action==="record_approved"&&checked&&!!selected.can_approve_and_complete,
+      ...(action==="record_approved"&&selected.can_approve_and_complete?sickExceptionPayload():{})};
     if(action==="return"&&!payload.note){error("leave-review-error","Enter the reason.");$("leave-review-note").focus();return;}
 
     const copy={return:["Returning…","Returned"],record_approved:["Approving…","Approved"],record_disapproved:["Disapproving…","Disapproved"]}[action]||["Saving…","Saved"];
