@@ -12,7 +12,7 @@ from app.db import connect
 from app.filing_void import void_state, pending_request, decide_request
 from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization
 from app.forced_leave import apply_forced_quote, FL, VL
-from app.paternity_policy import PaternityDecision, case_context as paternity_context, validate_request as validate_paternity_request, verify_approval as verify_paternity_approval, complete as complete_paternity_dates, group_dates as group_paternity_dates
+from app.paternity_policy import PaternityDecision, case_context as paternity_context, validate_request as validate_paternity_request, verify_approval as verify_paternity_approval, complete as complete_paternity_dates, group_dates as group_paternity_dates, retrospective_dates as retrospective_paternity_dates
 from app.maternity_policy import MaternityDecision, is_maternity, validate_decision, require_no_dependent_case, linked_maternity_options, adjacent_maternity_case, validate_declared_decision
 
 LEAVE_TYPES = ["Vacation Leave","Mandatory/Forced Leave","Sick Leave","Maternity Leave","Paternity Leave","Special Privilege Leave","Solo Parent Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women","Special Emergency (Calamity) Leave","Adoption Leave","Wellness Leave","Others"]
@@ -381,6 +381,17 @@ def set_leave_archive(reference, archived, actor, code=None):
             con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",(reference,kind,actor,"archived" if archived else "restored"))
     return {"reference":reference,"archived":archived}
 
+def paternity_list_metadata(con,row,calc=None):
+    if row["leave_type"]!="Paternity Leave":
+        return {}
+    calc=calculation_for_row(con,row) if calc is None else calc
+    declared=calc.get("paternity_declared") or {}
+    dates=calc.get("chargeable_dates") or []
+    return {"paternity_delivery":declared.get("delivery"),
+            "paternity_batch":calc.get("paternity_batch"),
+            "retrospective_paternity":any(day<filed_date_manila(row).isoformat() for day in dates)}
+
+
 def list_leaves(code=None):
     with closing(connect()) as con:
         rows = con.execute("SELECT * FROM leave_applications " +
@@ -396,7 +407,7 @@ def list_leaves(code=None):
         output=[]
         for row in rows:
             state=lifecycle(con,row)
-            output.append(view(row)|state|{"archived":archived.get(row["reference"],False) and not state["void_requested"],
+            output.append(view(row)|state|paternity_list_metadata(con,row)|{"archived":archived.get(row["reference"],False) and not state["void_requested"],
                 "can_archive":archive_eligible(row) and not state["cancellation_requested"] and not state["void_requested"] and
                     (row["status"]!="approval_recorded" or state["utilization_confirmed"]),
                 "recommendation":recommendations.get(row["reference"])})
@@ -583,6 +594,7 @@ def get_leave(reference, code=None):
                 (reference,"; ".join(requirements))).fetchone())
         calculation=calculation_for_row(con,row) if row is not None else None
         if row is not None and row["leave_type"]=="Paternity Leave":
+            state.update(paternity_list_metadata(con,row,calculation))
             declared=calculation.get("paternity_declared") or {}
             verified=calculation.get("paternity_verified") or {}
             state["paternity_review_required"]=not bool(verified)
@@ -654,6 +666,8 @@ def submit_leave(payload, user):
             if exact!=expected:
                 raise HTTPException(422,paternity_nonworking_message(set(expected)-set(exact)))
             validate_paternity_request(con,user["employee_code"],payload.paternity_delivery,payload.paternity_date,{"chargeable_dates":exact},maternity_end=payload.paternity_maternity_end)
+            if retrospective_paternity_dates({"chargeable_dates":exact},datetime.now(_MANILA).date()) and not payload.details.strip():
+                raise HTTPException(422,"Provide a brief reason for retrospective filing in Notes.")
             batch="PL-"+secrets.token_hex(6).upper()
             refs=[_submit_leave_in_transaction(con,payload.model_copy(update={"start_date":a,"end_date":b,"paternity_dates":None}),user,batch) for a,b in groups]
         else:
@@ -694,6 +708,8 @@ def _submit_leave_in_transaction(con,payload,user,batch=None):
         calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
         if effective=="Paternity Leave":
             validate_paternity_request(con,code,payload.paternity_delivery,payload.paternity_date,calculation,maternity_end=payload.paternity_maternity_end)
+            if retrospective_paternity_dates(calculation,datetime.now(_MANILA).date()) and not payload.details.strip():
+                raise HTTPException(422,"Provide a brief reason for retrospective filing in Notes.")
             calculation["paternity_declared"]={"delivery":payload.paternity_delivery,"delivery_date":payload.paternity_date.isoformat(),"maternity_end":payload.paternity_maternity_end.isoformat() if payload.paternity_maternity_end is not None else None}
             if batch: calculation["paternity_batch"]=batch
         if effective=="Sick Leave":
