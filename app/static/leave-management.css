@@ -329,11 +329,11 @@
 .workspace #leave-pilot-panel .aja-form-footer{flex:0 0 auto}
 
 /* Supplemental CSC notice stays inside the scrollable application panel. */
-.workspace #leave-pilot-panel #leave-allocation-guidance{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:0;min-width:0;color:#61718a;font-size:10.5px;line-height:1.45}
+.workspace #leave-pilot-panel #leave-allocation-guidance{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;min-width:0;color:#61718a;font-size:10.5px;line-height:1.45}
 .workspace #leave-pilot-panel #leave-allocation-guidance .leave-hint{flex:1 1 100%;margin:0;font-size:10.5px;line-height:1.45}
 .workspace #leave-pilot-panel #leave-allocation-guidance a{font-size:10.5px;font-weight:600;color:#3155a0;text-decoration:none}
 .workspace #leave-pilot-panel #leave-allocation-guidance a:hover{text-decoration:underline}
-.workspace #leave-pilot-panel #leave-use-allocation{min-height:28px;height:auto;padding:5px 9px;font-size:11px;border-radius:7px}
+.workspace #leave-pilot-panel #leave-use-allocation{align-self:flex-start;min-height:28px;height:auto;padding:5px 9px;font-size:11px;border-radius:7px}
 
 /* Small document attachment row, not another full-height form panel. */
 .workspace #leave-pilot-panel .leave-allocation-document{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px 12px;flex:1 1 100%;min-width:0;padding:12px 13px 10px;border:1px solid #dce5f2;border-radius:9px;background:#f6f9fd}
@@ -1506,7 +1506,7 @@
 #leave-review-dialog .maternity-review-check input{flex:none;margin:2px 0 0}
 #leave-review-dialog .maternity-review>.button{width:100%;min-height:34px;font-size:11px}
 /* Maternity allocation: dedicated form checkbox and compact selection card. */
-.workspace #leave-pilot-panel #leave-allocating-field{box-sizing:border-box;display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:start;column-gap:10px;flex:1 1 100%;min-width:0;min-height:0;margin:0;padding:11px 13px;border:1px solid #dbe5f3;border-radius:8px;background:rgba(232,239,249,.72);color:#52688a;cursor:pointer;transition:background-color .22s ease,border-color .22s ease,box-shadow .22s ease}
+.workspace #leave-pilot-panel #leave-allocating-field{box-sizing:border-box;display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:start;column-gap:10px;flex:0 0 auto;min-width:0;min-height:0;margin:0;padding:11px 13px;border:1px solid #dbe5f3;border-radius:8px;background:rgba(232,239,249,.72);color:#52688a;cursor:pointer;transition:background-color .22s ease,border-color .22s ease,box-shadow .22s ease}
 .workspace #leave-pilot-panel #leave-allocating-field:hover{background:#e5edfa;border-color:#c3d4eb}
 .workspace #leave-pilot-panel #leave-allocating-field:is(.is-selected,:has(#leave-allocating-toggle:checked)){background:#e2ecfb;border-color:#a8c1e5}
 .workspace #leave-pilot-panel #leave-allocating-field:focus-within{box-shadow:0 0 0 2px #7295ce40}
@@ -1524,11 +1524,11 @@
 @media(max-width:380px){.workspace #leave-pilot-panel #leave-allocating-field{grid-template-columns:16px minmax(0,1fr)}.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-optional{display:none}}
 @media(prefers-reduced-motion:reduce){.workspace #leave-pilot-panel #leave-allocating-field,.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox],.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]::before{transition:none;animation:none}}
 
-/* Expand Form 6a in normal flow, so the fields below move with it. */
-.workspace #leave-pilot-panel #leave-allocation-reveal{display:grid;grid-template-rows:0fr;flex:1 1 100%;min-width:0;min-height:0;opacity:0;pointer-events:none;transition:grid-template-rows .3s cubic-bezier(.22,.7,.25,1),opacity .22s ease}
-.workspace #leave-pilot-panel #leave-allocation-reveal.is-open{grid-template-rows:1fr;opacity:1;pointer-events:auto}
-.workspace #leave-pilot-panel #leave-allocation-reveal>.leave-allocation-reveal-inner{min-height:0;min-width:0;overflow:hidden}
-.workspace #leave-pilot-panel #leave-allocation-reveal .leave-allocation-document{margin-top:6px;transform:translateY(-5px);transition:transform .3s cubic-bezier(.22,.7,.25,1)}
-.workspace #leave-pilot-panel #leave-allocation-reveal.is-open .leave-allocation-document{transform:translateY(0)}
+/* Single flow animation: no flex wrapping or competing slide transforms. */
+.workspace #leave-pilot-panel #leave-allocation-reveal{display:grid;grid-template-rows:minmax(0,0fr);flex:0 0 auto;min-width:0;min-height:0;pointer-events:none;transition:grid-template-rows 260ms cubic-bezier(.25,.65,.35,1)}
+.workspace #leave-pilot-panel #leave-allocation-reveal.is-open{grid-template-rows:minmax(0,1fr);pointer-events:auto}
+.workspace #leave-pilot-panel #leave-allocation-reveal>.leave-allocation-reveal-inner{min-height:0;min-width:0;overflow:hidden;opacity:0;transition:opacity 190ms ease}
+.workspace #leave-pilot-panel #leave-allocation-reveal.is-open>.leave-allocation-reveal-inner{opacity:1}
+.workspace #leave-pilot-panel #leave-allocation-reveal .leave-allocation-document{margin-top:6px}
 .workspace #leave-pilot-panel #leave-allocation-reveal .leave-allocation-download-error:not([hidden]){margin-top:5px}
-@media(prefers-reduced-motion:reduce){.workspace #leave-pilot-panel #leave-allocation-reveal,.workspace #leave-pilot-panel #leave-allocation-reveal .leave-allocation-document{transition:none;transform:none}}
+@media(prefers-reduced-motion:reduce){.workspace #leave-pilot-panel #leave-allocation-reveal,.workspace #leave-pilot-panel #leave-allocation-reveal>.leave-allocation-reveal-inner{transition:none}}
