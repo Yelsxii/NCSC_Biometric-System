@@ -153,7 +153,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
     if (calc.get("version") in (None,"legacy","legacy-pending") or calc.get("working_days_provisional",True)
             or calc.get("requires_correction") or calc.get("mode")!="working"):
         raise HTTPException(409,"Chargeable days are not verified; reconcile the calculation first.")
-    amount=calc.get("vl_charge_estimate") if bucket=="vacation" else calc.get("working_days")
+    amount=calc.get("vl_charge_estimate") if bucket=="vacation" else calc.get("verified_utilization_days",calc.get("working_days")) if bucket=="sick" else calc.get("working_days")
     if (bucket=="vacation" and calc.get("fl_schedule_uncertain",True)) or (bucket!="vacation" and
             (calc.get("compressed_workweek") or any("Work calendar changes" in w for w in calc.get("warnings",[])))):
         raise HTTPException(409,"Chargeable days require schedule reconciliation.")
@@ -184,6 +184,8 @@ def post_verified_utilization(con,row,kind,calc,actor):
     if older:
         raise HTTPException(409,"Resolve earlier or overlapping approved leave first.")
     balance_units=int(Decimal(str(snap["balance"]))*1000)
+    if bucket=="sick" and units<=balance_units and calc.get("authorized_unpaid_days"):
+        raise HTTPException(409,"No unpaid days are indicated by the certified Sick Leave balance.")
     if units>balance_units:
         if bucket!="sick":
             raise HTTPException(409,"Insufficient certified credits; HR must reconcile paid/unpaid treatment.")
@@ -203,13 +205,16 @@ def post_verified_utilization(con,row,kind,calc,actor):
             raise HTTPException(409,"Resolve earlier or overlapping approved leave before using Vacation Leave credits.")
         vacation_units=int(Decimal(str(vacation["balance"]))*1000)
         shortfall=units-balance_units
-        if shortfall>vacation_units:
-            raise HTTPException(409,"Combined Sick and Vacation Leave credits are insufficient; HR must reconcile paid/unpaid treatment.")
-        for charge_bucket,opening,charge in (("sick",balance_units,balance_units),("vacation",vacation_units,shortfall)):
+        unpaid=max(0,shortfall-vacation_units)
+        authorized=Decimal(str(calc.get("authorized_unpaid_days",0)))*1000
+        if authorized!=unpaid:
+            raise HTTPException(409,f"Certified balances require {unpaid/1000:g} unpaid day(s). Enter the exact authorized unpaid portion from the signed decision; no credits were posted.")
+        vl_charge=min(shortfall,vacation_units)
+        for charge_bucket,opening,charge in (("sick",balance_units,balance_units),("vacation",vacation_units,vl_charge)):
             if charge:
                 con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
                     VALUES(?,?,?,?,?,?,?)""",(code,charge_bucket,0,opening-charge,row["end_date"],"Utilization "+ref,actor))
-        calc["verified_credit_split"]={"sick":balance_units/1000,"vacation":shortfall/1000}
+        calc["verified_credit_split"]={"sick":balance_units/1000,"vacation":vl_charge/1000,"unpaid":unpaid/1000}
         con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
             ON CONFLICT(reference) DO UPDATE SET calculation_json=excluded.calculation_json""",
             (ref,json.dumps(calc,sort_keys=True)))
@@ -234,7 +239,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
     cur=con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
         VALUES(?,?,?,?,?,?,?)""",(code,bucket,year,balance_units-units,row["end_date"],"Utilization "+ref,actor))
     if bucket=="sick":
-        calc["verified_credit_split"]={"sick":units/1000,"vacation":0}
+        calc["verified_credit_split"]={"sick":units/1000,"vacation":0,"unpaid":0}
         con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
             ON CONFLICT(reference) DO UPDATE SET calculation_json=excluded.calculation_json""",
             (ref,json.dumps(calc,sort_keys=True)))
