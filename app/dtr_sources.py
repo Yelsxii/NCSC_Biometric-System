@@ -570,7 +570,7 @@ def maternity_filing_days(con,employee_code,start,end,today):
           ORDER BY e.id DESC LIMIT 1) AS last_outcome
         FROM leave_applications a JOIN leave_computations c ON c.reference=a.reference
         WHERE a.employee_code=? AND a.status='approval_recorded' AND a.start_date<? AND a.end_date>=?
-          AND a.leave_type IN ('Maternity Leave','Allocated Maternity Leave','Others')""",(employee_code,end,start))
+          AND a.leave_type IN ('Maternity Leave','Allocated Maternity Leave','Others','Paternity Leave')""",(employee_code,end,start))
     for row in rows:
         if row["leave_type"]=="Others" and " ".join((row["details"] or "").split()).casefold()!="allocated maternity leave":
             continue
@@ -578,6 +578,15 @@ def maternity_filing_days(con,employee_code,start,end,today):
             continue
         try:
             calc=json.loads(row["calculation_json"] or "{}")
+            if row["leave_type"]=="Paternity Leave":
+                verified=calc.get("paternity_verified") or {}
+                exact=calc.get("verified_utilization_dates") if row["used"] else verified.get("dates")
+                if not verified or not isinstance(exact,list) or not exact: continue
+                for day in exact:
+                    if start<=day<end:
+                        status="confirmed" if row["used"] else "scheduled" if day>today else "approved"
+                        records.setdefault(day,[]).append({"reference":row["reference"],"status":status,"label":"Paternity Leave"})
+                continue
             info=calc.get("maternity_verified") or {}
             if info.get("manual_reconciliation") or info.get("kind") not in ("live","solo","loss","extension","allocation"):
                 continue
@@ -603,10 +612,10 @@ def apply_maternity_filing(day,plan,records):
     """Use verified approval for authorized absence, not proof of utilization."""
     if not records or day.get("calendar",{}).get("holiday_name") or not plan.get("required_minutes"):
         return
-    day["maternity_leave_records"]=records
     label=records[0]["label"]
+    day["paternity_leave_records" if label=="Paternity Leave" else "maternity_leave_records"]=records
     if len(records)!=1 or day.get("has_attendance_entries") or day.get("travel_order") or day.get("aja_periods") or day.get("source_conflicts") or day.get("sick_leave_records") or day.get("remark_issues"):
-        issue="Maternity leave / attendance conflict"
+        issue="Paternity leave / attendance conflict" if label=="Paternity Leave" else "Maternity leave / attendance conflict"
         day["remark_issues"]=list(dict.fromkeys(day.get("remark_issues",[])+[issue]))
         day["display_remark"]=issue
         return
