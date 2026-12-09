@@ -440,21 +440,40 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function updateOptions(){
     if(!form)return;
     const field=form.elements.detail_option,type=form.elements.leave_type.value,values=options[type]||[],prior=field.value;
+    const previousType=$("leave-details-field").dataset.type;
     field.replaceChildren(...(values.length?[new Option("Select details",""),...values.map(v=>new Option(v,v))]:[new Option("","")]));
-    if(values.includes(prior))field.value=prior;
+    if(previousType===type&&values.includes(prior))field.value=prior;
     $("leave-option-field").hidden=!values.length;field.required=!!values.length;
     const details=$("leave-details-field"),grid=details.parentElement;
     grid.dataset.leaveType=type;
     grid.dataset.hasOptions=String(!!values.length);
     details.dataset.compact="true";
     $("leave-option-caption").textContent=type==="Sick Leave"?"Classification":type==="Study Leave"?"Purpose of study leave":"Location";
-    const medical=type==="Sick Leave"||type==="Special Leave Benefits for Women";
-    const applicable=mappedDetailTypes.has(type);
-    if(details.dataset.type!==type)form.elements.details.value="";
+    if(details.dataset.type!==type){form.elements.details.value="";delete details.dataset.option;}
     details.dataset.type=type;details.hidden=!type;
-    $("leave-details-label").textContent=!applicable?"Notes (optional)":type==="Others"?"Specify other leave type":purposeTypes.has(type)?"Purpose of leave (optional)":medical?"Specify illness (confidential)": "Specify location (optional)";
-    form.elements.details.required=type==="Others";
-    form.elements.details.placeholder=!applicable?"Add relevant notes, if needed":type==="Wellness Leave"?"e.g., Personal wellness or rest and recovery (no medical details needed)":purposeTypes.has(type)?"Specify purpose or applicable arrangement, if needed":medical?"Enter applicable illness details":type==="Others"?"Enter leave type":"Specify place, if applicable";
+    refreshDetailRequirements();
+  }
+  function refreshDetailRequirements(){
+    const fields=form.elements,type=fields.leave_type.value,option=fields.detail_option.value;
+    const wrapper=$("leave-details-field"),label=$("leave-details-label");
+    const location=type==="Vacation Leave"||type==="Special Privilege Leave";
+    const medical=type==="Sick Leave"||type==="Special Leave Benefits for Women";
+    const required=location||medical||type==="Others";
+    const abroad=option==="Abroad";
+    // Clear a previous location/illness when the applicable checkbox changes.
+    if((location||type==="Sick Leave")&&wrapper.dataset.option&&wrapper.dataset.option!==option)fields.details.value="";
+    wrapper.dataset.option=option;
+    const caption=location?(abroad?"Country / destination":"Location within the Philippines"):medical?"Specify illness (confidential)":type==="Others"?"Specify other leave type":purposeTypes.has(type)?"Purpose of leave (optional)":"Notes (optional; not printed)";
+    const signature=caption+(required?" *":"");
+    if(label.textContent!==signature){
+      label.textContent=caption;
+      if(required){const mark=document.createElement("span");mark.className="required-mark";mark.textContent=" *";label.append(mark);}
+    }
+    fields.details.required=required;
+    fields.details.placeholder=location?(abroad?"Enter country or destination":"Enter city, municipality or province"):medical?"Enter a brief illness description":type==="Others"?"Enter leave type (not monetization or terminal leave)":type==="Wellness Leave"?"Personal wellness or rest and recovery (no medical details needed)":purposeTypes.has(type)?"Specify applicable purpose, if needed":"Add relevant notes for HR, if needed";
+    const value=fields.details.value.trim();
+    const otherPurpose=type==="Others"&&["monetization","monetization of leave credits","terminal leave"].includes(value.replace(/\s+/g," ").toLowerCase());
+    fields.details.setCustomValidity(otherPurpose?"Monetization and terminal leave require separate HR processing.":required&&!value?(location?(abroad?"Specify the foreign country or destination.":"Specify the location within the Philippines."):medical?"Specify the illness for Section 6.B.":"Specify the other leave type."):"");
   }
   function refreshLeaveProgress(){
     // Count only user-entered required fields, not default duration/commutation.
@@ -1079,7 +1098,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const wellness=fields.leave_type.value==="Wellness Leave";
     for(const option of fields.commutation.options)option.disabled=wellness&&option.value==="requested";
     if(wellness)fields.commutation.value="not_requested";
-    const vacation=fields.leave_type.value==="Vacation Leave";
+    refreshDetailRequirements();
     const planning=leavePlanningNotes[fields.leave_type.value];
     const planningNode=$("leave-planning-note");
     planningNode.hidden=!planning;
@@ -1087,19 +1106,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("leave-planning-entitlement",planning[0]);
       text("leave-planning-text",planning[2]);
     }
-    if(vacation){
-      const abroad=fields.detail_option.value==="Abroad",label=$("leave-details-label");
-      const caption=abroad?"Country / destination":"Specify location (optional)";
-      const signature=caption+(abroad?" *":"");
-      if(label.dataset.vacationLabel!==signature||label.textContent!==signature){
-        label.textContent=caption;
-        if(abroad){const mark=document.createElement("span");mark.className="required-mark";mark.textContent=" *";label.append(mark);}
-        label.dataset.vacationLabel=signature;
-      }
-      fields.details.required=abroad;
-      fields.details.placeholder=abroad?"Specify country or destination":"Specify city or province, if applicable";
-      fields.details.setCustomValidity(abroad&&!fields.details.value.trim()?"Specify the foreign country or destination.":"");
-    }else fields.details.setCustomValidity("");
     const fullOnly=fields.leave_type.value==="Maternity Leave";
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
@@ -1219,9 +1225,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function field(label,value,help=""){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;if(help){data.title=help;data.setAttribute("aria-label",value+". "+help);}div.append(name,data);history.append(div);}
     if(r.leave_type==="Maternity Leave"&&r.calculation?.maternity_basis){field("Maternity entitlement",r.calculation.maternity_basis);if(r.calculation.allocated_days)field("Allocated days",String(r.calculation.allocated_days));}
     else if(r.leave_type==="Maternity Leave"&&r.calculation?.possible_allocated_days){field("Possible allocation",r.calculation.possible_allocated_days+" day(s) · unverified");}
-    if(r.leave_type==="Vacation Leave"){
+    if(r.leave_type==="Vacation Leave"||r.leave_type==="Special Privilege Leave"){
       field("Leave location",r.detail_option);
       field(r.detail_option==="Abroad"?"Country / destination":"Location",r.details);
+    }else if(r.leave_type==="Sick Leave"){
+      field("Classification",r.detail_option);
+    }else if(r.leave_type==="Study Leave"){
+      field("Purpose of study leave",r.detail_option);
     }
     const m=r.calculation?.mandatory_preview, q=r.calculation?.credit_preview;
     const count=n=>n==null?"—":Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
