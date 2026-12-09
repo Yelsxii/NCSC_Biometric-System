@@ -1503,7 +1503,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         resetLeaveReason();$("leave-certification-verified").checked=false;updateReviewActions();
       }
       if(admin)syncReviewChoice();
-      else dialog.querySelectorAll("[data-leave-action]").forEach(b=>{b.hidden=!r.can_cancel;});
+      else {
+        const listed=rows.find(row=>row.reference===reference);
+        const archived=!!(r.archived||listed?.archived);
+        const canVoid=!!r.can_request_void&&!archived;
+        $("leave-preview-void").hidden=!canVoid;
+        $("leave-preview-cancel").hidden=canVoid||!r.can_cancel||archived;
+      }
       if(!admin)$("leave-preview-cancel").querySelector("span").textContent=r.status==="pending"?"Cancel filing":"Request cancellation";
       closeLeavePreview();
       if(!dialog.open)dialog.showModal();
@@ -1797,6 +1803,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   dialog.querySelectorAll("[data-leave-action]").forEach(b=>b.addEventListener("click",async()=>{
     if(busy||!selected)return;
     const action=b.dataset.leaveAction,owner=identity(),token=generation,ref=selected.reference;
+    if(action==="void"){
+      const filing=selected;
+      if(admin||!owner||!dialog.open||b.hidden||b.disabled||!filing.can_request_void||filing.archived||rows.find(r=>r.reference===ref)?.archived||printLoading||downloadLoading)return;
+      FilingVoid.requestDialog("leave",filing,call,()=>{
+        if(!isCurrent(owner,token))return;
+        if(dialog.open&&selected?.reference===ref)dialog.close();
+        notify("Void requested.");void load();
+      });
+      return;
+    }
     if(action==="cancel"){
       if(admin||!selected.can_cancel||selected.archived)return;
       openLeaveCancellation(selected,b);
