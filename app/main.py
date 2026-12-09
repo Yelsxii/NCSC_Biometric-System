@@ -42,6 +42,7 @@ from app.dtr_sources import present_day
 from app.work_calendar import ArrangementInput, EndArrangementInput, calendar_data, save_arrangement, end_arrangement, load_rules, work_plan, anomaly_dates, apply_day
 from app.live_attendance import live_status
 from app.filing_attendance import filing_days
+from app.dtr_sources import sick_filing_days, apply_sick_filing
 from app.bionet_roster import reconcile_workcodes
 from app.bionet_attendance import apply_evidence, active as bionet_active
 from app.manual_dtr import (MAX_MANUAL_BYTES, parse_package, preview_package, import_package,
@@ -709,6 +710,7 @@ def _monitor_days(employee_code: str, start: dt.date, end: dt.date):
         )]
         today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
         portal_records = filing_days(con, employee_code, start.isoformat(), end.isoformat(), today)
+        sick_records = sick_filing_days(con,employee_code,start.isoformat(),end.isoformat(),today)
         work_rules = load_rules(con,start.isoformat(),end.isoformat())
         attendance_gaps = anomaly_dates(con,start.isoformat(),end.isoformat()) if employee_code in allowed else set()
     if len(scans) > 10000 or len(activities) > 1000:
@@ -740,6 +742,7 @@ def _monitor_days(employee_code: str, start: dt.date, end: dt.date):
         day["aja_filing_records"] = portal_records.get(day["date"], [])
         plan = work_plan(work_rules,employee_code,dt.date.fromisoformat(day["date"]),bool(day["calendar"]["holiday_name"]))
         apply_day(day,plan,day["date"] in attendance_gaps)
+        apply_sick_filing(day,plan,sick_records.get(day["date"],[]))
     return employee, rows, scans, activities
 
 
