@@ -1974,6 +1974,28 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }catch(e){if(isCurrent(owner,token))error("leave-review-error",e.message+(e.message?.startsWith("Attendance evidence conflicts")?" Reopen the filing to refresh attendance evidence.":""))}
     finally{feedback.reset();if(owner===identity()){writing=false;setBusy(false)}}
   }));
+  if(admin){
+    const reportDialog=$("leave-report-dialog"),reportForm=$("leave-report-form");
+    $("leave-report-open").addEventListener("click",()=>{
+      if(busy||archiveBusy||!identity())return;
+      const day=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+      const part=key=>day.find(x=>x.type===key)?.value;
+      const month=part("year")+"-"+part("month");
+      $("leave-report-start").value=month+"-01";
+      $("leave-report-end").value=month+"-"+part("day");
+      error("leave-report-error","");reportDialog.showModal();
+    });
+    $("leave-report-close").addEventListener("click",()=>reportDialog.close());
+    reportForm.addEventListener("submit",e=>{
+      e.preventDefault();if(!identity())return;
+      const start=$("leave-report-start").value,end=$("leave-report-end").value;
+      if(!start||!end||end<start||(Date.parse(end)-Date.parse(start))/86400000>366){
+        error("leave-report-error","Select a valid reporting period of up to 367 days.");return;
+      }
+      window.open("/api/leave/adjustment-report?"+new URLSearchParams({start,end}),"_blank","noopener,noreferrer");
+      reportDialog.close();
+    });
+  }
   $("leave-filter-form").addEventListener("submit",e=>e.preventDefault());
   $("leave-search").addEventListener("input",render);$("leave-filter").addEventListener("change",render);
   window.NcscLeave={

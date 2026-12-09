@@ -29,6 +29,7 @@ from app.db import connect, initialize, register_scan_metadata
 from app.filing_void import Kind, VoidDecisionInput, review_void
 from app.leave_management import LeaveReview, LeaveArchiveInput, list_leaves, get_leave, review_leave, set_leave_archive, start_leave_cancellation_sync, stop_leave_cancellation_sync
 from app.leave_print import build_leave_pdf
+from app.leave_adjustment_report import build_report as build_leave_adjustment_report
 from app.parser import MAX_BYTES, digest, parse_attlog
 from app.ingestion import insert_punches
 from app.k14_sync import run_sync, safe_error, start_background_sync, status_view, stop_background_sync
@@ -1410,6 +1411,13 @@ def admin_leave_list(response: Response,user=Depends(require_admin)):
     for row in result["applications"]:
         row["unread"] = (row["status"] == "pending" or row.get("cancellation_requested",False) or row.get("void_requested",False)) and row["reference"] not in seen
     return result
+
+@app.get("/api/leave/adjustment-report")
+def admin_leave_adjustment_report(start: dt.date,end: dt.date,user=Depends(require_admin)):
+    pdf=build_leave_adjustment_report(start,end)
+    filename=f"Leave Adjustment Report - {start} to {end}.pdf"
+    return Response(content=pdf,media_type="application/pdf",headers={
+        "Cache-Control":"no-store","Content-Disposition":f'inline; filename="{filename}"'})
 
 @app.get("/api/leave/applications/{reference}")
 def admin_leave_detail(reference: str,response: Response,user=Depends(require_admin)):
