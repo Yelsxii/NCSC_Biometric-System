@@ -214,13 +214,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
  });
  return {render,reset(){mode='days';},back(){if(mode==='days')return false;mode='days';refresh();monthButton.focus({preventScroll:true});return true;}};
 }
+  let paternitySelectedDates=[];
+  function intermittentPaternity(){return !!form&&form.elements.leave_type.value==="Paternity Leave"&&$("leave-paternity-arrangement").value==="intermittent";}
   function enhanceDates(customInputs=null,scrollContainer=null){
     const menu=$("leave-date-picker");
     if(!menu||typeof menu.showPopover!=="function")return null;
-    const inputs=customInputs||[form.elements.start_date,form.elements.end_date],triggers=new Map();
+    const inputs=customInputs||[form.elements.start_date,form.elements.end_date,$("leave-paternity-date")],triggers=new Map();
     const menuHome=menu.parentNode,menuNext=menu.nextSibling;
     const currentDay=localReportDay;
     let active=null,draft="",month=new Date(currentDay().slice(0,7)+"-01T00:00:00Z");
+    let multiDraft=[];
+    const multi=()=>!customInputs&&active===form.elements.start_date&&intermittentPaternity();
     const isOpen=()=>menu.matches(":popover-open");
     function place(){
       if(!isOpen()||!active)return;
@@ -234,7 +238,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       active=null;if(restore&&trigger&&!trigger.disabled)trigger.focus({preventScroll:true});
     }
     function refresh(){
-      for(const input of inputs){const trigger=triggers.get(input);trigger.querySelector("span").textContent=input.value?dateText(input.value):"Select date";trigger.dataset.empty=String(!input.value);trigger.disabled=input.disabled;}
+      for(const input of inputs){const trigger=triggers.get(input);trigger.querySelector("span").textContent=!customInputs&&input===form.elements.start_date&&intermittentPaternity()?(paternitySelectedDates.length?paternitySelectedDates.length+" selected dates":"Select working dates"):input.value?dateText(input.value):"Select date";trigger.dataset.empty=String(!input.value);trigger.disabled=input.disabled;}
       if(active?.disabled)close();
     }
     const nav=(typeof calendarPeriodNavigator==="function"?calendarPeriodNavigator:creditPeriodNavigator)("leave",()=>month,d=>{month=d;},render,place);
@@ -245,11 +249,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       grid.replaceChildren();
       for(let i=0;i<new Date(Date.UTC(y,m,1)).getUTCDay();i++)grid.append(document.createElement("span"));
       for(let n=1;n<=new Date(Date.UTC(y,m+1,0)).getUTCDate();n++){
-        const day=new Date(Date.UTC(y,m,n)).toISOString().slice(0,10),b=document.createElement("button");b.type="button";b.textContent=n;b.disabled=!allowed(day);
-        b.setAttribute("aria-label",dateText(day));b.setAttribute("aria-pressed",String(day===draft));
+        const day=new Date(Date.UTC(y,m,n)).toISOString().slice(0,10),b=document.createElement("button");b.type="button";b.textContent=n;b.disabled=!allowed(day)||(multi()&&multiDraft.length>=7&&!multiDraft.includes(day));
+        b.setAttribute("aria-label",dateText(day));b.setAttribute("aria-pressed",String(multi()?multiDraft.includes(day):day===draft));
         if(day===today){b.classList.add("is-current");b.setAttribute("aria-current","date");}
         b.addEventListener("click",()=>{
           if(!active||!allowed(day))return;
+          if(multi()){multiDraft=multiDraft.includes(day)?multiDraft.filter(d=>d!==day):[...multiDraft,day].sort();render();grid.querySelectorAll("button")[n-1]?.focus({preventScroll:true});return;}
           draft=day;
           // Employee From/To are single dates. Commit immediately so the
           // native value, date summary and quote update on the same click.
@@ -257,18 +262,18 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           render();grid.querySelectorAll("button")[n-1]?.focus({preventScroll:true});
         });grid.append(b);
       }
-      $("leave-calendar-status").textContent=draft?dateText(draft):"Choose a date.";
-      $("leave-date-apply").disabled=!draft||!allowed(draft);
+      $("leave-calendar-status").textContent=multi()?multiDraft.length+" of 7 dates selected":draft?dateText(draft):"Choose a date.";
+      $("leave-date-apply").disabled=multi()?!multiDraft.length:!draft||!allowed(draft);
     }
     function open(input){
       if(input.disabled)return;
       if(active===input&&isOpen()){close(true);return;}
-      closePickers();active=input;draft=input.value;
+      closePickers();active=input;draft=input.value;multiDraft=multi()?[...paternitySelectedDates]:[];
       month=new Date((draft||input.min&&input.name==="end_date"&&input.min!=="2000-01-01"&&input.min||currentDay()).slice(0,7)+"-01T00:00:00Z");
       const reportDate=input.id.startsWith("leave-report-");
       if(reportDate){const host=input.closest("dialog");if(menu.parentNode!==host)host.append(menu);}
       else if(menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
-      nav.reset();$("leave-picker-title").textContent=customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
+      nav.reset();$("leave-picker-title").textContent=multi()?"Select working dates":input.id==="leave-paternity-date"?"Select delivery date":customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
       render();menu.showPopover();NCSCPickerPosition.place(triggers.get(input),menu,{reveal:true});triggers.get(input).setAttribute("aria-expanded","true");
       (menu.querySelector(".aja-calendar-days [aria-pressed=true]:not(:disabled)")||menu.querySelector(".aja-calendar-days button:not(:disabled)"))?.focus({preventScroll:true});
     }
@@ -289,8 +294,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       refresh();
       input.dispatchEvent(new Event("change",{bubbles:true}));
     }
-    $("leave-date-clear").addEventListener("click",()=>{draft="";commitDate("");});
-    $("leave-date-apply").addEventListener("click",()=>commitDate(draft));
+    function commitMultiple(){
+      paternitySelectedDates=[...multiDraft].sort();
+      form.elements.start_date.value=paternitySelectedDates[0]||"";
+      form.elements.end_date.value=paternitySelectedDates.at(-1)||"";
+      close(true);refresh();form.elements.start_date.dispatchEvent(new Event("change",{bubbles:true}));
+    }
+    $("leave-date-clear").addEventListener("click",()=>{if(multi()){multiDraft=[];commitMultiple();return;}draft="";commitDate("");});
+    $("leave-date-apply").addEventListener("click",()=>multi()?commitMultiple():commitDate(draft));
     document.addEventListener("pointerdown",e=>{if(isOpen()&&!menu.contains(e.target)&&![...triggers.values()].some(b=>b.contains(e.target)))close();},true);
     menu.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();if(!nav.back())close(true);}else if(e.key==="Tab"){close(true);}});
     (scrollContainer||form.querySelector(".aja-form-body")).addEventListener("scroll",()=>{if(isOpen())place();},{passive:true});
@@ -1086,14 +1097,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   let quoteKey="",quoteResult=null,quotePending=false,quoteTimer=null,quoteEpoch=0;
   function refreshQuote(d,valid){
     const allocation=isAllocation(d.leave_type,d.details);
-    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,d.allocated_days,d.paternity_delivery||"",allocation].join("|"):"";
+    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,d.allocated_days,d.paternity_delivery||"",d.paternity_date||"",d.paternity_dates?.join(",")||"",allocation].join("|"):"";
     if(key!==quoteKey){
       quoteKey=key;quoteResult=null;quotePending=!!key;
       clearTimeout(quoteTimer);const epoch=++quoteEpoch,owner=identity();
       if(key)quoteTimer=setTimeout(async()=>{
         try{
           const params=new URLSearchParams({leave_type:d.leave_type,start_date:d.start_date,end_date:d.end_date,session:d.session,detail_option:d.detail_option||"",allocated_days:String(d.allocated_days||0),details:allocation?allocationLabel:""});
-          if(d.paternity_delivery)params.set("paternity_delivery",d.paternity_delivery);
+          if(d.paternity_delivery){params.set("paternity_delivery",d.paternity_delivery);params.set("paternity_date",d.paternity_date);}
+          if(d.paternity_dates)params.set("paternity_dates",d.paternity_dates.join(","));
           const result=await request("leave/computation?"+params);
           if(epoch!==quoteEpoch||owner!==identity())return;
           quoteResult=result;
@@ -1244,7 +1256,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const pDelivery=$("leave-paternity-delivery"),pDate=$("leave-paternity-date");
     $("leave-paternity-fields").hidden=!paternity;
     pDelivery.required=pDate.required=paternity;
-    if(!paternity){pDelivery.value="";pDate.value="";}
+    const arrangement=$("leave-paternity-arrangement");
+    if(!paternity){pDelivery.value="";pDate.value="";arrangement.value="continuous";paternitySelectedDates=[];}
+    const intermittent=intermittentPaternity(),ineligible=paternity&&pDelivery.value==="5";
+    $("leave-paternity-ineligible").hidden=!ineligible;
+    pDelivery.setCustomValidity(ineligible?"Paternity Leave is limited to the first four qualifying deliveries.":"");
+    $("leave-start-date-caption").textContent=intermittent?"Selected working dates":"From";
+    fields.end_date.closest(".leave-date-field").hidden=intermittent;
+    fields.end_date.required=!intermittent;
+    fields.start_date.closest(".leave-date-field").classList.toggle("paternity-multi-date",intermittent);
     const wellness=fields.leave_type.value==="Wellness Leave";
     const maternity=fields.leave_type.value==="Maternity Leave"||isAllocation(fields.leave_type.value,fields.details.value);
     for(const option of fields.commutation.options)option.disabled=(wellness||maternity||paternity)&&option.value==="requested";
@@ -1264,7 +1284,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     refreshAllocation(fields.leave_type.value,allocation);
     const d=Object.fromEntries([...form.querySelectorAll("input,select,textarea")].filter(el=>el.name).map(el=>[el.name,el.value])),s=d.start_date,e=d.end_date;
     d.allocated_days=allocatedMaternityDays();
-    if(paternity)d.paternity_delivery=pDelivery.value;
+    if(paternity){d.paternity_delivery=pDelivery.value;d.paternity_date=pDate.value;if(intermittent)d.paternity_dates=paternitySelectedDates;}
     form.elements.end_date.min=s||"2000-01-01";
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0);
@@ -1279,9 +1299,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-route-connector").classList.toggle("is-ready",!busy&&valid);
     const sessionLabel=d.session==="am"?"Half-day AM":d.session==="pm"?"Half-day PM":"Full day";
     $("leave-summary-session").textContent=sessionLabel;
-    const calculated=refreshQuote(d,valid&&entitlementReady&&(!paternity||!!pDelivery.value&&!!pDate.value));
+    const calculated=refreshQuote(d,valid&&entitlementReady&&(!paternity||!!pDelivery.value&&!!pDate.value&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
     $("leave-paternity-summary").hidden=!paternity;
     text("leave-paternity-summary-value",paternity&&pDelivery.value?pDelivery.selectedOptions[0].textContent:"—");
+    $("leave-paternity-selected-summary").textContent=intermittent?paternitySelectedDates.map(dateText).join(" · "):"";
     const ctx=quoteResult?.paternity_context;
     $("leave-paternity-summary-remaining").textContent=paternity&&ctx?(ctx.remaining+" working days available before this request"+(ctx.legacy_review?". Earlier records require HR review.":".")):"";
     renderCreditSummary(d.leave_type);
@@ -1311,14 +1332,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     });
     $("leave-use-allocation").addEventListener("click",()=>{if(form.elements.leave_type.value==="Others"){form.elements.details.value=allocationLabel;refreshForm();}});
     form.elements.leave_type.addEventListener("change",()=>{updateOptions();refreshForm()});
+    $("leave-paternity-arrangement").addEventListener("change",()=>{paternitySelectedDates=[];form.elements.start_date.value="";form.elements.end_date.value="";refreshForm();});
     const refreshFromField=e=>{if(e.target!==allocationToggle)refreshForm();};
     form.addEventListener("input",refreshFromField);form.addEventListener("change",refreshFromField);
-    form.addEventListener("reset",()=>{closePickers();queueMicrotask(()=>{error("leave-form-error","");updateOptions();refreshForm();});});
+    form.addEventListener("reset",()=>{paternitySelectedDates=[];closePickers();queueMicrotask(()=>{error("leave-form-error","");updateOptions();refreshForm();});});
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(busy||$("leave-submit").disabled)return;
       const owner=identity(),payload=Object.fromEntries(new FormData(form)),token=generation;
       if(payload.leave_type==="Maternity Leave")payload.allocated_days=allocatedMaternityDays();
-      if(payload.leave_type==="Paternity Leave"){payload.paternity_delivery=Number($("leave-paternity-delivery").value);payload.paternity_date=$("leave-paternity-date").value;}
+      if(payload.leave_type==="Paternity Leave"){payload.paternity_delivery=Number($("leave-paternity-delivery").value);payload.paternity_date=$("leave-paternity-date").value;if(intermittentPaternity())payload.paternity_dates=[...paternitySelectedDates];}
       closePickers();error("leave-form-error","");writing=true;setBusy(true);
       const feedback=beginActionFeedback("leave-submit","Submitting…","Submitted");
       try{
@@ -1807,6 +1829,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const declared=r.calculation?.paternity_declared,verified=r.calculation?.paternity_verified,ctx=r.paternity_context;
       field("Delivery",declared?["","First","Second","Third","Fourth"][declared.delivery]:"HR review required");
       if(declared)field("Expected or actual delivery date",dateText(declared.delivery_date));
+      if(r.calculation?.paternity_batch)field("Intermittent filing group",r.calculation.paternity_batch);
       if(ctx&&!ctx.needs_reconciliation)field("Available before this filing",ctx.remaining+" working days");
       if(verified)field("Authorized period",dateText(verified.window_start)+" – "+dateText(verified.window_end));
       if(admin&&!verified&&["pending","recommended"].includes(r.status))createPaternityReview(r,history);
@@ -2485,6 +2508,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     enhanceSelect(form.elements.leave_type);
     enhanceSelect($("leave-maternity-entitlement"));
     enhanceSelect($("leave-paternity-delivery"));
+    enhanceChoice($("leave-paternity-arrangement"),()=>"segments");
     enhanceSelect($("leave-allocation-days"));
     enhanceChoice(form.elements.session,()=>"segments");
     enhanceChoice(form.elements.commutation,()=>"radio");
