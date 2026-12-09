@@ -953,6 +953,9 @@ def employee_travel_cancel(reference: str, request: Request, response: Response,
 
 # Official blank supplementary form; no employee data is transmitted.
 _FORM_6A_URL = "https://www.csc.gov.ph/downloads/memorandum-circulars/category/298-mc-no-05-s-2021-amendment-to-omnibus-rules-on-leave-csc-mc-no-41-s-1998-as-amended?download=2333%3Acs-form-no-6a-s-2020-notice-of-allocation-of-maternity-leave-secured"
+# The CSC download page can return a survey instead of PDF bytes. MIAA hosts
+# the same official blank two-page form as a direct government PDF.
+_FORM_6A_MIRROR = "https://www.miaa.gov.ph/images/stories/downloads2/CS-FORM-NO-6A-SERIES-OF-2020-NOTICE-OF-ALLOCATION-OF-MATERNITY-LEAVE.pdf"
 _FORM_6A_LOCK = threading.Lock()
 
 
@@ -974,24 +977,30 @@ def download_allocation_form(user=Depends(employee_user)):
                     return Response(existing, media_type="application/pdf", headers={"Content-Disposition": 'attachment; filename="CS-Form-6a-2020.pdf"', "Cache-Control":"private, max-age=86400"})
             except OSError:
                 pass
-        try:
-            request = URLRequest(_FORM_6A_URL, headers={"Accept":"application/pdf","User-Agent":"NCSC Forms Download"})
-            with urlopen(request, timeout=10) as remote:
-                destination = urlparse(remote.geturl())
-                if destination.scheme != "https" or destination.hostname not in ("www.csc.gov.ph","csc.gov.ph"):
-                    raise ValueError("Unexpected CSC download location.")
-                content = remote.read(limit+1)
-            if len(content)>limit or not valid_pdf(content):
-                raise ValueError("CSC did not return a complete PDF.")
+        content = None
+        for source in (_FORM_6A_MIRROR, _FORM_6A_URL):
             try:
-                cache.parent.mkdir(parents=True,exist_ok=True)
-                temporary = cache.with_suffix(".tmp")
-                temporary.write_bytes(content)
-                os.replace(temporary,cache)
-            except OSError:
-                pass  # A cache write failure must not prevent this download.
-        except (OSError,ValueError):
-            raise HTTPException(503,"The official PDF is temporarily unavailable. Use the CSC source link or ask HR for a local copy.")
+                request = URLRequest(source, headers={"Accept":"application/pdf","User-Agent":"Mozilla/5.0 (compatible; NCSC Forms Download)"})
+                with urlopen(request, timeout=8) as remote:
+                    destination = urlparse(remote.geturl())
+                    if destination.scheme != "https" or destination.hostname not in ("www.csc.gov.ph","csc.gov.ph","www.miaa.gov.ph","miaa.gov.ph"):
+                        raise ValueError("Unexpected government download location.")
+                    candidate = remote.read(limit+1)
+                if len(candidate)>limit or not valid_pdf(candidate):
+                    raise ValueError("Government source did not return a complete PDF.")
+                content = candidate
+                break
+            except (OSError,ValueError):
+                continue
+        if content is None:
+            raise HTTPException(503,"The official PDF is temporarily unavailable. Use the official form link or ask HR for a local copy.")
+        try:
+            cache.parent.mkdir(parents=True,exist_ok=True)
+            temporary = cache.with_suffix(".tmp")
+            temporary.write_bytes(content)
+            os.replace(temporary,cache)
+        except OSError:
+            pass  # A cache write failure must not prevent this download.
     return Response(content,media_type="application/pdf",headers={"Content-Disposition": 'attachment; filename="CS-Form-6a-2020.pdf"', "Cache-Control":"private, max-age=86400"})
 
 
