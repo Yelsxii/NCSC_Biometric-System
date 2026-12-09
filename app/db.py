@@ -244,6 +244,11 @@ CREATE TABLE IF NOT EXISTS travel_employee_archive (
  archived_by INTEGER NOT NULL REFERENCES users(id),
  archived_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS travel_hr_archive (
+ order_id INTEGER PRIMARY KEY REFERENCES travel_orders(id),
+ archived_by INTEGER NOT NULL REFERENCES users(id),
+ archived_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS aja_hr_archive (
  reference TEXT PRIMARY KEY,
  event_version TEXT NOT NULL,
@@ -548,6 +553,7 @@ def initialize() -> None:
                  "aja-hr-inbox" if "aja_hr_seen" not in tables else
                  "travel-orders-and-hr-archive" if "travel_orders" not in tables or "aja_hr_archive" not in tables else
                  "travel-employee-archive" if "travel_employee_archive" not in tables else
+                 "travel-hr-archive" if "travel_hr_archive" not in tables else
                  "leave-applications" if "leave_applications" not in tables else
                  "filing-hr-inbox" if "filing_hr_seen" not in tables else
                  "leave-computation" if "leave_computations" not in tables else

@@ -1117,10 +1117,31 @@ def admin_aja_archive(reference: str, payload: AdminAjaArchiveInput, request: Re
 def admin_travel_orders(response: Response, user: dict = Depends(require_admin)):
     response.headers["Cache-Control"] = "no-store"
     with closing(connect()) as con:
-        return {"orders": [travel_order_metadata(row) | {"unread": bool(row["unread"])} for row in con.execute(
-            """SELECT t.*, (t.status='pending' AND NOT EXISTS
+        return {"orders": [travel_order_metadata(row) | {"unread": bool(row["unread"]), "archived": bool(row["hr_archived"])} for row in con.execute(
+            """SELECT t.*, EXISTS (SELECT 1 FROM travel_hr_archive a WHERE a.order_id=t.id) AS hr_archived,
+                (t.status='pending' AND NOT EXISTS
                 (SELECT 1 FROM filing_hr_seen s WHERE s.kind='travel' AND s.reference=t.reference)) AS unread
                 FROM travel_orders t ORDER BY t.id DESC""")]}
+
+
+@app.post("/api/admin/travel/orders/{reference}/archive")
+def admin_travel_archive(reference: str, payload: AdminAjaArchiveInput, request: Request,
+                         user: dict = Depends(require_admin)):
+    """HR-only organization; never changes employee archive, status or attendance."""
+    require_csrf(request)
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute("SELECT id,status FROM travel_orders WHERE reference=?", (reference,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Travel Order not found.")
+        if payload.archived:
+            if row["status"] not in ("approved", "disapproved", "cancelled"):
+                raise HTTPException(409, "Resolve pending verification before archiving.")
+            con.execute("INSERT OR IGNORE INTO travel_hr_archive(order_id,archived_by) VALUES(?,?)",
+                        (row["id"], user["id"]))
+        else:
+            con.execute("DELETE FROM travel_hr_archive WHERE order_id=?", (row["id"],))
+        return {"archived": payload.archived}
 
 
 @app.post("/api/admin/filings/{kind}/{reference}/seen")

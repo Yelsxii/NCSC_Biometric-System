@@ -454,17 +454,28 @@ def test_travel_submission_history_and_hr_review(admin):
     assert hr.status_code == 200
     hr_headers = {"X-CSRF-Token":hr.json()["csrf"]}
     assert client.get("/api/admin/travel/orders").json()["orders"][0]["reference"] == ref
+    archive = "/api/admin/travel/orders/"+ref+"/archive"
+    assert client.post(archive,json={"archived":True},headers=hr_headers).status_code == 409
     review = "/api/admin/travel/orders/"+ref+"/review"
     assert client.post(review,json={"decision":"approved"},headers=hr_headers).status_code == 400
     assert client.post(review,json={"decision":"approved","issued_order_verified":True}).status_code == 403
     verified = client.post(review,json={"decision":"approved","issued_order_verified":True},headers=hr_headers)
     assert verified.status_code == 200, verified.text
     assert verified.json()["order"]["status"] == "approved"
+    assert client.post(archive,json={"archived":True}).status_code == 403
+    assert client.post(archive,json={"archived":True},headers=hr_headers).json() == {"archived":True}
+    archived = client.get("/api/admin/travel/orders").json()["orders"][0]
+    assert archived["archived"] is True and archived["status"] == "approved"
+    assert client.post(archive,json={"archived":False},headers=hr_headers).json() == {"archived":False}
+    assert client.get("/api/admin/travel/orders").json()["orders"][0]["archived"] is False
+    assert client.post(archive,json={"archived":True},headers=hr_headers).status_code == 200
     assert client.post(review,json={"decision":"disapproved"},headers=hr_headers).status_code == 409
     assert client.post("/api/logout",headers=hr_headers).status_code == 200
     own = client.post("/api/employee-portal/login",json={"username":"travel-test","password":"local-travel-test-password"})
     eheaders = {"X-CSRF-Token":own.json()["csrf"]}
     assert client.get(base).json()["orders"][0]["status"] == "approved"
+    assert client.get(base).json()["orders"][0]["archived"] is False
+    assert client.post(archive,json={"archived":False},headers=eheaders).status_code == 401
     assert client.post(base+"/"+ref+"/cancel",json={},headers=eheaders).status_code == 409
     second_response = client.post(base,json=dict(payload,order_number="RO 1 2026-12-58"),headers=eheaders)
     assert second_response.status_code == 200, second_response.text
