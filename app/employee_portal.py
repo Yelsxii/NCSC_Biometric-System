@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.db import connect
+from app.filing_void import Kind, VoidRequestInput, request_void, void_state
 from app.leave_management import LeaveInput, LeaveArchiveInput, LeaveCancelInput, list_leaves, get_leave, submit_leave, cancel_leave, quote_leave, set_leave_archive, allowed_leave_types
 from app.leave_print import build_leave_pdf
 from app.security import check_password
@@ -279,6 +280,10 @@ def filing_metadata(con, row):
             result["can_request_cancel"] = True
             if request and request["decision"] == "pending":
                 result.update(status="cancellation_pending",can_request_cancel=False)
+    meta=void_state(con,"aja",row["reference"],result["status"]=="approved" and bool(days) and max(d["date"] for d in days)<datetime.now(timezone(timedelta(hours=8))).date().isoformat())
+    result.update(meta)
+    if meta["voided"] or meta["void_requested"]:
+        result.update(status="voided" if meta["voided"] else "void_pending",can_cancel=False,can_request_cancel=False)
     return result
 
 
@@ -451,7 +456,8 @@ def employee_aja_plan_detail(reference: str, response: Response, user=Depends(em
             and not con.execute("""SELECT 1 FROM aja_filing_days fd JOIN aja_filings f ON f.id=fd.filing_id
                 WHERE f.employee_code=? AND fd.business_date=?
                 AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=f.id)
-                AND NOT EXISTS (SELECT 1 FROM aja_filing_cancellations c WHERE c.filing_id=f.id)""",
+                AND NOT EXISTS (SELECT 1 FROM aja_filing_cancellations c WHERE c.filing_id=f.id)
+                AND NOT EXISTS (SELECT 1 FROM filing_void_requests v WHERE v.kind='aja' AND v.reference=f.reference AND v.decision='approved')""",
                 (user["employee_code"],d["date"])).fetchone()]
         return plan
 
@@ -515,7 +521,8 @@ def employee_aja_complete(reference: str, payload: CompleteAjaInput, request: Re
                 WHERE f.employee_code=? AND d.business_date=? AND d.departure<? AND d.return_time>?
                 AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=f.id)
                 AND NOT EXISTS (SELECT 1 FROM aja_filing_reviews r WHERE r.filing_id=f.id AND r.decision IN ('returned','disapproved'))
-                AND NOT EXISTS (SELECT 1 FROM aja_filing_cancellations c WHERE c.filing_id=f.id) LIMIT 1""",
+                AND NOT EXISTS (SELECT 1 FROM aja_filing_cancellations c WHERE c.filing_id=f.id)
+                AND NOT EXISTS (SELECT 1 FROM filing_void_requests v WHERE v.kind='aja' AND v.reference=f.reference AND v.decision='approved') LIMIT 1""",
                 (user["employee_code"],date,day.return_time,day.departure)).fetchone()
             if overlap:
                 raise HTTPException(409, "Actual times overlap an existing filing: "+overlap["reference"])
@@ -569,6 +576,7 @@ def employee_aja_file(payload: EmployeeAjaInput, request: Request, response: Res
                 AND NOT EXISTS (SELECT 1 FROM aja_filing_deletions x WHERE x.filing_id=f.id)
                 AND NOT EXISTS (SELECT 1 FROM aja_filing_reviews r WHERE r.filing_id=f.id AND r.decision IN ('returned','disapproved'))
                 AND NOT EXISTS (SELECT 1 FROM aja_filing_cancellations c WHERE c.filing_id=f.id)
+                AND NOT EXISTS (SELECT 1 FROM filing_void_requests v WHERE v.kind='aja' AND v.reference=f.reference AND v.decision='approved')
                 LIMIT 1""", (user["employee_code"], day.date.isoformat(), day.return_time, day.departure)).fetchone()
             if overlap:
                 raise HTTPException(409, f"An overlapping AJA is already filed for {day.date.isoformat()} ({overlap['reference']}).")
@@ -625,7 +633,7 @@ def employee_aja_archive(reference: str, payload: AjaArchiveInput, request: Requ
         if not row:
             raise HTTPException(404, "AJA filing not found.")
         if payload.archived:
-            if filing_metadata(con, row)["status"] != "cancelled":
+            if filing_metadata(con, row)["status"] not in ("cancelled","voided"):
                 raise HTTPException(409, "Only cancelled filings can be archived.")
             con.execute("INSERT OR IGNORE INTO aja_employee_filing_archive(filing_id,archived_by) VALUES(?,?)",
                         (row["id"], user["id"]))
@@ -647,9 +655,9 @@ def employee_aja_document(reference: str, response: Response, preview_only: bool
             raise HTTPException(404, "AJA filing not found.")
         metadata = filing_metadata(con, row)
         pdf = row["pdf"]
-    can_export=metadata["status"] != "cancelled"
+    can_export=metadata["status"] not in ("cancelled","voided","void_pending")
     rendered = render_saved_pdf(pdf, include_pdf=can_export and not preview_only, scale=2.0)
-    if metadata["status"] == "cancelled":
+    if not can_export:
         rendered.pop("pdf", None)
     if preview_only:
         rendered.pop("pdf", None)
@@ -674,6 +682,8 @@ def employee_aja_download(reference: str, print_ready: bool = False, user=Depend
                           (reference, user["employee_code"])).fetchone()
         if not row:
             raise HTTPException(404, "AJA filing not found.")
+        if con.execute("SELECT 1 FROM filing_void_requests WHERE kind='aja' AND reference=? AND decision IN ('pending','approved')",(reference,)).fetchone():
+            raise HTTPException(409,"This filing is under correction or has been voided.")
         original = row["pdf"]
         filename = filing_download_filename("AJA", row["employee_name"], row["reference"])
     if print_ready:
@@ -846,18 +856,24 @@ class TravelOrderInput(BaseModel):
         return self
 
 
-def travel_order_metadata(row):
-    return {key: row[key] for key in (
+def travel_order_metadata(row,con=None):
+    result={key: row[key] for key in (
         "reference", "employee_name", "position", "department", "order_number",
         "start_date", "end_date", "destination", "purpose", "filed_at",
         "status", "reviewed_at", "cancelled_at")}
+    if con is not None:
+        meta=void_state(con,"travel",row["reference"],row["status"]=="approved" and row["end_date"]<datetime.now(timezone(timedelta(hours=8))).date().isoformat())
+        result.update(meta)
+        if meta["voided"] or meta["void_requested"]:
+            result["status"]="voided" if meta["voided"] else "void_pending"
+    return result
 
 
 @router.get("/api/employee-portal/travel/orders")
 def employee_travel_orders(response: Response, user=Depends(employee_user)):
     response.headers["Cache-Control"] = "no-store"
     with closing(connect()) as con:
-        return {"orders": [{**travel_order_metadata(row), "archived": bool(row["employee_archived"])} for row in con.execute(
+        return {"orders": [{**travel_order_metadata(row,con), "archived": bool(row["employee_archived"])} for row in con.execute(
             """SELECT t.*, EXISTS (SELECT 1 FROM travel_employee_archive a WHERE a.order_id=t.id) AS employee_archived
             FROM travel_orders t WHERE t.employee_code=? ORDER BY t.id DESC""",
             (user["employee_code"],))]}
@@ -900,13 +916,13 @@ def employee_travel_submit(payload: TravelOrderInput, request: Request,
             AND start_date=? AND end_date=? AND destination=? AND purpose=?
             AND status NOT IN ('cancelled','disapproved')""", values).fetchone()
         if existing:
-            return {"order": travel_order_metadata(existing), "already_filed": True}
+            return {"order": travel_order_metadata(existing,con), "already_filed": True}
         ref = "TO-" + secrets.token_hex(8).upper()
         con.execute("""INSERT INTO travel_orders(reference,employee_code,order_number,start_date,end_date,
             destination,purpose,employee_name,position,department) VALUES(?,?,?,?,?,?,?,?,?,?)""",
             (ref, *values, user["name"], user["position"], user["department"]))
         row = con.execute("SELECT * FROM travel_orders WHERE reference=?", (ref,)).fetchone()
-        return {"order": travel_order_metadata(row), "already_filed": False}
+        return {"order": travel_order_metadata(row,con), "already_filed": False}
 
 
 @router.post("/api/employee-portal/travel/orders/{reference}/cancel")
@@ -1035,3 +1051,9 @@ def employee_leave_cancel(reference: str,request: Request,response: Response,pay
     check_csrf(request)
     response.headers["Cache-Control"] = "no-store"
     return cancel_leave(reference,user,payload.expected_status if payload else None)
+
+
+@router.post("/api/employee-portal/filings/{kind}/{reference}/request-void")
+def employee_request_void(kind: Kind, reference: str, payload: VoidRequestInput, request: Request, user=Depends(employee_user)):
+    check_csrf(request)
+    return request_void(kind,reference,payload,user)
