@@ -1540,6 +1540,23 @@
 
 /* Employee-declared maternity entitlement reuses the shared dropdown theme. */
 .workspace #leave-pilot-panel #leave-maternity-entitlement-field{max-width:100%}
-.workspace #leave-pilot-panel #leave-allocation-days-field{max-width:220px;margin:0 0 8px}
+/* Keep the choice and its dependent dropdown in one compact row. The
+   document reveal remains independent and full width beneath the controls. */
+.workspace #leave-pilot-panel #leave-allocation-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,0fr);column-gap:0;align-items:stretch;min-width:0;transition:grid-template-columns .20s cubic-bezier(.2,.75,.25,1),column-gap .20s cubic-bezier(.2,.75,.25,1)}
+.workspace #leave-pilot-panel #leave-allocation-controls.is-allocating{grid-template-columns:minmax(0,1fr) minmax(0,.43fr);column-gap:10px}
+.workspace #leave-pilot-panel #leave-allocation-controls .leave-allocation-days-slot{min-width:0;overflow:hidden;opacity:0;transform:translateX(5px);pointer-events:none;transition:opacity .16s ease,transform .20s cubic-bezier(.2,.75,.25,1)}
+.workspace #leave-pilot-panel #leave-allocation-controls.is-allocating .leave-allocation-days-slot{opacity:1;transform:none;pointer-events:auto}
+.workspace #leave-pilot-panel #leave-allocation-days-field{box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;min-width:0;width:100%;height:100%;margin:0;padding:8px 10px;border:1px solid #dbe5f3;border-radius:8px;background:rgba(232,239,249,.72)}
+.workspace #leave-pilot-panel #leave-allocation-days-field label{font-size:11px;font-weight:650;color:#294b7d;line-height:1.3}
+.workspace #leave-pilot-panel #leave-allocation-days-field .profile-select-trigger{margin-top:5px}
+.workspace #leave-pilot-panel #leave-allocation-controls.is-allocating #leave-allocating-field{grid-template-columns:16px minmax(0,1fr)}
+.workspace #leave-pilot-panel #leave-allocation-controls.is-allocating .leave-allocating-optional{display:none}
+.workspace #leave-pilot-panel #leave-allocation-controls.is-allocating #leave-allocating-field{align-content:center}
+@container (max-width:420px){
+  .workspace #leave-pilot-panel #leave-allocation-controls,.workspace #leave-pilot-panel #leave-allocation-controls.is-allocating{grid-template-columns:minmax(0,1fr);column-gap:0;transition:none}
+  .workspace #leave-pilot-panel #leave-allocation-controls:not(.is-allocating) .leave-allocation-days-slot{display:none}
+  .workspace #leave-pilot-panel #leave-allocation-controls.is-allocating .leave-allocation-days-slot{margin-top:8px}
+}
+@media(prefers-reduced-motion:reduce){.workspace #leave-pilot-panel #leave-allocation-controls,.workspace #leave-pilot-panel #leave-allocation-controls .leave-allocation-days-slot{transition:none;transform:none}}
 .workspace #leave-pilot-panel #leave-summary-entitlement-field{margin-top:8px}
 .workspace #leave-pilot-panel #leave-summary-entitlement{font-size:12px;font-weight:650;line-height:1.4;color:#385780;overflow-wrap:anywhere}
