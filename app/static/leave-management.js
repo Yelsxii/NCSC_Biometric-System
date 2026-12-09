@@ -1441,6 +1441,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   dialog.addEventListener("scroll",closeReviewCreditTooltip,true);
   window.addEventListener("resize",closeReviewCreditTooltip);
+  function filingComplianceEstimate(row,m){
+    const report=m.used==null?m.reported:null;
+    const used=m.used??report?.used,remaining=m.used!=null?m.remaining:report?.remaining;
+    const cutoff=m.used!=null?m.as_of:report?.as_of;
+    if(m.closed||m.needs_reconciliation||m.uncertain||row.calculation?.requires_correction||
+       row.calculation?.working_days_provisional||row.calculation?.fl_schedule_uncertain!==false||
+       row.session!=="full"||!Number.isFinite(m.requested)||m.requested<1||
+       !Number.isFinite(used)||!Number.isFinite(remaining)||used<0||remaining<0||
+       used+remaining>5||!cutoff||!row.start_date||row.start_date<=cutoff||
+       (!report&&m.obligation==="unverified"))return null;
+    const additional=Math.min(remaining,m.requested);
+    return {used:used+additional,remaining:remaining-additional,reported:!!report};
+  }
   function showReviewHistory(r){
     closeReviewCreditTooltip();
     const history=$("leave-review-history");sickAdjustment=null;history.replaceChildren();
@@ -1506,6 +1519,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const mandatory=group("Mandatory Leave compliance");
       mandatory("Days used",used==null?"Awaiting verification":count(used)+"/5",explanation);
       mandatory("Remaining days",remaining==null?"Awaiting verification":count(remaining),explanation+" This is not the Vacation Leave credit balance.");
+      if(openPeriod){
+        const estimate=filingComplianceEstimate(r,m);
+        const help="Projected annual utilization if this filing is fully utilized and verified. Excludes other scheduled filings. No additional credit deduction."+(estimate?.reported?" Based on historical reported usage, not certified utilization.":"");
+        mandatory(estimate?.reported?"Reported estimate":"Estimated compliance",estimate?count(estimate.used)+"/5":"Review needed",estimate?help:"A reliable estimate requires verified qualifying dates and an annual compliance baseline.",!!estimate);
+      }
       if(admin&&(m.needs_reconciliation||m.uncertain))mandatory("Prior leave records","Review needed",verificationHelp);
     }
     if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);

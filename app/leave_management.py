@@ -493,6 +493,12 @@ def get_leave(reference, code=None):
                 state["utilization_attendance_conflicts"]=sick_attendance_conflicts(con,row,fresh["chargeable_dates"])
         if row is not None and row["leave_type"] in (FL,VL) and row["status"] in ("pending","recommended"):
             calculation=live_vl_review(con,row)
+        elif (row is not None and row["leave_type"] in (FL,VL) and row["status"]=="approval_recorded"
+              and not state["utilization_confirmed"] and calculation and calculation.get("mandatory_preview")):
+            # Refresh the display-only annual baseline for open approved filings.
+            # Preserve the original saved chargeable dates, PDF count and posting rules.
+            apply_forced_quote(con,row["employee_code"],row["leave_type"],date.fromisoformat(row["start_date"]),
+                               date.fromisoformat(row["end_date"]),row["session"],calculation,row["reference"])
         # Display-only historical evidence, identical to the employee filing
         # summary and HR register. Never use it to certify or post credits.
         mandatory=calculation.get("mandatory_preview") if calculation else None
