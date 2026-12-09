@@ -1577,3 +1577,5 @@
 .workspace #leave-pilot-panel #leave-paternity-ineligible[hidden],.workspace #leave-pilot-panel .leave-period-row>.leave-date-field[hidden]{display:none!important}
 .workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date){grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 .workspace #leave-pilot-panel #leave-paternity-selected-summary{display:block;line-height:1.5;overflow-wrap:anywhere}
+
+@media(max-width:460px){.workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date){grid-template-columns:minmax(0,1fr)}}
