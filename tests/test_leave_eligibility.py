@@ -56,6 +56,8 @@ class LeaveEligibilityTests(unittest.TestCase):
                      "Special Emergency (Calamity) Leave","Adoption Leave"):
             with self.subTest(kind=kind):
                 options={"detail_option":"Completion of Master's Degree"} if kind=="Study Leave" else {}
+                if kind=="Paternity Leave":
+                    options.update(paternity_delivery=1,paternity_date="2026-12-14")
                 self.assertEqual(LeaveInput(leave_type=kind,**args,**options).details,"")
                 self.assertEqual(LeaveInput(leave_type=kind,details="Optional note",**args,**options).details,"Optional note")
         with self.assertRaises(ValidationError):
