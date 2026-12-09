@@ -1288,6 +1288,29 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const hint=$("leave-allocation-hint"),message=mother?"Submit a signed Form 6a and applicable supporting documents to HR.":allocation?"Present the approved Form 6a and requested dates to HR.":"";
     if(hint.textContent!==message)hint.textContent=message;
   }
+  function renderPaternityPeriod(intermittent,calculated){
+    $("leave-summary-continuous").hidden=intermittent;
+    $("leave-summary-intermittent").hidden=!intermittent;
+    text("leave-summary-period-caption",intermittent?"Selected working dates":"Inclusive dates");
+    const chips=$("leave-paternity-selected-summary"),count=$("leave-paternity-forms-expected");
+    const ranges=[];
+    if(intermittent){
+      for(const day of [...new Set(paternitySelectedDates)].sort()){
+        const last=ranges.at(-1);
+        if(last&&Date.parse(day)-Date.parse(last.end)===86400000)last.end=day;
+        else ranges.push({start:day,end:day});
+      }
+    }
+    const signature=ranges.map(r=>r.start+"/"+r.end).join(",");
+    if(chips.dataset.signature!==signature||!chips.children.length){
+      chips.dataset.signature=signature;chips.replaceChildren();
+      if(!ranges.length){const empty=document.createElement("span");empty.className="aja-ticket-date-empty";empty.textContent="—";chips.append(empty);}
+      else for(const range of ranges){
+        const chip=document.createElement("span");chip.className="aja-ticket-date-chip";chip.textContent=filingDates({start_date:range.start,end_date:range.end,session:"full"});chips.append(chip);
+      }
+    }
+    count.textContent=intermittent&&calculated&&ranges.length?ranges.length+" "+(ranges.length===1?"form":"forms")+" expected":"";
+  }
   function refreshForm(){
     if(!form)return;
     syncEligibleTypes();
@@ -1358,9 +1381,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const lateNote=$("leave-paternity-late-note");lateNote.hidden=!retrospectivePaternity();
     $("leave-paternity-summary").hidden=!paternity;
     text("leave-paternity-summary-value",paternity&&pDelivery.value?pDelivery.selectedOptions[0].textContent:"—");
-    $("leave-paternity-selected-summary").textContent=intermittent?paternitySelectedDates.map(dateText).join(" · "):"";
+    renderPaternityPeriod(intermittent,calculated);
     const ctx=quoteResult?.paternity_context;
-    $("leave-paternity-summary-remaining").textContent=paternity&&ctx?(ctx.remaining+" working days available before this request."+(ctx.legacy_review?" Earlier records require HR review.":"")+(ctx.delivery_date_review?" Changed delivery date requires HR verification.":"")):"";
+    $("leave-paternity-availability").hidden=!(paternity&&ctx);
+    text("leave-paternity-summary-remaining",paternity&&ctx?ctx.remaining+" working "+(ctx.remaining===1?"day":"days"):"");
+    const advisory=$("leave-paternity-summary-advisory");advisory.textContent=paternity&&ctx?[(ctx.legacy_review?"Earlier records require HR review.":""),(ctx.delivery_date_review?"Changed delivery date requires HR verification.":"")].filter(Boolean).join(" "):"";advisory.hidden=!advisory.textContent;
     renderCreditSummary(d.leave_type);
     text("leave-summary-commutation",d.commutation==="requested"?"Requested":"Not requested");
     $("leave-submit").disabled=busy||!identity()||!allowedTypes().includes(d.leave_type)||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
