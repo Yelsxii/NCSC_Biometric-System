@@ -22,6 +22,17 @@ STRICT_WORK_LIMITS = {"Paternity Leave": 7, "Special Privilege Leave": 3,
                       "Solo Parent Leave": 7}
 VALIDATION_VERSION = "2026-12-07-v8"
 
+def sick_document_requirements(start, end, filed_on):
+    """Form 6 back-page requirements; inclusive successive calendar dates."""
+    days = (end - start).days + 1
+    requirements = []
+    if filed_on < start or days > 5:
+        requirements.append("Medical certificate (or affidavit if no medical consultation)")
+    if days >= 30:
+        requirements.append("Clearance for money, property and work-related accountabilities")
+    return requirements
+
+
 def validate_new_request(leave_type, start, end, session, calculation, detail_option="", allocated_days=0, filed_on=None):
     """Validate dates without guessing eligibility or granting credits."""
     if not 0 <= allocated_days <= 7:
@@ -47,6 +58,14 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             calculation["warnings"].append("Submit clearance for money, property and work-related accountabilities.")
         if calculation.get("compressed_workweek"):
             calculation["warnings"].append("For the approved compressed workweek, HR must verify the 1.25 credits per full workday and schedule exceptions.")
+    if leave_type == "Sick Leave":
+        filed_on = filed_on or datetime.now(timezone(timedelta(hours=8))).date()
+        requirements = sick_document_requirements(start, end, filed_on)
+        calculation["document_requirements"] = requirements
+        calculation["instruction"] = "File immediately upon return; notify your supervisor of the absence."
+        calculation["warnings"] = [w for w in calculation["warnings"]
+            if w != "Check the applicable clearance requirements on the original form."]
+        calculation["warnings"].extend("Submit " + item[0].lower() + item[1:] + " to HR." for item in requirements)
     if leave_type == "Maternity Leave":
         days = calculation["calendar_days"]
         # Keep support for earlier clients, but do not require classification.
