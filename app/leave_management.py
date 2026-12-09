@@ -284,7 +284,7 @@ def lifecycle(con,row):
     retrospective=retrospective_sick_leave(row)
     return {"utilization_confirmed":utilized,"cancellation_requested":requested,
             "retrospective_sick_leave":retrospective,
-            "can_approve_and_complete":retrospective and row["status"] in ("pending","recommended")
+            "can_approve_and_complete":row["leave_type"]=="Sick Leave" and row["status"] in ("pending","recommended")
                 and not utilized and not requested and row["end_date"]<day,
             "deferred_at":_event_time(deferred["created_at"]).isoformat() if deferred else None,
             "can_defer":row["status"]=="approval_recorded" and not utilized and not requested,
@@ -344,7 +344,7 @@ def sick_requirements_for_row(row):
     if row["leave_type"] != "Sick Leave":
         return []
     return sick_document_requirements(date.fromisoformat(row["start_date"]),
-        date.fromisoformat(row["end_date"]), filed_date_manila(row))
+        date.fromisoformat(row["end_date"]), filed_date_manila(row), row["session"])
 
 
 def get_leave(reference, code=None):
@@ -356,6 +356,10 @@ def get_leave(reference, code=None):
             WHERE reference=? AND actor_kind='hr' AND action IN ('recommend','recommend_disapproval')
             ORDER BY id DESC LIMIT 1""", (reference,)).fetchone() if row is not None else None
         state=lifecycle(con,row) if row is not None else {}
+        if row is not None:
+            state["supporting_documents_recorded"]=bool(con.execute(
+                "SELECT 1 FROM leave_application_events WHERE reference=? AND action='supporting_documents_verified'",
+                (reference,)).fetchone())
         calculation=calculation_for_row(con,row) if row is not None else None
         if row is not None and row["leave_type"] in (FL,VL) and row["status"] in ("pending","recommended"):
             calculation=live_vl_review(con,row)
@@ -467,6 +471,14 @@ def resolve_leave_outcome(reference,payload,actor):
         elif action=="confirm_utilization":
             if not state["can_confirm_utilization"]:
                 raise HTTPException(409,"Confirm only once, after the approved period ends and cancellation is resolved.")
+            requirements=sick_requirements_for_row(row)
+            if requirements and not con.execute(
+                    "SELECT 1 FROM leave_application_events WHERE reference=? AND action='supporting_documents_verified'",
+                    (reference,)).fetchone():
+                if not payload.supporting_documents_verified:
+                    raise HTTPException(422,"Verify applicable supporting documents together with actual utilization.")
+                con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
+                    VALUES(?,?,?,?,?)""",(reference,"hr",actor,"supporting_documents_verified","; ".join(requirements)))
             post_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calculation_for_row(con,row),actor)
             event="utilization_confirmed"
         else:
@@ -499,7 +511,7 @@ def review_leave(reference,payload,actor):
         if combined and not payload.utilization_verified:
             raise HTTPException(422,"Verify actual full leave utilization together with the signed decision.")
         if payload.action=="record_approved" and payload.utilization_verified and not combined:
-            raise HTTPException(409,"Combined completion is only available for Sick Leave filed after its period ended. Reopen the record.")
+            raise HTTPException(409,"Combined completion is only available for Sick Leave whose period has ended. Reopen the record.")
         combined_calc=calculation_for_row(con,row) if combined else None
         requirements = sick_requirements_for_row(row)
         if payload.action in ("recommend","record_approved") and requirements:
@@ -538,5 +550,5 @@ def review_leave(reference,payload,actor):
                 (reference,json.dumps(combined_calc,sort_keys=True)))
             con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
                 VALUES(?,?,?,?,?)""",(reference,"hr",actor,"utilization_confirmed",
-                "Actual full utilization verified with retrospective Sick Leave approval."))
+                "Actual full utilization verified with Sick Leave approval after the period ended."))
     return get_leave(reference)
