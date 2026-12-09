@@ -164,11 +164,15 @@ def post_verified_utilization(con,row,kind,calc,actor):
         units=int(units)
     except (ValueError,ArithmeticError,TypeError):
         raise HTTPException(409,"No reliable chargeable credit amount.")
+    # Use actual utilized dates for posting cutoffs, not unused approved dates.
+    actual_dates=calc.get("verified_utilization_dates") if bucket=="sick" else None
+    first_charge=min(actual_dates) if actual_dates else row["start_date"]
+    last_charge=max(actual_dates) if actual_dates else row["end_date"]
     year=start.year if bucket in ANNUAL_CAP else 0
     snap=latest(con,code,bucket,year)
     if not snap:
         raise HTTPException(409,"HR must establish the certified opening balance first.")
-    if row["start_date"]<=snap["as_of"]:
+    if first_charge<=snap["as_of"]:
         raise HTTPException(409,"Period overlaps the certified cutoff; reconcile to avoid duplicate deduction.")
     types=[k for k,v in TYPE_BUCKET.items() if v==bucket]
     if bucket=="vacation":
@@ -180,7 +184,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
         AND a.start_date<=? AND (a.end_date>? OR a.updated_at>=?)
         AND (?=0 OR substr(a.start_date,1,4)=CAST(? AS TEXT))
         AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') LIMIT 1""",
-        (code,ref,*types,bucket,row["end_date"],snap["as_of"],snap["recorded_at"],year,year)).fetchone()
+        (code,ref,*types,bucket,last_charge,snap["as_of"],snap["recorded_at"],year,year)).fetchone()
     if older:
         raise HTTPException(409,"Resolve earlier or overlapping approved leave first.")
     balance_units=int(Decimal(str(snap["balance"]))*1000)
@@ -192,7 +196,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
         # Section 56: exhaust certified SL first, then charge the shortfall to VL.
         # Never infer unpaid days or change mandatory/forced leave utilization.
         vacation=latest(con,code,"vacation",0)
-        if not vacation or row["start_date"]<=vacation["as_of"]:
+        if not vacation or first_charge<=vacation["as_of"]:
             raise HTTPException(409,"HR must reconcile the certified Vacation Leave balance before Sick Leave fallback.")
         pending_vl=con.execute("""SELECT 1 FROM leave_applications a WHERE a.employee_code=?
             AND a.reference<>? AND a.status='approval_recorded'
@@ -200,7 +204,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
             AND a.start_date<=? AND (a.end_date>? OR a.updated_at>=?)
             AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference
                 AND e.action='utilization_confirmed') LIMIT 1""",
-            (code,ref,row["end_date"],vacation["as_of"],vacation["recorded_at"])).fetchone()
+            (code,ref,last_charge,vacation["as_of"],vacation["recorded_at"])).fetchone()
         if pending_vl:
             raise HTTPException(409,"Resolve earlier or overlapping approved leave before using Vacation Leave credits.")
         vacation_units=int(Decimal(str(vacation["balance"]))*1000)
@@ -213,7 +217,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
         for charge_bucket,opening,charge in (("sick",balance_units,balance_units),("vacation",vacation_units,vl_charge)):
             if charge:
                 con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
-                    VALUES(?,?,?,?,?,?,?)""",(code,charge_bucket,0,opening-charge,row["end_date"],"Utilization "+ref,actor))
+                    VALUES(?,?,?,?,?,?,?)""",(code,charge_bucket,0,opening-charge,last_charge,"Utilization "+ref,actor))
         calc["verified_credit_split"]={"sick":balance_units/1000,"vacation":vl_charge/1000,"unpaid":unpaid/1000}
         con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
             ON CONFLICT(reference) DO UPDATE SET calculation_json=excluded.calculation_json""",
@@ -237,7 +241,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
     elif kind=="Mandatory/Forced Leave":
         raise HTTPException(409,"Mandatory leave needs a verified full-day period.")
     cur=con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
-        VALUES(?,?,?,?,?,?,?)""",(code,bucket,year,balance_units-units,row["end_date"],"Utilization "+ref,actor))
+        VALUES(?,?,?,?,?,?,?)""",(code,bucket,year,balance_units-units,last_charge,"Utilization "+ref,actor))
     if bucket=="sick":
         calc["verified_credit_split"]={"sick":units/1000,"vacation":0,"unpaid":0}
         con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
