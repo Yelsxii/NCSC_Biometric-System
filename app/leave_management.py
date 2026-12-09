@@ -62,6 +62,7 @@ class LeaveInput(BaseModel):
     allocated_days: int = Field(default=0, ge=0, le=7)
     paternity_delivery: int | None = Field(default=None, ge=1, le=4, strict=True)
     paternity_date: date | None = None
+    paternity_maternity_end: date | None = None
     paternity_dates: list[date] | None = Field(default=None, max_length=7)
     commutation: Literal["not_requested", "requested"] = "not_requested"
 
@@ -94,13 +95,17 @@ class LeaveInput(BaseModel):
         if self.leave_type=="Paternity Leave":
             if self.paternity_delivery is None or self.paternity_date is None:
                 raise ValueError("Select the delivery number and expected or actual delivery date.")
+            if self.paternity_maternity_end is None:
+                raise ValueError("Enter the expected or actual end of the spouse’s maternity leave.")
+            if self.paternity_maternity_end<self.paternity_date or self.end_date>self.paternity_maternity_end:
+                raise ValueError("The selected leave period must end within the declared maternity leave period.")
             if self.session!="full" or self.commutation!="not_requested":
                 raise ValueError("Paternity Leave requires full working days and is non-commutable in this pilot.")
             if self.paternity_dates is not None:
                 groups=group_paternity_dates(self.paternity_dates)
                 if self.start_date!=groups[0][0] or self.end_date!=groups[-1][1]:
                     raise ValueError("The selected dates do not match the filing period.")
-        elif self.paternity_delivery is not None or self.paternity_date is not None or self.paternity_dates is not None:
+        elif self.paternity_delivery is not None or self.paternity_date is not None or self.paternity_dates is not None or self.paternity_maternity_end is not None:
             raise ValueError("Delivery details apply only to Paternity Leave.")
         options = DETAIL_OPTIONS.get(self.leave_type, ())
         if ((options and self.detail_option not in options and not (self.leave_type == "Maternity Leave" and not self.detail_option))
@@ -206,12 +211,17 @@ def vacation_eligibility_note(con, calculation, leave_type, employee_code):
     return calculation
 
 
-def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None):
+def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None):
     with closing(connect()) as con:
         try:
             effective = effective_leave_type(leave_type,details)
             if employee_code is not None:
                 check_filing_eligibility(con,employee_code,effective)
+            if effective=="Paternity Leave" and paternity_delivery is not None:
+                if paternity_maternity_end is None or paternity_date is None:
+                    raise ValueError("Enter the delivery date and the expected or actual maternity leave end.")
+                if paternity_maternity_end<paternity_date or end_date>paternity_maternity_end:
+                    raise ValueError("Selected dates extend beyond the declared maternity leave period.")
             if paternity_dates is not None:
                 if effective!="Paternity Leave" or employee_code is None or session!="full":
                     raise ValueError("Multiple dates apply only to full-day Paternity Leave.")
@@ -221,19 +231,20 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 parts=[compute_from_calendar(con,effective,a,b,session,employee_code) for a,b in groups]
                 exact=[d for part in parts for d in part["chargeable_dates"]]
                 if exact!=sorted(d.isoformat() for d in paternity_dates):
-                    raise ValueError("Select scheduled working days only. Check holidays and the employee work schedule.")
+                    invalid=sorted(set(d.isoformat() for d in paternity_dates)-set(exact))
+                    raise ValueError("Remove non-working dates: "+", ".join(invalid)+".")
                 calculation=dict(parts[0])
                 calculation.update(chargeable_dates=exact,summary_days=len(exact),calendar_days=len(exact),
                     working_days=len(exact) if all(p["working_days"] is not None for p in parts) else None,
                     working_days_estimate=len(exact),working_days_provisional=any(p["working_days_provisional"] for p in parts),
                     warnings=list(dict.fromkeys(w for p in parts for w in p["warnings"])))
-                calculation["paternity_context"]=validate_paternity_request(con,employee_code,paternity_delivery,paternity_date,calculation)
+                calculation["paternity_context"]=validate_paternity_request(con,employee_code,paternity_delivery,paternity_date,calculation,maternity_end=paternity_maternity_end)
                 calculation["paternity_ranges"]=[[a.isoformat(),b.isoformat()] for a,b in groups]
                 return calculation
             calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
             calculation = validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
             if effective=="Paternity Leave" and paternity_delivery is not None and employee_code is not None:
-                calculation["paternity_context"]=validate_paternity_request(con,employee_code,paternity_delivery,paternity_date,calculation)
+                calculation["paternity_context"]=validate_paternity_request(con,employee_code,paternity_delivery,paternity_date,calculation,maternity_end=paternity_maternity_end)
             if effective=="Sick Leave":
                 sick_chain_warning(con,employee_code,start_date,end_date,session,calculation)
             credit_quote(con,employee_code,effective,start_date,end_date,vacation_eligibility_note(con,calculation,effective,employee_code))
@@ -623,7 +634,7 @@ def submit_leave(payload, user):
                 exact.extend(part["chargeable_dates"])
             if exact!=expected:
                 raise HTTPException(422,"Select scheduled working days only. Check holidays and the employee work schedule.")
-            validate_paternity_request(con,user["employee_code"],payload.paternity_delivery,payload.paternity_date,{"chargeable_dates":exact})
+            validate_paternity_request(con,user["employee_code"],payload.paternity_delivery,payload.paternity_date,{"chargeable_dates":exact},maternity_end=payload.paternity_maternity_end)
             batch="PL-"+secrets.token_hex(6).upper()
             refs=[_submit_leave_in_transaction(con,payload.model_copy(update={"start_date":a,"end_date":b,"paternity_dates":None}),user,batch) for a,b in groups]
         else:
@@ -663,8 +674,8 @@ def _submit_leave_in_transaction(con,payload,user,batch=None):
         calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
         calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
         if effective=="Paternity Leave":
-            validate_paternity_request(con,code,payload.paternity_delivery,payload.paternity_date,calculation)
-            calculation["paternity_declared"]={"delivery":payload.paternity_delivery,"delivery_date":payload.paternity_date.isoformat()}
+            validate_paternity_request(con,code,payload.paternity_delivery,payload.paternity_date,calculation,maternity_end=payload.paternity_maternity_end)
+            calculation["paternity_declared"]={"delivery":payload.paternity_delivery,"delivery_date":payload.paternity_date.isoformat(),"maternity_end":payload.paternity_maternity_end.isoformat()}
             if batch: calculation["paternity_batch"]=batch
         if effective=="Sick Leave":
             sick_chain_warning(con,code,payload.start_date,payload.end_date,payload.session,calculation)
