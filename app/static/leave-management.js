@@ -223,7 +223,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const menuHome=menu.parentNode,menuNext=menu.nextSibling;
     const currentDay=localReportDay;
     let active=null,draft="",month=new Date(currentDay().slice(0,7)+"-01T00:00:00Z");
-    let multiDraft=[];
+    let multiDraft=[],workingMonths=new Map(),calendarEpoch=0;
     const multi=()=>!customInputs&&active===form.elements.start_date&&intermittentPaternity();
     const isOpen=()=>menu.matches(":popover-open");
     function place(){
@@ -243,17 +243,36 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     const nav=(typeof calendarPeriodNavigator==="function"?calendarPeriodNavigator:creditPeriodNavigator)("leave",()=>month,d=>{month=d;},render,place);
     function allowed(day){return day>=(active?.min||"2000-01-01")&&day<=(active?.max||"2100-12-31");}
+    function monthSchedule(){
+      const key=month.toISOString().slice(0,10);
+      if(!workingMonths.has(key)){
+        const entry={pending:true};workingMonths.set(key,entry);
+        const epoch=calendarEpoch,owner=identity();
+        request("leave/paternity-calendar?"+new URLSearchParams({month:key})).then(result=>{
+          if(epoch!==calendarEpoch||owner!==identity())return;
+          entry.days=new Set(result.working_dates);entry.provisional=!!result.provisional;
+        }).catch(()=>{entry.error=true;}).finally(()=>{
+          entry.pending=false;
+          if(epoch===calendarEpoch&&owner===identity()&&multi()&&isOpen()&&month.toISOString().slice(0,10)===key){render();place();}
+        });
+      }
+      return workingMonths.get(key);
+    }
     function render(){
       if(nav.render())return;
       const grid=$("leave-calendar-days"),y=month.getUTCFullYear(),m=month.getUTCMonth(),today=currentDay();
+      const schedule=multi()?monthSchedule():null;
       grid.replaceChildren();
       for(let i=0;i<new Date(Date.UTC(y,m,1)).getUTCDay();i++)grid.append(document.createElement("span"));
       for(let n=1;n<=new Date(Date.UTC(y,m+1,0)).getUTCDate();n++){
-        const day=new Date(Date.UTC(y,m,n)).toISOString().slice(0,10),b=document.createElement("button");b.type="button";b.textContent=n;b.disabled=!allowed(day)||(multi()&&multiDraft.length>=7&&!multiDraft.includes(day));
-        b.setAttribute("aria-label",dateText(day));b.setAttribute("aria-pressed",String(multi()?multiDraft.includes(day):day===draft));
+        const day=new Date(Date.UTC(y,m,n)).toISOString().slice(0,10),b=document.createElement("button");b.type="button";b.textContent=n;
+        const alreadySelected=multi()&&multiDraft.includes(day),nonworking=multi()&&schedule?.days&&!schedule.days.has(day);
+        b.disabled=multi()?(!alreadySelected&&(!allowed(day)||!schedule?.days||nonworking||multiDraft.length>=7)):!allowed(day);
+        if(nonworking){b.title=alreadySelected?"Non-working date. Click to remove.":"Non-working date";b.classList.add("is-paternity-nonworking");}
+        b.setAttribute("aria-label",dateText(day)+(nonworking?" (non-working day)":""));b.setAttribute("aria-pressed",String(multi()?multiDraft.includes(day):day===draft));
         if(day===today){b.classList.add("is-current");b.setAttribute("aria-current","date");}
         b.addEventListener("click",()=>{
-          if(!active||!allowed(day))return;
+          if(!active||b.disabled||(!allowed(day)&&!alreadySelected))return;
           if(multi()){multiDraft=multiDraft.includes(day)?multiDraft.filter(d=>d!==day):[...multiDraft,day].sort();render();grid.querySelectorAll("button")[n-1]?.focus({preventScroll:true});return;}
           draft=day;
           // Employee From/To are single dates. Commit immediately so the
@@ -262,13 +281,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           render();grid.querySelectorAll("button")[n-1]?.focus({preventScroll:true});
         });grid.append(b);
       }
-      $("leave-calendar-status").textContent=multi()?multiDraft.length+" of 7 dates selected":draft?dateText(draft):"Choose a date.";
-      $("leave-date-apply").disabled=multi()?!multiDraft.length:!draft||!allowed(draft);
+      $("leave-calendar-status").textContent=multi()?(schedule?.pending?"Checking work calendar…":schedule?.error?"Work calendar unavailable. Reopen the picker to retry.":multiDraft.length+" of 7 working dates selected"+(schedule?.provisional?". Calendar subject to updates.":"")):draft?dateText(draft):"Choose a date.";
+      const invalidDraft=multi()&&multiDraft.some(day=>{const known=workingMonths.get(day.slice(0,7)+"-01");return !allowed(day)||known?.days&&!known.days.has(day);});
+      $("leave-date-apply").disabled=multi()?(!multiDraft.length||!!invalidDraft||!!schedule?.pending||!!schedule?.error):!draft||!allowed(draft);
     }
     function open(input){
       if(input.disabled)return;
       if(active===input&&isOpen()){close(true);return;}
       closePickers();active=input;draft=input.value;multiDraft=multi()?[...paternitySelectedDates]:[];
+      if(multi()){calendarEpoch++;workingMonths=new Map();}
       month=new Date((draft||input.min&&input.name==="end_date"&&input.min!=="2000-01-01"&&input.min||currentDay()).slice(0,7)+"-01T00:00:00Z");
       const reportDate=input.id.startsWith("leave-report-");
       if(reportDate){const host=input.closest("dialog");if(menu.parentNode!==host)host.append(menu);}
