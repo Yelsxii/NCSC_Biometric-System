@@ -2202,7 +2202,7 @@ function initializeAdminAjaFilter(){
 function clearAdminAjaPreview(){
   adminAjaPreviewRequest?.abort();adminAjaPreviewRequest=null;
   const dialog=$('admin-aja-preview-dialog');dialog.classList.remove('is-loading');dialog.removeAttribute('aria-busy');$('admin-aja-loading').hidden=true;
-  adminAjaPages=[];adminAjaReview=null;$('admin-aja-archive-row').hidden=true;$('admin-aja-paper').removeAttribute('src');$('admin-aja-preview-details').replaceChildren();$('admin-aja-authorization-summary').replaceChildren();$('admin-aja-authorization-summary').hidden=true;$('admin-aja-review-result').replaceChildren();
+  adminAjaPages=[];adminAjaReview=null;dialog.querySelector('.filing-void-review')?.remove();$('admin-aja-archive-row').hidden=true;$('admin-aja-paper').removeAttribute('src');$('admin-aja-preview-details').replaceChildren();$('admin-aja-authorization-summary').replaceChildren();$('admin-aja-authorization-summary').hidden=true;$('admin-aja-review-result').replaceChildren();
 }
 function closeAdminAjaPreview(){
   const dialog=$('admin-aja-preview-dialog');if(adminAjaReviewSaving&&session)return;if(dialog.open)dialog.close();clearAdminAjaPreview();
@@ -2309,7 +2309,8 @@ function displayAdminAjaReview(f,animateVerification=false){
     }
   }
   result.classList.toggle('hidden',!result.childElementCount);
-  FilingVoid.reviewPanel($('admin-aja-preview-dialog').querySelector('.admin-aja-review-panel'),'aja',f,(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)}),decision=>{closeAdminAjaPreview();toast(decision==='approved'?'AJA voided.':'Void request declined.');void loadAdminAja();});
+  const voidOwner=session;
+  FilingVoid.reviewPanel($('admin-aja-preview-dialog').querySelector('.admin-aja-review-panel'),'aja',f,(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)}),decision=>{if(voidOwner!==session)return;if(adminAjaReview?.reference===f.reference)closeAdminAjaPreview();toast(decision==='approved'?'AJA voided.':'Void request declined.');void loadAdminAja();});
   $('admin-aja-verified').checked=false;adminAjaReviewError('');updateAdminAjaReviewButtons();
 }
 async function openAdminAjaDocument(reference,owner){
@@ -2514,7 +2515,8 @@ function openAdminTravel(r){
   const status=$('admin-travel-dialog-status');status.hidden=false;status.dataset.status=r.status;status.textContent=adminTravelLabels[r.status];
   const pending=r.status==='pending';$('admin-travel-confirm-wrap').hidden=!pending;$('admin-travel-confirm').checked=false;
   $('admin-travel-footer').hidden=!pending;$('admin-travel-approve').hidden=!pending;$('admin-travel-approve').disabled=true;$('admin-travel-decline').hidden=!pending;
-  FilingVoid.reviewPanel($('admin-travel-dialog').querySelector('.travel-preview-panel'),'travel',r,(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)}),decision=>{$('admin-travel-dialog').close();toast(decision==='approved'?'Travel Order voided.':'Void request declined.');void loadAdminTravel();});
+  const voidOwner=session;
+  FilingVoid.reviewPanel($('admin-travel-dialog').querySelector('.travel-preview-panel'),'travel',r,(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)}),decision=>{if(voidOwner!==session)return;if(adminTravelSelected?.reference===r.reference)$('admin-travel-dialog').close();toast(decision==='approved'?'Travel Order voided.':'Void request declined.');void loadAdminTravel();});
   $('admin-travel-dialog').showModal();
   if(r.unread){
     const owner=session;
