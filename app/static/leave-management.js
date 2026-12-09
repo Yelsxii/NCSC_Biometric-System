@@ -6,7 +6,7 @@
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
   const labels={"pending":"For approval","recommended":"For approval","returned":"Returned","approval_recorded":"Approved","disapproval_recorded":"Disapproved","cancelled":"Cancelled","deferred":"Deferred"};
   const statusKey=r=>r.cancellation_requested?(r.cancellation_overdue?"cancellation_overdue":"cancellation_requested"):r.status;
-  const statusLabel=r=>r.cancellation_requested?(r.cancellation_overdue?"Cancellation overdue":"Cancellation pending"):r.status==="cancelled"?(r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?(r.retrospective_sick_leave?"Completed":"Utilization confirmed"):r.can_confirm_utilization?"Awaiting utilization":(labels[r.status]||"For review");
+  const statusLabel=r=>r.cancellation_requested?(r.cancellation_overdue?"Cancellation overdue":"Cancellation pending"):r.status==="cancelled"?(r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?(r.leave_type==="Sick Leave"?"Completed":"Utilization confirmed"):r.can_confirm_utilization?"Awaiting utilization":(labels[r.status]||"For review");
   const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave","Wellness Leave"]); // legacy records retain their purpose
   const allocationLabel="Allocated Maternity Leave";
   const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
@@ -1365,7 +1365,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
          $("leave-review-controls").hidden=r.cancellation_requested||!["pending","recommended"].includes(r.status);
         $("leave-outcome-controls").hidden=!(r.cancellation_requested||r.can_confirm_utilization);
         $("leave-outcome-title").textContent=r.cancellation_requested?"Cancellation request":"Confirm utilization";
-        $("leave-outcome-check-text").textContent=r.cancellation_requested?"I reviewed the request. Approve only if no leave was utilized.":"I verified full leave utilization and the applicable credit charge.";
+        const verifyOutstandingDocs=r.can_confirm_utilization&&r.document_requirements?.length&&!r.supporting_documents_recorded;
+        $("leave-outcome-check-text").textContent=r.cancellation_requested?"I reviewed the request. Approve only if no leave was utilized.":verifyOutstandingDocs?"I verified full utilization, the applicable credit charge and required supporting documents: "+r.document_requirements.join("; ")+".":"I verified full leave utilization and the applicable credit charge.";
         $("leave-outcome-verified").checked=false;
 
         $("leave-outcome-confirm").hidden=!r.can_confirm_utilization;
@@ -1637,7 +1638,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const feedback=beginActionFeedback(button,"Recording…","Recorded",false,true);
         writing=true;setBusy(true);error("leave-outcome-error","");
         try{
-          await request(listPath+"/"+encodeURIComponent(ref)+"/review",{action,utilization_verified:true,note:""});
+          await request(listPath+"/"+encodeURIComponent(ref)+"/review",{action,utilization_verified:true,
+            supporting_documents_verified:action==="confirm_utilization"&&!!selected.document_requirements?.length&&!selected.supporting_documents_recorded,note:""});
           if(!isCurrent(owner,token))return;
           await feedback.success();
           if(!isCurrent(owner,token))return;
