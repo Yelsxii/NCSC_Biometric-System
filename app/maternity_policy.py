@@ -59,6 +59,11 @@ def validate_decision(con,row,calc,decision):
     duration=(end-start).days+1
     d=decision
     all_cases=list(existing_cases(con,row["reference"]))
+    # A signed determination cannot create duplicate approved coverage. Distinct
+    # contingencies can have consecutive periods, never overlapping periods.
+    for other,info in all_cases:
+        if other["employee_code"]==row["employee_code"] and other["start_date"]<=row["end_date"] and other["end_date"]>=row["start_date"]:
+            fail("An approved maternity case overlaps these dates. HR must reconcile the signed periods consecutively for distinct contingencies, or correct the duplicate filing.")
     if d.kind in ("extension","allocation"):
         matches=[(r,x) for r,x in all_cases if r["reference"]==d.linked_filing and x.get("kind") in ("live","solo")]
         if len(matches)!=1:
@@ -151,6 +156,15 @@ def validate_decision(con,row,calc,decision):
             result["claim_dates"]=sorted(dates)
     if d.kind=="exception": result["manual_reconciliation"]=True
     return result
+
+def adjacent_maternity_case(con,row):
+    """HR-only advisory: adjacency is not proof of a separate contingency."""
+    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    return any(other["employee_code"]==row["employee_code"] and info.get("kind") in BASES
+        and (date.fromisoformat(other["end_date"])+timedelta(days=1)==start
+             or end+timedelta(days=1)==date.fromisoformat(other["start_date"]))
+        for other,info in existing_cases(con,row["reference"]))
+
 
 def linked_maternity_options(con,row):
     """Only HR detail responses expose candidate local filings."""
