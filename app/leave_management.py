@@ -5,7 +5,7 @@ import secrets
 import logging
 import threading
 import json
-from app.leave_computation import compute_from_calendar, validate_new_request, MATERNITY_BASES
+from app.leave_computation import compute_from_calendar, validate_new_request, MATERNITY_BASES, sick_document_requirements
 from typing import Literal
 
 from fastapi import HTTPException
@@ -111,6 +111,7 @@ class LeaveReview(BaseModel):
     decision_reference: str = Field(default="", max_length=140)
     recommendation_verified: bool = Field(default=False, strict=True)
     signed_decision_verified: bool = Field(default=False, strict=True)
+    supporting_documents_verified: bool = Field(default=False, strict=True)
     utilization_verified: bool = Field(default=False, strict=True)
 
     @model_validator(mode="after")
@@ -324,6 +325,16 @@ def list_leaves(code=None):
                 "recommendation":recommendations.get(row["reference"])})
     return {"applications":output}
 
+def sick_requirements_for_row(row):
+    if row["leave_type"] != "Sick Leave":
+        return []
+    filed = datetime.fromisoformat(row["filed_at"].replace("Z", "+00:00"))
+    if filed.tzinfo is None:
+        filed = filed.replace(tzinfo=timezone.utc)
+    return sick_document_requirements(date.fromisoformat(row["start_date"]),
+        date.fromisoformat(row["end_date"]), filed.astimezone(_MANILA).date())
+
+
 def get_leave(reference, code=None):
     with closing(connect()) as con:
         row = con.execute("SELECT * FROM leave_applications WHERE reference=?" +
@@ -343,7 +354,7 @@ def get_leave(reference, code=None):
             mandatory["reported"]=mandatory_report(con,row["employee_code"],mandatory["year"])
     if row is None:
         raise HTTPException(404, "Leave application not found.")
-    return view(row, True) | state | {"calculation":calculation} | {"recommendation": recommendation["action"] if recommendation else None,
+    return view(row, True) | state | {"calculation":calculation, "document_requirements":sick_requirements_for_row(row)} | {"recommendation": recommendation["action"] if recommendation else None,
                               "recommendation_note": recommendation["note"] if recommendation else ""}
 
 def submit_leave(payload, user):
@@ -471,6 +482,12 @@ def review_leave(reference,payload,actor):
             raise HTTPException(404,"Leave application not found.")
         if row["status"] not in allowed_before or lifecycle(con,row)["cancellation_requested"]:
             raise HTTPException(409,"Application status changed or cancellation is pending. Reopen the record.")
+        requirements = sick_requirements_for_row(row)
+        if payload.action in ("recommend","record_approved") and requirements:
+            if not payload.supporting_documents_verified:
+                raise HTTPException(422,"Verify the applicable supporting documents before recording approval.")
+            con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
+                VALUES(?,?,?,?,?)""",(reference,"hr",actor,"supporting_documents_verified","; ".join(requirements)))
         # Record the signed physical final outcome only. Section 7.A and 7.B
         # remain paper-based; no separate digital certification or recommendation
         # is required. LeaveReview still requires signed_decision_verified.
