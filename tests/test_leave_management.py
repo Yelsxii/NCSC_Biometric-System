@@ -198,14 +198,45 @@ def test_deferred_leave_closes_original_without_credit_or_attendance_changes(adm
         con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES('DEFER-CANCEL','employee',1,'cancellation_requested')")
         before={table:list(map(tuple,con.execute("SELECT * FROM "+table))) for table in ("leave_credit_entries","leave_forced_certifications","punches")}
     payload=LeaveReview(action="defer_leave",utilization_verified=True)
-    for ref in ("DEFER-PAST","DEFER-FUTURE"):
+    for ref in ("DEFER-PAST",):
         saved=review_leave(ref,payload,actor)
         assert saved["status"]=="deferred" and saved["deferred_at"] and not saved["can_defer"] and not saved["can_cancel"] and not saved["can_confirm_utilization"]
         assert not saved["utilization_confirmed"]
-    for ref in ("DEFER-PAST","DEFER-USED","DEFER-PENDING","DEFER-CANCEL"):
+    assert not get_leave("DEFER-FUTURE")["can_defer"]
+    for ref in ("DEFER-PAST","DEFER-FUTURE","DEFER-USED","DEFER-PENDING","DEFER-CANCEL"):
         with pytest.raises(HTTPException) as exc:
             review_leave(ref,payload,actor)
         assert exc.value.status_code==409
     with closing(connect()) as con:
         assert [r[0] for r in con.execute("SELECT action FROM leave_application_events WHERE reference='DEFER-PAST' ORDER BY id")]==["record_approved","deferred"]
         assert before=={table:list(map(tuple,con.execute("SELECT * FROM "+table))) for table in before}
+
+
+
+def test_pending_sick_leave_cannot_adjust_dates_but_approved_utilization_can(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from app import leave_management as lm
+
+    days=["2026-11-25","2026-11-26","2026-11-27"]
+    calc={"working_days":3,"working_days_provisional":False,"chargeable_dates":days,"warnings":[]}
+    monkeypatch.setattr(lm,"compute_from_calendar",lambda *args: calc)
+    monkeypatch.setattr(lm,"sick_attendance_conflicts",lambda *args: {})
+    row={"status":"pending","leave_type":"Sick Leave","start_date":days[0],
+         "end_date":days[-1],"session":"full","employee_code":"test"}
+    approval=lm.LeaveReview(action="record_approved",signed_decision_verified=True,
+                            utilization_verified=True,actual_dates=days[:2])
+    with pytest.raises(HTTPException) as exc:
+        lm.sick_completion(None,row,calc,approval)
+    assert exc.value.status_code==422
+    assert "Return the application" in exc.value.detail
+    full=lm.LeaveReview(action="record_approved",signed_decision_verified=True,utilization_verified=True)
+    assert lm.sick_completion(None,row,calc,full)["verified_utilization_dates"]==days
+    confirmation=lm.LeaveReview(action="confirm_utilization",utilization_verified=True,actual_dates=days[:2])
+    approved=dict(row,status="approval_recorded")
+    assert lm.sick_completion(None,approved,calc,confirmation)["verified_utilization_days"]==2
+    monkeypatch.setattr(lm,"sick_attendance_conflicts",lambda *args: {days[0]:["Manual DTR"]})
+    with pytest.raises(HTTPException) as exc:
+        lm.sick_completion(None,row,calc,full)
+    assert exc.value.status_code==409
+    assert "return the application" in exc.value.detail

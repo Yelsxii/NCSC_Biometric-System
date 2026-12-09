@@ -1172,7 +1172,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   const reviewActionLabels={return:"Return",record_approved:"Approve",record_disapproved:"Disapprove"};
   function availableReviewAction(action,row=selected){
     if(!row||row.cancellation_requested)return false;
-    if(action==="return")return row.status==="pending";
+    if(action==="return")return ["pending","recommended"].includes(row.status);
     return ["pending","recommended"].includes(row.status)&&["record_approved","record_disapproved"].includes(action);
   }
   function syncReviewChoice(){
@@ -1197,7 +1197,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     syncSickException();
     const certificationText=$("leave-certification-text");
     const confirmation=combined
-      ?(requiresDocuments?"I verified the signed decision and, if approving, actual utilization and required supporting documents.":"I verified the signed decision and, if approving, actual leave utilization.")
+      ?(requiresDocuments?"I verified the signed decision and, if approving, all filed absence dates and required supporting documents.":"I verified the signed decision and, if approving, all filed absence dates.")
       :(requiresDocuments&&active!=="record_disapproved"?"I verified the signed decision and, if approving, the required supporting documents.":"I verified the final decision on the signed application.");
     if(certificationText.textContent!==confirmation){
       $("leave-certification-verified").checked=false;
@@ -1211,7 +1211,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const ctx=row.utilization_credit_context||{},used=dates.length*(row.session==="full"?1:.5);
     const ordered=[...dates].sort(),first=ordered[0],last=ordered[ordered.length-1];
     const valid=s=>!!(s&&Number.isFinite(s.balance)&&first>s.as_of&&(!s.blocker_start||last<s.blocker_start));
-    if(!dates.length)return {used,ready:false,unpaid:null};
+    if(!dates.length)return {used,ready:false,sick:0,remaining:Number.isFinite(ctx.sick?.balance)?ctx.sick.balance:null,unpaid:0};
     if(!ctx.schedule_verified||!valid(ctx.sick))return {used,ready:false,unpaid:null};
     const units=Math.round(used*1000),sl=Math.round(ctx.sick.balance*1000),sick=Math.min(units,sl),shortfall=units-sick;
     const result={used,ready:true,sick:sick/1000,remaining:(sl-sick)/1000,vacation:0,unpaid:0};
@@ -1226,8 +1226,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function syncSickException(){
     if(!admin||!sickAdjustment)return;
     const a=sickAdjustment;
-    a.trigger.hidden=!!reasonAction||!(selected?.can_approve_and_complete||selected?.can_confirm_utilization)||selected?.reference!==a.row.reference;
-    a.panel.hidden=a.trigger.hidden||!a.expanded;
+    const active=!reasonAction&&selected?.reference===a.row.reference&&(selected?.can_approve_and_complete||selected?.can_confirm_utilization);
+    a.trigger.hidden=!active||!a.adjustable;
+    a.panel.hidden=!active||(a.adjustable?!a.expanded:!a.showReadOnlyPanel);
     a.trigger.setAttribute("aria-expanded",String(!a.panel.hidden));
     a.triggerText.textContent=a.expanded?"Close":"Adjust";
     a.trigger.dataset.expanded=String(a.expanded);
@@ -1237,7 +1238,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     return [...dates].filter(day=>Array.isArray(conflicts[day])&&conflicts[day].length>0);
   }
   function sickAdjustmentValid(){
-    if(!sickAdjustment||sickAdjustment.trigger.hidden)return true;
+    if(!sickAdjustment||reasonAction||selected?.reference!==sickAdjustment.row.reference)return true;
     const a=sickAdjustment,est=sickAdjustmentEstimate(a.row,[...a.dates]);
     if(!a.dates.size||selectedSickConflicts(a.row,a.dates).length)return false;
     return est.unpaid==null||est.unpaid===0||(a.unpaid.value!==""&&Number(a.unpaid.value)===est.unpaid);
@@ -1249,7 +1250,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const conflicting=selectedSickConflicts(a.row,a.dates);
     const allConflicts=selectedSickConflicts(a.row,a.options);
     const count=conflicting.length;
-    const message=count+" selected "+(count===1?"date has an attendance conflict.":"dates have attendance conflicts.");
+    const message=count+(a.adjustable?" selected ":" filed ")+(count===1?"date has an attendance conflict.":"dates have attendance conflicts.");
     a.tiles.forEach((button,day)=>{
       const active=a.dates.has(day),sources=a.row.utilization_attendance_conflicts?.[day]||[];
       button.setAttribute("aria-pressed",String(active));button.disabled=busy;
@@ -1262,7 +1263,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     a.trigger.dataset.conflict=String(count>0);
     a.trigger.title=count?message:"Adjust actual utilized dates";
     a.conflictNote.hidden=!count;
-    a.conflictText.textContent=count?message+" Reconcile attendance or select only verified absence dates.":"";
+    a.conflictText.textContent=count?message+(a.adjustable?" Reconcile attendance or select only verified absence dates.":" Reconcile attendance or return the application for correction."):"";
     a.conflictSources.hidden=!allConflicts.length;
     a.conflictSources.replaceChildren();
     for(const day of allConflicts){
@@ -1284,7 +1285,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     a.note.hidden=est.ready&&a.dates.size>0;
     a.note.textContent=!a.dates.size?"Select at least one utilized date, or use cancellation/deferment if none were used.":"Certified balances or work dates require HR reconciliation.";
     const unpaidMissing=est.unpaid>0&&(a.unpaid.value===""||Number(a.unpaid.value)!==est.unpaid);
-    a.summary.hidden=a.expanded||(!count&&!adjusted&&!unpaidMissing&&a.dates.size>0);
+    a.showReadOnlyPanel=!!count||!est.ready||est.unpaid>0;
+    a.summary.hidden=!a.adjustable||a.expanded||(!count&&!adjusted&&!unpaidMissing&&a.dates.size>0);
     a.summary.dataset.warning=String(unpaidMissing||!a.dates.size);
     a.summary.dataset.conflict=String(count>0);
     a.summary.textContent=count?message:!a.dates.size?"Select utilized dates":unpaidMissing?"Confirm "+adjustmentDays(est.unpaid)+" without pay":"Adjusted to "+adjustmentDays(est.used);
@@ -1297,17 +1299,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   function createSickAdjustment(row,section,heading,credit){
     if(!admin||row.leave_type!=="Sick Leave"||!(row.can_approve_and_complete||row.can_confirm_utilization))return false;
-    const options=row.utilization_date_options||[],ctx=row.utilization_credit_context||{};
+    const options=row.utilization_date_options||[],ctx=row.utilization_credit_context||{},adjustable=!!row.can_confirm_utilization;
     const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;};
     const trigger=make("button","leave-adjust-trigger");trigger.type="button";trigger.setAttribute("aria-controls","leave-sick-exception");
     trigger.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="2" fill="currentColor" stroke="none"/><circle cx="13" cy="10" r="2" fill="currentColor" stroke="none"/><circle cx="8" cy="15" r="2" fill="currentColor" stroke="none"/></svg>';
     const triggerText=make("span","","Adjust");trigger.append(triggerText);
     const classification=section.parentElement.querySelector(".leave-adjust-classification");
-    if(classification){
-      classification.classList.add("has-leave-adjust");
-      classification.append(trigger);
-    }else{
-      const header=make("div","leave-preview-group-heading");heading.replaceWith(header);header.append(heading,trigger);
+    if(adjustable){
+      if(classification){
+        classification.classList.add("has-leave-adjust");
+        classification.append(trigger);
+      }else{
+        const header=make("div","leave-preview-group-heading");heading.replaceWith(header);header.append(heading,trigger);
+      }
     }
     credit("Certified SL balance",ctx.sick?.balance==null?"Not available":creditFormat(ctx.sick.balance),"Latest certified balance at review; subject to final posting checks.");
     const deduction=credit("Estimated deduction","—","Estimated Sick Leave charge only. No deduction until verified completion.");
@@ -1318,12 +1322,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const top=make("div","leave-adjust-top"),used=make("strong","","");top.append(make("span","","Actual utilization"),used);
     const grid=make("div","leave-adjust-dates"),tiles=new Map();
     grid.setAttribute("aria-label","Actual utilized working dates");
-    for(const day of options){
+    for(const day of adjustable?options:[]){
       const button=make("button","leave-adjust-date");button.type="button";button.setAttribute("aria-label",dateText(day));
       const d=new Date(day+"T00:00:00Z"),weekday=new Intl.DateTimeFormat("en-PH",{weekday:"short",timeZone:"UTC"}).format(d),shortDate=new Intl.DateTimeFormat("en-PH",{month:"short",day:"numeric",timeZone:"UTC"}).format(d);
       const dateTop=make("span","leave-adjust-date-top");dateTop.append(make("span","",weekday),make("span","leave-adjust-tick","✓"));
       button.append(dateTop,make("strong","",shortDate));grid.append(button);tiles.set(day,button);
-      button.addEventListener("click",()=>{const a=sickAdjustment;if(busy||!a||a.row.reference!==row.reference)return;a.dates.has(day)?a.dates.delete(day):a.dates.add(day);refreshSickAdjustment(true);invalidateSickAdjustment();});
+      button.addEventListener("click",()=>{const a=sickAdjustment;if(busy||!a||!a.adjustable||a.row.reference!==row.reference)return;a.dates.has(day)?a.dates.delete(day):a.dates.add(day);refreshSickAdjustment(true);invalidateSickAdjustment();});
     }
     const unusedLine=make("div","leave-adjust-unused"),unused=make("strong");unusedLine.append(make("span","","Unused leave"),unused);
     const unpaidRow=make("div","leave-adjust-unpaid"),unpaidLabel=make("label","","Authorized days without pay"),unpaid=make("input"),unpaidHint=make("small");
@@ -1333,16 +1337,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const alert=make("span","leave-adjust-alert","!");alert.setAttribute("aria-hidden","true");
     conflictNote.setAttribute("role","status");conflictNote.append(alert,conflictText);
     conflictSources.setAttribute("aria-label","Attendance evidence by date");
-    panel.append(top,make("small","leave-adjust-hint","Select only the dates utilized."),grid,conflictNote,conflictSources,unusedLine,unpaidRow,note);section.append(panel);
-    sickAdjustment={row,options,dates:new Set(options),tiles,trigger,triggerText,panel,expanded:selectedSickConflicts(row,options).length>0,used,unused,unpaid,unpaidRow,unpaidHint,summary,note,conflictNote,conflictText,conflictSources,deduction,vacation,remaining};
+    if(adjustable)panel.append(top,make("small","leave-adjust-hint","Select only the dates utilized."),grid);
+    panel.append(conflictNote,conflictSources);
+    if(adjustable)panel.append(unusedLine);
+    panel.append(unpaidRow,note);section.append(panel);
+    sickAdjustment={row,options,adjustable,dates:new Set(options),tiles,trigger,triggerText,panel,expanded:selectedSickConflicts(row,options).length>0,used,unused,unpaid,unpaidRow,unpaidHint,summary,note,conflictNote,conflictText,conflictSources,deduction,vacation,remaining};
     trigger.addEventListener("click",()=>{if(busy)return;sickAdjustment.expanded=!sickAdjustment.expanded;refreshSickAdjustment();});
     unpaid.addEventListener("input",()=>{refreshSickAdjustment();invalidateSickAdjustment();});
     refreshSickAdjustment();return true;
   }
   function sickExceptionPayload(){
     const a=sickAdjustment;
-    if(!admin||!a||a.trigger.hidden)return {};
-    return {actual_dates:[...a.dates].sort(),authorized_unpaid_days:a.unpaidRow.hidden?0:Number(a.unpaid.value||0)};
+    if(!admin||!a||reasonAction||selected?.reference!==a.row.reference)return {};
+    return {...(a.adjustable?{actual_dates:[...a.dates].sort()}:{}),authorized_unpaid_days:a.unpaidRow.hidden?0:Number(a.unpaid.value||0)};
   }
   function resetLeaveReason(){
     if(!admin)return;

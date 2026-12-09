@@ -267,7 +267,7 @@ def lifecycle(con,row):
             "can_approve_and_complete":row["leave_type"]=="Sick Leave" and row["status"] in ("pending","recommended")
                 and not utilized and not requested and row["end_date"]<day,
             "deferred_at":_event_time(deferred["created_at"]).isoformat() if deferred else None,
-            "can_defer":row["status"]=="approval_recorded" and not utilized and not requested,
+            "can_defer":row["status"]=="approval_recorded" and not utilized and not requested and row["end_date"]<day,
             "cancellation_deadline":deadline.isoformat() if deadline else None,
             "cancellation_overdue":bool(deadline and now>=deadline),
             "cancellation_auto_eligible":False,
@@ -420,10 +420,15 @@ def sick_completion(con,row,calc,payload):
         raise HTTPException(422,"Select unique actual working dates within the approved period. Use cancellation or deferment if none were utilized.")
     if row["session"]!="full" and set(actual)!=set(allowed):
         raise HTTPException(422,"Partial hours within a half-day require HR attendance reconciliation.")
+    adjustable=payload.action=="confirm_utilization" and row["status"]=="approval_recorded"
+    if not adjustable and set(actual)!=set(allowed):
+        raise HTTPException(422,"Pending Sick Leave must match the filed working dates. Return the application for correction instead of adjusting utilization.")
     actual=sorted(actual)
     conflicts=sick_attendance_conflicts(con,row,actual)
     if conflicts:
-        raise HTTPException(409,"Attendance evidence conflicts with full-day Sick Leave on "+", ".join(conflicts)+". Reconcile evidence or select only verified absence dates.")
+        resolution=("Reconcile evidence or select only verified absence dates." if adjustable
+                    else "Reconcile attendance or return the application for correction.")
+        raise HTTPException(409,"Attendance evidence conflicts with full-day Sick Leave on "+", ".join(conflicts)+". "+resolution)
     calc=dict(calc)
     calc["verified_utilization_dates"]=actual
     calc["verified_utilization_days"]=len(actual)*(1 if row["session"]=="full" else .5)
@@ -613,7 +618,7 @@ def resolve_leave_outcome(reference,payload,actor):
             event="utilization_voided"
         elif action=="defer_leave":
             if not state["can_defer"]:
-                raise HTTPException(409,"Only unused approved leave without a pending cancellation can be deferred. Posted utilization requires a separate audited correction.")
+                raise HTTPException(409,"Only unused approved leave whose period has ended and has no pending cancellation can be deferred. Posted utilization requires a separate audited correction.")
             # Approval and the original dates remain in the audit history. No
             # credit entry, mandatory leave usage or attendance row is changed.
             # The closed status releases the original filing from active quotes.
@@ -648,7 +653,7 @@ def resolve_leave_outcome(reference,payload,actor):
 def review_leave(reference,payload,actor):
     if payload.action in ("confirm_utilization","approve_cancellation","decline_cancellation","defer_leave","void_completed_leave","decline_void"):
         return resolve_leave_outcome(reference,payload,actor)
-    transitions = {"recommend":("pending","recommended"),"recommend_disapproval":("pending","recommended"),"return":("pending","returned"),
+    transitions = {"recommend":("pending","recommended"),"recommend_disapproval":("pending","recommended"),"return":(("pending","recommended"),"returned"),
                    "record_approved":(("pending","recommended"),"approval_recorded"),
                    "record_disapproved":(("pending","recommended"),"disapproval_recorded")}
     before,after = transitions[payload.action]
