@@ -989,14 +989,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
             ref.title="View linked leave application";
             ref.addEventListener("click",()=>{if(!creditBusy&&!settingsDialog.open&&!busy){if(benefitHistory.open)benefitHistory.close();void open(filing.reference);}});
             refCell.append(ref);
-            const from=dateText(filing.start_date),to=dateText(filing.end_date);
-            dateCell.textContent=filing.start_date===filing.end_date?from:from+" – "+to;
+            dateCell.textContent=filingDates(filing);
+            row.classList.add("lc-benefit-linked-row");
+            row.addEventListener("click",e=>{if(!e.target.closest("button"))ref.click();});
             statusCell.append(caseState(filing.status));
-            if(filing.employee_archived||filing.hr_archived){
-              const archived=document.createElement("small");archived.className="lc-benefit-row-note";
-              archived.textContent=filing.employee_archived&&filing.hr_archived?"Archived by employee and HR":filing.employee_archived?"Employee archive":"HR archive";
-              statusCell.append(archived);
-            }
+
           }
           wrap.append(table);return wrap;
         }
