@@ -1637,6 +1637,18 @@
 #leave-credit-register button.lc-case-ref{appearance:none;background:none;border:0;padding:0;font:inherit;font-size:11px;font-weight:650;color:#36577e;text-align:left;cursor:pointer;overflow-wrap:anywhere}
 #leave-credit-register button.lc-case-ref:hover{text-decoration:underline}
 #leave-credit-register button.lc-case-ref:focus-visible{outline:2px solid #7196c5;outline-offset:2px;border-radius:3px}
-#leave-credit-register .lc-case-history{min-width:0;font-size:11px;color:#61718a}
-#leave-credit-register .lc-case-history>summary{cursor:pointer;font-weight:600;padding:3px 0}
-#leave-credit-register .lc-case-history>.lc-case-records{margin-top:5px}
+/* History uses a separate bounded dialog instead of expanding dashboard cards. */
+#leave-credit-register .lc-case-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex:none;max-width:62%}
+#leave-credit-register .lc-case-head-actions .lc-case-state{max-width:none}
+#leave-credit-register .lc-case-history-trigger{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:none;border:0;border-radius:7px;background:rgba(125,164,218,.12);color:#45658b;cursor:pointer;transition:background .16s,color .16s}
+#leave-credit-register .lc-case-history-trigger:is(:hover,:focus-visible){background:rgba(125,164,218,.25);color:#244b86}
+#leave-credit-register .lc-case-history-trigger:focus-visible{outline:2px solid #7196c5;outline-offset:2px}
+#lc-benefit-history-dialog{width:min(440px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:min(72dvh,570px);padding:0;overflow:hidden}
+#lc-benefit-history-dialog .app-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;flex:none}
+#lc-benefit-history-dialog .app-dialog-head h2{margin:0;font:650 15px/1.35 "Segoe UI",Arial,sans-serif;color:#294263}
+#lc-benefit-history-dialog .lc-benefit-history-body{max-height:min(57dvh,440px);overflow:auto;overscroll-behavior:contain;padding:10px 16px 16px}
+#lc-benefit-history-dialog .lc-case-records{margin:0;display:grid;gap:7px}
+#lc-benefit-history-dialog .lc-case-record{padding:9px 10px}
+#lc-benefit-history-dialog .lc-case-record-head{flex-wrap:wrap}
+#lc-benefit-history-dialog .lc-case-ref{font-size:12px}
+#lc-benefit-history-dialog .lc-case-record small{line-height:1.4}
