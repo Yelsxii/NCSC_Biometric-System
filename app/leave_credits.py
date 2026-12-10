@@ -825,7 +825,7 @@ def case_benefits(con,code,year,*,through=None):
                 study_calc=json.loads(row["calculation_json"] or "{}")
             except (TypeError,ValueError):
                 study_calc={}
-            if case["status"]=="utilization_confirmed":
+            if case["status"] in ("utilization_confirmed","void_pending"):
                 case["service_obligation"]=study_service_obligation(study_calc,row["end_date"],through)
             if status=="approval_recorded" and case["status"] not in ("voided","void_pending"):
                 case["prior_service_verified"]=study_calc.get("study_prior_service_verified",[])
