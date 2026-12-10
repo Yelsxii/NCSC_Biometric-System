@@ -676,6 +676,41 @@ CASE_BENEFITS = (
 CASE_STATUS_PRIORITY={"ongoing":0,"scheduled":1,"pending":2,"recommended":3,
                       "cancellation_requested":0,"cancellation_overdue":0,"void_pending":0,"period_ended":4,"utilization_confirmed":5,"needs_review":6,"returned":7,"disapproved":8,"cancelled":9,"deferred":9,"voided":9}
 
+def study_service_obligation(calculation,end_date,through):
+    """Planning estimate only, based on CSC MC 21 s. 2004, Section III.
+
+    The signed contract and actual qualifying service determine fulfillment.
+    The table does not specify grants below one month or between one and two
+    months; do not invent a service requirement for those periods.
+    """
+    import calendar
+    days=calculation.get("verified_study_calendar_days")
+    months=6 if days==30 else 12 if isinstance(days,int) and 60<=days<=90 else 24 if isinstance(days,int) and 90<days<=180 else None
+    if not calculation.get("study_contract_verified"):
+        months=None
+    estimate=None
+    if months:
+        end=date.fromisoformat(end_date)
+        year,month=divmod(end.year*12+end.month-1+months,12)
+        estimate=date(year,month+1,min(end.day,calendar.monthrange(year,month+1)[1]))
+    return {"calendar_days":days,"service_months":months,
+            "expected_end":estimate.isoformat() if estimate else None,
+            "state":"for_verification" if estimate and through>=estimate else "pending_fulfillment" if estimate else "contract_review"}
+
+
+def prior_study_obligations(con,code,before,exclude=None):
+    """Only recorded completed grants, across all years and archive states."""
+    rows=con.execute("""SELECT a.reference,a.end_date,c.calculation_json FROM leave_applications a
+        LEFT JOIN leave_computations c ON c.reference=a.reference
+        WHERE a.employee_code=? AND a.leave_type='Study Leave' AND a.status='approval_recorded'
+        AND a.end_date<? AND a.reference<>?
+        AND EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed')
+        AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_voided')
+        ORDER BY a.end_date DESC,a.rowid DESC""",(code,before,exclude or "")).fetchall()
+    return [dict(reference=row["reference"],end_date=row["end_date"],
+                 **study_service_obligation(json.loads(row["calculation_json"] or "{}"),row["end_date"],today())) for row in rows]
+
+
 def case_benefits(con,code,year,*,through=None):
     """Read-only HR view. A recorded approval is not proof of actual utilization.
     Dates spanning years remain one case; do not reset or grant an annual balance.
@@ -687,7 +722,7 @@ def case_benefits(con,code,year,*,through=None):
     labels={label:key for key,label in CASE_BENEFITS}
     rows=con.execute("""SELECT a.reference,a.leave_type,a.details,a.start_date,a.end_date,a.status,
         c.calculation_json FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
-        WHERE a.employee_code=? AND (a.leave_type='Paternity Leave' OR (a.start_date<=? AND a.end_date>=?))
+        WHERE a.employee_code=? AND (a.leave_type IN ('Paternity Leave','Study Leave') OR (a.start_date<=? AND a.end_date>=?))
         ORDER BY a.start_date DESC,a.end_date DESC,a.rowid DESC""",(code,end,start))
     for row in rows:
         label=row["leave_type"]
@@ -773,7 +808,7 @@ def case_benefits(con,code,year,*,through=None):
             # Match the authoritative filing lifecycle. Never treat a completed
             # contract as a new annual grant or an unverified balance.
             from app.filing_void import void_state
-            if void_state(con,"leave",row["reference"],False)["void_requested"]:
+            if case["status"]=="utilization_confirmed" and void_state(con,"leave",row["reference"],False)["void_requested"]:
                 case["status"]="void_pending"
             elif case["status"]=="cancellation_requested" and outcome:
                 try:
@@ -785,6 +820,15 @@ def case_benefits(con,code,year,*,through=None):
                         case["status"]="cancellation_overdue"
                 except (ValueError,TypeError,AttributeError):
                     pass
+        if key=="study":
+            try:
+                study_calc=json.loads(row["calculation_json"] or "{}")
+            except (TypeError,ValueError):
+                study_calc={}
+            if case["status"]=="utilization_confirmed":
+                case["service_obligation"]=study_service_obligation(study_calc,row["end_date"],through)
+            if status=="approval_recorded" and case["status"] not in ("voided","void_pending"):
+                case["prior_service_verified"]=study_calc.get("study_prior_service_verified",[])
         # Archive is a presentation choice, not cancellation or credit restoration.
         # Closed unused filings remain accessible as history but cannot light up a current benefit.
         case["historical"]=case["status"] in ("returned","disapproved","cancelled","deferred","voided") or case["hr_archived"] or case["employee_archived"]
@@ -817,6 +861,19 @@ def case_benefits(con,code,year,*,through=None):
                 active=[f for f in visible if not f["historical"] and f["status"]!="utilization_confirmed"]
                 last=latest_study
                 group["status"]=(active[0] if active else last)["status"] if active or last else "as_applicable"
+                group["lifetime"]=True
+                verified={ref for f in group["filings"] for ref in f.get("prior_service_verified",[])}
+                obligations=[]
+                for f in group["filings"]:
+                    if not f.get("service_obligation"):
+                        continue
+                    ob=dict(f["service_obligation"],reference=f["reference"],end_date=f["end_date"])
+                    if f["reference"] in verified:
+                        ob["state"]="verified_on_subsequent_approval"
+                    f["service_obligation"]=ob
+                    obligations.append(ob)
+                obligations.sort(key=lambda o:o["end_date"],reverse=True)
+                group["service_obligation"]=next((o for o in obligations if o["state"]!="verified_on_subsequent_approval"),obligations[0] if obligations else None)
     return list(groups.values())
 
 def admin_credits(code=None,year=None):
