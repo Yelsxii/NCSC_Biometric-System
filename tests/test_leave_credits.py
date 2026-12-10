@@ -14,7 +14,7 @@ class CreditTests(unittest.TestCase):
           bucket TEXT,credit_year INTEGER,balance_units INTEGER,as_of TEXT,reference TEXT,recorded_at TEXT);
         CREATE TABLE leave_credit_reversals(entry_id INTEGER PRIMARY KEY, reversed_by INTEGER, reason TEXT, reversed_at TEXT DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE leave_applications(employee_code TEXT,leave_type TEXT,status TEXT,updated_at TEXT,start_date TEXT,end_date TEXT,reference TEXT);
-        CREATE TABLE leave_application_events(reference TEXT,action TEXT);
+        CREATE TABLE leave_application_events(reference TEXT,action TEXT,actor_kind TEXT);
         CREATE TABLE IF NOT EXISTS leave_computations(reference TEXT,calculation_json TEXT);
         """)
     def tearDown(self):
@@ -120,11 +120,24 @@ class CreditTests(unittest.TestCase):
         self.assertEqual(g["paternity"]["filings"][0]["working_days"],7)
         self.assertEqual(g["allocated_maternity"]["status"],"pending")
         self.assertIsNone(g["allocated_maternity"]["filings"][0]["calendar_days"])
-        self.assertEqual(g["study"]["status"],"cancelled")
+        self.assertEqual(g["study"]["status"],"as_applicable")
+        self.assertEqual(g["study"]["filings"][0]["status"],"cancelled")
+        self.assertTrue(g["study"]["filings"][0]["historical"])
         self.assertIsNone(g["study"]["filings"][0]["calendar_days"])
         self.assertEqual(g["rehabilitation"]["status"],"recommended")
         self.assertEqual(g["other"]["status"],"as_applicable")
         self.assertEqual(groups(2027,date(2027,3,16))["maternity"]["status"],"period_ended")
+        self.con.execute("INSERT INTO leave_application_events(reference,action,actor_kind) VALUES ('M','archived','employee')")
+        g=groups(2026,date(2026,12,7))
+        self.assertEqual(g["maternity"]["status"],"as_applicable")
+        self.assertTrue(g["maternity"]["filings"][0]["employee_archived"])
+        self.con.execute("INSERT INTO leave_application_events(reference,action,actor_kind) VALUES ('M','restored','employee')")
+        self.assertEqual(groups(2026,date(2026,12,7))["maternity"]["status"],"ongoing")
+        self.con.execute("UPDATE leave_applications SET status='deferred' WHERE reference='M'")
+        g=groups(2026,date(2026,12,7))
+        self.assertEqual(g["maternity"]["status"],"as_applicable")
+        self.assertEqual(g["maternity"]["filings"][0]["status"],"deferred")
+        self.assertTrue(g["maternity"]["filings"][0]["historical"])
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM leave_credit_entries").fetchone()[0],0)
 
     def test_conditional_filing_evidence_is_employee_and_year_scoped(self):
