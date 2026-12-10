@@ -41,10 +41,12 @@
   const localDateFormatter=new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Manila"});
   function dateText(value){if(!value)return "—";const d=new Date(value+"T00:00:00Z");return Number.isNaN(+d)?value:leaveDateFormatter.format(d)}
   function localReportDay(){const p=localDateFormatter.formatToParts(new Date());return ["year","month","day"].map(k=>p.find(x=>x.type===k).value).join("-");}
-  function period(row){return dateText(row.start_date)+(row.end_date!==row.start_date?" – "+dateText(row.end_date):"")+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"")}
+  function paternityDateList(row){const days=row?.paternity_selected_dates||row?.calculation?.paternity_selected_dates;if(!Array.isArray(days)||!days.length)return "";const ranges=[];for(const day of [...new Set(days)].sort()){const last=ranges.at(-1);if(last&&Date.parse(day)-Date.parse(last.end)===86400000)last.end=day;else ranges.push({start:day,end:day});}return ranges.map(r=>conflictDateRange(r.start,r.end)+(r.start.slice(0,4)===r.end.slice(0,4)?", "+r.start.slice(0,4):"")).join(" · ");}
+  function period(row){const exact=paternityDateList(row);if(exact)return exact;return dateText(row.start_date)+(row.end_date!==row.start_date?" – "+dateText(row.end_date):"")+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"")}
 
   function filingDates(row){
     if(!row?.start_date||!row?.end_date)return "—";
+    const exact=paternityDateList(row);if(exact)return exact;
     const start=row.start_date,end=row.end_date;
     const range=conflictDateRange(start,end)+(start.slice(0,4)===end.slice(0,4)?", "+start.slice(0,4):"");
     return range+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"");
@@ -1292,7 +1294,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-summary-continuous").hidden=intermittent;
     $("leave-summary-intermittent").hidden=!intermittent;
     text("leave-summary-period-caption",intermittent?"Selected working dates":"Inclusive dates");
-    const chips=$("leave-paternity-selected-summary"),count=$("leave-paternity-forms-expected");
+    const chips=$("leave-paternity-selected-summary");
     const ranges=[];
     if(intermittent){
       for(const day of [...new Set(paternitySelectedDates)].sort()){
@@ -1309,7 +1311,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const chip=document.createElement("span");chip.className="aja-ticket-date-chip";chip.textContent=filingDates({start_date:range.start,end_date:range.end,session:"full"});chips.append(chip);
       }
     }
-    count.textContent=intermittent&&calculated&&ranges.length?ranges.length+" "+(ranges.length===1?"form":"forms")+" expected":"";
+
   }
   function refreshForm(){
     if(!form)return;
