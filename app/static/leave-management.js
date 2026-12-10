@@ -7,6 +7,10 @@
   const labels={"pending":"For approval","recommended":"For approval","returned":"Returned","approval_recorded":"Approved","disapproval_recorded":"Disapproved","cancelled":"Cancelled","deferred":"Deferred"};
   const statusKey=r=>r.void_requested?"void_pending":r.utilization_voided?"voided":r.cancellation_requested?(r.cancellation_overdue?"cancellation_overdue":"cancellation_requested"):r.status;
   const statusLabel=r=>r.void_requested?"Void requested":r.utilization_voided?"Voided":r.cancellation_requested?(r.cancellation_overdue?"Cancellation overdue":"Cancellation pending"):r.status==="cancelled"?(r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?(r.leave_type==="Sick Leave"?"Completed":"Utilization confirmed"):r.can_confirm_utilization?"Awaiting utilization":(labels[r.status]||"For review");
+  // Filtering follows the displayed lifecycle, independently of status-chip styling.
+  const filterStatus=r=>r.void_requested||r.utilization_voided||r.cancellation_requested?statusKey(r):
+    r.utilization_confirmed?"utilization_confirmed":r.can_confirm_utilization?"awaiting_utilization":r.status;
+  const matchesLeaveFilter=(r,filter)=>filter==="all"||filterStatus(r)===filter||(filter==="pending"&&filterStatus(r)==="recommended");
   const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave","Wellness Leave"]); // legacy records retain their purpose
   const allocationLabel="Allocated Maternity Leave";
   const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
@@ -412,7 +416,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function render(){
     closeActionMenu();
     const q=$("leave-search").value.trim().toLowerCase(),filter=$("leave-filter").value;
-    const scoped=rows.filter(r=>!!r.archived===showArchived&&(filter==="all"||statusKey(r)===filter||(filter==="pending"&&statusKey(r)==="recommended"))&&[r.reference,r.employee_name,r.department,r.leave_type,r.start_date,r.end_date,r.paternity_batch].some(v=>String(v||"").toLowerCase().includes(q)));
+    const scoped=rows.filter(r=>!!r.archived===showArchived&&matchesLeaveFilter(r,filter)&&[r.reference,r.employee_name,r.department,r.leave_type,r.start_date,r.end_date,r.paternity_batch].some(v=>String(v||"").toLowerCase().includes(q)));
     // Keep sibling Form 6 rows adjacent without merging decisions or bulk actions.
     if(admin){const ordered=[],seen=new Set();for(const r of scoped){if(seen.has(r.reference))continue;const siblings=r.paternity_batch?scoped.filter(x=>x.employee_code===r.employee_code&&x.paternity_batch===r.paternity_batch):[r];for(const item of siblings){ordered.push(item);seen.add(item.reference);}}scoped.splice(0,scoped.length,...ordered);}
     rowsNode.replaceChildren();
@@ -491,28 +495,28 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       !!row.utilization_voided,!!row.cancellation_requested,!!row.cancellation_overdue,
       !!row.cancelled_after_approval,!!row.void_requested,!!row.can_cancel,!!row.can_request_void]);
   }
-  function employeePreviewCanRefresh(){
-    return !admin&&dialog.open&&!!selected&&
+  function leavePreviewCanRefresh(){
+    return dialog.open&&!!selected&&
       ![...document.querySelectorAll("dialog[open]")].some(node=>node!==dialog);
   }
-  function reconcileEmployeePreview(next){
-    if(!employeePreviewCanRefresh())return "";
+  function reconcileLeavePreview(next){
+    if(!leavePreviewCanRefresh())return "";
     const prior=rows.find(row=>row.reference===selected.reference);
     const fresh=next.find(row=>row.reference===selected.reference);
-    const changed=!fresh||filingLifecycleKey(selected)!==filingLifecycleKey(fresh)||
+    const changed=!fresh||filingLifecycleKey(prior||selected)!==filingLifecycleKey(fresh)||
       (!!prior&&!!prior.archived!==!!fresh.archived)||
       (!!prior&&statusLabel(prior)!==statusLabel(fresh));
     if(!changed)return "";
-    const message=fresh?"Leave application updated: "+statusLabel(fresh)+".":"This leave application is no longer available.";
-    // Invalidate the old preview and any outstanding export response before
-    // dismissing it. The next opening retrieves the current document.
+    const message=fresh?"Leave application updated: "+statusLabel(fresh)+"."+(admin?" Reopen to review the current status.":""):"This leave application is no longer available.";
+    // Only invalidate on a real lifecycle change. Unchanged polls preserve
+    // the active Adjust selection, verification checkbox and modal scroll.
     closeLeavePreview();dialog.close();
     return message;
   }
   function canRefreshLeaveList(){
     const page=activePage();
     return !!identity()&&!document.hidden&&["leave-history","leave-management"].includes(page)
-      &&!busy&&!writing&&!archiveBusy&&(!dialog.open||employeePreviewCanRefresh())&&!$("leave-cancel-dialog")?.open
+      &&!busy&&!writing&&!archiveBusy&&(!dialog.open||leavePreviewCanRefresh())&&!$("leave-cancel-dialog")?.open
       &&!menuContext&&!document.querySelector("#leave-list-panel [aria-expanded='true']")
       &&(!admin||$("leave-credit-register").hidden);
   }
@@ -525,7 +529,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const result=await request(listPath);
       if(!isCurrent(owner,token)||(quiet&&!canRefreshLeaveList()))return;
       const next=result.applications||[];
-      const changedMessage=quiet?reconcileEmployeePreview(next):"";
+      const changedMessage=quiet?reconcileLeavePreview(next):"";
       if(changedMessage||!quiet||JSON.stringify(rows)!==JSON.stringify(next)){rows=next;render();}
       if(changedMessage)notify(changedMessage);
     }catch(e){
