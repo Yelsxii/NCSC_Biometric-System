@@ -246,6 +246,21 @@ const net=require('node:net');
           await empPage.locator('#leave-field-leave_type').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}))},kind);
           await assertSummaryFill();
         }
+        // Study Leave uses the same From/To picker, but the purpose establishes
+        // a calendar-duration ceiling, not a working-day credit balance.
+        await empPage.locator('#leave-field-leave_type').evaluate(el=>{el.value='Study Leave';el.dispatchEvent(new Event('change',{bubbles:true}))});
+        const studyOption=empPage.locator('[name="detail_option"]');
+        await studyOption.evaluate(el=>{el.value="Completion of Master's Degree";el.dispatchEvent(new Event('change',{bubbles:true}))});
+        await empPage.locator('#leave-field-start_date').evaluate(el=>{el.value='2026-12-01';el.dispatchEvent(new Event('change',{bubbles:true}))});
+        await empPage.locator('#leave-field-end_date').evaluate(el=>{el.value='2026-12-03';el.dispatchEvent(new Event('change',{bubbles:true}))});
+        assert.equal(await empPage.locator('#leave-field-end_date').getAttribute('max'),'2027-03-30');
+        assert.equal(await empPage.locator('#leave-field-session option[value="am"]').evaluate(el=>el.disabled),true);
+        assert.equal(await empPage.locator('#leave-field-commutation option[value="requested"]').evaluate(el=>el.disabled),true);
+        await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='3');
+        assert.equal(await empPage.locator('#leave-credit-summary').isHidden(),true);
+        await studyOption.evaluate(el=>{el.value='BAR/Board Examination Review';el.dispatchEvent(new Event('change',{bubbles:true}))});
+        assert.equal(await empPage.locator('#leave-field-end_date').getAttribute('max'),'2027-05-29');
+        await assertSummaryFill();
         await empPage.close();
       }else console.log('Employee picker fixture check skipped: requires December 2026 after the third.');
       await expectStatus(await submit({calamity_date:null}),422);
