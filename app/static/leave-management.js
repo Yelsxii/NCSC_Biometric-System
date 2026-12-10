@@ -1747,12 +1747,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const active=reasonAction;
     const cancel=$("leave-review-back"),actions=$("leave-review-actions");
     actions.prepend(cancel);
-    cancel.hidden=true;
+    cancel.hidden=!active;
     dialog.toggleAttribute("data-review-confirming",!!active);
     for(const b of dialog.querySelectorAll("[data-leave-action]")){
       const a=b.dataset.leaveAction;
       const available=availableReviewAction(a);
-      b.hidden=!available||!!active&&active!==a&&a!=="return";
+      b.hidden=!available||!!active&&active!==a;
       b.textContent=active===a&&a==="record_disapproved"?"Confirm disapproval":reviewActionLabels[a];
       b.toggleAttribute("data-review-confirm",active===a);
     }
