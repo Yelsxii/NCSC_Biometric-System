@@ -719,7 +719,7 @@ def case_benefits(con,code,year,*,through=None):
             if status=="approval_recorded":
                 case["status"]="scheduled" if through<first else "period_ended" if through>last else "ongoing"
                 case["calendar_days"]=(last-first).days+1
-                if key=="maternity":
+                if key in ("maternity","study"):
                     case["elapsed_calendar_days"]=max(0,min(case["calendar_days"],(through-first).days+1))
                 # Use the filing's saved computation, not a new entitlement estimate.
                 # Legacy/uncertain schedules must not imply verified working days.
