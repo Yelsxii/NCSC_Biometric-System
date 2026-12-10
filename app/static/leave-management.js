@@ -1511,7 +1511,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const a=b.dataset.leaveAction;
       const available=availableReviewAction(a);
       b.hidden=!available||!!active&&active!==a;
-      b.textContent=active===a&&a==="record_disapproved"?"Confirm disapproval":a==="record_approved"&&selected?.can_approve_and_complete?"Approve & complete":reviewActionLabels[a];
+      b.textContent=active===a&&a==="record_disapproved"?"Confirm disapproval":reviewActionLabels[a];
       b.toggleAttribute("data-review-confirm",active===a);
     }
     $("leave-stage-title").textContent="Decision";
