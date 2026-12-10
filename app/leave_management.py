@@ -313,7 +313,7 @@ def fresh_solo_parent_calculation(con,row,saved):
         raise HTTPException(422,str(exc)) from exc
 
 
-def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None,solo_parent_dates=None,calamity_date=None,calamity_dates=None):
+def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None,solo_parent_dates=None,calamity_date=None,calamity_dates=None,preview=False):
     with closing(connect()) as con:
         try:
             effective = effective_leave_type(leave_type,details)
@@ -351,7 +351,9 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 calculation["spl_context"]=validate_spl(con,employee_code,start_date,end_date,calculation)
             if effective=="Special Emergency (Calamity) Leave" and employee_code is not None:
                 calculation["calamity_date"]=calamity_date.isoformat() if calamity_date else None
-                calculation["emergency_context"]=validate_emergency(con,employee_code,start_date,end_date,calculation)
+                calculation["emergency_context"]=validate_emergency(con,employee_code,start_date,end_date,calculation,preview=preview)
+                if calculation["emergency_context"].get("error"):
+                    calculation["error"]=calculation["emergency_context"]["error"]
             if effective==WELLNESS_LABEL and employee_code is not None:
                 calculation["wellness_context"]=validate_wellness(con,employee_code,start_date,end_date,calculation)
             if effective=="Sick Leave":
