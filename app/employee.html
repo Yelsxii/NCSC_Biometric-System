@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=77-shared-benefit-close">
   <link rel="stylesheet" href="/static/employee-portal.css?v=confirm-alignment-1">
-  <link rel="stylesheet" href="/static/leave-management.css?v=183-study-date-hint">
+  <link rel="stylesheet" href="/static/leave-management.css?v=184-study-clean-period">
   <link rel="stylesheet" href="/static/picker-theme.css?v=22-maternity-picker">
   <script src="/static/aja-archive-selection.js?v=7-travel-hr" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
@@ -20,7 +20,7 @@
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
   <script src="/static/employee-portal.js?v=101-live-leave-check" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=230-study-date-hint" defer></script>
+  <script src="/static/leave-management.js?v=231-study-clean-period" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -249,7 +249,7 @@
         <p aria-live="polite"><span id="leave-planning-entitlement"></span> <span id="leave-planning-text"></span></p>
       </aside>
       <div class="profile-select-field leave-duration-field" id="leave-solo-parent-arrangement-field" hidden><label for="leave-solo-parent-arrangement">Leave arrangement</label><select id="leave-solo-parent-arrangement"><option value="continuous">Continuous</option><option value="intermittent">Intermittent</option></select></div>
-      <div class="leave-period-row"><div class="leave-date-field"><label id="leave-field-start_date-label" for="leave-field-start_date"><span id="leave-start-date-caption">From</span> <span class="required-mark">*</span></label><input id="leave-field-start_date" name="start_date" type="date" min="2000-01-01" max="2100-12-31" required></div><div class="leave-date-field"><label id="leave-field-end_date-label" for="leave-field-end_date">To <span class="required-mark">*</span></label><input id="leave-field-end_date" name="end_date" type="date" min="2000-01-01" max="2100-12-31" required><p id="leave-study-end-bound" class="leave-hint leave-date-limit" role="status" hidden>Latest end date: <strong></strong></p></div><div class="profile-select-field leave-duration-field"><label id="leave-field-session-label" for="leave-field-session">Duration</label><select id="leave-field-session" name="session"><option value="full">Full day</option><option value="am">Half day (AM)</option><option value="pm">Half day (PM)</option></select></div></div>
+      <div class="leave-period-row"><div class="leave-date-field"><label id="leave-field-start_date-label" for="leave-field-start_date"><span id="leave-start-date-caption">From</span> <span class="required-mark">*</span></label><input id="leave-field-start_date" name="start_date" type="date" min="2000-01-01" max="2100-12-31" required></div><div class="leave-date-field"><label id="leave-field-end_date-label" for="leave-field-end_date">To <span class="required-mark">*</span></label><input id="leave-field-end_date" name="end_date" type="date" min="2000-01-01" max="2100-12-31" required></div><div class="profile-select-field leave-duration-field"><label id="leave-field-session-label" for="leave-field-session">Duration</label><select id="leave-field-session" name="session"><option value="full">Full day</option><option value="am">Half day (AM)</option><option value="pm">Half day (PM)</option></select></div></div>
       
       <p id="leave-half-day-hint" class="leave-wide leave-hint" role="status" hidden>Half-day applications cover one working date only.</p>
       <p id="leave-paternity-period-error" class="leave-wide paternity-period-error" role="alert" hidden></p><p id="leave-paternity-late-note" class="leave-wide" role="status" hidden>Leave dates precede the filing date. Provide a brief explanation for HR review.</p>
