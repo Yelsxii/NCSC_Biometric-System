@@ -402,7 +402,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(admin){const td=tr.insertCell(),name=document.createElement("strong"),dep=document.createElement("small");td.className="admin-aja-employee-cell";name.textContent=r.employee_name;dep.textContent=r.department||"—";td.append(name,dep);}
       const referenceCell=addCell(r.reference,"id-cell leave-reference"+(admin?" admin-aja-reference-cell":""));
       if(r.paternity_batch){const label=document.createElement("small");label.className="leave-paternity-batch-tag";const siblings=scoped.filter(x=>x.employee_code===r.employee_code&&x.paternity_batch===r.paternity_batch);label.textContent="Intermittent · "+(siblings.indexOf(r)+1)+"/"+siblings.length;label.title=r.paternity_batch;referenceCell.append(label);}
-      if(admin&&r.retrospective_paternity){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Retrospective";referenceCell.append(label);}
+      if(admin&&(r.retrospective_paternity||r.retrospective_solo_parent)){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Retrospective";referenceCell.append(label);}
       addCell(filedText(r.filed_at),"department-name leave-filed");
       addCell(period(r),"department-name leave-period-cell");
       addCell(r.leave_type,(admin?"department-name":"profile-position-cell")+" leave-type-cell");
@@ -539,8 +539,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     details.dataset.type=type;details.hidden=!type;
     refreshDetailRequirements();
   }
-  function retrospectivePaternity(){
-    if(!form||form.elements.leave_type.value!=="Paternity Leave")return false;
+  function retrospectiveLeave(){
+    if(!form||!["Paternity Leave","Solo Parent Leave"].includes(form.elements.leave_type.value))return false;
     const dates=quoteResult?.chargeable_dates;
     return Array.isArray(dates)?dates.some(day=>day<localReportDay()):intermittentPaternity()?paternitySelectedDates.some(day=>day<localReportDay()):!!form.elements.start_date.value&&form.elements.start_date.value<localReportDay();
   }
@@ -549,7 +549,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const wrapper=$("leave-details-field"),label=$("leave-details-label");
     const location=type==="Vacation Leave"||type==="Special Privilege Leave";
     const medical=type==="Sick Leave"||type==="Special Leave Benefits for Women";
-    const late=retrospectivePaternity();
+    const late=retrospectiveLeave();
     const required=location||medical||type==="Others"||late;
     const abroad=option==="Abroad";
     // Clear a previous location/illness when the applicable checkbox changes.
@@ -1428,7 +1428,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const problem=(paternity&&!ineligible||soloParent)?(localError||quoteResult?.error||""):"";
     periodError.textContent=formalLeaveNote(problem);periodError.hidden=!problem;
     refreshDetailRequirements();
-    const lateNote=$("leave-paternity-late-note");lateNote.hidden=!retrospectivePaternity();
+    const lateNote=$("leave-paternity-late-note");lateNote.hidden=!retrospectiveLeave();
     $("leave-paternity-summary").hidden=!paternity;
     text("leave-paternity-summary-value",paternity&&pDelivery.value?pDelivery.selectedOptions[0].textContent:"—");
     renderPaternityPeriod(intermittent,calculated);
@@ -1972,7 +1972,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     if(r.leave_type==="Solo Parent Leave"){
       const ctx=r.solo_parent_context;
-      if(ctx&&!ctx.needs_reconciliation)field("Remaining leave days",ctx.remaining+" working days");
+      if(r.retrospective_solo_parent)field("Filing timing","Retrospective filing");
+      if(ctx&&!ctx.needs_reconciliation)field("Remaining leave days",remainingWorkingDaysText(ctx.remaining));
       if(ctx?.needs_reconciliation)field("Review status","Annual balance reconciliation required");
       if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
       if(r.utilization_confirmed)field("Actual utilized days",r.calculation?.verified_utilization_days??"—");
@@ -2062,7 +2063,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(admin&&(m.needs_reconciliation||m.uncertain))mandatory("Prior leave records","Review needed",verificationHelp);
     }
     if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);
-    else if(!mappedDetailTypes.has(r.leave_type))field("Employee notes",r.details);
+    else if(!mappedDetailTypes.has(r.leave_type))field(r.retrospective_solo_parent||r.retrospective_paternity?"Reason for retrospective filing":"Employee notes",r.details);
     if((isAllocation(r.leave_type,r.details)||r.leave_type===allocationLabel)&&!r.maternity_verified)field("Allocation verification","Approved CS Form 6a, recipient and remaining days must be verified by HR.");
     // Historical recommendation remains in the audit record, not a current workflow stage.
     if(r.status==="disapproval_recorded")field("Internal note",r.review_note);
