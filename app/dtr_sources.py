@@ -595,12 +595,21 @@ def maternity_filing_days(con,employee_code,start,end,today):
                 # the short special leaves, without charging an annual balance.
                 if not calc.get("study_contract_verified"):
                     continue
-                exact=calc.get("verified_utilization_dates") if row["used"] else calc.get("chargeable_dates")
-                if not isinstance(exact,list) or not exact or (not row["used"] and calc.get("working_days_provisional",True)):
+                if row["used"]:
+                    exact=calc.get("verified_utilization_dates")
+                else:
+                    # Use the current office calendar for the approved contract,
+                    # not the possibly provisional dates saved at filing.
+                    from app.leave_computation import compute_from_calendar
+                    first=dt.date.fromisoformat(max(start,row["start_date"]))
+                    last=min(dt.date.fromisoformat(end)-dt.timedelta(days=1),dt.date.fromisoformat(row["end_date"]))
+                    exact=compute_from_calendar(con,"Study Leave",first,last,"full",employee_code).get("chargeable_dates")
+                if not isinstance(exact,list) or not exact:
                     continue
                 for day in exact:
-                    if row["start_date"]<=day<=row["end_date"] and start<=day<end and (row["used"] or day>=today):
-                        records.setdefault(day,[]).append({"reference":row["reference"],"status":"confirmed" if row["used"] else "scheduled","label":"Study Leave","session":"full"})
+                    if row["start_date"]<=day<=row["end_date"] and start<=day<end:
+                        status="confirmed" if row["used"] else "scheduled" if day>today else "approved"
+                        records.setdefault(day,[]).append({"reference":row["reference"],"status":status,"label":"Study Leave","session":"full"})
                 continue
             if row["leave_type"] in ("Paternity Leave","Solo Parent Leave"):
                 verified=calc.get("solo_parent_verified" if row["leave_type"]=="Solo Parent Leave" else "paternity_verified") or {}
