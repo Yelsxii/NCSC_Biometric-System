@@ -127,3 +127,65 @@ def test_study_obligation_estimate_never_certifies_fulfillment(days,months):
     if months==24:
         assert later["expected_end"]=="2028-04-30"
     assert study_service_obligation(dict(calc,study_contract_verified=False),"2026-04-30",date(2030,1,1))["service_months"] is None
+
+
+def test_study_announced_provisional_year_dtr_and_completion(admin,monkeypatch):
+    from datetime import datetime,timezone
+    import app.leave_management as management
+    from app.dtr_sources import apply_maternity_filing
+    client,hr=admin
+    code="study-future-test"
+    with closing(connect()) as con,con:
+        con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(code,"Fictional Future Study Tester","Test Division"))
+        con.execute("INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by) VALUES(?,?,?,?,?,(SELECT id FROM users ORDER BY id LIMIT 1))",(code,"Fictional","Tester","Permanent","Officer"))
+        con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",(code,code,hash_password("local-study-future-password")))
+    login=client.post("/api/employee-portal/login",json={"username":code,"password":"local-study-future-password"})
+    assert login.status_code==200,login.text
+    eh={"X-CSRF-Token":login.json()["csrf"]}
+    payload={"leave_type":"Study Leave","detail_option":MASTER,"start_date":"2027-01-31","end_date":"2027-05-30","session":"full","commutation":"not_requested"}
+    filed=client.post("/api/employee-portal/leave/applications",headers=eh,json=payload)
+    assert filed.status_code==201,filed.text
+    ref=filed.json()["reference"]
+    review="/api/leave/applications/"+ref+"/review"
+    decision={"action":"record_approved","signed_decision_verified":True,"supporting_documents_verified":True}
+    approved=client.post(review,headers=hr,json=decision)
+    assert approved.status_code==200,approved.text
+    saved=approved.json()["calculation"]
+    assert saved["calendar_days"]==120
+    assert saved["working_days_estimate"]==82
+    assert saved["working_days_provisional"]
+    assert not approved.json()["utilization_confirmed"]
+    confirm={"action":"confirm_utilization","utilization_verified":True}
+    assert client.post(review,headers=hr,json=confirm).status_code==409
+    with closing(connect()) as con,con:
+        def coverage(as_of):
+            return maternity_filing_days(con,code,"2027-01-31","2027-05-31",as_of)
+        scheduled=coverage("2026-12-10")
+        assert len(scheduled)==82
+        assert scheduled["2027-02-01"][0]["status"]=="scheduled"
+        assert "2027-01-31" not in scheduled and "2027-03-25" not in scheduled
+        assert coverage("2027-02-01")["2027-02-01"][0]["status"]=="approved"
+        con.execute("INSERT INTO attendance_calendar(attendance_date,holiday_name,updated_by) VALUES(?,?,(SELECT id FROM users ORDER BY id LIMIT 1))",("2027-02-02","Fictional supplementary holiday"))
+        assert len(coverage("2027-02-01"))==81
+        assert "2027-02-02" not in coverage("2027-02-01")
+    class AfterLeave(datetime):
+        @classmethod
+        def now(cls,tz=None):
+            value=datetime(2027,6,1,12,tzinfo=timezone.utc)
+            return value.astimezone(tz) if tz else value.replace(tzinfo=None)
+    monkeypatch.setattr(management,"datetime",AfterLeave)
+    completed=client.post(review,headers=hr,json=confirm)
+    assert completed.status_code==200,completed.text
+    result=completed.json()
+    assert result["utilization_confirmed"] and not result["can_confirm_utilization"]
+    calc=result["calculation"]
+    assert calc["verified_study_calendar_days"]==120
+    assert calc["verified_utilization_days"]==81
+    assert calc["study_utilization_calendar_provisional"]
+    assert calc["working_days_estimate"]==82, "Do not rewrite the original filed count"
+    with closing(connect()) as con:
+        records=maternity_filing_days(con,code,"2027-01-31","2027-05-31","2027-06-01")
+        assert len(records)==81 and records["2027-02-01"][0]["status"]=="confirmed"
+        assert "2027-02-02" not in records
+        assert con.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]==0
+    assert client.post(review,headers=hr,json=confirm).status_code==409
