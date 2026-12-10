@@ -550,7 +550,7 @@ def sick_chain(con,code,start,end,reference=None):
 
 def sick_requirements_for_row(row,con=None):
     if row["leave_type"]=="Special Emergency (Calamity) Leave":
-        return ["Verify direct calamity impact, actual occurrence date, affected area and applicable declaration or authorized agency-head exception"]
+        return ["Verify direct calamity impact, actual occurrence date, affected area, applicable declaration or authorized agency-head exception, and any prior availment not yet recorded in the system"]
     if row["leave_type"]=="Solo Parent Leave":
         return ["Verify the valid Solo Parent ID and at least six months of service"]
     if row["leave_type"]=="Paternity Leave":
@@ -688,14 +688,14 @@ def spl_review_context(con,row,calc,state):
     completion=state["can_approve_and_complete"] or state["can_confirm_utilization"]
     result={"available":ctx["remaining"],"balance":ctx["balance"] if ctx["verified"] else None,
             "cutoff":ctx["certified_cutoff"],"blocker_start":None,"error":None,
-            "completion":completion}
+            "completion":completion,"record_based":bool(emergency and ctx.get("record_based"))}
     try:
         fresh=spl_fresh_calculation(con,row,calc,completion)
         if ctx["needs_reconciliation"] or ((wellness or emergency) and ctx["cutoff_overlap"]):
             raise HTTPException(409,"Existing leave records require annual balance reconciliation.")
         if not state["can_confirm_utilization"]:
             validate(con,row["employee_code"],date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),fresh,row["reference"])
-        if completion:
+        if completion and not result["record_based"]:
             snap=latest(con,row["employee_code"],bucket,year)
             if not snap:
                 raise HTTPException(409,"Certified annual balance required before completion.")
