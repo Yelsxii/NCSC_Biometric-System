@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 from app.filing_void import void_state, pending_request, decide_request
-from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization, spl_context, validate_spl
+from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization, spl_context, validate_spl, wellness_context, validate_wellness
 from app.forced_leave import apply_forced_quote, FL, VL
 from app.solo_parent_policy import annual_context as solo_parent_context, validate_request as validate_solo_parent, verify_approval as verify_solo_parent, complete as complete_solo_parent
 from app.paternity_policy import PaternityDecision, case_context as paternity_context, validate_request as validate_paternity_request, verify_approval as verify_paternity_approval, complete as complete_paternity_dates, group_dates as group_paternity_dates, retrospective_dates as retrospective_paternity_dates
@@ -322,6 +322,8 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 calculation["paternity_context"]=validate_paternity_request(con,employee_code,paternity_delivery,paternity_date,calculation,maternity_end=paternity_maternity_end)
             if effective=="Special Privilege Leave" and employee_code is not None:
                 calculation["spl_context"]=validate_spl(con,employee_code,start_date,end_date,calculation)
+            if effective==WELLNESS_LABEL and employee_code is not None:
+                calculation["wellness_context"]=validate_wellness(con,employee_code,start_date,end_date,calculation)
             if effective=="Sick Leave":
                 sick_chain_warning(con,employee_code,start_date,end_date,session,calculation)
             credit_quote(con,employee_code,effective,start_date,end_date,vacation_eligibility_note(con,calculation,effective,employee_code))
@@ -404,7 +406,7 @@ def lifecycle(con,row):
             "utilization_voided":voided,
             "can_void_completed":row["status"]=="approval_recorded" and utilized and not requested,
             "retrospective_sick_leave":retrospective,
-            "can_approve_and_complete":row["leave_type"] in ("Sick Leave","Solo Parent Leave","Paternity Leave","Special Privilege Leave") and row["status"] in ("pending","recommended")
+            "can_approve_and_complete":row["leave_type"] in ("Sick Leave","Solo Parent Leave","Paternity Leave","Special Privilege Leave","Wellness Leave") and row["status"] in ("pending","recommended")
                 and not utilized and not requested and row["end_date"]<day,
             "deferred_at":_event_time(deferred["created_at"]).isoformat() if deferred else None,
             "can_defer":not is_maternity(row) and row["status"]=="approval_recorded" and not utilized and not requested and not voided and row["end_date"]<day,
@@ -615,10 +617,11 @@ def sick_completion(con,row,calc,payload):
 def spl_fresh_calculation(con,row,calc,completion=False):
     check_filing_eligibility(con,row["employee_code"],row["leave_type"])
     start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
-    if row["session"]!="full" or row["commutation"]!="not_requested" or start.year!=end.year:
+    kind=effective_leave_type(row["leave_type"],row["details"])
+    if (kind!="Wellness Leave" and row["session"]!="full") or row["commutation"]!="not_requested" or start.year!=end.year:
         raise HTTPException(422,"Return the filing for correction or reconcile the historical arrangement.")
     try:
-        fresh=compute_from_calendar(con,"Special Privilege Leave",start,end,row["session"],row["employee_code"])
+        fresh=compute_from_calendar(con,kind,start,end,row["session"],row["employee_code"])
     except ValueError as exc:
         raise HTTPException(409,str(exc)) from exc
     if not fresh.get("chargeable_dates") or set(fresh.get("chargeable_dates") or [])!=set(calc.get("chargeable_dates") or []):
@@ -627,34 +630,37 @@ def spl_fresh_calculation(con,row,calc,completion=False):
             or fresh.get("working_days_provisional") or calc.get("requires_correction") or calc.get("mode")!="working"
             or calc.get("compressed_workweek") or fresh.get("compressed_workweek")
             or any("Work calendar changes" in w for w in [*calc.get("warnings",[]),*fresh.get("warnings",[])])):
-        raise HTTPException(409,"Reconcile the official work calendar before confirming Special Privilege Leave.")
+        raise HTTPException(409,"Reconcile the official work calendar before confirming "+kind+".")
     return fresh
 
 
 def spl_review_context(con,row,calc,state):
     """Read-only preflight using current ledger, calendar and other reservations."""
     year=date.fromisoformat(row["start_date"]).year
-    ctx=spl_context(con,row["employee_code"],year,row["reference"])
+    wellness=effective_leave_type(row["leave_type"],row["details"])=="Wellness Leave"
+    context,validate,bucket=(wellness_context,validate_wellness,"wellness") if wellness else (spl_context,validate_spl,"special_privilege")
+    ctx=context(con,row["employee_code"],year,row["reference"])
     completion=state["can_approve_and_complete"] or state["can_confirm_utilization"]
     result={"available":ctx["remaining"],"balance":ctx["balance"] if ctx["verified"] else None,
             "cutoff":ctx["certified_cutoff"],"blocker_start":None,"error":None,
             "completion":completion}
     try:
         fresh=spl_fresh_calculation(con,row,calc,completion)
-        if ctx["needs_reconciliation"]:
-            raise HTTPException(409,"Existing Special Privilege Leave records require annual balance reconciliation.")
+        if ctx["needs_reconciliation"] or (wellness and ctx["cutoff_overlap"]):
+            raise HTTPException(409,"Existing leave records require annual balance reconciliation.")
         if not state["can_confirm_utilization"]:
-            validate_spl(con,row["employee_code"],date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),fresh,row["reference"])
+            validate(con,row["employee_code"],date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),fresh,row["reference"])
         if completion:
-            snap=latest(con,row["employee_code"],"special_privilege",year)
+            snap=latest(con,row["employee_code"],bucket,year)
             if not snap:
                 raise HTTPException(409,"Certified annual balance required before completion.")
             blocker=con.execute("""SELECT MIN(a.start_date) FROM leave_applications a
-                WHERE a.employee_code=? AND a.reference<>? AND a.leave_type='Special Privilege Leave'
+                WHERE a.employee_code=? AND a.reference<>? AND (a.leave_type=? OR
+                    (?='wellness' AND a.leave_type='Others' AND lower(trim(a.details))='wellness leave'))
                 AND a.status='approval_recorded' AND (a.end_date>? OR a.updated_at>=?)
                 AND substr(a.start_date,1,4)=CAST(? AS TEXT)
                 AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed')""",
-                (row["employee_code"],row["reference"],snap["as_of"],snap["recorded_at"],year)).fetchone()
+                (row["employee_code"],row["reference"],"Wellness Leave" if wellness else "Special Privilege Leave",bucket,snap["as_of"],snap["recorded_at"],year)).fetchone()
             result["blocker_start"]=blocker[0] if blocker else None
     except HTTPException as exc:
         result["error"]=str(exc.detail)
@@ -673,8 +679,10 @@ def spl_completion(con,row,calc,payload):
     conflicts=sick_attendance_conflicts(con,row,actual)
     if conflicts:
         raise HTTPException(409,"Attendance evidence conflicts on "+", ".join(conflicts)+". Verify attendance before completion.")
-    validate_spl(con,row["employee_code"],start,end,dict(fresh,working_days=len(actual)),row["reference"])
-    return dict(calc,verified_utilization_dates=sorted(actual),verified_utilization_days=len(actual))
+    amount=len(actual)*(1 if row["session"]=="full" else .5)
+    validate=validate_wellness if effective_leave_type(row["leave_type"],row["details"])=="Wellness Leave" else validate_spl
+    validate(con,row["employee_code"],start,end,dict(fresh,working_days=amount,chargeable_dates=actual),row["reference"])
+    return dict(calc,verified_utilization_dates=sorted(actual),verified_utilization_days=amount)
 
 def store_completed_calculation(con,reference,calc):
     con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
@@ -753,17 +761,20 @@ def get_leave(reference, code=None):
             elif code is None and state["can_confirm_utilization"]:
                 state["solo_parent_date_options"]=verified["dates"]
                 state["solo_parent_attendance_conflicts"]=sick_attendance_conflicts(con,row,verified["dates"])
-        if row is not None and row["leave_type"]=="Special Privilege Leave":
+        if row is not None and effective_leave_type(row["leave_type"],row["details"]) in ("Special Privilege Leave","Wellness Leave"):
+            wellness=effective_leave_type(row["leave_type"],row["details"])=="Wellness Leave"
             state.update(paternity_list_metadata(con,row,calculation))
-            ctx=spl_context(con,row["employee_code"],date.fromisoformat(row["start_date"]).year,
-                            row["reference"] if row["status"] in ("pending","recommended") else None)
-            state["spl_context"]=ctx
+            context=wellness_context if wellness else spl_context
+            ctx=context(con,row["employee_code"],date.fromisoformat(row["start_date"]).year,
+                        row["reference"] if row["status"] in ("pending","recommended") else None)
+            ctx.pop("_occupied",None)
+            state["wellness_context" if wellness else "spl_context"]=ctx
             if code is None and not state["cancellation_requested"] and (row["status"] in ("pending","recommended") or state["can_confirm_utilization"]):
                 state["spl_review_context"]=spl_review_context(con,row,calculation,state)
             if code is None and state["can_confirm_utilization"]:
                 state["spl_date_options"]=calculation.get("chargeable_dates") or []
                 state["spl_attendance_conflicts"]=sick_attendance_conflicts(con,row,state["spl_date_options"])
-        if row is not None and code is None and state["can_approve_and_complete"] and row["leave_type"] in ("Solo Parent Leave","Paternity Leave","Special Privilege Leave"):
+        if row is not None and code is None and state["can_approve_and_complete"] and row["leave_type"] in ("Solo Parent Leave","Paternity Leave","Special Privilege Leave","Wellness Leave"):
             state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
         if row is not None and is_maternity(row):
             info=calculation.get("maternity_verified") or {}
@@ -871,6 +882,8 @@ def _submit_leave_in_transaction(con,payload,user):
                 raise HTTPException(422,"Provide a brief reason for retrospective filing in Notes.")
         if effective=="Special Privilege Leave":
             calculation["spl_context"]=validate_spl(con,code,payload.start_date,payload.end_date,calculation)
+        if effective==WELLNESS_LABEL:
+            calculation["wellness_context"]=validate_wellness(con,code,payload.start_date,payload.end_date,calculation)
         if effective=="Sick Leave":
             sick_chain_warning(con,code,payload.start_date,payload.end_date,payload.session,calculation)
         vacation_eligibility_note(con,calculation,effective,code)
@@ -1010,11 +1023,11 @@ def resolve_leave_outcome(reference,payload,actor):
                 calc["verified_utilization_dates"]=actual
                 calc["verified_utilization_days"]=len(actual)*(1 if row["session"]=="full" else .5)
                 store_completed_calculation(con,reference,calc)
-            elif row["leave_type"]=="Special Privilege Leave":
+            elif effective_leave_type(row["leave_type"],row["details"]) in ("Special Privilege Leave","Wellness Leave"):
                 if payload.maternity_credit_days is not None:
                     raise HTTPException(422,"Maternity extension credits apply only to maternity leave.")
                 calc=spl_completion(con,row,calculation_for_row(con,row),payload)
-                post_verified_utilization(con,row,"Special Privilege Leave",calc,actor)
+                post_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calc,actor)
                 store_completed_calculation(con,reference,calc)
             elif row["leave_type"]=="Paternity Leave":
                 if payload.authorized_unpaid_days or payload.maternity_credit_days is not None:
@@ -1135,11 +1148,12 @@ def review_leave(reference,payload,actor):
             raise HTTPException(409,"Application status changed or cancellation is pending. Reopen the record.")
         if payload.paternity is not None and row["leave_type"]!="Paternity Leave":
             raise HTTPException(422,"Paternity verification applies only to Paternity Leave.")
-        if payload.action=="record_approved" and row["leave_type"]=="Special Privilege Leave":
+        if payload.action=="record_approved" and effective_leave_type(row["leave_type"],row["details"]) in ("Special Privilege Leave","Wellness Leave"):
             calc=calculation_for_row(con,row)
             start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
             fresh=spl_fresh_calculation(con,row,calc)
-            validate_spl(con,row["employee_code"],start,end,fresh,row["reference"])
+            validate=validate_wellness if effective_leave_type(row["leave_type"],row["details"])=="Wellness Leave" else validate_spl
+            validate(con,row["employee_code"],start,end,fresh,row["reference"])
         if payload.action=="record_approved" and row["leave_type"]=="Solo Parent Leave":
             calc=calculation_for_row(con,row)
             fresh=fresh_solo_parent_calculation(con,row,calc)
@@ -1178,7 +1192,7 @@ def review_leave(reference,payload,actor):
             saved=calculation_for_row(con,row)
             if row["leave_type"]=="Sick Leave":
                 combined_calc=sick_completion(con,row,saved,payload)
-            elif row["leave_type"]=="Special Privilege Leave":
+            elif row["leave_type"] in ("Special Privilege Leave","Wellness Leave"):
                 combined_calc=spl_completion(con,row,saved,payload)
             else:
                 if payload.actual_dates is not None or payload.authorized_unpaid_days:
@@ -1224,8 +1238,8 @@ def review_leave(reference,payload,actor):
             # Record approval, credit entries and actual utilization atomically.
             # Any reconciliation error rolls back the entire approval.
             approved=con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()
-            if row["leave_type"]=="Special Privilege Leave":
-                post_verified_utilization(con,approved,"Special Privilege Leave",combined_calc,actor)
+            if row["leave_type"] in ("Special Privilege Leave","Wellness Leave"):
+                post_verified_utilization(con,approved,row["leave_type"],combined_calc,actor)
             if row["leave_type"]=="Sick Leave":
                 post_verified_utilization(con,approved,"Sick Leave",combined_calc,actor)
                 if not combined_calc.get("verified_credit_split"):
