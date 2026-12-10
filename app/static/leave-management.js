@@ -882,7 +882,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function layoutCaseCards(force=false){
       if(casePanel.hidden||!caseCards.length||!caseList.clientWidth)return;
       const width=caseList.clientWidth;
-      const count=width>=1040?3:width>=700?2:1;
+      const count=width>=900?3:width>=600?2:1;
       if(!force&&count===caseColumnCount)return;
       caseColumnCount=count;
       caseList.style.setProperty("--lc-case-columns",String(count));
@@ -923,12 +923,20 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         }
         card.append(head);
         if(group.lifetime&&group.key==="paternity"){
-          const subtitle=document.createElement("small");subtitle.className="lc-paternity-lifetime-label";subtitle.textContent="Lifetime delivery history · not an annual balance";card.append(subtitle);
-          const cases=document.createElement("div");cases.className="lc-paternity-deliveries";
-          for(const c of group.delivery_cases||[]){const line=document.createElement("div"),name=document.createElement("strong"),detail=document.createElement("small");name.textContent=["","First delivery","Second delivery","Third delivery","Fourth delivery"][c.delivery];line.append(name);
-            detail.textContent=!c.linked?"No linked filing":c.review_required?"HR verification needed"+(c.reserved!=null?" · "+c.reserved+" reserved":""):(c.used+c.prior_days)+" used · "+c.reserved+" reserved · "+c.remaining+" unclaimed"+(c.window_end&&c.window_end<localReportDay()?" · Period ended":"");line.append(detail);cases.append(line);}
-          card.append(cases);
-          const note=document.createElement("small");note.className="lc-paternity-lifetime-label";note.textContent="Historical deliveries not recorded here require HR verification. Unused days do not carry over.";card.append(note);
+          // Do not expand an empty benefit into four placeholders. Preserve
+          // lifetime accounting and show only delivery cases with linked records.
+          const linked=(group.delivery_cases||[]).filter(c=>c.linked);
+          card.title="Lifetime delivery history, not an annual balance. Unrecorded deliveries require HR verification. Unused days do not carry over.";
+          if(linked.length){
+            const cases=document.createElement("div");cases.className="lc-paternity-deliveries";
+            for(const c of linked){
+              const line=document.createElement("div"),name=document.createElement("strong"),detail=document.createElement("small");
+              name.textContent=["","First delivery","Second delivery","Third delivery","Fourth delivery"][c.delivery];line.append(name);
+              detail.textContent=c.review_required?"HR verification needed"+(c.reserved>0?", "+c.reserved+" reserved":""):(c.used+c.prior_days)+" used, "+c.reserved+" reserved, "+c.remaining+" unclaimed"+(c.window_end&&c.window_end<localReportDay()?" (period ended)":"");
+              line.append(detail);cases.append(line);
+            }
+            card.append(cases);
+          }
         }
         function buildRecords(items,history=false){
           const records=document.createElement("div");
