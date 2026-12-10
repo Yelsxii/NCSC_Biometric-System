@@ -203,7 +203,7 @@ body.print-document{box-sizing:border-box;margin:0;padding:var(--paper-margin);w
 .admin-aja-review-form.hidden,.admin-aja-review-result.hidden{display:none}
 .admin-aja-review-form h4,.admin-aja-review-result h4{margin:0;color:#243e68;font-size:12px;font-weight:700}
 .admin-aja-review-hint{margin:0;color:#637c9e;font-size:11px;line-height:1.45}
-:is(:is(#admin-aja-preview-dialog,#leave-review-dialog,#leave-report-preview),#admin-travel-dialog) .admin-aja-verification{position:relative;display:flex;flex-direction:row;align-items:center;gap:9px;font-size:11px;font-weight:550;line-height:1.45;color:#385780;padding:10px;border:1px solid #dce5f1;border-radius:9px;background:#f7faff;cursor:pointer;transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease}
+:is(:is(#admin-aja-preview-dialog,#leave-review-dialog,#leave-report-preview),#admin-travel-dialog) .admin-aja-verification{position:relative;display:flex;flex-direction:row;align-items:flex-start;gap:9px;font-size:11px;font-weight:550;line-height:1.45;color:#385780;padding:10px;border:1px solid #dce5f1;border-radius:9px;background:#f7faff;cursor:pointer;transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease}
 :is(:is(#admin-aja-preview-dialog,#leave-review-dialog,#leave-report-preview),#admin-travel-dialog) .admin-aja-verification:not(:has(input:disabled)):hover{background:#edf4ff;border-color:#b9cdef}
 :is(:is(#admin-aja-preview-dialog,#leave-review-dialog,#leave-report-preview),#admin-travel-dialog) .admin-aja-verification:has(input:checked){background:#e7effc;border-color:#aec5e8}
 :is(:is(#admin-aja-preview-dialog,#leave-review-dialog,#leave-report-preview),#admin-travel-dialog) .admin-aja-verification:has(input:disabled){cursor:default;opacity:.65}
