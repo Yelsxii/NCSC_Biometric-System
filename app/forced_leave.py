@@ -157,7 +157,7 @@ def apply_forced_quote(con,code,kind,start,end,session,calculation,exclude_refer
         if count is None:
             calculation["warnings"].append("HR must verify whether the requested period counts toward mandatory compliance.")
         if summary["remaining"] is not None and count is not None and count+summary["scheduled"]>summary["remaining"]:
-            calculation["warnings"].append("Requested and booked days exceed remaining mandatory compliance; HR must review ordinary Vacation Leave classification.")
+            calculation["warnings"].append("The requested and scheduled days exceed the remaining mandatory leave requirement. HR must verify whether excess days should be classified as ordinary Vacation Leave.")
     if summary["remaining"] is not None and count is not None and not (summary["closed"] or summary["uncertain"] or summary["needs_reconciliation"]):
         summary["projected"]=min(5,summary["used"]+summary["scheduled"]+count)
     return calculation
