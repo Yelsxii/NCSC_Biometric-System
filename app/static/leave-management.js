@@ -1511,7 +1511,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const a=b.dataset.leaveAction;
       const available=availableReviewAction(a);
       b.hidden=!available||!!active&&active!==a;
-      b.textContent=active===a&&a==="record_disapproved"?"Confirm disapproval":reviewActionLabels[a];
+      b.textContent=active===a&&a==="record_disapproved"?"Confirm disapproval":a==="record_approved"&&selected?.can_approve_and_complete?"Approve & complete":reviewActionLabels[a];
       b.toggleAttribute("data-review-confirm",active===a);
     }
     $("leave-stage-title").textContent="Decision";
@@ -1529,9 +1529,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     syncSickException();
     const certificationText=$("leave-certification-text");
     const confirmation=selected?.leave_type==="Solo Parent Leave"&&active!=="record_disapproved"
-      ?"I verified the signed application, valid Solo Parent ID and applicable eligibility requirements."
+      ?(combined?"I verified the signed application, valid Solo Parent ID, eligibility and all filed absence dates.":"I verified the signed application, valid Solo Parent ID and applicable eligibility requirements.")
       :selected?.leave_type==="Paternity Leave"&&active!=="record_disapproved"
-      ?"I verified the signed application, eligibility, prior availments and applicable leave period."
+      ?(combined?"I verified the signed application, eligibility, prior availments, leave period and all filed absence dates.":"I verified the signed application, eligibility, prior availments and applicable leave period.")
       :combined
       ?(requiresDocuments?"I verified the signed decision and, if approving, all filed absence dates and required supporting documents.":"I verified the signed decision and, if approving, all filed absence dates.")
       :(requiresDocuments&&active!=="record_disapproved"?"I verified the signed decision and, if approving, the required supporting documents.":"I verified the final decision on the signed application.");
@@ -2505,7 +2505,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       ...(action==="record_approved"&&selected.maternity_case?{maternity:maternityPayload()}: {}),
       };
  
-    const copy={return:["Returning…","Returned"],record_approved:["Approving…","Approved"],record_disapproved:["Disapproving…","Disapproved"]}[action]||["Saving…","Saved"];
+    const copy={return:["Returning…","Returned"],record_approved:selected.can_approve_and_complete?["Completing…","Completed"]:["Approving…","Approved"],record_disapproved:["Disapproving…","Disapproved"]}[action]||["Saving…","Saved"];
     error("leave-review-error","");
     const feedback=beginActionFeedback(b,copy[0],copy[1],["return","record_disapproved"].includes(action),true);
     writing=true;setBusy(true);
@@ -2515,7 +2515,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       await feedback.success();
       if(!isCurrent(owner,token))return;
       feedback.reset();
-      dialog.close();notify(action==="record_approved"?(saved?.utilization_confirmed?"Leave completed. Credits deducted.":"Leave approval recorded."):action==="record_disapproved"?"Leave disapproval recorded.":"Leave application returned.");void load();
+      dialog.close();notify(action==="record_approved"?(saved?.utilization_confirmed?"Leave completed. Applicable balances updated.":"Leave approval recorded."):action==="record_disapproved"?"Leave disapproval recorded.":"Leave application returned.");void load();
     }catch(e){if(isCurrent(owner,token))error("leave-review-error",e.message+(e.message?.startsWith("Attendance evidence conflicts")?" Reopen the filing to refresh attendance evidence.":""))}
     finally{feedback.reset();if(owner===identity()){writing=false;setBusy(false)}}
   }));
