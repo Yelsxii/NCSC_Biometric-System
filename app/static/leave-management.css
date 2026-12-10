@@ -1669,3 +1669,5 @@
 #lc-benefit-history-dialog .lc-benefit-table .lc-case-state{max-width:none;white-space:normal;text-align:center;padding:4px 9px;min-height:23px}
 #lc-benefit-history-dialog .lc-case-state[data-state=cancelled],#lc-benefit-history-dialog .lc-case-state[data-state=disapproved]{background:#f1dce4;color:#92213f}
 @media(prefers-reduced-motion:reduce){#leave-credit-register .lc-case-clickable,#leave-credit-register .lc-case-chevron{transition:none}}
+
+#lc-benefit-history-dialog .lc-benefit-empty{margin:0;padding:23px 12px 25px;text-align:center;font:12px/1.55 "Segoe UI",Arial,sans-serif;color:#61718a;background:rgba(231,238,248,.48);border:1px solid #dce6f3;border-radius:9px}
