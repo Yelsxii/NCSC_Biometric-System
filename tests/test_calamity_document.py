@@ -90,7 +90,7 @@ def test_installed_calamity_form6_folio(calamity_filing):
     assert reader.trailer["/Root"]["/ViewerPreferences"]["/PrintScaling"]=="/None"
 
 
-def test_uncertified_calamity_preview_preserves_working_days(calamity_filing):
+def test_record_based_calamity_entitlement_without_snapshot(calamity_filing):
     client,hr,eh,ref=calamity_filing
     endpoint="/api/employee-portal/leave/applications"
     response=client.post(endpoint+"/"+ref+"/cancel",headers=eh,json={"expected_status":"pending"})
@@ -100,16 +100,19 @@ def test_uncertified_calamity_preview_preserves_working_days(calamity_filing):
     payload={"leave_type":"Special Emergency (Calamity) Leave","start_date":"2026-12-01",
         "end_date":"2026-12-03","calamity_date":"2026-11-30","session":"full"}
     quote="/api/employee-portal/leave/computation"
-    assert client.get(quote,params=payload).status_code==409
-    response=client.get(quote,params=dict(payload,preview=True))
+    response=client.get(quote,params=payload)
     assert response.status_code==200,response.text
     result=response.json()
     assert result["working_days"]==3
-    assert result["summary_days"]==3
     ctx=result["emergency_context"]
-    assert ctx["verified"] is False
-    assert ctx["balance"] is None and ctx["projected"] is None
+    assert ctx["record_based"] and ctx["historical_usage_unconfirmed"]
+    assert ctx["balance"]==5 and ctx["projected"]==2
     assert ctx["requested"]==3
-    assert "certify" in result["error"]
     response=client.post(endpoint,headers=eh,json=dict(payload,details="Fictional storm clean-up",commutation="not_requested"))
-    assert response.status_code==409,response.text
+    assert response.status_code==201,response.text
+    ref=response.json()["reference"]
+    with closing(connect()) as con:
+        from app.leave_credits import emergency_context
+        ctx=emergency_context(con,"987653",2026)
+        assert ctx["remaining"]==2 and ctx["reserved"]==3 and ctx["used"]==0
+        assert con.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=? AND bucket=?",("987653","emergency")).fetchone()[0]==0
