@@ -88,3 +88,28 @@ def test_installed_calamity_form6_folio(calamity_filing):
     original=PdfReader(str(TEMPLATE/"blank.pdf"))
     assert reader.pages[1].extract_text()==original.pages[1].extract_text()
     assert reader.trailer["/Root"]["/ViewerPreferences"]["/PrintScaling"]=="/None"
+
+
+def test_uncertified_calamity_preview_preserves_working_days(calamity_filing):
+    client,hr,eh,ref=calamity_filing
+    endpoint="/api/employee-portal/leave/applications"
+    response=client.post(endpoint+"/"+ref+"/cancel",headers=eh,json={"expected_status":"pending"})
+    assert response.status_code==200,response.text
+    with closing(connect()) as con, con:
+        con.execute("DELETE FROM leave_credit_entries WHERE employee_code=? AND bucket=?",("987653","emergency"))
+    payload={"leave_type":"Special Emergency (Calamity) Leave","start_date":"2026-12-01",
+        "end_date":"2026-12-03","calamity_date":"2026-11-30","session":"full"}
+    quote="/api/employee-portal/leave/computation"
+    assert client.get(quote,params=payload).status_code==409
+    response=client.get(quote,params=dict(payload,preview=True))
+    assert response.status_code==200,response.text
+    result=response.json()
+    assert result["working_days"]==3
+    assert result["summary_days"]==3
+    ctx=result["emergency_context"]
+    assert ctx["verified"] is False
+    assert ctx["balance"] is None and ctx["projected"] is None
+    assert ctx["requested"]==3
+    assert "certify" in result["error"]
+    response=client.post(endpoint,headers=eh,json=dict(payload,details="Fictional storm clean-up",commutation="not_requested"))
+    assert response.status_code==409,response.text
