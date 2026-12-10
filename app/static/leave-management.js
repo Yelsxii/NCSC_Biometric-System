@@ -16,13 +16,13 @@
   // Display guidance only. Server-side documentary verification remains authoritative.
   function studyRequirementSentences(clearance,employee=false,combined=false){
     const sentences=[
-      [employee?"Coordinate the signed ":"Verify the signed ","study leave contract",employee?" with HR, including the approved period and service obligation.":" covering the purpose, dates, total authorized duration and service obligation."],
-      ["","Eligibility"," requires a qualifying bachelor's degree, study relevant to agency duties, an eligible appointment, at least two years of service and very satisfactory performance in the last two rating periods."],
-      [employee?"Ensure that you have no pending administrative or criminal charges or current scholarship and have fulfilled your ":"Confirm that the employee has no pending administrative or criminal charges or current scholarship and has fulfilled all ","prior grant obligations"," from training, scholarship or study leave."],
-      [employee?"Coordinate any applicable ":"Verify applicable ","agency requirements",employee?" with HR.":" and any earlier period under the same grant."]
+      [employee?"Coordinate the signed ":"Verify the signed ","study leave contract",employee?" with HR and confirm":" (duration and service obligation),"],
+      ["","CSC eligibility",","],
+      ["","prior grant obligations"," and"],
+      ["","agency requirements",employee?".":", including any earlier period under the same grant."]
     ];
     if(clearance)sentences.push(["","Accountability clearance"," is required for leave of thirty (30) calendar days or more."]);
-    if(combined)sentences.push(["Verify ","actual absence"," against the current work calendar."]);
+    if(combined)sentences.push(["Verify ","actual absence"," against the work calendar."]);
     return sentences;
   }
   function renderStudyRequirementProse(node,sentences,heading){
