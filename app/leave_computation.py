@@ -292,6 +292,32 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
             "summary_label":("Estimated working days" if unknown or provisional else "Working days") if mode=="working" else "Calendar duration" if mode=="calendar" else "Selected calendar days",
             "instruction":instruction,"warnings":warnings,"excluded_holidays":excluded}
 
+def form_working_dates(leave_type, start, end, session, calculation):
+    """Exact originally filed work dates for short, working-day entitlements.
+    
+    Keep continuous medical/other periods, unverified calendars and legacy
+    records unchanged. Never substitute actual utilization for filed dates.
+    """
+    caps={"Wellness Leave":3,"Special Privilege Leave":3,
+          "Paternity Leave":7,"Solo Parent Leave":7}
+    calc=calculation or {}
+    cap=caps.get(leave_type)
+    if not cap or calc.get("mode")!="working" or calc.get("working_days_provisional",True) or calc.get("requires_correction"):
+        return None
+    dates=calc.get("chargeable_dates")
+    if not isinstance(dates,list) or not 0<len(dates)<=cap:
+        return None
+    try:
+        unique=sorted(set(dates))
+        if len(unique)!=len(dates) or any(not start<=date.fromisoformat(d).isoformat()<=end for d in unique):
+            return None
+        if session not in ("full","am","pm") or calc.get("working_days")!=len(unique)*(1 if session=="full" else .5):
+            return None
+    except (TypeError,ValueError):
+        return None
+    return unique
+
+
 def compute_from_calendar(con, leave_type, start, end, session, employee_code=None):
     week_start=start-timedelta(days=start.weekday())
     week_end=end+timedelta(days=6-end.weekday())

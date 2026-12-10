@@ -45,7 +45,7 @@
     return row?.paternity_selected_dates||row?.solo_parent_selected_dates||row?.calculation?.paternity_selected_dates||row?.calculation?.solo_parent_selected_dates;
   }
   function paternityDateList(row){
-    const days=intermittentDates(row);
+    const days=intermittentDates(row)||row?.form_working_dates;
     if(!Array.isArray(days)||!days.length)return "";
     const years=new Map(),monthLabel=new Intl.DateTimeFormat("en-US",{month:"short",timeZone:"UTC"});
     for(const day of [...new Set(days)].sort()){
@@ -64,11 +64,11 @@
     if(!Number.isFinite(span)||calc.chargeable_dates.length>=span)return "";
     return paternityDateList({paternity_selected_dates:calc.chargeable_dates});
   }
-  function period(row){const exact=paternityDateList(row);if(exact)return exact;return dateText(row.start_date)+(row.end_date!==row.start_date?" – "+dateText(row.end_date):"")+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"")}
+  function period(row){const exact=paternityDateList(row);if(exact)return exact+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"");return dateText(row.start_date)+(row.end_date!==row.start_date?" – "+dateText(row.end_date):"")+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"")}
 
   function filingDates(row){
     if(!row?.start_date||!row?.end_date)return "—";
-    const exact=paternityDateList(row);if(exact)return exact;
+    const exact=paternityDateList(row);if(exact)return exact+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"");
     const start=row.start_date,end=row.end_date;
     const range=conflictDateRange(start,end)+(start.slice(0,4)===end.slice(0,4)?", "+start.slice(0,4):"");
     return range+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"");
@@ -2343,7 +2343,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       selected=r;
       const status=$("leave-review-status");status.dataset.status=statusKey(r);status.textContent=statusLabel(r);
       text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);text("leave-review-dates",filingDates(r));
-      const chargeable=intermittentDates(r)? "":workingDatesLabel(r.calculation,r.start_date,r.end_date);
+      const chargeable=(intermittentDates(r)||r.form_working_dates?.length)? "":workingDatesLabel(r.calculation,r.start_date,r.end_date);
       const workingField=$("leave-review-working-dates");
       workingField.hidden=!chargeable;
       text("leave-review-working-dates-label",r.calculation?.working_days_provisional?"Estimated working dates":"Chargeable working dates");

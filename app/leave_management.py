@@ -3,7 +3,7 @@ from contextlib import closing
 from datetime import date, timedelta, datetime, timezone
 import secrets
 import json
-from app.leave_computation import compute_from_calendar, validate_new_request, MATERNITY_BASES, sick_document_requirements
+from app.leave_computation import compute_from_calendar, validate_new_request, MATERNITY_BASES, sick_document_requirements, form_working_dates
 from typing import Literal
 
 from fastapi import HTTPException
@@ -442,12 +442,15 @@ def set_leave_archive(reference, archived, actor, code=None):
     return {"reference":reference,"archived":archived}
 
 def paternity_list_metadata(con,row,calc=None):
-    if row["leave_type"]=="Special Privilege Leave":
+    kind=effective_leave_type(row["leave_type"],row["details"])
+    if kind in ("Special Privilege Leave","Wellness Leave"):
         calc=calculation_for_row(con,row) if calc is None else calc
-        return {"retrospective_spl":any(day<filed_date_manila(row).isoformat() for day in (calc.get("chargeable_dates") or []))}
+        return {"form_working_dates":form_working_dates(kind,row["start_date"],row["end_date"],row["session"],calc),
+                **({"retrospective_spl":any(day<filed_date_manila(row).isoformat() for day in (calc.get("chargeable_dates") or []))} if kind=="Special Privilege Leave" else {})}
     if row["leave_type"]=="Solo Parent Leave":
         calc=calculation_for_row(con,row) if calc is None else calc
         return {"solo_parent_selected_dates":calc.get("solo_parent_selected_dates"),
+                "form_working_dates":form_working_dates(kind,row["start_date"],row["end_date"],row["session"],calc),
                 "retrospective_solo_parent":any(day<filed_date_manila(row).isoformat() for day in (calc.get("chargeable_dates") or []))}
     if row["leave_type"]!="Paternity Leave":
         return {}
@@ -457,6 +460,7 @@ def paternity_list_metadata(con,row,calc=None):
     return {"paternity_delivery":declared.get("delivery"),
             "paternity_batch":calc.get("paternity_batch"),
             "paternity_selected_dates":calc.get("paternity_selected_dates"),
+            "form_working_dates":form_working_dates(kind,row["start_date"],row["end_date"],row["session"],calc),
             "retrospective_paternity":any(day<filed_date_manila(row).isoformat() for day in dates)}
 
 
