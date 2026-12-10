@@ -244,7 +244,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       active=null;if(restore&&trigger&&!trigger.disabled)trigger.focus({preventScroll:true});
     }
     function refresh(){
-      for(const input of inputs){const trigger=triggers.get(input);trigger.querySelector("span").textContent=!customInputs&&input===form.elements.start_date&&intermittentPaternity()?(paternitySelectedDates.length?paternitySelectedDates.length+" selected dates":"Select working dates"):input.value?dateText(input.value):"Select date";trigger.dataset.empty=String(!input.value);trigger.disabled=input.disabled;}
+      for(const input of inputs){const trigger=triggers.get(input);trigger.querySelector("span").textContent=!customInputs&&input===form.elements.start_date&&intermittentPaternity()?(paternitySelectedDates.length?paternitySelectedDates.length+" selected dates":"Select working dates"):input.value?dateText(input.value):"Select date";trigger.dataset.empty=String(!input.value);trigger.disabled=input.disabled;trigger.title=input.title||"";}
       if(active?.disabled)close();
     }
     const nav=(typeof calendarPeriodNavigator==="function"?calendarPeriodNavigator:creditPeriodNavigator)("leave",()=>month,d=>{month=d;},render,place);
@@ -1354,6 +1354,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
 
   }
+  function syncHalfDayPeriod(fields,locked){
+    const halfDay=fields.session.value==="am"||fields.session.value==="pm";
+    if(halfDay)fields.end_date.value=fields.start_date.value;
+    fields.end_date.disabled=locked||halfDay;
+    fields.end_date.title=halfDay?"Half-day applications cover one working date.":"";
+  }
   function refreshForm(){
     if(!form)return;
     syncEligibleTypes();
@@ -1403,6 +1409,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const fullOnly=maternity||paternity||(soloParent&&intermittent);
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
+    syncHalfDayPeriod(fields,busy||ineligible);
     const allocation=isAllocation(fields.leave_type.value,fields.details.value);
     refreshAllocation(fields.leave_type.value,allocation);
     const d=Object.fromEntries([...form.querySelectorAll("input,select,textarea")].filter(el=>el.name).map(el=>[el.name,el.value])),s=d.start_date,e=d.end_date;
@@ -1488,6 +1495,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(busy||$("leave-submit").disabled)return;
       const owner=identity(),payload=Object.fromEntries(new FormData(form)),token=generation;
+      // The synchronized To input is disabled for half-day filing, so FormData omits it.
+      if(payload.session==="am"||payload.session==="pm")payload.end_date=form.elements.end_date.value;
       if(payload.leave_type==="Maternity Leave")payload.allocated_days=allocatedMaternityDays();
       if(payload.leave_type==="Paternity Leave"){payload.paternity_delivery=Number($("leave-paternity-delivery").value);payload.paternity_date=$("leave-paternity-date").value;if($("leave-paternity-maternity-end").value)payload.paternity_maternity_end=$("leave-paternity-maternity-end").value;if(intermittentPaternity())payload.paternity_dates=[...paternitySelectedDates];}
       if(payload.leave_type==="Solo Parent Leave"&&intermittentPaternity())payload.solo_parent_dates=[...paternitySelectedDates];
