@@ -682,22 +682,26 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       !calc.compressed_workweek&&!(calc.warnings||[]).some(w=>w.includes("Work calendar changes"))&&
       (!ctx.certified_cutoff||calc.chargeable_dates?.[0]>ctx.certified_cutoff);
     const certified=verified&&!!ctx.certified_cutoff;
-    return {label:ctx.record_based?"Recorded annual availability":paternity?"Entitlement balance":certified?"Certified balance":verified?"Entitlement balance":"Estimated balance",
-      balance:Number.isFinite(balance)&&!ctx.needs_reconciliation?balance:null,
-      charge:valid?charge:null,remaining:valid?Math.round((balance-charge)*1000)/1000:null,
+    const displayedBalance=ctx.record_based&&Number.isFinite(balance)&&Number.isFinite(otherReserved)?Math.max(0,balance-otherReserved):balance;
+    return {label:ctx.record_based?"Available days":paternity?"Entitlement balance":certified?"Certified balance":verified?"Entitlement balance":"Estimated balance",
+      balance:Number.isFinite(displayedBalance)&&!ctx.needs_reconciliation?displayedBalance:null,
+      charge:valid?charge:null,remaining:valid?Math.round((displayedBalance-charge)*1000)/1000:null,
       otherReserved:Number.isFinite(otherReserved)&&otherReserved>0?otherReserved:0,reliable:valid,verified};
   }
   function renderCreditSummary(type){
     const panel=$("leave-credit-summary"),bucket=creditBuckets[type];
     if(!panel)return;
-    const limited=!!limitedEntitlements[type];
+    const limited=!!limitedEntitlements[type],calamity=type==="Special Emergency (Calamity) Leave";
     panel.hidden=!bucket&&!limited;if(panel.hidden)return;
+    text("lc-employee-charge-label",calamity?"Requested days":"Estimated deduction");
+    panel.setAttribute("aria-label",calamity?"Leave entitlement":"Leave credit balance");
+    $("lc-employee-note").classList.remove("lc-entitlement-guidance");
     const ctx=quoteResult?.[limitedEntitlements[type]];
     const model=limited?entitlementEstimate(type,ctx,quoteResult):null;
     const blockedCalamity=type==="Special Emergency (Calamity) Leave"&&!!ctx?.error;
     const validDayCount=blockedCalamity&&Number.isFinite(quoteResult?.working_days)&&!quoteResult.working_days_provisional&&!quoteResult.requires_correction;
     text("lc-employee-heading",limited?(type==="Paternity Leave"||type==="Special Emergency (Calamity) Leave"?"Leave entitlement":type+" credits"):"Leave credits");
-    text("lc-employee-balance-label",blockedCalamity?"Certified balance":limited?(model?.label||"Balance before filing"):"Certified balance");
+    text("lc-employee-balance-label",calamity&&(!ctx||ctx.record_based)?"Available days":blockedCalamity?"Certified balance":limited?(model?.label||"Balance before filing"):"Certified balance");
     const reserved=$("lc-employee-reserved");reserved.hidden=true;
     if(limited){
       const pending=quotePending?"Calculating…":!form.elements.start_date.value?"Select dates":"Review needed";
@@ -706,7 +710,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("lc-employee-charge",validDayCount?adjustmentDays(quoteResult.working_days):fmt(model?.charge));
       text("lc-employee-remainder",blockedCalamity?"—":fmt(model?.remaining));
       const note=$("lc-employee-note");
-      note.textContent=ctx?.record_based?"Based on recorded utilization. HR verifies eligibility and any prior unrecorded availment.":model&&!model.verified?"Subject to HR verification.":"";note.hidden=!note.textContent;
+      note.textContent=ctx?.record_based?"Subject to HR verification of eligibility and prior use.":model&&!model.verified?"Subject to HR verification.":"";note.hidden=!note.textContent;
+      note.classList.toggle("lc-entitlement-guidance",!!ctx?.record_based&&!ctx.error);
       if(model?.otherReserved>0){reserved.hidden=false;text("lc-employee-reserved-value",fmt(model.otherReserved));}
       for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){
         const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",/needed|Calculating|Select dates|Not certified|^—$/.test(node.textContent));
@@ -2335,7 +2340,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const model=entitlementEstimate(r.leave_type,annualCtx,r.calculation,r.status==="approval_recorded");
       const fmt=n=>n==null?"Review needed":adjustmentDays(n);
       credit(model?.label||"Balance before filing",fmt(model?.balance));
-      const deduction=credit("Estimated deduction",fmt(model?.charge));
+      const deduction=credit(r.leave_type==="Special Emergency (Calamity) Leave"?"Requested days":"Estimated deduction",fmt(model?.charge));
       const remaining=credit("Estimated remaining",fmt(model?.remaining),"Projected balance after this filing only. No actual deduction until utilization is confirmed.",!!model?.reliable);
       if(model?.otherReserved>0)credit("Other reserved days",adjustmentDays(model.otherReserved));
       if(model&&!model.verified)credit("Verification","Subject to HR review");
