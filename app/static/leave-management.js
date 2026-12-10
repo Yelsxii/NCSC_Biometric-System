@@ -1515,11 +1515,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const problem=(paternity&&!ineligible||soloParent||spl||wellness)?(localError||quoteResult?.error||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
     const periodMessage=formalLeaveNote(problem.replace(/^Only 0(?:\.0+)? working days? (?:is|are) available\b/i,"No remaining leave days are available"));
-    const periodSignature=JSON.stringify([balanceWarning,periodMessage]);
+    const wellnessLimit=wellness&&(/^Wellness Leave period limit:/i.test(problem)||/^Wellness Leave may not exceed three consecutive days/i.test(problem));
+    const periodSignature=JSON.stringify([balanceWarning,wellnessLimit,periodMessage]);
     if(periodError.dataset.signature!==periodSignature){
       periodError.dataset.signature=periodSignature;
-      periodError.dataset.balanceWarning=String(balanceWarning);
-      if(balanceWarning){
+      periodError.dataset.balanceWarning=String(balanceWarning||wellnessLimit);
+      if(wellnessLimit){
+        const heading=document.createElement("strong"),copy=document.createElement("span"),rule=document.createElement("span");
+        heading.textContent="Wellness Leave limit exceeded";
+        copy.textContent=periodMessage.replace(/^Wellness Leave period limit:\s*/i,"");
+        rule.textContent="CSC MC No. 01, s. 2026, Sec. 3(a): Up to three (3) consecutive days at a time or separate non-consecutive days.";
+        rule.style.marginTop="4px";rule.style.fontSize="10px";
+        periodError.replaceChildren(heading,copy,rule);
+      }else if(balanceWarning){
         const heading=document.createElement("strong"),copy=document.createElement("span");
         heading.textContent="Insufficient available leave days";
         copy.textContent=periodMessage;

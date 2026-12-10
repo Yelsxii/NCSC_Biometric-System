@@ -139,7 +139,8 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
         if start.year != end.year:
             raise ValueError("File Wellness Leave separately for each calendar year.")
         if calculation["working_days_estimate"] > 3:
-            raise ValueError("Select no more than three scheduled working days per Wellness Leave application.")
+            count=calculation["working_days_estimate"]
+            raise ValueError(f"Wellness Leave period limit: {count:g} working days selected. Choose up to three (3) working days for this application.")
         filed_on = filed_on or datetime.now(timezone(timedelta(hours=8))).date()
         if (start-filed_on).days < 5:
             calculation["warnings"].append("File five days ahead; emergency filings require HR review upon return.")
