@@ -934,7 +934,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
     const casePanel=$("lc-case-benefits"),caseList=$("lc-case-list");
-    const caseLabels={as_applicable:"As applicable",pending:"For approval",recommended:"For approval",scheduled:"Scheduled",ongoing:"Ongoing",period_ended:"Awaiting utilization",utilization_confirmed:"Utilization confirmed",cancellation_requested:"Cancellation pending",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",deferred:"Deferred",voided:"Voided",needs_review:"Review needed"};
+    const caseLabels={as_applicable:"As applicable",pending:"For approval",recommended:"For approval",scheduled:"Scheduled",ongoing:"Ongoing",period_ended:"Awaiting utilization",utilization_confirmed:"Utilization confirmed",cancellation_requested:"Cancellation pending",cancellation_overdue:"Cancellation overdue",void_pending:"Void requested",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",deferred:"Deferred",voided:"Voided",needs_review:"Review needed"};
 
     function caseState(status){
       const state=document.createElement("span");
@@ -1003,18 +1003,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const filings=allFilings.filter(f=>!f.historical&&f.status!=="utilization_confirmed");
         const historical=allFilings.filter(f=>!filings.includes(f));
         const current=filings[0];
+        const displayState=current?.status||(group.key==="study"?group.status:"as_applicable")||"as_applicable";
         const card=document.createElement("button"),head=document.createElement("span"),name=document.createElement("strong");
         card.className="lc-case-card";
         card.classList.toggle("lc-case-has-filings",!!current);
-        card.dataset.state=current?.status||"as_applicable";
+        card.dataset.state=displayState;
         head.className="lc-case-card-head";
         name.className="lc-case-name";name.textContent=group.label;head.append(name);
         const actions=document.createElement("span");actions.className="lc-case-head-actions";
-        actions.append(caseState(current?.status||"as_applicable"));
+        actions.append(caseState(displayState));
         {
           card.type="button";card.classList.add("lc-case-clickable");
           card.setAttribute("aria-haspopup","dialog");
-          card.setAttribute("aria-label",group.label+", "+(caseLabels[current?.status||"as_applicable"]||"Review needed")+", view filings");
+          card.setAttribute("aria-label",group.label+", "+(caseLabels[displayState]||"Review needed")+", view filings");
           const arrow=document.createElement("span");arrow.className="lc-case-chevron";arrow.setAttribute("aria-hidden","true");
           arrow.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
           actions.append(arrow);
@@ -1042,7 +1043,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           ref.className="lc-case-ref";ref.textContent=current.reference;
           dates.textContent=current.start_date===current.end_date?dateText(current.start_date):dateText(current.start_date)+" – "+dateText(current.end_date);
           summary.append(ref,dates);
-          if(group.key==="maternity"&&current.status==="ongoing"&&current.calendar_days>0&&current.elapsed_calendar_days!=null){
+          if(["maternity","study"].includes(group.key)&&current.status==="ongoing"&&current.calendar_days>0&&current.elapsed_calendar_days!=null){
             const duration=document.createElement("small"),progress=document.createElement("progress");
             duration.className="lc-case-duration";duration.textContent="Day "+current.elapsed_calendar_days+" of "+current.calendar_days;
             progress.max=current.calendar_days;progress.value=current.elapsed_calendar_days;
