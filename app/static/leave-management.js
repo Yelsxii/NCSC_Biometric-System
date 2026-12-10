@@ -901,12 +901,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
 
     function renderCaseBenefits(groups){
       casePanel.hidden=!groups.length;
+      const expandedHistory=new Set([...caseList.querySelectorAll("details.lc-case-history[open]")].map(el=>el.dataset.benefit));
       caseCards=[];caseColumnCount=0;
       for(const group of groups){
-        const filings=group.filings||[];
+        const allFilings=group.filings||[],filings=allFilings.filter(f=>!f.historical),historical=allFilings.filter(f=>f.historical);
         const card=document.createElement("section"),head=document.createElement("div"),name=document.createElement("strong");
         card.className="lc-case-card";
-        card.classList.toggle("lc-case-has-filings",filings.length>0);
+        card.classList.toggle("lc-case-has-filings",allFilings.length>0);
         card.dataset.state=group.status;
         head.className="lc-case-card-head";
         name.className="lc-case-name";
@@ -929,20 +930,23 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           card.append(cases);
           const note=document.createElement("small");note.className="lc-paternity-lifetime-label";note.textContent="Historical deliveries not recorded here require HR verification. Unused days do not carry over.";card.append(note);
         }
-        if(filings.length){
+        function buildRecords(items,history=false){
           const records=document.createElement("div");
           records.className="lc-case-records";
-          for(const filing of filings){
-            const record=document.createElement("div"),top=document.createElement("div"),ref=document.createElement("span"),dates=document.createElement("small");
+          for(const filing of items){
+            const record=document.createElement("div"),top=document.createElement("div"),ref=document.createElement("button"),dates=document.createElement("small");
             record.className="lc-case-record";
             top.className="lc-case-record-head";
             ref.className="lc-case-ref";
-            ref.textContent=filing.reference;
+            ref.type="button";ref.textContent=filing.reference;
+            ref.title="View linked leave application";
+            ref.addEventListener("click",()=>{if(!creditBusy&&!settingsDialog.open)void open(filing.reference);});
             top.append(ref);
-            if(filings.length>1)top.append(caseState(filing.status));
+            if(history||items.length>1)top.append(caseState(filing.status));
             const from=dateText(filing.start_date),to=dateText(filing.end_date);
             dates.textContent=filing.start_date===filing.end_date?from:from+" \u2013 "+to;
             record.append(top,dates);
+            if(filing.employee_archived||filing.hr_archived){const archived=document.createElement("small");archived.textContent=filing.employee_archived&&filing.hr_archived?"Archived by employee and HR":filing.employee_archived?"Archived in employee portal":"Archived in HR";record.append(archived);}
             const ongoing=group.key==="maternity"&&filing.status==="ongoing"&&filing.calendar_days>0&&filing.elapsed_calendar_days!=null;
             const duration=document.createElement("small");
             duration.className="lc-case-duration";
@@ -964,7 +968,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
             }
             records.append(record);
           }
-          card.append(records);
+          return records;
+        }
+        if(filings.length)card.append(buildRecords(filings));
+        if(historical.length){
+          const history=document.createElement("details"),summary=document.createElement("summary");
+          history.className="lc-case-history";history.dataset.benefit=group.key;history.open=expandedHistory.has(group.key);
+          summary.textContent="History ("+historical.length+")";history.append(summary,buildRecords(historical,true));card.append(history);
         }
         caseCards.push(card);
       }
@@ -976,19 +986,23 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       caseCards=[];caseColumnCount=0;
       caseList.replaceChildren();
     }
-    async function loadCreditDetail(){
-      const owner=identity(),token=++creditToken,code=employee.value;
-      resetCreditOverview();clearCaseBenefits();creditRows=[];$("lc-history").hidden=true;$("lc-balances").replaceChildren();creditError("");
+    let lastCreditSignature="";
+    async function loadCreditDetail(quiet=false){
+      const owner=identity(),token=quiet?creditToken:++creditToken,code=employee.value,selectedYear=year.value;
+      if(!quiet){lastCreditSignature="";resetCreditOverview();clearCaseBenefits();creditRows=[];$("lc-history").hidden=true;$("lc-balances").replaceChildren();creditError("");}
       const person=creditEmployees.find(e=>String(e.employee_code)===code);
-      creditsDialog.hidden=true;
+      if(!quiet)creditsDialog.hidden=true;
       if(!person){$("lc-register-status").textContent="";return;}
       if(!year.reportValidity())return;
-      $("lc-register-status").textContent="Loading leave credits…";
+      if(!quiet){$("lc-register-status").textContent="Loading leave credits…";
       $("leave-credit-title").textContent=person.display_name;$("lc-avatar").textContent=registerInitials(person.display_name);
-      $("lc-settings-toggle").disabled=true;
+      $("lc-settings-toggle").disabled=true;}
       try{
-        const result=await request("leave/credits?"+new URLSearchParams({employee_code:code,year:year.value}));
-        if(token!==creditToken||owner!==identity()||creditRegister.hidden)return;
+        const result=await request("leave/credits?"+new URLSearchParams({employee_code:code,year:selectedYear}));
+        if(token!==creditToken||owner!==identity()||creditRegister.hidden||code!==employee.value||selectedYear!==year.value||(quiet&&(settingsDialog.open||dialog.open||creditBusy)))return;
+        const signature=JSON.stringify(result);
+        if(quiet&&signature===lastCreditSignature){creditError("");return;}
+        lastCreditSignature=signature;creditError("");
         creditRows=result.balances;
         sourceEvidence=result.source_evidence||null;
         renderCaseBenefits(result.case_benefits||[]);
@@ -1105,7 +1119,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         creditsDialog.hidden=false;$("lc-register-status").textContent="";
         $("lc-settings-toggle").disabled=creditBusy;
         refreshPickers();
-      }catch(e){if(token===creditToken&&owner===identity()){ $("lc-register-status").textContent="";creditError(e.message);}}
+      }catch(e){if(token===creditToken&&owner===identity()&&code===employee.value&&selectedYear===year.value){$("lc-register-status").textContent="";creditError(quiet?"Unable to refresh leave credits. Last loaded balances are shown.":e.message);}}
     }
     function creditCategory(e){return String(e.employment_type||"").trim();}
     function populateCreditCategories(){
@@ -1146,21 +1160,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     category.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void applyCreditEmployeeFilter();});
     employee.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void loadCreditDetail();});
     year.addEventListener("change",()=>{if(!creditBusy&&!creditRegister.hidden)void loadCreditDetail();});
-    // Refresh only this read-only section while the register is open; do not
-    // reset settings, edited fields or the expanded case details.
+    // Refresh one coherent read-only overview; never interrupt an active editor.
     let caseRefreshBusy=false;
     async function refreshCaseBenefits(){
-      if(caseRefreshBusy||creditBusy||creditRegister.hidden||creditsDialog.hidden||casePanel.hidden||document.hidden||!identity()||!employee.value)return;
-      const owner=identity(),token=creditToken,code=employee.value,selectedYear=year.value;
+      if(caseRefreshBusy||creditBusy||busy||writing||archiveBusy||creditRegister.hidden||creditsDialog.hidden||settingsDialog.open||dialog.open||document.hidden||!identity()||!employee.value)return;
       caseRefreshBusy=true;
-      try{
-        const result=await request("leave/credits?"+new URLSearchParams({employee_code:code,year:selectedYear}));
-        if(owner===identity()&&token===creditToken&&code===employee.value&&selectedYear===year.value&&!creditRegister.hidden&&!creditsDialog.hidden)renderCaseBenefits(result.case_benefits||[]);
-      }catch(e){/* Preserve the last loaded read-only view; reopening retries. */}
-      finally{caseRefreshBusy=false;}
+      try{await loadCreditDetail(true);}finally{caseRefreshBusy=false;}
     }
     setInterval(refreshCaseBenefits,60000);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshCaseBenefits();});
+    window.addEventListener("focus",refreshCaseBenefits);
+    dialog.addEventListener("close",()=>{void refreshCaseBenefits();});
     function updateForcedLimits(){
       const f=forcedForm.elements;
       const used=Number(f.used.value||0),protectedDays=Number(f.protected.value||0);
@@ -2231,7 +2241,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(admin)error("leave-outcome-error","");
       if(admin){
         const listed=rows.find(row=>row.reference===reference);
-        $("leave-modal-archive-row").hidden=r.void_requested||!(listed?.archived||listed?.can_archive);
+        $("leave-modal-archive-row").hidden=!$("leave-credit-register").hidden||r.void_requested||!(listed?.archived||listed?.can_archive);
         $("leave-modal-archive").dataset.action=listed?.archived?"restore":"archive";
         $("leave-modal-archive").querySelector("span").textContent=listed?.archived?"Restore":"Archive";
          $("leave-review-controls").hidden=r.cancellation_requested||!["pending","recommended"].includes(r.status);
