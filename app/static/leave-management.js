@@ -652,10 +652,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const hasDates=!!form.elements.start_date.value&&!!form.elements.end_date.value;
     text("lc-employee-remainder",current?.projected!=null?creditFormat(current.projected):!hasDates?"Select dates":quotePending?"Calculating…":"Review needed");
     const note=$("lc-employee-note");
-    const balanceDetail=snap?.balance==null?"No certified balance available.":"Last certified balance"+(snap.as_of?" as of "+dateText(snap.as_of):"")+(snap.needs_reconciliation?". HR reconciliation required after a subsequent approval.":".");
+    const balanceDetail=snap?.balance==null?"No certified balance available.":"Last certified balance"+(snap.as_of?" as of "+dateText(snap.as_of):"")+(snap.needs_reconciliation?". An earlier approved filing requires reconciliation.":".");
     $("lc-employee-balance").title=balanceDetail;
     $("lc-employee-remainder").title="Estimated balance after this leave is utilized. No actual deduction has been made; excludes other pending requests.";
-    note.textContent=snap?.balance==null?"Not certified":snap.needs_reconciliation?"HR reconciliation required":current?.vacation_fallback>0?"Estimated VL fallback: "+creditFormat(current.vacation_fallback)+" days":current?.projected<0?"Estimated insufficient credits":"";
+    note.textContent=snap?.balance==null?"Not certified":snap.needs_reconciliation?"HR reconciliation required":current?.vacation_fallback>0?"Estimated VL fallback: "+creditFormat(current.vacation_fallback)+" days":current?.projected<0?"Exceeds certified balance":"";
     note.hidden=!note.textContent;
     $("lc-employee-year").title=balanceDetail;
     $("lc-employee-remainder").classList.toggle("lc-negative",current?.projected<0);
@@ -1219,7 +1219,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         return {...item,message:item.kind==="error"?item.message:(replacements[item.message]??item.message)};
       }).filter(item=>item.message);
     }
-    if(d.leave_type==="Solo Parent Leave")items=items.filter(item=>item.kind==="warning"||item.kind==="error");
+    // Period errors for these types already appear below the date controls.
+    if(d.leave_type==="Solo Parent Leave")items=items.filter(item=>item.kind==="warning");
     if(d.leave_type==="Paternity Leave")items=items.filter(item=>item.kind==="warning").map(item=>({...item,message:item.message.replace("Working-day estimate uses announced holidays. Later proclamations may change it.","Working-day count may change if additional holidays are declared.")}));
     items=items.filter((item,i,all)=>all.findIndex(x=>x.message===item.message)===i);
     const signature=JSON.stringify(items);
