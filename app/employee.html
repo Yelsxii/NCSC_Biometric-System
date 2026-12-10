@@ -20,7 +20,7 @@
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
   <script src="/static/employee-portal.js?v=101-live-leave-check" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=216-calamity-picker" defer></script>
+  <script src="/static/leave-management.js?v=217-calamity-staggered" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -248,6 +248,7 @@
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6v.5"/></svg>
         <p aria-live="polite"><span id="leave-planning-entitlement"></span> <span id="leave-planning-text"></span></p>
       </aside>
+      <div class="profile-select-field leave-duration-field" id="leave-calamity-arrangement-field" hidden><label for="leave-calamity-arrangement">Leave arrangement</label><select id="leave-calamity-arrangement"><option value="continuous">Continuous</option><option value="staggered">Staggered</option></select></div>
       <div class="profile-select-field leave-duration-field" id="leave-solo-parent-arrangement-field" hidden><label for="leave-solo-parent-arrangement">Leave arrangement</label><select id="leave-solo-parent-arrangement"><option value="continuous">Continuous</option><option value="intermittent">Intermittent</option></select></div>
       <div class="leave-period-row"><div class="leave-date-field"><label id="leave-field-start_date-label" for="leave-field-start_date"><span id="leave-start-date-caption">From</span> <span class="required-mark">*</span></label><input id="leave-field-start_date" name="start_date" type="date" min="2000-01-01" max="2100-12-31" required></div><div class="leave-date-field"><label id="leave-field-end_date-label" for="leave-field-end_date">To <span class="required-mark">*</span></label><input id="leave-field-end_date" name="end_date" type="date" min="2000-01-01" max="2100-12-31" required></div><div class="profile-select-field leave-duration-field"><label id="leave-field-session-label" for="leave-field-session">Duration</label><select id="leave-field-session" name="session"><option value="full">Full day</option><option value="am">Half day (AM)</option><option value="pm">Half day (PM)</option></select></div></div>
       <p id="leave-half-day-hint" class="leave-wide leave-hint" role="status" hidden>Half-day applications cover one working date only.</p>
