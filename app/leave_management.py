@@ -840,7 +840,10 @@ def get_leave(reference, code=None):
                 state["spl_date_options"]=calculation.get("chargeable_dates") or []
                 state["spl_attendance_conflicts"]=sick_attendance_conflicts(con,row,state["spl_date_options"])
         if row is not None and code is None and state["can_approve_and_complete"] and row["leave_type"] in ("Solo Parent Leave","Paternity Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","Study Leave"):
-            state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
+            dates=calculation.get("chargeable_dates") or []
+            if row["leave_type"]=="Study Leave":
+                dates=compute_from_calendar(con,"Study Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),"full",row["employee_code"])["chargeable_dates"]
+            state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,dates)
         if row is not None and is_maternity(row):
             info=calculation.get("maternity_verified") or {}
             state["maternity_case"]=True
@@ -1152,13 +1155,19 @@ def complete_study(con,row,calc,payload):
         raise HTTPException(409,str(exc)) from exc
     fresh=compute_from_calendar(con,"Study Leave",start,end,"full",row["employee_code"])
     actual=fresh.get("chargeable_dates") or []
-    if fresh.get("working_days_provisional") or not actual:
-        raise HTTPException(409,"Verify the work calendar before confirming Study Leave utilization.")
+    # Unlike earned-credit leave, the contract fixes the calendar duration.
+    # An announced year's provisional flag alone must not block verification.
+    # Entirely unannounced calendars still require reconciliation.
+    if fresh.get("working_days") is None or not actual:
+        raise HTTPException(409,"An applicable work calendar is required before confirming Study Leave utilization.")
+    if not payload.utilization_verified:
+        raise HTTPException(422,"Verify actual utilization against the current office calendar.")
     if sick_attendance_conflicts(con,row,actual):
         raise HTTPException(409,"Attendance evidence conflicts with the study leave period. Reconcile the signed contract and actual attendance before confirming.")
     return dict(calc,study_max_calendar_days=limit,study_contract_verified=True,
                 verified_utilization_dates=actual,verified_utilization_days=len(actual),
-                verified_study_calendar_days=(end-start).days+1)
+                verified_study_calendar_days=(end-start).days+1,
+                study_utilization_calendar_provisional=bool(fresh.get("working_days_provisional")))
 
 def complete_maternity(con,row,calc,payload,actor):
     info=calc.get("maternity_verified")
