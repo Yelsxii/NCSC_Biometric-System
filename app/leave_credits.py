@@ -640,6 +640,8 @@ def case_benefits(con,code,year,*,through=None):
 def admin_credits(code=None,year=None):
     year=year or today().year
     with closing(connect()) as con:
+        # All cards, filing links and history use the same database read snapshot.
+        con.execute("BEGIN")
         employees=[dict(r) for r in con.execute("""SELECT e.employee_code,e.display_name,p.employment_type
             FROM employees e JOIN employee_profiles p ON p.employee_code=e.employee_code
             WHERE p.employment_type IN ('Permanent','COS') AND NOT EXISTS
