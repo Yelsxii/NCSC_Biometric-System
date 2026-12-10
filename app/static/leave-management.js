@@ -692,21 +692,24 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!panel)return;
     const limited=!!limitedEntitlements[type];
     panel.hidden=!bucket&&!limited;if(panel.hidden)return;
-    const model=limited?entitlementEstimate(type,quoteResult?.[limitedEntitlements[type]],quoteResult):null;
+    const ctx=quoteResult?.[limitedEntitlements[type]];
+    const model=limited?entitlementEstimate(type,ctx,quoteResult):null;
+    const blockedCalamity=type==="Special Emergency (Calamity) Leave"&&!!ctx?.error;
+    const validDayCount=blockedCalamity&&Number.isFinite(quoteResult?.working_days)&&!quoteResult.working_days_provisional&&!quoteResult.requires_correction;
     text("lc-employee-heading",limited?(type==="Paternity Leave"?"Leave entitlement":type+" credits"):"Leave credits");
-    text("lc-employee-balance-label",limited?(model?.label||"Balance before filing"):"Certified balance");
+    text("lc-employee-balance-label",blockedCalamity?"Certified balance":limited?(model?.label||"Balance before filing"):"Certified balance");
     const reserved=$("lc-employee-reserved");reserved.hidden=true;
     if(limited){
       const pending=quotePending?"Calculating…":!form.elements.start_date.value?"Select dates":"Review needed";
       const fmt=n=>n==null?pending:adjustmentDays(n);
-      text("lc-employee-balance",fmt(model?.balance));
-      text("lc-employee-charge",fmt(model?.charge));
-      text("lc-employee-remainder",fmt(model?.remaining));
+      text("lc-employee-balance",blockedCalamity&&!ctx.verified?"Not certified":fmt(model?.balance));
+      text("lc-employee-charge",validDayCount?adjustmentDays(quoteResult.working_days):fmt(model?.charge));
+      text("lc-employee-remainder",blockedCalamity?"—":fmt(model?.remaining));
       const note=$("lc-employee-note");
       note.textContent=model&&!model.verified?"Subject to HR verification.":"";note.hidden=!note.textContent;
       if(model?.otherReserved>0){reserved.hidden=false;text("lc-employee-reserved-value",fmt(model.otherReserved));}
       for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){
-        const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",/needed|Calculating|Select dates/.test(node.textContent));
+        const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",/needed|Calculating|Select dates|Not certified|^—$/.test(node.textContent));
       }
       $("lc-forced-summary").hidden=true;
       return;
@@ -1331,7 +1334,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           if(d.paternity_dates)params.set("paternity_dates",d.paternity_dates.join(","));
           if(d.solo_parent_dates)params.set("solo_parent_dates",d.solo_parent_dates.join(","));
            if(d.calamity_dates)params.set("calamity_dates",d.calamity_dates.join(","));
-          if(d.calamity_date)params.set("calamity_date",d.calamity_date);
+          if(d.calamity_date){params.set("calamity_date",d.calamity_date);params.set("preview","true");}
           const result=await request("leave/computation?"+params);
           if(epoch!==quoteEpoch||owner!==identity())return;
           quoteResult=result;
@@ -1496,7 +1499,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function renderLeaveSummaryPeriod(intermittent,calculated,type){
     const shortWorkingLeave=["Wellness Leave","Special Privilege Leave","Paternity Leave","Solo Parent Leave","Special Emergency (Calamity) Leave"].includes(type);
     const useChips=intermittent||shortWorkingLeave;
-    const planned=intermittent?paternitySelectedDates:calculated&&quoteResult?.mode==="working"&&!quoteResult.requires_correction&&Array.isArray(quoteResult.chargeable_dates)?quoteResult.chargeable_dates:[];
+    const planned=intermittent?paternitySelectedDates:(calculated||type==="Special Emergency (Calamity) Leave"&&!!quoteResult?.emergency_context?.error)&&quoteResult?.mode==="working"&&!quoteResult.requires_correction&&Array.isArray(quoteResult.chargeable_dates)?quoteResult.chargeable_dates:[];
     const estimated=!intermittent&&calculated&&quoteResult?.working_days_provisional;
     $("leave-summary-continuous").hidden=useChips;
     $("leave-summary-intermittent").hidden=!useChips;
