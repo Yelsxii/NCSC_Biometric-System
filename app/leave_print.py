@@ -284,6 +284,22 @@ def fit_position_text(value, font, preferred, width, height):
         return value,actual,100*width/measured
     return None
 
+def intermittent_date_text(dates):
+    """Compact, explicit Form 6 dates grouped by month and year."""
+    from app.paternity_policy import group_dates
+    days=sorted(date.fromisoformat(d) for d in dates)
+    group_dates(days)  # validate uniqueness and the seven-day cap
+    months={}
+    for day in days:
+        months.setdefault((day.year,day.month),[]).append(day)
+    chunks=[]
+    for (year,month),values in months.items():
+        ranges=group_dates(values)
+        numbers=", ".join(str(a.day) if a==b else f"{a.day}-{b.day}" for a,b in ranges)
+        chunks.append(f"{values[0]:%b} {numbers}, {year}")
+    return " / ".join(chunks)
+
+
 def _build_leave_pdf(row, folder=TEMPLATE):
     from pypdf import PdfReader, PdfWriter
     from pypdf.generic import NameObject, DictionaryObject, BooleanObject
@@ -360,9 +376,18 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     put("department",code.group(1) if code else dept,"Department")
     put("name",row["employee_name"],"Employee name",True,preferred_size=13*layout["scale"])
     put("position",row["position"],"Position")
-    dates=fmt(row["start_date"])
-    if row["end_date"]!=row["start_date"]:
+    calculation=row.get("calculation")
+    selected=(calculation or {}).get("paternity_selected_dates") if row["leave_type"]=="Paternity Leave" else None
+    dates=intermittent_date_text(selected) if selected else fmt(row["start_date"])
+    if not selected and row["end_date"]!=row["start_date"]:
         dates+=" - "+fmt(row["end_date"])
+    if selected:
+        x0,y0,x1,y1=slots["dates"]
+        minimum=min(7,(y1-y0)*.95)
+        if pdfmetrics.stringWidth(dates,font,minimum)>x1-x0-3:
+            dates=", ".join(date.fromisoformat(d).strftime("%m/%d/%y") for d in selected)
+        if pdfmetrics.stringWidth(dates,font,minimum)>x1-x0-3:
+            raise HTTPException(422,"Selected dates cannot fit safely in the original Form 6 field. Contact HR for the print arrangement.")
     if row["session"]!="full":
         dates+=" ("+row["session"].upper()+")"
     put("dates",dates,"Inclusive dates",True)
@@ -470,7 +495,7 @@ def build_leave_pdf(row, folder=TEMPLATE):
             calculation = row.get("calculation")
             current_warnings = list(calculation.get("warnings", [])) if calculation else []
             if calculation is not None:
-                printable["calculation"] = {"working_days": calculation.get("working_days")}
+                printable["calculation"] = {"working_days": calculation.get("working_days"), "paternity_selected_dates": calculation.get("paternity_selected_dates")}
             row_json = json.dumps(printable, sort_keys=True, ensure_ascii=False, allow_nan=False)
         except (OSError, TypeError, ValueError):
             # Preserve the original validation/error handling for unusual input.
