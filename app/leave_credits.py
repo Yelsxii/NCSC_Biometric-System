@@ -69,6 +69,7 @@ def spl_context(con,code,year,exclude=None):
     snapshot=latest(con,code,"special_privilege",year)
     used=reserved=0
     uncertain=False
+    cutoff_overlap=False
     for row in con.execute("""SELECT a.reference,a.status,a.start_date,a.end_date,c.calculation_json,
         EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS utilized
         FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
@@ -84,7 +85,9 @@ def spl_context(con,code,year,exclude=None):
             if not amount.is_finite() or not 0<amount<=3 or row["start_date"][:4]!=str(year) or row["end_date"][:4]!=str(year):
                 raise ValueError("Uncertain annual charge")
             if row["utilized"]: used+=amount
-            else: reserved+=amount
+            else:
+                reserved+=amount
+                if snapshot and row["start_date"]<=snapshot["as_of"]: cutoff_overlap=True
         except (ValueError,TypeError,ArithmeticError,AttributeError):
             uncertain=True
     balance=max(Decimal(0),Decimal(3)-used)
@@ -92,7 +95,7 @@ def spl_context(con,code,year,exclude=None):
     return {"year":year,"limit":3,"balance":float(balance),"used":float(Decimal(3)-balance),
             "reserved":float(reserved),"remaining":float(max(Decimal(0),balance-reserved)),
             "verified":snapshot is not None,"needs_reconciliation":uncertain,
-            "certified_cutoff":snapshot["as_of"] if snapshot else None}
+            "certified_cutoff":snapshot["as_of"] if snapshot else None,"cutoff_overlap":cutoff_overlap}
 
 def validate_spl(con,code,start,end,calc,exclude=None):
     if start.year!=end.year:
@@ -131,13 +134,14 @@ def balances(con,code,year,include_history=False):
         keyyear=year if bucket in ANNUAL_CAP else 0
         snap=latest(con,code,bucket,keyyear)
         solo=solo_parent_context(con,code,keyyear,snap) if bucket=="solo_parent" else None
+        spl=spl_context(con,code,keyyear) if bucket=="special_privilege" else None
         if snap:
-            snap["needs_reconciliation"]=solo["needs_reconciliation"] if solo else has_unreconciled_approval(con,code,bucket,keyyear,snap)
+            snap["needs_reconciliation"]=solo["needs_reconciliation"] if solo else (spl["needs_reconciliation"] or spl["cutoff_overlap"]) if spl else has_unreconciled_approval(con,code,bucket,keyyear,snap)
             if not include_history:
                 snap.pop("reference",None)
                 snap.pop("id",None)
                 snap.pop("recorded_at",None)
-        result.append({"bucket":bucket,"label":BUCKETS[bucket],"year":keyyear,"snapshot":snap,"annual_limit":ANNUAL_CAP.get(bucket),**({"solo_parent":solo} if solo else {})})
+        result.append({"bucket":bucket,"label":BUCKETS[bucket],"year":keyyear,"snapshot":snap,"annual_limit":ANNUAL_CAP.get(bucket),**({"solo_parent":solo} if solo else {}),**({"spl_context":spl} if spl else {})})
     return result
 
 def reconciliation_preview(con, code, snapshot, *, through=None):
