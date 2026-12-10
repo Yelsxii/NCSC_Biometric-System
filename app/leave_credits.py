@@ -667,7 +667,7 @@ def credit_quote(con,code,leave_type,start,end,calculation):
     stale=has_unreconciled_approval(con,code,bucket,year,snapshot)
     result["needs_reconciliation"]=stale
     if stale:
-        calculation["warnings"].append("A subsequent approval requires HR balance reconciliation.")
+        calculation["warnings"].append("An earlier approved filing still requires balance reconciliation. The certified balance may not reflect its final utilization.")
     if year and start.year!=end.year:
         calculation["warnings"].append("Annual entitlement must be reviewed separately for each year.")
         return calculation
@@ -692,7 +692,7 @@ def credit_quote(con,code,leave_type,start,end,calculation):
                 result["vacation_fallback"]=shortfall
                 calculation["warnings"].append(f"Estimated charge: {snapshot['balance']:g} SL and {shortfall:g} VL credits; subject to HR verification.")
             else:
-                calculation["warnings"].append("Sick Leave credits are insufficient; available Vacation Leave credits and any unpaid days require HR reconciliation.")
+                calculation["warnings"].append("The requested leave exceeds the certified Sick Leave balance. HR must verify available Vacation Leave credits and any days without pay.")
         else:
-            calculation["warnings"].append("Requested days exceed the last certified balance; HR must determine the applicable treatment.")
+            calculation["warnings"].append(f"Requested leave exceeds the last certified {BUCKETS[bucket]} balance. HR must verify the applicable treatment before utilization is recorded.")
     return calculation
