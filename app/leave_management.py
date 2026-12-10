@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 from app.filing_void import void_state, pending_request, decide_request
-from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization
+from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization, spl_context, validate_spl
 from app.forced_leave import apply_forced_quote, FL, VL
 from app.solo_parent_policy import annual_context as solo_parent_context, validate_request as validate_solo_parent, verify_approval as verify_solo_parent, complete as complete_solo_parent
 from app.paternity_policy import PaternityDecision, case_context as paternity_context, validate_request as validate_paternity_request, verify_approval as verify_paternity_approval, complete as complete_paternity_dates, group_dates as group_paternity_dates, retrospective_dates as retrospective_paternity_dates
@@ -109,6 +109,13 @@ class LeaveInput(BaseModel):
                     raise ValueError("The selected dates do not match the filing period.")
         elif self.paternity_delivery is not None or self.paternity_date is not None or self.paternity_dates is not None or self.paternity_maternity_end is not None:
             raise ValueError("Delivery details apply only to Paternity Leave.")
+        if self.leave_type=="Special Privilege Leave":
+            if self.commutation!="not_requested":
+                raise ValueError("Special Privilege Leave is non-commutable.")
+            if self.session!="full":
+                raise ValueError("Special Privilege Leave is filed in full working days in this pilot.")
+            if self.start_date.year!=self.end_date.year:
+                raise ValueError("File Special Privilege Leave separately for each calendar year.")
         if self.leave_type=="Solo Parent Leave":
             if self.commutation!="not_requested":
                 raise ValueError("Solo Parent Leave is non-commutable in this pilot.")
@@ -313,6 +320,8 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 calculation["solo_parent_context"]=validate_solo_parent(con,employee_code,start_date,end_date,session,calculation,latest(con,employee_code,"solo_parent",start_date.year))
             if effective=="Paternity Leave" and paternity_delivery is not None and employee_code is not None:
                 calculation["paternity_context"]=validate_paternity_request(con,employee_code,paternity_delivery,paternity_date,calculation,maternity_end=paternity_maternity_end)
+            if effective=="Special Privilege Leave" and employee_code is not None:
+                calculation["spl_context"]=validate_spl(con,employee_code,start_date,end_date,calculation)
             if effective=="Sick Leave":
                 sick_chain_warning(con,employee_code,start_date,end_date,session,calculation)
             credit_quote(con,employee_code,effective,start_date,end_date,vacation_eligibility_note(con,calculation,effective,employee_code))
@@ -395,7 +404,7 @@ def lifecycle(con,row):
             "utilization_voided":voided,
             "can_void_completed":row["status"]=="approval_recorded" and utilized and not requested,
             "retrospective_sick_leave":retrospective,
-            "can_approve_and_complete":row["leave_type"] in ("Sick Leave","Solo Parent Leave","Paternity Leave") and row["status"] in ("pending","recommended")
+            "can_approve_and_complete":row["leave_type"] in ("Sick Leave","Solo Parent Leave","Paternity Leave","Special Privilege Leave") and row["status"] in ("pending","recommended")
                 and not utilized and not requested and row["end_date"]<day,
             "deferred_at":_event_time(deferred["created_at"]).isoformat() if deferred else None,
             "can_defer":not is_maternity(row) and row["status"]=="approval_recorded" and not utilized and not requested and not voided and row["end_date"]<day,
@@ -431,6 +440,9 @@ def set_leave_archive(reference, archived, actor, code=None):
     return {"reference":reference,"archived":archived}
 
 def paternity_list_metadata(con,row,calc=None):
+    if row["leave_type"]=="Special Privilege Leave":
+        calc=calculation_for_row(con,row) if calc is None else calc
+        return {"retrospective_spl":any(day<filed_date_manila(row).isoformat() for day in (calc.get("chargeable_dates") or []))}
     if row["leave_type"]=="Solo Parent Leave":
         calc=calculation_for_row(con,row) if calc is None else calc
         return {"solo_parent_selected_dates":calc.get("solo_parent_selected_dates"),
@@ -600,6 +612,25 @@ def sick_completion(con,row,calc,payload):
     return calc
 
 
+def spl_completion(con,row,calc,payload):
+    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    fresh=compute_from_calendar(con,"Special Privilege Leave",start,end,row["session"],row["employee_code"])
+    if (row["session"]!="full" or start.year!=end.year or calc.get("working_days_provisional",True)
+            or fresh.get("working_days_provisional") or set(fresh.get("chargeable_dates") or [])!=set(calc.get("chargeable_dates") or [])
+            or any("Work calendar changes" in w for w in fresh.get("warnings",[]))):
+        raise HTTPException(409,"Reconcile the official work calendar before confirming Special Privilege Leave.")
+    allowed=fresh["chargeable_dates"]
+    actual=allowed if payload.actual_dates is None else [d.isoformat() for d in payload.actual_dates]
+    if not actual or len(actual)!=len(set(actual)) or not set(actual)<=set(allowed) or payload.authorized_unpaid_days:
+        raise HTTPException(422,"Select verified working dates within the approved period. Use cancellation or deferment if none were utilized.")
+    if payload.action=="record_approved" and set(actual)!=set(allowed):
+        raise HTTPException(422,"Return the application for correction if not all filed dates were utilized.")
+    conflicts=sick_attendance_conflicts(con,row,actual)
+    if conflicts:
+        raise HTTPException(409,"Attendance evidence conflicts on "+", ".join(conflicts)+". Verify attendance before completion.")
+    validate_spl(con,row["employee_code"],start,end,dict(fresh,working_days=len(actual)),row["reference"])
+    return dict(calc,verified_utilization_dates=sorted(actual),verified_utilization_days=len(actual))
+
 def store_completed_calculation(con,reference,calc):
     con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
         ON CONFLICT(reference) DO UPDATE SET calculation_json=excluded.calculation_json""",
@@ -677,7 +708,15 @@ def get_leave(reference, code=None):
             elif code is None and state["can_confirm_utilization"]:
                 state["solo_parent_date_options"]=verified["dates"]
                 state["solo_parent_attendance_conflicts"]=sick_attendance_conflicts(con,row,verified["dates"])
-        if row is not None and code is None and state["can_approve_and_complete"] and row["leave_type"] in ("Solo Parent Leave","Paternity Leave"):
+        if row is not None and row["leave_type"]=="Special Privilege Leave":
+            state.update(paternity_list_metadata(con,row,calculation))
+            ctx=spl_context(con,row["employee_code"],date.fromisoformat(row["start_date"]).year,
+                            row["reference"] if row["status"] in ("pending","recommended") else None)
+            state["spl_context"]=ctx
+            if code is None and state["can_confirm_utilization"]:
+                state["spl_date_options"]=calculation.get("chargeable_dates") or []
+                state["spl_attendance_conflicts"]=sick_attendance_conflicts(con,row,state["spl_date_options"])
+        if row is not None and code is None and state["can_approve_and_complete"] and row["leave_type"] in ("Solo Parent Leave","Paternity Leave","Special Privilege Leave"):
             state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
         if row is not None and is_maternity(row):
             info=calculation.get("maternity_verified") or {}
@@ -783,6 +822,8 @@ def _submit_leave_in_transaction(con,payload,user):
             validate_solo_parent(con,code,payload.start_date,payload.end_date,payload.session,calculation,latest(con,code,"solo_parent",payload.start_date.year))
             if retrospective_paternity_dates(calculation,datetime.now(_MANILA).date()) and not payload.details.strip():
                 raise HTTPException(422,"Provide a brief reason for retrospective filing in Notes.")
+        if effective=="Special Privilege Leave":
+            calculation["spl_context"]=validate_spl(con,code,payload.start_date,payload.end_date,calculation)
         if effective=="Sick Leave":
             sick_chain_warning(con,code,payload.start_date,payload.end_date,payload.session,calculation)
         vacation_eligibility_note(con,calculation,effective,code)
@@ -922,6 +963,12 @@ def resolve_leave_outcome(reference,payload,actor):
                 calc["verified_utilization_dates"]=actual
                 calc["verified_utilization_days"]=len(actual)*(1 if row["session"]=="full" else .5)
                 store_completed_calculation(con,reference,calc)
+            elif row["leave_type"]=="Special Privilege Leave":
+                if payload.maternity_credit_days is not None:
+                    raise HTTPException(422,"Maternity extension credits apply only to maternity leave.")
+                calc=spl_completion(con,row,calculation_for_row(con,row),payload)
+                post_verified_utilization(con,row,"Special Privilege Leave",calc,actor)
+                store_completed_calculation(con,reference,calc)
             elif row["leave_type"]=="Paternity Leave":
                 if payload.authorized_unpaid_days or payload.maternity_credit_days is not None:
                     raise HTTPException(422,"Paternity Leave does not charge ordinary credits.")
@@ -1041,6 +1088,16 @@ def review_leave(reference,payload,actor):
             raise HTTPException(409,"Application status changed or cancellation is pending. Reopen the record.")
         if payload.paternity is not None and row["leave_type"]!="Paternity Leave":
             raise HTTPException(422,"Paternity verification applies only to Paternity Leave.")
+        if payload.action=="record_approved" and row["leave_type"]=="Special Privilege Leave":
+            check_filing_eligibility(con,row["employee_code"],row["leave_type"])
+            calc=calculation_for_row(con,row)
+            start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+            if row["session"]!="full" or row["commutation"]!="not_requested":
+                raise HTTPException(422,"Return the filing for correction or reconcile the historical arrangement.")
+            fresh=compute_from_calendar(con,row["leave_type"],start,end,row["session"],row["employee_code"])
+            if set(fresh.get("chargeable_dates") or [])!=set(calc.get("chargeable_dates") or []):
+                raise HTTPException(409,"The work calendar changed. Return the filing for correction.")
+            validate_spl(con,row["employee_code"],start,end,fresh,row["reference"])
         if payload.action=="record_approved" and row["leave_type"]=="Solo Parent Leave":
             calc=calculation_for_row(con,row)
             fresh=fresh_solo_parent_calculation(con,row,calc)
@@ -1079,6 +1136,8 @@ def review_leave(reference,payload,actor):
             saved=calculation_for_row(con,row)
             if row["leave_type"]=="Sick Leave":
                 combined_calc=sick_completion(con,row,saved,payload)
+            elif row["leave_type"]=="Special Privilege Leave":
+                combined_calc=spl_completion(con,row,saved,payload)
             else:
                 if payload.actual_dates is not None or payload.authorized_unpaid_days:
                     raise HTTPException(422,"Verify all filed dates or return the application for correction.")
@@ -1123,6 +1182,8 @@ def review_leave(reference,payload,actor):
             # Record approval, credit entries and actual utilization atomically.
             # Any reconciliation error rolls back the entire approval.
             approved=con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()
+            if row["leave_type"]=="Special Privilege Leave":
+                post_verified_utilization(con,approved,"Special Privilege Leave",combined_calc,actor)
             if row["leave_type"]=="Sick Leave":
                 post_verified_utilization(con,approved,"Sick Leave",combined_calc,actor)
                 if not combined_calc.get("verified_credit_split"):
