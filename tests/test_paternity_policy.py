@@ -219,3 +219,27 @@ def test_intermittent_form6_exact_date_text():
     from app.leave_print import intermittent_date_text
     assert intermittent_date_text(["2027-01-11","2027-01-12","2027-01-15","2027-01-18","2027-01-20","2027-01-21","2027-01-22"])=="Jan 11-12, 15, 18, 20-22, 2027"
     assert intermittent_date_text(["2026-12-29","2027-01-04"])=="Dec 29, 2026 / Jan 4, 2027"
+
+
+def test_verified_paternity_case_reuses_cutoff_and_prior_usage(con):
+    first=calc("2026-12-21","2026-12-22")
+    row={"employee_code":"E","reference":"A"}
+    first["paternity_verified"]=verify_approval(con,row,first,first,
+        PaternityDecision(window_end=date(2027,2,1),prior_days=1))
+    assert first["paternity_verified"]["window_start"] is None
+    store(con,"A","approval_recorded",first)
+    later=calc("2026-12-18","2027-01-04")
+    info=verify_approval(con,{"employee_code":"E","reference":"B"},later,later,None)
+    assert info["window_start"] is None and info["window_end"]=="2027-02-01" and info["prior_days"]==1
+    with pytest.raises(HTTPException):
+        verify_approval(con,{"employee_code":"E","reference":"B"},later,later,
+            PaternityDecision(window_end=date(2027,3,1),prior_days=0))
+    outside=calc("2027-02-02")
+    with pytest.raises(HTTPException):
+        verify_approval(con,{"employee_code":"E","reference":"B"},outside,outside,None)
+
+
+def test_new_paternity_case_requires_cutoff_and_prior_usage(con):
+    value=calc("2026-12-21")
+    with pytest.raises(HTTPException,match="cutoff"):
+        verify_approval(con,{"employee_code":"E","reference":"A"},value,value,None)
