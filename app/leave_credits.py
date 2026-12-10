@@ -78,7 +78,9 @@ def spl_context(con,code,year,exclude=None):
         (code,f"{year:04d}-12-31",f"{year:04d}-01-01",exclude or "")):
         try:
             calc=json.loads(row["calculation_json"] or "{}")
-            amount=Decimal(str(calc.get("verified_utilization_days",calc.get("working_days")) if row["utilized"] else calc.get("working_days",calc.get("working_days_estimate"))))
+            raw=calc.get("verified_utilization_days",calc.get("working_days")) if row["utilized"] else calc.get("working_days")
+            if raw is None and not row["utilized"]: raw=calc.get("working_days_estimate")
+            amount=Decimal(str(raw))
             if not amount.is_finite() or not 0<amount<=3 or row["start_date"][:4]!=str(year) or row["end_date"][:4]!=str(year):
                 raise ValueError("Uncertain annual charge")
             if row["utilized"]: used+=amount
