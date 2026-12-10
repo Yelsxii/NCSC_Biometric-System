@@ -559,7 +559,7 @@ def sick_chain(con,code,start,end,reference=None):
 
 def sick_requirements_for_row(row,con=None):
     if row["leave_type"]=="Study Leave":
-        requirements=["Verify CSC MC 21, s. 2004 eligibility, prior service obligations, and the signed study leave contract covering the purpose, dates and service obligation"]
+        requirements=["Verify CSC MC 21, s. 2004 eligibility, prior grants and fulfilled service obligations, and the signed study leave contract covering the purpose, dates, total authorized duration (including any earlier period under the same grant), and service obligation"]
         if (date.fromisoformat(row["end_date"])-date.fromisoformat(row["start_date"])).days+1>=30:
             requirements.append("Clearance from money, property and work-related accountabilities")
         return requirements
