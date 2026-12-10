@@ -1829,7 +1829,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       :selected?.leave_type==="Paternity Leave"
       ?(combined?"I verified the signed decision and, if approving, eligibility, prior availments, leave period and all filed absence dates.":"I verified the signed decision and, if approving, eligibility, prior availments and applicable leave period.")
       :selected?.leave_type==="Study Leave"
-      ?(combined?"I verified the signed decision, study leave contract, eligibility, required documents and actual utilization.":"I verified the signed decision and, if approving, eligibility, the study leave contract and required documents.")
+      ?(combined?"I verified the signed decision, eligibility, study leave contract, required documents and actual utilization against the current work calendar.":"I verified the signed decision and, if approving, eligibility, the study leave contract and required documents.")
       :selected?.leave_type==="Special Emergency (Calamity) Leave"
       ?(combined?"I verified the signed decision, direct calamity impact, applicable evidence, prior annual availment and all filed absence dates.":"I verified the signed decision and, if approving, direct calamity impact, applicable declaration or authorized exception, and prior annual availment.")
       :selected?.leave_type==="Wellness Leave"
@@ -2569,7 +2569,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("leave-outcome-controls").hidden=!(r.cancellation_requested||r.can_confirm_utilization);
         $("leave-outcome-title").textContent=r.cancellation_requested?"Cancellation request":"Confirm utilization";
         const verifyOutstandingDocs=r.can_confirm_utilization&&r.document_requirements?.length&&!r.supporting_documents_recorded;
-        $("leave-outcome-check-text").textContent=r.cancellation_requested?(r.maternity_case?"I verified the authorized correction and actual outcome. Cancellation does not extinguish statutory entitlement.":"I reviewed the request. Approve only if no leave was utilized."):verifyOutstandingDocs?"I verified actual utilization, the applicable credit charge and required supporting documents: "+r.document_requirements.map(item=>formalLeaveNote(item).replace(/\.?$/,".")).join(" "):"I verified actual leave utilization and the applicable credit charge.";
+        $("leave-outcome-check-text").textContent=r.cancellation_requested?(r.maternity_case?"I verified the authorized correction and actual outcome. Cancellation does not extinguish statutory entitlement.":"I reviewed the request. Approve only if no leave was utilized."):r.leave_type==="Study Leave"?(verifyOutstandingDocs?"I verified actual utilization against the current work calendar and the required supporting documents.":"I verified actual Study Leave utilization against the current work calendar."):verifyOutstandingDocs?"I verified actual utilization, the applicable credit charge and required supporting documents: "+r.document_requirements.map(item=>formalLeaveNote(item).replace(/\.?$/,".")).join(" "):"I verified actual leave utilization and the applicable credit charge.";
         $("leave-outcome-verified").checked=false;
 
         $("leave-outcome-confirm").hidden=!r.can_confirm_utilization;
