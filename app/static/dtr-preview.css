@@ -567,3 +567,12 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 
 /* Show basic filing identity immediately while the original PDF is prepared. */
 #leave-review-dialog.is-loading .admin-aja-review-panel>.admin-aja-review-summary{display:flex!important}
+
+/* Match the full-width Leave disapproval confirmation without changing
+   original paired actions, verification, or decision feedback. */
+:is(#admin-aja-preview-dialog,#admin-travel-dialog) .filing-paired-actions[data-inline-decline]{display:grid;grid-template-columns:minmax(0,1fr);gap:0;align-items:stretch}
+:is(#admin-aja-preview-dialog,#admin-travel-dialog) .filing-paired-actions[data-inline-decline]>[data-inline-decline-positive]{display:none!important}
+:is(#admin-aja-preview-dialog,#admin-travel-dialog) .filing-paired-actions[data-inline-decline]>[data-inline-decline-button]{grid-column:1/-1;width:100%;height:33px;min-height:33px;padding:0 5px;white-space:nowrap}
+:is(#admin-aja-preview-dialog,#admin-travel-dialog) .filing-paired-actions[data-inline-decline]>[data-inline-decline-button]:not(:disabled){background:var(--filing-danger);color:#fff;border-color:transparent;box-shadow:none}
+:is(#admin-aja-preview-dialog,#admin-travel-dialog) .filing-paired-actions[data-inline-decline]>[data-inline-decline-button]:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-hover);color:#fff;transform:none}
+:is(#admin-aja-preview-dialog,#admin-travel-dialog) .filing-paired-actions[data-inline-decline]>[data-inline-decline-button]:not(:disabled):active{background:var(--filing-danger-active)}
