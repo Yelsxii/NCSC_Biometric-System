@@ -418,7 +418,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(admin){const td=tr.insertCell(),name=document.createElement("strong"),dep=document.createElement("small");td.className="admin-aja-employee-cell";name.textContent=r.employee_name;dep.textContent=r.department||"—";td.append(name,dep);}
       const referenceCell=addCell(r.reference,"id-cell leave-reference"+(admin?" admin-aja-reference-cell":""));
       if(r.paternity_batch||intermittentDates(r)?.length){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Intermittent filing";referenceCell.append(label);}
-      if(admin&&(r.retrospective_paternity||r.retrospective_solo_parent)){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Retrospective";referenceCell.append(label);}
+      if(admin&&(r.retrospective_paternity||r.retrospective_solo_parent||r.retrospective_spl)){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Retrospective";referenceCell.append(label);}
       addCell(filedText(r.filed_at),"department-name leave-filed");
       addCell(period(r),"department-name leave-period-cell");
       addCell(r.leave_type,(admin?"department-name":"profile-position-cell")+" leave-type-cell");
@@ -658,7 +658,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function renderCreditSummary(type){
     const panel=$("leave-credit-summary"),bucket=creditBuckets[type];
     if(!panel)return;
-    panel.hidden=!bucket||type==="Solo Parent Leave";if(!bucket||type==="Solo Parent Leave")return;
+    panel.hidden=!bucket||["Solo Parent Leave","Special Privilege Leave"].includes(type);if(panel.hidden)return;
     const row=creditOverviewOwner===identity()?creditOverview?.balances?.find(r=>r.bucket===bucket):null;
     const quoted=quoteResult?.credit_preview;
     const current=quoted?.bucket===bucket?quoted:null;
@@ -1236,7 +1236,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       }).filter(item=>item.message);
     }
     // Period errors for these types already appear below the date controls.
-    if(d.leave_type==="Solo Parent Leave")items=items.filter(item=>item.kind==="warning");
+    if(["Solo Parent Leave","Special Privilege Leave"].includes(d.leave_type))items=items.filter(item=>item.kind==="warning");
     if(d.leave_type==="Paternity Leave")items=items.filter(item=>item.kind==="warning").map(item=>({...item,message:item.message.replace("Working-day estimate uses announced holidays. Later proclamations may change it.","Working-day count may change if additional holidays are declared.")}));
     items=items.filter((item,i,all)=>all.findIndex(x=>x.message===item.message)===i);
     const signature=JSON.stringify(items);
@@ -1257,7 +1257,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "Sick Leave":["Based on accumulated credits. Eligible employees earn fifteen (15) days annually.","Requirement","File immediately upon return; advance filing or more than five (5) successive days requires supporting evidence."],
     "Maternity Leave":["One hundred five (105) calendar days for childbirth, one hundred twenty (120) for eligible solo mothers, or sixty (60) for miscarriage or emergency termination.","Requirement","Give notice at least thirty (30) days in advance whenever possible. Submit the required medical certificate to HR."],
     "Paternity Leave":["Seven (7) working days with full pay per eligible delivery.","Conditions","First four (4) qualifying deliveries only. File preferably one (1) week before delivery, except emergencies or unexpected deliveries. HR verifies the applicable period."],
-    "Special Privilege Leave":["Up to three (3) working days per calendar year.","Filing","Seek approval one (1) week in advance, except in emergencies."],
+    "Special Privilege Leave":["Up to three (3) working days per calendar year.","Filing","Seek approval one (1) week in advance, except in emergencies. Non-cumulative and non-commutable."],
     "Solo Parent Leave":["Up to seven (7) working days with pay per calendar year.","Requirement","At least six (6) months of service and a valid Solo Parent ID. File five (5) days in advance whenever possible."],
     "Study Leave":["Up to six (6) months.","Conditions","Subject to eligibility and the approved study agreement."],
     "10-Day VAWC Leave":["Ten (10) days of paid leave; extensions subject to applicable rules.","Requirement","Submit supporting documents privately to HR."],
@@ -1410,10 +1410,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     fields.end_date.closest(".leave-date-field").hidden=intermittent;
     fields.end_date.required=!intermittent;
     fields.start_date.closest(".leave-date-field").classList.toggle("paternity-multi-date",intermittent);
-    const wellness=fields.leave_type.value==="Wellness Leave";
+    const wellness=fields.leave_type.value==="Wellness Leave",spl=fields.leave_type.value==="Special Privilege Leave";
     const maternity=fields.leave_type.value==="Maternity Leave"||isAllocation(fields.leave_type.value,fields.details.value);
-    for(const option of fields.commutation.options)option.disabled=(wellness||maternity||paternity||soloParent)&&option.value==="requested";
-    if(wellness||maternity||paternity||soloParent)fields.commutation.value="not_requested";
+    for(const option of fields.commutation.options)option.disabled=(wellness||maternity||paternity||soloParent||spl)&&option.value==="requested";
+    if(wellness||maternity||paternity||soloParent||spl)fields.commutation.value="not_requested";
     refreshDetailRequirements();
     const planning=leavePlanningNotes[fields.leave_type.value];
     const planningNode=$("leave-planning-note");
@@ -1422,7 +1422,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("leave-planning-entitlement",formalLeaveNote(planning[0]));
       text("leave-planning-text",formalLeaveNote(planning[2]));
     }
-    const fullOnly=maternity||paternity||(soloParent&&intermittent);
+    const fullOnly=maternity||paternity||spl||(soloParent&&intermittent);
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
     syncHalfDayPeriod(fields,busy||ineligible);
@@ -1450,7 +1450,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const periodError=$("leave-paternity-period-error");
     const localError=paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
     const calculated=refreshQuote(d,valid&&entitlementReady&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
-    const problem=(paternity&&!ineligible||soloParent)?(localError||quoteResult?.error||""):"";
+    const problem=(paternity&&!ineligible||soloParent||spl)?(localError||quoteResult?.error||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
     const periodMessage=formalLeaveNote(problem);
     const periodSignature=JSON.stringify([balanceWarning,periodMessage]);
@@ -1474,10 +1474,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-paternity-availability").hidden=!(paternity&&ctx);
     text("leave-paternity-summary-remaining",paternity&&ctx?remainingWorkingDaysText(ctx.remaining):"");
     const advisory=$("leave-paternity-summary-advisory");advisory.textContent=paternity&&ctx?[(ctx.legacy_review?"Earlier records require HR review.":""),(ctx.delivery_date_review?"Changed delivery date requires HR verification.":"")].filter(Boolean).join(" "):"";advisory.hidden=!advisory.textContent;
-    const soloCtx=quoteResult?.solo_parent_context;
-    $("leave-solo-parent-summary").hidden=!(soloParent&&soloCtx);
+    const soloCtx=spl?quoteResult?.spl_context:quoteResult?.solo_parent_context;
+    $("leave-solo-parent-summary").hidden=!((soloParent||spl)&&soloCtx);
     text("leave-solo-parent-summary-label",soloCtx?.verified?"Remaining leave days":"Estimated remaining days");
-    text("leave-solo-parent-remaining",soloParent&&soloCtx?remainingWorkingDaysText(soloCtx.remaining):"—");
+    text("leave-solo-parent-remaining",(soloParent||spl)&&soloCtx?remainingWorkingDaysText(soloCtx.remaining):"—");
     renderCreditSummary(d.leave_type);
     text("leave-summary-commutation",d.commutation==="requested"?"Requested":"Not requested");
     $("leave-submit").disabled=busy||!identity()||!allowedTypes().includes(d.leave_type)||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
@@ -1930,7 +1930,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     return paternityDraft?.reference===selected.reference&&paternityDraft.ready===true;
   }
   function paternityOutcomeReady(){
-    return !["Paternity Leave","Solo Parent Leave"].includes(selected?.leave_type)||!!paternityActual&&paternityActual.reference===selected.reference&&paternityActual.boxes.some(b=>b.checked);
+    return !["Paternity Leave","Solo Parent Leave","Special Privilege Leave"].includes(selected?.leave_type)||!!paternityActual&&paternityActual.reference===selected.reference&&paternityActual.boxes.some(b=>b.checked)&& (selected.leave_type!=="Special Privilege Leave"||!paternityActual.boxes.some(b=>b.checked&&selected.spl_attendance_conflicts?.[b.value]));
   }
   function createPaternityReview(row,history){
     const declared=row.calculation?.paternity_declared,ctx=row.paternity_context;
@@ -1947,14 +1947,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
   }
   function createPaternityUtilization(row,history){
-    const dates=row.paternity_date_options||row.solo_parent_date_options||[];
+    const dates=row.paternity_date_options||row.solo_parent_date_options||row.spl_date_options||[];
     if(!dates.length)return;
     const section=document.createElement("section"),heading=document.createElement("h4");
     section.className="leave-preview-credit-group maternity-review";heading.textContent="Actual utilized working days";section.append(heading);history.append(section);
     const boxes=dates.map(day=>{
       const label=document.createElement("label"),box=document.createElement("input");
       label.className="maternity-review-check";box.type="checkbox";box.value=day;box.checked=true;
-      label.append(box,document.createTextNode(dateText(day)+((row.paternity_attendance_conflicts||row.solo_parent_attendance_conflicts)?.[day]?" (attendance conflict)":"")));section.append(label);return box;
+      label.append(box,document.createTextNode(dateText(day)+((row.paternity_attendance_conflicts||row.solo_parent_attendance_conflicts||row.spl_attendance_conflicts)?.[day]?" (attendance conflict)":"")));section.append(label);return box;
     });
     paternityActual={reference:row.reference,boxes};
     section.addEventListener("change",()=>{$("leave-outcome-verified").checked=false;syncOutcomeActions();});
@@ -2036,6 +2036,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(ctx?.needs_reconciliation)field("Review status","Annual balance reconciliation required");
       if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
       if(r.utilization_confirmed)field("Actual utilized days",r.calculation?.verified_utilization_days??"—");
+    }
+    if(r.leave_type==="Special Privilege Leave"){
+      const ctx=r.spl_context;
+      if(r.retrospective_spl)field("Filing timing","Retrospective filing");
+      if(ctx&&!ctx.needs_reconciliation)field(ctx.verified?"Remaining leave days":"Estimated remaining days",remainingWorkingDaysText(ctx.remaining));
+      if(ctx?.needs_reconciliation)field("Review status","Annual balance reconciliation required");
+      if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
+      if(r.utilization_confirmed)field("Actual utilized days",remainingWorkingDaysText(r.calculation?.verified_utilization_days));
     }
     if(r.maternity_case){
       const info=r.calculation?.maternity_verified;
@@ -2509,7 +2517,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const payload={action,utilization_verified:true,supporting_documents_verified:action==="confirm_utilization"&&!!selected.document_requirements?.length&&!selected.supporting_documents_recorded,
           note:correction?maternityOutcome.reason.input.value.trim():"",
           ...(correction?{signed_decision_verified:true}:{}),
-          ...(paid?{maternity_credit_days:Number(maternityOutcome.charge.input.value),authorized_unpaid_days:Number(maternityOutcome.unpaid.input.value)}:action==="confirm_utilization"&&["Paternity Leave","Solo Parent Leave"].includes(selected.leave_type)?{actual_dates:paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)}:action==="confirm_utilization"?sickExceptionPayload():{})};
+          ...(paid?{maternity_credit_days:Number(maternityOutcome.charge.input.value),authorized_unpaid_days:Number(maternityOutcome.unpaid.input.value)}:action==="confirm_utilization"&&["Paternity Leave","Solo Parent Leave","Special Privilege Leave"].includes(selected.leave_type)?{actual_dates:paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)}:action==="confirm_utilization"?sickExceptionPayload():{})};
         writing=true;setBusy(true);error("leave-outcome-error","");
         try{
           await request(listPath+"/"+encodeURIComponent(ref)+"/review",payload);
