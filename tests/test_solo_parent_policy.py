@@ -153,6 +153,24 @@ def test_solo_parent_filing_workflow(admin):
         assert db.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]==credits
         assert list(map(tuple,db.execute("SELECT * FROM punches")))==punches
 
+    # Complete a second, fully retrospective filing in the same HR action.
+    more=client.post(employee,json={"leave_type":"Solo Parent Leave","start_date":"2025-11-17","end_date":"2025-11-19","details":"Delayed emergency filing."},headers=headers)
+    assert more.status_code==201,more.text
+    more_ref=more.json()["reference"]
+    assert more.json()["can_approve_and_complete"]
+    combined=dict(decision,utilization_verified=True)
+    result=client.post(hr+"/"+more_ref+"/review",json=combined,headers=hr_headers)
+    assert result.status_code==200,result.text
+    assert result.json()["utilization_confirmed"]
+    assert result.json()["solo_parent_context"]["remaining"]==2
+    assert result.json()["calculation"]["verified_utilization_days"]==3
+    assert client.post(hr+"/"+more_ref+"/review",json=combined,headers=hr_headers).status_code==409
+    with closing(connect()) as db:
+        ctx=annual_context(db,code,2025)
+        assert (ctx["used"],ctx["reserved"],ctx["remaining"])==(5,0,2)
+        assert set(maternity_filing_days(db,code,"2025-11-17","2025-11-19","2026-12-10"))=={"2025-11-17","2025-11-18","2025-11-19"}
+        assert db.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]==credits
+
 
 def test_five_day_late_filing_full_completion_keeps_two_days(db):
     dates=["2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27"]
