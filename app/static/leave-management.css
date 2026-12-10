@@ -1603,8 +1603,10 @@
 
 /* Reuse AJA date chips rather than representing intermittent days as a continuous route. */
 .workspace #leave-pilot-panel :is(#leave-summary-continuous,#leave-summary-intermittent,#leave-paternity-availability,#leave-paternity-summary-advisory)[hidden]{display:none!important}
-.workspace #leave-pilot-panel .leave-paternity-availability{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;margin-top:5px;font-size:11px;color:#657997}
-.workspace #leave-pilot-panel .leave-paternity-availability strong{font-size:12px;font-weight:650;color:#244b9a}
+.workspace #leave-pilot-panel .leave-paternity-availability{display:flex;align-items:baseline;justify-content:flex-start;flex-wrap:wrap;gap:4px 9px;margin-top:7px;font-size:11px;color:#657997}
+.workspace #leave-pilot-panel .leave-paternity-availability strong{font-size:12px;font-weight:650;color:#244b9a;padding:3px 7px;border-radius:5px;background:#e0e9f8}
+.workspace #leave-pilot-panel #leave-summary-intermittent{padding-top:2px}
+.workspace #leave-pilot-panel .leave-summary-period:has(#leave-summary-intermittent:not([hidden])){border-top:1px solid #dce5f2;padding-top:9px;margin-top:2px}
 .workspace #leave-pilot-panel #leave-paternity-summary-advisory{display:block;margin-top:4px;font:italic 10.5px/1.5 "Segoe UI",Arial,sans-serif;color:#61718a}
 .workspace #leave-pilot-panel #leave-summary-intermittent{min-width:0}
 .workspace #leave-pilot-panel #leave-paternity-selected-summary{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
