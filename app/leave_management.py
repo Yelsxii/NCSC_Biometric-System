@@ -677,6 +677,8 @@ def get_leave(reference, code=None):
             elif code is None and state["can_confirm_utilization"]:
                 state["solo_parent_date_options"]=verified["dates"]
                 state["solo_parent_attendance_conflicts"]=sick_attendance_conflicts(con,row,verified["dates"])
+        if row is not None and code is None and state["can_approve_and_complete"] and row["leave_type"] in ("Solo Parent Leave","Paternity Leave"):
+            state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
         if row is not None and is_maternity(row):
             info=calculation.get("maternity_verified") or {}
             state["maternity_case"]=True
@@ -1083,8 +1085,9 @@ def review_leave(reference,payload,actor):
                 solo=row["leave_type"]=="Solo Parent Leave"
                 fresh=fresh_solo_parent_calculation(con,row,saved) if solo else fresh_paternity_calculation(con,row,saved)
                 actual=complete_solo_parent(saved,fresh,row["session"],None) if solo else complete_paternity_dates(saved,fresh,None)
-                if sick_attendance_conflicts(con,row,actual):
-                    raise HTTPException(409,"Attendance evidence conflicts with the filed leave dates. Reconcile attendance or return the application for correction.")
+                conflicts=sick_attendance_conflicts(con,row,actual)
+                if conflicts:
+                    raise HTTPException(409,"Attendance evidence conflicts on "+", ".join(conflicts)+". Return the application for correction or reconcile attendance.")
                 if solo:
                     snap=latest(con,row["employee_code"],"solo_parent",date.fromisoformat(row["start_date"]).year)
                     if snap and min(actual)<=snap["as_of"]:
