@@ -1287,6 +1287,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           if(isLeaveOverlap($("leave-form-error").textContent))error("leave-form-error","");
         }catch(e){if(epoch!==quoteEpoch||owner!==identity())return;quoteResult={error:e.message};
           if(isLeaveOverlap(e.message))error("leave-form-error",formalLeaveNote(e.message));
+          else if((e.status===409||e.status===422)&&isLeaveOverlap($("leave-form-error").textContent))error("leave-form-error","");
         }
         finally{if(epoch===quoteEpoch&&owner===identity()){quotePending=false;refreshForm();}}
       },160);

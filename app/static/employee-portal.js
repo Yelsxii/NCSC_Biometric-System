@@ -64,9 +64,9 @@ $('toggle-password').addEventListener('click',()=>{
 async function call(path,body){
   const headers={};
   if(body!==undefined){headers['Content-Type']='application/json';if(account?.csrf)headers['X-CSRF-Token']=account.csrf;}
-  const r=await fetch('/api/employee-portal/'+path,{method:body===undefined?'GET':'POST',headers,credentials:'same-origin',...(body===undefined&&(path==='aja/filings'||path==='travel/orders'||path.startsWith('leave/applications'))?{cache:'no-store'}:{}),...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const r=await fetch('/api/employee-portal/'+path,{method:body===undefined?'GET':'POST',headers,credentials:'same-origin',...(body===undefined&&(path==='aja/filings'||path==='travel/orders'||(path.startsWith('leave/applications')||path.startsWith('leave/computation?')||path==='leave/credits'))?{cache:'no-store'}:{}),...(body===undefined?{}:{body:JSON.stringify(body)})});
   const data=await r.json().catch(()=>({}));
-  if(!r.ok){const detail=Array.isArray(data.detail)?data.detail.map(x=>x.msg).join('; '):data.detail;throw Error(detail||'Request failed.');}
+  if(!r.ok){const detail=Array.isArray(data.detail)?data.detail.map(x=>x.msg).join('; '):data.detail;const error=Error(detail||'Request failed.');error.status=r.status;throw error;}
   return data;
 }
 function clearPreview(){
