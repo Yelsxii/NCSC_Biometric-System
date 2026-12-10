@@ -58,6 +58,12 @@
     }
     return [...years].map(([year,months])=>[...months].map(([month,ranges])=>monthLabel.format(new Date(month+"-01T00:00:00Z"))+" "+ranges.map(r=>r.start===r.end?String(r.start):r.start+"–"+r.end).join(", ")).join(", ")+", "+year).join(" / ");
   }
+  function workingDatesLabel(calc,start,end){
+    if(calc?.mode!=="working"||!Array.isArray(calc.chargeable_dates)||!calc.chargeable_dates.length||!start||!end)return "";
+    const span=(Date.parse(end)-Date.parse(start))/86400000+1;
+    if(!Number.isFinite(span)||calc.chargeable_dates.length>=span)return "";
+    return paternityDateList({paternity_selected_dates:calc.chargeable_dates});
+  }
   function period(row){const exact=paternityDateList(row);if(exact)return exact;return dateText(row.start_date)+(row.end_date!==row.start_date?" – "+dateText(row.end_date):"")+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"")}
 
   function filingDates(row){
@@ -247,6 +253,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     let active=null,draft="",month=new Date(currentDay().slice(0,7)+"-01T00:00:00Z");
     let multiDraft=[],workingMonths=new Map(),calendarEpoch=0;
     const multi=()=>!customInputs&&active===form.elements.start_date&&intermittentPaternity();
+    const workOnly=()=>multi()||(!customInputs&&!!active&&[form.elements.start_date,form.elements.end_date].includes(active)&&["Special Privilege Leave","Wellness Leave"].includes(form.elements.leave_type.value));
     const isOpen=()=>menu.matches(":popover-open");
     function place(){
       if(!isOpen()||!active)return;
@@ -275,7 +282,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           entry.days=new Set(result.working_dates);entry.provisional=!!result.provisional;
         }).catch(()=>{entry.error=true;}).finally(()=>{
           entry.pending=false;
-          if(epoch===calendarEpoch&&owner===identity()&&multi()&&isOpen()&&month.toISOString().slice(0,10)===key){render();place();}
+          if(epoch===calendarEpoch&&owner===identity()&&workOnly()&&isOpen()&&month.toISOString().slice(0,10)===key){render();place();}
         });
       }
       return workingMonths.get(key);
@@ -283,15 +290,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function render(){
       if(nav.render())return;
       const grid=$("leave-calendar-days"),y=month.getUTCFullYear(),m=month.getUTCMonth(),today=currentDay();
-      const schedule=multi()?monthSchedule():null;
+      const schedule=workOnly()?monthSchedule():null;
       grid.replaceChildren();
       for(let i=0;i<new Date(Date.UTC(y,m,1)).getUTCDay();i++)grid.append(document.createElement("span"));
       for(let n=1;n<=new Date(Date.UTC(y,m+1,0)).getUTCDate();n++){
         const day=new Date(Date.UTC(y,m,n)).toISOString().slice(0,10),b=document.createElement("button");b.type="button";b.textContent=n;
-        const alreadySelected=multi()&&multiDraft.includes(day),nonworking=multi()&&schedule?.days&&!schedule.days.has(day);
+        const alreadySelected=multi()&&multiDraft.includes(day),nonworking=workOnly()&&schedule?.days&&!schedule.days.has(day);
         const otherYear=multi()&&form.elements.leave_type.value==="Solo Parent Leave"&&multiDraft.length&&day.slice(0,4)!==multiDraft[0].slice(0,4);
-        b.disabled=multi()?(!alreadySelected&&(!allowed(day)||!schedule?.days||nonworking||otherYear||multiDraft.length>=7)):!allowed(day);
-        if(nonworking){b.title=alreadySelected?"Non-working date. Click to remove.":"Non-working date";b.classList.add("is-paternity-nonworking");}
+        b.disabled=multi()?(!alreadySelected&&(!allowed(day)||!schedule?.days||nonworking||otherYear||multiDraft.length>=7)):!allowed(day)||(workOnly()&&(!schedule?.days||nonworking));
+        if(nonworking){b.classList.add("is-paternity-nonworking");}
         b.setAttribute("aria-label",dateText(day)+(nonworking?" (non-working day)":""));b.setAttribute("aria-pressed",String(multi()?multiDraft.includes(day):day===draft));
         if(day===today){b.classList.add("is-current");b.setAttribute("aria-current","date");}
         b.addEventListener("click",()=>{
@@ -304,15 +311,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           render();grid.querySelectorAll("button")[n-1]?.focus({preventScroll:true});
         });grid.append(b);
       }
-      $("leave-calendar-status").textContent=multi()?(schedule?.pending?"Checking work calendar…":schedule?.error?"Work calendar unavailable. Reopen the picker to retry.":multiDraft.length+" of 7 working dates selected"+(schedule?.provisional?". Calendar subject to updates.":"")):draft?dateText(draft):"Choose a date.";
+      $("leave-calendar-status").textContent=multi()?(schedule?.pending?"Checking work calendar…":schedule?.error?"Work calendar unavailable. Reopen the picker to retry.":multiDraft.length+" of 7 working dates selected"+(schedule?.provisional?". Calendar subject to updates.":"")) :workOnly()?(schedule?.pending?"Checking work calendar…":schedule?.error?"Work calendar unavailable. Reopen the picker to retry.":schedule?.provisional?"Select a working date. Calendar subject to updates.":"Select a working date."):draft?dateText(draft):"Choose a date.";
       const invalidDraft=multi()&&multiDraft.some(day=>{const known=workingMonths.get(day.slice(0,7)+"-01");return !allowed(day)||known?.days&&!known.days.has(day);});
-      $("leave-date-apply").disabled=multi()?(!multiDraft.length||!!invalidDraft||!!schedule?.pending||!!schedule?.error):!draft||!allowed(draft);
+      $("leave-date-apply").disabled=multi()?(!multiDraft.length||!!invalidDraft||!!schedule?.pending||!!schedule?.error):!draft||!allowed(draft)||(workOnly()&&(!schedule?.days||!schedule.days.has(draft)));
     }
     function open(input){
       if(input.disabled)return;
       if(active===input&&isOpen()){close(true);return;}
       closePickers();active=input;draft=input.value;multiDraft=multi()?[...paternitySelectedDates]:[];
-      if(multi()){calendarEpoch++;workingMonths=new Map();}
+      if(workOnly()){calendarEpoch++;workingMonths=new Map();}
       month=new Date((draft||input.min&&input.name==="end_date"&&input.min!=="2000-01-01"&&input.min||currentDay()).slice(0,7)+"-01T00:00:00Z");
       const reportDate=input.id.startsWith("leave-report-");
       if(reportDate){const host=input.closest("dialog");if(menu.parentNode!==host)host.append(menu);}
@@ -1541,6 +1548,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-paternity-summary").hidden=!paternity;
     text("leave-paternity-summary-value",paternity&&pDelivery.value?pDelivery.selectedOptions[0].textContent:"—");
     renderPaternityPeriod(intermittent,calculated);
+    const workingLabel=!intermittent&&calculated?workingDatesLabel(quoteResult,s,e):"";
+    const workingField=$("leave-summary-working-dates");
+    workingField.hidden=!workingLabel;
+    text("leave-summary-working-dates-label",quoteResult?.working_days_provisional?"Estimated working dates":"Chargeable working dates");
+    text("leave-summary-working-dates-value",workingLabel);
     const ctx=quoteResult?.paternity_context;
     $("leave-paternity-availability").hidden=!(paternity&&ctx);
     text("leave-paternity-summary-remaining",paternity&&ctx?remainingWorkingDaysText(ctx.remaining):"");
@@ -2147,7 +2159,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const ctx=r.leave_type==="Wellness Leave"?r.wellness_context:r.spl_context;
       if(r.retrospective_spl)field("Filing timing","Retrospective filing");
       if(!(admin&&(r.can_approve_and_complete||r.can_confirm_utilization))){
-        if(ctx&&!ctx.needs_reconciliation)field(ctx.verified?"Remaining leave days":"Estimated remaining days",remainingWorkingDaysText(ctx.remaining));
+        if(ctx&&!ctx.needs_reconciliation&&!["pending","recommended","approval_recorded"].includes(r.status))field(ctx.verified?"Remaining leave days":"Estimated remaining days",remainingWorkingDaysText(ctx.remaining));
         if(ctx?.needs_reconciliation)field("Review status","Annual balance reconciliation required");
         if(admin&&r.spl_review_context?.error)field("Review status",formalLeaveNote(r.spl_review_context.error));
       }
@@ -2198,7 +2210,22 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     };
     const live=["pending","recommended"].includes(r.status)&&!!m;
     const openPeriod=["pending","recommended","approval_recorded"].includes(r.status)&&!r.utilization_confirmed&&!r.cancellation_requested;
-    if((q||m||(admin&&["Sick Leave","Special Privilege Leave","Wellness Leave"].includes(r.leave_type)&&(r.can_approve_and_complete||r.can_confirm_utilization)))&&r.status!=="deferred"){
+    const annualCtx=r.leave_type==="Wellness Leave"?r.wellness_context:r.leave_type==="Special Privilege Leave"?r.spl_context:null;
+    const annualEstimate=!!annualCtx&&openPeriod&&!(admin&&(r.can_approve_and_complete||r.can_confirm_utilization));
+    if(annualEstimate){
+      const credit=group(r.leave_type+" credits");
+      const calc=r.calculation||{},amount=calc.working_days;
+      const reliable=annualCtx.verified&&!annualCtx.needs_reconciliation&&!annualCtx.cutoff_overlap&&
+        Number.isFinite(annualCtx.balance)&&Number.isFinite(amount)&&amount>0&&amount<=annualCtx.balance&&
+        !calc.working_days_provisional&&!calc.requires_correction&&calc.mode==="working"&&
+        (!annualCtx.certified_cutoff||calc.chargeable_dates?.[0]>annualCtx.certified_cutoff);
+      credit("Certified balance",annualCtx.verified&&Number.isFinite(annualCtx.balance)?adjustmentDays(annualCtx.balance):"Review needed");
+      credit("Estimated deduction",reliable?adjustmentDays(amount):"Review needed");
+      credit("Estimated remaining",reliable?adjustmentDays(Math.round((annualCtx.balance-amount)*1000)/1000):"Review needed","Projected balance after this filing only. No actual deduction until utilization is confirmed.",reliable);
+      const otherReserved=Math.max(0,annualCtx.reserved-(r.status==="approval_recorded"&&Number.isFinite(amount)?amount:0));
+      if(reliable&&otherReserved>0)credit("Other reserved days",adjustmentDays(otherReserved));
+    }
+    if(!annualEstimate&&(q||m||(admin&&["Sick Leave","Special Privilege Leave","Wellness Leave"].includes(r.leave_type)&&(r.can_approve_and_complete||r.can_confirm_utilization)))&&r.status!=="deferred"){
       const vl=q?.bucket==="vacation"||!!m;
       const credit=group(vl?"Vacation Leave credits":(q?.label||(["Sick Leave","Special Privilege Leave","Wellness Leave"].includes(r.leave_type)?r.leave_type:"Leave"))+" credits");
       if(!createSickAdjustment(r,credit.section,credit.heading,credit)){
@@ -2292,6 +2319,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const initialStatus=$("leave-review-status");
       initialStatus.dataset.status=listedRow?statusKey(listedRow):"pending";
       initialStatus.textContent=listedRow?statusLabel(listedRow):"Loading";
+      $("leave-review-working-dates").hidden=true;
       $("leave-review-history").replaceChildren();$("leave-review-history").hidden=true;
       error("leave-review-error","");
       if(admin){
@@ -2315,6 +2343,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       selected=r;
       const status=$("leave-review-status");status.dataset.status=statusKey(r);status.textContent=statusLabel(r);
       text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);text("leave-review-dates",filingDates(r));
+      const chargeable=intermittentDates(r)? "":workingDatesLabel(r.calculation,r.start_date,r.end_date);
+      const workingField=$("leave-review-working-dates");
+      workingField.hidden=!chargeable;
+      text("leave-review-working-dates-label",r.calculation?.working_days_provisional?"Estimated working dates":"Chargeable working dates");
+      text("leave-review-working-dates-value",chargeable);
       showReviewHistory(r);
       error("leave-review-error","");
       if(admin)error("leave-outcome-error","");
