@@ -184,8 +184,7 @@ def test_paternity_employee_hr_dtr_workflow(admin):
     gap_ref=gap.json()["reference"]
     overlap=client.post(employee,json=dict(extra,start_date=selected[0],end_date=selected[0]),headers=headers)
     assert overlap.status_code==409,overlap.text
-    decision={"action":"record_approved","signed_decision_verified":True,"supporting_documents_verified":True,
-        "paternity":{"window_start":"2025-11-01","window_end":"2025-12-31","prior_days":0}}
+    decision={"action":"record_approved","signed_decision_verified":True,"supporting_documents_verified":True}
     for item in (ref,gap_ref):
         r=client.post(hr+"/"+item+"/review",json=decision,headers=hr_headers)
         assert r.status_code==200,r.text
@@ -239,7 +238,28 @@ def test_verified_paternity_case_reuses_cutoff_and_prior_usage(con):
         verify_approval(con,{"employee_code":"E","reference":"B"},outside,outside,None)
 
 
-def test_new_paternity_case_requires_cutoff_and_prior_usage(con):
+def test_normal_paternity_verification_without_guessed_cutoff(con):
     value=calc("2026-12-21")
-    with pytest.raises(HTTPException,match="cutoff"):
-        verify_approval(con,{"employee_code":"E","reference":"A"},value,value,None)
+    value["paternity_verified"]=verify_approval(con,{"employee_code":"E","reference":"A"},value,value,None)
+    assert value["paternity_verified"]["window_end"] is None
+    assert value["paternity_verified"]["verification_basis"]=="signed_requested_dates"
+    store(con,"A","approval_recorded",value)
+    assert case_context(con,"E",2)["verified"]
+    later=calc("2027-01-04")
+    later["paternity_declared"]["maternity_end"]="2027-02-01"
+    later["paternity_verified"]=verify_approval(con,{"employee_code":"E","reference":"B"},later,later,None)
+    assert later["paternity_verified"]["window_end"]=="2027-02-01"
+    store(con,"B","approval_recorded",later)
+    assert case_context(con,"E",2)["window_end"]=="2027-02-01"
+    with pytest.raises(HTTPException):
+        validate_request(con,"E",2,date(2026,12,20),calc("2027-02-02"))
+
+
+def test_legacy_usage_requires_explicit_reconciliation(con):
+    store(con,"OLD","approval_recorded",{"chargeable_dates":["2026-12-18"]})
+    value=calc("2026-12-21")
+    row={"employee_code":"E","reference":"A"}
+    with pytest.raises(HTTPException,match="prior unrecorded usage"):
+        verify_approval(con,row,value,value,None)
+    info=verify_approval(con,row,value,value,PaternityDecision(prior_days=1))
+    assert info["prior_days"]==1 and info["window_end"] is None
