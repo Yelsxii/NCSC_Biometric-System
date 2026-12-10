@@ -1827,37 +1827,24 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   function paternityReady(){
     if(selected?.leave_type!=="Paternity Leave")return true;
-    const p=paternityDraft;
-    if(!p||p.reference!==selected.reference)return false;
-    const prior=p.prior?Number(p.prior.input.value):p.priorDays;
-    const dates=selected.calculation?.chargeable_dates||[];
-    return (!p.prior||p.prior.input.value!=="")&&Number.isInteger(prior)&&prior>=0&&prior<=7&&dates.length>0&&dates.length+p.reserved+p.used+prior<=7;
-  }
-  function paternityPayload(){
-    const p=paternityDraft;
-    if(!p?.prior)return null;
-    const prior=Number(p.prior.input.value);
-    return prior!==0||p.legacy?{prior_days:prior}:null;
+    return paternityDraft?.reference===selected.reference&&paternityDraft.ready===true;
   }
   function paternityOutcomeReady(){
     return selected?.leave_type!=="Paternity Leave"||!!paternityActual&&paternityActual.reference===selected.reference&&paternityActual.boxes.some(b=>b.checked);
   }
   function createPaternityReview(row,history){
     const declared=row.calculation?.paternity_declared,ctx=row.paternity_context;
-    if(!declared||!ctx||ctx.needs_reconciliation){
+    const dates=row.calculation?.chargeable_dates||[];
+    const reconciliation=!declared||!ctx||ctx.needs_reconciliation||(ctx.legacy_review&&!ctx.verified);
+    const ready=!reconciliation&&dates.length>0&&dates.length+(ctx.used||0)+(ctx.reserved||0)+(ctx.prior_days||0)<=7;
+    paternityDraft={reference:row.reference,ready};
+    // The regular HR decision checkbox is the only verification control.
+    // Historical conflicts remain blocked without adding an encoding workflow.
+    if(!ready){
       const note=document.createElement("p");note.className="maternity-review-note";
-      note.textContent="Delivery records require reconciliation. Return the application for correction before approval.";history.append(note);return;
+      note.textContent=reconciliation?"Existing delivery records require reconciliation before approval.":"The requested dates exceed the remaining leave days. Return for correction.";
+      history.append(note);
     }
-    const p={reference:row.reference,used:ctx.used||0,reserved:ctx.reserved||0,priorDays:ctx.prior_days||0,legacy:!!ctx.legacy_review};paternityDraft=p;
-    if(ctx.verified)return;
-    const details=document.createElement("details"),toggle=document.createElement("summary");
-    details.className="leave-paternity-review-details";toggle.textContent=ctx.legacy_review?"Reconcile earlier usage":"Record prior unlisted leave (if any)";
-    details.append(toggle);history.append(details);
-    p.prior=maternityField(details,"Prior unrecorded working days","number");
-    p.prior.input.min=0;p.prior.input.max=7;p.prior.input.step=1;
-    p.prior.input.value=ctx.legacy_review?"":"0";details.open=!!ctx.legacy_review;
-    const refresh=()=>{$("leave-certification-verified").checked=false;updateReviewActions();};
-    details.addEventListener("input",refresh);details.addEventListener("change",refresh);
   }
   function createPaternityUtilization(row,history){
     const dates=row.paternity_date_options||[];
@@ -2431,7 +2418,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     if(!admin||action==="return"||!availableReviewAction(action)||(action==="record_approved"&&!sickAdjustmentValid()))return;
     const checked=$("leave-certification-verified").checked;
-    if(action==="record_approved"&&!paternityReady()){error("leave-review-error","Complete paternity entitlement verification.");return;}
+    if(action==="record_approved"&&!paternityReady()){error("leave-review-error","Resolve the delivery record or leave-day conflict before approval.");return;}
     if(action==="record_approved"&&!maternityReady()){error("leave-review-error","Complete maternity entitlement verification.");return;}
     if(action.startsWith("record_")&&!checked){
       error("leave-review-error","Confirm the final decision on the signed physical form first.");return;
@@ -2453,7 +2440,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       utilization_verified:action==="record_approved"&&checked&&!!selected.can_approve_and_complete,
       ...(action==="record_approved"&&selected.can_approve_and_complete?sickExceptionPayload():{}),
       ...(action==="record_approved"&&selected.maternity_case?{maternity:maternityPayload()}: {}),
-      ...(action==="record_approved"&&selected.leave_type==="Paternity Leave"?{paternity:paternityPayload()}: {})};
+      };
  
     const copy={return:["Returning…","Returned"],record_approved:["Approving…","Approved"],record_disapproved:["Disapproving…","Disapproved"]}[action]||["Saving…","Saved"];
     error("leave-review-error","");
