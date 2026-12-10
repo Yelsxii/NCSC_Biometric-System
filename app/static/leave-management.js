@@ -341,7 +341,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       b.type="button";b.id=input.id+"-trigger";b.className="travel-date-control";b.innerHTML='<span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg>';
       b.querySelector("span").id=b.id+"-value";b.setAttribute("aria-labelledby",label.id+" "+b.id+"-value");b.setAttribute("aria-haspopup","dialog");b.setAttribute("aria-controls",menu.id);b.setAttribute("aria-expanded","false");b.setAttribute("aria-required","true");
       b.addEventListener("click",()=>open(input));input.addEventListener("invalid",e=>{e.preventDefault();b.focus({preventScroll:true});});
-      input.tabIndex=-1;field.insertBefore(b,field.querySelector(".leave-date-limit"));field.classList.add("enhanced");label.htmlFor=b.id;triggers.set(input,b);
+      input.tabIndex=-1;field.append(b);field.classList.add("enhanced");label.htmlFor=b.id;triggers.set(input,b);
     }
     function commitDate(value){
       if(!active||value&&!allowed(value))return;
@@ -1684,14 +1684,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const periodError=$("leave-paternity-period-error");
     const localError=study&&s&&e&&studyLimit&&span+1>studyLimit?"Selected dates exceed the "+studyLimit/30+"-month Study Leave limit for this purpose.":calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":calamity&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File Special Emergency Leave separately for each calendar year.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
     const calculated=refreshQuote(d,valid&&entitlementReady&&(!study||!!studyLimit&&!localError)&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
-    const studyBound=$("leave-study-end-bound");
-    if(studyBound){
-      studyBound.hidden=!study||!studyLimit||!s;
-      studyBound.querySelector("strong").textContent=studyBound.hidden?"":dateText(fields.end_date.max);
-      const trigger=$("leave-field-end_date-trigger");
-      if(studyBound.hidden)trigger?.removeAttribute("aria-describedby");
-      else trigger?.setAttribute("aria-describedby",studyBound.id);
-    }
     const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
     const periodMessage=formalLeaveNote(problem.replace(/^Only 0(?:\.0+)? working days? (?:is|are) available\b/i,"No remaining leave days are available"));
