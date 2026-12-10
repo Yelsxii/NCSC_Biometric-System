@@ -109,7 +109,11 @@ def validate_request(con,code,number,delivery_date,calc,exclude=None,maternity_e
     if set(dates).intersection(context["dates"]):
         fail("Paternity Leave is already reserved for one or more selected dates.")
     if len(dates)>context["remaining"]:
-        fail("This delivery has only "+str(context["remaining"])+" working days available after existing filings.")
+        available,reserved=context["remaining"],context["reserved"]
+        message=f"Only {available:g} working {'day is' if available==1 else 'days are'} available for this delivery."
+        if reserved:
+            message+=f" {reserved:g} working {'day is' if reserved==1 else 'days are'} reserved under existing leave applications, not yet counted as utilized."
+        fail(message)
     if any((context["window_end"] and d>context["window_end"]) or (context["window_start"] and d<context["window_start"]) for d in dates):
         fail("Select dates within the existing HR-authorized availment period.")
     if delivery_date is not None:
