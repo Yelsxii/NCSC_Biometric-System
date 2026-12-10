@@ -1591,61 +1591,58 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const year=new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
     return start.slice(0,4)===end.slice(0,4)?short.format(d)+"–"+short.format(e):year.format(d)+"–"+year.format(e);
   }
+  function formatConflictDates(row,dates){
+    const ranges=groupSickConflicts(row,dates);
+    const groups=[];
+    const multipleYears=new Set(ranges.flatMap(r=>[r.start.slice(0,4),r.end.slice(0,4)])).size>1;
+    const month=new Intl.DateTimeFormat("en-US",{month:"short",timeZone:"UTC"});
+    for(const range of ranges){
+      const key=range.start.slice(0,7);
+      if(key===range.end.slice(0,7)){
+        const prior=groups[groups.length-1];
+        const first=Number(range.start.slice(8)),last=Number(range.end.slice(8));
+        const label=first===last?String(first):first+"–"+last;
+        if(prior?.key===key)prior.days.push(label);
+        else groups.push({key,days:[label],prefix:month.format(new Date(range.start+"T00:00:00Z")),year:range.start.slice(0,4)});
+      }else{
+        groups.push({label:multipleYears?new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(new Date(range.start+"T00:00:00Z"))+" – "+new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(new Date(range.end+"T00:00:00Z")):conflictDateRange(range.start,range.end)});
+      }
+    }
+    const join=items=>new Intl.ListFormat("en-US",{style:"long",type:"conjunction"}).format(items);
+    return join(groups.map(g=>g.label||g.prefix+" "+join(g.days)+(multipleYears?", "+g.year:"")));
+  }
   function sickConflictDisplay(row,selected,all,adjustable){
     const selectedSet=new Set(selected),excluded=all.filter(day=>!selectedSet.has(day));
-    const ranges=groupSickConflicts(row,selected.length?selected:excluded);
-    const first=ranges[0],dateLabel=first?conflictDateRange(first.start,first.end):"";
-    const more=ranges.slice(1).map(range=>({label:conflictDateRange(range.start,range.end),excluded:!selected.length}));
-    if(selected.length)for(const range of groupSickConflicts(row,excluded))more.push({label:conflictDateRange(range.start,range.end),excluded:true});
-    const period=dateLabel+(ranges.length>1?" and other dates":"");
+    const activeDates=formatConflictDates(row,selected),excludedDates=formatConflictDates(row,excluded);
+    const description=selected.length
+      ?"Recorded work activity on "+activeDates+". "+(adjustable?"Confirm only verified absence dates.":"Verify attendance before approval.")
+      :"";
+    const excludedCopy=excludedDates?"Conflicting dates excluded: "+excludedDates+".":"";
     return {
       title:selected.length?"Attendance conflict":"Conflicting dates excluded",
-      description:selected.length?"Attendance records indicate work activity on "+period+". "+(adjustable?"Confirm only verified absence dates.":"Verify attendance before approval."):period?("Dates with recorded attendance activity have been excluded: "+period+"."):"",
-      more
+      description:description||("Recorded work activity on "+excludedDates+"."),
+      excludedCopy:selected.length?excludedCopy:""
     };
   }
   function createAttendanceConflictNote(){
     const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;};
-    const conflictNote=make("div","leave-adjust-conflict-note"),conflictText=make("span","leave-conflict-title"),conflictSources=make("div","leave-adjust-conflict-sources");
-    const conflictButton=make("button","leave-conflict-toggle"),conflictCaption=make("span","leave-conflict-caption");
-    const conflictCopy=make("div","leave-conflict-copy"),chevron=make("span","leave-conflict-chevron");
-    const conflictDetails=make("div","leave-conflict-details"),conflictInner=make("div","leave-conflict-inner");
-    const conflictHeader=make("div","leave-conflict-heading"),alert=make("span","leave-adjust-alert","!");alert.setAttribute("aria-hidden","true");
-    chevron.setAttribute("aria-hidden","true");
-    conflictButton.type="button";conflictButton.setAttribute("aria-expanded","false");
-    conflictDetails.id="leave-conflict-details";conflictButton.setAttribute("aria-controls",conflictDetails.id);
-    conflictDetails.setAttribute("aria-hidden","true");conflictNote.dataset.expanded="false";
+    const conflictNote=make("div","leave-adjust-conflict-note"),conflictText=make("span","leave-conflict-title");
+    const conflictCaption=make("span","leave-conflict-caption"),conflictExcluded=make("span","leave-conflict-caption");
+    const conflictCopy=make("div","leave-conflict-copy"),conflictHeader=make("div","leave-conflict-heading"),alert=make("span","leave-adjust-alert","!");
+    alert.setAttribute("aria-hidden","true");conflictNote.setAttribute("role","status");
     conflictHeader.append(alert,conflictText);
-    conflictButton.append(make("span","","Additional dates"),chevron);
-    conflictCopy.append(conflictCaption,conflictButton);
-    conflictSources.setAttribute("aria-label","Additional affected leave dates");
-    conflictInner.append(conflictSources);conflictDetails.append(conflictInner);
-    conflictNote.append(conflictHeader,conflictCopy,conflictDetails);
-    conflictButton.addEventListener("click",()=>{
-      const expanded=conflictNote.dataset.expanded!=="true";
-      conflictNote.dataset.expanded=String(expanded);conflictButton.setAttribute("aria-expanded",String(expanded));
-      conflictDetails.setAttribute("aria-hidden",String(!expanded));
-    });
-    return {conflictNote,conflictText,conflictSources,conflictButton,conflictCaption,conflictDetails};
+    conflictCopy.append(conflictCaption,conflictExcluded);
+    conflictNote.append(conflictHeader,conflictCopy);
+    return {conflictNote,conflictText,conflictCaption,conflictExcluded};
   }
   function renderAttendanceConflictNote(a,row,conflicting,allConflicts,adjustable){
     a.conflictNote.hidden=!allConflicts.length;
     a.conflictNote.dataset.resolved=String(!conflicting.length);
     const display=sickConflictDisplay(row,conflicting,allConflicts,adjustable);
     a.conflictText.textContent=display.title;
-    a.conflictCaption.textContent=display.description;
-    a.conflictSources.replaceChildren();
-    for(const range of display.more){
-      const item=document.createElement("div");
-      const label=document.createElement("span"),status=document.createElement("span");
-      label.textContent=range.label;status.textContent=range.excluded?"Excluded":"";
-      item.dataset.selected=String(!range.excluded);item.append(label,status);a.conflictSources.append(item);
-    }
-    a.conflictButton.hidden=!display.more.length;
-    a.conflictButton.disabled=busy;
-    if(!display.more.length){
-      a.conflictNote.dataset.expanded="false";a.conflictButton.setAttribute("aria-expanded","false");a.conflictDetails.setAttribute("aria-hidden","true");
-    }
+    a.conflictCaption.textContent=allConflicts.length?display.description:"";
+    a.conflictExcluded.textContent=display.excludedCopy;
+    a.conflictExcluded.hidden=!display.excludedCopy;
   }
   function sickAdjustmentValid(){
     if(!sickAdjustment||reasonAction||selected?.reference!==sickAdjustment.row.reference)return true;
@@ -1734,12 +1731,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const unpaidRow=make("div","leave-adjust-unpaid"),unpaidLabel=make("label","","Authorized days without pay"),unpaid=make("input"),unpaidHint=make("small");
     unpaid.type="number";unpaid.min="0";unpaid.max="366";unpaid.step="0.001";unpaid.id="leave-unpaid-days";unpaidLabel.htmlFor=unpaid.id;unpaidRow.append(unpaidLabel,unpaid,unpaidHint);
     const note=make("small","leave-adjust-note");
-    const {conflictNote,conflictText,conflictSources,conflictButton,conflictCaption,conflictDetails}=createAttendanceConflictNote();
+    const {conflictNote,conflictText,conflictCaption,conflictExcluded}=createAttendanceConflictNote();
     if(adjustable)panel.append(top,make("small","leave-adjust-hint","Select the actual leave dates."),grid);
     panel.append(conflictNote);
     if(adjustable)panel.append(unusedLine);
     panel.append(unpaidRow,note);section.append(panel);
-    sickAdjustment={row,options,adjustable,dates:new Set(options),tiles,trigger,triggerText,panel,expanded:selectedSickConflicts(row,options).length>0,used,unused,unpaid,unpaidRow,unpaidHint,summary,note,conflictNote,conflictText,conflictSources,conflictButton,conflictCaption,conflictDetails,deduction,vacation,remaining};
+    sickAdjustment={row,options,adjustable,dates:new Set(options),tiles,trigger,triggerText,panel,expanded:selectedSickConflicts(row,options).length>0,used,unused,unpaid,unpaidRow,unpaidHint,summary,note,conflictNote,conflictText,conflictCaption,conflictExcluded,deduction,vacation,remaining};
     trigger.addEventListener("click",()=>{if(busy)return;sickAdjustment.expanded=!sickAdjustment.expanded;refreshSickAdjustment();});
     unpaid.addEventListener("input",()=>{refreshSickAdjustment();invalidateSickAdjustment();});
     refreshSickAdjustment();return true;
