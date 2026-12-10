@@ -60,7 +60,9 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     # The HR session remains separately authenticated.
     assert client.get(hr+"/"+ref).status_code == 200
     action = hr+"/"+ref+"/review"
-    assert client.post(action,json={"action":"recommend"}).status_code == 403
+    # Validate authorization using an otherwise valid request, so schema errors
+    # cannot mask the missing CSRF token.
+    assert client.post(action,json={"action":"recommend","recommendation_verified":True}).status_code == 403
     assert client.post(action,json={"action":"record_approved"},headers=admin_headers).status_code == 422
     assert client.post(action,json={"action":"recommend"},headers=admin_headers).status_code == 422
     assert client.post(action,json={"action":"recommend_disapproval","recommendation_verified":True},headers=admin_headers).status_code == 422
@@ -111,7 +113,7 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
 
     # Notes on a type without a printed text slot are stored only in the
     # authenticated application detail, not the list or attendance records.
-    note_payload={"leave_type":"Solo Parent Leave","start_date":"2026-12-15","end_date":"2026-12-15",
+    note_payload={"leave_type":"Rehabilitation Privilege","start_date":"2026-12-15","end_date":"2026-12-15",
                   "details":"Optional test note","commutation":"not_requested"}
     note_response=client.post(employee,json=note_payload,headers=headers)
     assert note_response.status_code==201,note_response.text
@@ -142,7 +144,7 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
 
 
 
-def test_seven_day_cancellation_sweep(admin):
+def test_seven_day_cancellation_is_review_reminder_only(admin,monkeypatch):
     from datetime import datetime, timezone
     from app.leave_management import sweep_leave_cancellations, lifecycle
     with closing(connect()) as con, con:
@@ -165,17 +167,28 @@ def test_seven_day_cancellation_sweep(admin):
         punches=con.execute("SELECT COUNT(*) FROM punches").fetchone()[0]
         credits=con.execute("SELECT COUNT(*) FROM leave_credit_entries").fetchone()[0]
     now=datetime(2027,1,8,12,tzinfo=timezone.utc)
-    assert sweep_leave_cancellations(now)==1
+    from app import leave_management as lm
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz) if tz else now.replace(tzinfo=None)
+    monkeypatch.setattr(lm,"datetime",FrozenDateTime)
+    assert sweep_leave_cancellations(now)==0
     assert sweep_leave_cancellations(now)==0
     with closing(connect()) as con:
         statuses=dict(con.execute("SELECT reference,status FROM leave_applications WHERE employee_code='grace-test'"))
-        assert statuses["GRACE-FUTURE"]=="cancelled"
-        assert all(v=="approval_recorded" for k,v in statuses.items() if k!="GRACE-FUTURE")
-        row=con.execute("SELECT * FROM leave_applications WHERE reference='GRACE-FUTURE'").fetchone()
-        state=lifecycle(con,row)
-        assert state["auto_cancelled_at"] and state["cancelled_after_approval"]
-        assert not state["cancellation_requested"] and not state["can_cancel"]
-        assert con.execute("SELECT COUNT(*) FROM leave_auto_cancellations").fetchone()[0]==1
+        assert all(v=="approval_recorded" for v in statuses.values())
+        for ref, overdue, requested in (("GRACE-FUTURE",True,True),("GRACE-EARLY",False,True),
+                ("GRACE-STARTED",True,True),("GRACE-DECLINED",False,False),("GRACE-USED",False,False)):
+            row=con.execute("SELECT * FROM leave_applications WHERE reference=?",(ref,)).fetchone()
+            state=lifecycle(con,row)
+            assert state["cancellation_requested"] is requested
+            assert state["cancellation_overdue"] is overdue
+            assert not state["cancellation_auto_eligible"]
+            assert not state["auto_cancelled_at"] and not state["cancelled_after_approval"]
+            if requested:
+                assert not state["can_cancel"] and not state["can_confirm_utilization"]
+        assert con.execute("SELECT COUNT(*) FROM leave_auto_cancellations").fetchone()[0]==0
         assert con.execute("SELECT COUNT(*) FROM punches").fetchone()[0]==punches
         assert con.execute("SELECT COUNT(*) FROM leave_credit_entries").fetchone()[0]==credits
 
