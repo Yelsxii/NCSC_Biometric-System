@@ -158,15 +158,18 @@ def wellness_context(con,code,year,exclude=None,*,bucket="wellness"):
                     cutoff_overlap=True
         except (ValueError,TypeError,ArithmeticError,AttributeError):
             uncertain=True
-    balance=Decimal(str(snapshot["balance"])) if snapshot else None
+    balance=Decimal(str(snapshot["balance"])) if snapshot else max(Decimal(0),Decimal(5)-used) if emergency else None
+    if emergency and not snapshot and (used>5 or used+reserved>5):
+        uncertain=True
     if balance is not None and (balance<0 or balance>5 or used>5 or (emergency and balance+used>5)):
         uncertain=True
     # A lower certified allowance is not evidence that the unused difference was utilized.
     return {"year":year,"limit":5,"balance":float(balance) if balance is not None else None,
             "used":float(used),"reserved":float(reserved),
             "remaining":float(max(Decimal(0),balance-reserved)) if balance is not None else None,
-            "verified":snapshot is not None,"needs_reconciliation":uncertain,
+            "verified":snapshot is not None or emergency,"needs_reconciliation":uncertain,
             "certified_cutoff":snapshot["as_of"] if snapshot else None,"cutoff_overlap":cutoff_overlap,
+            **({"record_based":snapshot is None,"historical_usage_unconfirmed":snapshot is None} if emergency else {}),
             "_occupied":sorted(occupied)}
 
 
@@ -199,7 +202,7 @@ def validate_emergency(con,code,start,end,calc,exclude=None,*,preview=False):
         return blocked(409,"HR must certify the annual Special Emergency Leave balance before filing.")
     if ctx["needs_reconciliation"] or ctx["cutoff_overlap"]:
         return blocked(409,"Existing Special Emergency Leave records require annual balance reconciliation.")
-    if min(dates)<=ctx["certified_cutoff"]:
+    if ctx["certified_cutoff"] and min(dates)<=ctx["certified_cutoff"]:
         return blocked(409,"The requested dates overlap the certified annual balance cutoff. Contact HR.")
     if requested>ctx["remaining"]:
         return blocked(422,f"Only {ctx['remaining']:g} working days are available. Refer authorized extensions to HR.")
@@ -374,6 +377,14 @@ def post_verified_utilization(con,row,kind,calc,actor):
     last_charge=max(actual_dates) if actual_dates else row["end_date"]
     year=start.year if bucket in ANNUAL_CAP else 0
     snap=latest(con,code,bucket,year)
+    if bucket=="emergency" and not snap:
+        # The confirmed-utilization event, written atomically by the caller,
+        # is the accounting record. No earned-credit snapshot is manufactured.
+        ctx=emergency_context(con,code,year,ref)
+        if ctx["needs_reconciliation"] or units>Decimal(str(ctx["remaining"]))*1000:
+            raise HTTPException(409,"Special Emergency Leave utilization exceeds the recorded annual availability or requires reconciliation.")
+        calc["emergency_record_based"]=True
+        return
     if not snap:
         raise HTTPException(409,"HR must establish the certified opening balance first.")
     if first_charge<=snap["as_of"]:
@@ -465,6 +476,14 @@ def void_verified_utilization(con,row,kind,calc,actor,reason):
         LEFT JOIN leave_credit_reversals v ON v.entry_id=e.id
         WHERE e.employee_code=? AND e.reference=? ORDER BY e.id""",(code,posting_ref)).fetchall()
     bucket=TYPE_BUCKET.get(kind)
+    if bucket=="emergency" and calc.get("emergency_record_based"):
+        if entries or latest(con,code,bucket,date.fromisoformat(row["start_date"]).year):
+            raise HTTPException(409,"A subsequent annual balance adjustment exists. Reconcile before voiding.")
+        amount=calc.get("verified_utilization_days")
+        if not isinstance(amount,(int,float)) or not 0<amount<=5 or int(amount)!=amount:
+            raise HTTPException(409,"Original utilization is not verifiable.")
+        # The void status removes the verified filing from the annual total.
+        return {"emergency":amount}
     split=calc.get("verified_credit_split") if kind=="Sick Leave" else None
     if kind=="Sick Leave" and split:
         expected={key: int(Decimal(str(split.get(key,0)))*1000)
