@@ -37,6 +37,9 @@ def test_position_slot_preserves_salary_boundary(mode):
         slot=position_slot(pdf.pages[0],[130,128,200,140])
         assert 295<=slot[0]<slot[2]<=420
         assert slot[2]-slot[0]>=30
+        salary=pdf.pages[0].search(r"5\s*\.\s*SALARY",regex=True,case=False)[0]
+        assert slot[2]<=salary["x0"]-4+1e-6
+
 
 
 @pytest.mark.parametrize("width", [90, 110, 140])
@@ -49,3 +52,16 @@ def test_long_position_fits_without_losing_designation(width):
     assert "III (Secretary III)" in text
     assert pdfmetrics.stringWidth(text,"Helvetica-Bold",size)*scale/100 <= width + 1e-6
     assert size>=7 and scale>=65
+
+
+def test_installed_position_slot_uses_pdf_geometry(tmp_path):
+    from app.leave_print import _installed_position_slot
+    path=tmp_path/"blank.pdf"
+    c=canvas.Canvas(str(path),pagesize=(612,936))
+    c.setFont("Helvetica",8)
+    c.drawString(250,800,"4. P O S I T I O N ________________________ 5. SALARY")
+    c.save()
+    stamp=path.stat()
+    slot=_installed_position_slot(str(path),stamp.st_mtime_ns,stamp.st_size,(130,128,200,140))
+    assert 295<=slot[0]<slot[2]<=420
+    assert _installed_position_slot(str(path),stamp.st_mtime_ns,stamp.st_size,(130,128,200,140))==slot
