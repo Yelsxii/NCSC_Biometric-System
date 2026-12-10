@@ -1011,20 +1011,21 @@ def employee_leave_credits(response: Response,user=Depends(employee_user)):
     return employee_balances(user["employee_code"])
 
 @router.get("/api/employee-portal/leave/paternity-calendar")
-def employee_paternity_calendar(month: CalendarDate,response: Response,user=Depends(employee_user)):
+def employee_paternity_calendar(month: CalendarDate,response: Response,leave_type: str="Paternity Leave",user=Depends(employee_user)):
     response.headers["Cache-Control"]="no-store"
-    return paternity_working_month(user["employee_code"],month)
+    return paternity_working_month(user["employee_code"],month,leave_type)
 
 
 @router.get("/api/employee-portal/leave/computation")
 def employee_leave_computation(leave_type: str,start_date: CalendarDate,end_date: CalendarDate,response: Response,
-                               session: str="full",detail_option: str="",allocated_days: int=0,details: str="",paternity_delivery: int | None=None,paternity_date: CalendarDate | None=None,paternity_dates: str | None=None,paternity_maternity_end: CalendarDate | None=None,user=Depends(employee_user)):
+                               session: str="full",detail_option: str="",allocated_days: int=0,details: str="",paternity_delivery: int | None=None,paternity_date: CalendarDate | None=None,paternity_dates: str | None=None,paternity_maternity_end: CalendarDate | None=None,solo_parent_dates: str | None=None,user=Depends(employee_user)):
     response.headers["Cache-Control"]="no-store"
     try:
         selected=[CalendarDate.fromisoformat(d) for d in paternity_dates.split(",")] if paternity_dates is not None else None
+        solo=[CalendarDate.fromisoformat(d) for d in solo_parent_dates.split(",")] if solo_parent_dates is not None else None
     except ValueError:
         raise HTTPException(422,"Invalid intermittent leave dates.")
-    return quote_leave(leave_type,start_date,end_date,session,detail_option,allocated_days,user["employee_code"],details,paternity_delivery,paternity_date,selected,paternity_maternity_end)
+    return quote_leave(leave_type,start_date,end_date,session,detail_option,allocated_days,user["employee_code"],details,paternity_delivery,paternity_date,selected,paternity_maternity_end,solo)
 
 
 @router.get("/api/employee-portal/leave/applications")
