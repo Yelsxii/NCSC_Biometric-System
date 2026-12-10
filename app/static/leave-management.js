@@ -1427,7 +1427,20 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const localError=paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
     const calculated=refreshQuote(d,valid&&entitlementReady&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
     const problem=(paternity&&!ineligible||soloParent)?(localError||quoteResult?.error||""):"";
-    periodError.textContent=formalLeaveNote(problem);periodError.hidden=!problem;
+    const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
+    const periodMessage=formalLeaveNote(problem);
+    const periodSignature=JSON.stringify([balanceWarning,periodMessage]);
+    if(periodError.dataset.signature!==periodSignature){
+      periodError.dataset.signature=periodSignature;
+      periodError.dataset.balanceWarning=String(balanceWarning);
+      if(balanceWarning){
+        const heading=document.createElement("strong"),copy=document.createElement("span");
+        heading.textContent="Insufficient available leave days";
+        copy.textContent=periodMessage;
+        periodError.replaceChildren(heading,copy);
+      }else periodError.textContent=periodMessage;
+    }
+    periodError.hidden=!problem;
     refreshDetailRequirements();
     const lateNote=$("leave-paternity-late-note");lateNote.hidden=!retrospectiveLeave();
     $("leave-paternity-summary").hidden=!paternity;
