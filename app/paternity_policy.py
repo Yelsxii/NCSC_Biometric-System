@@ -15,7 +15,7 @@ CAP = 7
 class PaternityDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
     window_start: date | None = None
-    window_end: date
+    window_end: date | None = None
     prior_days: int = Field(ge=0, le=7, strict=True)
 
 
@@ -69,9 +69,12 @@ def case_context(con, code, number, exclude=None):
             verified=calc.get("paternity_verified") or {}
             if verified:
                 current=(verified["window_start"],verified["window_end"],verified["prior_days"])
-                if window is not None and window!=current:
-                    fail("Existing paternity case has inconsistent authorized records. Contact HR.")
-                window=current
+                if window is not None:
+                    if window[2]!=current[2] or any(a is not None and b is not None and a!=b for a,b in zip(window[:2],current[:2])):
+                        fail("Existing paternity case has inconsistent authorized records. Contact HR.")
+                    window=(window[0] or current[0],window[1] or current[1],current[2])
+                else:
+                    window=current
                 prior=current[2]
             # Closed unused forms release their dates, not verified outside-system usage.
             if row["status"] in ("cancelled","deferred"): continue
@@ -85,7 +88,7 @@ def case_context(con, code, number, exclude=None):
             fail("Existing paternity records require HR reconciliation.")
     return {"delivery":number,"used":used,"reserved":reserved,"prior_days":prior,
             "remaining":max(0,CAP-used-reserved-prior),"window_start":window[0] if window else None,
-            "window_end":window[1] if window else None,"legacy_review":unknown,
+            "window_end":window[1] if window else None,"verified":window is not None,"legacy_review":unknown,
             "dates":sorted(dates)}
 
 
@@ -107,7 +110,7 @@ def validate_request(con,code,number,delivery_date,calc,exclude=None,maternity_e
         fail("Paternity Leave is already reserved for one or more selected dates.")
     if len(dates)>context["remaining"]:
         fail("This delivery has only "+str(context["remaining"])+" working days available after existing filings.")
-    if context["window_end"] and any(d>context["window_end"] or (context["window_start"] and d<context["window_start"]) for d in dates):
+    if any((context["window_end"] and d>context["window_end"]) or (context["window_start"] and d<context["window_start"]) for d in dates):
         fail("Select dates within the existing HR-authorized availment period.")
     if delivery_date is not None:
         # Prevent accidental reclassification of the same declared event.
@@ -133,29 +136,32 @@ def verify_approval(con,row,saved,fresh,decision):
     if dates!=requested_dates(saved):
         fail("The working calendar changed. Reconcile the filed dates before approval.")
     ctx=validate_request(con,row["employee_code"],declared["delivery"],date.fromisoformat(declared["delivery_date"]),fresh,row["reference"])
-    if decision is None:
-        if not ctx["window_end"]:
-            fail("Confirm the authorized paternity cutoff and prior usage for this delivery.")
-        decision=PaternityDecision(window_start=ctx["window_start"],window_end=ctx["window_end"],prior_days=ctx["prior_days"])
-    if decision.window_start is not None and decision.window_end<decision.window_start:
-        fail("Select a valid authorized availment period.")
-    start=decision.window_start.isoformat() if decision.window_start is not None else None
-    end=decision.window_end.isoformat()
-    if any(d>end or (start is not None and d<start) for d in dates):
-        fail("The requested working dates must be within the signed authorized period.")
+    # The signed-decision confirmation attests to the requested dates.
+    # An unknown cutoff stays unknown; later filings are verified independently.
     declared_end=declared.get("maternity_end")
+    if decision is None:
+        if ctx["legacy_review"] and not ctx["verified"]:
+            fail("Confirm prior unrecorded usage for the earlier delivery records before approval.")
+        decision=PaternityDecision(prior_days=ctx["prior_days"])
+    if ctx["verified"] and decision.prior_days!=ctx["prior_days"]:
+        fail("Previously verified prior usage cannot be changed here. Contact HR for reconciliation.")
+    proposed_start=decision.window_start.isoformat() if decision.window_start else None
+    proposed_end=decision.window_end.isoformat() if decision.window_end else None
+    if any(old and new and old!=new for old,new in ((ctx["window_start"],proposed_start),(ctx["window_end"],proposed_end))):
+        fail("Existing authorized period differs from this decision. Contact HR for reconciliation.")
+    start=ctx["window_start"] or proposed_start
+    end=ctx["window_end"] or proposed_end or declared_end
+    if start and end and end<start:
+        fail("Select a valid authorized availment period.")
+    if any((start and d<start) or (end and d>end) for d in dates+ctx["dates"]):
+        fail("Requested or existing dates fall outside the authorized period. Reconcile the delivery records.")
     if declared_end and any(d>declared_end for d in dates):
         fail("The requested dates exceed the employee-declared maternity leave period. Return for correction.")
-    # HR may establish a shorter actual period than declared, or a corrected
-    # longer period based on official records. No guessed statutory cutoff.
-    # The declared delivery date may be an estimate. HR verifies the actual
-    # event and authorized window, rather than forcing the estimate into it.
-    if ctx["window_end"] and (start,end,decision.prior_days)!=(ctx["window_start"],ctx["window_end"],ctx["prior_days"]):
-        fail("Use the same authorized period and outside-system usage for this delivery. Contact HR for corrections.")
     if ctx["used"]+ctx["reserved"]+decision.prior_days+len(dates)>CAP:
         fail("Combined paternity claims and prior usage exceed seven working days for this delivery.")
     return {"delivery":declared["delivery"],"window_start":start,"window_end":end,
-            "prior_days":decision.prior_days,"dates":dates}
+            "prior_days":decision.prior_days,"dates":dates,
+            "verification_basis":"recorded_period" if end else "signed_requested_dates"}
 
 
 def complete(saved,fresh,actual_dates):
