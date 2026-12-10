@@ -20,7 +20,7 @@
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
   <script src="/static/employee-portal.js?v=100-picker-position" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=174-policy-note-format" defer></script>
+  <script src="/static/leave-management.js?v=175-balance-indicator" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -260,7 +260,7 @@
       <div class="aja-summary-heading"><h3>Application summary</h3><span id="leave-progress-label">0 of 3</span></div>
       <progress id="leave-progress" max="3" value="0" aria-label="Completed required fields"></progress>
       <div class="aja-trip-ticket filing-summary-ticket leave-summary-ticket">
-        <dl class="leave-summary-overview"><div><dt>Type of leave</dt><dd id="leave-summary-type">—</dd></div><div id="leave-summary-entitlement-field" hidden><dt>Declared entitlement</dt><dd id="leave-summary-entitlement">—</dd></div><div id="leave-paternity-summary" hidden><dt>Delivery case</dt><dd id="leave-paternity-summary-value">—</dd><div id="leave-paternity-availability" class="leave-paternity-availability" hidden><span>Remaining entitlement</span><strong id="leave-paternity-summary-remaining"></strong></div><small id="leave-paternity-summary-advisory" hidden></small></div><div id="leave-solo-parent-summary" hidden><dt>Remaining leave days</dt><dd id="leave-solo-parent-remaining">—</dd><small id="leave-solo-parent-advisory" hidden>Subject to HR verification</small></div></dl>
+        <dl class="leave-summary-overview"><div><dt>Type of leave</dt><dd id="leave-summary-type">—</dd></div><div id="leave-summary-entitlement-field" hidden><dt>Declared entitlement</dt><dd id="leave-summary-entitlement">—</dd></div><div id="leave-paternity-summary" hidden><dt>Delivery case</dt><dd id="leave-paternity-summary-value">—</dd><div id="leave-paternity-availability" class="leave-paternity-availability" hidden><span>Remaining entitlement</span><strong id="leave-paternity-summary-remaining"></strong></div><small id="leave-paternity-summary-advisory" hidden></small></div><div id="leave-solo-parent-summary" hidden><dt id="leave-solo-parent-summary-label">Remaining leave days</dt><dd class="leave-paternity-availability"><strong id="leave-solo-parent-remaining">—</strong></dd></div></dl>
         <div class="leave-summary-period">
           <div class="leave-summary-caption"><span id="leave-summary-period-caption">Inclusive dates</span><span id="leave-summary-session" class="leave-summary-session filing-summary-pill">Full day</span></div>
           <div class="leave-summary-route" id="leave-summary-continuous">
