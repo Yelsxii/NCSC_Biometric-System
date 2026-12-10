@@ -463,7 +463,7 @@ def sick_chain(con,code,start,end,reference=None):
 
 def sick_requirements_for_row(row,con=None):
     if row["leave_type"]=="Paternity Leave":
-        return ["Verify statutory eligibility, delivery number, prior usage and applicable authorized period", "Verify applicable marriage and delivery evidence when available. Obtain remaining evidence after delivery as needed"]
+        return ["Verify eligibility, prior availments and the requested leave dates. Check applicable marriage and delivery evidence"]
     if is_maternity(row):
         if row["leave_type"]!="Maternity Leave":
             return ["Verify Form 6a, relationship, authorized dates and pay treatment"]
