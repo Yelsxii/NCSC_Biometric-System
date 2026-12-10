@@ -351,8 +351,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     (scrollContainer||form.querySelector(".aja-form-body")).addEventListener("scroll",()=>{if(isOpen())place();},{passive:true});
     refresh();return {refresh,close};
   }
-  function setBusy(value){busy=value;leaveSelection?.sync();dialog.querySelectorAll("button,input,textarea,select").forEach(b=>b.disabled=value);if(admin){updateReviewActions();syncOutcomeActions();if(!value)dialog.querySelector(".filing-void-review")?.syncVoidReview?.();}syncLeavePreviewControls();if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
-  let resetCreditPage=()=>{}, creditPageBusy=()=>false,resetReport=()=>{};
+  function setBusy(value){busy=value;leaveSelection?.sync();dialog.querySelectorAll("button,input,textarea,select").forEach(b=>b.disabled=value);if(admin){updateReviewActions();syncOutcomeActions();if(!value){dialog.querySelector(".filing-void-review")?.syncVoidReview?.();if(!dialog.open)refreshCreditAfterLeave();}}syncLeavePreviewControls();if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
+  let resetCreditPage=()=>{}, creditPageBusy=()=>false,resetReport=()=>{},refreshCreditAfterLeave=()=>{};
   function reset(){
     resetReport();resetCreditPage();
     closeLeaveCancellation(true);closeLeaveDefer(true);closeLeavePreview();
@@ -1195,6 +1195,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       caseRefreshBusy=true;
       try{await loadCreditDetail(true);}finally{caseRefreshBusy=false;}
     }
+    refreshCreditAfterLeave=()=>{void refreshCaseBenefits();};
     setInterval(refreshCaseBenefits,60000);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshCaseBenefits();});
     window.addEventListener("focus",refreshCaseBenefits);
@@ -2209,7 +2210,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       }
       if(admin&&(m.needs_reconciliation||m.uncertain))mandatory("Prior leave records","Review needed",verificationHelp);
     }
-    if(admin&&r.can_approve_and_complete&&!approvalAttendanceClear(r)){
+    if(admin&&r.leave_type!=="Special Privilege Leave"&&r.can_approve_and_complete&&!approvalAttendanceClear(r)){
       const conflicts=r.approval_attendance_conflicts;
       const dates=Object.keys(conflicts).sort();
       const note=createAttendanceConflictNote();
