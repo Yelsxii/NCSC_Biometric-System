@@ -422,7 +422,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       addCell(filedText(r.filed_at),"department-name leave-filed");
       addCell(period(r),"department-name leave-period-cell");
       addCell(r.leave_type,(admin?"department-name":"profile-position-cell")+" leave-type-cell");
-      const status=tr.insertCell(),badge=document.createElement("span");badge.className=admin?"admin-aja-status-chip":"aja-filing-status";badge.dataset.status=statusKey(r);badge.textContent=statusLabel(r);badge.title=badge.textContent;status.append(badge);
+      const status=tr.insertCell(),badge=document.createElement("span");badge.className=admin?"admin-aja-status-chip":"aja-filing-status";badge.dataset.status=statusKey(r);badge.textContent=statusLabel(r);status.append(badge);
       const cell=tr.insertCell();cell.className="directory-action-cell";
       const button=document.createElement("button");button.type="button";button.dataset.leaveReference=r.reference;
       if(admin){
@@ -669,11 +669,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     text("lc-employee-remainder",current?.projected!=null?creditFormat(current.projected):!hasDates?"Select dates":quotePending?"Calculating…":"Review needed");
     const note=$("lc-employee-note");
     const balanceDetail=snap?.balance==null?"No certified balance available.":"Last certified balance"+(snap.as_of?" as of "+dateText(snap.as_of):"")+(snap.needs_reconciliation?". An earlier approved filing requires reconciliation.":".");
-    $("lc-employee-balance").title=balanceDetail;
-    $("lc-employee-remainder").title="Estimated balance after this leave is utilized. No actual deduction has been made; excludes other pending requests.";
+    $("lc-employee-balance").setAttribute("aria-label",creditFormat(snap?.balance)+". "+balanceDetail);
+    $("lc-employee-remainder").setAttribute("aria-label",$("lc-employee-remainder").textContent+". Estimated balance after utilization. No actual deduction has been made; excludes other pending requests.");
     note.textContent=snap?.balance==null?"Not certified":snap.needs_reconciliation?"HR reconciliation required":current?.vacation_fallback>0?"Estimated VL fallback: "+creditFormat(current.vacation_fallback)+" days":current?.projected<0?"Exceeds certified balance":"";
     note.hidden=!note.textContent;
-    $("lc-employee-year").title=balanceDetail;
+    
     $("lc-employee-remainder").classList.toggle("lc-negative",current?.projected<0);
     $("lc-employee-remainder").classList.toggle("lc-credit-text-value",current?.projected==null);
     const mandatory=$("lc-forced-summary"),show=type==="Mandatory/Forced Leave"||type==="Vacation Leave";
@@ -704,10 +704,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const status=m?.obligation==="required"||m?.obligation==="monetization"?"Required":m?.obligation==="optional"?"Optional":m?.obligation==="separated"?"Separation exception":"Applicability not certified";
       const forcedNote=$("lc-forced-note");
       const detail=m?.used==null?"Annual utilization not certified.":status+(m.closed?" · Year closed":m.needs_reconciliation||m.uncertain?" · HR reconciliation required":m.scheduled?" · "+m.scheduled+" days in other filings":"")+(m.projected!=null?" · Projected "+m.projected+"/5":"");
-      mandatory.title=report?"Historical report as of "+dateText(report.as_of)+". Not certified; later filings and exceptions may change outstanding days. "+detail:detail;
-      reportInfo.title=report?mandatory.title:"";
-      $("lc-forced-used").title=report?"Historical reported usage; not certified.":"HR-certified usage when available.";
-      $("lc-forced-remaining").title=report?"Reported days remaining before this request; later filings and exceptions may change the count.":"Remaining mandatory compliance days before this request, after certified exceptions.";
+      mandatory.setAttribute("aria-label",report?"Historical report as of "+dateText(report.as_of)+". Not certified; later filings and exceptions may change outstanding days. "+detail:detail);
+      $("lc-forced-used").setAttribute("aria-description",report?"Historical reported usage; not certified.":"HR-certified usage when available.");
+      $("lc-forced-remaining").setAttribute("aria-description",report?"Reported days remaining before this request; later filings and exceptions may change the count.":"Remaining mandatory compliance days before this request, after certified exceptions.");
       forcedNote.textContent=m?.needs_reconciliation||m?.uncertain?"Review needed":report?"":m?.used==null?"Not certified":m.closed?"Year closed":m.obligation==="optional"||m.obligation==="separated"||m.obligation==="monetization"?status:m.scheduled?"Other filings: "+m.scheduled+" days":"";
       forcedNote.hidden=!forcedNote.textContent;
     }
@@ -745,7 +744,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     function creditSegments(used,cap,label,reserved=0){
       const bar=document.createElement("span");
-      bar.className="lc-credit-segments";bar.setAttribute("role","img");bar.setAttribute("aria-label",label);bar.title=label;
+      bar.className="lc-credit-segments";bar.setAttribute("role","img");bar.setAttribute("aria-label",label);
       for(let i=0;i<cap;i++){const segment=document.createElement("span"),fill=document.createElement("span");
         segment.className="lc-credit-segment";fill.className="lc-credit-used";
         const usedPart=Math.max(0,Math.min(1,used-i));
@@ -996,7 +995,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           for(const filing of ordered){
             const row=tbody.insertRow(),refCell=row.insertCell(),dateCell=row.insertCell(),statusCell=row.insertCell(),ref=document.createElement("button");
             ref.type="button";ref.className="lc-case-ref";ref.textContent=filing.reference;
-            ref.title="View linked leave application";
+            
             ref.addEventListener("click",()=>{if(!creditBusy&&!settingsDialog.open&&!busy){if(benefitHistory.open)benefitHistory.close();void open(filing.reference);}});
             refCell.append(ref);
             dateCell.textContent=filingDates(filing);
@@ -1042,7 +1041,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const verification=$("lc-verification");
         const missing=!!(result.reconciliation&&(result.reconciliation.elapsed.length||result.reconciliation.issues.length))||creditRows.some(r=>!r.snapshot||r.snapshot.needs_reconciliation)||!!(result.mandatory&&(result.mandatory.used==null||result.mandatory.needs_reconciliation||result.mandatory.uncertain));
         verification.hidden=false;verification.textContent=missing?"For verification":"Recorded balances";verification.dataset.state=missing?"review":"recorded";
-        verification.title=missing?"Some credits are unverified or need reconciliation. Historical values exclude subsequent accruals and deductions.":"Last HR-certified balances; automatic accrual is not included.";
+        verification.setAttribute("aria-description",missing?"Some credits are unverified or need reconciliation. Historical values exclude subsequent accruals and deductions.":"Last HR-certified balances; automatic accrual is not included.");
         const iconPaths={vacation:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m5 5 2 2 4-4"/>',sick:'<path d="M20.8 5.9a5.3 5.3 0 0 0-7.5 0L12 7.2l-1.3-1.3a5.3 5.3 0 0 0-7.5 7.5L12 22l8.8-8.6a5.3 5.3 0 0 0 0-7.5Z"/><path d="M4 12h4l2-3 3 6 2-3h5"/>',mandatory:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v4H9zm0 11 2 2 4-4"/>',wellness:'<path d="M20 4c-8-1-15 3-15 10a5 5 0 0 0 5 5c7 0 11-7 10-15ZM4 21l10-10"/>',special_privilege:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',solo_parent:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2"/><circle cx="18" cy="12" r="2"/><path d="M16 20v-1a3 3 0 0 1 6 0v1"/>',emergency:'<path d="m12 3 10 18H2L12 3Zm0 6v5m0 3h.01"/>'};
         function creditIcon(bucket){const wrap=document.createElement("span");wrap.className="kpi-icon";wrap.setAttribute("aria-hidden","true");wrap.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+(iconPaths[bucket]||iconPaths.emergency)+'</svg>';return wrap;}
         $("lc-balances").replaceChildren(...creditRows.map(row=>{
@@ -1065,15 +1064,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
             const status=source.kind==="cos"?"tracker":source.kind==="july"?"Jul 31 · provisional":row.snapshot?.needs_reconciliation?"review needed":"recorded";
             note.textContent=(source.kind==="cos"?fmt(progress.used)+"/"+progress.cap+" reported":utilization)+" · "+status;
           }
-          if(source.kind==="cos")note.title="2026 COS Wellness Leave tracker: "+ev.cos_wellness.reported+" reported against "+ev.cos_wellness.entitlement+" days. Includes planned dates; not a certified current balance.";
-          else if(source.kind==="july")note.title="July 31, 2026 historical balance; succeeding changes not included.";
-          else if(source.kind==="reported")note.title="Historical fraction; meaning of used versus remaining days not verified.";
-          else note.title=conditional?"No verified numerical balance. "+conditional.note:note.textContent;
+          let noteDetail;
+          if(source.kind==="cos")noteDetail="2026 COS Wellness Leave tracker: "+ev.cos_wellness.reported+" reported against "+ev.cos_wellness.entitlement+" days. Includes planned dates; not a certified current balance.";
+          else if(source.kind==="july")noteDetail="July 31, 2026 historical balance; succeeding changes not included.";
+          else if(source.kind==="reported")noteDetail="Historical fraction; meaning of used versus remaining days not verified.";
+          else noteDetail=conditional?"No verified numerical balance. "+conditional.note:note.textContent;
           // Keep dates and certification provenance accessible without repeating them in the card.
-          const detail=[note.textContent,note.title].filter(Boolean);
+          const detail=[note.textContent,noteDetail].filter(Boolean);
           if(row.snapshot)detail.push("Recorded as of "+dateText(row.snapshot.as_of));
           if(source.kind==="july")detail.push("Provisional historical balance; not HR-certified.");
-          item.title=[...new Set(detail)].join(" · ");
+          let cardDetail=[...new Set(detail)].join(" · ");
           if(progress){
             const fmt=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
             note.textContent=fmt(progress.used)+"/"+progress.cap+(source.kind==="cos"?" reported":" used")+(row.snapshot?.needs_reconciliation?" · Review needed":"");
@@ -1089,11 +1089,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
               reservationBadge=document.createElement("span");
               reservationBadge.className="lc-credit-reservation";
               reservationBadge.textContent=reserved+" reserved";
-              reservationBadge.title=remainingWorkingDaysText(reserved)+" reserved under existing leave applications. Credits will be deducted only upon confirmed utilization.";
-              item.title+=". "+reservationBadge.title+" "+remainingWorkingDaysText(ctx.remaining)+" available after reservations.";
+              const reservationDetail=remainingWorkingDaysText(reserved)+" reserved under existing leave applications. Credits will be deducted only upon confirmed utilization.";
+              cardDetail+=". "+reservationDetail+" "+remainingWorkingDaysText(ctx.remaining)+" available after reservations.";
             }
           }
-          item.setAttribute("aria-label",[row.label,value.textContent,item.title].filter(Boolean).join(". "));
+          item.setAttribute("aria-label",[row.label,value.textContent,cardDetail].filter(Boolean).join(". "));
           const content=document.createElement("span"),flow=document.createElement("span");content.className="kpi-text";flow.className="kpi-glass-flow";flow.setAttribute("aria-hidden","true");content.append(label,value);if(reservationBadge){const statusRow=document.createElement("span");statusRow.className="lc-credit-status-row";statusRow.append(note,reservationBadge);content.append(statusRow);}else content.append(note);if(progress){const label=(source.kind==="cos"?"Reported usage including planned dates: ":"Utilized: ")+progress.used+" of "+progress.cap+"; remaining "+progress.remaining+(reserved>0?"; reserved "+reserved+"; available "+(progress.remaining-reserved):"");content.append(creditSegments(progress.used,progress.cap,label,reserved));}item.append(flow,content,creditIcon(row.bucket));item.addEventListener("click",()=>openCreditSettings(row.bucket));return item;
         }));
         hasMandatory=!!result.mandatory;
@@ -1127,11 +1127,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           if(shownUsed!=null)oldProgress.after(creditSegments(Number(shownUsed),5,shownUsed+" of 5 mandatory days utilized"+(m.used==null?" (July report)":"")));
           $("lc-mandatory-note").textContent=(m.used==null?(ev?.baseline?.forced_reported?"Reported at July 31 · verify utilization":"Annual utilization not verified"):creditFormat(m.remaining)+" outstanding · "+m.obligation)+(m.scheduled?" · "+m.scheduled+" days in other filings (not certified as used)":"")+(m.needs_reconciliation||m.uncertain?" · Review needed":"")+(m.closed?" · Year closed":"");
           const mandatoryNote=$("lc-mandatory-note"),mandatoryCard=$("lc-mandatory-overview");
-          mandatoryNote.title=mandatoryNote.textContent;
+          const mandatoryDetail=mandatoryNote.textContent;
           mandatoryCard.dataset.state=m.used==null?(ev?.baseline?.forced_reported?"provisional":"empty"):(m.needs_reconciliation||m.uncertain?"review":"recorded");
-          mandatoryCard.title=mandatoryNote.title+(julyForced&&m.used==null?" · July 31, 2026 provisional utilization; not HR-certified.":m.as_of?" · Recorded as of "+dateText(m.as_of):"");
+          const mandatoryCardDetail=mandatoryDetail+(julyForced&&m.used==null?" · July 31, 2026 provisional utilization; not HR-certified.":m.as_of?" · Recorded as of "+dateText(m.as_of):"");
           mandatoryNote.textContent=m.needs_reconciliation||m.uncertain&&m.used!=null?"Used · Review needed":m.closed?"Used · Year closed":shownUsed!=null?"Used":ev?.baseline?.forced_reported?"Review needed":missingCreditLabel({bucket:"mandatory"},ev,person.employment_type,year.value);
-          mandatoryCard.setAttribute("aria-label","Mandatory / Forced Leave. "+$("lc-mandatory-value").textContent+". "+mandatoryCard.title);
+          mandatoryCard.setAttribute("aria-label","Mandatory / Forced Leave. "+$("lc-mandatory-value").textContent+". "+mandatoryCardDetail);
           f.used.value=m.used??julyForced?.used??"";f.protected.value=m.protected??0;updateForcedLimits();
           f.obligation.value=m.obligation;f.as_of.value=m.as_of||(julyForced?ev.baseline.as_of:(Number(year.value)===Number(localDay().slice(0,4))?localDay():""));
           f.reference.value="";f.closed.checked=!!m.closed;
@@ -1430,7 +1430,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const halfDay=fields.session.value==="am"||fields.session.value==="pm";
     if(halfDay)fields.end_date.value=fields.start_date.value;
     fields.end_date.disabled=locked||halfDay;
-    fields.end_date.title=halfDay?"Half-day applications cover one working date.":"";
+    fields.end_date.removeAttribute("title");
   }
   function refreshForm(){
     if(!form)return;
@@ -2103,7 +2103,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function showReviewHistory(r){
     closeReviewCreditTooltip();
     const history=$("leave-review-history");clearMaternitySelects();sickAdjustment=null;maternityDraft=null;maternityOutcome=null;paternityDraft=null;paternityActual=null;history.replaceChildren();
-    function field(label,value,help=""){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;if(help){data.title=help;data.setAttribute("aria-label",value+". "+help);}div.append(name,data);history.append(div);return div;}
+    function field(label,value,help=""){if(!String(value??"").trim())return;const div=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");div.className="admin-aja-review-field";name.textContent=label;data.textContent=value;if(help){data.setAttribute("aria-label",value+". "+help);}div.append(name,data);history.append(div);return div;}
     if(r.leave_type==="Paternity Leave"){
       const declared=r.calculation?.paternity_declared,verified=r.calculation?.paternity_verified,ctx=r.paternity_context;
       field("Delivery",declared?["","First","Second","Third","Fourth"][declared.delivery]:"HR review required");
@@ -2172,7 +2172,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const append=(label,value,help="",emphasis=false)=>{
         const line=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");
         line.className="leave-preview-credit-row";name.textContent=label;data.textContent=value;
-        if(help){data.title=help;data.setAttribute("aria-label",value+". "+help);}
+        if(help){data.setAttribute("aria-label",value+". "+help);}
         if(emphasis){data.className="leave-preview-credit-value";if(typeof value==="string"&&value.startsWith("-"))data.classList.add("is-negative");}
         line.append(name,data);section.append(line);
         return {line,label:name,value:data};
@@ -2245,7 +2245,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const result=document.createElement("div"),label=document.createElement("strong"),date=document.createElement("span");
       result.className="leave-deferred-result";label.textContent=r.utilization_voided?"Utilization voided":"No credits deducted";
       date.textContent=r.deferred_at?filedText(r.deferred_at):"";
-      if(date.textContent)date.title="Deferred on "+date.textContent;
+      
       result.append(label,date);history.append(result);
     }
     if(r.utilization_confirmed)field("Leave outcome",statusLabel(r));
