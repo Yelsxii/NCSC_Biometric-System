@@ -631,7 +631,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const baseSmall=leaveNoteSmallNumbers.indexOf(base);
       const n=hundreds+(remainder?(baseSmall>=0?baseSmall:leaveNoteTens.indexOf(base)*10+(unit?leaveNoteSmallNumbers.indexOf(unit):0)):0);
       return match+" ("+n+")";
-    });
+    }).trim().replace(/^[a-z]/,letter=>letter.toUpperCase());
   }
   function conciseLeaveNote(message){
     const missingCalendar=message.match(/^Working-day count unavailable: office holiday calendar not verified for (.+?)\. HR must complete Section 6\.C\.?$/i);
@@ -1521,12 +1521,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       periodError.dataset.signature=periodSignature;
       periodError.dataset.balanceWarning=String(balanceWarning||wellnessLimit);
       if(wellnessLimit){
-        const heading=document.createElement("strong"),copy=document.createElement("span"),rule=document.createElement("span");
+        const heading=document.createElement("strong"),copy=document.createElement("span");
         heading.textContent="Wellness Leave limit exceeded";
-        copy.textContent=periodMessage.replace(/^Wellness Leave period limit:\s*/i,"");
-        rule.textContent="CSC MC No. 01, s. 2026, Sec. 3(a): Up to three (3) consecutive days at a time or separate non-consecutive days.";
-        rule.style.marginTop="4px";rule.style.fontSize="10px";
-        periodError.replaceChildren(heading,copy,rule);
+        const count=problem.match(/^Wellness Leave period limit:\s*(\d+(?:\.\d+)?) working days? selected/i)?.[1];
+        copy.textContent=count!=null
+          ?formalLeaveNote("The selected period covers "+count+" working days. Please limit this application to three working days.")+" Under CSC MC No. 01, s. 2026, Section 3(a), consecutive availment is limited to three (3) days."
+          :"Under CSC MC No. 01, s. 2026, Section 3(a), consecutive availment is limited to three (3) days. Please revise the selected dates.";
+        periodError.replaceChildren(heading,copy);
       }else if(balanceWarning){
         const heading=document.createElement("strong"),copy=document.createElement("span");
         heading.textContent="Insufficient available leave days";

@@ -1586,7 +1586,7 @@
 .workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date)>.leave-duration-field{grid-column:auto;min-width:0}
 .workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date)>.leave-duration-field .leave-choice-group[data-mode=segments]{width:100%;max-width:100%}
 .workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date) .paternity-multi-date{min-width:0;width:100%}
-.workspace #leave-pilot-panel #leave-paternity-period-error{margin:0;padding:8px 11px;border:1px solid #eedce0;border-radius:7px;background:#f9eeee;color:#923b45;font:italic 10.5px/1.5 "Segoe UI",Arial,sans-serif;overflow-wrap:anywhere}
+.workspace #leave-pilot-panel #leave-paternity-period-error{margin:0;padding:8px 11px;border:1px solid #eedce0;border-radius:7px;background:#f9eeee;color:#923b45;font:normal 10.5px/1.5 "Segoe UI",Arial,sans-serif;overflow-wrap:anywhere}
 .workspace #leave-pilot-panel #leave-paternity-period-error[hidden]{display:none!important}
 .workspace #leave-pilot-panel #leave-half-day-hint{margin:0;color:#657997;font:normal 10.5px/1.5 "Segoe UI",Arial,sans-serif}
 .workspace #leave-pilot-panel #leave-half-day-hint[hidden]{display:none!important}
