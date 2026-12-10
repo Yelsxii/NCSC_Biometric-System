@@ -578,14 +578,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     // Clear a previous location/illness when the applicable checkbox changes.
     if((location||type==="Sick Leave")&&wrapper.dataset.option&&wrapper.dataset.option!==option)fields.details.value="";
     wrapper.dataset.option=option;
-    const caption=late?"Reason for retrospective filing":location?(abroad?"Country / destination":"Location within the Philippines"):medical?"Specify illness (confidential)":type==="Others"?"Specify other leave type":purposeTypes.has(type)?"Purpose of leave (optional)":"Notes (optional; not printed)";
+    const caption=late?"Reason for retrospective filing":location?(abroad?"Country / destination":"Location within the Philippines"):medical?"Specify illness (confidential)":type==="Others"?"Specify other leave type":"Purpose of leave (optional)";
     const signature=caption+(required?" *":"");
     if(label.textContent!==signature){
       label.textContent=caption;
       if(required){const mark=document.createElement("span");mark.className="required-mark";mark.textContent=" *";label.append(mark);}
     }
     fields.details.required=required;
-    fields.details.placeholder=late?"Brief reason for filing after the leave date":location?(abroad?"Enter country or destination":"Enter city, municipality or province"):medical?"Enter a brief illness description":type==="Others"?"Enter leave type (not monetization or terminal leave)":type==="Wellness Leave"?"Personal wellness or rest and recovery (no medical details needed)":purposeTypes.has(type)?"Specify applicable purpose, if needed":"Add relevant notes for HR, if needed";
+    fields.details.placeholder=late?"Brief reason for filing after the leave date":location?(abroad?"Enter country or destination":"Enter city, municipality or province"):medical?"Enter a brief illness description":type==="Others"?"Enter leave type (not monetization or terminal leave)":type==="Wellness Leave"?"Enter purpose of leave (no medical details needed)":"Enter purpose of leave, if applicable";
     const value=fields.details.value.trim();
     const otherPurpose=type==="Others"&&["monetization","monetization of leave credits","terminal leave"].includes(value.replace(/\s+/g," ").toLowerCase());
     fields.details.setCustomValidity(otherPurpose?"Monetization and terminal leave require separate HR processing.":required&&!value?(late?"Provide a brief reason for retrospective filing.":location?(abroad?"Specify the foreign country or destination.":"Specify the location within the Philippines."):medical?"Specify the illness for Section 6.B.":"Specify the other leave type."):"");
@@ -662,18 +662,59 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     try{const result=await request("leave/credits");if(owner===identity()&&creditOverviewOwner===owner){creditOverview=result;if(activePage()==="leave")refreshForm();}}
     catch(e){if(owner===identity()&&activePage()==="leave")renderCreditSummary(form.elements.leave_type.value);}
   }
+  const limitedEntitlements={"Wellness Leave":"wellness_context","Special Privilege Leave":"spl_context","Solo Parent Leave":"solo_parent_context","Paternity Leave":"paternity_context"};
+  function entitlementEstimate(type,ctx,calc,includesFiling=false,actualAmount=null){
+    if(!limitedEntitlements[type]||!ctx)return null;
+    const paternity=type==="Paternity Leave",verified=!!ctx.verified;
+    const balance=paternity&&[ctx.used,ctx.prior_days].every(Number.isFinite)?7-ctx.used-ctx.prior_days:ctx.balance;
+    const requested=calc?.working_days,charge=actualAmount??requested;
+    const otherReserved=Number.isFinite(ctx.reserved)?ctx.reserved-(includesFiling&&Number.isFinite(requested)?requested:0):null;
+    const valid=!ctx.needs_reconciliation&&!ctx.cutoff_overlap&&!(ctx.legacy_review&&!verified)&&!ctx.error&&
+      Number.isFinite(balance)&&balance>=0&&Number.isFinite(otherReserved)&&otherReserved>=0&&
+      Number.isFinite(charge)&&charge>=0&&charge<=balance-otherReserved&&
+      calc?.mode==="working"&&!calc.working_days_provisional&&!calc.requires_correction&&
+      !calc.compressed_workweek&&!(calc.warnings||[]).some(w=>w.includes("Work calendar changes"))&&
+      (!ctx.certified_cutoff||calc.chargeable_dates?.[0]>ctx.certified_cutoff);
+    return {label:paternity?"Entitlement balance":verified?"Certified balance":"Estimated balance",
+      balance:Number.isFinite(balance)&&!ctx.needs_reconciliation?balance:null,
+      charge:valid?charge:null,remaining:valid?Math.round((balance-charge)*1000)/1000:null,
+      otherReserved:Number.isFinite(otherReserved)&&otherReserved>0?otherReserved:0,reliable:valid,verified};
+  }
   function renderCreditSummary(type){
     const panel=$("leave-credit-summary"),bucket=creditBuckets[type];
     if(!panel)return;
-    panel.hidden=!bucket||["Solo Parent Leave","Special Privilege Leave","Wellness Leave"].includes(type);if(panel.hidden)return;
+    const limited=!!limitedEntitlements[type];
+    panel.hidden=!bucket&&!limited;if(panel.hidden)return;
+    const model=limited?entitlementEstimate(type,quoteResult?.[limitedEntitlements[type]],quoteResult):null;
+    text("lc-employee-heading",limited?(type==="Paternity Leave"?"Leave entitlement":type+" credits"):"Leave credits");
+    text("lc-employee-balance-label",limited?(model?.label||"Balance before filing"):"Certified balance");
+    const reserved=$("lc-employee-reserved");reserved.hidden=true;
+    if(limited){
+      const pending=quotePending?"Calculating…":!form.elements.start_date.value?"Select dates":"Review needed";
+      const fmt=n=>n==null?pending:adjustmentDays(n);
+      text("lc-employee-balance",fmt(model?.balance));
+      text("lc-employee-charge",fmt(model?.charge));
+      text("lc-employee-remainder",fmt(model?.remaining));
+      const note=$("lc-employee-note");
+      note.textContent=model&&!model.verified?"Subject to HR verification.":"";note.hidden=!note.textContent;
+      if(model?.otherReserved>0){reserved.hidden=false;text("lc-employee-reserved-value",fmt(model.otherReserved));}
+      for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){
+        const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",/needed|Calculating|Select dates/.test(node.textContent));
+      }
+      $("lc-forced-summary").hidden=true;
+      return;
+    }
     const row=creditOverviewOwner===identity()?creditOverview?.balances?.find(r=>r.bucket===bucket):null;
     const quoted=quoteResult?.credit_preview;
     const current=quoted?.bucket===bucket?quoted:null;
     const snap=current?{balance:current.balance,as_of:current.as_of,needs_reconciliation:current.needs_reconciliation}:row?.snapshot;
     $("lc-employee-year").textContent="";
-    text("lc-employee-balance",creditFormat(snap?.balance));
+    text("lc-employee-balance",snap?.balance==null?"Review needed":adjustmentDays(snap.balance));
+    $("lc-employee-balance").classList.toggle("lc-credit-text-value",snap?.balance==null);
+    text("lc-employee-charge",current?.requested==null?quotePending?"Calculating…":"Review needed":adjustmentDays(current.requested));
+    $("lc-employee-charge").classList.toggle("lc-credit-text-value",current?.requested==null);
     const hasDates=!!form.elements.start_date.value&&!!form.elements.end_date.value;
-    text("lc-employee-remainder",current?.projected!=null?creditFormat(current.projected):!hasDates?"Select dates":quotePending?"Calculating…":"Review needed");
+    text("lc-employee-remainder",current?.projected!=null?adjustmentDays(current.projected):!hasDates?"Select dates":quotePending?"Calculating…":"Review needed");
     const note=$("lc-employee-note");
     const balanceDetail=snap?.balance==null?"No certified balance available.":"Last certified balance"+(snap.as_of?" as of "+dateText(snap.as_of):"")+(snap.needs_reconciliation?". An earlier approved filing requires reconciliation.":".");
     $("lc-employee-balance").setAttribute("aria-label",creditFormat(snap?.balance)+". "+balanceDetail);
@@ -1429,8 +1470,21 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const hint=$("leave-allocation-hint"),message=mother?"Submit a signed Form 6a and applicable supporting documents to HR.":allocation?"Present the approved Form 6a and requested dates to HR.":"";
     if(hint.textContent!==message)hint.textContent=message;
   }
+  function renderDateChips(container,days){
+    const ranges=[];
+    for(const day of [...new Set(days||[])].sort()){
+      const last=ranges.at(-1);
+      if(last&&Date.parse(day)-Date.parse(last.end)===86400000)last.end=day;
+      else ranges.push({start:day,end:day});
+    }
+    container.replaceChildren();
+    for(const range of ranges){
+      const chip=document.createElement("span");chip.className="aja-ticket-date-chip";
+      chip.textContent=filingDates({start_date:range.start,end_date:range.end,session:"full"});container.append(chip);
+    }
+  }
   function renderLeaveSummaryPeriod(intermittent,calculated,type){
-    const shortWorkingLeave=["Wellness Leave","Special Privilege Leave","Paternity Leave","Solo Parent Leave"].includes(type);
+    const shortWorkingLeave=["Wellness Leave","Special Privilege Leave","Paternity Leave","Solo Parent Leave","Special Emergency (Calamity) Leave"].includes(type);
     const useChips=intermittent||shortWorkingLeave;
     const planned=intermittent?paternitySelectedDates:calculated&&quoteResult?.mode==="working"&&!quoteResult.requires_correction&&Array.isArray(quoteResult.chargeable_dates)?quoteResult.chargeable_dates:[];
     const estimated=!intermittent&&calculated&&quoteResult?.working_days_provisional;
@@ -1572,11 +1626,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     text("leave-summary-working-dates-label",quoteResult?.working_days_provisional?"Estimated working dates":"Chargeable working dates");
     text("leave-summary-working-dates-value",workingLabel);
     const ctx=quoteResult?.paternity_context;
-    $("leave-paternity-availability").hidden=!(paternity&&ctx);
+    $("leave-paternity-availability").hidden=true;
     text("leave-paternity-summary-remaining",paternity&&ctx?remainingWorkingDaysText(ctx.remaining):"");
     const advisory=$("leave-paternity-summary-advisory");advisory.textContent=paternity&&ctx?[(ctx.legacy_review?"Earlier records require HR review.":""),(ctx.delivery_date_review?"Changed delivery date requires HR verification.":"")].filter(Boolean).join(" "):"";advisory.hidden=!advisory.textContent;
     const soloCtx=wellness?quoteResult?.wellness_context:spl?quoteResult?.spl_context:quoteResult?.solo_parent_context;
-    $("leave-solo-parent-summary").hidden=!((soloParent||spl||wellness)&&soloCtx);
+    $("leave-solo-parent-summary").hidden=true;
     text("leave-solo-parent-summary-label",soloCtx?.verified?"Remaining leave days":"Estimated remaining days");
     text("leave-solo-parent-remaining",(soloParent||spl||wellness)&&soloCtx?remainingWorkingDaysText(soloCtx.remaining):"—");
     renderCreditSummary(d.leave_type);
@@ -2165,7 +2219,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(declared?.maternity_end)field("Declared maternity leave end",dateText(declared.maternity_end));
       if(r.calculation?.paternity_batch){const group=r.calculation.paternity_batch;field("Intermittent filing group",group);const related=rows.filter(x=>x.reference!==r.reference&&x.paternity_batch===group&&x.employee_code===r.employee_code);if(related.length){const section=document.createElement("div");section.className="leave-paternity-related";const title=document.createElement("span");title.textContent="Related forms";section.append(title);for(const item of related){const button=document.createElement("button");button.type="button";button.className="button outline";button.textContent=period(item)+" · "+statusLabel(item);button.addEventListener("click",()=>open(item.reference));section.append(button);}history.append(section);}}
       if(r.retrospective_paternity)field("Filing timing","Retrospective filing");
-      if(ctx&&!ctx.needs_reconciliation)field("Remaining leave days",ctx.remaining+" working days");
+      if(r.utilization_confirmed&&ctx&&!ctx.needs_reconciliation)field("Remaining entitlement",remainingWorkingDaysText(ctx.remaining));
       if(verified?.window_end)field("Authorized period",verified.window_start?dateText(verified.window_start)+" – "+dateText(verified.window_end):"Until "+dateText(verified.window_end));
       else if(verified?.window_start)field("Authorized from",dateText(verified.window_start));
       if(admin&&!verified&&["pending","recommended"].includes(r.status))createPaternityReview(r,history);
@@ -2175,7 +2229,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(r.leave_type==="Solo Parent Leave"){
       const ctx=r.solo_parent_context;
       if(r.retrospective_solo_parent)field("Filing timing","Retrospective filing");
-      if(ctx&&!ctx.needs_reconciliation)field("Remaining leave days",remainingWorkingDaysText(ctx.remaining));
+      if(r.utilization_confirmed&&ctx&&!ctx.needs_reconciliation)field("Remaining entitlement",remainingWorkingDaysText(ctx.remaining));
       if(ctx?.needs_reconciliation)field("Review status","Annual balance reconciliation required");
       if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
       if(r.utilization_confirmed)field("Actual utilized days",r.calculation?.verified_utilization_days??"—");
@@ -2235,33 +2289,39 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     };
     const live=["pending","recommended"].includes(r.status)&&!!m;
     const openPeriod=["pending","recommended","approval_recorded"].includes(r.status)&&!r.utilization_confirmed&&!r.cancellation_requested;
-    const annualCtx=r.leave_type==="Wellness Leave"?r.wellness_context:r.leave_type==="Special Privilege Leave"?r.spl_context:null;
-    const annualEstimate=!!annualCtx&&openPeriod&&!(admin&&(r.can_approve_and_complete||r.can_confirm_utilization));
+    const annualCtx=r[limitedEntitlements[r.leave_type]];
+    const usesSharedAdjustment=admin&&["Wellness Leave","Special Privilege Leave"].includes(r.leave_type)&&(r.can_approve_and_complete||r.can_confirm_utilization);
+    const annualEstimate=!!limitedEntitlements[r.leave_type]&&openPeriod&&!usesSharedAdjustment;
     if(annualEstimate){
-      const credit=group(r.leave_type+" credits");
-      const calc=r.calculation||{},amount=calc.working_days;
-      const reliable=annualCtx.verified&&!annualCtx.needs_reconciliation&&!annualCtx.cutoff_overlap&&
-        Number.isFinite(annualCtx.balance)&&Number.isFinite(amount)&&amount>0&&amount<=annualCtx.balance&&
-        !calc.working_days_provisional&&!calc.requires_correction&&calc.mode==="working"&&
-        (!annualCtx.certified_cutoff||calc.chargeable_dates?.[0]>annualCtx.certified_cutoff);
-      credit("Certified balance",annualCtx.verified&&Number.isFinite(annualCtx.balance)?adjustmentDays(annualCtx.balance):"Review needed");
-      credit("Estimated deduction",reliable?adjustmentDays(amount):"Review needed");
-      credit("Estimated remaining",reliable?adjustmentDays(Math.round((annualCtx.balance-amount)*1000)/1000):"Review needed","Projected balance after this filing only. No actual deduction until utilization is confirmed.",reliable);
-      const otherReserved=Math.max(0,annualCtx.reserved-(r.status==="approval_recorded"&&Number.isFinite(amount)?amount:0));
-      if(reliable&&otherReserved>0)credit("Other reserved days",adjustmentDays(otherReserved));
+      const credit=group(r.leave_type+(r.leave_type==="Paternity Leave"?" entitlement":" credits"));
+      const model=entitlementEstimate(r.leave_type,annualCtx,r.calculation,r.status==="approval_recorded");
+      const fmt=n=>n==null?"Review needed":adjustmentDays(n);
+      credit(model?.label||"Balance before filing",fmt(model?.balance));
+      const deduction=credit("Estimated deduction",fmt(model?.charge));
+      const remaining=credit("Estimated remaining",fmt(model?.remaining),"Projected balance after this filing only. No actual deduction until utilization is confirmed.",!!model?.reliable);
+      if(model?.otherReserved>0)credit("Other reserved days",adjustmentDays(model.otherReserved));
+      if(model&&!model.verified)credit("Verification","Subject to HR review");
+      if(admin&&paternityActual?.reference===r.reference){
+        const update=()=>{
+          const amount=paternityActual.boxes.filter(b=>b.checked).length*(r.session==="full"?1:.5);
+          const actual=entitlementEstimate(r.leave_type,annualCtx,r.calculation,true,amount);
+          deduction.value.textContent=fmt(actual?.charge);remaining.value.textContent=fmt(actual?.remaining);
+        };
+        paternityActual.boxes.forEach(b=>b.addEventListener("change",update));
+      }
     }
     if(!annualEstimate&&(q||m||(admin&&["Sick Leave","Special Privilege Leave","Wellness Leave"].includes(r.leave_type)&&(r.can_approve_and_complete||r.can_confirm_utilization)))&&r.status!=="deferred"){
       const vl=q?.bucket==="vacation"||!!m;
       const credit=group(vl?"Vacation Leave credits":(q?.label||(["Sick Leave","Special Privilege Leave","Wellness Leave"].includes(r.leave_type)?r.leave_type:"Leave"))+" credits");
       if(!createSickAdjustment(r,credit.section,credit.heading,credit)){
       const balanceHelp=q?.balance==null?"No certified balance available.":"Certified balance"+(q.as_of?" as of "+dateText(q.as_of):"")+(live?".": " recorded in the filing calculation; may not be the current balance.");
-      credit(live?"Last certified balance":"Balance at filing/review",q?.balance==null?"Not available":creditFormat(q.balance),balanceHelp);
+      credit(live?"Certified balance":"Balance at filing/review",q?.balance==null?"Review needed":adjustmentDays(q.balance),balanceHelp);
       const charge=q?.requested??(!r.calculation?.working_days_provisional&&!r.calculation?.requires_correction&&vl?r.calculation?.vl_charge_estimate:null);
       if(openPeriod){
         credit("Estimated deduction",charge==null?"Review needed":count(charge)+(Number(charge)===1?" day":" days"),"No actual deduction until utilization is confirmed.");
         if(q?.vacation_fallback>0)credit("Estimated VL fallback",count(q.vacation_fallback)+" days","Sick Leave credits are exhausted first; subject to HR verification.");
         const estimate=q?.projected;
-        credit("Estimated remaining",estimate!=null&&!q?.needs_reconciliation&&!r.calculation?.requires_correction?creditFormat(estimate):"Review needed","Projected balance after this filing only, using the displayed certified balance; excludes other pending requests. Not an actual deduction.",estimate!=null&&!q?.needs_reconciliation&&!r.calculation?.requires_correction);
+        credit("Estimated remaining",estimate!=null&&!q?.needs_reconciliation&&!r.calculation?.requires_correction?adjustmentDays(estimate):"Review needed","Projected balance after this filing only, using the displayed certified balance; excludes other pending requests. Not an actual deduction.",estimate!=null&&!q?.needs_reconciliation&&!r.calculation?.requires_correction);
       }else if(r.utilization_confirmed&&r.calculation?.verified_credit_split){
         const split=r.calculation.verified_credit_split;
         credit("Deducted from SL",count(split.sick)+" days","Verified utilization recorded.");
@@ -2269,7 +2329,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         if(split.unpaid>0)credit("Authorized without pay",count(split.unpaid)+" days");
         if(r.calculation?.verified_utilization_days!=null)credit("Actual utilization",count(r.calculation.verified_utilization_days)+" days");
       }else if(r.utilization_confirmed&&charge!=null){
-        credit("Deducted for this leave",count(charge)+(Number(charge)===1?" day":" days"),"Verified utilization recorded.");
+        credit("Deducted for this leave",adjustmentDays(r.calculation?.verified_utilization_days??charge),"Verified utilization recorded.");
       }
       }
     }
@@ -2297,7 +2357,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       history.append(note.conflictNote);
     }
     if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);
-    else if(!mappedDetailTypes.has(r.leave_type))field(r.retrospective_solo_parent||r.retrospective_paternity?"Reason for retrospective filing":"Employee notes",r.details);
+    else if(!mappedDetailTypes.has(r.leave_type))field(r.retrospective_solo_parent||r.retrospective_paternity?"Reason for retrospective filing":"Purpose of leave",r.details);
     if((isAllocation(r.leave_type,r.details)||r.leave_type===allocationLabel)&&!r.maternity_verified)field("Allocation verification","Approved CS Form 6a, recipient and remaining days must be verified by HR.");
     // Historical recommendation remains in the audit record, not a current workflow stage.
     if(r.status==="disapproval_recorded")field("Internal note",r.review_note);
@@ -2368,7 +2428,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       selected=r;
       const status=$("leave-review-status");status.dataset.status=statusKey(r);status.textContent=statusLabel(r);
       text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);text("leave-review-dates",filingDates(r));
-      const chargeable=(intermittentDates(r)||r.form_working_dates?.length)? "":workingDatesLabel(r.calculation,r.start_date,r.end_date);
+      const exact=intermittentDates(r)||r.form_working_dates;
+      const dateNode=$("leave-review-dates");
+      dateNode.classList.toggle("leave-review-date-chips",!!exact?.length);
+      if(exact?.length){
+        renderDateChips(dateNode,exact);
+        if(r.session!=="full"){const session=document.createElement("span");session.className="leave-review-date-session";session.textContent=r.session==="am"?"Half-day AM":"Half-day PM";dateNode.append(session);}
+      }
+      const chargeable=exact?.length?"":workingDatesLabel(r.calculation,r.start_date,r.end_date);
       const workingField=$("leave-review-working-dates");
       workingField.hidden=!chargeable;
       text("leave-review-working-dates-label",r.calculation?.working_days_provisional?"Estimated working dates":"Chargeable working dates");
