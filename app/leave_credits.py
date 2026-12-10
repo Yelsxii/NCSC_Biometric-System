@@ -688,7 +688,7 @@ def case_benefits(con,code,year,*,through=None):
     rows=con.execute("""SELECT a.reference,a.leave_type,a.details,a.start_date,a.end_date,a.status,
         c.calculation_json FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
         WHERE a.employee_code=? AND (a.leave_type='Paternity Leave' OR (a.start_date<=? AND a.end_date>=?))
-        ORDER BY a.start_date DESC,a.end_date DESC,a.reference DESC""",(code,end,start))
+        ORDER BY a.start_date DESC,a.end_date DESC,a.rowid DESC""",(code,end,start))
     for row in rows:
         label=row["leave_type"]
         if label=="Others":
@@ -743,7 +743,7 @@ def case_benefits(con,code,year,*,through=None):
                 case["status"]="disapproved"
             elif status not in ("pending","recommended","returned","cancelled","deferred"):
                 case["status"]="needs_review"
-        outcome=con.execute("""SELECT action,created_at FROM leave_application_events WHERE reference=?
+        outcome=con.execute("""SELECT action FROM leave_application_events WHERE reference=?
             AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed','utilization_voided')
             ORDER BY rowid DESC LIMIT 1""",(row["reference"],)).fetchone()
         if outcome and status in ("approval_recorded","recommended"):
@@ -777,7 +777,8 @@ def case_benefits(con,code,year,*,through=None):
                 case["status"]="void_pending"
             elif case["status"]=="cancellation_requested" and outcome:
                 try:
-                    stamp=datetime.fromisoformat(outcome["created_at"].replace("Z","+00:00"))
+                    event=con.execute("""SELECT created_at FROM leave_application_events WHERE reference=? AND action='cancellation_requested' ORDER BY rowid DESC LIMIT 1""",(row["reference"],)).fetchone()
+                    stamp=datetime.fromisoformat(event["created_at"].replace("Z","+00:00"))
                     if stamp.tzinfo is None:
                         stamp=stamp.replace(tzinfo=timezone.utc)
                     if datetime.now(timezone.utc)>=stamp+timedelta(days=7):
@@ -807,13 +808,14 @@ def case_benefits(con,code,year,*,through=None):
             paternity["delivery_cases"].append({"delivery":number,"linked":True,"review_required":True})
     for group in groups.values():
         if group["filings"]:
+            latest_study=next((f for f in group["filings"] if not f["hr_archived"] and not f["employee_archived"]),None) if group["key"]=="study" else None
             group["filings"].sort(key=lambda r:CASE_STATUS_PRIORITY.get(r["status"],99))
             current=[f for f in group["filings"] if not f["historical"]]
             group["status"]=current[0]["status"] if current else "as_applicable"
             if group["key"]=="study":
                 visible=[f for f in group["filings"] if not f["hr_archived"] and not f["employee_archived"]]
                 active=[f for f in visible if not f["historical"] and f["status"]!="utilization_confirmed"]
-                last=max(visible,key=lambda f:(f["start_date"],f["reference"]),default=None)
+                last=latest_study
                 group["status"]=(active[0] if active else last)["status"] if active or last else "as_applicable"
     return list(groups.values())
 
