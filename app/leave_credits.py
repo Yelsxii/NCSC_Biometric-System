@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 from app.paternity_policy import case_context as paternity_case_context
+from app.solo_parent_policy import annual_context as solo_parent_context
 from app.forced_leave import forced_summary, latest_forced, qualifying_days
 from app.leave_sources import overview as source_overview, baseline_rows, matched_baseline, july_annual_usage, source_name_owner
 import hashlib
@@ -81,13 +82,14 @@ def balances(con,code,year,include_history=False):
     for bucket in eligible_buckets(category):
         keyyear=year if bucket in ANNUAL_CAP else 0
         snap=latest(con,code,bucket,keyyear)
+        solo=solo_parent_context(con,code,keyyear,snap) if bucket=="solo_parent" else None
         if snap:
-            snap["needs_reconciliation"]=has_unreconciled_approval(con,code,bucket,keyyear,snap)
+            snap["needs_reconciliation"]=solo["needs_reconciliation"] if solo else has_unreconciled_approval(con,code,bucket,keyyear,snap)
             if not include_history:
                 snap.pop("reference",None)
                 snap.pop("id",None)
                 snap.pop("recorded_at",None)
-        result.append({"bucket":bucket,"label":BUCKETS[bucket],"year":keyyear,"snapshot":snap,"annual_limit":ANNUAL_CAP.get(bucket)})
+        result.append({"bucket":bucket,"label":BUCKETS[bucket],"year":keyyear,"snapshot":snap,"annual_limit":ANNUAL_CAP.get(bucket),**({"solo_parent":solo} if solo else {})})
     return result
 
 def reconciliation_preview(con, code, snapshot, *, through=None):
@@ -649,6 +651,8 @@ def undo_credit(payload,actor):
         return undo_credit_in_transaction(con,payload,actor)
 
 def credit_quote(con,code,leave_type,start,end,calculation):
+    if leave_type=="Solo Parent Leave":
+        return calculation  # Actual usage is derived from audited filing outcomes.
     bucket=TYPE_BUCKET.get(leave_type)
     if not bucket or code is None:
         return calculation
