@@ -227,7 +227,10 @@ def test_paternity_employee_hr_dtr_workflow(admin):
     with closing(connect()) as db:
         ctx=case_context(db,code,2)
         assert ctx["used"]==3 and ctx["reserved"]==0 and ctx["remaining"]==4
-        assert set(maternity_filing_days(db,code,"2025-11-12","2025-11-13","2026-12-10"))=={"2025-11-12","2025-11-13"}
+        # DTR retrieval uses [start, end), just like _monitor_days.
+        assert set(maternity_filing_days(db,code,"2025-11-12","2025-11-14","2026-12-10"))=={"2025-11-12","2025-11-13"}
+        assert set(maternity_filing_days(db,code,"2025-11-13","2025-11-14","2026-12-10"))=={"2025-11-13"}
+        assert not maternity_filing_days(db,code,"2025-11-14","2025-11-15","2026-12-10")
         assert db.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]==credits
 
 
