@@ -1914,12 +1914,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     paternityActual={reference:row.reference,boxes};
     section.addEventListener("change",()=>{$("leave-outcome-verified").checked=false;syncOutcomeActions();});
   }
+  function approvalAttendanceClear(row=selected){
+    return !row?.can_approve_and_complete||!Object.keys(row.approval_attendance_conflicts||{}).length;
+  }
   function updateReviewActions(){
     if(!admin)return;
     const checked=$("leave-certification-verified").checked;
     dialog.querySelectorAll("[data-leave-action]").forEach(b=>{
       const a=b.dataset.leaveAction;
-      b.disabled=busy||!!deferContext||!availableReviewAction(a)||(a.startsWith("record_")&&!checked)||(a==="record_approved"&&(!sickAdjustmentValid()||!maternityReady()||!paternityReady()));
+      b.disabled=busy||!!deferContext||!availableReviewAction(a)||(a.startsWith("record_")&&!checked)||(a==="record_approved"&&(!sickAdjustmentValid()||!maternityReady()||!paternityReady()||!approvalAttendanceClear()));
     });
     $("leave-review-back").disabled=busy;
     if(maternityDraft?.save)maternityDraft.save.disabled=busy||!maternityReady()||!maternityDraft.verify.checked;
@@ -2061,6 +2064,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         mandatory("Compliance after leave",estimate?count(estimate.used)+"/5":"Review needed",estimate?help:"A reliable estimate requires verified qualifying dates and an annual compliance baseline.",!!estimate);
       }
       if(admin&&(m.needs_reconciliation||m.uncertain))mandatory("Prior leave records","Review needed",verificationHelp);
+    }
+    if(admin&&r.can_approve_and_complete&&!approvalAttendanceClear(r)){
+      const note=document.createElement("p");note.className="maternity-review-note";note.setAttribute("role","alert");
+      const conflicts=Object.entries(r.approval_attendance_conflicts);
+      note.textContent="Attendance conflict: "+conflicts.map(([day,sources])=>dateText(day)+" ("+sources.join(", ")+")").join("; ")+". Verify attendance or return for correction.";
+      history.append(note);
     }
     if(purposeTypes.has(r.leave_type))field("Purpose of leave",r.details);
     else if(!mappedDetailTypes.has(r.leave_type))field(r.retrospective_solo_parent||r.retrospective_paternity?"Reason for retrospective filing":"Employee notes",r.details);
@@ -2481,6 +2490,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     if(!admin||action==="return"||!availableReviewAction(action)||(action==="record_approved"&&!sickAdjustmentValid()))return;
     const checked=$("leave-certification-verified").checked;
+    if(action==="record_approved"&&!approvalAttendanceClear()){error("leave-review-error","Verify conflicting attendance or return the application for correction.");return;}
     if(action==="record_approved"&&!paternityReady()){error("leave-review-error","Resolve the delivery record or leave-day conflict before approval.");return;}
     if(action==="record_approved"&&!maternityReady()){error("leave-review-error","Complete maternity entitlement verification.");return;}
     if(action.startsWith("record_")&&!checked){
