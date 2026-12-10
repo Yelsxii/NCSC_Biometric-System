@@ -675,7 +675,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       calc?.mode==="working"&&!calc.working_days_provisional&&!calc.requires_correction&&
       !calc.compressed_workweek&&!(calc.warnings||[]).some(w=>w.includes("Work calendar changes"))&&
       (!ctx.certified_cutoff||calc.chargeable_dates?.[0]>ctx.certified_cutoff);
-    return {label:paternity?"Entitlement balance":verified?"Certified balance":"Estimated balance",
+    const certified=verified&&!!ctx.certified_cutoff;
+    return {label:paternity?"Entitlement balance":certified?"Certified balance":verified?"Entitlement balance":"Estimated balance",
       balance:Number.isFinite(balance)&&!ctx.needs_reconciliation?balance:null,
       charge:valid?charge:null,remaining:valid?Math.round((balance-charge)*1000)/1000:null,
       otherReserved:Number.isFinite(otherReserved)&&otherReserved>0?otherReserved:0,reliable:valid,verified};
@@ -2401,6 +2402,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       clearMaternitySelects();selected=null;sickAdjustment=null;maternityDraft=null;maternityOutcome=null;closeLeavePreview();
       const listedRow=rows.find(row=>row.reference===reference);
       text("leave-review-reference",reference);text("leave-review-employee",listedRow?.employee_name);text("leave-review-dates",filingDates(listedRow));
+      $("leave-review-dates").classList.remove("leave-review-date-chips");
       const initialStatus=$("leave-review-status");
       initialStatus.dataset.status=listedRow?statusKey(listedRow):"pending";
       initialStatus.textContent=listedRow?statusLabel(listedRow):"Loading";
@@ -2440,6 +2442,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       workingField.hidden=!chargeable;
       text("leave-review-working-dates-label",r.calculation?.working_days_provisional?"Estimated working dates":"Chargeable working dates");
       text("leave-review-working-dates-value",chargeable);
+      const chargeableNode=$("leave-review-working-dates-value");
+      const chipChargeable=!!chargeable&&r.leave_type==="Special Emergency (Calamity) Leave"&&Array.isArray(r.calculation?.chargeable_dates)&&r.calculation.chargeable_dates.length<=5;
+      chargeableNode.classList.toggle("leave-review-date-chips",chipChargeable);
+      if(chipChargeable)renderDateChips(chargeableNode,r.calculation.chargeable_dates);
       showReviewHistory(r);
       error("leave-review-error","");
       if(admin)error("leave-outcome-error","");
