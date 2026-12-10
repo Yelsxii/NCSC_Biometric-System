@@ -674,7 +674,7 @@ CASE_BENEFITS = (
     ("other","Others"),
 )
 CASE_STATUS_PRIORITY={"ongoing":0,"scheduled":1,"pending":2,"recommended":3,
-                      "cancellation_requested":0,"period_ended":4,"utilization_confirmed":5,"needs_review":6,"returned":7,"disapproved":8,"cancelled":9,"deferred":9,"voided":9}
+                      "cancellation_requested":0,"cancellation_overdue":0,"void_pending":0,"period_ended":4,"utilization_confirmed":5,"needs_review":6,"returned":7,"disapproved":8,"cancelled":9,"deferred":9,"voided":9}
 
 def case_benefits(con,code,year,*,through=None):
     """Read-only HR view. A recorded approval is not proof of actual utilization.
@@ -743,7 +743,7 @@ def case_benefits(con,code,year,*,through=None):
                 case["status"]="disapproved"
             elif status not in ("pending","recommended","returned","cancelled","deferred"):
                 case["status"]="needs_review"
-        outcome=con.execute("""SELECT action FROM leave_application_events WHERE reference=?
+        outcome=con.execute("""SELECT action,created_at FROM leave_application_events WHERE reference=?
             AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed','utilization_voided')
             ORDER BY rowid DESC LIMIT 1""",(row["reference"],)).fetchone()
         if outcome and status in ("approval_recorded","recommended"):
@@ -769,6 +769,21 @@ def case_benefits(con,code,year,*,through=None):
                 case["paternity_review_required"]=not bool(pcalc.get("paternity_verified"))
             except (ValueError,TypeError,AttributeError):
                 case["paternity_review_required"]=True
+        if key=="study":
+            # Match the authoritative filing lifecycle. Never treat a completed
+            # contract as a new annual grant or an unverified balance.
+            from app.filing_void import void_state
+            if void_state(con,"leave",row["reference"],False)["void_requested"]:
+                case["status"]="void_pending"
+            elif case["status"]=="cancellation_requested" and outcome:
+                try:
+                    stamp=datetime.fromisoformat(outcome["created_at"].replace("Z","+00:00"))
+                    if stamp.tzinfo is None:
+                        stamp=stamp.replace(tzinfo=timezone.utc)
+                    if datetime.now(timezone.utc)>=stamp+timedelta(days=7):
+                        case["status"]="cancellation_overdue"
+                except (ValueError,TypeError,AttributeError):
+                    pass
         # Archive is a presentation choice, not cancellation or credit restoration.
         # Closed unused filings remain accessible as history but cannot light up a current benefit.
         case["historical"]=case["status"] in ("returned","disapproved","cancelled","deferred","voided") or case["hr_archived"] or case["employee_archived"]
@@ -795,6 +810,11 @@ def case_benefits(con,code,year,*,through=None):
             group["filings"].sort(key=lambda r:CASE_STATUS_PRIORITY.get(r["status"],99))
             current=[f for f in group["filings"] if not f["historical"]]
             group["status"]=current[0]["status"] if current else "as_applicable"
+            if group["key"]=="study":
+                visible=[f for f in group["filings"] if not f["hr_archived"] and not f["employee_archived"]]
+                active=[f for f in visible if not f["historical"] and f["status"]!="utilization_confirmed"]
+                last=max(visible,key=lambda f:(f["start_date"],f["reference"]),default=None)
+                group["status"]=(active[0] if active else last)["status"] if active or last else "as_applicable"
     return list(groups.values())
 
 def admin_credits(code=None,year=None):
