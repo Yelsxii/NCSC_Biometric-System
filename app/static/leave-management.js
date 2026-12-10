@@ -1529,12 +1529,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const active=reasonAction;
     const cancel=$("leave-review-back"),actions=$("leave-review-actions");
     actions.prepend(cancel);
-    cancel.hidden=!active;
+    cancel.hidden=true;
     dialog.toggleAttribute("data-review-confirming",!!active);
     for(const b of dialog.querySelectorAll("[data-leave-action]")){
       const a=b.dataset.leaveAction;
       const available=availableReviewAction(a);
-      b.hidden=!available||!!active&&active!==a;
+      b.hidden=!available||!!active&&active!==a&&a!=="return";
       b.textContent=active===a&&a==="record_disapproved"?"Confirm disapproval":reviewActionLabels[a];
       b.toggleAttribute("data-review-confirm",active===a);
     }
@@ -1549,21 +1549,21 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(maternity.kind==="exception")requirements.push("Authorized exceptional determination");
     }
     const requiresDocuments=!!requirements.length;
-    const combined=!!selected?.can_approve_and_complete&&active!=="record_disapproved";
+    const combined=!!selected?.can_approve_and_complete;
     syncSickException();
     const certificationText=$("leave-certification-text");
-    const confirmation=selected?.leave_type==="Solo Parent Leave"&&active!=="record_disapproved"
-      ?(combined?"I verified the signed application, valid Solo Parent ID, eligibility and all filed absence dates.":"I verified the signed application, valid Solo Parent ID and applicable eligibility requirements.")
-      :selected?.leave_type==="Paternity Leave"&&active!=="record_disapproved"
-      ?(combined?"I verified the signed application, eligibility, prior availments, leave period and all filed absence dates.":"I verified the signed application, eligibility, prior availments and applicable leave period.")
+    const confirmation=selected?.leave_type==="Solo Parent Leave"
+      ?(combined?"I verified the signed decision and, if approving, the valid Solo Parent ID, eligibility and all filed absence dates.":"I verified the signed decision and, if approving, the valid Solo Parent ID and eligibility requirements.")
+      :selected?.leave_type==="Paternity Leave"
+      ?(combined?"I verified the signed decision and, if approving, eligibility, prior availments, leave period and all filed absence dates.":"I verified the signed decision and, if approving, eligibility, prior availments and applicable leave period.")
       :combined
       ?(requiresDocuments?"I verified the signed decision and, if approving, all filed absence dates and required supporting documents.":"I verified the signed decision and, if approving, all filed absence dates.")
-      :(requiresDocuments&&active!=="record_disapproved"?"I verified the signed decision and, if approving, the required supporting documents.":"I verified the final decision on the signed application.");
+      :(requiresDocuments?"I verified the signed decision and, if approving, the required supporting documents.":"I verified the final decision on the signed application.");
     if(certificationText.textContent!==confirmation){
       $("leave-certification-verified").checked=false;
       certificationText.textContent=confirmation;
     }
-    $("leave-supporting-list").hidden=["Paternity Leave","Solo Parent Leave"].includes(selected?.leave_type)||!requiresDocuments||!availableReviewAction("record_approved")||!!active;
+    $("leave-supporting-list").hidden=["Paternity Leave","Solo Parent Leave"].includes(selected?.leave_type)||!requiresDocuments||!availableReviewAction("record_approved");
     $("leave-supporting-list").textContent=[...new Set(requirements)].map(item=>formalLeaveNote(item).replace(/\.?$/,".")).join(" ");
   }
   let sickAdjustment=null,maternityDraft=null,maternityOutcome=null,paternityDraft=null,paternityActual=null;
@@ -1586,7 +1586,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function syncSickException(){
     if(!admin||!sickAdjustment)return;
     const a=sickAdjustment;
-    const active=!reasonAction&&selected?.reference===a.row.reference&&(selected?.can_approve_and_complete||selected?.can_confirm_utilization);
+    const active=selected?.reference===a.row.reference&&(selected?.can_approve_and_complete||selected?.can_confirm_utilization);
     a.trigger.hidden=!active||!a.adjustable;
     a.panel.hidden=!active||(a.adjustable?!a.expanded:!a.showReadOnlyPanel);
     a.trigger.setAttribute("aria-expanded",String(!a.panel.hidden));
@@ -1959,10 +1959,21 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   if(admin){
     $("leave-certification-verified").addEventListener("change",updateReviewActions);
     $("leave-review-note").addEventListener("input",updateReviewActions);
-    $("leave-review-back").addEventListener("click",()=>{
+    const dismissDisapproval=(restore=false)=>{
+      if(!reasonAction||busy)return;
       const prior=reasonAction;
-      animateFilingChange(dialog.querySelector(".admin-aja-review-panel"),()=>{resetLeaveReason();error("leave-review-error","");updateReviewActions();});
-      if(prior)dialog.querySelector('[data-leave-action="'+prior+'"]')?.focus({preventScroll:true});
+      animateFilingChange($("leave-review-actions"),()=>{resetLeaveReason();error("leave-review-error","");updateReviewActions();});
+      if(restore)dialog.querySelector('[data-leave-action="'+prior+'"]')?.focus({preventScroll:true});
+    };
+    $("leave-review-back").addEventListener("click",()=>dismissDisapproval(true));
+    dialog.addEventListener("pointerdown",e=>{
+      if(reasonAction&&!$("leave-review-actions").contains(e.target))dismissDisapproval();
+    });
+    dialog.addEventListener("keydown",e=>{
+      if(e.key==="Escape"&&reasonAction&&!busy){e.preventDefault();e.stopPropagation();dismissDisapproval(true);}
+    });
+    $("leave-certification-verified").addEventListener("change",()=>{
+      if(!$("leave-certification-verified").checked)dismissDisapproval();
     });
   }
   function closeReviewCreditTooltip(){
@@ -2528,16 +2539,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     // Approve records the verified signed decision; Return has its own modal.
     if(reasonActions.has(action)&&reasonAction!==action){
-      animateFilingChange(dialog.querySelector(".admin-aja-review-panel"),()=>{
-        resetLeaveReason();reasonAction=action;
-        $("leave-review-note-label").textContent="Internal note (optional)";
-        $("leave-review-note").placeholder="Optional internal note";
-        $("leave-reason-field").hidden=false;
+      animateFilingChange($("leave-review-actions"),()=>{
+        reasonAction=action;
+        $("leave-reason-field").hidden=true;
+        $("leave-review-note").value="";
         syncReviewChoice();updateReviewActions();error("leave-review-error","");
       });
-      $("leave-review-note").focus({preventScroll:true});return;
+      return;
     }
-    const payload={action,note:reasonActions.has(action)?$("leave-review-note").value.trim():"",
+    const payload={action,note:"",
       signed_decision_verified:action.startsWith("record_")&&checked,
       supporting_documents_verified:action==="record_approved"&&checked&&!!selected.document_requirements?.length,
       utilization_verified:action==="record_approved"&&checked&&!!selected.can_approve_and_complete,
