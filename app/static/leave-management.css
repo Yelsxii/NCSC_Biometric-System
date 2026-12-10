@@ -1613,3 +1613,11 @@
 .workspace #leave-pilot-panel #leave-paternity-selected-summary .aja-ticket-date-chip{white-space:normal}
 .workspace #leave-pilot-panel .leave-paternity-form-count{margin-top:5px;color:#657997;font-size:10.5px;font-weight:550;line-height:1.4}
 .workspace #leave-pilot-panel .leave-paternity-form-count:has(span:empty){display:none}
+
+/* Paternity HR review: retain a single verification step and compact correction disclosure. */
+#leave-review-dialog .leave-paternity-review-line{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;font-size:11px;color:#657997}
+#leave-review-dialog .leave-paternity-review-line strong{color:#24466f;font-weight:650}
+#leave-review-dialog .leave-paternity-review-details{min-width:0;border-top:1px solid #dce5f2;padding-top:6px}
+#leave-review-dialog .leave-paternity-review-details summary{cursor:pointer;font-size:11px;font-weight:650;color:#315b95;line-height:1.5}
+#leave-review-dialog .leave-paternity-review-details[open] summary{margin-bottom:8px}
+#leave-review-dialog .leave-paternity-review-details .maternity-review-field+.maternity-review-field{margin-top:8px}
