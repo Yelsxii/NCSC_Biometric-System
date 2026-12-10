@@ -260,13 +260,7 @@ const net=require('node:net');
         assert.equal(await empPage.locator('#leave-credit-summary').isHidden(),true);
         await studyOption.evaluate(el=>{el.value='BAR/Board Examination Review';el.dispatchEvent(new Event('change',{bubbles:true}))});
         assert.equal(await empPage.locator('#leave-field-end_date').getAttribute('max'),'2027-05-29');
-        assert.equal(await empPage.locator('#leave-study-end-bound').innerText(),'Latest end date: May 29, 2027');
-        const boundLayout=await empPage.evaluate(()=>{
-          const hint=document.querySelector('#leave-study-end-bound'),trigger=document.querySelector('#leave-field-end_date-trigger');
-          const h=hint.getBoundingClientRect(),t=trigger.getBoundingClientRect();
-          return {sameField:hint.parentElement===trigger.parentElement,below:h.top>=t.bottom-1,gap:h.top-t.bottom,described:trigger.getAttribute('aria-describedby')===hint.id};
-        });
-        assert.ok(boundLayout.sameField&&boundLayout.below&&boundLayout.gap<=8&&boundLayout.described,'Study date limit must sit immediately below its To field');
+        assert.equal(await empPage.locator('#leave-study-end-bound').count(),0);
 
         assert.equal(await empPage.locator('#leave-summary-days-label').innerText(),'Calendar duration');
         // Exercise the visible calendar rather than just the native input max.
@@ -279,7 +273,6 @@ const net=require('node:net');
         await studyOption.evaluate(el=>{el.value="Completion of Master's Degree";el.dispatchEvent(new Event('change',{bubbles:true}))});
         assert.equal(await empPage.locator('#leave-field-end_date').inputValue(),'');
         assert.equal(await empPage.locator('#leave-summary-days-label').innerText(),'Calendar duration');
-        assert.equal(await empPage.locator('#leave-study-end-bound').innerText(),'Latest end date: Mar 30, 2027');
         await empPage.locator('#leave-field-end_date-trigger').click();
         for(let i=0;i<3;i++)await empPage.locator('#leave-month-next').click();
         assert.equal(await empPage.locator('#leave-calendar-days button').filter({hasText:/^30$/}).isEnabled(),true);
