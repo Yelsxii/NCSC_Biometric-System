@@ -13,6 +13,32 @@
   const matchesLeaveFilter=(r,filter)=>filter==="all"||filterStatus(r)===filter||(filter==="pending"&&filterStatus(r)==="recommended");
   const studyServiceTerm=months=>months===6?"6 months":months===12?"1 year":months===24?"2 years":"Per signed contract";
   const studyServiceStatus=state=>({pending_fulfillment:"Pending fulfillment",for_verification:"For verification",contract_review:"Contract verification required",verified_on_subsequent_approval:"Verified at subsequent approval"})[state]||"For verification";
+  // Display guidance only. Server-side documentary verification remains authoritative.
+  function studyRequirementRows(clearance,employee=false,combined=false){
+    const rows=[
+      ["Study leave contract",employee?"Arrange the signed contract with HR, covering the approved period and service obligation.":"Confirm the signed contract, purpose, dates, total authorized duration and service obligation."],
+      ["Eligibility", "Qualifying bachelor's degree, study relevant to agency duties, eligible appointment, at least two years of service and very satisfactory performance in the last two rating periods."],
+      ["Other eligibility conditions","No pending administrative or criminal charges, no current scholarship and fulfilled obligations from prior training, scholarship or study leave."],
+      ["Agency requirements",employee?"Coordinate any internal requirements with HR.":"Verify applicable internal requirements and any earlier period under the same grant."]
+    ];
+    if(clearance)rows.push(["Accountability clearance","Required for leave of thirty (30) calendar days or more."]);
+    if(combined)rows.push(["Actual utilization","Verify actual absence against the current work calendar."]);
+    return rows;
+  }
+  function renderRequirementRows(node,rows,heading){
+    const signature=JSON.stringify([heading,rows]);
+    if(node.dataset.signature===signature)return;
+    node.dataset.signature=signature;
+    const title=document.createElement("strong"),list=document.createElement("div");
+    title.className="leave-requirements-heading";title.textContent=heading;
+    list.className="leave-requirements-rows";
+    for(const [label,copy] of rows){
+      const row=document.createElement("div");row.className="leave-requirements-row";
+      if(label){const name=document.createElement("strong");name.textContent=label;row.append(name);}
+      const description=document.createElement("span");description.textContent=copy;row.append(description);list.append(row);
+    }
+    node.replaceChildren(title,list);
+  }
   const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave","Wellness Leave"]); // legacy records retain their purpose
   const allocationLabel="Allocated Maternity Leave";
   const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
@@ -1416,6 +1442,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     // Period errors for these types already appear below the date controls.
     if(["Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","Study Leave"].includes(d.leave_type))items=items.filter(item=>item.kind==="warning");
+    if(d.leave_type==="Study Leave")items=items.filter(item=>item.message!=="Applicable clearance requires HR verification.");
     if(d.leave_type==="Paternity Leave")items=items.filter(item=>item.kind==="warning").map(item=>({...item,message:item.message.replace("Working-day estimate uses announced holidays. Later proclamations may change it.","Working-day count may change if additional holidays are declared.")}));
     items=items.filter((item,i,all)=>all.findIndex(x=>x.message===item.message)===i);
     const signature=JSON.stringify(items);
@@ -1438,7 +1465,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "Paternity Leave":["Seven (7) working days with full pay per eligible delivery.","Conditions","First four (4) qualifying deliveries only. File preferably one (1) week before delivery, except emergencies or unexpected deliveries. HR verifies the applicable period."],
     "Special Privilege Leave":["Up to three (3) working days per calendar year.","Filing","Seek approval one (1) week in advance, except in emergencies. Non-cumulative and non-commutable."],
     "Solo Parent Leave":["Up to seven (7) working days with pay per calendar year.","Requirement","At least six (6) months of service and a valid Solo Parent ID. File five (5) days in advance whenever possible."],
-    "Study Leave":["Up to six (6) months for Bar/Board review or four (4) months for Master's completion.","Conditions","Subject to eligibility and a signed study leave contract. Additional time beyond the applicable limit requires authorized Vacation Leave."],
+    "Study Leave":["Up to six (6) months for Bar/Board review or four (4) months for Master's completion.","Conditions","Additional time beyond the applicable limit requires authorized Vacation Leave."],
     "10-Day VAWC Leave":["Ten (10) days of paid leave; extensions subject to applicable rules.","Requirement","Submit supporting documents privately to HR."],
     "Rehabilitation Privilege":["Up to six (6) months.","Conditions","Subject to qualifying circumstances and the approved recovery period."],
     "Special Leave Benefits for Women":["Up to two (2) months.","Conditions","Subject to eligibility and medically supported recovery."],
@@ -1668,6 +1695,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(calamity&&intermittent)d.calamity_dates=paternitySelectedDates;
     form.elements.end_date.min=[s||"2000-01-01",occurrence||"2000-01-01"].sort().at(-1);
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
+    const studyReminder=$("leave-study-requirements");
+    if(studyReminder){
+      studyReminder.hidden=!study;
+      if(study){
+        const rows=studyRequirementRows(!Number.isFinite(span)||span+1>=30,true);
+        renderRequirementRows(studyReminder,rows,"Before filing");
+      }
+    }
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0)&&(!calamity||!!d.calamity_date&&calamityDate.validity.valid);
     const isMother=d.leave_type==="Maternity Leave",declared=d.detail_option,base=maternityBase[declared];
     const target=base?base-d.allocated_days:null;
@@ -1829,7 +1864,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       :selected?.leave_type==="Paternity Leave"
       ?(combined?"I verified the signed decision and, if approving, eligibility, prior availments, leave period and all filed absence dates.":"I verified the signed decision and, if approving, eligibility, prior availments and applicable leave period.")
       :selected?.leave_type==="Study Leave"
-      ?(combined?"I verified the signed decision, eligibility, study leave contract, required documents and actual utilization against the current work calendar.":"I verified the signed decision and, if approving, eligibility, the study leave contract and required documents.")
+      ?"I verified the signed decision and, if approving, the requirements above."
       :selected?.leave_type==="Special Emergency (Calamity) Leave"
       ?(combined?"I verified the signed decision, direct calamity impact, applicable evidence, prior annual availment and all filed absence dates.":"I verified the signed decision and, if approving, direct calamity impact, applicable declaration or authorized exception, and prior annual availment.")
       :selected?.leave_type==="Wellness Leave"
@@ -1843,8 +1878,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       $("leave-certification-verified").checked=false;
       certificationText.textContent=confirmation;
     }
-    $("leave-supporting-list").hidden=["Paternity Leave","Solo Parent Leave"].includes(selected?.leave_type)||!requiresDocuments||!availableReviewAction("record_approved");
-    $("leave-supporting-list").textContent=[...new Set(requirements)].map(item=>formalLeaveNote(item).replace(/\.?$/,".")).join(" ");
+    const supporting=$("leave-supporting-list");
+    const study=selected?.leave_type==="Study Leave";
+    supporting.hidden=["Paternity Leave","Solo Parent Leave"].includes(selected?.leave_type)||!requiresDocuments||!availableReviewAction("record_approved");
+    if(!supporting.hidden){
+      const rows=study?studyRequirementRows(requirements.some(item=>/clearance/i.test(item)),false,combined):[...new Set(requirements)].map(item=>["",formalLeaveNote(item).replace(/\.?$/,".")]);
+      renderRequirementRows(supporting,rows,"Requirements for approval");
+    }
+
   }
   let sickAdjustment=null,maternityDraft=null,maternityOutcome=null,paternityDraft=null,paternityActual=null;
   function splAdjustmentEstimate(row,dates){
@@ -2679,6 +2720,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       // Closed, returned or archived applications no longer require review.
       // For approved forms keep only actual missing printable-field warnings.
       const archived=rows.some(r=>r.reference===ref&&r.archived);
+      if(admin&&selected.leave_type==="Study Leave"&&activeReview)routine.add("Check the applicable clearance requirements on the original form.");
       const exceptions=(result.warnings||[]).filter(w=>!routine.has(w)&&!archived&&(
         activeReview||(selected.status==="approval_recorded"&&(/too long for its original field|Position requires a shorter HR-approved designation|could not be positioned safely|^Working-day count unavailable/i.test(w)))
       )).map(conciseLeaveNote);
