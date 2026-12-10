@@ -1202,19 +1202,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   // Concise planning guidance, not a balance, eligibility decision or new form field.
   const leavePlanningNotes={
-    "Wellness Leave":["Up to 5 days annually under the standard CSC policy, subject to authorized allowance; maximum 3 consecutive days per availment.","Filing","File five days ahead except emergencies. Non-cumulative and non-commutable."],
-    "Vacation Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Filing","File at least 5 days in advance whenever possible for leave of one full day or more."],
-    "Mandatory/Forced Leave":["Five working days annually for employees with at least 10 VL credits. Charged to Vacation Leave.","Conditions","Below 10 generally optional; monetization and forfeiture exceptions apply. Qualifying VL also counts."],
-    "Sick Leave":["Based on accumulated credits (15 days earned annually by eligible employees).","Requirement","File immediately upon return; advance filing or more than 5 successive days requires supporting evidence."],
-    "Maternity Leave":["105 calendar days for childbirth, 120 for eligible solo mothers, or 60 for miscarriage or emergency termination.","Requirement","Give notice at least 30 days in advance whenever possible. Submit the required medical certificate to HR."],
-    "Paternity Leave":["7 working days with full pay per eligible delivery.","Conditions","First four qualifying deliveries only. File preferably one week before delivery, except emergencies or unexpected deliveries. HR verifies the applicable period."],
-    "Special Privilege Leave":["Up to 3 working days per calendar year.","Filing","Seek approval one week in advance, except in emergencies."],
-    "Solo Parent Leave":["Up to 7 working days with pay per calendar year.","Requirement","At least six months of service and a valid Solo Parent ID. File five days in advance whenever possible."],
-    "Study Leave":["Up to 6 months.","Conditions","Subject to eligibility and the approved study agreement."],
-    "10-Day VAWC Leave":["10 days of paid leave; extensions subject to applicable rules.","Requirement","Submit supporting documents privately to HR."],
-    "Rehabilitation Privilege":["Up to 6 months.","Conditions","Subject to qualifying circumstances and the approved recovery period."],
-    "Special Leave Benefits for Women":["Up to 2 months.","Conditions","Subject to eligibility and medically supported recovery."],
-    "Special Emergency (Calamity) Leave":["Up to 5 working days annually.","Filing","Generally within 30 days of the calamity; HR verifies eligibility and prior availment."],
+    "Wellness Leave":["Up to five (5) days annually under the standard CSC policy, subject to authorized allowance; maximum three (3) consecutive days per availment.","Filing","File five (5) days ahead except emergencies. Non-cumulative and non-commutable."],
+    "Vacation Leave":["Based on accumulated credits (fifteen (15) days earned annually by eligible employees).","Filing","File at least five (5) days in advance whenever possible for leave of one (1) full day or more."],
+    "Mandatory/Forced Leave":["Five (5) working days annually for employees with at least ten (10) VL credits. Charged to Vacation Leave.","Conditions","Below ten (10) generally optional; monetization and forfeiture exceptions apply. Qualifying VL also counts."],
+    "Sick Leave":["Based on accumulated credits (fifteen (15) days earned annually by eligible employees).","Requirement","File immediately upon return; advance filing or more than five (5) successive days requires supporting evidence."],
+    "Maternity Leave":["One hundred five (105) calendar days for childbirth, one hundred twenty (120) for eligible solo mothers, or sixty (60) for miscarriage or emergency termination.","Requirement","Give notice at least thirty (30) days in advance whenever possible. Submit the required medical certificate to HR."],
+    "Paternity Leave":["Seven (7) working days with full pay per eligible delivery.","Conditions","First four (4) qualifying deliveries only. File preferably one (1) week before delivery, except emergencies or unexpected deliveries. HR verifies the applicable period."],
+    "Special Privilege Leave":["Up to three (3) working days per calendar year.","Filing","Seek approval one (1) week in advance, except in emergencies."],
+    "Solo Parent Leave":["Up to seven (7) working days with pay per calendar year.","Requirement","At least six (6) months of service and a valid Solo Parent ID. File five (5) days in advance whenever possible."],
+    "Study Leave":["Up to six (6) months.","Conditions","Subject to eligibility and the approved study agreement."],
+    "10-Day VAWC Leave":["Ten (10) days of paid leave; extensions subject to applicable rules.","Requirement","Submit supporting documents privately to HR."],
+    "Rehabilitation Privilege":["Up to six (6) months.","Conditions","Subject to qualifying circumstances and the approved recovery period."],
+    "Special Leave Benefits for Women":["Up to two (2) months.","Conditions","Subject to eligibility and medically supported recovery."],
+    "Special Emergency (Calamity) Leave":["Up to five (5) working days annually.","Filing","Generally within thirty (30) days of the calamity; HR verifies eligibility and prior availment."],
     "Adoption Leave":["Based on the applicable adoption entitlement.","Requirement","Confirm eligibility and supporting authority with HR."],
     "Others":["Based on the applicable leave policy.","Requirement","Confirm supporting requirements with HR."]
   };
