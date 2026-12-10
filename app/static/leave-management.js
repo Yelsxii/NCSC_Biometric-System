@@ -11,6 +11,8 @@
   const filterStatus=r=>r.void_requested||r.utilization_voided||r.cancellation_requested?statusKey(r):
     r.utilization_confirmed?"utilization_confirmed":r.can_confirm_utilization?"awaiting_utilization":r.status;
   const matchesLeaveFilter=(r,filter)=>filter==="all"||filterStatus(r)===filter||(filter==="pending"&&filterStatus(r)==="recommended");
+  const studyServiceTerm=months=>months===6?"6 months":months===12?"1 year":months===24?"2 years":"Per signed contract";
+  const studyServiceStatus=state=>({pending_fulfillment:"Pending fulfillment",for_verification:"For verification",contract_review:"Contract verification required",verified_on_subsequent_approval:"Verified at subsequent approval"})[state]||"For verification";
   const purposeTypes=new Set(["Maternity Leave","Allocated Maternity Leave","Wellness Leave"]); // legacy records retain their purpose
   const allocationLabel="Allocated Maternity Leave";
   const isAllocation=(type,details)=>type==="Others"&&String(details||"").trim().replace(/\s+/g," ").toLowerCase()===allocationLabel.toLowerCase();
@@ -996,8 +998,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       benefitHistoryBody.replaceChildren(...records);
       benefitHistory.showModal();benefitHistoryBody.scrollTop=0;
     }
-    const studyServiceTerm=months=>months===6?"6 months":months===12?"1 year":months===24?"2 years":"Per signed contract";
-    const studyServiceStatus=state=>({pending_fulfillment:"Pending fulfillment",for_verification:"For verification",contract_review:"Contract verification required",verified_on_subsequent_approval:"Verified at subsequent approval"})[state]||"For verification";
     function renderCaseBenefits(groups){
       casePanel.hidden=!groups.length;
       caseCards=[];caseColumnCount=0;
