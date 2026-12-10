@@ -289,7 +289,8 @@
 
 /* A decision has one cancel and one explicit confirmation, never a competing
    approval option. Keep the existing shared feedback surface and button sizes. */
-#leave-review-dialog[data-review-confirming] .leave-hr-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+#leave-review-dialog[data-review-confirming] .leave-hr-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+#leave-review-dialog[data-review-confirming] .leave-hr-actions [data-review-confirm]{grid-column:1/-1;width:100%;white-space:nowrap}
 #leave-review-dialog .leave-hr-actions .leave-review-back,#leave-review-dialog .leave-return-footer .leave-review-back{background:#f7faff;color:#52688a;border:1px solid #dce5f1;box-shadow:none}
 #leave-review-dialog .leave-review-back:not(:disabled):is(:hover,:focus-visible){background:#eaf0fa;color:#243e68;border-color:#b9cdef}
 #leave-review-dialog .leave-hr-actions [data-review-confirm]:not(:disabled){white-space:normal}
