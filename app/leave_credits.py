@@ -560,8 +560,8 @@ def case_benefits(con,code,year,*,through=None):
             ctx=paternity_case_context(con,code,number)
             paternity["delivery_cases"].append({"delivery":number,"linked":True,
                 "used":ctx["used"],"reserved":ctx["reserved"],"prior_days":ctx["prior_days"],
-                "remaining":ctx["remaining"],"verified":bool(ctx["window_end"]),
-                "review_required":ctx["legacy_review"] or not bool(ctx["window_end"]),
+                "remaining":ctx["remaining"],"verified":ctx["verified"],
+                "review_required":ctx["legacy_review"] or not ctx["verified"],
                 "window_end":ctx["window_end"]})
         except (HTTPException,ValueError,TypeError,KeyError):
             paternity["delivery_cases"].append({"delivery":number,"linked":True,"review_required":True})
