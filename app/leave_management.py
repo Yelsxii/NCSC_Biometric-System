@@ -3,7 +3,7 @@ from contextlib import closing
 from datetime import date, timedelta, datetime, timezone
 import secrets
 import json
-from app.leave_computation import compute_from_calendar, validate_new_request, MATERNITY_BASES, sick_document_requirements, form_working_dates
+from app.leave_computation import compute_from_calendar, validate_new_request, MATERNITY_BASES, sick_document_requirements, form_working_dates, validate_study_period
 from typing import Literal
 
 from fastapi import HTTPException
@@ -152,6 +152,10 @@ class LeaveInput(BaseModel):
         if ((options and self.detail_option not in options and not (self.leave_type == "Maternity Leave" and not self.detail_option))
                 or (not options and self.detail_option)):
             raise ValueError("Select the applicable leave details.")
+        if self.leave_type=="Study Leave":
+            validate_study_period(self.start_date,self.end_date,self.session,self.detail_option)
+            if self.commutation!="not_requested":
+                raise ValueError("Study Leave is a paid contract-based absence, not a commutable credit.")
         # Section 6.B: require complete location/illness entries for new filings.
         # Domestic location is an office form-completeness rule, not a new CSC entitlement rule.
         if self.leave_type in ("Vacation Leave", "Special Privilege Leave") and not self.details.strip():
@@ -438,7 +442,7 @@ def lifecycle(con,row):
             "utilization_voided":voided,
             "can_void_completed":row["status"]=="approval_recorded" and utilized and not requested,
             "retrospective_sick_leave":retrospective,
-            "can_approve_and_complete":row["leave_type"] in ("Sick Leave","Solo Parent Leave","Paternity Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave") and row["status"] in ("pending","recommended")
+            "can_approve_and_complete":row["leave_type"] in ("Sick Leave","Solo Parent Leave","Paternity Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","Study Leave") and row["status"] in ("pending","recommended")
                 and not utilized and not requested and row["end_date"]<day,
             "deferred_at":_event_time(deferred["created_at"]).isoformat() if deferred else None,
             "can_defer":not is_maternity(row) and row["status"]=="approval_recorded" and not utilized and not requested and not voided and row["end_date"]<day,
@@ -482,6 +486,8 @@ def paternity_list_metadata(con,row,calc=None):
                 **({"calamity_selected_dates":calc.get("calamity_selected_dates"),
                     "retrospective_calamity":any(day<filed_date_manila(row).isoformat() for day in (calc.get("chargeable_dates") or []))}
                    if kind=="Special Emergency (Calamity) Leave" else {})}
+    if row["leave_type"]=="Study Leave":
+        return {"retrospective_study":row["start_date"]<filed_date_manila(row).isoformat()}
     if row["leave_type"]=="Solo Parent Leave":
         calc=calculation_for_row(con,row) if calc is None else calc
         return {"solo_parent_selected_dates":calc.get("solo_parent_selected_dates"),
@@ -552,6 +558,11 @@ def sick_chain(con,code,start,end,reference=None):
 
 
 def sick_requirements_for_row(row,con=None):
+    if row["leave_type"]=="Study Leave":
+        requirements=["Verify CSC MC 21, s. 2004 eligibility, prior service obligations, and the signed study leave contract covering the purpose, dates and service obligation"]
+        if (date.fromisoformat(row["end_date"])-date.fromisoformat(row["start_date"])).days+1>=30:
+            requirements.append("Clearance from money, property and work-related accountabilities")
+        return requirements
     if row["leave_type"]=="Special Emergency (Calamity) Leave":
         return ["Verify direct calamity impact, actual occurrence date, affected area, applicable declaration or authorized agency-head exception, and any prior availment not yet recorded in the system"]
     if row["leave_type"]=="Solo Parent Leave":
@@ -781,6 +792,8 @@ def get_leave(reference, code=None):
                 "SELECT 1 FROM leave_application_events WHERE reference=? AND action='supporting_documents_verified' AND note=?",
                 (reference,"; ".join(requirements))).fetchone())
         calculation=calculation_for_row(con,row) if row is not None else None
+        if row is not None and row["leave_type"]=="Study Leave":
+            state.update(paternity_list_metadata(con,row,calculation))
         if row is not None and row["leave_type"]=="Paternity Leave":
             state.update(paternity_list_metadata(con,row,calculation))
             declared=calculation.get("paternity_declared") or {}
@@ -823,7 +836,7 @@ def get_leave(reference, code=None):
             if code is None and state["can_confirm_utilization"]:
                 state["spl_date_options"]=calculation.get("chargeable_dates") or []
                 state["spl_attendance_conflicts"]=sick_attendance_conflicts(con,row,state["spl_date_options"])
-        if row is not None and code is None and state["can_approve_and_complete"] and row["leave_type"] in ("Solo Parent Leave","Paternity Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"):
+        if row is not None and code is None and state["can_approve_and_complete"] and row["leave_type"] in ("Solo Parent Leave","Paternity Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","Study Leave"):
             state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
         if row is not None and is_maternity(row):
             info=calculation.get("maternity_verified") or {}
@@ -1088,6 +1101,9 @@ def resolve_leave_outcome(reference,payload,actor):
                 calc=spl_completion(con,row,calculation_for_row(con,row),payload)
                 post_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calc,actor)
                 store_completed_calculation(con,reference,calc)
+            elif row["leave_type"]=="Study Leave":
+                calc=complete_study(con,row,calculation_for_row(con,row),payload)
+                store_completed_calculation(con,reference,calc)
             elif row["leave_type"]=="Paternity Leave":
                 if payload.authorized_unpaid_days or payload.maternity_credit_days is not None:
                     raise HTTPException(422,"Paternity Leave does not charge ordinary credits.")
@@ -1121,6 +1137,25 @@ def resolve_leave_outcome(reference,payload,actor):
         con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
                        VALUES(?,?,?,?,?)""",(reference,"hr",actor,event,payload.note))
     return get_leave(reference)
+
+def complete_study(con,row,calc,payload):
+    """Verify the contracted period; do not shorten it or post earned credits."""
+    if payload.actual_dates is not None or payload.authorized_unpaid_days or payload.maternity_credit_days is not None:
+        raise HTTPException(422,"Study Leave follows the signed contract. Refer changes in actual duration to HR for authorized correction.")
+    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    try:
+        limit=validate_study_period(start,end,row["session"],row["detail_option"])
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+    fresh=compute_from_calendar(con,"Study Leave",start,end,"full",row["employee_code"])
+    actual=fresh.get("chargeable_dates") or []
+    if fresh.get("working_days_provisional") or not actual:
+        raise HTTPException(409,"Verify the work calendar before confirming Study Leave utilization.")
+    if sick_attendance_conflicts(con,row,actual):
+        raise HTTPException(409,"Attendance evidence conflicts with the study leave period. Reconcile the signed contract and actual attendance before confirming.")
+    return dict(calc,study_max_calendar_days=limit,
+                verified_utilization_dates=actual,verified_utilization_days=len(actual),
+                verified_study_calendar_days=(end-start).days+1)
 
 def complete_maternity(con,row,calc,payload,actor):
     info=calc.get("maternity_verified")
@@ -1213,6 +1248,14 @@ def review_leave(reference,payload,actor):
             fresh=spl_fresh_calculation(con,row,calc)
             validate=validate_emergency if effective_leave_type(row["leave_type"],row["details"])=="Special Emergency (Calamity) Leave" else validate_wellness if effective_leave_type(row["leave_type"],row["details"])=="Wellness Leave" else validate_spl
             validate(con,row["employee_code"],start,end,fresh,row["reference"])
+        if payload.action=="record_approved" and row["leave_type"]=="Study Leave":
+            check_filing_eligibility(con,row["employee_code"],"Study Leave")
+            try:
+                validate_study_period(date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["detail_option"])
+            except ValueError as exc:
+                raise HTTPException(422,str(exc)) from exc
+            if row["commutation"]!="not_requested":
+                raise HTTPException(422,"Return the filing for correction. Study Leave does not involve commutation.")
         if payload.action=="record_approved" and row["leave_type"]=="Solo Parent Leave":
             calc=calculation_for_row(con,row)
             fresh=fresh_solo_parent_calculation(con,row,calc)
@@ -1249,7 +1292,9 @@ def review_leave(reference,payload,actor):
         combined_calc=None
         if combined:
             saved=calculation_for_row(con,row)
-            if row["leave_type"]=="Sick Leave":
+            if row["leave_type"]=="Study Leave":
+                combined_calc=complete_study(con,row,saved,payload)
+            elif row["leave_type"]=="Sick Leave":
                 combined_calc=sick_completion(con,row,saved,payload)
             elif row["leave_type"] in ("Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"):
                 combined_calc=spl_completion(con,row,saved,payload)
