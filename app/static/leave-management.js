@@ -274,7 +274,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function refresh(){
       for(const input of inputs){const trigger=triggers.get(input);trigger.querySelector("span").textContent=!customInputs&&input===form.elements.start_date&&intermittentPaternity()?(paternitySelectedDates.length?paternitySelectedDates.length+" selected dates":"Select working dates"):input.value?dateText(input.value):"Select date";trigger.dataset.empty=String(!input.value);trigger.disabled=input.disabled;trigger.title=input.title||"";}
       if(active?.disabled)close();
-      else if(active&&isOpen()){render();place();}
+      else if(active&&isOpen()&&!customInputs&&form.elements.leave_type.value==="Study Leave"){render();place();}
     }
     const nav=(typeof calendarPeriodNavigator==="function"?calendarPeriodNavigator:creditPeriodNavigator)("leave",()=>month,d=>{month=d;},render,place);
     function allowed(day){return day>=(active?.min||"2000-01-01")&&day<=(active?.max||"2100-12-31");}
@@ -1624,6 +1624,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
     syncHalfDayPeriod(fields,busy||ineligible||study&&(!studyLimit||!fields.start_date.value));
+    if(study&&studyLimit&&fields.start_date.value)fields.end_date.title="Select an end date through "+dateText(fields.end_date.max);
     $("leave-half-day-hint").hidden=fields.session.value==="full";
     const allocation=isAllocation(fields.leave_type.value,fields.details.value);
     refreshAllocation(fields.leave_type.value,allocation);
