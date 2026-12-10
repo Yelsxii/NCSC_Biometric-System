@@ -83,9 +83,16 @@ def position_slot(page, filed):
             right=min(right,c["x0"])
             break
     blanks=[c for c in blanks if c["x1"]<=right+.2 and c["x0"]>=left-.2]
+    # Leave a small clearance before the next printed field, including
+    # letter-spaced labels whose underline can nearly touch the section number.
+    def bounded(x0,y0,x1,y1):
+        x1=min(x1,right-4)
+        if x1-x0<20:
+            raise ValueError("Position field has insufficient safe printable width.")
+        return [x0,y0,x1,y1]
     if len(blanks)>=3:
-        return [min(c["x0"] for c in blanks),min(c["top"] for c in blanks)-1,
-                max(c["x1"] for c in blanks),max(c["bottom"] for c in blanks)]
+        return bounded(min(c["x0"] for c in blanks),min(c["top"] for c in blanks)-1,
+                       max(c["x1"] for c in blanks),max(c["bottom"] for c in blanks))
     # Use an actual printed horizontal underline if Excel emitted it
     # as a vector path instead of text.
     lines=[e for e in page.edges if e.get("orientation")=="h"
@@ -94,12 +101,12 @@ def position_slot(page, filed):
            and a["top"]<=e["top"]<=a["bottom"]+4]
     if lines:
         line=max(lines,key=lambda e:e["x1"]-e["x0"])
-        return [line["x0"],a["top"]-1,line["x1"],a["bottom"]]
+        return bounded(line["x0"],a["top"]-1,line["x1"],a["bottom"])
     # If the rich-text blank has no extractable ink, its clear gap between
     # verified labels is still a safe bounded text region.
     if right-left>=30 and not any(c["text"].strip() not in ("_",":","：")
                                   for c in chars if c["x0"]<right-.2):
-        return [left+2,a["top"]-1,right-2,a["bottom"]]
+        return bounded(left+2,a["top"]-1,right-2,a["bottom"])
     raise ValueError("Position field has no safely bounded blank space. Inspect blank.pdf.")
 
 
@@ -301,6 +308,15 @@ def intermittent_date_text(dates):
     return " / ".join(chunks)
 
 
+@lru_cache(maxsize=8)
+def _installed_position_slot(path, mtime_ns, file_size, filed):
+    # Reuse the original installed PDF, even when layout.json predates the
+    # clearance fix. Cache geometry only; never cache employee data here.
+    import pdfplumber
+    with pdfplumber.open(path) as pdf:
+        return tuple(position_slot(pdf.pages[0],filed))
+
+
 def _build_leave_pdf(row, folder=TEMPLATE):
     from pypdf import PdfReader, PdfWriter
     from pypdf.generic import NameObject, DictionaryObject, BooleanObject
@@ -326,6 +342,14 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     out=BytesIO(); c=canvas.Canvas(out,pagesize=(612,936))
     warnings=[]
     slots=layout["slots"]
+    try:
+        source=folder/"blank.pdf"
+        stamp=source.stat()
+        slots["position"]=_installed_position_slot(str(source.resolve()),stamp.st_mtime_ns,stamp.st_size,tuple(slots["filed"]))
+    except (OSError,ValueError,KeyError):
+        # Preserve the native form rather than printing over a neighboring field.
+        slots.pop("position",None)
+        warnings.append("Position could not be positioned safely; complete it on the original form.")
     def put(key,value,label,center=False,preferred_size=None):
         value=" ".join(str(value or "").split())
         if not value:
@@ -376,9 +400,10 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     code=re.search(r"\(([A-Z][A-Z0-9-]{1,9})\)\s*$",dept)
     put("department",code.group(1) if code else dept,"Department")
     put("name",row["employee_name"],"Employee name",True,preferred_size=13*layout["scale"])
-    put("position",row["position"],"Position")
+    if "position" in slots:
+        put("position",row["position"],"Position")
     calculation=row.get("calculation")
-    selected=(calculation or {}).get("paternity_selected_dates") if row["leave_type"]=="Paternity Leave" else (calculation or {}).get("solo_parent_selected_dates") if row["leave_type"]=="Solo Parent Leave" else None
+    selected=(calculation or {}).get("paternity_selected_dates") if row["leave_type"]=="Paternity Leave" else (calculation or {}).get("solo_parent_selected_dates") if row["leave_type"]=="Solo Parent Leave" else (calculation or {}).get("calamity_selected_dates") if row["leave_type"]=="Special Emergency (Calamity) Leave" else None
     kind=row["leave_type"]
     if kind=="Others" and " ".join((row.get("details") or "").split()).casefold()=="wellness leave":
         kind="Wellness Leave"
@@ -500,7 +525,7 @@ def build_leave_pdf(row, folder=TEMPLATE):
             calculation = row.get("calculation")
             current_warnings = list(calculation.get("warnings", [])) if calculation else []
             if calculation is not None:
-                printable["calculation"] = {"working_days": calculation.get("working_days"), "paternity_selected_dates": calculation.get("paternity_selected_dates"), "solo_parent_selected_dates": calculation.get("solo_parent_selected_dates"),
+                printable["calculation"] = {"working_days": calculation.get("working_days"), "paternity_selected_dates": calculation.get("paternity_selected_dates"), "solo_parent_selected_dates": calculation.get("solo_parent_selected_dates"), "calamity_selected_dates": calculation.get("calamity_selected_dates"),
                                             **{key: calculation.get(key) for key in ("mode","chargeable_dates","working_days_provisional","requires_correction")}}
             row_json = json.dumps(printable, sort_keys=True, ensure_ascii=False, allow_nan=False)
         except (OSError, TypeError, ValueError):
