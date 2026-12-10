@@ -138,6 +138,8 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             calculation["possible_maternity_base"] = candidates[0][0]
             calculation["possible_allocated_days"] = candidates[0][1]
     if leave_type == "Wellness Leave":
+        if session!="full":
+            raise ValueError("Wellness Leave is filed in full working days in this pilot.")
         if start.year < 2026:
             raise ValueError("Wellness Leave policy is effective January 1, 2026.")
         if start.year != end.year:

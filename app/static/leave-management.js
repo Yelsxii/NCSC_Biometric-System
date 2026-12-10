@@ -1375,7 +1375,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   // Concise planning guidance, not a balance, eligibility decision or new form field.
   const leavePlanningNotes={
-    "Wellness Leave":["Up to five (5) days annually under the standard CSC policy, subject to authorized allowance; maximum three (3) consecutive days per availment.","Filing","File five (5) days ahead except emergencies. Non-cumulative and non-commutable."],
+    "Wellness Leave":["Up to five (5) days annually under the standard CSC policy, subject to authorized allowance; maximum three (3) consecutive days per availment.","Filing","File five (5) days ahead except emergencies. Full working days in this pilot. Non-cumulative and non-commutable."],
     "Vacation Leave":["Based on accumulated credits. Eligible employees earn fifteen (15) days annually.","Filing","File at least five (5) days in advance whenever possible for leave of one (1) full day or more."],
     "Mandatory/Forced Leave":["Five (5) working days annually for employees with at least ten (10) VL credits. Charged to Vacation Leave.","Conditions","Below ten (10) generally optional; monetization and forfeiture exceptions apply. Qualifying VL also counts."],
     "Sick Leave":["Based on accumulated credits. Eligible employees earn fifteen (15) days annually.","Requirement","File immediately upon return; advance filing or more than five (5) successive days requires supporting evidence."],
@@ -1564,7 +1564,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("leave-planning-entitlement",formalLeaveNote(planning[0]));
       text("leave-planning-text",formalLeaveNote(planning[2]));
     }
-    const fullOnly=maternity||paternity||spl||(soloParent&&intermittent);
+    const fullOnly=maternity||paternity||spl||wellness||(soloParent&&intermittent);
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
     syncHalfDayPeriod(fields,busy||ineligible);

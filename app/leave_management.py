@@ -81,6 +81,10 @@ class LeaveInput(BaseModel):
             self.leave_type = WELLNESS_LABEL
             if self.commutation != "not_requested":
                 raise ValueError("Wellness Leave is non-commutable.")
+            # Pilot convention pending agency confirmation of fractional availment.
+            # This applies to new inputs only; existing filings remain auditable.
+            if self.session != "full":
+                raise ValueError("Wellness Leave is filed in full working days in this pilot.")
         if self.leave_type not in LEAVE_TYPES:
             raise ValueError("Select a leave type.")
         if not 2000 <= self.start_date.year <= self.end_date.year <= 2100:
