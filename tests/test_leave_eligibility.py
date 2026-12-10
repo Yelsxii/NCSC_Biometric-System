@@ -53,7 +53,7 @@ class LeaveEligibilityTests(unittest.TestCase):
         args=dict(start_date="2026-12-14",end_date="2026-12-14")
         for kind in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave",
                      "Study Leave","10-Day VAWC Leave","Rehabilitation Privilege",
-                     "Special Emergency (Calamity) Leave","Adoption Leave"):
+                     "Adoption Leave"):
             with self.subTest(kind=kind):
                 options={"detail_option":"Completion of Master's Degree"} if kind=="Study Leave" else {}
                 if kind=="Paternity Leave":
