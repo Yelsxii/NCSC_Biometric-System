@@ -32,7 +32,7 @@ const net=require('node:net');
     '    con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",("987654","Fictional Wellness Tester","Test Division"))',
     '    con.execute("INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by) VALUES(?,?,?,?,?,?)",("987654","Fictional","Tester","Permanent","Officer",actor))',
     '    con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",("987654","qa-employee",pw))',
-    '    con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654",os.environ["QA_LEAVE_BUCKET"],2026,5000,"2026-07-31","Fictional baseline",actor))',
+    '    if os.environ["QA_LEAVE_BUCKET"] != "emergency": con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654",os.environ["QA_LEAVE_BUCKET"],2026,5000,"2026-07-31","Fictional baseline",actor))',
     'uvicorn.run("app.main:app",host="127.0.0.1",port=int(os.environ["QA_PORT"]),log_level="error")'
   ].join('\n')],{cwd:root,env,stdio:['ignore','pipe','pipe']});
   let stderr='',browser,employee;server.stderr.on('data',x=>stderr+=x);server.on('error',x=>stderr+=x.message);
@@ -76,7 +76,8 @@ const net=require('node:net');
       const ownBucket=own.balances.find(b=>b.bucket===bucket);
       assert.ok(ownBucket,'Employee entitlement missing');
       const ownContext=ownBucket[emergency?'emergency_context':'wellness_context'];
-      assert.equal(ownContext.balance,balance,'Employee certified balance');
+      assert.equal(ownContext.balance,balance,'Employee annual balance');
+      if(emergency){assert.equal(ownBucket.snapshot,null,'No fabricated certified snapshot');assert.equal(ownContext.record_based,true);}
       assert.equal(ownContext.reserved,reserved,'Employee reservation');
       assert.equal(ownContext.remaining,balance-reserved,'Employee available balance');
       const c=page.locator('#lc-balances [data-bucket="'+bucket+'"]');await c.waitFor();
