@@ -230,6 +230,35 @@ def paternity_nonworking_message(dates):
     return "Exclude non-working dates from your leave selection: "+", ".join(formatted)+". These do not count toward the seven working days."
 
 
+def paternity_exact_calculation(con,code,start,end,dates):
+    """One Form 6 with explicit working dates, independent of the outer span."""
+    groups=group_paternity_dates(dates)
+    if (start,end)!=(groups[0][0],groups[-1][1]):
+        raise ValueError("The selected dates do not match the filing period.")
+    parts=[compute_from_calendar(con,"Paternity Leave",a,b,"full",code) for a,b in groups]
+    exact=[d for part in parts for d in part["chargeable_dates"]]
+    expected=sorted(d.isoformat() for d in dates)
+    if exact!=expected:
+        raise ValueError(paternity_nonworking_message(set(expected)-set(exact)))
+    calculation=dict(parts[0])
+    calculation.update(chargeable_dates=exact,summary_days=len(exact),calendar_days=len(exact),
+        working_days=len(exact) if all(p["working_days"] is not None for p in parts) else None,
+        working_days_estimate=len(exact),working_days_provisional=any(p["working_days_provisional"] for p in parts),
+        warnings=list(dict.fromkeys(w for p in parts for w in p["warnings"])),
+        paternity_selected_dates=exact,paternity_ranges=[[a.isoformat(),b.isoformat()] for a,b in groups])
+    return validate_new_request("Paternity Leave",start,end,"full",calculation)
+
+
+def fresh_paternity_calculation(con,row,saved):
+    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    try:
+        if saved.get("paternity_selected_dates") is not None:
+            return paternity_exact_calculation(con,row["employee_code"],start,end,[date.fromisoformat(d) for d in saved["paternity_selected_dates"]])
+        return compute_from_calendar(con,"Paternity Leave",start,end,row["session"],row["employee_code"])
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from exc
+
+
 def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None):
     with closing(connect()) as con:
         try:
@@ -244,21 +273,8 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
             if paternity_dates is not None:
                 if effective!="Paternity Leave" or employee_code is None or session!="full":
                     raise ValueError("Multiple dates apply only to full-day Paternity Leave.")
-                groups=group_paternity_dates(paternity_dates)
-                if (start_date,end_date)!=(groups[0][0],groups[-1][1]):
-                    raise ValueError("The selected dates do not match the filing period.")
-                parts=[compute_from_calendar(con,effective,a,b,session,employee_code) for a,b in groups]
-                exact=[d for part in parts for d in part["chargeable_dates"]]
-                if exact!=sorted(d.isoformat() for d in paternity_dates):
-                    invalid=sorted(set(d.isoformat() for d in paternity_dates)-set(exact))
-                    raise ValueError(paternity_nonworking_message(invalid))
-                calculation=dict(parts[0])
-                calculation.update(chargeable_dates=exact,summary_days=len(exact),calendar_days=len(exact),
-                    working_days=len(exact) if all(p["working_days"] is not None for p in parts) else None,
-                    working_days_estimate=len(exact),working_days_provisional=any(p["working_days_provisional"] for p in parts),
-                    warnings=list(dict.fromkeys(w for p in parts for w in p["warnings"])))
+                calculation=paternity_exact_calculation(con,employee_code,start_date,end_date,paternity_dates)
                 calculation["paternity_context"]=validate_paternity_request(con,employee_code,paternity_delivery,paternity_date,calculation,maternity_end=paternity_maternity_end)
-                calculation["paternity_ranges"]=[[a.isoformat(),b.isoformat()] for a,b in groups]
                 return calculation
             calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
             calculation = validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
@@ -389,6 +405,7 @@ def paternity_list_metadata(con,row,calc=None):
     dates=calc.get("chargeable_dates") or []
     return {"paternity_delivery":declared.get("delivery"),
             "paternity_batch":calc.get("paternity_batch"),
+            "paternity_selected_dates":calc.get("paternity_selected_dates"),
             "retrospective_paternity":any(day<filed_date_manila(row).isoformat() for day in dates)}
 
 
@@ -656,28 +673,11 @@ def submit_leave(payload, user):
         raise HTTPException(400, "Ask HR to complete your employee profile first.")
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
-        if payload.paternity_dates is not None:
-            groups=group_paternity_dates(payload.paternity_dates)
-            expected=sorted(d.isoformat() for d in payload.paternity_dates)
-            exact=[]
-            for a,b in groups:
-                part=compute_from_calendar(con,"Paternity Leave",a,b,"full",user["employee_code"])
-                exact.extend(part["chargeable_dates"])
-            if exact!=expected:
-                raise HTTPException(422,paternity_nonworking_message(set(expected)-set(exact)))
-            validate_paternity_request(con,user["employee_code"],payload.paternity_delivery,payload.paternity_date,{"chargeable_dates":exact},maternity_end=payload.paternity_maternity_end)
-            if retrospective_paternity_dates({"chargeable_dates":exact},datetime.now(_MANILA).date()) and not payload.details.strip():
-                raise HTTPException(422,"Provide a brief reason for retrospective filing in Notes.")
-            batch="PL-"+secrets.token_hex(6).upper()
-            refs=[_submit_leave_in_transaction(con,payload.model_copy(update={"start_date":a,"end_date":b,"paternity_dates":None}),user,batch) for a,b in groups]
-        else:
-            refs=[_submit_leave_in_transaction(con,payload,user)]
-    if payload.paternity_dates is not None:
-        return {"applications":[get_leave(ref,user["employee_code"]) for ref in refs],"batch":batch}
-    return get_leave(refs[0],user["employee_code"])
+        ref=_submit_leave_in_transaction(con,payload,user)
+    return get_leave(ref,user["employee_code"])
 
 
-def _submit_leave_in_transaction(con,payload,user,batch=None):
+def _submit_leave_in_transaction(con,payload,user):
     code=user["employee_code"]
     start,end=payload.start_date.isoformat(),payload.end_date.isoformat()
     # Pending and recorded approvals reserve dates. Separate AM/PM on one
@@ -688,9 +688,17 @@ def _submit_leave_in_transaction(con,payload,user,batch=None):
         FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
         WHERE a.employee_code=? AND a.status IN ('pending','recommended','approval_recorded')
         AND a.start_date<=? AND a.end_date>=?""", (code, end, start)).fetchall()
+    selected=set(d.isoformat() for d in payload.paternity_dates) if payload.paternity_dates is not None else None
     for row in rows:
-        verified=json.loads(row["calculation_json"] or "{}").get("verified_utilization_dates") if row["utilized"] else None
-        if verified is not None and not any(start<=d<=end for d in verified):
+        saved=json.loads(row["calculation_json"] or "{}")
+        existing=saved.get("verified_utilization_dates") if row["utilized"] else None
+        if existing is None and row["leave_type"]=="Paternity Leave":
+            existing=saved.get("paternity_selected_dates")
+        if selected is not None:
+            if existing is not None:
+                if not selected.intersection(existing): continue
+            elif not any(row["start_date"]<=d<=row["end_date"] for d in selected): continue
+        elif existing is not None and not any(start<=d<=end for d in existing):
             continue
         if (start == end == row["start_date"] == row["end_date"]
                 and payload.session != "full" and row["session"] != "full"
@@ -704,14 +712,16 @@ def _submit_leave_in_transaction(con,payload,user,batch=None):
         if effective=="Maternity Leave" and not payload.detail_option:
             raise ValueError("Select the applicable maternity entitlement.")
         check_filing_eligibility(con,code,effective)
-        calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
-        calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
+        if payload.paternity_dates is not None:
+            calculation=paternity_exact_calculation(con,code,payload.start_date,payload.end_date,payload.paternity_dates)
+        else:
+            calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
+            calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
         if effective=="Paternity Leave":
             validate_paternity_request(con,code,payload.paternity_delivery,payload.paternity_date,calculation,maternity_end=payload.paternity_maternity_end)
             if retrospective_paternity_dates(calculation,datetime.now(_MANILA).date()) and not payload.details.strip():
                 raise HTTPException(422,"Provide a brief reason for retrospective filing in Notes.")
             calculation["paternity_declared"]={"delivery":payload.paternity_delivery,"delivery_date":payload.paternity_date.isoformat(),"maternity_end":payload.paternity_maternity_end.isoformat() if payload.paternity_maternity_end is not None else None}
-            if batch: calculation["paternity_batch"]=batch
         if effective=="Sick Leave":
             sick_chain_warning(con,code,payload.start_date,payload.end_date,payload.session,calculation)
         vacation_eligibility_note(con,calculation,effective,code)
@@ -725,7 +735,7 @@ def _submit_leave_in_transaction(con,payload,user,batch=None):
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (ref, code, user["name"], user["position"], user["department"], payload.leave_type, start, end,
          payload.session, payload.detail_option, payload.details, payload.commutation,
-         estimated_weekdays(payload.start_date,payload.end_date,payload.session)))
+         len(payload.paternity_dates) if payload.paternity_dates is not None else estimated_weekdays(payload.start_date,payload.end_date,payload.session)))
     save_calculation(con,ref,calculation)
     con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",
                 (ref,"employee",user["id"],"submitted"))
@@ -834,7 +844,7 @@ def resolve_leave_outcome(reference,payload,actor):
                 if payload.authorized_unpaid_days or payload.maternity_credit_days is not None:
                     raise HTTPException(422,"Paternity Leave does not charge ordinary credits.")
                 calc=calculation_for_row(con,row)
-                fresh=compute_from_calendar(con,"Paternity Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
+                fresh=fresh_paternity_calculation(con,row,calc)
                 actual=complete_paternity_dates(calc,fresh,payload.actual_dates)
                 if sick_attendance_conflicts(con,row,actual):
                     raise HTTPException(409,"Attendance evidence conflicts with the selected paternity dates. Reconcile evidence before confirming.")
@@ -951,7 +961,7 @@ def review_leave(reference,payload,actor):
             raise HTTPException(422,"Paternity verification applies only to Paternity Leave.")
         if payload.action=="record_approved" and row["leave_type"]=="Paternity Leave":
             calc=calculation_for_row(con,row)
-            fresh=compute_from_calendar(con,"Paternity Leave",date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["employee_code"])
+            fresh=fresh_paternity_calculation(con,row,calc)
             calc["paternity_verified"]=verify_paternity_approval(con,row,calc,fresh,payload.paternity)
             store_completed_calculation(con,reference,calc)
         if payload.maternity is not None and not is_maternity(row):
