@@ -1153,7 +1153,7 @@ def complete_study(con,row,calc,payload):
         raise HTTPException(409,"Verify the work calendar before confirming Study Leave utilization.")
     if sick_attendance_conflicts(con,row,actual):
         raise HTTPException(409,"Attendance evidence conflicts with the study leave period. Reconcile the signed contract and actual attendance before confirming.")
-    return dict(calc,study_max_calendar_days=limit,
+    return dict(calc,study_max_calendar_days=limit,study_contract_verified=True,
                 verified_utilization_dates=actual,verified_utilization_days=len(actual),
                 verified_study_calendar_days=(end-start).days+1)
 
@@ -1251,11 +1251,20 @@ def review_leave(reference,payload,actor):
         if payload.action=="record_approved" and row["leave_type"]=="Study Leave":
             check_filing_eligibility(con,row["employee_code"],"Study Leave")
             try:
-                validate_study_period(date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),row["session"],row["detail_option"])
+                first,last=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+                limit=validate_study_period(first,last,row["session"],row["detail_option"])
             except ValueError as exc:
                 raise HTTPException(422,str(exc)) from exc
             if row["commutation"]!="not_requested":
                 raise HTTPException(422,"Return the filing for correction. Study Leave does not involve commutation.")
+            fresh=compute_from_calendar(con,"Study Leave",first,last,"full",row["employee_code"])
+            try:
+                fresh=validate_new_request("Study Leave",first,last,"full",fresh,row["detail_option"])
+            except ValueError as exc:
+                raise HTTPException(422,str(exc)) from exc
+            # This transaction also requires supporting_documents_verified below.
+            fresh["study_contract_verified"]=True
+            store_completed_calculation(con,reference,fresh)
         if payload.action=="record_approved" and row["leave_type"]=="Solo Parent Leave":
             calc=calculation_for_row(con,row)
             fresh=fresh_solo_parent_calculation(con,row,calc)
