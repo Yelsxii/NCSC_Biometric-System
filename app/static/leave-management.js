@@ -682,7 +682,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       !calc.compressed_workweek&&!(calc.warnings||[]).some(w=>w.includes("Work calendar changes"))&&
       (!ctx.certified_cutoff||calc.chargeable_dates?.[0]>ctx.certified_cutoff);
     const certified=verified&&!!ctx.certified_cutoff;
-    return {label:paternity?"Entitlement balance":certified?"Certified balance":verified?"Entitlement balance":"Estimated balance",
+    return {label:ctx.record_based?"Recorded annual availability":paternity?"Entitlement balance":certified?"Certified balance":verified?"Entitlement balance":"Estimated balance",
       balance:Number.isFinite(balance)&&!ctx.needs_reconciliation?balance:null,
       charge:valid?charge:null,remaining:valid?Math.round((balance-charge)*1000)/1000:null,
       otherReserved:Number.isFinite(otherReserved)&&otherReserved>0?otherReserved:0,reliable:valid,verified};
@@ -696,7 +696,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const model=limited?entitlementEstimate(type,ctx,quoteResult):null;
     const blockedCalamity=type==="Special Emergency (Calamity) Leave"&&!!ctx?.error;
     const validDayCount=blockedCalamity&&Number.isFinite(quoteResult?.working_days)&&!quoteResult.working_days_provisional&&!quoteResult.requires_correction;
-    text("lc-employee-heading",limited?(type==="Paternity Leave"?"Leave entitlement":type+" credits"):"Leave credits");
+    text("lc-employee-heading",limited?(type==="Paternity Leave"||type==="Special Emergency (Calamity) Leave"?"Leave entitlement":type+" credits"):"Leave credits");
     text("lc-employee-balance-label",blockedCalamity?"Certified balance":limited?(model?.label||"Balance before filing"):"Certified balance");
     const reserved=$("lc-employee-reserved");reserved.hidden=true;
     if(limited){
@@ -706,7 +706,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("lc-employee-charge",validDayCount?adjustmentDays(quoteResult.working_days):fmt(model?.charge));
       text("lc-employee-remainder",blockedCalamity?"—":fmt(model?.remaining));
       const note=$("lc-employee-note");
-      note.textContent=model&&!model.verified?"Subject to HR verification.":"";note.hidden=!note.textContent;
+      note.textContent=ctx?.record_based?"Based on recorded utilization. HR verifies eligibility and any prior unrecorded availment.":model&&!model.verified?"Subject to HR verification.":"";note.hidden=!note.textContent;
       if(model?.otherReserved>0){reserved.hidden=false;text("lc-employee-reserved-value",fmt(model.otherReserved));}
       for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){
         const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",/needed|Calculating|Select dates|Not certified|^—$/.test(node.textContent));
@@ -783,6 +783,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const b=evidence?.baseline;
       const cos=row.bucket==="wellness"?evidence?.cos_wellness:null;
       const defaultDate=row.year? (day.slice(0,4)>String(row.year)?String(row.year)+"-12-31":day):day;
+      if(row.bucket==="emergency"&&row.emergency_context?.record_based&&!row.emergency_context.needs_reconciliation){const amount=row.emergency_context.balance;return {kind:"recorded_usage",amount,display:String(amount),asOf:defaultDate};}
       if(row.snapshot)return {kind:"recorded",amount:row.snapshot.balance,display:["wellness","special_privilege","emergency"].includes(row.bucket)?Number(row.snapshot.balance).toLocaleString("en-PH",{maximumFractionDigits:3}):lcFormat(row.snapshot.balance),asOf:row.snapshot.as_of};
       if(cos)return {kind:"cos",amount:cos.remaining,display:Number(cos.remaining).toLocaleString("en-PH",{maximumFractionDigits:3}),asOf:defaultDate};
       const amount=row.bucket==="vacation"?b?.vacation:row.bucket==="sick"?b?.sick:null;
@@ -815,6 +816,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     function conditionalCardStatus(row,evidence,filings){
       if(row.bucket==="solo_parent"&&row.solo_parent){const ctx=row.solo_parent;return ctx.needs_reconciliation?{value:"Review needed",note:"Annual balance reconciliation required"}:ctx.verified?{value:String(ctx.remaining),note:ctx.used+"/7 used"+(ctx.reserved?" · "+ctx.reserved+" reserved":"")}:{value:"As applicable",note:"Subject to eligibility"};}
+      if(row.bucket==="emergency"&&row.emergency_context?.record_based)return row.emergency_context.needs_reconciliation?{value:"Review needed",note:"Annual usage reconciliation required"}:null;
       if(row.snapshot||!["solo_parent","emergency"].includes(row.bucket))return null;
       const count=Number(filings?.[row.bucket]||0);
       if(count>0)return {value:"Filing recorded",note:"Balance not verified"};
@@ -1097,7 +1099,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         renderCaseBenefits(result.case_benefits||[]);
         const ev=sourceEvidence;
         const verification=$("lc-verification");
-        const missing=!!(result.reconciliation&&(result.reconciliation.elapsed.length||result.reconciliation.issues.length))||creditRows.some(r=>!r.snapshot||r.snapshot.needs_reconciliation)||!!(result.mandatory&&(result.mandatory.used==null||result.mandatory.needs_reconciliation||result.mandatory.uncertain));
+        const missing=!!(result.reconciliation&&(result.reconciliation.elapsed.length||result.reconciliation.issues.length))||creditRows.some(r=>r.emergency_context?.record_based?r.emergency_context.needs_reconciliation:!r.snapshot||r.snapshot.needs_reconciliation)||!!(result.mandatory&&(result.mandatory.used==null||result.mandatory.needs_reconciliation||result.mandatory.uncertain));
         verification.hidden=false;verification.textContent=missing?"For verification":"Recorded balances";verification.dataset.state=missing?"review":"recorded";
         verification.setAttribute("aria-description",missing?"Some credits are unverified or need reconciliation. Historical values exclude subsequent accruals and deductions.":"Last HR-certified balances; automatic accrual is not included.");
         const iconPaths={vacation:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m5 5 2 2 4-4"/>',sick:'<path d="M20.8 5.9a5.3 5.3 0 0 0-7.5 0L12 7.2l-1.3-1.3a5.3 5.3 0 0 0-7.5 7.5L12 22l8.8-8.6a5.3 5.3 0 0 0 0-7.5Z"/><path d="M4 12h4l2-3 3 6 2-3h5"/>',mandatory:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v4H9zm0 11 2 2 4-4"/>',wellness:'<path d="M20 4c-8-1-15 3-15 10a5 5 0 0 0 5 5c7 0 11-7 10-15ZM4 21l10-10"/>',special_privilege:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',solo_parent:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2"/><circle cx="18" cy="12" r="2"/><path d="M16 20v-1a3 3 0 0 1 6 0v1"/>',emergency:'<path d="m12 3 10 18H2L12 3Zm0 6v5m0 3h.01"/>'};
@@ -1133,6 +1135,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           // Keep dates and certification provenance accessible without repeating them in the card.
           const detail=[note.textContent,noteDetail].filter(Boolean);
           if(row.snapshot)detail.push("Recorded as of "+dateText(row.snapshot.as_of));
+          if(row.emergency_context?.record_based)detail.push("Recorded annual utilization only. Eligibility and unrecorded prior availment require HR verification.");
           if(source.kind==="july")detail.push("Provisional historical balance; not HR-certified.");
           let cardDetail=[...new Set(detail)].join(" · ");
           if(progress){
@@ -1767,7 +1770,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       :selected?.leave_type==="Paternity Leave"
       ?(combined?"I verified the signed decision and, if approving, eligibility, prior availments, leave period and all filed absence dates.":"I verified the signed decision and, if approving, eligibility, prior availments and applicable leave period.")
       :selected?.leave_type==="Special Emergency (Calamity) Leave"
-      ?(combined?"I verified the signed decision, direct calamity impact, applicable evidence and all filed absence dates.":"I verified the signed decision and, if approving, direct calamity impact and applicable declaration or authorized exception.")
+      ?(combined?"I verified the signed decision, direct calamity impact, applicable evidence, prior annual availment and all filed absence dates.":"I verified the signed decision and, if approving, direct calamity impact, applicable declaration or authorized exception, and prior annual availment.")
       :selected?.leave_type==="Wellness Leave"
       ?(combined?"I verified the signed recommendation and approval, the applicable filing requirements, and all filed absence dates.":"I verified the signed recommendation and decision, and, if approving, the authorized entitlement and applicable notice or emergency exception.")
       :selected?.leave_type==="Special Privilege Leave"
@@ -1787,8 +1790,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const ctx=row.spl_review_context,ordered=[...dates].sort(),used=ordered.length*(row.session==="full"?1:.5);
     const message=!ctx?"Reopen the filing to refresh the credit assessment.":ctx.error||
       (!used?"No leave utilization recorded. Defer the filing if the leave was not utilized.":
-      !Number.isFinite(ctx.balance)||!ctx.cutoff?"Certified annual balance required before completion.":
-      ordered[0]<=ctx.cutoff?"Selected dates overlap the certified balance cutoff.":
+      !Number.isFinite(ctx.balance)||(!ctx.cutoff&&!ctx.record_based)?"Annual availability must be established before completion.":
+      ctx.cutoff&&ordered[0]<=ctx.cutoff?"Selected dates overlap the certified balance cutoff.":
       ctx.blocker_start&&ordered.at(-1)>=ctx.blocker_start?"Resolve earlier or overlapping approved leave first.":
       used>ctx.available||used>ctx.balance?"Insufficient available leave days.":"");
     return {used,ready:!message,sick:message?null:used,remaining:message?null:Math.round((ctx.balance-used)*1000)/1000,vacation:0,unpaid:0,message};
@@ -1967,7 +1970,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       }
     }
     const balance=spl?row.spl_review_context?.balance:ctx.sick?.balance;
-    credit(spl?(row.leave_type==="Wellness Leave"?"Certified Wellness balance":row.leave_type==="Special Emergency (Calamity) Leave"?"Certified balance":"Certified SPL balance"):"Certified SL balance",balance==null?"Not available":spl?adjustmentDays(balance):creditFormat(balance),"Latest certified balance at review; subject to final posting checks.");
+    credit(spl?(row.leave_type==="Wellness Leave"?"Certified Wellness balance":row.leave_type==="Special Emergency (Calamity) Leave"?(row.spl_review_context?.record_based?"Recorded annual availability":"Certified balance"):"Certified SPL balance"):"Certified SL balance",balance==null?"Not available":spl?adjustmentDays(balance):creditFormat(balance),row.spl_review_context?.record_based?"Based on verified system utilization. HR checks prior unrecorded availment.":"Latest certified balance at review; subject to final posting checks.");
     const deduction=credit("Estimated deduction","—","No deduction until verified completion.");
     const vacation=credit("Estimated VL fallback","—","Section 56 fallback; subject to verification.");
     vacation.line.hidden=true;
@@ -2328,7 +2331,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const usesSharedAdjustment=admin&&["Wellness Leave","Special Privilege Leave","Special Emergency (Calamity) Leave"].includes(r.leave_type)&&(r.can_approve_and_complete||r.can_confirm_utilization);
     const annualEstimate=!!limitedEntitlements[r.leave_type]&&openPeriod&&!usesSharedAdjustment;
     if(annualEstimate){
-      const credit=group(r.leave_type+(r.leave_type==="Paternity Leave"?" entitlement":" credits"));
+      const credit=group(r.leave_type+(["Paternity Leave","Special Emergency (Calamity) Leave"].includes(r.leave_type)?" entitlement":" credits"));
       const model=entitlementEstimate(r.leave_type,annualCtx,r.calculation,r.status==="approval_recorded");
       const fmt=n=>n==null?"Review needed":adjustmentDays(n);
       credit(model?.label||"Balance before filing",fmt(model?.balance));
