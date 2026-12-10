@@ -112,7 +112,7 @@ def validate_request(con,code,number,delivery_date,calc,exclude=None,maternity_e
         available,reserved=context["remaining"],context["reserved"]
         message=f"Only {available:g} working {'day is' if available==1 else 'days are'} available for this delivery."
         if reserved:
-            message+=f" {reserved:g} working {'day is' if reserved==1 else 'days are'} reserved under existing leave applications, not yet counted as utilized."
+            message+=f" {reserved:g} {'day is' if reserved==1 else 'days are'} reserved under existing leave applications."
         fail(message)
     if any((context["window_end"] and d>context["window_end"]) or (context["window_start"] and d<context["window_start"]) for d in dates):
         fail("Select dates within the existing HR-authorized availment period.")
