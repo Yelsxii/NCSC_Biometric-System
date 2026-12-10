@@ -833,6 +833,7 @@ def case_benefits(con,code,year,*,through=None):
         # Closed unused filings remain accessible as history but cannot light up a current benefit.
         case["historical"]=case["status"] in ("returned","disapproved","cancelled","deferred","voided") or case["hr_archived"] or case["employee_archived"]
         groups[key]["filings"].append(case)
+    groups["study"]["lifetime"]=True
     paternity=groups["paternity"]
     paternity["lifetime"]=True
     paternity["delivery_cases"]=[]
