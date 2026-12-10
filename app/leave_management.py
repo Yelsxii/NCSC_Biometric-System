@@ -612,13 +612,58 @@ def sick_completion(con,row,calc,payload):
     return calc
 
 
+def spl_fresh_calculation(con,row,calc,completion=False):
+    check_filing_eligibility(con,row["employee_code"],row["leave_type"])
+    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    if row["session"]!="full" or row["commutation"]!="not_requested" or start.year!=end.year:
+        raise HTTPException(422,"Return the filing for correction or reconcile the historical arrangement.")
+    try:
+        fresh=compute_from_calendar(con,"Special Privilege Leave",start,end,row["session"],row["employee_code"])
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+    if not fresh.get("chargeable_dates") or set(fresh.get("chargeable_dates") or [])!=set(calc.get("chargeable_dates") or []):
+        raise HTTPException(409,"The work calendar changed. Reconcile the filing before proceeding.")
+    if completion and (calc.get("version") in (None,"legacy","legacy-pending") or calc.get("working_days_provisional",True)
+            or fresh.get("working_days_provisional") or calc.get("requires_correction") or calc.get("mode")!="working"
+            or calc.get("compressed_workweek") or fresh.get("compressed_workweek")
+            or any("Work calendar changes" in w for w in [*calc.get("warnings",[]),*fresh.get("warnings",[])])):
+        raise HTTPException(409,"Reconcile the official work calendar before confirming Special Privilege Leave.")
+    return fresh
+
+
+def spl_review_context(con,row,calc,state):
+    """Read-only preflight using current ledger, calendar and other reservations."""
+    year=date.fromisoformat(row["start_date"]).year
+    ctx=spl_context(con,row["employee_code"],year,row["reference"])
+    completion=state["can_approve_and_complete"] or state["can_confirm_utilization"]
+    result={"available":ctx["remaining"],"balance":ctx["balance"] if ctx["verified"] else None,
+            "cutoff":ctx["certified_cutoff"],"blocker_start":None,"error":None,
+            "completion":completion}
+    try:
+        fresh=spl_fresh_calculation(con,row,calc,completion)
+        if ctx["needs_reconciliation"]:
+            raise HTTPException(409,"Existing Special Privilege Leave records require annual balance reconciliation.")
+        if not state["can_confirm_utilization"]:
+            validate_spl(con,row["employee_code"],date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"]),fresh,row["reference"])
+        if completion:
+            snap=latest(con,row["employee_code"],"special_privilege",year)
+            if not snap:
+                raise HTTPException(409,"Certified annual balance required before completion.")
+            blocker=con.execute("""SELECT MIN(a.start_date) FROM leave_applications a
+                WHERE a.employee_code=? AND a.reference<>? AND a.leave_type='Special Privilege Leave'
+                AND a.status='approval_recorded' AND (a.end_date>? OR a.updated_at>=?)
+                AND substr(a.start_date,1,4)=CAST(? AS TEXT)
+                AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed')""",
+                (row["employee_code"],row["reference"],snap["as_of"],snap["recorded_at"],year)).fetchone()
+            result["blocker_start"]=blocker[0] if blocker else None
+    except HTTPException as exc:
+        result["error"]=str(exc.detail)
+    return result
+
+
 def spl_completion(con,row,calc,payload):
     start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
-    fresh=compute_from_calendar(con,"Special Privilege Leave",start,end,row["session"],row["employee_code"])
-    if (row["session"]!="full" or start.year!=end.year or calc.get("working_days_provisional",True)
-            or fresh.get("working_days_provisional") or set(fresh.get("chargeable_dates") or [])!=set(calc.get("chargeable_dates") or [])
-            or any("Work calendar changes" in w for w in fresh.get("warnings",[]))):
-        raise HTTPException(409,"Reconcile the official work calendar before confirming Special Privilege Leave.")
+    fresh=spl_fresh_calculation(con,row,calc,True)
     allowed=fresh["chargeable_dates"]
     actual=allowed if payload.actual_dates is None else [d.isoformat() for d in payload.actual_dates]
     if not actual or len(actual)!=len(set(actual)) or not set(actual)<=set(allowed) or payload.authorized_unpaid_days:
@@ -713,6 +758,8 @@ def get_leave(reference, code=None):
             ctx=spl_context(con,row["employee_code"],date.fromisoformat(row["start_date"]).year,
                             row["reference"] if row["status"] in ("pending","recommended") else None)
             state["spl_context"]=ctx
+            if code is None and not state["cancellation_requested"] and (row["status"] in ("pending","recommended") or state["can_confirm_utilization"]):
+                state["spl_review_context"]=spl_review_context(con,row,calculation,state)
             if code is None and state["can_confirm_utilization"]:
                 state["spl_date_options"]=calculation.get("chargeable_dates") or []
                 state["spl_attendance_conflicts"]=sick_attendance_conflicts(con,row,state["spl_date_options"])
@@ -1089,14 +1136,9 @@ def review_leave(reference,payload,actor):
         if payload.paternity is not None and row["leave_type"]!="Paternity Leave":
             raise HTTPException(422,"Paternity verification applies only to Paternity Leave.")
         if payload.action=="record_approved" and row["leave_type"]=="Special Privilege Leave":
-            check_filing_eligibility(con,row["employee_code"],row["leave_type"])
             calc=calculation_for_row(con,row)
             start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
-            if row["session"]!="full" or row["commutation"]!="not_requested":
-                raise HTTPException(422,"Return the filing for correction or reconcile the historical arrangement.")
-            fresh=compute_from_calendar(con,row["leave_type"],start,end,row["session"],row["employee_code"])
-            if set(fresh.get("chargeable_dates") or [])!=set(calc.get("chargeable_dates") or []):
-                raise HTTPException(409,"The work calendar changed. Return the filing for correction.")
+            fresh=spl_fresh_calculation(con,row,calc)
             validate_spl(con,row["employee_code"],start,end,fresh,row["reference"])
         if payload.action=="record_approved" and row["leave_type"]=="Solo Parent Leave":
             calc=calculation_for_row(con,row)
