@@ -582,6 +582,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     progress.max=checks.length;progress.value=count;
     $("leave-progress-label").textContent=count+" of "+checks.length;
   }
+  function remainingWorkingDaysText(value){
+    if(value==null||!Number.isFinite(Number(value)))return "—";
+    const n=Number(value),words=["Zero","One","Two","Three","Four","Five","Six","Seven"];
+    const amount=Number.isInteger(n)&&words[n]?words[n]+" ("+n+")":String(n);
+    return amount+" working "+(n===1?"day":"days");
+  }
   function formalLeaveNote(message){
     return String(message||"").replace(/;\s*([a-z])/gi,(_,letter)=>". "+letter.toUpperCase()).replace(/;\s*/g,". ");
   }
@@ -1402,12 +1408,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     renderPaternityPeriod(intermittent,calculated);
     const ctx=quoteResult?.paternity_context;
     $("leave-paternity-availability").hidden=!(paternity&&ctx);
-    text("leave-paternity-summary-remaining",paternity&&ctx?ctx.remaining+" working "+(ctx.remaining===1?"day":"days"):"");
+    text("leave-paternity-summary-remaining",paternity&&ctx?remainingWorkingDaysText(ctx.remaining):"");
     const advisory=$("leave-paternity-summary-advisory");advisory.textContent=paternity&&ctx?[(ctx.legacy_review?"Earlier records require HR review.":""),(ctx.delivery_date_review?"Changed delivery date requires HR verification.":"")].filter(Boolean).join(" "):"";advisory.hidden=!advisory.textContent;
     const soloCtx=quoteResult?.solo_parent_context;
-    $("leave-solo-parent-summary").hidden=!soloParent;
-    text("leave-solo-parent-remaining",soloParent&&soloCtx?soloCtx.remaining+" working "+(soloCtx.remaining===1?"day":"days"):"—");
-    $("leave-solo-parent-advisory").hidden=!(soloParent&&soloCtx&&!soloCtx.verified);
+    $("leave-solo-parent-summary").hidden=!(soloParent&&soloCtx);
+    text("leave-solo-parent-summary-label",soloCtx?.verified?"Remaining leave days":"Estimated remaining days");
+    text("leave-solo-parent-remaining",soloParent&&soloCtx?remainingWorkingDaysText(soloCtx.remaining):"—");
     renderCreditSummary(d.leave_type);
     text("leave-summary-commutation",d.commutation==="requested"?"Requested":"Not requested");
     $("leave-submit").disabled=busy||!identity()||!allowedTypes().includes(d.leave_type)||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
