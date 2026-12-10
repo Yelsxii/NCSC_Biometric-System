@@ -87,3 +87,37 @@ function animateFilingChange(root,change){
   filingTransitionAnimations.set(root,animations);
   Promise.allSettled(animations.map(a=>a.finished)).then(()=>{if(filingTransitionAnimations.get(root)===animations)filingTransitionAnimations.delete(root);});
 }
+
+/* Shared inline confirmation for HR filing decisions. The existing verification
+   and API submission remain owned by the calling module. */
+const inlineDeclineControls=new WeakMap();
+function resetInlineDeclines(dialog,motion=false){
+  for(const control of inlineDeclineControls.get(dialog)||[])control.reset(motion);
+}
+function bindInlineDecline({dialog,negative,positive,confirmation,submit,busy,verification}){
+  const group=negative.parentElement,original=negative.textContent;
+  let armed=false;
+  negative.dataset.inlineDeclineButton="";
+  positive.dataset.inlineDeclinePositive="";
+  const change=value=>{
+    armed=value;
+    group.toggleAttribute("data-inline-decline",value);
+    negative.textContent=value?confirmation:original;
+  };
+  const reset=(motion=false)=>{
+    if(!armed)return;
+    if(motion)animateFilingChange(group,()=>change(false));else change(false);
+  };
+  const controls=inlineDeclineControls.get(dialog)||[];
+  controls.push({reset});inlineDeclineControls.set(dialog,controls);
+  negative.addEventListener("click",()=>{
+    if(negative.disabled||negative.hidden||!dialog.open||busy())return;
+    if(armed){void submit();return;}
+    resetInlineDeclines(dialog);
+    animateFilingChange(group,()=>change(true));
+  });
+  dialog.addEventListener("pointerdown",e=>{if(armed&&!busy()&&!group.contains(e.target))reset(true);});
+  dialog.addEventListener("cancel",e=>{if(armed&&!busy()){e.preventDefault();reset(true);negative.focus({preventScroll:true});}});
+  dialog.addEventListener("close",()=>reset());
+  verification?.addEventListener("change",()=>{if(!busy())reset(true);});
+}
