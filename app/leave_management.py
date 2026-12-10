@@ -478,7 +478,10 @@ def paternity_list_metadata(con,row,calc=None):
     if kind in ("Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"):
         calc=calculation_for_row(con,row) if calc is None else calc
         return {"form_working_dates":form_working_dates(kind,row["start_date"],row["end_date"],row["session"],calc),
-                **({"retrospective_spl":any(day<filed_date_manila(row).isoformat() for day in (calc.get("chargeable_dates") or []))} if kind=="Special Privilege Leave" else {})}
+                **({"retrospective_spl":any(day<filed_date_manila(row).isoformat() for day in (calc.get("chargeable_dates") or []))} if kind=="Special Privilege Leave" else {}),
+                **({"calamity_selected_dates":calc.get("calamity_selected_dates"),
+                    "retrospective_calamity":any(day<filed_date_manila(row).isoformat() for day in (calc.get("chargeable_dates") or []))}
+                   if kind=="Special Emergency (Calamity) Leave" else {})}
     if row["leave_type"]=="Solo Parent Leave":
         calc=calculation_for_row(con,row) if calc is None else calc
         return {"solo_parent_selected_dates":calc.get("solo_parent_selected_dates"),
