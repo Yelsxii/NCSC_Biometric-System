@@ -67,6 +67,7 @@ class LeaveInput(BaseModel):
     paternity_dates: list[date] | None = Field(default=None, max_length=7)
     solo_parent_dates: list[date] | None = Field(default=None, max_length=7)
     calamity_date: date | None = None
+    calamity_dates: list[date] | None = Field(default=None, max_length=5)
     commutation: Literal["not_requested", "requested"] = "not_requested"
 
     @model_validator(mode="after")
@@ -123,8 +124,12 @@ class LeaveInput(BaseModel):
                 raise ValueError("Select leave dates within thirty (30) days of actual calamity occurrence.")
             if self.start_date.year!=self.end_date.year:
                 raise ValueError("File Special Emergency Leave separately for each calendar year.")
-        elif self.calamity_date is not None:
-            raise ValueError("Calamity date applies only to Special Emergency Leave.")
+            if self.calamity_dates is not None:
+                groups=group_paternity_dates(self.calamity_dates)
+                if (self.start_date,self.end_date)!=(groups[0][0],groups[-1][1]):
+                    raise ValueError("Select working dates matching the filing period.")
+        elif self.calamity_date is not None or self.calamity_dates is not None:
+            raise ValueError("Calamity dates apply only to Special Emergency Leave.")
         if self.leave_type=="Special Privilege Leave":
             if self.commutation!="not_requested":
                 raise ValueError("Special Privilege Leave is non-commutable.")
@@ -277,13 +282,13 @@ def paternity_exact_calculation(con,code,start,end,dates,leave_type="Paternity L
     exact=[d for part in parts for d in part["chargeable_dates"]]
     expected=sorted(d.isoformat() for d in dates)
     if exact!=expected:
-        raise ValueError(paternity_nonworking_message(set(expected)-set(exact)))
+        raise ValueError("Select only verified working dates." if leave_type=="Special Emergency (Calamity) Leave" else paternity_nonworking_message(set(expected)-set(exact)))
     calculation=dict(parts[0])
     calculation.update(chargeable_dates=exact,summary_days=len(exact),calendar_days=len(exact),
         working_days=len(exact) if all(p["working_days"] is not None for p in parts) else None,
         working_days_estimate=len(exact),working_days_provisional=any(p["working_days_provisional"] for p in parts),
         warnings=list(dict.fromkeys(w for p in parts for w in p["warnings"])),
-        **({"solo_parent_selected_dates":exact} if leave_type=="Solo Parent Leave" else {"paternity_selected_dates":exact,"paternity_ranges":[[a.isoformat(),b.isoformat()] for a,b in groups]}))
+        **({"calamity_selected_dates":exact} if leave_type=="Special Emergency (Calamity) Leave" else {"solo_parent_selected_dates":exact} if leave_type=="Solo Parent Leave" else {"paternity_selected_dates":exact,"paternity_ranges":[[a.isoformat(),b.isoformat()] for a,b in groups]}))
     return validate_new_request(leave_type,start,end,"full",calculation)
 
 
@@ -308,13 +313,13 @@ def fresh_solo_parent_calculation(con,row,saved):
         raise HTTPException(422,str(exc)) from exc
 
 
-def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None,solo_parent_dates=None,calamity_date=None):
+def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None,solo_parent_dates=None,calamity_date=None,calamity_dates=None):
     with closing(connect()) as con:
         try:
             effective = effective_leave_type(leave_type,details)
             if employee_code is not None:
                 check_filing_eligibility(con,employee_code,effective)
-                selected_dates=paternity_dates if paternity_dates is not None else solo_parent_dates
+                selected_dates=paternity_dates if paternity_dates is not None else solo_parent_dates if solo_parent_dates is not None else calamity_dates
                 check_leave_overlap(con,employee_code,leave_type,start_date.isoformat(),end_date.isoformat(),session,selected_dates)
             if effective=="Paternity Leave" and paternity_delivery is not None:
                 if paternity_date is None or paternity_date<date(1996,7,15):
@@ -327,7 +332,11 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 calculation=paternity_exact_calculation(con,employee_code,start_date,end_date,paternity_dates)
                 calculation["paternity_context"]=validate_paternity_request(con,employee_code,paternity_delivery,paternity_date,calculation,maternity_end=paternity_maternity_end)
                 return calculation
-            if solo_parent_dates is not None:
+            if calamity_dates is not None:
+                if effective!="Special Emergency (Calamity) Leave" or employee_code is None or session!="full" or not 1<=len(calamity_dates)<=5:
+                    raise ValueError("Select one (1) to five (5) full working dates for Special Emergency Leave.")
+                calculation=paternity_exact_calculation(con,employee_code,start_date,end_date,calamity_dates,effective)
+            elif solo_parent_dates is not None:
                 if effective!="Solo Parent Leave" or employee_code is None or session!="full":
                     raise ValueError("Select full working dates for Solo Parent Leave.")
                 calculation=paternity_exact_calculation(con,employee_code,start_date,end_date,solo_parent_dates,"Solo Parent Leave")
@@ -648,7 +657,8 @@ def spl_fresh_calculation(con,row,calc,completion=False):
     if (kind!="Wellness Leave" and row["session"]!="full") or row["commutation"]!="not_requested" or start.year!=end.year:
         raise HTTPException(422,"Return the filing for correction or reconcile the historical arrangement.")
     try:
-        fresh=compute_from_calendar(con,kind,start,end,row["session"],row["employee_code"])
+        selected=calc.get("calamity_selected_dates") if kind=="Special Emergency (Calamity) Leave" else None
+        fresh=paternity_exact_calculation(con,row["employee_code"],start,end,[date.fromisoformat(d) for d in selected],kind) if selected is not None else compute_from_calendar(con,kind,start,end,row["session"],row["employee_code"])
     except ValueError as exc:
         raise HTTPException(409,str(exc)) from exc
     if not fresh.get("chargeable_dates") or set(fresh.get("chargeable_dates") or [])!=set(calc.get("chargeable_dates") or []):
@@ -876,8 +886,8 @@ def check_leave_overlap(con,code,leave_type,start,end,session,selected_dates=Non
     for row in rows:
         saved=json.loads(row["calculation_json"] or "{}")
         existing=saved.get("verified_utilization_dates") if row["utilized"] else None
-        if existing is None and row["leave_type"] in ("Paternity Leave","Solo Parent Leave"):
-            existing=saved.get("paternity_selected_dates") or saved.get("solo_parent_selected_dates")
+        if existing is None and row["leave_type"] in ("Paternity Leave","Solo Parent Leave","Special Emergency (Calamity) Leave"):
+            existing=saved.get("paternity_selected_dates") or saved.get("solo_parent_selected_dates") or saved.get("calamity_selected_dates")
         if selected is not None:
             if existing is not None:
                 if not selected.intersection(existing): continue
@@ -896,7 +906,7 @@ def check_leave_overlap(con,code,leave_type,start,end,session,selected_dates=Non
 def _submit_leave_in_transaction(con,payload,user):
     code=user["employee_code"]
     start,end=payload.start_date.isoformat(),payload.end_date.isoformat()
-    selected_dates=payload.paternity_dates if payload.paternity_dates is not None else payload.solo_parent_dates
+    selected_dates=payload.paternity_dates if payload.paternity_dates is not None else payload.solo_parent_dates if payload.solo_parent_dates is not None else payload.calamity_dates
     check_leave_overlap(con,code,payload.leave_type,start,end,payload.session,selected_dates)
     try:
         effective = effective_leave_type(payload.leave_type,payload.details)
@@ -905,6 +915,8 @@ def _submit_leave_in_transaction(con,payload,user):
         check_filing_eligibility(con,code,effective)
         if payload.paternity_dates is not None:
             calculation=paternity_exact_calculation(con,code,payload.start_date,payload.end_date,payload.paternity_dates)
+        elif payload.calamity_dates is not None:
+            calculation=paternity_exact_calculation(con,code,payload.start_date,payload.end_date,payload.calamity_dates,"Special Emergency (Calamity) Leave")
         elif payload.solo_parent_dates is not None:
             calculation=paternity_exact_calculation(con,code,payload.start_date,payload.end_date,payload.solo_parent_dates,"Solo Parent Leave")
         else:
