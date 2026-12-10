@@ -1475,14 +1475,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const combined=!!selected?.can_approve_and_complete&&active!=="record_disapproved";
     syncSickException();
     const certificationText=$("leave-certification-text");
-    const confirmation=combined
+    const confirmation=selected?.leave_type==="Paternity Leave"&&active!=="record_disapproved"
+      ?"I verified the signed application, eligibility, prior availments and applicable leave period."
+      :combined
       ?(requiresDocuments?"I verified the signed decision and, if approving, all filed absence dates and required supporting documents.":"I verified the signed decision and, if approving, all filed absence dates.")
       :(requiresDocuments&&active!=="record_disapproved"?"I verified the signed decision and, if approving, the required supporting documents.":"I verified the final decision on the signed application.");
     if(certificationText.textContent!==confirmation){
       $("leave-certification-verified").checked=false;
       certificationText.textContent=confirmation;
     }
-    $("leave-supporting-list").hidden=!requiresDocuments||!availableReviewAction("record_approved")||!!active;
+    $("leave-supporting-list").hidden=selected?.leave_type==="Paternity Leave"||!requiresDocuments||!availableReviewAction("record_approved")||!!active;
     $("leave-supporting-list").textContent=[...new Set(requirements)].map(item=>formalLeaveNote(item).replace(/\.?$/,".")).join(" ");
   }
   let sickAdjustment=null,maternityDraft=null,maternityOutcome=null,paternityDraft=null,paternityActual=null;
@@ -1827,55 +1829,35 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(selected?.leave_type!=="Paternity Leave")return true;
     const p=paternityDraft;
     if(!p||p.reference!==selected.reference)return false;
-    if(p.reuse)return true;
-    const start=p.start.input.value,end=p.end.input.value,prior=Number(p.prior.input.value);
+    const prior=p.prior?Number(p.prior.input.value):p.priorDays;
     const dates=selected.calculation?.chargeable_dates||[];
-    return !!end&&(!start||start<=end)&&dates.length>0&&dates.every(d=>d<=end&&(!start||d>=start))&&p.prior.input.value!==""&&Number.isInteger(prior)&&prior>=0&&prior<=7&&dates.length+(p.reserved||0)+(p.used||0)+prior<=7;
+    return (!p.prior||p.prior.input.value!=="")&&Number.isInteger(prior)&&prior>=0&&prior<=7&&dates.length>0&&dates.length+p.reserved+p.used+prior<=7;
   }
   function paternityPayload(){
     const p=paternityDraft;
-    if(p.reuse)return null;
-    return {window_start:p.start.input.value||null,window_end:p.end.input.value,prior_days:Number(p.prior.input.value)};
+    if(!p?.prior)return null;
+    const prior=Number(p.prior.input.value);
+    return prior!==0||p.legacy?{prior_days:prior}:null;
   }
   function paternityOutcomeReady(){
     return selected?.leave_type!=="Paternity Leave"||!!paternityActual&&paternityActual.reference===selected.reference&&paternityActual.boxes.some(b=>b.checked);
   }
   function createPaternityReview(row,history){
-    const declared=row.calculation?.paternity_declared,ctx=row.paternity_context||{};
-    const section=document.createElement("section"),heading=document.createElement("h4");
-    section.className="leave-preview-credit-group maternity-review";heading.textContent="Paternity entitlement";section.append(heading);history.append(section);
-    if(!declared){const note=document.createElement("p");note.className="maternity-review-note";note.textContent="Delivery declaration missing. Return for correction or reconcile historical records with HR.";section.append(note);return;}
-    const note=document.createElement("p");note.className="maternity-review-note";
-    if(ctx.needs_reconciliation){note.textContent="Existing delivery records require HR reconciliation before approval.";section.append(note);return;}
-    const p={reference:row.reference,used:ctx.used||0,reserved:ctx.reserved||0};paternityDraft=p;
-    const summary=(label,value)=>{
-      const line=document.createElement("div"),name=document.createElement("span"),data=document.createElement("strong");
-      line.className="leave-paternity-review-line";name.textContent=label;data.textContent=value;line.append(name,data);section.append(line);return data;
-    };
-    if(ctx.window_end){
-      p.reuse=true;
-      summary("Authorized until",dateText(ctx.window_end));
-      if(ctx.window_start)summary("Authorized from",dateText(ctx.window_start));
-      summary("Prior unrecorded usage",ctx.prior_days+" "+(ctx.prior_days===1?"day":"days"));
-      note.textContent="Previously verified delivery information. Confirm the signed application and applicable documents below.";section.append(note);return;
+    const declared=row.calculation?.paternity_declared,ctx=row.paternity_context;
+    if(!declared||!ctx||ctx.needs_reconciliation){
+      const note=document.createElement("p");note.className="maternity-review-note";
+      note.textContent="Delivery records require reconciliation. Return the application for correction before approval.";history.append(note);return;
     }
-    p.end=maternityField(section,"Authorized until","date");
-    p.end.input.value=declared.maternity_end||"";
+    const p={reference:row.reference,used:ctx.used||0,reserved:ctx.reserved||0,priorDays:ctx.prior_days||0,legacy:!!ctx.legacy_review};paternityDraft=p;
+    if(ctx.verified)return;
     const details=document.createElement("details"),toggle=document.createElement("summary");
-    details.className="leave-paternity-review-details";toggle.textContent="Adjust prior usage or period";details.append(toggle);section.append(details);
-    p.start=maternityField(details,"Authorized from (if specified)","date");
+    details.className="leave-paternity-review-details";toggle.textContent=ctx.legacy_review?"Reconcile earlier usage":"Record prior unlisted leave (if any)";
+    details.append(toggle);history.append(details);
     p.prior=maternityField(details,"Prior unrecorded working days","number");
     p.prior.input.min=0;p.prior.input.max=7;p.prior.input.step=1;
-    p.prior.input.value=ctx.legacy_review?"":"0";
-    details.open=!!ctx.legacy_review;
-    const usage=summary("Prior unrecorded usage",ctx.legacy_review?"Verification required":"0 days");
-    const refresh=()=>{
-      usage.textContent=p.prior.input.value===""?"Verification required":p.prior.input.value+" "+(Number(p.prior.input.value)===1?"day":"days");
-      $("leave-certification-verified").checked=false;updateReviewActions();
-    };
-    note.textContent=declared.maternity_end?"Cutoff suggested from the employee’s declaration. Confirm it and prior usage against the signed application.":"Confirm the applicable cutoff from the signed records. Adjust prior usage only if earlier days are not recorded.";
-    section.append(note);
-    section.addEventListener("input",refresh);section.addEventListener("change",refresh);
+    p.prior.input.value=ctx.legacy_review?"":"0";details.open=!!ctx.legacy_review;
+    const refresh=()=>{$("leave-certification-verified").checked=false;updateReviewActions();};
+    details.addEventListener("input",refresh);details.addEventListener("change",refresh);
   }
   function createPaternityUtilization(row,history){
     const dates=row.paternity_date_options||[];
@@ -1940,7 +1922,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(r.calculation?.paternity_batch){const group=r.calculation.paternity_batch;field("Intermittent filing group",group);const related=rows.filter(x=>x.reference!==r.reference&&x.paternity_batch===group&&x.employee_code===r.employee_code);if(related.length){const section=document.createElement("div");section.className="leave-paternity-related";const title=document.createElement("span");title.textContent="Related forms";section.append(title);for(const item of related){const button=document.createElement("button");button.type="button";button.className="button outline";button.textContent=period(item)+" · "+statusLabel(item);button.addEventListener("click",()=>open(item.reference));section.append(button);}history.append(section);}}
       if(r.retrospective_paternity)field("Filing timing","Retrospective filing");
       if(ctx&&!ctx.needs_reconciliation)field("Remaining leave days",ctx.remaining+" working days");
-      if(verified)field("Authorized period",verified.window_start?dateText(verified.window_start)+" – "+dateText(verified.window_end):"Until "+dateText(verified.window_end));
+      if(verified?.window_end)field("Authorized period",verified.window_start?dateText(verified.window_start)+" – "+dateText(verified.window_end):"Until "+dateText(verified.window_end));
+      else if(verified?.window_start)field("Authorized from",dateText(verified.window_start));
       if(admin&&!verified&&["pending","recommended"].includes(r.status))createPaternityReview(r,history);
       if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
       if(r.utilization_confirmed)field("Actual utilized days",r.calculation?.verified_utilization_days??"—");
