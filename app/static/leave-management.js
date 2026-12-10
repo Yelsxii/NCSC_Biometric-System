@@ -14,16 +14,30 @@
   const studyServiceTerm=months=>months===6?"6 months":months===12?"1 year":months===24?"2 years":"Per signed contract";
   const studyServiceStatus=state=>({pending_fulfillment:"Pending fulfillment",for_verification:"For verification",contract_review:"Contract verification required",verified_on_subsequent_approval:"Verified at subsequent approval"})[state]||"For verification";
   // Display guidance only. Server-side documentary verification remains authoritative.
-  function studyRequirementRows(clearance,employee=false,combined=false){
-    const rows=[
-      ["Study leave contract",employee?"Arrange the signed contract with HR, covering the approved period and service obligation.":"Confirm the signed contract, purpose, dates, total authorized duration and service obligation."],
-      ["Eligibility", "Qualifying bachelor's degree, study relevant to agency duties, eligible appointment, at least two years of service and very satisfactory performance in the last two rating periods."],
-      ["Other eligibility conditions","No pending administrative or criminal charges, no current scholarship and fulfilled obligations from prior training, scholarship or study leave."],
-      ["Agency requirements",employee?"Coordinate any internal requirements with HR.":"Verify applicable internal requirements and any earlier period under the same grant."]
+  function studyRequirementSentences(clearance,employee=false,combined=false){
+    const sentences=[
+      [employee?"Coordinate the signed ":"Verify the signed ","study leave contract",employee?" with HR, including the approved period and service obligation.":" covering the purpose, dates, total authorized duration and service obligation."],
+      ["","Eligibility"," requires a qualifying bachelor's degree, study relevant to agency duties, an eligible appointment, at least two years of service and very satisfactory performance in the last two rating periods."],
+      [employee?"Ensure that you have no pending administrative or criminal charges or current scholarship and have fulfilled your ":"Confirm that the employee has no pending administrative or criminal charges or current scholarship and has fulfilled all ","prior grant obligations"," from training, scholarship or study leave."],
+      [employee?"Coordinate any applicable ":"Verify applicable ","agency requirements",employee?" with HR.":" and any earlier period under the same grant."]
     ];
-    if(clearance)rows.push(["Accountability clearance","Required for leave of thirty (30) calendar days or more."]);
-    if(combined)rows.push(["Actual utilization","Verify actual absence against the current work calendar."]);
-    return rows;
+    if(clearance)sentences.push(["","Accountability clearance"," is required for leave of thirty (30) calendar days or more."]);
+    if(combined)sentences.push(["Verify ","actual absence"," against the current work calendar."]);
+    return sentences;
+  }
+  function renderStudyRequirementProse(node,sentences,heading){
+    const signature=JSON.stringify(["prose",heading,sentences]);
+    if(node.dataset.signature===signature)return;
+    node.dataset.signature=signature;
+    const title=document.createElement("strong"),body=document.createElement("div"),paragraph=document.createElement("span");
+    title.className="leave-requirements-heading";title.textContent=heading;
+    body.className="leave-requirements-row";
+    for(const [i,[prefix,emphasis,suffix]] of sentences.entries()){
+      if(i)paragraph.append(" ");
+      const term=document.createElement("strong");term.textContent=emphasis;
+      paragraph.append(prefix,term,suffix);
+    }
+    body.append(paragraph);node.replaceChildren(title,body);
   }
   function renderRequirementRows(node,rows,heading){
     const signature=JSON.stringify([heading,rows]);
@@ -1699,8 +1713,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(studyReminder){
       studyReminder.hidden=!study;
       if(study){
-        const rows=studyRequirementRows(!Number.isFinite(span)||span+1>=30,true);
-        renderRequirementRows(studyReminder,rows,"Before filing");
+        const sentences=studyRequirementSentences(!Number.isFinite(span)||span+1>=30,true);
+        renderStudyRequirementProse(studyReminder,sentences,"Before filing");
       }
     }
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0)&&(!calamity||!!d.calamity_date&&calamityDate.validity.valid);
@@ -1882,8 +1896,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const study=selected?.leave_type==="Study Leave";
     supporting.hidden=["Paternity Leave","Solo Parent Leave"].includes(selected?.leave_type)||!requiresDocuments||!availableReviewAction("record_approved");
     if(!supporting.hidden){
-      const rows=study?studyRequirementRows(requirements.some(item=>/clearance/i.test(item)),false,combined):[...new Set(requirements)].map(item=>["",formalLeaveNote(item).replace(/\.?$/,".")]);
-      renderRequirementRows(supporting,rows,"Requirements for approval");
+      if(study){
+        renderStudyRequirementProse(supporting,studyRequirementSentences(requirements.some(item=>/clearance/i.test(item)),false,combined),"Requirements for approval");
+      }else{
+        const rows=[...new Set(requirements)].map(item=>["",formalLeaveNote(item).replace(/\.?$/,".")]);
+        renderRequirementRows(supporting,rows,"Requirements for approval");
+      }
     }
 
   }
