@@ -541,7 +541,12 @@ def case_benefits(con,code,year,*,through=None):
         if key is None:
             continue
         status=row["status"]
-        case={"reference":row["reference"],"status":status,"start_date":row["start_date"],
+        archive_events=con.execute("""SELECT actor_kind,action FROM leave_application_events
+            WHERE reference=? AND action IN ('archived','restored') ORDER BY rowid""",(row["reference"],)).fetchall()
+        archived={event["actor_kind"]:event["action"]=="archived" for event in archive_events}
+        case={"reference":row["reference"],"status":status,"filing_status":status,
+              "employee_archived":archived.get("employee",False),"hr_archived":archived.get("hr",False),
+              "start_date":row["start_date"],
               "end_date":row["end_date"],"calendar_days":None,"elapsed_calendar_days":None,
               "working_days":None,"working_days_provisional":False}
         try:
@@ -590,8 +595,11 @@ def case_benefits(con,code,year,*,through=None):
         elif key in ("maternity","allocated_maternity"):
             try: info=json.loads(row["calculation_json"] or "{}").get("maternity_verified")
             except (ValueError,TypeError,AttributeError): info=None
-            if (status=="approval_recorded" and (not info or info.get("manual_reconciliation"))) or status=="deferred":
-                case["status"]="needs_review"
+            if status=="approval_recorded" and (not info or info.get("manual_reconciliation")):
+                case["needs_verification"]=True
+                # A verification flag must not replace a cancellation or completed outcome.
+                if case["status"] not in ("cancellation_requested","utilization_confirmed"):
+                    case["status"]="needs_review"
                 case["elapsed_calendar_days"]=None
         if key=="paternity":
             try:
@@ -601,6 +609,9 @@ def case_benefits(con,code,year,*,through=None):
                 case["paternity_review_required"]=not bool(pcalc.get("paternity_verified"))
             except (ValueError,TypeError,AttributeError):
                 case["paternity_review_required"]=True
+        # Archive is a presentation choice, not cancellation or credit restoration.
+        # Closed unused filings remain accessible as history but cannot light up a current benefit.
+        case["historical"]=case["status"] in ("returned","disapproved","cancelled","deferred","voided") or case["hr_archived"] or case["employee_archived"]
         groups[key]["filings"].append(case)
     paternity=groups["paternity"]
     paternity["lifetime"]=True
@@ -622,7 +633,8 @@ def case_benefits(con,code,year,*,through=None):
     for group in groups.values():
         if group["filings"]:
             group["filings"].sort(key=lambda r:CASE_STATUS_PRIORITY.get(r["status"],99))
-            group["status"]=group["filings"][0]["status"]
+            current=[f for f in group["filings"] if not f["historical"]]
+            group["status"]=current[0]["status"] if current else "as_applicable"
     return list(groups.values())
 
 def admin_credits(code=None,year=None):
