@@ -1551,6 +1551,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!soloParent)soloArrangement.value="continuous";
     soloArrangement.disabled=busy;
     const emergencyArrangement=$("leave-calamity-arrangement"),isEmergency=fields.leave_type.value==="Special Emergency (Calamity) Leave";
+    $("leave-calamity-fields").hidden=!isEmergency;
     $("leave-calamity-arrangement-field").hidden=!isEmergency;
     emergencyArrangement.disabled=busy||!isEmergency;
     if(!isEmergency)emergencyArrangement.value="continuous";
