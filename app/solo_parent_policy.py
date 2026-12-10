@@ -97,7 +97,7 @@ def validate_request(con, code, start, end, session, calc, snapshot=None, exclud
     amount = len(dates) * (1 if session == "full" else .5)
     if amount > ctx["remaining"]:
         available,reserved=ctx["remaining"],ctx["reserved"]
-        message=f"Only {available:g} working {'day is' if available==1 else 'days are'} available for {start.year}."
+        message=f"Only {available:g} working {'day is' if available==1 else 'days are'} available."
         if reserved:
             message+=f" {reserved:g} {'day is' if reserved==1 else 'days are'} reserved under existing leave applications."
         fail(message)
