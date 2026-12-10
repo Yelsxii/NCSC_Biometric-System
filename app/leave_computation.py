@@ -57,6 +57,16 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             calculation["warnings"].append("Half-day leave requires HR review for mandatory compliance; it is not automatically counted as a full day.")
         if calculation.get("working_days") is not None and calculation["working_days"] > 5:
             calculation["warnings"].append("Five working days is the annual mandatory requirement, not a vacation leave ceiling. HR must verify ordinary vacation leave classification for excess days.")
+    if leave_type == "Special Privilege Leave":
+        if start.year != end.year:
+            raise ValueError("File Special Privilege Leave separately for each calendar year.")
+        if session != "full":
+            raise ValueError("Special Privilege Leave is filed in full working days in this pilot.")
+        filed_on = filed_on or datetime.now(timezone(timedelta(hours=8))).date()
+        if (start-filed_on).days < 7:
+            calculation["warnings"].append("Filed less than seven days in advance. HR verifies prior approval or the applicable emergency exception.")
+        if detail_option == "Abroad":
+            calculation["warnings"].append("Secure the applicable travel authority before departure.")
     if leave_type == "Vacation Leave":
         filed_on = filed_on or datetime.now(timezone(timedelta(hours=8))).date()
         if (start-filed_on).days < 5:
