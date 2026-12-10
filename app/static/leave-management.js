@@ -904,19 +904,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     benefitHistory.id="lc-benefit-history-dialog";
     benefitHistory.className="app-dialog lc-benefit-history-dialog";
     benefitHistory.setAttribute("aria-labelledby","lc-benefit-history-title");
-    // Clone the established settings header so Back and Close stay consistent.
+    // Standalone dialog: use the established header and a single Close control.
     const benefitHeader=settingsDialog.querySelector(".lc-settings-head").cloneNode(true);
     for(const el of benefitHeader.querySelectorAll("[id]"))el.removeAttribute("id");
     const benefitTitle=benefitHeader.querySelector("h2");benefitTitle.id="lc-benefit-history-title";
-    const benefitBack=benefitHeader.querySelector(".hr-archive-back");
-    benefitBack.hidden=false;benefitBack.classList.add("lc-benefit-back");
-    benefitBack.title="Back to leave benefits";benefitBack.setAttribute("aria-label",benefitBack.title);
+    benefitHeader.querySelector(".hr-archive-back")?.remove();
     const benefitClose=benefitHeader.querySelector(".preview-close");
     benefitClose.title="Close";benefitClose.setAttribute("aria-label","Close leave benefit details");
     const benefitHistoryBody=document.createElement("div");
     benefitHistoryBody.className="app-dialog-body lc-settings-body lc-benefit-history-body";
     benefitHistory.append(benefitHeader,benefitHistoryBody);creditRegister.append(benefitHistory);
-    for(const button of [benefitBack,benefitClose])button.addEventListener("click",()=>benefitHistory.close());
+    benefitClose.addEventListener("click",()=>benefitHistory.close());
     benefitHistory.addEventListener("click",e=>{
       if(e.target!==benefitHistory)return;
       const r=benefitHistory.getBoundingClientRect();
@@ -957,7 +955,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
               if(!items.length)continue;
               const section=document.createElement("section"),title=document.createElement("h3");
               section.className="lc-benefit-detail-group";title.textContent=label;
-              section.append(title,buildRecords(items,true));sections.push(section);
+              section.append(title,buildRecords(items));sections.push(section);
             }
             showBenefitHistory(group,...sections);
           });
@@ -978,45 +976,29 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           }
           card.append(summary);
         }
-        function buildRecords(items,history=false){
-          const records=document.createElement("div");
-          records.className="lc-case-records";
-          for(const filing of items){
-            const record=document.createElement("div"),top=document.createElement("div"),ref=document.createElement("button"),dates=document.createElement("small");
-            record.className="lc-case-record";
-            top.className="lc-case-record-head";
-            ref.className="lc-case-ref";
-            ref.type="button";ref.textContent=filing.reference;
-            ref.title="View linked leave application";
-            ref.addEventListener("click",()=>{if(!creditBusy&&!settingsDialog.open){if(benefitHistory.open)benefitHistory.close();void open(filing.reference);}});
-            top.append(ref);
-            if(history||items.length>1)top.append(caseState(filing.status));
-            const from=dateText(filing.start_date),to=dateText(filing.end_date);
-            dates.textContent=filing.start_date===filing.end_date?from:from+" \u2013 "+to;
-            record.append(top,dates);
-            if(filing.employee_archived||filing.hr_archived){const archived=document.createElement("small");archived.textContent=filing.employee_archived&&filing.hr_archived?"Archived by employee and HR":filing.employee_archived?"Archived in employee portal":"Archived in HR";record.append(archived);}
-            const ongoing=group.key==="maternity"&&filing.status==="ongoing"&&filing.calendar_days>0&&filing.elapsed_calendar_days!=null;
-            const duration=document.createElement("small");
-            duration.className="lc-case-duration";
-            if(ongoing){
-              duration.textContent="Day "+filing.elapsed_calendar_days+" of "+filing.calendar_days;
-            }else if(group.key==="paternity"&&filing.working_days!=null){
-              duration.textContent=(filing.working_days_provisional?"Estimated ":"")+filing.working_days+" working "+(filing.working_days===1?"day":"days");
-            }else if(filing.calendar_days!=null&&group.key!=="paternity"){
-              duration.textContent=filing.calendar_days+" calendar "+(filing.calendar_days===1?"day":"days");
-            }
-            if(duration.textContent)record.append(duration);
-            if(ongoing){
-              const progress=document.createElement("progress");
-              progress.max=filing.calendar_days;
-              progress.value=filing.elapsed_calendar_days;
-              progress.setAttribute("aria-label","Elapsed calendar days in the approved period, not confirmed utilization");
-              progress.title="Elapsed calendar days, not confirmed leave utilization";
-              record.append(progress);
-            }
-            records.append(record);
+        function buildRecords(items){
+          const wrap=document.createElement("div"),table=document.createElement("table"),thead=table.createTHead(),header=thead.insertRow(),tbody=table.createTBody();
+          wrap.className="lc-benefit-table-wrap";table.className="lc-benefit-table";
+          for(const title of ["Reference No.","Inclusive dates","Status"]){
+            const th=document.createElement("th");th.scope="col";th.textContent=title;header.append(th);
           }
-          return records;
+          const ordered=[...items].sort((a,b)=>String(b.start_date).localeCompare(String(a.start_date))||String(b.reference).localeCompare(String(a.reference)));
+          for(const filing of ordered){
+            const row=tbody.insertRow(),refCell=row.insertCell(),dateCell=row.insertCell(),statusCell=row.insertCell(),ref=document.createElement("button");
+            ref.type="button";ref.className="lc-case-ref";ref.textContent=filing.reference;
+            ref.title="View linked leave application";
+            ref.addEventListener("click",()=>{if(!creditBusy&&!settingsDialog.open&&!busy){if(benefitHistory.open)benefitHistory.close();void open(filing.reference);}});
+            refCell.append(ref);
+            const from=dateText(filing.start_date),to=dateText(filing.end_date);
+            dateCell.textContent=filing.start_date===filing.end_date?from:from+" – "+to;
+            statusCell.append(caseState(filing.status));
+            if(filing.employee_archived||filing.hr_archived){
+              const archived=document.createElement("small");archived.className="lc-benefit-row-note";
+              archived.textContent=filing.employee_archived&&filing.hr_archived?"Archived by employee and HR":filing.employee_archived?"Employee archive":"HR archive";
+              statusCell.append(archived);
+            }
+          }
+          wrap.append(table);return wrap;
         }
         caseCards.push(card);
       }
