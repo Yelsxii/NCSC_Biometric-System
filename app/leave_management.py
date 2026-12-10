@@ -395,7 +395,7 @@ def lifecycle(con,row):
             "utilization_voided":voided,
             "can_void_completed":row["status"]=="approval_recorded" and utilized and not requested,
             "retrospective_sick_leave":retrospective,
-            "can_approve_and_complete":row["leave_type"]=="Sick Leave" and row["status"] in ("pending","recommended")
+            "can_approve_and_complete":row["leave_type"] in ("Sick Leave","Solo Parent Leave","Paternity Leave") and row["status"] in ("pending","recommended")
                 and not utilized and not requested and row["end_date"]<day,
             "deferred_at":_event_time(deferred["created_at"]).isoformat() if deferred else None,
             "can_defer":not is_maternity(row) and row["status"]=="approval_recorded" and not utilized and not requested and not voided and row["end_date"]<day,
@@ -1061,14 +1061,35 @@ def review_leave(reference,payload,actor):
             store_completed_calculation(con,reference,calc)
             con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note,decision_reference)
                 VALUES(?,?,?,?,?,?)""",(reference,"hr",actor,"maternity_case_verified","Entitlement and pay treatment verified.",payload.maternity.authority))
-        combined=payload.action=="record_approved" and state["can_approve_and_complete"]
+        # The existing UI explicitly verifies full utilization for ended periods.
+        # Keep approval-only API compatibility for specialized filings, e.g. older
+        # clients, without ever inferring utilization from an approval alone.
+        combined=payload.action=="record_approved" and state["can_approve_and_complete"] and (row["leave_type"]=="Sick Leave" or payload.utilization_verified)
         if combined and not payload.utilization_verified:
             raise HTTPException(422,"Verify actual full leave utilization together with the signed decision.")
         if payload.action=="record_approved" and payload.utilization_verified and not combined:
-            raise HTTPException(409,"Combined completion is only available for Sick Leave whose period has ended. Reopen the record.")
+            raise HTTPException(409,"Combined completion is not available for this filing or its period has not ended. Reopen the record.")
         if not combined and (payload.actual_dates is not None or payload.authorized_unpaid_days):
-            raise HTTPException(422,"Actual dates and unpaid days require a completed Sick Leave period.")
-        combined_calc=sick_completion(con,row,calculation_for_row(con,row),payload) if combined else None
+            raise HTTPException(422,"Actual dates and unpaid days require an eligible ended leave period.")
+        combined_calc=None
+        if combined:
+            saved=calculation_for_row(con,row)
+            if row["leave_type"]=="Sick Leave":
+                combined_calc=sick_completion(con,row,saved,payload)
+            else:
+                if payload.actual_dates is not None or payload.authorized_unpaid_days:
+                    raise HTTPException(422,"Verify all filed dates or return the application for correction.")
+                solo=row["leave_type"]=="Solo Parent Leave"
+                fresh=fresh_solo_parent_calculation(con,row,saved) if solo else fresh_paternity_calculation(con,row,saved)
+                actual=complete_solo_parent(saved,fresh,row["session"],None) if solo else complete_paternity_dates(saved,fresh,None)
+                if sick_attendance_conflicts(con,row,actual):
+                    raise HTTPException(409,"Attendance evidence conflicts with the filed leave dates. Reconcile attendance or return the application for correction.")
+                if solo:
+                    snap=latest(con,row["employee_code"],"solo_parent",date.fromisoformat(row["start_date"]).year)
+                    if snap and min(actual)<=snap["as_of"]:
+                        raise HTTPException(409,"Reconcile the certified annual balance cutoff before confirming utilization.")
+                combined_calc=dict(saved,verified_utilization_dates=actual,
+                                   verified_utilization_days=len(actual)*(1 if row["session"]=="full" else .5))
         requirements = sick_requirements_for_row(row,con)
         if payload.action in ("recommend","record_approved") and requirements:
             if not payload.supporting_documents_verified:
@@ -1098,13 +1119,14 @@ def review_leave(reference,payload,actor):
             # Record approval, credit entries and actual utilization atomically.
             # Any reconciliation error rolls back the entire approval.
             approved=con.execute("SELECT * FROM leave_applications WHERE reference=?",(reference,)).fetchone()
-            post_verified_utilization(con,approved,"Sick Leave",combined_calc,actor)
-            if not combined_calc.get("verified_credit_split"):
-                combined_calc["verified_credit_split"]={"sick":combined_calc["verified_utilization_days"],"vacation":0,"unpaid":0}
+            if row["leave_type"]=="Sick Leave":
+                post_verified_utilization(con,approved,"Sick Leave",combined_calc,actor)
+                if not combined_calc.get("verified_credit_split"):
+                    combined_calc["verified_credit_split"]={"sick":combined_calc["verified_utilization_days"],"vacation":0,"unpaid":0}
             con.execute("""INSERT INTO leave_computations(reference,calculation_json) VALUES(?,?)
                 ON CONFLICT(reference) DO UPDATE SET calculation_json=excluded.calculation_json""",
                 (reference,json.dumps(combined_calc,sort_keys=True)))
             con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
                 VALUES(?,?,?,?,?)""",(reference,"hr",actor,"utilization_confirmed",
-                "Actual utilization verified with Sick Leave approval after the period ended."))
+                "Actual utilization verified with approval after the leave period ended."))
     return get_leave(reference)
