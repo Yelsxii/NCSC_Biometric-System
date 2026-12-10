@@ -1671,3 +1671,12 @@
 @media(prefers-reduced-motion:reduce){#leave-credit-register .lc-case-clickable,#leave-credit-register .lc-case-chevron{transition:none}}
 
 #lc-benefit-history-dialog .lc-benefit-empty{margin:0;padding:23px 12px 25px;text-align:center;font:12px/1.55 "Segoe UI",Arial,sans-serif;color:#61718a;background:rgba(231,238,248,.48);border:1px solid #dce6f3;border-radius:9px}
+
+/* Informational reservations: retain the certified balance and distinguish planned usage. */
+.workspace #leave-credit-register .lc-credit-card .lc-credit-value-row{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.workspace #leave-credit-register .lc-credit-card .lc-credit-reservation{display:inline-block;padding:2px 6px;border-radius:5px;background:#f4ead5;color:#80591e;font-size:10px;font-weight:650;line-height:1.4;white-space:nowrap}
+.workspace #leave-credit-register .lc-credit-card:is([aria-pressed=true],:hover,:focus-visible) .lc-credit-reservation{background:#f4ead5;color:#80591e}
+.workspace #leave-credit-register .live-kpi .lc-credit-segment:has(.lc-credit-reserved){display:flex}
+.workspace #leave-credit-register .live-kpi .lc-credit-segment:has(.lc-credit-reserved)>span{flex-shrink:0}
+.workspace #leave-credit-register .live-kpi .lc-credit-reserved{display:block;height:100%;background:#d6b575;flex-shrink:0}
+.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .lc-credit-reserved{background:#e6c88a}
