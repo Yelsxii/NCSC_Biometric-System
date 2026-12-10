@@ -87,6 +87,32 @@ def test_study_contract_lifecycle(admin):
     assert result.status_code==200,result.text
     assert result.json()["status"]=="deferred"
     check_state("deferred",[])
+    # A later grant can record the review of an actual previous grant in the
+    # existing approval, including when the previous filing is archived.
+    filed=client.post(endpoint,headers=eh,json=base)
+    assert filed.status_code==201,filed.text
+    prior_ref=filed.json()["reference"]
+    prior_review="/api/leave/applications/"+prior_ref+"/review"
+    result=client.post(prior_review,headers=hr,json=decision)
+    assert result.status_code==200,result.text
+    result=client.post("/api/leave/applications/"+prior_ref+"/archive",headers=hr,json={"archived":True})
+    assert result.status_code==200,result.text
+    with closing(connect()) as con:
+        group=next(g for g in case_benefits(con,code,2028) if g["key"]=="study")
+        assert group["service_obligation"]["reference"]==prior_ref
+    later=client.post(endpoint,headers=eh,json=dict(base,start_date="2026-12-07",end_date="2026-12-09"))
+    assert later.status_code==201,later.text
+    later_ref=later.json()["reference"]
+    detail=client.get("/api/leave/applications/"+later_ref,headers=hr)
+    assert [g["reference"] for g in detail.json()["study_prior_grants"]]==[prior_ref]
+    result=client.post("/api/leave/applications/"+later_ref+"/review",headers=hr,json=decision)
+    assert result.status_code==200,result.text
+    assert result.json()["calculation"]["study_prior_service_verified"]==[prior_ref]
+    with closing(connect()) as con:
+        group=next(g for g in case_benefits(con,code,2028) if g["key"]=="study")
+        prior=next(g for g in group["filings"] if g["reference"]==prior_ref)
+        assert prior["service_obligation"]["state"]=="verified_on_subsequent_approval"
+
 
 
 @pytest.mark.parametrize("days,months",[(1,None),(29,None),(30,6),(45,None),(60,12),(90,12),(91,24),(120,24),(180,24)])
