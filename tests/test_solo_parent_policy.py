@@ -168,7 +168,10 @@ def test_solo_parent_filing_workflow(admin):
     with closing(connect()) as db:
         ctx=annual_context(db,code,2025)
         assert (ctx["used"],ctx["reserved"],ctx["remaining"])==(5,0,2)
-        assert set(maternity_filing_days(db,code,"2025-11-17","2025-11-19","2026-12-10"))=={"2025-11-17","2025-11-18","2025-11-19"}
+        # DTR retrieval uses [start, end), just like _monitor_days.
+        assert set(maternity_filing_days(db,code,"2025-11-17","2025-11-20","2026-12-10"))=={"2025-11-17","2025-11-18","2025-11-19"}
+        assert set(maternity_filing_days(db,code,"2025-11-19","2025-11-20","2026-12-10"))=={"2025-11-19"}
+        assert not maternity_filing_days(db,code,"2025-11-20","2025-11-21","2026-12-10")
         assert db.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]==credits
 
 
