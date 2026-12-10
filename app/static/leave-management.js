@@ -41,7 +41,23 @@
   const localDateFormatter=new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Manila"});
   function dateText(value){if(!value)return "—";const d=new Date(value+"T00:00:00Z");return Number.isNaN(+d)?value:leaveDateFormatter.format(d)}
   function localReportDay(){const p=localDateFormatter.formatToParts(new Date());return ["year","month","day"].map(k=>p.find(x=>x.type===k).value).join("-");}
-  function paternityDateList(row){const days=row?.paternity_selected_dates||row?.solo_parent_selected_dates||row?.calculation?.paternity_selected_dates||row?.calculation?.solo_parent_selected_dates;if(!Array.isArray(days)||!days.length)return "";const ranges=[];for(const day of [...new Set(days)].sort()){const last=ranges.at(-1);if(last&&Date.parse(day)-Date.parse(last.end)===86400000)last.end=day;else ranges.push({start:day,end:day});}return ranges.map(r=>conflictDateRange(r.start,r.end)+(r.start.slice(0,4)===r.end.slice(0,4)?", "+r.start.slice(0,4):"")).join(" · ");}
+  function intermittentDates(row){
+    return row?.paternity_selected_dates||row?.solo_parent_selected_dates||row?.calculation?.paternity_selected_dates||row?.calculation?.solo_parent_selected_dates;
+  }
+  function paternityDateList(row){
+    const days=intermittentDates(row);
+    if(!Array.isArray(days)||!days.length)return "";
+    const years=new Map(),monthLabel=new Intl.DateTimeFormat("en-US",{month:"short",timeZone:"UTC"});
+    for(const day of [...new Set(days)].sort()){
+      const year=day.slice(0,4),month=day.slice(0,7);
+      if(!years.has(year))years.set(year,new Map());
+      const months=years.get(year);
+      if(!months.has(month))months.set(month,[]);
+      const ranges=months.get(month),last=ranges.at(-1),n=Number(day.slice(8));
+      if(last&&n===last.end+1)last.end=n;else ranges.push({start:n,end:n});
+    }
+    return [...years].map(([year,months])=>[...months].map(([month,ranges])=>monthLabel.format(new Date(month+"-01T00:00:00Z"))+" "+ranges.map(r=>r.start===r.end?String(r.start):r.start+"–"+r.end).join(", ")).join(", ")+", "+year).join(" / ");
+  }
   function period(row){const exact=paternityDateList(row);if(exact)return exact;return dateText(row.start_date)+(row.end_date!==row.start_date?" – "+dateText(row.end_date):"")+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"")}
 
   function filingDates(row){
@@ -401,7 +417,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       addCell(i+1,"id-cell leave-number");
       if(admin){const td=tr.insertCell(),name=document.createElement("strong"),dep=document.createElement("small");td.className="admin-aja-employee-cell";name.textContent=r.employee_name;dep.textContent=r.department||"—";td.append(name,dep);}
       const referenceCell=addCell(r.reference,"id-cell leave-reference"+(admin?" admin-aja-reference-cell":""));
-      if(r.paternity_batch){const label=document.createElement("small");label.className="leave-paternity-batch-tag";const siblings=scoped.filter(x=>x.employee_code===r.employee_code&&x.paternity_batch===r.paternity_batch);label.textContent="Intermittent · "+(siblings.indexOf(r)+1)+"/"+siblings.length;label.title=r.paternity_batch;referenceCell.append(label);}
+      if(r.paternity_batch||intermittentDates(r)?.length){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Intermittent filing";referenceCell.append(label);}
       if(admin&&(r.retrospective_paternity||r.retrospective_solo_parent)){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Retrospective";referenceCell.append(label);}
       addCell(filedText(r.filed_at),"department-name leave-filed");
       addCell(period(r),"department-name leave-period-cell");
