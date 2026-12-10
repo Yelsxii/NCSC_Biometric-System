@@ -29,6 +29,21 @@ STRICT_WORK_LIMITS = {"Paternity Leave": 7, "Special Privilege Leave": 3,
                       "Solo Parent Leave": 7}
 VALIDATION_VERSION = "2026-12-07-v8"
 
+# CSC MC 21, s. 2004 uses unspecified months. The standard planning
+# conversion is 30 days per month (EO 292, Book I, Sec. 31).
+# The signed contract and HR verification remain the authority for the grant.
+STUDY_LIMITS = {"Completion of Master's Degree": 120, "BAR/Board Examination Review": 180}
+
+def validate_study_period(start,end,session,purpose):
+    limit=STUDY_LIMITS.get(purpose)
+    if limit is None:
+        raise ValueError("Select the purpose of Study Leave.")
+    if session!="full":
+        raise ValueError("Study Leave is filed in full days under the contract in this pilot.")
+    if not 1<=(end-start).days+1<=limit:
+        raise ValueError(f"Study Leave for this purpose allows up to {limit//30} months ({limit} calendar days under the standard computation).")
+    return limit
+
 def sick_document_requirements(start, end, filed_on, session="full"):
     """Form 6 and Sec. 34: separate document thresholds from chargeable days."""
     days = (end - start).days + 1
@@ -168,6 +183,13 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             calculation["warnings"].append("Ordinary allocation is limited to seven days; exceptional remaining-benefit claims require HR reconciliation.")
     if leave_type == "Paternity Leave" and session != "full":
         raise ValueError("Paternity Leave in this pilot is filed as full working days. Contact HR for other arrangements.")
+    if leave_type=="Study Leave":
+        limit=validate_study_period(start,end,session,detail_option)
+        if calculation.get("working_days_estimate",0)<=0:
+            raise ValueError("Select a period containing scheduled working days.")
+        calculation["study_max_calendar_days"]=limit
+        calculation["summary_label"]="Calendar duration"
+        calculation["warnings"]=[w for w in calculation["warnings"] if w!="The selected date span is not an entitlement calculation. HR must verify the applicable leave period and chargeable days."]
     working = calculation["working_days"]
     if calculation["mode"] == "working" and working == 0:
         raise ValueError("Select a period with at least one scheduled working day.")
@@ -191,7 +213,7 @@ RULES = {
     "Paternity Leave": ("working", "Seven working days per eligible delivery; HR verifies eligibility and prior availment."),
     "Special Privilege Leave": ("working", "Three days annually; file one week ahead except emergencies."),
     "Solo Parent Leave": ("working", "Up to seven working days annually; valid SPIC and applicable service requirement."),
-    "Study Leave": ("review", "Up to six months; duration and eligibility depend on the agency-approved contract."),
+    "Study Leave": ("review", "HR verifies eligibility and the signed study leave contract."),
     "10-Day VAWC Leave": ("review", "Ten-day benefit and possible authorized extension; HR verifies privately."),
     "Rehabilitation Privilege": ("review", "Up to six months; verify the medically supported rehabilitation period."),
     "Special Leave Benefits for Women": ("review", "Up to two months; verify eligible recovery period and medical requirements."),
