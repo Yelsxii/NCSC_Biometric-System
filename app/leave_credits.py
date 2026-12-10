@@ -174,7 +174,7 @@ def emergency_context(con,code,year,exclude=None):
     return wellness_context(con,code,year,exclude,bucket="emergency")
 
 
-def validate_emergency(con,code,start,end,calc,exclude=None):
+def validate_emergency(con,code,start,end,calc,exclude=None,*,preview=False):
     if start.year!=end.year:
         raise HTTPException(422,"File Special Emergency Leave separately for each calendar year.")
     try:
@@ -191,14 +191,18 @@ def validate_emergency(con,code,start,end,calc,exclude=None):
         raise HTTPException(422,"Select one (1) to five (5) verified working days. Contact HR for authorized extensions.")
     ctx=emergency_context(con,code,start.year,exclude)
     ctx.pop("_occupied",None)
+    def blocked(status,message):
+        if not preview:
+            raise HTTPException(status,message)
+        return dict(ctx,requested=requested,projected=None,error=message)
     if not ctx["verified"]:
-        raise HTTPException(409,"HR must certify the annual Special Emergency Leave balance before filing.")
+        return blocked(409,"HR must certify the annual Special Emergency Leave balance before filing.")
     if ctx["needs_reconciliation"] or ctx["cutoff_overlap"]:
-        raise HTTPException(409,"Existing Special Emergency Leave records require annual balance reconciliation.")
+        return blocked(409,"Existing Special Emergency Leave records require annual balance reconciliation.")
     if min(dates)<=ctx["certified_cutoff"]:
-        raise HTTPException(409,"The requested dates overlap the certified annual balance cutoff. Contact HR.")
+        return blocked(409,"The requested dates overlap the certified annual balance cutoff. Contact HR.")
     if requested>ctx["remaining"]:
-        raise HTTPException(422,f"Only {ctx['remaining']:g} working days are available. Refer authorized extensions to HR.")
+        return blocked(422,f"Only {ctx['remaining']:g} working days are available. Refer authorized extensions to HR.")
     return dict(ctx,requested=requested,projected=round(ctx["remaining"]-requested,3))
 
 
