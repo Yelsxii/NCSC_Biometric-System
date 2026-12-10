@@ -1,8 +1,8 @@
 """Per-delivery Paternity Leave tracking. RA 8187 and CSC MC 05, s. 2021, Sec. 19.
 
 Case numbers are employee declarations, not proof of eligibility. HR verifies
-the delivery, the authorized leave window and prior usage. Each Form 6 retains
-one inclusive range. Intermittent claims share the same delivery number.
+the delivery, applicable cutoff, any documented start restriction and prior usage.
+Intermittent claims retain explicit dates and share the same delivery number.
 """
 import json
 from datetime import date, timedelta
@@ -14,7 +14,7 @@ CAP = 7
 
 class PaternityDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    window_start: date
+    window_start: date | None = None
     window_end: date
     prior_days: int = Field(ge=0, le=7, strict=True)
 
@@ -107,7 +107,7 @@ def validate_request(con,code,number,delivery_date,calc,exclude=None,maternity_e
         fail("Paternity Leave is already reserved for one or more selected dates.")
     if len(dates)>context["remaining"]:
         fail("This delivery has only "+str(context["remaining"])+" working days available after existing filings.")
-    if context["window_start"] and any(not context["window_start"]<=d<=context["window_end"] for d in dates):
+    if context["window_end"] and any(d>context["window_end"] or (context["window_start"] and d<context["window_start"]) for d in dates):
         fail("Select dates within the existing HR-authorized availment period.")
     if delivery_date is not None:
         # Prevent accidental reclassification of the same declared event.
@@ -129,14 +129,19 @@ def validate_request(con,code,number,delivery_date,calc,exclude=None,maternity_e
 def verify_approval(con,row,saved,fresh,decision):
     declared=saved.get("paternity_declared")
     if not declared: fail("Return this historical filing for delivery declaration or reconcile it with HR.")
-    if decision is None: fail("Record the authorized paternity period and prior usage.")
-    if decision.window_end<decision.window_start: fail("Select a valid authorized availment period.")
     dates=requested_dates(fresh)
     if dates!=requested_dates(saved):
         fail("The working calendar changed. Reconcile the filed dates before approval.")
     ctx=validate_request(con,row["employee_code"],declared["delivery"],date.fromisoformat(declared["delivery_date"]),fresh,row["reference"])
-    start,end=decision.window_start.isoformat(),decision.window_end.isoformat()
-    if any(not start<=d<=end for d in dates):
+    if decision is None:
+        if not ctx["window_end"]:
+            fail("Confirm the authorized paternity cutoff and prior usage for this delivery.")
+        decision=PaternityDecision(window_start=ctx["window_start"],window_end=ctx["window_end"],prior_days=ctx["prior_days"])
+    if decision.window_start is not None and decision.window_end<decision.window_start:
+        fail("Select a valid authorized availment period.")
+    start=decision.window_start.isoformat() if decision.window_start is not None else None
+    end=decision.window_end.isoformat()
+    if any(d>end or (start is not None and d<start) for d in dates):
         fail("The requested working dates must be within the signed authorized period.")
     declared_end=declared.get("maternity_end")
     if declared_end and any(d>declared_end for d in dates):
@@ -145,7 +150,7 @@ def verify_approval(con,row,saved,fresh,decision):
     # longer period based on official records. No guessed statutory cutoff.
     # The declared delivery date may be an estimate. HR verifies the actual
     # event and authorized window, rather than forcing the estimate into it.
-    if ctx["window_start"] and (start,end,decision.prior_days)!=(ctx["window_start"],ctx["window_end"],ctx["prior_days"]):
+    if ctx["window_end"] and (start,end,decision.prior_days)!=(ctx["window_start"],ctx["window_end"],ctx["prior_days"]):
         fail("Use the same authorized period and outside-system usage for this delivery. Contact HR for corrections.")
     if ctx["used"]+ctx["reserved"]+decision.prior_days+len(dates)>CAP:
         fail("Combined paternity claims and prior usage exceed seven working days for this delivery.")
