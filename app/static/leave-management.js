@@ -584,12 +584,31 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   function remainingWorkingDaysText(value){
     if(value==null||!Number.isFinite(Number(value)))return "—";
-    const n=Number(value),words=["Zero","One","Two","Three","Four","Five","Six","Seven"];
-    const amount=Number.isInteger(n)&&words[n]?words[n]+" ("+n+")":String(n);
-    return amount+" working "+(n===1?"day":"days");
+    const n=Number(value);
+    return n+" working "+(n===1?"day":"days");
+  }
+  const leaveNoteSmallNumbers=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"];
+  const leaveNoteTens=["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"];
+  function leaveNoteNumberWords(n){
+    if(n<20)return leaveNoteSmallNumbers[n];
+    if(n<100)return leaveNoteTens[Math.floor(n/10)]+(n%10?"-"+leaveNoteSmallNumbers[n%10]:"");
+    return leaveNoteSmallNumbers[Math.floor(n/100)]+" hundred"+(n%100?" "+leaveNoteNumberWords(n%100):"");
   }
   function formalLeaveNote(message){
-    return String(message||"").replace(/;\s*([a-z])/gi,(_,letter)=>". "+letter.toUpperCase()).replace(/;\s*/g,". ");
+    const prose=String(message||"").replace(/;\s*([a-z])/gi,(_,letter)=>". "+letter.toUpperCase()).replace(/;\s*/g,". ");
+    // Format quantities in explanatory copy only; never dates, form IDs, decimal balances or existing word (number) pairs.
+    const units="(?=\\s+(?:(?:working|calendar|consecutive|successive|full|qualifying|paid|VL|SL|leave)\\s+)*(?:days?|weeks?|months?|years?|deliveries|credits)\\b)";
+    const numeric=new RegExp("(?<![\\w.(+\\-/,])\\b(\\d{1,3})"+units,"gi");
+    const spelled=new RegExp("\\b("+leaveNoteSmallNumbers.concat(leaveNoteTens.slice(2)).join("|")+")"+units,"gi");
+    return prose.replace(numeric,(match,digits,offset,source)=>{
+      const n=Number(digits);
+      if(String(n)!==digits)return match;
+      const word=leaveNoteNumberWords(n),sentenceStart=!source.slice(0,offset).trim()||/[.!?]\s*$/.test(source.slice(0,offset));
+      return (sentenceStart?word[0].toUpperCase()+word.slice(1):word)+" ("+digits+")";
+    }).replace(spelled,(match,word)=>{
+      const lower=word.toLowerCase(),small=leaveNoteSmallNumbers.indexOf(lower),n=small>=0?small:leaveNoteTens.indexOf(lower)*10;
+      return match+" ("+n+")";
+    });
   }
   function conciseLeaveNote(message){
     const missingCalendar=message.match(/^Working-day count unavailable: office holiday calendar not verified for (.+?)\. HR must complete Section 6\.C\.?$/i);
@@ -1356,7 +1375,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     pEnd.disabled=busy||ineligible||!hasMaternityEnd;
     pEnd.min=pDate.value||"2000-01-01";
     fields.start_date.max=fields.end_date.max=paternity&&pEnd.value?pEnd.value:"2100-12-31";
-    pDelivery.setCustomValidity(ineligible?"Paternity Leave is limited to the first four qualifying deliveries.":"");
+    pDelivery.setCustomValidity(ineligible?formalLeaveNote("Paternity Leave is limited to the first four qualifying deliveries."):"");
     $("leave-start-date-caption").textContent=intermittent?"Selected working dates":"From";
     fields.end_date.closest(".leave-date-field").hidden=intermittent;
     fields.end_date.required=!intermittent;
@@ -1400,7 +1419,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const localError=paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
     const calculated=refreshQuote(d,valid&&entitlementReady&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
     const problem=(paternity&&!ineligible||soloParent)?(localError||quoteResult?.error||""):"";
-    periodError.textContent=problem;periodError.hidden=!problem;
+    periodError.textContent=formalLeaveNote(problem);periodError.hidden=!problem;
     refreshDetailRequirements();
     const lateNote=$("leave-paternity-late-note");lateNote.hidden=!retrospectivePaternity();
     $("leave-paternity-summary").hidden=!paternity;
