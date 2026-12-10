@@ -154,6 +154,18 @@ const net=require('node:net');
         await empPage.locator('[data-page="leave"]').click();
         await empPage.locator('#leave-field-leave_type').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}))},leaveType);
         await empPage.locator('#leave-calamity-date-trigger').waitFor({state:'visible'});
+        const layout=await empPage.evaluate(()=>{
+          const date=document.querySelector('#leave-calamity-field').getBoundingClientRect();
+          const arrangement=document.querySelector('#leave-calamity-arrangement-field').getBoundingClientRect();
+          const segment=document.querySelector('#leave-calamity-arrangement-field .leave-choice-group').getBoundingClientRect();
+          const heading=document.querySelector('#leave-period-heading').getBoundingClientRect();
+          return {dateY:date.top,arrangementY:arrangement.top,dateWidth:date.width,arrangementWidth:arrangement.width,
+            dateRight:date.right,arrangementLeft:arrangement.left,segmentWidth:segment.width,headingY:heading.top,arrangementBottom:arrangement.bottom};
+        });
+        assert.ok(Math.abs(layout.dateY-layout.arrangementY)<=2,'Calamity date and arrangement share a row');
+        assert.ok(Math.abs(layout.dateWidth-layout.arrangementWidth)<=2,'Equal column widths');
+        assert.ok(Math.abs(layout.segmentWidth-layout.arrangementWidth)<=2,'Full width segmented control');
+        assert.ok(layout.dateRight<layout.arrangementLeft&&layout.arrangementBottom<=layout.headingY,'Arrangement belongs above Leave period');
         const choose=async(id,day)=>{
           await empPage.locator('#'+id+'-trigger').click();
           const b=empPage.locator('#leave-calendar-days button').filter({hasText:new RegExp('^'+day+'$')});
