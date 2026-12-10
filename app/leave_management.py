@@ -656,7 +656,8 @@ def get_leave(reference, code=None):
             state["paternity_review_required"]=not bool(verified)
             if declared:
                 try:
-                    state["paternity_context"]=paternity_context(con,row["employee_code"],declared["delivery"],row["reference"])
+                    state["paternity_context"]=paternity_context(con,row["employee_code"],declared["delivery"],
+                                                                  row["reference"] if row["status"] in ("pending","recommended") else None)
                 except HTTPException:
                     state["paternity_context"]={"needs_reconciliation":True}
             if not verified:
