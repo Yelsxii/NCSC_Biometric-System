@@ -539,7 +539,7 @@ body.print-document[data-paper="folio"] .civil-copy .signature-line{margin-top:7
 :is(#dtr-preview-dialog #aja-preview-cancel,#leave-review-dialog #leave-preview-cancel,#travel-draft-dialog #travel-draft-cancel)[data-confirm]:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-hover);color:#fff}
 :is(#dtr-preview-dialog #aja-preview-cancel,#leave-review-dialog #leave-preview-cancel,#travel-draft-dialog #travel-draft-cancel)[data-confirm]:not(:disabled):active{background:var(--filing-danger-active);color:#fff}
 
-@media(prefers-reduced-motion:reduce){#lc-settings-dialog,#lc-benefit-history-dialog .preview-close{transition:none;transform:none!important}}
+@media(prefers-reduced-motion:reduce){:is(#lc-settings-dialog,#lc-benefit-history-dialog) .preview-close{transition:none;transform:none!important}}
 
 /* Shared paired review controls. Only activate when two visible buttons exist;
    existing single-action and print/download toolbars keep their alignment. */
