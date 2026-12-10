@@ -166,35 +166,45 @@ def test_paternity_employee_hr_dtr_workflow(admin):
     assert client.post(employee,json=payload,headers=headers).status_code==422
     response=client.post(employee,json=dict(payload,details="Unexpected delivery. Historical synthetic test."),headers=headers)
     assert response.status_code==201,response.text
-    records=response.json()["applications"]
-    assert len(records)==3
-    refs=[r["reference"] for r in records]
+    record=response.json()
+    ref=record["reference"]
+    assert record["calculation"]["paternity_selected_dates"]==selected
     listed=client.get(employee).json()["applications"]
-    assert len({r["paternity_batch"] for r in listed})==1
-    assert all(r["retrospective_paternity"] for r in listed)
-    assert all("details" not in r for r in listed)
+    assert len(listed)==1
+    assert listed[0]["paternity_selected_dates"]==selected
+    assert listed[0]["retrospective_paternity"]
+    assert "details" not in listed[0]
     with closing(connect()) as db:
         assert not maternity_filing_days(db,code,selected[0],"2025-11-11","2026-12-10")
         assert case_context(db,code,2)["reserved"]==5
+    # A gap in the selected dates is not reserved; an actual selected date is.
+    extra=dict(payload,paternity_dates=None,start_date="2025-11-05",end_date="2025-11-05",details="Historical test")
+    gap=client.post(employee,json=extra,headers=headers)
+    assert gap.status_code==201,gap.text
+    gap_ref=gap.json()["reference"]
+    overlap=client.post(employee,json=dict(extra,start_date=selected[0],end_date=selected[0]),headers=headers)
+    assert overlap.status_code==409,overlap.text
     decision={"action":"record_approved","signed_decision_verified":True,"supporting_documents_verified":True,
         "paternity":{"window_start":"2025-11-01","window_end":"2025-12-31","prior_days":0}}
-    for ref in refs:
-        r=client.post(hr+"/"+ref+"/review",json=decision,headers=hr_headers)
+    for item in (ref,gap_ref):
+        r=client.post(hr+"/"+item+"/review",json=decision,headers=hr_headers)
         assert r.status_code==200,r.text
-    with closing(connect()) as db:
-        assert set(maternity_filing_days(db,code,selected[0],"2025-11-11","2026-12-10"))==set(selected)
-    r=client.post(hr+"/"+refs[0]+"/review",json={"action":"confirm_utilization","utilization_verified":True,"actual_dates":[selected[0]]},headers=hr_headers)
-    assert r.status_code==200,r.text
-    r=client.post(employee+"/"+refs[1]+"/cancel",json={"expected_status":"approval_recorded"},headers=headers)
+    r=client.post(employee+"/"+gap_ref+"/cancel",json={"expected_status":"approval_recorded"},headers=headers)
     assert r.status_code==200,r.text
     with closing(connect()) as db:
-        assert set(maternity_filing_days(db,code,selected[0],"2025-11-11","2026-12-10"))=={selected[0],selected[2],selected[3],selected[4]}
-    r=client.post(hr+"/"+refs[1]+"/review",json={"action":"approve_cancellation","utilization_verified":True},headers=hr_headers)
+        assert set(maternity_filing_days(db,code,selected[0],"2025-11-11","2026-12-10"))==set(selected)|{"2025-11-05"}
+    r=client.post(hr+"/"+gap_ref+"/review",json={"action":"approve_cancellation","utilization_verified":True},headers=hr_headers)
     assert r.status_code==200,r.text
-    r=client.post(hr+"/"+refs[2]+"/review",json={"action":"defer_leave","utilization_verified":True,"note":"Unused test dates"},headers=hr_headers)
+    r=client.post(hr+"/"+ref+"/review",json={"action":"confirm_utilization","utilization_verified":True,"actual_dates":[selected[0]]},headers=hr_headers)
+    assert r.status_code==200,r.text
+    another=client.post(employee,json=dict(extra,start_date="2025-11-11",end_date="2025-11-11"),headers=headers)
+    assert another.status_code==201,another.text
+    other_ref=another.json()["reference"]
+    assert client.post(hr+"/"+other_ref+"/review",json=decision,headers=hr_headers).status_code==200
+    r=client.post(hr+"/"+other_ref+"/review",json={"action":"defer_leave","utilization_verified":True,"note":"Unused test dates"},headers=hr_headers)
     assert r.status_code==200,r.text
     with closing(connect()) as db:
-        assert set(maternity_filing_days(db,code,selected[0],"2025-11-11","2026-12-10"))=={selected[0]}
+        assert set(maternity_filing_days(db,code,selected[0],"2025-11-12","2026-12-10"))=={selected[0]}
         ctx=case_context(db,code,2)
         assert ctx["used"]==1 and ctx["reserved"]==0
         for year in (2025,2026):
@@ -203,3 +213,9 @@ def test_paternity_employee_hr_dtr_workflow(admin):
             assert group["delivery_cases"][1]["used"]==1
         assert db.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]==credits
         assert list(map(tuple,db.execute("SELECT * FROM punches")))==punches
+
+
+def test_intermittent_form6_exact_date_text():
+    from app.leave_print import intermittent_date_text
+    assert intermittent_date_text(["2027-01-11","2027-01-12","2027-01-15","2027-01-18","2027-01-20","2027-01-21","2027-01-22"])=="Jan 11-12, 15, 18, 20-22, 2027"
+    assert intermittent_date_text(["2026-12-29","2027-01-04"])=="Dec 29, 2026 / Jan 4, 2027"
