@@ -1617,6 +1617,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       ?(combined?"I verified the signed decision and, if approving, the valid Solo Parent ID, eligibility and all filed absence dates.":"I verified the signed decision and, if approving, the valid Solo Parent ID and eligibility requirements.")
       :selected?.leave_type==="Paternity Leave"
       ?(combined?"I verified the signed decision and, if approving, eligibility, prior availments, leave period and all filed absence dates.":"I verified the signed decision and, if approving, eligibility, prior availments and applicable leave period.")
+      :selected?.leave_type==="Special Privilege Leave"
+      ?(combined?"I verified the signed decision and, if approving, the applicable filing requirements and all filed absence dates.":"I verified the signed decision and, if approving, the advance notice requirement or applicable emergency exception.")
       :combined
       ?(requiresDocuments?"I verified the signed decision and, if approving, all filed absence dates and required supporting documents.":"I verified the signed decision and, if approving, all filed absence dates.")
       :(requiresDocuments?"I verified the signed decision and, if approving, the required supporting documents.":"I verified the final decision on the signed application.");
@@ -1628,7 +1630,18 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-supporting-list").textContent=[...new Set(requirements)].map(item=>formalLeaveNote(item).replace(/\.?$/,".")).join(" ");
   }
   let sickAdjustment=null,maternityDraft=null,maternityOutcome=null,paternityDraft=null,paternityActual=null;
+  function splAdjustmentEstimate(row,dates){
+    const ctx=row.spl_review_context,ordered=[...dates].sort(),used=ordered.length;
+    const message=!ctx?"Reopen the filing to refresh the credit assessment.":ctx.error||
+      (!used?"No leave utilization recorded. Defer the filing if the leave was not utilized.":
+      !Number.isFinite(ctx.balance)||!ctx.cutoff?"Certified annual balance required before completion.":
+      ordered[0]<=ctx.cutoff?"Selected dates overlap the certified balance cutoff.":
+      ctx.blocker_start&&ordered.at(-1)>=ctx.blocker_start?"Resolve earlier or overlapping approved leave first.":
+      used>ctx.available||used>ctx.balance?"Insufficient available leave days.":"");
+    return {used,ready:!message,sick:message?null:used,remaining:message?null:Math.round((ctx.balance-used)*1000)/1000,vacation:0,unpaid:0,message};
+  }
   function sickAdjustmentEstimate(row,dates){
+    if(row.leave_type==="Special Privilege Leave")return splAdjustmentEstimate(row,dates);
     const ctx=row.utilization_credit_context||{},used=dates.length*(row.session==="full"?1:.5);
     const ordered=[...dates].sort(),first=ordered[0],last=ordered[ordered.length-1];
     const valid=s=>!!(s&&Number.isFinite(s.balance)&&first>s.as_of&&(!s.blocker_start||last<s.blocker_start));
@@ -1733,6 +1746,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!sickAdjustment||reasonAction||selected?.reference!==sickAdjustment.row.reference)return true;
     const a=sickAdjustment,est=sickAdjustmentEstimate(a.row,[...a.dates]);
     if(!a.dates.size||selectedSickConflicts(a.row,a.dates).length)return false;
+    if(a.row.leave_type==="Special Privilege Leave")return est.ready;
     return est.unpaid==null||est.unpaid===0||(a.unpaid.value!==""&&Number(a.unpaid.value)===est.unpaid);
   }
   function refreshSickAdjustment(resetUnpaid=false){
@@ -1759,20 +1773,21 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     a.unused.textContent=adjustmentDays((a.options.length-a.dates.size)*(a.row.session==="full"?1:.5));
     a.deduction.label.textContent=adjusted?"Adjusted deduction":"Estimated deduction";
     a.deduction.value.textContent=est.sick==null?"Review needed":adjustmentDays(est.sick);
-    a.remaining.value.textContent=est.remaining==null?"Review needed":creditFormat(est.remaining);
+    a.remaining.value.textContent=est.remaining==null?"Review needed":a.row.leave_type==="Special Privilege Leave"?adjustmentDays(est.remaining):creditFormat(est.remaining);
     a.vacation.line.hidden=!(est.vacation>0);
     a.vacation.value.textContent=adjustmentDays(est.vacation||0);
     a.unpaidRow.hidden=!(est.unpaid>0);
     a.unpaidHint.textContent=est.unpaid>0?"Required: "+adjustmentDays(est.unpaid)+", subject to the signed decision.":"";
     if(a.unpaidRow.hidden)a.unpaid.value="";
     a.note.hidden=est.ready&&a.dates.size>0;
-    a.note.textContent=!a.dates.size?"No leave utilization recorded. Defer the filing if the leave was not utilized.":"Leave credits or chargeable dates require verification.";
+    a.note.textContent=est.message||(!a.dates.size?"No leave utilization recorded. Defer the filing if the leave was not utilized.":"Leave credits or chargeable dates require verification.");
     const unpaidMissing=est.unpaid>0&&(a.unpaid.value===""||Number(a.unpaid.value)!==est.unpaid);
     a.showReadOnlyPanel=!!count||!est.ready||est.unpaid>0;
-    a.summary.hidden=!a.adjustable||a.expanded||(!count&&!adjusted&&!unpaidMissing&&a.dates.size>0);
-    a.summary.dataset.warning=String(unpaidMissing||!a.dates.size);
+    const splBlocked=a.row.leave_type==="Special Privilege Leave"&&!est.ready;
+    a.summary.hidden=!a.adjustable||a.expanded||(!count&&!adjusted&&!unpaidMissing&&!splBlocked&&a.dates.size>0);
+    a.summary.dataset.warning=String(unpaidMissing||!a.dates.size||splBlocked);
     a.summary.dataset.conflict=String(count>0);
-    a.summary.textContent=count?"Attendance verification required":!a.dates.size?"Select utilized dates":unpaidMissing?"Confirm "+adjustmentDays(est.unpaid)+" without pay":"Adjusted to "+adjustmentDays(est.used);
+    a.summary.textContent=count?"Attendance verification required":!a.dates.size?"Select utilized dates":splBlocked?est.message:unpaidMissing?"Confirm "+adjustmentDays(est.unpaid)+" without pay":"Adjusted to "+adjustmentDays(est.used);
     syncSickException();
   }
   function invalidateSickAdjustment(){
@@ -1781,7 +1796,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     updateReviewActions();syncOutcomeActions();
   }
   function createSickAdjustment(row,section,heading,credit){
-    if(!admin||row.leave_type!=="Sick Leave"||!(row.can_approve_and_complete||row.can_confirm_utilization))return false;
+    if(!admin||!["Sick Leave","Special Privilege Leave"].includes(row.leave_type)||!(row.can_approve_and_complete||row.can_confirm_utilization))return false;
+    const spl=row.leave_type==="Special Privilege Leave";
+    if(spl)row={...row,utilization_date_options:row.spl_date_options||row.calculation?.chargeable_dates||[],utilization_attendance_conflicts:row.spl_attendance_conflicts||row.approval_attendance_conflicts||{}};
     const options=row.utilization_date_options||[],ctx=row.utilization_credit_context||{},adjustable=!!row.can_confirm_utilization;
     const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;};
     const trigger=make("button","leave-adjust-trigger");trigger.type="button";trigger.setAttribute("aria-controls","leave-sick-exception");
@@ -1796,10 +1813,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const header=make("div","leave-preview-group-heading");heading.replaceWith(header);header.append(heading,trigger);
       }
     }
-    credit("Certified SL balance",ctx.sick?.balance==null?"Not available":creditFormat(ctx.sick.balance),"Latest certified balance at review; subject to final posting checks.");
-    const deduction=credit("Estimated deduction","—","Estimated Sick Leave charge only. No deduction until verified completion.");
+    const balance=spl?row.spl_review_context?.balance:ctx.sick?.balance;
+    credit(spl?"Certified SPL balance":"Certified SL balance",balance==null?"Not available":spl?adjustmentDays(balance):creditFormat(balance),"Latest certified balance at review; subject to final posting checks.");
+    const deduction=credit("Estimated deduction","—","No deduction until verified completion.");
     const vacation=credit("Estimated VL fallback","—","Section 56 fallback; subject to verification.");
-    const remaining=credit("Estimated remaining","—","Estimated remaining Sick Leave balance.",true);
+    vacation.line.hidden=true;
+    const remaining=credit("Estimated remaining","—",spl?"Certified SPL balance after this verified utilization, before other reservations.":"Estimated remaining Sick Leave balance.",true);
     const summary=make("div","leave-adjust-summary");summary.hidden=true;section.append(summary);
     const panel=make("div","leave-adjust-panel");panel.id="leave-sick-exception";panel.hidden=true;
     const top=make("div","leave-adjust-top"),used=make("strong","","");top.append(make("span","","Actual utilization"),used);
@@ -1821,7 +1840,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     panel.append(conflictNote);
     if(adjustable)panel.append(unusedLine);
     panel.append(unpaidRow,note);section.append(panel);
-    sickAdjustment={row,options,adjustable,dates:new Set(options),tiles,trigger,triggerText,panel,expanded:selectedSickConflicts(row,options).length>0,used,unused,unpaid,unpaidRow,unpaidHint,summary,note,conflictNote,conflictText,conflictCaption,conflictExcluded,deduction,vacation,remaining};
+    sickAdjustment={row,options,adjustable,dates:new Set(options),tiles,trigger,triggerText,panel,expanded:selectedSickConflicts(row,options).length>0||spl&&!splAdjustmentEstimate(row,options).ready,used,unused,unpaid,unpaidRow,unpaidHint,summary,note,conflictNote,conflictText,conflictCaption,conflictExcluded,deduction,vacation,remaining};
     trigger.addEventListener("click",()=>{if(busy)return;sickAdjustment.expanded=!sickAdjustment.expanded;refreshSickAdjustment();});
     unpaid.addEventListener("input",()=>{refreshSickAdjustment();invalidateSickAdjustment();});
     refreshSickAdjustment();return true;
@@ -1975,7 +1994,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     return paternityDraft?.reference===selected.reference&&paternityDraft.ready===true;
   }
   function paternityOutcomeReady(){
-    return !["Paternity Leave","Solo Parent Leave","Special Privilege Leave"].includes(selected?.leave_type)||!!paternityActual&&paternityActual.reference===selected.reference&&paternityActual.boxes.some(b=>b.checked)&& (selected.leave_type!=="Special Privilege Leave"||!paternityActual.boxes.some(b=>b.checked&&selected.spl_attendance_conflicts?.[b.value]));
+    return !["Paternity Leave","Solo Parent Leave"].includes(selected?.leave_type)||!!paternityActual&&paternityActual.reference===selected.reference&&paternityActual.boxes.some(b=>b.checked);
   }
   function createPaternityReview(row,history){
     const declared=row.calculation?.paternity_declared,ctx=row.paternity_context;
@@ -2011,6 +2030,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(note){section.append(note.conflictNote);refreshConflict();}
     section.addEventListener("change",()=>{$("leave-outcome-verified").checked=false;refreshConflict();syncOutcomeActions();});
   }
+  function splReviewReady(row=selected){
+    if(row?.leave_type!=="Special Privilege Leave")return true;
+    const ctx=row.spl_review_context;
+    if(!ctx||ctx.error)return false;
+    if(ctx.completion)return sickAdjustment?.row.reference===row.reference&&splAdjustmentEstimate(row,[...sickAdjustment.dates]).ready;
+    return true;
+  }
   function approvalAttendanceClear(row=selected){
     return !row?.can_approve_and_complete||!Object.keys(row.approval_attendance_conflicts||{}).length;
   }
@@ -2019,7 +2045,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const checked=$("leave-certification-verified").checked;
     dialog.querySelectorAll("[data-leave-action]").forEach(b=>{
       const a=b.dataset.leaveAction;
-      b.disabled=busy||!!deferContext||!availableReviewAction(a)||(a.startsWith("record_")&&!checked)||(a==="record_approved"&&(!sickAdjustmentValid()||!maternityReady()||!paternityReady()||!approvalAttendanceClear()));
+      b.disabled=busy||!!deferContext||!availableReviewAction(a)||(a.startsWith("record_")&&!checked)||(a==="record_approved"&&(!sickAdjustmentValid()||!maternityReady()||!paternityReady()||!approvalAttendanceClear()||!splReviewReady()));
     });
     $("leave-review-back").disabled=busy;
     if(maternityDraft?.save)maternityDraft.save.disabled=busy||!maternityReady()||!maternityDraft.verify.checked;
@@ -2092,14 +2118,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(r.leave_type==="Special Privilege Leave"){
       const ctx=r.spl_context;
       if(r.retrospective_spl)field("Filing timing","Retrospective filing");
-      if(ctx&&!ctx.needs_reconciliation)field(ctx.verified?"Remaining leave days":"Estimated remaining days",remainingWorkingDaysText(ctx.remaining));
-      if(ctx?.needs_reconciliation)field("Review status","Annual balance reconciliation required");
-      if(admin&&(r.can_approve_and_complete||r.can_confirm_utilization)){
-        const cutoff=ctx?.certified_cutoff,dates=r.calculation?.chargeable_dates||[];
-        if(!ctx?.verified)field("Credit verification","Certified annual balance required before completion");
-        else if(cutoff&&dates.some(day=>day<=cutoff))field("Credit verification","Selected dates overlap the certified balance cutoff");
+      if(!(admin&&(r.can_approve_and_complete||r.can_confirm_utilization))){
+        if(ctx&&!ctx.needs_reconciliation)field(ctx.verified?"Remaining leave days":"Estimated remaining days",remainingWorkingDaysText(ctx.remaining));
+        if(ctx?.needs_reconciliation)field("Review status","Annual balance reconciliation required");
+        if(admin&&r.spl_review_context?.error)field("Review status",formalLeaveNote(r.spl_review_context.error));
       }
-      if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
       if(r.utilization_confirmed)field("Actual utilized days",remainingWorkingDaysText(r.calculation?.verified_utilization_days));
     }
     if(r.maternity_case){
@@ -2147,9 +2170,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     };
     const live=["pending","recommended"].includes(r.status)&&!!m;
     const openPeriod=["pending","recommended","approval_recorded"].includes(r.status)&&!r.utilization_confirmed&&!r.cancellation_requested;
-    if((q||m||(admin&&r.leave_type==="Sick Leave"&&(r.can_approve_and_complete||r.can_confirm_utilization)))&&r.status!=="deferred"){
+    if((q||m||(admin&&["Sick Leave","Special Privilege Leave"].includes(r.leave_type)&&(r.can_approve_and_complete||r.can_confirm_utilization)))&&r.status!=="deferred"){
       const vl=q?.bucket==="vacation"||!!m;
-      const credit=group(vl?"Vacation Leave credits":(q?.label||(r.leave_type==="Sick Leave"?"Sick Leave":"Leave"))+" credits");
+      const credit=group(vl?"Vacation Leave credits":(q?.label||(["Sick Leave","Special Privilege Leave"].includes(r.leave_type)?r.leave_type:"Leave"))+" credits");
       if(!createSickAdjustment(r,credit.section,credit.heading,credit)){
       const balanceHelp=q?.balance==null?"No certified balance available.":"Certified balance"+(q.as_of?" as of "+dateText(q.as_of):"")+(live?".": " recorded in the filing calculation; may not be the current balance.");
       credit(live?"Last certified balance":"Balance at filing/review",q?.balance==null?"Not available":creditFormat(q.balance),balanceHelp);
@@ -2511,7 +2534,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function syncOutcomeActions(){
     if(!admin)return;
     for(const id of ["leave-outcome-confirm","leave-outcome-cancel","leave-outcome-decline"])
-      $(id).disabled=busy||!!deferContext||!$("leave-outcome-verified").checked||(id==="leave-outcome-confirm"&&(!sickAdjustmentValid()||!maternityOutcomeReady("confirm_utilization")||!paternityOutcomeReady()))||(id==="leave-outcome-cancel"&&!maternityOutcomeReady("approve_cancellation"));
+      $(id).disabled=busy||!!deferContext||!$("leave-outcome-verified").checked||(id==="leave-outcome-confirm"&&(!sickAdjustmentValid()||!maternityOutcomeReady("confirm_utilization")||!paternityOutcomeReady()||!splReviewReady()))||(id==="leave-outcome-cancel"&&!maternityOutcomeReady("approve_cancellation"));
     $("leave-defer-start").disabled=busy||!!deferContext||!selected?.can_defer;
     updateReviewActions();
   }
@@ -2566,7 +2589,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-outcome-verified").addEventListener("change",syncOutcomeActions);
     for(const [id,action] of [["leave-outcome-confirm","confirm_utilization"],["leave-outcome-cancel","approve_cancellation"],["leave-outcome-decline","decline_cancellation"]]){
       $(id).addEventListener("click",async()=>{
-        if(busy||deferContext||!selected||!$("leave-outcome-verified").checked||!maternityOutcomeReady(action)||(action==="confirm_utilization"&&(!sickAdjustmentValid()||!paternityOutcomeReady())))return;
+        if(busy||deferContext||!selected||!$("leave-outcome-verified").checked||!maternityOutcomeReady(action)||(action==="confirm_utilization"&&(!sickAdjustmentValid()||!paternityOutcomeReady()||!splReviewReady())))return;
         const owner=identity(),token=generation,ref=selected.reference,button=$(id);
         const feedback=beginActionFeedback(button,"Recording…","Recorded",false,true);
         const correction=selected.maternity_case&&action==="approve_cancellation";
@@ -2574,7 +2597,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const payload={action,utilization_verified:true,supporting_documents_verified:action==="confirm_utilization"&&!!selected.document_requirements?.length&&!selected.supporting_documents_recorded,
           note:correction?maternityOutcome.reason.input.value.trim():"",
           ...(correction?{signed_decision_verified:true}:{}),
-          ...(paid?{maternity_credit_days:Number(maternityOutcome.charge.input.value),authorized_unpaid_days:Number(maternityOutcome.unpaid.input.value)}:action==="confirm_utilization"&&["Paternity Leave","Solo Parent Leave","Special Privilege Leave"].includes(selected.leave_type)?{actual_dates:paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)}:action==="confirm_utilization"?sickExceptionPayload():{})};
+          ...(paid?{maternity_credit_days:Number(maternityOutcome.charge.input.value),authorized_unpaid_days:Number(maternityOutcome.unpaid.input.value)}:action==="confirm_utilization"&&["Paternity Leave","Solo Parent Leave"].includes(selected.leave_type)?{actual_dates:paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)}:action==="confirm_utilization"?sickExceptionPayload():{})};
         writing=true;setBusy(true);error("leave-outcome-error","");
         try{
           await request(listPath+"/"+encodeURIComponent(ref)+"/review",payload);
@@ -2612,6 +2635,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     if(!admin||action==="return"||!availableReviewAction(action)||(action==="record_approved"&&!sickAdjustmentValid()))return;
     const checked=$("leave-certification-verified").checked;
+    if(action==="record_approved"&&!splReviewReady()){error("leave-review-error","Resolve the leave credit or calendar verification issue before approval.");return;}
     if(action==="record_approved"&&!approvalAttendanceClear()){error("leave-review-error","Verify conflicting attendance or return the application for correction.");return;}
     if(action==="record_approved"&&!paternityReady()){error("leave-review-error","Resolve the delivery record or leave-day conflict before approval.");return;}
     if(action==="record_approved"&&!maternityReady()){error("leave-review-error","Complete maternity entitlement verification.");return;}
