@@ -535,7 +535,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       }
     }finally{listRequests--;}
   }
-  function refreshLeaveList(){if(canRefreshLeaveList())void load(true);}
+  function refreshLeaveList(){if(canRefreshLeaveList())void load(true);refreshBlockedLeaveDraft();}
   window.setInterval(refreshLeaveList,5000);
   document.addEventListener("visibilitychange",refreshLeaveList);
   window.addEventListener("focus",refreshLeaveList);
@@ -1260,6 +1260,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     });
   }
   let quoteKey="",quoteResult=null,quotePending=false,quoteTimer=null,quoteEpoch=0;
+  function isLeaveOverlap(message){
+    return /^An existing (?:leave application|maternity filing) overlaps these dates\./i.test(String(message||""));
+  }
+  function refreshBlockedLeaveDraft(){
+    if(!form||activePage()!=="leave"||document.hidden||!identity()||busy||writing||quotePending||!quoteKey)return;
+    if(isLeaveOverlap($("leave-form-error").textContent)||isLeaveOverlap(quoteResult?.error)){
+      quoteKey="";refreshForm();
+    }
+  }
   function refreshQuote(d,valid){
     const allocation=isAllocation(d.leave_type,d.details);
     const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,d.allocated_days,d.paternity_delivery||"",d.paternity_date||"",d.paternity_maternity_end||"",d.paternity_dates?.join(",")||"",d.solo_parent_dates?.join(",")||"",allocation].join("|"):"";
@@ -1275,7 +1284,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           const result=await request("leave/computation?"+params);
           if(epoch!==quoteEpoch||owner!==identity())return;
           quoteResult=result;
-        }catch(e){if(epoch!==quoteEpoch||owner!==identity())return;quoteResult={error:e.message};}
+          if(isLeaveOverlap($("leave-form-error").textContent))error("leave-form-error","");
+        }catch(e){if(epoch!==quoteEpoch||owner!==identity())return;quoteResult={error:e.message};
+          if(isLeaveOverlap(e.message))error("leave-form-error",formalLeaveNote(e.message));
+        }
         finally{if(epoch===quoteEpoch&&owner===identity()){quotePending=false;refreshForm();}}
       },160);
     }
@@ -1286,7 +1298,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   function renderQuoteNotes(d){
     const note=$("leave-computation-note");
-    let items=quoteResult?.error?[{kind:"error",message:quoteResult.error}]:[
+    let items=quoteResult?.error?(isLeaveOverlap(quoteResult.error)?[]:[{kind:"error",message:quoteResult.error}]):[
       {kind:"guidance",message:quoteResult?.instruction},
       ...(quoteResult?.warnings||[]).map(message=>({kind:"warning",message}))
     ].filter(item=>item.message).map(item=>({...item,message:item.kind==="error"?formalLeaveNote(item.message):conciseLeaveNote(item.message)}));
@@ -1524,7 +1536,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const periodError=$("leave-paternity-period-error");
     const localError=paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
     const calculated=refreshQuote(d,valid&&entitlementReady&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
-    const problem=(paternity&&!ineligible||soloParent||spl||wellness)?(localError||quoteResult?.error||""):"";
+    const problem=(paternity&&!ineligible||soloParent||spl||wellness)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
     const periodMessage=formalLeaveNote(problem.replace(/^Only 0(?:\.0+)? working days? (?:is|are) available\b/i,"No remaining leave days are available"));
     const wellnessLimit=wellness&&(/^Wellness Leave period limit:/i.test(problem)||/^Wellness Leave may not exceed three consecutive days/i.test(problem));
@@ -1594,7 +1606,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-use-allocation").addEventListener("click",()=>{if(form.elements.leave_type.value==="Others"){form.elements.details.value=allocationLabel;refreshForm();}});
     form.elements.leave_type.addEventListener("change",()=>{updateOptions();refreshForm()});
     for(const id of ["leave-paternity-arrangement","leave-solo-parent-arrangement"])$(id).addEventListener("change",()=>{paternitySelectedDates=[];form.elements.start_date.value="";form.elements.end_date.value="";refreshForm();});
-    const refreshFromField=e=>{if(e.target!==allocationToggle)refreshForm();};
+    const refreshFromField=e=>{
+      if(e.target===allocationToggle)return;
+      if(["leave_type","start_date","end_date","session","paternity_dates","solo_parent_dates"].includes(e.target.name)&&isLeaveOverlap($("leave-form-error").textContent))error("leave-form-error","");
+      refreshForm();
+    };
     form.addEventListener("input",refreshFromField);form.addEventListener("change",refreshFromField);
     form.addEventListener("reset",()=>{paternitySelectedDates=[];closePickers();queueMicrotask(()=>{error("leave-form-error","");updateOptions();refreshForm();});});
     form.addEventListener("submit",async e=>{
@@ -1615,7 +1631,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         feedback.reset();
         form.reset();updateOptions();writing=false;setBusy(false);
         selectPage("leave-history");notify("Leave application submitted.");
-      }catch(e){if(isCurrent(owner,token))error("leave-form-error",e.message)}
+      }catch(e){if(isCurrent(owner,token)){
+        error("leave-form-error",formalLeaveNote(e.message));
+        if(isLeaveOverlap(e.message))quoteKey="";
+      }}
       finally{feedback.reset();if(owner===identity()){writing=false;setBusy(false);}}
     });
     $("leave-new").addEventListener("click",()=>selectPage("leave"));

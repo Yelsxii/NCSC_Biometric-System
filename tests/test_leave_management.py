@@ -240,3 +240,34 @@ def test_pending_sick_leave_cannot_adjust_dates_but_approved_utilization_can(mon
         lm.sick_completion(None,row,calc,full)
     assert exc.value.status_code==409
     assert "return the application" in exc.value.detail
+
+def test_overlap_preflight_tracks_cancellation():
+    import sqlite3
+    import pytest
+    from fastapi import HTTPException
+    from app.leave_management import check_leave_overlap
+    con=sqlite3.connect(":memory:")
+    con.row_factory=sqlite3.Row
+    try:
+        con.executescript("""
+            CREATE TABLE leave_applications(reference TEXT,employee_code TEXT,start_date TEXT,end_date TEXT,
+                session TEXT,leave_type TEXT,details TEXT,status TEXT);
+            CREATE TABLE leave_computations(reference TEXT,calculation_json TEXT);
+            CREATE TABLE leave_application_events(reference TEXT,action TEXT);
+            INSERT INTO leave_applications VALUES('L','E','2026-12-11','2026-12-14','full',
+                'Wellness Leave','','pending');
+        """)
+        def check(code="E"):
+            check_leave_overlap(con,code,"Wellness Leave","2026-12-11","2026-12-14","full")
+        with pytest.raises(HTTPException) as conflict:
+            check()
+        assert conflict.value.status_code==409
+        check("OTHER")
+        con.execute("UPDATE leave_applications SET status='approval_recorded'")
+        con.execute("INSERT INTO leave_application_events VALUES('L','cancellation_requested')")
+        with pytest.raises(HTTPException):
+            check()
+        con.execute("UPDATE leave_applications SET status='cancelled'")
+        check()
+    finally:
+        con.close()

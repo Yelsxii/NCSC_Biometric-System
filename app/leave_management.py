@@ -298,6 +298,8 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
             effective = effective_leave_type(leave_type,details)
             if employee_code is not None:
                 check_filing_eligibility(con,employee_code,effective)
+                selected_dates=paternity_dates if paternity_dates is not None else solo_parent_dates
+                check_leave_overlap(con,employee_code,leave_type,start_date.isoformat(),end_date.isoformat(),session,selected_dates)
             if effective=="Paternity Leave" and paternity_delivery is not None:
                 if paternity_date is None or paternity_date<date(1996,7,15):
                     raise ValueError("Select the applicable expected or actual delivery date.")
@@ -832,9 +834,8 @@ def submit_leave(payload, user):
     return get_leave(ref,user["employee_code"])
 
 
-def _submit_leave_in_transaction(con,payload,user):
-    code=user["employee_code"]
-    start,end=payload.start_date.isoformat(),payload.end_date.isoformat()
+def check_leave_overlap(con,code,leave_type,start,end,session,selected_dates=None):
+    """Shared read-only conflict check; submit repeats it inside BEGIN IMMEDIATE."""
     # Pending and recorded approvals reserve dates. Separate AM/PM on one
     # date is permitted. Entitlement, holidays and other filing conflicts
     # still require HR review in this pilot.
@@ -843,7 +844,6 @@ def _submit_leave_in_transaction(con,payload,user):
         FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
         WHERE a.employee_code=? AND a.status IN ('pending','recommended','approval_recorded')
         AND a.start_date<=? AND a.end_date>=?""", (code, end, start)).fetchall()
-    selected_dates=payload.paternity_dates if payload.paternity_dates is not None else payload.solo_parent_dates
     selected=set(d.isoformat() for d in selected_dates) if selected_dates is not None else None
     for row in rows:
         saved=json.loads(row["calculation_json"] or "{}")
@@ -857,12 +857,19 @@ def _submit_leave_in_transaction(con,payload,user):
         elif existing is not None and not any(start<=d<=end for d in existing):
             continue
         if (start == end == row["start_date"] == row["end_date"]
-                and payload.session != "full" and row["session"] != "full"
-                and payload.session != row["session"]):
+                and session != "full" and row["session"] != "full"
+                and session != row["session"]):
             continue
-        if payload.leave_type=="Maternity Leave" and is_maternity(row):
+        if leave_type=="Maternity Leave" and is_maternity(row):
             raise HTTPException(409, "An existing maternity filing overlaps these dates. Contact HR to verify distinct contingencies and their consecutive authorized periods, or correct a duplicate filing.")
         raise HTTPException(409, "An existing leave application overlaps these dates.")
+
+
+def _submit_leave_in_transaction(con,payload,user):
+    code=user["employee_code"]
+    start,end=payload.start_date.isoformat(),payload.end_date.isoformat()
+    selected_dates=payload.paternity_dates if payload.paternity_dates is not None else payload.solo_parent_dates
+    check_leave_overlap(con,code,payload.leave_type,start,end,payload.session,selected_dates)
     try:
         effective = effective_leave_type(payload.leave_type,payload.details)
         if effective=="Maternity Leave" and not payload.detail_option:
