@@ -115,20 +115,22 @@ def validate_spl(con,code,start,end,calc,exclude=None):
         raise HTTPException(422,message)
     return dict(ctx,requested=requested,projected=round(ctx["remaining"]-requested,3))
 
-def wellness_context(con,code,year,exclude=None):
+def wellness_context(con,code,year,exclude=None,*,bucket="wellness"):
     """Only certified authorized balances establish availability; never grant five days automatically."""
-    snapshot=latest(con,code,"wellness",year)
+    emergency=bucket=="emergency"
+    kind="Special Emergency (Calamity) Leave" if emergency else "Wellness Leave"
+    snapshot=latest(con,code,bucket,year)
     reserved=used=Decimal(0)
     occupied=set()
     uncertain=cutoff_overlap=False
     for row in con.execute("""SELECT a.reference,a.start_date,a.end_date,a.session,c.calculation_json,
         EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS utilized
         FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
-        WHERE a.employee_code=? AND (a.leave_type='Wellness Leave' OR
-            (a.leave_type='Others' AND lower(trim(a.details))='wellness leave'))
+        WHERE a.employee_code=? AND (a.leave_type=? OR
+            (?='wellness' AND a.leave_type='Others' AND lower(trim(a.details))='wellness leave'))
         AND a.status IN ('pending','recommended','approval_recorded')
         AND a.start_date<=? AND a.end_date>=? AND a.reference<>?""",
-        (code,f"{year:04d}-12-31",f"{year:04d}-01-01",exclude or "")):
+        (code,kind,bucket,f"{year:04d}-12-31",f"{year:04d}-01-01",exclude or "")):
         try:
             calc=json.loads(row["calculation_json"] or "{}")
             raw=calc.get("verified_utilization_days",calc.get("working_days")) if row["utilized"] else calc.get("working_days")
@@ -139,12 +141,14 @@ def wellness_context(con,code,year,exclude=None):
             if row["utilized"] and dates is None:
                 dates=calc.get("chargeable_dates")  # Legacy full-period posting.
             factor=Decimal(1) if row["session"]=="full" else Decimal(".5")
-            if (not amount.is_finite() or not 0<amount<=3 or
+            if (not amount.is_finite() or not 0<amount<=(5 if emergency else 3) or
                 row["start_date"][:4]!=str(year) or row["end_date"][:4]!=str(year) or
                 not isinstance(dates,list) or not dates or len(set(dates))!=len(dates) or
                 Decimal(len(dates))*factor!=amount or
                 any(not row["start_date"]<=date.fromisoformat(day).isoformat()<=row["end_date"] for day in dates)):
                 raise ValueError("Uncertain annual charge")
+            if emergency and (row["session"]!="full" or (not row["utilized"] and not calc.get("calamity_date"))):
+                raise ValueError("Unverified calamity filing")
             occupied.update(dates)
             if row["utilized"]:
                 used+=amount
@@ -164,6 +168,38 @@ def wellness_context(con,code,year,exclude=None):
             "verified":snapshot is not None,"needs_reconciliation":uncertain,
             "certified_cutoff":snapshot["as_of"] if snapshot else None,"cutoff_overlap":cutoff_overlap,
             "_occupied":sorted(occupied)}
+
+
+def emergency_context(con,code,year,exclude=None):
+    return wellness_context(con,code,year,exclude,bucket="emergency")
+
+
+def validate_emergency(con,code,start,end,calc,exclude=None):
+    if start.year!=end.year:
+        raise HTTPException(422,"File Special Emergency Leave separately for each calendar year.")
+    try:
+        occurred=date.fromisoformat(calc.get("calamity_date") or "")
+    except (TypeError,ValueError):
+        raise HTTPException(422,"Select the actual date of the calamity.")
+    if occurred>today() or not occurred<=start<=end<=occurred+timedelta(days=30):
+        raise HTTPException(422,"Select leave dates within thirty (30) days of actual calamity occurrence. Refer exceptional cases to HR.")
+    dates=calc.get("chargeable_dates") or []
+    requested=calc.get("working_days")
+    if (calc.get("mode")!="working" or calc.get("working_days_provisional",True)
+            or calc.get("requires_correction") or not dates or requested!=len(dates)
+            or not 0<requested<=5):
+        raise HTTPException(422,"Select one (1) to five (5) verified working days. Contact HR for authorized extensions.")
+    ctx=emergency_context(con,code,start.year,exclude)
+    ctx.pop("_occupied",None)
+    if not ctx["verified"]:
+        raise HTTPException(409,"HR must certify the annual Special Emergency Leave balance before filing.")
+    if ctx["needs_reconciliation"] or ctx["cutoff_overlap"]:
+        raise HTTPException(409,"Existing Special Emergency Leave records require annual balance reconciliation.")
+    if min(dates)<=ctx["certified_cutoff"]:
+        raise HTTPException(409,"The requested dates overlap the certified annual balance cutoff. Contact HR.")
+    if requested>ctx["remaining"]:
+        raise HTTPException(422,"Insufficient available Special Emergency Leave days. Refer authorized extensions to HR.")
+    return dict(ctx,requested=requested,projected=round(ctx["remaining"]-requested,3))
 
 
 def wellness_consecutive_limit(existing,requested):
@@ -231,15 +267,18 @@ def balances(con,code,year,include_history=False):
         solo=solo_parent_context(con,code,keyyear,snap) if bucket=="solo_parent" else None
         spl=spl_context(con,code,keyyear) if bucket=="special_privilege" else None
         wellness=wellness_context(con,code,keyyear) if bucket=="wellness" else None
+        emergency=emergency_context(con,code,keyyear) if bucket=="emergency" else None
+        if emergency is not None:
+            emergency.pop("_occupied",None)
         if wellness is not None:
             wellness.pop("_occupied",None)
         if snap:
-            snap["needs_reconciliation"]=solo["needs_reconciliation"] if solo else (spl["needs_reconciliation"] or spl["cutoff_overlap"]) if spl else (wellness["needs_reconciliation"] or wellness["cutoff_overlap"]) if wellness else has_unreconciled_approval(con,code,bucket,keyyear,snap)
+            snap["needs_reconciliation"]=solo["needs_reconciliation"] if solo else (spl["needs_reconciliation"] or spl["cutoff_overlap"]) if spl else (wellness["needs_reconciliation"] or wellness["cutoff_overlap"]) if wellness else (emergency["needs_reconciliation"] or emergency["cutoff_overlap"]) if emergency else has_unreconciled_approval(con,code,bucket,keyyear,snap)
             if not include_history:
                 snap.pop("reference",None)
                 snap.pop("id",None)
                 snap.pop("recorded_at",None)
-        result.append({"bucket":bucket,"label":BUCKETS[bucket],"year":keyyear,"snapshot":snap,"annual_limit":ANNUAL_CAP.get(bucket),**({"solo_parent":solo} if solo else {}),**({"spl_context":spl} if spl else {}),**({"wellness_context":wellness} if wellness else {})})
+        result.append({"bucket":bucket,"label":BUCKETS[bucket],"year":keyyear,"snapshot":snap,"annual_limit":ANNUAL_CAP.get(bucket),**({"solo_parent":solo} if solo else {}),**({"spl_context":spl} if spl else {}),**({"wellness_context":wellness} if wellness else {}),**({"emergency_context":emergency} if emergency else {})})
     return result
 
 def reconciliation_preview(con, code, snapshot, *, through=None):
@@ -314,7 +353,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
     if (calc.get("version") in (None,"legacy","legacy-pending") or calc.get("working_days_provisional",True)
             or calc.get("requires_correction") or calc.get("mode")!="working"):
         raise HTTPException(409,"Chargeable days are not verified; reconcile the calculation first.")
-    amount=calc.get("vl_charge_estimate") if bucket=="vacation" else calc.get("verified_utilization_days",calc.get("working_days")) if bucket in ("sick","special_privilege","wellness") else calc.get("working_days")
+    amount=calc.get("vl_charge_estimate") if bucket=="vacation" else calc.get("verified_utilization_days",calc.get("working_days")) if bucket in ("sick","special_privilege","wellness","emergency") else calc.get("working_days")
     if (bucket=="vacation" and calc.get("fl_schedule_uncertain",True)) or (bucket!="vacation" and
             (calc.get("compressed_workweek") or any("Work calendar changes" in w for w in calc.get("warnings",[])))):
         raise HTTPException(409,"Chargeable days require schedule reconciliation.")
@@ -326,7 +365,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
     except (ValueError,ArithmeticError,TypeError):
         raise HTTPException(409,"No reliable chargeable credit amount.")
     # Use actual utilized dates for posting cutoffs, not unused approved dates.
-    actual_dates=calc.get("verified_utilization_dates") if bucket in ("sick","special_privilege","wellness") else None
+    actual_dates=calc.get("verified_utilization_dates") if bucket in ("sick","special_privilege","wellness","emergency") else None
     first_charge=min(actual_dates) if actual_dates else row["start_date"]
     last_charge=max(actual_dates) if actual_dates else row["end_date"]
     year=start.year if bucket in ANNUAL_CAP else 0
@@ -427,7 +466,7 @@ def void_verified_utilization(con,row,kind,calc,actor,reason):
         expected={key: int(Decimal(str(split.get(key,0)))*1000)
                   for key in ("sick","vacation") if Decimal(str(split.get(key,0)))>0}
     elif bucket:
-        amount=calc.get("vl_charge_estimate") if bucket=="vacation" else calc.get("verified_utilization_days",calc.get("working_days")) if bucket in ("special_privilege","wellness") else calc.get("working_days")
+        amount=calc.get("vl_charge_estimate") if bucket=="vacation" else calc.get("verified_utilization_days",calc.get("working_days")) if bucket in ("special_privilege","wellness","emergency") else calc.get("working_days")
         if amount is None or Decimal(str(amount))<=0:
             raise HTTPException(409,"Original credit charge is not verifiable. Reconcile the ledger before voiding.")
         expected={bucket:int(Decimal(str(amount))*1000)}
@@ -815,7 +854,7 @@ def undo_credit(payload,actor):
         return undo_credit_in_transaction(con,payload,actor)
 
 def credit_quote(con,code,leave_type,start,end,calculation):
-    if leave_type in ("Solo Parent Leave","Special Privilege Leave","Wellness Leave"):
+    if leave_type in ("Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"):
         return calculation  # Dedicated annual availability is calculated separately.
     bucket=TYPE_BUCKET.get(leave_type)
     if not bucket or code is None:

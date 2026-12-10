@@ -57,7 +57,7 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
             calculation["warnings"].append("Half-day leave requires HR review for mandatory compliance; it is not automatically counted as a full day.")
         if calculation.get("working_days") is not None and calculation["working_days"] > 5:
             calculation["warnings"].append("Five working days is the annual mandatory requirement, not a vacation leave ceiling. HR must verify ordinary vacation leave classification for excess days.")
-    if leave_type in ("Special Privilege Leave","Wellness Leave"):
+    if leave_type in ("Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"):
         dates=calculation.get("chargeable_dates") or []
         if start.isoformat() not in dates or end.isoformat() not in dates:
             raise ValueError("Select working dates for the start and end of this leave. Non-working dates within the period are excluded from the charge.")
@@ -137,6 +137,13 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
         elif candidates:
             calculation["possible_maternity_base"] = candidates[0][0]
             calculation["possible_allocated_days"] = candidates[0][1]
+    if leave_type == "Special Emergency (Calamity) Leave":
+        if session!="full":
+            raise ValueError("Special Emergency Leave is filed in full working days in this pilot.")
+        if start.year!=end.year:
+            raise ValueError("File Special Emergency Leave separately for each calendar year.")
+        if calculation.get("working_days_estimate",0)>5:
+            raise ValueError("Standard Special Emergency Leave allows up to five (5) working days annually. Contact HR for authorized extensions.")
     if leave_type == "Wellness Leave":
         if session!="full":
             raise ValueError("Wellness Leave is filed in full working days in this pilot.")
@@ -301,7 +308,7 @@ def form_working_dates(leave_type, start, end, session, calculation):
     records unchanged. Never substitute actual utilization for filed dates.
     """
     caps={"Wellness Leave":3,"Special Privilege Leave":3,
-          "Paternity Leave":7,"Solo Parent Leave":7}
+          "Paternity Leave":7,"Solo Parent Leave":7,"Special Emergency (Calamity) Leave":5}
     calc=calculation or {}
     cap=caps.get(leave_type)
     if not cap or calc.get("mode")!="working" or calc.get("working_days_provisional",True) or calc.get("requires_correction"):
