@@ -156,11 +156,7 @@ const net=require('node:net');
         await empPage.locator('#leave-calamity-date-trigger').waitFor({state:'visible'});
         const choose=async(id,day)=>{
           await empPage.locator('#'+id+'-trigger').click();
-          const b=empPage.locator('#leave-calendar-days button').filter({hasText:new RegExp('^'+day+'
-    console.log(leaveType+' browser workflow passed (real API and DTR; fixture Form 6 preview images).');
-  }finally{if(employee)await employee.dispose();if(browser)await browser.close();server.kill('SIGTERM');rmSync(tmp,{recursive:true,force:true})}
-})().catch(e=>{console.error(e);process.exitCode=1});
-)});
+          const b=empPage.locator('#leave-calendar-days button').filter({hasText:new RegExp('^'+day+'$')});
           await b.click();
         };
         await choose('leave-calamity-date',1);
