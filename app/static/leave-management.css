@@ -1564,23 +1564,23 @@
 .workspace #leave-pilot-panel #leave-summary-entitlement{font-size:12px;font-weight:650;line-height:1.4;color:#385780;overflow-wrap:anywhere}
 
 /* Compact delivery declaration, scoped to Paternity Leave. */
-.workspace #leave-pilot-panel #leave-paternity-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}
-.workspace #leave-pilot-panel #leave-paternity-fields[hidden]{display:none!important}
-.workspace #leave-pilot-panel #leave-paternity-fields>*{min-width:0}
-.workspace #leave-pilot-panel #leave-paternity-date{box-sizing:border-box;width:100%;min-width:0}
+.workspace #leave-pilot-panel :is(#leave-paternity-fields,#leave-calamity-fields){display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}
+.workspace #leave-pilot-panel :is(#leave-paternity-fields,#leave-calamity-fields)[hidden]{display:none!important}
+.workspace #leave-pilot-panel :is(#leave-paternity-fields,#leave-calamity-fields)>*{min-width:0}
+.workspace #leave-pilot-panel :is(#leave-paternity-date,#leave-calamity-date){box-sizing:border-box;width:100%;min-width:0}
 .workspace #leave-pilot-panel #leave-paternity-summary{margin-top:8px}
 .workspace #leave-pilot-panel #leave-paternity-summary small{font-size:11px;color:#526783}
-@container(max-width:420px){.workspace #leave-pilot-panel #leave-paternity-fields{grid-template-columns:1fr}}
+@container(max-width:420px){.workspace #leave-pilot-panel :is(#leave-paternity-fields,#leave-calamity-fields){grid-template-columns:1fr}}
 
 /* Paternity controls use existing picker primitives, not global overrides. */
-.workspace #leave-pilot-panel #leave-paternity-arrangement-field{grid-column:auto;min-width:0;align-self:start}
+.workspace #leave-pilot-panel :is(#leave-paternity-arrangement-field,#leave-calamity-arrangement-field){grid-column:auto;min-width:0;align-self:start}
 .workspace #leave-pilot-panel #leave-paternity-ineligible{grid-column:1/-1;margin:0}
 .workspace #leave-pilot-panel #leave-paternity-ineligible[hidden],.workspace #leave-pilot-panel .leave-period-row>.leave-date-field[hidden]{display:none!important}
 /* Intermittent layout is defined below. */
 
 /* Same established Duration theme for arrangement, with no global override. */
-.workspace #leave-pilot-panel #leave-paternity-arrangement-field .leave-choice-group{width:100%;margin-top:4px}
-.workspace #leave-pilot-panel #leave-paternity-arrangement-field .leave-choice{font-size:11px;white-space:nowrap}
+.workspace #leave-pilot-panel :is(#leave-paternity-arrangement-field,#leave-calamity-arrangement-field) .leave-choice-group{width:100%;margin-top:4px}
+.workspace #leave-pilot-panel :is(#leave-paternity-arrangement-field,#leave-calamity-arrangement-field) .leave-choice{font-size:11px;white-space:nowrap}
 /* Keep the two controls adjacent even in the compact desktop layout. */
 .workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date){grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px 14px}
 .workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date)>.leave-duration-field{grid-column:auto;min-width:0}
