@@ -1725,3 +1725,28 @@
 :is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-requirements-row+ .leave-requirements-row{padding-top:6px;border-top:1px solid #e0e8f3}
 :is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-requirements-row strong{font-weight:650;color:#294361}
 #leave-review-dialog #leave-supporting-list{margin-bottom:8px}
+
+/* Study Leave has no leave-credit card. Keep both columns content-sized
+   rather than stretching the summary to the height of the filing form. */
+.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])){
+  min-height:0;align-items:start;align-content:start;
+}
+.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) .aja-main fieldset{
+  flex:0 0 auto;
+}
+.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) .aja-side{
+  grid-template-rows:auto auto;align-self:start;align-content:start;align-items:start;
+}
+.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) .leave-application-summary{
+  height:auto;min-height:0;align-self:start;
+}
+.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) .leave-summary-ticket{
+  flex:0 0 auto;min-height:0;height:auto;justify-content:flex-start;
+}
+.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) .leave-summary-ticket>.leave-summary-metrics{
+  margin-top:0;
+}
+.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) #leave-details-field,
+.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) #leave-details-field textarea{
+  flex:0 0 auto;
+}
