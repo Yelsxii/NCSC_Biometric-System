@@ -1632,3 +1632,11 @@
 .workspace #leave-pilot-panel #leave-solo-parent-arrangement-field[hidden],.workspace #leave-pilot-panel #leave-solo-parent-summary[hidden]{display:none!important}
 .workspace #leave-pilot-panel #leave-solo-parent-arrangement-field .leave-choice-group{width:min(100%,330px)}
 .workspace #leave-pilot-panel #leave-solo-parent-summary small{font-size:11px;color:#526783}
+
+/* Benefit links use the existing reference typography. Closed history stays compact. */
+#leave-credit-register button.lc-case-ref{appearance:none;background:none;border:0;padding:0;font:inherit;font-size:11px;font-weight:650;color:#36577e;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+#leave-credit-register button.lc-case-ref:hover{text-decoration:underline}
+#leave-credit-register button.lc-case-ref:focus-visible{outline:2px solid #7196c5;outline-offset:2px;border-radius:3px}
+#leave-credit-register .lc-case-history{min-width:0;font-size:11px;color:#61718a}
+#leave-credit-register .lc-case-history>summary{cursor:pointer;font-weight:600;padding:3px 0}
+#leave-credit-register .lc-case-history>.lc-case-records{margin-top:5px}
