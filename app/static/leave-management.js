@@ -996,6 +996,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       benefitHistoryBody.replaceChildren(...records);
       benefitHistory.showModal();benefitHistoryBody.scrollTop=0;
     }
+    const studyServiceTerm=months=>months===6?"6 months":months===12?"1 year":months===24?"2 years":"Per signed contract";
+    const studyServiceStatus=state=>({pending_fulfillment:"Pending fulfillment",for_verification:"For verification",contract_review:"Contract verification required",verified_on_subsequent_approval:"Verified at subsequent approval"})[state]||"For verification";
     function renderCaseBenefits(groups){
       casePanel.hidden=!groups.length;
       caseCards=[];caseColumnCount=0;
@@ -1004,6 +1006,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const filings=allFilings.filter(f=>!f.historical&&f.status!=="utilization_confirmed");
         const historical=allFilings.filter(f=>!filings.includes(f));
         const current=filings[0];
+        const obligation=group.key==="study"?group.service_obligation:null;
         const displayState=current?.status||(group.key==="study"?group.status:"as_applicable")||"as_applicable";
         const card=document.createElement("button"),head=document.createElement("span"),name=document.createElement("strong");
         card.className="lc-case-card";
@@ -1053,6 +1056,22 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           }
           card.append(summary);
         }
+        if(obligation){
+          const summary=document.createElement("span"),label=document.createElement("strong"),status=document.createElement("small");
+          summary.className="lc-case-record lc-case-current";
+          label.textContent="Service obligation";
+          status.textContent=studyServiceTerm(obligation.service_months)+" · "+studyServiceStatus(obligation.state);
+          summary.append(label,status);
+          if(obligation.expected_end&&obligation.state!=="verified_on_subsequent_approval"){
+            const date=document.createElement("small");
+            date.textContent="Expected fulfillment: "+dateText(obligation.expected_end);
+            summary.append(date);
+          }
+          card.append(summary);
+        }else if(group.key==="study"&&!allFilings.length){
+          const note=document.createElement("small");note.className="lc-case-record";
+          note.textContent="No recorded availment";card.append(note);
+        }
         function buildRecords(items){
           const wrap=document.createElement("div"),table=document.createElement("table"),thead=table.createTHead(),header=thead.insertRow(),tbody=table.createTBody();
           wrap.className="lc-benefit-table-wrap";table.className="lc-benefit-table";
@@ -1070,6 +1089,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
             row.classList.add("lc-benefit-linked-row");
             row.addEventListener("click",e=>{if(!e.target.closest("button"))ref.click();});
             statusCell.append(caseState(filing.status));
+            if(group.key==="study"&&filing.service_obligation){
+              const note=document.createElement("small");note.className="lc-case-duration";
+              note.textContent=studyServiceTerm(filing.service_obligation.service_months)+" · "+studyServiceStatus(filing.service_obligation.state);
+              statusCell.append(note);
+            }
 
           }
           wrap.append(table);return wrap;
@@ -2347,6 +2371,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(r.retrospective_study)field("Filing timing","Retrospective filing");
       if(r.utilization_confirmed&&Number.isFinite(r.calculation?.verified_study_calendar_days))field("Verified duration",r.calculation.verified_study_calendar_days+" calendar days");
       if(r.calculation?.study_contract_verified)field("Study leave contract","Verified");
+      if(admin&&r.study_prior_grants?.length&&["pending","recommended"].includes(r.status)){
+        field("Previous recorded study leave",r.study_prior_grants.map(g=>dateText(g.end_date)+" · "+studyServiceTerm(g.service_months)+(g.expected_end?" · expected fulfillment "+dateText(g.expected_end):"")).join("\n"));
+      }
       if(r.utilization_confirmed)field("Ordinary leave credits","No deduction");
     }
     const m=r.calculation?.mandatory_preview, q=r.calculation?.credit_preview;
