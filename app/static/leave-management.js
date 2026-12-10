@@ -1459,7 +1459,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const calculated=refreshQuote(d,valid&&entitlementReady&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
     const problem=(paternity&&!ineligible||soloParent||spl)?(localError||quoteResult?.error||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
-    const periodMessage=formalLeaveNote(problem);
+    const periodMessage=formalLeaveNote(problem.replace(/^Only 0(?:\.0+)? working days? (?:is|are) available\b/i,"No remaining leave days are available"));
     const periodSignature=JSON.stringify([balanceWarning,periodMessage]);
     if(periodError.dataset.signature!==periodSignature){
       periodError.dataset.signature=periodSignature;
