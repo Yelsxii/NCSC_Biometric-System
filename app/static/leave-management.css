@@ -1700,3 +1700,11 @@
     .workspace #leave-pilot-panel .aja-form-body .leave-summary-ticket:has(>.lc-employee-summary[hidden])>.leave-summary-metrics{margin-top:auto}
   }
 }
+
+/* Align summary values even when a label wraps; keep routine guidance quiet. */
+@supports (grid-template-rows:subgrid){
+  .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates>div:not([hidden]){display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:3px;align-items:start}
+  .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates>div>dt{margin:0}
+  .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates>div>dd{margin:0;align-self:start}
+}
+.workspace #leave-pilot-panel .lc-employee-summary p.lc-entitlement-guidance{color:#657997;line-height:1.4;margin-top:6px}
