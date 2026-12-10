@@ -213,6 +213,23 @@ def test_paternity_employee_hr_dtr_workflow(admin):
         assert db.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]==credits
         assert list(map(tuple,db.execute("SELECT * FROM punches")))==punches
 
+    # An ended filing may be approved and completed with one verified decision.
+    more=client.post(employee,json=dict(extra,start_date="2025-11-12",end_date="2025-11-13"),headers=headers)
+    assert more.status_code==201,more.text
+    more_ref=more.json()["reference"]
+    assert more.json()["can_approve_and_complete"]
+    combined=dict(decision,utilization_verified=True)
+    result=client.post(hr+"/"+more_ref+"/review",json=combined,headers=hr_headers)
+    assert result.status_code==200,result.text
+    assert result.json()["utilization_confirmed"]
+    assert result.json()["calculation"]["verified_utilization_days"]==2
+    assert client.post(hr+"/"+more_ref+"/review",json=combined,headers=hr_headers).status_code==409
+    with closing(connect()) as db:
+        ctx=case_context(db,code,2)
+        assert ctx["used"]==3 and ctx["reserved"]==0 and ctx["remaining"]==4
+        assert set(maternity_filing_days(db,code,"2025-11-12","2025-11-13","2026-12-10"))=={"2025-11-12","2025-11-13"}
+        assert db.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]==credits
+
 
 def test_intermittent_form6_exact_date_text():
     from app.leave_print import intermittent_date_text
