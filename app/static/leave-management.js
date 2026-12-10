@@ -933,8 +933,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const allFilings=group.filings||[];
         const filings=allFilings.filter(f=>!f.historical&&f.status!=="utilization_confirmed");
         const historical=allFilings.filter(f=>!filings.includes(f));
-        const current=filings[0],clickable=allFilings.length>0;
-        const card=document.createElement(clickable?"button":"section"),head=document.createElement("span"),name=document.createElement("strong");
+        const current=filings[0];
+        const card=document.createElement("button"),head=document.createElement("span"),name=document.createElement("strong");
         card.className="lc-case-card";
         card.classList.toggle("lc-case-has-filings",!!current);
         card.dataset.state=current?.status||"as_applicable";
@@ -942,7 +942,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         name.className="lc-case-name";name.textContent=group.label;head.append(name);
         const actions=document.createElement("span");actions.className="lc-case-head-actions";
         actions.append(caseState(current?.status||"as_applicable"));
-        if(clickable){
+        {
           card.type="button";card.classList.add("lc-case-clickable");
           card.setAttribute("aria-haspopup","dialog");
           card.setAttribute("aria-label",group.label+", "+(caseLabels[current?.status||"as_applicable"]||"Review needed")+", view filings");
@@ -956,6 +956,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
               const section=document.createElement("section"),title=document.createElement("h3");
               section.className="lc-benefit-detail-group";title.textContent=label;
               section.append(title,buildRecords(items));sections.push(section);
+            }
+            if(!sections.length){
+              const empty=document.createElement("p");
+              empty.className="lc-benefit-empty";
+              empty.textContent=group.lifetime?"No leave applications have been recorded for this leave type.":"No leave applications have been recorded for the selected year.";
+              sections.push(empty);
             }
             showBenefitHistory(group,...sections);
           });
