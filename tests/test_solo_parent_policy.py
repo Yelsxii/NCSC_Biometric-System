@@ -104,16 +104,23 @@ def test_solo_parent_filing_workflow(admin):
     hr="/api/leave/applications"
     selected=["2025-11-03","2025-11-04","2025-11-06","2025-11-07","2025-11-10"]
     payload={"leave_type":"Solo Parent Leave","start_date":selected[0],"end_date":selected[-1],"solo_parent_dates":selected}
+    missing_reason=client.post(employee,json=payload,headers=headers)
+    assert missing_reason.status_code==422 and "retrospective filing" in missing_reason.text
+    payload["details"]="Emergency parental responsibility; delayed filing."
     response=client.post(employee,json=payload,headers=headers)
     assert response.status_code==201,response.text
     ref=response.json()["reference"]
     assert response.json()["calculation"]["solo_parent_selected_dates"]==selected
-    assert len(client.get(employee).json()["applications"])==1
-    gap=client.post(employee,json={"leave_type":"Solo Parent Leave","start_date":"2025-11-05","end_date":"2025-11-05"},headers=headers)
+    applications=client.get(employee).json()["applications"]
+    assert len(applications)==1 and applications[0]["retrospective_solo_parent"]
+    with closing(connect()) as db:
+        ctx=annual_context(db,code,2025)
+        assert ctx["reserved"]==5 and ctx["used"]==0 and ctx["remaining"]==2
+    gap=client.post(employee,json={"leave_type":"Solo Parent Leave","start_date":"2025-11-05","end_date":"2025-11-05","details":"Delayed emergency filing."},headers=headers)
     assert gap.status_code==201,gap.text
     gap_ref=gap.json()["reference"]
-    over=client.post(employee,json={"leave_type":"Solo Parent Leave","start_date":"2025-11-12","end_date":"2025-11-13"},headers=headers)
-    assert over.status_code==422,over.text
+    over=client.post(employee,json={"leave_type":"Solo Parent Leave","start_date":"2025-11-12","end_date":"2025-11-13","details":"Delayed emergency filing."},headers=headers)
+    assert over.status_code==422 and "Only 1" in over.text,over.text
     decision={"action":"record_approved","signed_decision_verified":True,"supporting_documents_verified":True}
     rejected=client.post(hr+"/"+ref+"/review",json={"action":"record_approved","signed_decision_verified":True},headers=hr_headers)
     assert rejected.status_code==422,rejected.text
@@ -131,6 +138,9 @@ def test_solo_parent_filing_workflow(admin):
     assert r.status_code==200,r.text
     r=client.post(hr+"/"+ref+"/review",json={"action":"confirm_utilization","utilization_verified":True,"actual_dates":[selected[0],selected[2]]},headers=hr_headers)
     assert r.status_code==200,r.text
+    detail=client.get(hr+"/"+ref,headers=hr_headers)
+    assert detail.status_code==200,detail.text
+    assert detail.json()["solo_parent_context"]["remaining"]==5
     with closing(connect()) as db:
         days=maternity_filing_days(db,code,selected[0],"2025-11-11","2026-12-10")
         assert set(days)=={selected[0],selected[2]}
@@ -142,3 +152,22 @@ def test_solo_parent_filing_workflow(admin):
         assert annual_context(db,code,2026)["remaining"]==7
         assert db.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]==credits
         assert list(map(tuple,db.execute("SELECT * FROM punches")))==punches
+
+
+def test_five_day_late_filing_full_completion_keeps_two_days(db):
+    dates=["2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27"]
+    value=calc(*dates)
+    row={"employee_code":"E","reference":"FIVE","session":"full","start_date":dates[0],"end_date":dates[-1]}
+    store(db,"FIVE","pending",value)
+    ctx=annual_context(db,"E",2026)
+    assert (ctx["used"],ctx["reserved"],ctx["remaining"])==(0,5,2)
+    value["solo_parent_verified"]=verify_approval(db,row,value,value)
+    db.execute("UPDATE leave_applications SET status='approval_recorded' WHERE reference='FIVE'")
+    value["verified_utilization_dates"]=complete(value,value,"full",None)
+    db.execute("UPDATE leave_computations SET calculation_json=? WHERE reference='FIVE'",(json.dumps(value),))
+    db.execute("INSERT INTO leave_application_events VALUES('FIVE','utilization_confirmed')")
+    ctx=annual_context(db,"E",2026)
+    assert (ctx["used"],ctx["reserved"],ctx["remaining"])==(5,0,2)
+    assert validate_request(db,"E",date(2026,12,1),date(2026,12,2),"full",calc("2026-12-01","2026-12-02"))["projected"]==0
+    with pytest.raises(HTTPException,match="Only 2"):
+        validate_request(db,"E",date(2026,12,1),date(2026,12,3),"full",calc("2026-12-01","2026-12-02","2026-12-03"))
