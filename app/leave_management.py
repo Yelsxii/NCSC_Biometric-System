@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 from app.filing_void import void_state, pending_request, decide_request
-from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization, spl_context, validate_spl, wellness_context, validate_wellness, emergency_context, validate_emergency
+from app.leave_credits import credit_quote, mandatory_report, post_verified_utilization, latest, void_verified_utilization, spl_context, validate_spl, wellness_context, validate_wellness, emergency_context, validate_emergency, prior_study_obligations
 from app.forced_leave import apply_forced_quote, FL, VL
 from app.solo_parent_policy import annual_context as solo_parent_context, validate_request as validate_solo_parent, verify_approval as verify_solo_parent, complete as complete_solo_parent
 from app.paternity_policy import PaternityDecision, case_context as paternity_context, validate_request as validate_paternity_request, verify_approval as verify_paternity_approval, complete as complete_paternity_dates, group_dates as group_paternity_dates, retrospective_dates as retrospective_paternity_dates
@@ -451,8 +451,8 @@ def lifecycle(con,row):
             "cancellation_auto_eligible":False,
             "auto_cancelled_at":auto["cancelled_at"] if auto else None,
             "cancelled_after_approval":prior_approval,
-            "can_cancel":not utilized and not requested and row["status"] in ("pending","recommended","approval_recorded"),
-            "can_confirm_utilization":row["status"]=="approval_recorded" and not utilized and not requested and row["end_date"]<day}
+            "can_cancel":not utilized and not requested and not voided and row["status"] in ("pending","recommended","approval_recorded"),
+            "can_confirm_utilization":row["status"]=="approval_recorded" and not utilized and not requested and not voided and row["end_date"]<day}
 
 def archive_eligible(row):
     return row["status"] in ("cancelled","returned","disapproval_recorded","deferred") or (
@@ -794,6 +794,9 @@ def get_leave(reference, code=None):
         calculation=calculation_for_row(con,row) if row is not None else None
         if row is not None and row["leave_type"]=="Study Leave":
             state.update(paternity_list_metadata(con,row,calculation))
+            if row["status"] in ("pending","recommended"):
+                before=min(row["start_date"],filed_date_manila(row).isoformat())
+                state["study_prior_grants"]=prior_study_obligations(con,row["employee_code"],before,reference)
         if row is not None and row["leave_type"]=="Paternity Leave":
             state.update(paternity_list_metadata(con,row,calculation))
             declared=calculation.get("paternity_declared") or {}
@@ -1264,6 +1267,12 @@ def review_leave(reference,payload,actor):
                 raise HTTPException(422,str(exc)) from exc
             # This transaction also requires supporting_documents_verified below.
             fresh["study_contract_verified"]=True
+            # The existing required supporting-documents confirmation includes
+            # prior service fulfillment. Record precisely which known grants
+            # were reviewed. No inferred fulfillment from elapsed dates.
+            before=min(row["start_date"],filed_date_manila(row).isoformat())
+            if payload.supporting_documents_verified:
+                fresh["study_prior_service_verified"]=[g["reference"] for g in prior_study_obligations(con,row["employee_code"],before,reference)]
             store_completed_calculation(con,reference,fresh)
         if payload.action=="record_approved" and row["leave_type"]=="Solo Parent Leave":
             calc=calculation_for_row(con,row)
