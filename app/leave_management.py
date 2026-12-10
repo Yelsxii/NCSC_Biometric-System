@@ -433,7 +433,8 @@ def set_leave_archive(reference, archived, actor, code=None):
 def paternity_list_metadata(con,row,calc=None):
     if row["leave_type"]=="Solo Parent Leave":
         calc=calculation_for_row(con,row) if calc is None else calc
-        return {"solo_parent_selected_dates":calc.get("solo_parent_selected_dates")}
+        return {"solo_parent_selected_dates":calc.get("solo_parent_selected_dates"),
+                "retrospective_solo_parent":any(day<filed_date_manila(row).isoformat() for day in (calc.get("chargeable_dates") or []))}
     if row["leave_type"]!="Paternity Leave":
         return {}
     calc=calculation_for_row(con,row) if calc is None else calc
@@ -666,7 +667,8 @@ def get_leave(reference, code=None):
         if row is not None and row["leave_type"]=="Solo Parent Leave":
             state.update(paternity_list_metadata(con,row,calculation))
             year=date.fromisoformat(row["start_date"]).year
-            ctx=solo_parent_context(con,row["employee_code"],year,latest(con,row["employee_code"],"solo_parent",year),row["reference"])
+            ctx=solo_parent_context(con,row["employee_code"],year,latest(con,row["employee_code"],"solo_parent",year),
+                                    row["reference"] if row["status"] in ("pending","recommended") else None)
             state["solo_parent_context"]=ctx
             verified=calculation.get("solo_parent_verified") or {}
             if not verified:
@@ -776,6 +778,8 @@ def _submit_leave_in_transaction(con,payload,user):
             calculation["paternity_declared"]={"delivery":payload.paternity_delivery,"delivery_date":payload.paternity_date.isoformat(),"maternity_end":payload.paternity_maternity_end.isoformat() if payload.paternity_maternity_end is not None else None}
         if effective=="Solo Parent Leave":
             validate_solo_parent(con,code,payload.start_date,payload.end_date,payload.session,calculation,latest(con,code,"solo_parent",payload.start_date.year))
+            if retrospective_paternity_dates(calculation,datetime.now(_MANILA).date()) and not payload.details.strip():
+                raise HTTPException(422,"Provide a brief reason for retrospective filing in Notes.")
         if effective=="Sick Leave":
             sick_chain_warning(con,code,payload.start_date,payload.end_date,payload.session,calculation)
         vacation_eligibility_note(con,calculation,effective,code)
