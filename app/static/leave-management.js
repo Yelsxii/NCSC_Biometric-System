@@ -328,7 +328,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const reportDate=input.id.startsWith("leave-report-");
       if(reportDate){const host=input.closest("dialog");if(menu.parentNode!==host)host.append(menu);}
       else if(menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
-      nav.reset();$("leave-picker-title").textContent=multi()?"Select working dates":input.id==="leave-paternity-maternity-end"?"Select maternity leave end":input.id==="leave-paternity-date"?"Select delivery date":customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
+      nav.reset();$("leave-picker-title").textContent=multi()?"Select working dates":input.id==="leave-paternity-maternity-end"?"Select maternity leave end":input.id==="leave-paternity-date"?"Select delivery date":input.id==="leave-calamity-date"?"Select calamity date":customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
       render();menu.showPopover();NCSCPickerPosition.place(triggers.get(input),menu,{reveal:true});triggers.get(input).setAttribute("aria-expanded","true");
       (menu.querySelector(".aja-calendar-days [aria-pressed=true]:not(:disabled)")||menu.querySelector(".aja-calendar-days button:not(:disabled)"))?.focus({preventScroll:true});
     }
@@ -1564,7 +1564,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const occurrence=calamity&&calamityDate.value?calamityDate.value:"";
     const calamityEnd=occurrence?new Date(Date.parse(occurrence)+30*86400000).toISOString().slice(0,10):"";
     fields.start_date.min=occurrence||"2000-01-01";
-    if(calamityEnd)fields.start_date.max=fields.end_date.max=calamityEnd;
+    if(calamityEnd){
+      fields.start_date.max=calamityEnd;
+      const selectedStart=fields.start_date.value;
+      const yearEnd=selectedStart?selectedStart.slice(0,4)+"-12-31":"";
+      fields.end_date.max=yearEnd&&yearEnd<calamityEnd?yearEnd:calamityEnd;
+    }
     const maternity=fields.leave_type.value==="Maternity Leave"||isAllocation(fields.leave_type.value,fields.details.value);
     for(const option of fields.commutation.options)option.disabled=(wellness||maternity||paternity||soloParent||spl||calamity)&&option.value==="requested";
     if(wellness||maternity||paternity||soloParent||spl||calamity)fields.commutation.value="not_requested";
@@ -1603,7 +1608,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const sessionLabel=d.session==="am"?"Half-day AM":d.session==="pm"?"Half-day PM":"Full day";
     $("leave-summary-session").textContent=sessionLabel;
     const periodError=$("leave-paternity-period-error");
-    const localError=calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
+    const localError=calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":calamity&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File Special Emergency Leave separately for each calendar year.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
     const calculated=refreshQuote(d,valid&&entitlementReady&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
     const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
