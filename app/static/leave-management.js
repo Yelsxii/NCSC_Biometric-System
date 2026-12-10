@@ -599,14 +599,21 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     // Format quantities in explanatory copy only; never dates, form IDs, decimal balances or existing word (number) pairs.
     const units="(?=\\s+(?:(?:working|calendar|consecutive|successive|full|qualifying|paid|VL|SL|leave)\\s+)*(?:days?|weeks?|months?|years?|deliveries|credits)\\b)";
     const numeric=new RegExp("(?<![\\w.(+\\-/,])\\b(\\d{1,3})"+units,"gi");
-    const spelled=new RegExp("\\b("+leaveNoteSmallNumbers.concat(leaveNoteTens.slice(2)).join("|")+")"+units,"gi");
+    const ones=leaveNoteSmallNumbers.slice(1,10).join("|"),small=leaveNoteSmallNumbers.join("|"),tens=leaveNoteTens.slice(2).join("|");
+    const belowHundred="(?:(?:"+tens+")(?:-(?:"+ones+"))?|"+small+")";
+    const spelled=new RegExp("(?<![\\w-])\\b((?:(?:"+ones+") hundred(?: "+belowHundred+")?|"+belowHundred+"))"+units,"gi");
     return prose.replace(numeric,(match,digits,offset,source)=>{
       const n=Number(digits);
       if(String(n)!==digits)return match;
       const word=leaveNoteNumberWords(n),sentenceStart=!source.slice(0,offset).trim()||/[.!?]\s*$/.test(source.slice(0,offset));
       return (sentenceStart?word[0].toUpperCase()+word.slice(1):word)+" ("+digits+")";
     }).replace(spelled,(match,word)=>{
-      const lower=word.toLowerCase(),small=leaveNoteSmallNumbers.indexOf(lower),n=small>=0?small:leaveNoteTens.indexOf(lower)*10;
+      const lower=word.toLowerCase();
+      const parts=lower.split(" hundred"),hundreds=parts.length===2?leaveNoteSmallNumbers.indexOf(parts[0])*100:0;
+      const remainder=parts.length===2?parts[1].trim():parts[0];
+      const [base,unit]=remainder.split("-");
+      const baseSmall=leaveNoteSmallNumbers.indexOf(base);
+      const n=hundreds+(remainder?(baseSmall>=0?baseSmall:leaveNoteTens.indexOf(base)*10+(unit?leaveNoteSmallNumbers.indexOf(unit):0)):0);
       return match+" ("+n+")";
     });
   }
