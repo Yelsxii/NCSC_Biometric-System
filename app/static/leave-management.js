@@ -274,6 +274,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function refresh(){
       for(const input of inputs){const trigger=triggers.get(input);trigger.querySelector("span").textContent=!customInputs&&input===form.elements.start_date&&intermittentPaternity()?(paternitySelectedDates.length?paternitySelectedDates.length+" selected dates":"Select working dates"):input.value?dateText(input.value):"Select date";trigger.dataset.empty=String(!input.value);trigger.disabled=input.disabled;trigger.title=input.title||"";}
       if(active?.disabled)close();
+      else if(active&&isOpen()){render();place();}
     }
     const nav=(typeof calendarPeriodNavigator==="function"?calendarPeriodNavigator:creditPeriodNavigator)("leave",()=>month,d=>{month=d;},render,place);
     function allowed(day){return day>=(active?.min||"2000-01-01")&&day<=(active?.max||"2100-12-31");}
@@ -585,14 +586,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     // Clear a previous location/illness when the applicable checkbox changes.
     if((location||type==="Sick Leave")&&wrapper.dataset.option&&wrapper.dataset.option!==option)fields.details.value="";
     wrapper.dataset.option=option;
-    const caption=calamity?"Purpose of leave":late?"Reason for retrospective filing":location?(abroad?"Country / destination":"Location within the Philippines"):medical?"Specify illness (confidential)":type==="Others"?"Specify other leave type":"Purpose of leave (optional)";
+    const caption=type==="Study Leave"?"Notes (optional)":calamity?"Purpose of leave":late?"Reason for retrospective filing":location?(abroad?"Country / destination":"Location within the Philippines"):medical?"Specify illness (confidential)":type==="Others"?"Specify other leave type":"Purpose of leave (optional)";
     const signature=caption+(required?" *":"");
     if(label.textContent!==signature){
       label.textContent=caption;
       if(required){const mark=document.createElement("span");mark.className="required-mark";mark.textContent=" *";label.append(mark);}
     }
     fields.details.required=required;
-    fields.details.placeholder=calamity?"Describe the calamity, affected area and purpose":late?"Brief reason for filing after the leave date":location?(abroad?"Enter country or destination":"Enter city, municipality or province"):medical?"Enter a brief illness description":type==="Others"?"Enter leave type (not monetization or terminal leave)":type==="Wellness Leave"?"Enter purpose of leave (no medical details needed)":"Enter purpose of leave, if applicable";
+    fields.details.placeholder=type==="Study Leave"?"Enter relevant study leave details, if applicable":calamity?"Describe the calamity, affected area and purpose":late?"Brief reason for filing after the leave date":location?(abroad?"Enter country or destination":"Enter city, municipality or province"):medical?"Enter a brief illness description":type==="Others"?"Enter leave type (not monetization or terminal leave)":type==="Wellness Leave"?"Enter purpose of leave (no medical details needed)":"Enter purpose of leave, if applicable";
     const value=fields.details.value.trim();
     const otherPurpose=type==="Others"&&["monetization","monetization of leave credits","terminal leave"].includes(value.replace(/\s+/g," ").toLowerCase());
     fields.details.setCustomValidity(otherPurpose?"Monetization and terminal leave require separate HR processing.":required&&!value?(calamity?"Provide the purpose and affected area.":late?"Provide a brief reason for retrospective filing.":location?(abroad?"Specify the foreign country or destination.":"Specify the location within the Philippines."):medical?"Specify the illness for Section 6.B.":"Specify the other leave type."):"");
@@ -1356,7 +1357,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         finally{if(epoch===quoteEpoch&&owner===identity()){quotePending=false;refreshForm();}}
       },160);
     }
-    text("leave-summary-days-label",quoteResult?.summary_label||"Working days");
+    text("leave-summary-days-label",quoteResult?.summary_label||(d.leave_type==="Study Leave"?"Calendar duration":"Working days"));
     text("leave-summary-days",quotePending?"…":quoteResult?.summary_days==null?"—":String(quoteResult.summary_days));
     renderQuoteNotes(d);
     return !!key&&!quotePending&&!!quoteResult&&!quoteResult.error;
@@ -1599,6 +1600,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         fields.end_date.max=limit<"2100-12-31"?limit:"2100-12-31";
       }
       fields.start_date.disabled=busy||!studyLimit;
+      // A changed purpose or starting date invalidates a previously selected
+      // end date. Do not leave a stale, out-of-range date in the form.
+      if(fields.end_date.value&&start&&studyLimit&&(fields.end_date.value>fields.end_date.max||fields.end_date.value<start)){
+        fields.end_date.value="";
+      }
+      fields.end_date.title=start&&studyLimit?"Select an end date through "+dateText(fields.end_date.max):"Select the purpose and start date first.";
+    }else{
+      fields.end_date.removeAttribute("title");
     }
     const maternity=fields.leave_type.value==="Maternity Leave"||isAllocation(fields.leave_type.value,fields.details.value);
     for(const option of fields.commutation.options)option.disabled=(wellness||maternity||paternity||soloParent||spl||calamity||study)&&option.value==="requested";
@@ -1608,7 +1617,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const planningNode=$("leave-planning-note");
     planningNode.hidden=!planning;
     if(planning){
-      text("leave-planning-entitlement",formalLeaveNote(planning[0]));
+      text("leave-planning-entitlement",study&&studyLimit?"Up to "+(studyLimit===120?"four (4)":"six (6)")+" months ("+studyLimit+" calendar days).":formalLeaveNote(planning[0]));
       text("leave-planning-text",formalLeaveNote(planning[2]));
     }
     const fullOnly=maternity||paternity||spl||wellness||calamity||study||(soloParent&&intermittent);
@@ -1630,8 +1639,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const isMother=d.leave_type==="Maternity Leave",declared=d.detail_option,base=maternityBase[declared];
     const target=base?base-d.allocated_days:null;
     const entitlementReady=!isMother||!!declared&&(!$("leave-allocating-toggle").checked||d.allocated_days>0);
-    $("leave-summary-entitlement-field").hidden=!isMother;
-    text("leave-summary-entitlement",isMother&&declared?(target?maternityOptions[declared]+(d.allocated_days?" · "+target+" days retained":""):maternityOptions[declared]):"—");
+    $("leave-summary-entitlement-field").hidden=!isMother&&!study;
+    $("leave-summary-entitlement-field").querySelector("dt").textContent=study?"Maximum duration":"Declared entitlement";
+    text("leave-summary-entitlement",study?(studyLimit?studyLimit/30+" months ("+studyLimit+" calendar days)":"Select purpose"):isMother&&declared?(target?maternityOptions[declared]+(d.allocated_days?" · "+target+" days retained":""):maternityOptions[declared]):"—");
     text("leave-summary-type",allocation?"Others · "+allocationLabel:d.leave_type);
     text("leave-summary-start",dateText(s));text("leave-summary-end",dateText(e));
     // Reuse the AJA route animation. Do not replay it on unrelated edits.
@@ -1641,6 +1651,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const periodError=$("leave-paternity-period-error");
     const localError=study&&s&&e&&studyLimit&&span+1>studyLimit?"Selected dates exceed the "+studyLimit/30+"-month Study Leave limit for this purpose.":calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":calamity&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File Special Emergency Leave separately for each calendar year.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
     const calculated=refreshQuote(d,valid&&entitlementReady&&(!study||!!studyLimit&&!localError)&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
+    const studyBound=$("leave-study-end-bound");
+    if(studyBound){
+      studyBound.hidden=!study||!studyLimit||!s;
+      studyBound.textContent=study&&!studyBound.hidden?"Latest end date: "+dateText(fields.end_date.max):"";
+    }
     const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
     const periodMessage=formalLeaveNote(problem.replace(/^Only 0(?:\.0+)? working days? (?:is|are) available\b/i,"No remaining leave days are available"));
