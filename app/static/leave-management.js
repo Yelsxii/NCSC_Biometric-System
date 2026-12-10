@@ -865,7 +865,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
     const casePanel=$("lc-case-benefits"),caseList=$("lc-case-list");
-    const caseLabels={as_applicable:"As applicable",pending:"For approval",recommended:"For approval",scheduled:"Scheduled",ongoing:"Ongoing",period_ended:"Period ended",utilization_confirmed:"Utilization confirmed",cancellation_requested:"Cancellation pending",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",deferred:"Deferred",voided:"Voided",needs_review:"Review needed"};
+    const caseLabels={as_applicable:"As applicable",pending:"For approval",recommended:"For approval",scheduled:"Scheduled",ongoing:"Ongoing",period_ended:"Awaiting utilization",utilization_confirmed:"Utilization confirmed",cancellation_requested:"Cancellation pending",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",deferred:"Deferred",voided:"Voided",needs_review:"Review needed"};
 
     function caseState(status){
       const state=document.createElement("span");
@@ -904,77 +904,79 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     benefitHistory.id="lc-benefit-history-dialog";
     benefitHistory.className="app-dialog lc-benefit-history-dialog";
     benefitHistory.setAttribute("aria-labelledby","lc-benefit-history-title");
-    benefitHistory.innerHTML='<div class="app-dialog-head"><h2 id="lc-benefit-history-title"></h2><button type="button" class="preview-close" aria-label="Close filing history" title="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="app-dialog-body lc-benefit-history-body"></div>';
-    creditRegister.append(benefitHistory);
-    const benefitHistoryBody=benefitHistory.querySelector(".lc-benefit-history-body");
-    benefitHistory.querySelector(".preview-close").addEventListener("click",()=>benefitHistory.close());
+    // Clone the established settings header so Back and Close stay consistent.
+    const benefitHeader=settingsDialog.querySelector(".lc-settings-head").cloneNode(true);
+    for(const el of benefitHeader.querySelectorAll("[id]"))el.removeAttribute("id");
+    const benefitTitle=benefitHeader.querySelector("h2");benefitTitle.id="lc-benefit-history-title";
+    const benefitBack=benefitHeader.querySelector(".hr-archive-back");
+    benefitBack.hidden=false;benefitBack.classList.add("lc-benefit-back");
+    benefitBack.title="Back to leave benefits";benefitBack.setAttribute("aria-label",benefitBack.title);
+    const benefitClose=benefitHeader.querySelector(".preview-close");
+    benefitClose.title="Close";benefitClose.setAttribute("aria-label","Close leave benefit details");
+    const benefitHistoryBody=document.createElement("div");
+    benefitHistoryBody.className="app-dialog-body lc-settings-body lc-benefit-history-body";
+    benefitHistory.append(benefitHeader,benefitHistoryBody);creditRegister.append(benefitHistory);
+    for(const button of [benefitBack,benefitClose])button.addEventListener("click",()=>benefitHistory.close());
     benefitHistory.addEventListener("click",e=>{
       if(e.target!==benefitHistory)return;
       const r=benefitHistory.getBoundingClientRect();
       if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)benefitHistory.close();
     });
-    function showBenefitHistory(group,records){
+    function showBenefitHistory(group,...records){
       if(creditBusy||settingsDialog.open||dialog.open||benefitHistory.open)return;
-      benefitHistory.querySelector("h2").textContent=group.label+" history";
-      benefitHistoryBody.replaceChildren(records);
+      benefitTitle.textContent=group.label;
+      benefitHistoryBody.replaceChildren(...records);
       benefitHistory.showModal();benefitHistoryBody.scrollTop=0;
     }
     function renderCaseBenefits(groups){
       casePanel.hidden=!groups.length;
       caseCards=[];caseColumnCount=0;
       for(const group of groups){
-        const allFilings=group.filings||[],filings=allFilings.filter(f=>!f.historical),historical=allFilings.filter(f=>f.historical);
-        const card=document.createElement("section"),head=document.createElement("div"),name=document.createElement("strong");
+        const allFilings=group.filings||[];
+        const filings=allFilings.filter(f=>!f.historical&&f.status!=="utilization_confirmed");
+        const historical=allFilings.filter(f=>!filings.includes(f));
+        const current=filings[0],clickable=allFilings.length>0;
+        const card=document.createElement(clickable?"button":"section"),head=document.createElement("span"),name=document.createElement("strong");
         card.className="lc-case-card";
-        card.classList.toggle("lc-case-has-filings",filings.length>0);
-        card.dataset.state=group.status;
+        card.classList.toggle("lc-case-has-filings",!!current);
+        card.dataset.state=current?.status||"as_applicable";
         head.className="lc-case-card-head";
-        name.className="lc-case-name";
-        name.textContent=group.label;
-        head.append(name);
-        if(filings.length<=1){
-          head.append(caseState(filings[0]?.status||group.status));
-        }else{
-          const count=document.createElement("span");
-          count.className="lc-case-filing-count";
-          count.textContent=filings.length+" filings";
-          head.append(count);
-        }
-        if(historical.length){
-          const actions=document.createElement("span"),historyButton=document.createElement("button");
-          actions.className="lc-case-head-actions";
-          actions.append(head.lastElementChild);
-          historyButton.type="button";historyButton.className="lc-case-history-trigger";
-          historyButton.title="View filing history ("+historical.length+")";
-          historyButton.setAttribute("aria-label",group.label+" filing history, "+historical.length+" records");
-          historyButton.setAttribute("aria-haspopup","dialog");
-          historyButton.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2"/></svg>';
-          historyButton.addEventListener("click",()=>showBenefitHistory(group,buildRecords(historical,true)));
-          actions.append(historyButton);head.append(actions);
-        }
-        card.append(head);
-        if(group.lifetime&&group.key==="paternity"){
-          // A cancelled-only delivery is history, not a live seven-day balance.
-          const activeDeliveries=new Set(filings.filter(f=>!["utilization_confirmed","voided"].includes(f.status)).map(f=>f.delivery));
-          const linked=(group.delivery_cases||[]).filter(c=>c.linked&&activeDeliveries.has(c.delivery));
-          card.title="Paternity leave is tracked per qualifying delivery, not annually. Prior usage and eligibility require HR verification.";
-          if(linked.length){
-            const cases=document.createElement("div");cases.className="lc-paternity-deliveries";
-            for(const c of linked){
-              const line=document.createElement("div"),name=document.createElement("strong"),detail=document.createElement("small");
-              name.textContent=["","First delivery","Second delivery","Third delivery","Fourth delivery"][c.delivery];line.append(name);
-              const parts=[],used=(c.used||0)+(c.prior_days||0);
-              if(used>0)parts.push(used+" days utilized");
-              if(c.reserved>0)parts.push(c.reserved+" days in existing applications");
-              const ended=c.window_end&&c.window_end<localReportDay();
-              if(c.review_required)parts.push("HR verification needed");
-              else if(ended)parts.push("Period ended");
-              else if(c.verified&&c.window_end&&c.remaining!=null)parts.push(c.remaining+" days remaining");
-              detail.textContent=parts.join(", ")||"Entitlement subject to verification";
-              line.append(detail);cases.append(line);
+        name.className="lc-case-name";name.textContent=group.label;head.append(name);
+        const actions=document.createElement("span");actions.className="lc-case-head-actions";
+        actions.append(caseState(current?.status||"as_applicable"));
+        if(clickable){
+          card.type="button";card.classList.add("lc-case-clickable");
+          card.setAttribute("aria-haspopup","dialog");
+          card.setAttribute("aria-label",group.label+", "+(caseLabels[current?.status||"as_applicable"]||"Review needed")+", view filings");
+          const arrow=document.createElement("span");arrow.className="lc-case-chevron";arrow.setAttribute("aria-hidden","true");
+          arrow.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
+          actions.append(arrow);
+          card.addEventListener("click",()=>{
+            const sections=[];
+            for(const [label,items] of [["Current filings",filings],["Filing history",historical]]){
+              if(!items.length)continue;
+              const section=document.createElement("section"),title=document.createElement("h3");
+              section.className="lc-benefit-detail-group";title.textContent=label;
+              section.append(title,buildRecords(items,true));sections.push(section);
             }
-            card.append(cases);
+            showBenefitHistory(group,...sections);
+          });
+        }
+        head.append(actions);card.append(head);
+        if(current){
+          const summary=document.createElement("span"),ref=document.createElement("span"),dates=document.createElement("small");
+          summary.className="lc-case-record lc-case-current";
+          ref.className="lc-case-ref";ref.textContent=current.reference;
+          dates.textContent=current.start_date===current.end_date?dateText(current.start_date):dateText(current.start_date)+" – "+dateText(current.end_date);
+          summary.append(ref,dates);
+          if(group.key==="maternity"&&current.status==="ongoing"&&current.calendar_days>0&&current.elapsed_calendar_days!=null){
+            const duration=document.createElement("small"),progress=document.createElement("progress");
+            duration.className="lc-case-duration";duration.textContent="Day "+current.elapsed_calendar_days+" of "+current.calendar_days;
+            progress.max=current.calendar_days;progress.value=current.elapsed_calendar_days;
+            progress.setAttribute("aria-label","Elapsed calendar days in the approved period, not confirmed utilization");
+            summary.append(duration,progress);
           }
+          card.append(summary);
         }
         function buildRecords(items,history=false){
           const records=document.createElement("div");
@@ -1016,7 +1018,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           }
           return records;
         }
-        if(filings.length)card.append(buildRecords(filings));
         caseCards.push(card);
       }
       if(caseCards.length){layoutCaseCards(true);}else{caseList.replaceChildren();caseColumnCount=0;}
