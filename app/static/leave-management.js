@@ -1034,6 +1034,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           }else if((source.amount!=null&&!row.snapshot?.needs_reconciliation)||conditional?.value==="As applicable"){
             note.hidden=true;
           }
+          if(row.bucket==="special_privilege"&&row.spl_context?.reserved>0){
+            const ctx=row.spl_context;
+            if(ctx.verified&&!ctx.needs_reconciliation&&!ctx.cutoff_overlap){
+              note.hidden=false;note.textContent=ctx.used+"/3 used, "+ctx.reserved+" reserved";
+            }
+            item.title+=". "+remainingWorkingDaysText(ctx.remaining)+" available after reservations.";
+          }
           item.setAttribute("aria-label",[row.label,value.textContent,item.title].filter(Boolean).join(". "));
           const content=document.createElement("span"),flow=document.createElement("span");content.className="kpi-text";flow.className="kpi-glass-flow";flow.setAttribute("aria-hidden","true");content.append(label,value,note);if(progress){const label=(source.kind==="cos"?"Reported usage including planned dates: ":"Utilized: ")+progress.used+" of "+progress.cap+"; remaining "+progress.remaining;content.append(creditSegments(progress.used,progress.cap,label));}item.append(flow,content,creditIcon(row.bucket));item.addEventListener("click",()=>openCreditSettings(row.bucket));return item;
         }));
@@ -1957,7 +1964,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       label.append(box,document.createTextNode(dateText(day)+((row.paternity_attendance_conflicts||row.solo_parent_attendance_conflicts||row.spl_attendance_conflicts)?.[day]?" (attendance conflict)":"")));section.append(label);return box;
     });
     paternityActual={reference:row.reference,boxes};
-    section.addEventListener("change",()=>{$("leave-outcome-verified").checked=false;syncOutcomeActions();});
+    const splConflicts=row.spl_attendance_conflicts||{};
+    const conflictDates=Object.keys(splConflicts).sort();
+    const note=row.leave_type==="Special Privilege Leave"&&conflictDates.length?createAttendanceConflictNote():null;
+    const refreshConflict=()=>{
+      if(note)renderAttendanceConflictNote(note,{utilization_attendance_conflicts:splConflicts},boxes.filter(b=>b.checked&&splConflicts[b.value]).map(b=>b.value),conflictDates,true);
+    };
+    if(note){section.append(note.conflictNote);refreshConflict();}
+    section.addEventListener("change",()=>{$("leave-outcome-verified").checked=false;refreshConflict();syncOutcomeActions();});
   }
   function approvalAttendanceClear(row=selected){
     return !row?.can_approve_and_complete||!Object.keys(row.approval_attendance_conflicts||{}).length;
@@ -2042,6 +2056,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(r.retrospective_spl)field("Filing timing","Retrospective filing");
       if(ctx&&!ctx.needs_reconciliation)field(ctx.verified?"Remaining leave days":"Estimated remaining days",remainingWorkingDaysText(ctx.remaining));
       if(ctx?.needs_reconciliation)field("Review status","Annual balance reconciliation required");
+      if(admin&&(r.can_approve_and_complete||r.can_confirm_utilization)){
+        const cutoff=ctx?.certified_cutoff,dates=r.calculation?.chargeable_dates||[];
+        if(!ctx?.verified)field("Credit verification","Certified annual balance required before completion");
+        else if(cutoff&&dates.some(day=>day<=cutoff))field("Credit verification","Selected dates overlap the certified balance cutoff");
+      }
       if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
       if(r.utilization_confirmed)field("Actual utilized days",remainingWorkingDaysText(r.calculation?.verified_utilization_days));
     }
