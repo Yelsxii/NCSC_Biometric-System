@@ -1407,7 +1407,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "10-Day VAWC Leave":["Ten (10) days of paid leave; extensions subject to applicable rules.","Requirement","Submit supporting documents privately to HR."],
     "Rehabilitation Privilege":["Up to six (6) months.","Conditions","Subject to qualifying circumstances and the approved recovery period."],
     "Special Leave Benefits for Women":["Up to two (2) months.","Conditions","Subject to eligibility and medically supported recovery."],
-    "Special Emergency (Calamity) Leave":["Up to five (5) working days annually. Continuous or staggered availment.","Filing","Within thirty (30) days of actual calamity occurrence. Full-day filing in this pilot. Non-cumulative and non-commutable. Refer extensions to HR for agency-head approval under internal policy."],
+    "Special Emergency (Calamity) Leave":["Up to five (5) working days annually. Continuous or staggered availment.","Filing","Within thirty (30) days of the calamity. Non-cumulative and non-commutable. Extensions require agency-head approval under internal policy."],
     "Adoption Leave":["Based on the applicable adoption entitlement.","Requirement","Confirm eligibility and supporting authority with HR."],
     "Others":["Based on the applicable leave policy.","Requirement","Confirm supporting requirements with HR."]
   };
