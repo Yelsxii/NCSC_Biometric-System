@@ -61,6 +61,16 @@ def test_study_contract_lifecycle(admin):
             assert sorted(records)==covered
             assert con.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]==0
     check_state("utilization_confirmed",["2026-12-01","2026-12-02","2026-12-03"])
+    from app.leave_credits import prior_study_obligations
+    with closing(connect()) as con:
+        prior=prior_study_obligations(con,code,"2027-01-01")
+        assert [g["reference"] for g in prior]==[ref]
+        group=next(g for g in case_benefits(con,code,2028,through=date(2028,1,1)) if g["key"]=="study")
+        assert group["lifetime"]
+        assert group["service_obligation"]["reference"]==ref
+        assert group["service_obligation"]["state"]=="contract_review"
+        assert group["service_obligation"]["expected_end"] is None
+
     assert client.post(review,headers=hr,json=decision).status_code==409
     result=client.post(review,headers=hr,json={"action":"void_completed_leave","signed_decision_verified":True,"utilization_verified":True,"note":"Fictional authorized correction"})
     assert result.status_code==200,result.text
@@ -77,3 +87,17 @@ def test_study_contract_lifecycle(admin):
     assert result.status_code==200,result.text
     assert result.json()["status"]=="deferred"
     check_state("deferred",[])
+
+
+@pytest.mark.parametrize("days,months",[(1,None),(29,None),(30,6),(45,None),(60,12),(90,12),(91,24),(120,24),(180,24)])
+def test_study_obligation_estimate_never_certifies_fulfillment(days,months):
+    from app.leave_credits import study_service_obligation
+    calc={"verified_study_calendar_days":days,"study_contract_verified":True}
+    current=study_service_obligation(calc,"2026-04-30",date(2026,5,1))
+    later=study_service_obligation(calc,"2026-04-30",date(2030,1,1))
+    assert current["service_months"]==months
+    assert current["state"]==("pending_fulfillment" if months else "contract_review")
+    assert later["state"]==("for_verification" if months else "contract_review")
+    if months==24:
+        assert later["expected_end"]=="2028-04-30"
+    assert study_service_obligation(dict(calc,study_contract_verified=False),"2026-04-30",date(2030,1,1))["service_months"] is None
