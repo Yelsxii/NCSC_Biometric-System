@@ -1410,6 +1410,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
     syncHalfDayPeriod(fields,busy||ineligible);
+    $("leave-half-day-hint").hidden=fields.session.value==="full";
     const allocation=isAllocation(fields.leave_type.value,fields.details.value);
     refreshAllocation(fields.leave_type.value,allocation);
     const d=Object.fromEntries([...form.querySelectorAll("input,select,textarea")].filter(el=>el.name).map(el=>[el.name,el.value])),s=d.start_date,e=d.end_date;
