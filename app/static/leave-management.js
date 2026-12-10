@@ -46,7 +46,7 @@
   function dateText(value){if(!value)return "—";const d=new Date(value+"T00:00:00Z");return Number.isNaN(+d)?value:leaveDateFormatter.format(d)}
   function localReportDay(){const p=localDateFormatter.formatToParts(new Date());return ["year","month","day"].map(k=>p.find(x=>x.type===k).value).join("-");}
   function intermittentDates(row){
-    return row?.paternity_selected_dates||row?.solo_parent_selected_dates||row?.calculation?.paternity_selected_dates||row?.calculation?.solo_parent_selected_dates;
+    return row?.paternity_selected_dates||row?.solo_parent_selected_dates||row?.calamity_selected_dates||row?.calculation?.paternity_selected_dates||row?.calculation?.solo_parent_selected_dates||row?.calculation?.calamity_selected_dates;
   }
   function paternityDateList(row){
     const days=intermittentDates(row)||row?.form_working_dates;
@@ -429,8 +429,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       addCell(i+1,"id-cell leave-number");
       if(admin){const td=tr.insertCell(),name=document.createElement("strong"),dep=document.createElement("small");td.className="admin-aja-employee-cell";name.textContent=r.employee_name;dep.textContent=r.department||"—";td.append(name,dep);}
       const referenceCell=addCell(r.reference,"id-cell leave-reference"+(admin?" admin-aja-reference-cell":""));
-      if(r.paternity_batch||intermittentDates(r)?.length){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Intermittent filing";referenceCell.append(label);}
-      if(admin&&(r.retrospective_paternity||r.retrospective_solo_parent||r.retrospective_spl)){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Retrospective";referenceCell.append(label);}
+      if(r.paternity_batch||intermittentDates(r)?.length){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent=r.leave_type==="Special Emergency (Calamity) Leave"?"Staggered filing":"Intermittent filing";referenceCell.append(label);}
+      if(r.retrospective_calamity||admin&&(r.retrospective_paternity||r.retrospective_solo_parent||r.retrospective_spl)){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Retrospective";referenceCell.append(label);}
       addCell(filedText(r.filed_at),"department-name leave-filed");
       addCell(period(r),"department-name leave-period-cell");
       addCell(r.leave_type,(admin?"department-name":"profile-position-cell")+" leave-type-cell");
@@ -494,7 +494,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!row)return "";
     return JSON.stringify([row.status,row.updated_at,!!row.utilization_confirmed,
       !!row.utilization_voided,!!row.cancellation_requested,!!row.cancellation_overdue,
-      !!row.cancelled_after_approval,!!row.void_requested,!!row.can_cancel,!!row.can_request_void]);
+      !!row.cancelled_after_approval,!!row.void_requested,!!row.can_cancel,!!row.can_request_void,
+      !!row.can_confirm_utilization,!!row.can_approve_and_complete,!!row.can_defer]);
   }
   function leavePreviewCanRefresh(){
     return dialog.open&&!!selected&&
@@ -2279,9 +2280,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(["Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"].includes(r.leave_type)){
       const ctx=r.leave_type==="Wellness Leave"?r.wellness_context:r.leave_type==="Special Emergency (Calamity) Leave"?r.emergency_context:r.spl_context;
       if(r.leave_type==="Special Emergency (Calamity) Leave"){field("Actual calamity date",r.calculation?.calamity_date?dateText(r.calculation.calamity_date):"Review needed");}
-      if(r.retrospective_spl)field("Filing timing","Retrospective filing");
+      if(r.retrospective_spl||r.retrospective_calamity)field("Filing timing","Retrospective filing");
       if(!(admin&&(r.can_approve_and_complete||r.can_confirm_utilization))){
-        if(ctx&&!ctx.needs_reconciliation&&!["pending","recommended","approval_recorded"].includes(r.status))field(ctx.verified?"Remaining leave days":"Estimated remaining days",remainingWorkingDaysText(ctx.remaining));
+        if(ctx&&!ctx.needs_reconciliation&&(r.utilization_confirmed||!["pending","recommended","approval_recorded"].includes(r.status)))field(r.leave_type==="Special Emergency (Calamity) Leave"?"Available annual days":ctx.verified?"Remaining leave days":"Estimated remaining days",remainingWorkingDaysText(ctx.remaining));
         if(ctx?.needs_reconciliation)field("Review status","Annual balance reconciliation required");
         if(admin&&r.spl_review_context?.error)field("Review status",formalLeaveNote(r.spl_review_context.error));
       }
