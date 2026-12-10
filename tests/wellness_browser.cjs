@@ -183,6 +183,25 @@ const net=require('node:net');
       await expectStatus(await submit({calamity_date:'2026-12-02'}),422);
       await expectStatus(await submit({calamity_date:'2026-10-01'}),422);
       await expectStatus(await submit({calamity_date:'2026-12-01',start_date:'2026-12-31',end_date:'2027-01-01'}),422);
+      // Exact non-consecutive selection reserves and posts only the chosen dates.
+      const staggered={start_date:'2026-12-01',end_date:'2026-12-03',calamity_dates:['2026-12-01','2026-12-03']};
+      const query=new URLSearchParams({...payload,...staggered,calamity_dates:staggered.calamity_dates.join(',')});
+      const quote=await json(await employee.get('/api/employee-portal/leave/computation?'+query));
+      assert.equal(quote.working_days,2);
+      assert.deepEqual(quote.chargeable_dates,staggered.calamity_dates);
+      const exact=await json(await submit(staggered));
+      await card(5,2);
+      const gap=await json(await submit({start_date:'2026-12-02',end_date:'2026-12-02'}));
+      await card(5,3);await cancel(gap.reference);
+      await expectStatus(await submit({start_date:'2026-12-03',end_date:'2026-12-03'}),409);
+      const exactDone=await json(await review(exact.reference,{utilization_verified:true,supporting_documents_verified:true}));
+      assert.equal(exactDone.utilization_confirmed,true);
+      await card(3,0);await dtr(['01','03']);
+      await json(await employee.post('/api/employee-portal/filings/leave/'+exact.reference+'/request-void',{headers:eh,data:{reason:'Fictional staggered correction'}}));
+      await filter('void_pending');await waitStatus(exact.reference,'Void requested');await open(exact.reference);
+      await page.locator('.filing-void-review input[type=checkbox]').check();
+      await page.locator('.filing-void-review').getByRole('button',{name:'Approve void'}).click();await closed();
+      await card(5,0);await dtr([]);
       // Five consecutive working days are valid; separate calamities share a cap.
       const five=await json(await submit({start_date:'2026-11-23',end_date:'2026-11-27',calamity_date:'2026-11-20'}));
       await card(5,5);
