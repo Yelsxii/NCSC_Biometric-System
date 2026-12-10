@@ -72,6 +72,13 @@ const net=require('node:net');
       await page.locator('#lc-employee').evaluate((el,v)=>{if(el.value!==v){el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}},employeeCode);
       // If the register is still loading, its normal selection has priority.
       await page.waitForFunction(code=>document.querySelector('#lc-employee').value===code,employeeCode);
+      const own=await json(await employee.get('/api/employee-portal/leave/credits'));
+      const ownBucket=own.balances.find(b=>b.bucket===bucket);
+      assert.ok(ownBucket,'Employee entitlement missing');
+      const ownContext=ownBucket[emergency?'emergency_context':'wellness_context'];
+      assert.equal(ownContext.balance,balance,'Employee certified balance');
+      assert.equal(ownContext.reserved,reserved,'Employee reservation');
+      assert.equal(ownContext.remaining,balance-reserved,'Employee available balance');
       const c=page.locator('#lc-balances [data-bucket="'+bucket+'"]');await c.waitFor();
       await page.waitForFunction(({n,bucket})=>document.querySelector('#lc-balances [data-bucket="'+bucket+'"] .kpi-text strong')?.textContent.trim()===String(n),{n:balance,bucket});
       assert.equal(await c.locator('.lc-credit-reservation').count(),reserved?1:0);
@@ -121,6 +128,88 @@ const net=require('node:net');
     await filter('awaiting_utilization');await waitStatus(deferred,'Awaiting utilization');
     await card(5,3);await open(deferred);await page.locator('#leave-defer-start').click();await page.locator('#leave-defer-confirm').click();await closed();
     await filter('deferred');await waitStatus(deferred,'Deferred');await card(5,0);await dtr([]);
+    if(emergency){
+      const ep='/api/employee-portal/leave/applications';
+      const payload={leave_type:leaveType,start_date:'2026-12-01',end_date:'2026-12-03',
+        session:'full',commutation:'not_requested',calamity_date:'2026-11-30',details:'Fictional storm clean-up in Test Town'};
+      const submit=(extra={})=>employee.post(ep,{headers:eh,data:{...payload,...extra}});
+      const expectStatus=async(response,status,pattern)=>{
+        const body=await response.text();
+        assert.equal(response.status(),status,body);
+        if(pattern)assert.match(body,pattern);
+      };
+      const cancel=async(ref)=>json(await employee.post(ep+'/'+ref+'/cancel',{headers:eh,data:{expected_status:'pending'}}));
+      const review=(ref,extra)=>page.request.post(base+'/api/leave/applications/'+ref+'/review',{headers:hr,data:{action:'record_approved',signed_decision_verified:true,...extra}});
+      // Exercise the real employee date picker (December 2026 fixture month).
+      // API validations below remain independent of the browser's current month.
+      const now=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+      if(now.startsWith('2026-12')&&now.slice(8)>='04'){
+        const empPage=await browser.newPage({viewport:{width:1440,height:900}});
+        empPage.on('pageerror',e=>errors.push(e.message));
+        await empPage.goto(base+'/employee');
+        await empPage.locator('#login-username').fill('qa-employee');
+        await empPage.locator('#login-password').fill(password);
+        await empPage.locator('#login-submit').click();
+        await empPage.locator('[data-doc-toggle="leave"]').click();
+        await empPage.locator('[data-page="leave"]').click();
+        await empPage.locator('#leave-field-leave_type').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}))},leaveType);
+        await empPage.locator('#leave-calamity-date-trigger').waitFor({state:'visible'});
+        const choose=async(id,day)=>{
+          await empPage.locator('#'+id+'-trigger').click();
+          const b=empPage.locator('#leave-calendar-days button').filter({hasText:new RegExp('^'+day+'
+    console.log(leaveType+' browser workflow passed (real API and DTR; fixture Form 6 preview images).');
+  }finally{if(employee)await employee.dispose();if(browser)await browser.close();server.kill('SIGTERM');rmSync(tmp,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1});
+)});
+          await b.click();
+        };
+        await choose('leave-calamity-date',1);
+        assert.equal(await empPage.locator('#leave-calamity-date').inputValue(),'2026-12-01');
+        assert.equal(await empPage.locator('#leave-details-field textarea').evaluate(el=>el.required),true);
+        assert.equal(await empPage.locator('#leave-field-session option[value="am"]').evaluate(el=>el.disabled),true);
+        assert.equal(await empPage.locator('#leave-field-session option[value="pm"]').evaluate(el=>el.disabled),true);
+        assert.equal(await empPage.locator('#leave-field-commutation option[value="requested"]').evaluate(el=>el.disabled),true);
+        await empPage.locator('#leave-details-field textarea').fill(payload.details);
+        await choose('leave-field-start_date',2);
+        await empPage.locator('#leave-field-end_date-trigger').click();
+        const weekend=empPage.locator('#leave-calendar-days button').filter({hasText:/^5$/});
+        await empPage.waitForFunction(()=>document.querySelector('#leave-calendar-days button.is-paternity-nonworking'));
+        assert.equal(await weekend.isDisabled(),true);
+        await empPage.locator('#leave-calendar-days button').filter({hasText:/^4$/}).click();
+        assert.equal(await empPage.locator('#leave-field-end_date').inputValue(),'2026-12-04');
+        await empPage.locator('#leave-credit-summary').waitFor({state:'visible'});
+        await empPage.close();
+      }else console.log('Employee picker fixture check skipped: requires December 2026 after the third.');
+      await expectStatus(await submit({calamity_date:null}),422);
+      await expectStatus(await submit({details:''}),422);
+      await expectStatus(await submit({session:'am',end_date:payload.start_date}),422);
+      await expectStatus(await submit({commutation:'requested'}),422);
+      await expectStatus(await submit({calamity_date:'2026-12-02'}),422);
+      await expectStatus(await submit({calamity_date:'2026-10-01'}),422);
+      await expectStatus(await submit({calamity_date:'2026-12-01',start_date:'2026-12-31',end_date:'2027-01-01'}),422);
+      // Five consecutive working days are valid; separate calamities share a cap.
+      const five=await json(await submit({start_date:'2026-11-23',end_date:'2026-11-27',calamity_date:'2026-11-20'}));
+      await card(5,5);
+      await expectStatus(await submit(),422,/available/i);
+      await cancel(five.reference);await card(5,0);
+      const first=await json(await submit());
+      const second=await json(await submit({start_date:'2026-12-07',end_date:'2026-12-07',calamity_date:'2026-12-06'}));
+      const third=await json(await submit({start_date:'2026-12-09',end_date:'2026-12-09',calamity_date:'2026-12-06'}));
+      await card(5,5);
+      await expectStatus(await submit({start_date:'2026-12-04',end_date:'2026-12-04',calamity_date:'2026-12-01'}),422,/available/i);
+      await cancel(second.reference);await cancel(third.reference);await card(5,3);
+      // No evidence -> no decision or charge. Partial pending dates must be returned.
+      await expectStatus(await review(first.reference,{utilization_verified:true}),422,/supporting documents/i);
+      await expectStatus(await review(first.reference,{utilization_verified:true,supporting_documents_verified:true,actual_dates:['2026-12-01','2026-12-03']}),422,/return the application/i);
+      await card(5,3);await dtr([]);
+      const combined=await json(await review(first.reference,{utilization_verified:true,supporting_documents_verified:true}));
+      assert.equal(combined.utilization_confirmed,true);
+      await card(2,0);await dtr(['01','02','03']);
+      await expectStatus(await review(first.reference,{utilization_verified:true,supporting_documents_verified:true}),409);
+      await expectStatus(await page.request.post(base+'/api/leave/applications/'+first.reference+'/review',{headers:hr,data:{action:'confirm_utilization',utilization_verified:true}}),409);
+      await card(2,0);await dtr(['01','02','03']);
+      console.log('Emergency annual cap, evidence, retrospective and duplicate-posting checks passed.');
+    }
     assert.deepEqual(errors,[],'Unhandled browser errors: '+errors.join(' | '));
     console.log(leaveType+' browser workflow passed (real API and DTR; fixture Form 6 preview images).');
   }finally{if(employee)await employee.dispose();if(browser)await browser.close();server.kill('SIGTERM');rmSync(tmp,{recursive:true,force:true})}
