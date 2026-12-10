@@ -377,7 +377,7 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     put("name",row["employee_name"],"Employee name",True,preferred_size=13*layout["scale"])
     put("position",row["position"],"Position")
     calculation=row.get("calculation")
-    selected=(calculation or {}).get("paternity_selected_dates") if row["leave_type"]=="Paternity Leave" else None
+    selected=(calculation or {}).get("paternity_selected_dates") if row["leave_type"]=="Paternity Leave" else (calculation or {}).get("solo_parent_selected_dates") if row["leave_type"]=="Solo Parent Leave" else None
     dates=intermittent_date_text(selected) if selected else fmt(row["start_date"])
     if not selected and row["end_date"]!=row["start_date"]:
         dates+=" - "+fmt(row["end_date"])
@@ -495,7 +495,7 @@ def build_leave_pdf(row, folder=TEMPLATE):
             calculation = row.get("calculation")
             current_warnings = list(calculation.get("warnings", [])) if calculation else []
             if calculation is not None:
-                printable["calculation"] = {"working_days": calculation.get("working_days"), "paternity_selected_dates": calculation.get("paternity_selected_dates")}
+                printable["calculation"] = {"working_days": calculation.get("working_days"), "paternity_selected_dates": calculation.get("paternity_selected_dates"), "solo_parent_selected_dates": calculation.get("solo_parent_selected_dates")}
             row_json = json.dumps(printable, sort_keys=True, ensure_ascii=False, allow_nan=False)
         except (OSError, TypeError, ValueError):
             # Preserve the original validation/error handling for unusual input.
