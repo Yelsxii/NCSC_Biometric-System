@@ -196,6 +196,24 @@ const net=require('node:net');
         assert.equal(await empPage.locator('#leave-field-start_date').inputValue(),'2026-12-01');
         assert.equal(await empPage.locator('#leave-field-end_date').inputValue(),'2026-12-03');
         await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='2');
+        const assertSummaryFill=async()=>{
+          await empPage.locator('#leave-details-field textarea').evaluate(el=>{el.style.minHeight='230px'});
+          await empPage.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+          const edges=await empPage.evaluate(()=>{
+            const main=document.querySelector('#leave-pilot-panel .aja-main fieldset').getBoundingClientRect();
+            const card=document.querySelector('#leave-pilot-panel .leave-application-summary').getBoundingClientRect();
+            const ticket=document.querySelector('#leave-pilot-panel .leave-summary-ticket').getBoundingClientRect();
+            const bottomPadding=parseFloat(getComputedStyle(document.querySelector('#leave-pilot-panel .leave-application-summary')).paddingBottom);
+            return {main:main.bottom,card:card.bottom,ticket:ticket.bottom,padding:bottomPadding};
+          });
+          assert.ok(Math.abs(edges.main-edges.card)<=2,'Left and right panels share the bottom edge');
+          assert.ok(Math.abs(edges.card-edges.ticket-edges.padding)<=3,'Summary ticket fills available card height');
+        };
+        await assertSummaryFill();
+        for(const kind of ['Vacation Leave','Paternity Leave']){
+          await empPage.locator('#leave-field-leave_type').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}))},kind);
+          await assertSummaryFill();
+        }
         await empPage.close();
       }else console.log('Employee picker fixture check skipped: requires December 2026 after the third.');
       await expectStatus(await submit({calamity_date:null}),422);
