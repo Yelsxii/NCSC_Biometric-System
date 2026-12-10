@@ -64,6 +64,52 @@ def latest(con,code,bucket,year):
     return {"id":row["id"],"balance":row["balance_units"]/1000,"as_of":row["as_of"],
             "reference":row["reference"],"recorded_at":row["recorded_at"]}
 
+def spl_context(con,code,year,exclude=None):
+    """Read-only annual availability; certified remaining credits already include posted usage."""
+    snapshot=latest(con,code,"special_privilege",year)
+    used=reserved=0
+    uncertain=False
+    for row in con.execute("""SELECT a.reference,a.status,a.start_date,a.end_date,c.calculation_json,
+        EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS utilized
+        FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
+        WHERE a.employee_code=? AND a.leave_type='Special Privilege Leave'
+        AND a.status IN ('pending','recommended','approval_recorded')
+        AND a.start_date<=? AND a.end_date>=? AND a.reference<>?""",
+        (code,f"{year:04d}-12-31",f"{year:04d}-01-01",exclude or "")):
+        try:
+            calc=json.loads(row["calculation_json"] or "{}")
+            amount=Decimal(str(calc.get("verified_utilization_days",calc.get("working_days")) if row["utilized"] else calc.get("working_days",calc.get("working_days_estimate"))))
+            if not amount.is_finite() or not 0<amount<=3 or row["start_date"][:4]!=str(year) or row["end_date"][:4]!=str(year):
+                raise ValueError("Uncertain annual charge")
+            if row["utilized"]: used+=amount
+            else: reserved+=amount
+        except (ValueError,TypeError,ArithmeticError,AttributeError):
+            uncertain=True
+    balance=max(Decimal(0),Decimal(3)-used)
+    if snapshot: balance=min(balance,Decimal(str(snapshot["balance"])))
+    return {"year":year,"limit":3,"balance":float(balance),"used":float(Decimal(3)-balance),
+            "reserved":float(reserved),"remaining":float(max(Decimal(0),balance-reserved)),
+            "verified":snapshot is not None,"needs_reconciliation":uncertain,
+            "certified_cutoff":snapshot["as_of"] if snapshot else None}
+
+def validate_spl(con,code,start,end,calc,exclude=None):
+    if start.year!=end.year:
+        raise HTTPException(422,"File Special Privilege Leave separately for each calendar year.")
+    ctx=spl_context(con,code,start.year,exclude)
+    if ctx["needs_reconciliation"]:
+        raise HTTPException(409,"Existing Special Privilege Leave records require annual balance reconciliation.")
+    requested=calc.get("working_days")
+    if requested is None: requested=calc.get("working_days_estimate")
+    if requested is None or requested<=0:
+        raise HTTPException(422,"Select at least one scheduled working day.")
+    if requested>ctx["remaining"]:
+        available,reserved=ctx["remaining"],ctx["reserved"]
+        message=f"Only {available:g} working {'day is' if available==1 else 'days are'} available."
+        if reserved:
+            message+=f" {reserved:g} {'day is' if reserved==1 else 'days are'} reserved under existing leave applications."
+        raise HTTPException(422,message)
+    return dict(ctx,requested=requested,projected=round(ctx["remaining"]-requested,3))
+
 def has_unreconciled_approval(con,code,bucket,year,snapshot):
     types=[k for k,v in TYPE_BUCKET.items() if v==bucket]
     placeholders=",".join("?" for _ in types)
@@ -164,7 +210,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
     if (calc.get("version") in (None,"legacy","legacy-pending") or calc.get("working_days_provisional",True)
             or calc.get("requires_correction") or calc.get("mode")!="working"):
         raise HTTPException(409,"Chargeable days are not verified; reconcile the calculation first.")
-    amount=calc.get("vl_charge_estimate") if bucket=="vacation" else calc.get("verified_utilization_days",calc.get("working_days")) if bucket=="sick" else calc.get("working_days")
+    amount=calc.get("vl_charge_estimate") if bucket=="vacation" else calc.get("verified_utilization_days",calc.get("working_days")) if bucket in ("sick","special_privilege") else calc.get("working_days")
     if (bucket=="vacation" and calc.get("fl_schedule_uncertain",True)) or (bucket!="vacation" and
             (calc.get("compressed_workweek") or any("Work calendar changes" in w for w in calc.get("warnings",[])))):
         raise HTTPException(409,"Chargeable days require schedule reconciliation.")
@@ -176,7 +222,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
     except (ValueError,ArithmeticError,TypeError):
         raise HTTPException(409,"No reliable chargeable credit amount.")
     # Use actual utilized dates for posting cutoffs, not unused approved dates.
-    actual_dates=calc.get("verified_utilization_dates") if bucket=="sick" else None
+    actual_dates=calc.get("verified_utilization_dates") if bucket in ("sick","special_privilege") else None
     first_charge=min(actual_dates) if actual_dates else row["start_date"]
     last_charge=max(actual_dates) if actual_dates else row["end_date"]
     year=start.year if bucket in ANNUAL_CAP else 0
@@ -277,7 +323,7 @@ def void_verified_utilization(con,row,kind,calc,actor,reason):
         expected={key: int(Decimal(str(split.get(key,0)))*1000)
                   for key in ("sick","vacation") if Decimal(str(split.get(key,0)))>0}
     elif bucket:
-        amount=calc.get("vl_charge_estimate") if bucket=="vacation" else calc.get("working_days")
+        amount=calc.get("vl_charge_estimate") if bucket=="vacation" else calc.get("verified_utilization_days",calc.get("working_days")) if bucket=="special_privilege" else calc.get("working_days")
         if amount is None or Decimal(str(amount))<=0:
             raise HTTPException(409,"Original credit charge is not verifiable. Reconcile the ledger before voiding.")
         expected={bucket:int(Decimal(str(amount))*1000)}
@@ -651,8 +697,8 @@ def undo_credit(payload,actor):
         return undo_credit_in_transaction(con,payload,actor)
 
 def credit_quote(con,code,leave_type,start,end,calculation):
-    if leave_type=="Solo Parent Leave":
-        return calculation  # Actual usage is derived from audited filing outcomes.
+    if leave_type in ("Solo Parent Leave","Special Privilege Leave"):
+        return calculation  # Dedicated annual availability is calculated separately.
     bucket=TYPE_BUCKET.get(leave_type)
     if not bucket or code is None:
         return calculation
