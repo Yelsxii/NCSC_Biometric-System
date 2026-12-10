@@ -2246,6 +2246,7 @@ function updateAdminAjaReviewButtons(){
   $('admin-aja-modal-archive').disabled=adminAjaReviewSaving;
 }
 function displayAdminAjaReview(f,animateVerification=false){
+  resetInlineDeclines($('admin-aja-preview-dialog'));
   adminAjaReview=f;
   updateHrModalArchive(f);
   const status=$('admin-aja-review-status');status.dataset.status=f.status;status.dataset.cancellationKind=ajaCancellationKind(f);status.textContent=ajaStatusLabel(f.status,f);
@@ -2502,7 +2503,7 @@ function resetAdminTravel(){
   $('admin-travel-search').value='';$('admin-travel-filter').value='all';renderAdminTravel();
 }
 function openAdminTravel(r){
-  if(adminTravelBusy)return;adminTravelSelected=r;
+  if(adminTravelBusy)return;resetInlineDeclines($('admin-travel-dialog'));adminTravelSelected=r;
   const details=$('admin-travel-dialog-details');details.replaceChildren();
   const days=Math.round((Date.parse(r.end_date)-Date.parse(r.start_date))/86400000)+1;
   for(const [label,value] of [['Employee',r.employee_name],['Travel Order No.',formatTravelOrderNumber(r.order_number)],['Travel period',adminTravelPeriod(r)],['Duration',days+' '+(days===1?'day':'days')],['Destination',r.destination],['Purpose',r.purpose]]){
@@ -2573,7 +2574,7 @@ function initializeAdminTravel(){
   $('admin-travel-dialog').addEventListener('cancel',e=>{if(adminTravelBusy)e.preventDefault();});
   $('admin-travel-confirm').addEventListener('change',()=>{$('admin-travel-approve').disabled=adminTravelBusy||!$('admin-travel-confirm').checked;});
   $('admin-travel-approve').addEventListener('click',()=>reviewAdminTravel('approved'));
-  $('admin-travel-decline').addEventListener('click',()=>reviewAdminTravel('disapproved'));
+  bindInlineDecline({dialog:$('admin-travel-dialog'),negative:$('admin-travel-decline'),positive:$('admin-travel-approve'),confirmation:'Confirm decline',submit:()=>reviewAdminTravel('disapproved'),busy:()=>adminTravelBusy,verification:$('admin-travel-confirm')});
   const refreshTravel=()=>{if(!document.hidden&&!adminTravelBusy&&!$('admin-travel-dialog').open)void loadAdminTravel(true);};
   setInterval(refreshTravel,5000);document.addEventListener('visibilitychange',refreshTravel);window.addEventListener('focus',refreshTravel);
 }
@@ -2589,7 +2590,7 @@ function initializeAdminAja(){
   $('admin-aja-status-filter').addEventListener('change',renderAdminAja);
   $('admin-aja-auth-confirmed').addEventListener('change',updateAdminAjaReviewButtons);
   $('admin-aja-auth-approve').addEventListener('click',()=>submitAdminAjaAuthorization('authorized'));
-  $('admin-aja-auth-deny').addEventListener('click',()=>submitAdminAjaAuthorization('denied'));
+  bindInlineDecline({dialog:$('admin-aja-preview-dialog'),negative:$('admin-aja-auth-deny'),positive:$('admin-aja-auth-approve'),confirmation:'Confirm decline',submit:()=>submitAdminAjaAuthorization('denied'),busy:()=>adminAjaReviewSaving,verification:$('admin-aja-auth-confirmed')});
   $('admin-aja-cancel-verified').addEventListener('change',updateAdminAjaReviewButtons);
   $('admin-aja-cancel-confirm').addEventListener('click',()=>submitAdminAjaCancellation('confirmed'));
   $('admin-aja-cancel-decline').addEventListener('click',()=>submitAdminAjaCancellation('declined'));
@@ -2612,7 +2613,7 @@ function initializeAdminAja(){
   $('admin-aja-zoom-fit').addEventListener('click',()=>{adminAjaFit=true;applyAdminAjaZoom();});
   $('admin-aja-verified').addEventListener('change',updateAdminAjaReviewButtons);
   $('admin-aja-approve').addEventListener('click',()=>submitAdminAjaReview('approved'));
-  $('admin-aja-disapprove').addEventListener('click',()=>submitAdminAjaReview('disapproved'));
+  bindInlineDecline({dialog:$('admin-aja-preview-dialog'),negative:$('admin-aja-disapprove'),positive:$('admin-aja-approve'),confirmation:'Confirm disapproval',submit:()=>submitAdminAjaReview('disapproved'),busy:()=>adminAjaReviewSaving,verification:$('admin-aja-verified')});
 }
 
 document.addEventListener('DOMContentLoaded',initialize);
