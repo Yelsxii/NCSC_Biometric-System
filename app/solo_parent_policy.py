@@ -99,7 +99,7 @@ def validate_request(con, code, start, end, session, calc, snapshot=None, exclud
         available,reserved=ctx["remaining"],ctx["reserved"]
         message=f"Only {available:g} working {'day is' if available==1 else 'days are'} available for {start.year}."
         if reserved:
-            message+=f" {reserved:g} working {'day is' if reserved==1 else 'days are'} reserved under existing leave applications, not yet counted as utilized."
+            message+=f" {reserved:g} {'day is' if reserved==1 else 'days are'} reserved under existing leave applications."
         fail(message)
     return dict(ctx, requested=amount, projected=ctx["remaining"]-amount)
 
