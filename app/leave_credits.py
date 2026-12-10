@@ -159,7 +159,7 @@ def wellness_context(con,code,year,exclude=None,*,bucket="wellness"):
         except (ValueError,TypeError,ArithmeticError,AttributeError):
             uncertain=True
     balance=Decimal(str(snapshot["balance"])) if snapshot else None
-    if balance is not None and (balance<0 or balance>5 or used>5):
+    if balance is not None and (balance<0 or balance>5 or used>5 or (emergency and balance+used>5)):
         uncertain=True
     # A lower certified allowance is not evidence that the unused difference was utilized.
     return {"year":year,"limit":5,"balance":float(balance) if balance is not None else None,
@@ -198,7 +198,7 @@ def validate_emergency(con,code,start,end,calc,exclude=None):
     if min(dates)<=ctx["certified_cutoff"]:
         raise HTTPException(409,"The requested dates overlap the certified annual balance cutoff. Contact HR.")
     if requested>ctx["remaining"]:
-        raise HTTPException(422,"Insufficient available Special Emergency Leave days. Refer authorized extensions to HR.")
+        raise HTTPException(422,f"Only {ctx['remaining']:g} working days are available. Refer authorized extensions to HR.")
     return dict(ctx,requested=requested,projected=round(ctx["remaining"]-requested,3))
 
 

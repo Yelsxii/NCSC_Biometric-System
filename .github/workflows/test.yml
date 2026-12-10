@@ -48,6 +48,12 @@ jobs:
         env:
           TEST_PYTHON: python
         run: node tests/wellness_browser.cjs
+      - name: Check Special Emergency Leave workflow, balances and DTR in browser
+        if: success() || failure()
+        env:
+          TEST_PYTHON: python
+          QA_LEAVE_TYPE: emergency
+        run: node tests/wellness_browser.cjs
       - name: Check login, imports, activities and responsive layouts
         if: success() || failure()
         env:
