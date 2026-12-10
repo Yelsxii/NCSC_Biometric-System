@@ -743,12 +743,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(remaining<0||remaining>cap)return null;
       return {used:cap-remaining,remaining,cap};
     }
-    function creditSegments(used,cap,label){
+    function creditSegments(used,cap,label,reserved=0){
       const bar=document.createElement("span");
       bar.className="lc-credit-segments";bar.setAttribute("role","img");bar.setAttribute("aria-label",label);bar.title=label;
       for(let i=0;i<cap;i++){const segment=document.createElement("span"),fill=document.createElement("span");
         segment.className="lc-credit-segment";fill.className="lc-credit-used";
-        fill.style.width=(Math.max(0,Math.min(1,used-i))*100)+"%";segment.append(fill);bar.append(segment);
+        const usedPart=Math.max(0,Math.min(1,used-i));
+        const reservedPart=Math.max(0,Math.min(1-usedPart,used+reserved-i-usedPart));
+        fill.style.width=(usedPart*100)+"%";segment.append(fill);
+        if(reservedPart>0){const planned=document.createElement("span");planned.className="lc-credit-reserved";planned.style.width=(reservedPart*100)+"%";segment.append(planned);}
+        bar.append(segment);
       }
       return bar;
     }
@@ -1076,15 +1080,21 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           }else if((source.amount!=null&&!row.snapshot?.needs_reconciliation)||conditional?.value==="As applicable"){
             note.hidden=true;
           }
+          let reserved=0,reservationBadge=null;
           if(row.bucket==="special_privilege"&&row.spl_context?.reserved>0){
             const ctx=row.spl_context;
-            if(ctx.verified&&!ctx.needs_reconciliation&&!ctx.cutoff_overlap){
-              note.hidden=false;note.textContent=ctx.used+"/3 used, "+ctx.reserved+" reserved";
+            if(ctx.verified&&!ctx.needs_reconciliation&&!ctx.cutoff_overlap&&progress&&!row.snapshot?.needs_reconciliation&&Number.isFinite(Number(ctx.reserved))&&Number(ctx.used)===progress.used&&Number(ctx.reserved)<=progress.remaining){
+              reserved=Number(ctx.reserved);
+              note.hidden=false;note.textContent=ctx.used+"/"+progress.cap+" used";
+              reservationBadge=document.createElement("span");
+              reservationBadge.className="lc-credit-reservation";
+              reservationBadge.textContent=reserved+" reserved";
+              reservationBadge.title=remainingWorkingDaysText(reserved)+" reserved under existing leave applications. Credits will be deducted only upon confirmed utilization.";
+              item.title+=". "+reservationBadge.title+" "+remainingWorkingDaysText(ctx.remaining)+" available after reservations.";
             }
-            item.title+=". "+remainingWorkingDaysText(ctx.remaining)+" available after reservations.";
           }
           item.setAttribute("aria-label",[row.label,value.textContent,item.title].filter(Boolean).join(". "));
-          const content=document.createElement("span"),flow=document.createElement("span");content.className="kpi-text";flow.className="kpi-glass-flow";flow.setAttribute("aria-hidden","true");content.append(label,value,note);if(progress){const label=(source.kind==="cos"?"Reported usage including planned dates: ":"Utilized: ")+progress.used+" of "+progress.cap+"; remaining "+progress.remaining;content.append(creditSegments(progress.used,progress.cap,label));}item.append(flow,content,creditIcon(row.bucket));item.addEventListener("click",()=>openCreditSettings(row.bucket));return item;
+          const content=document.createElement("span"),flow=document.createElement("span");content.className="kpi-text";flow.className="kpi-glass-flow";flow.setAttribute("aria-hidden","true");content.append(label);if(reservationBadge){const valueRow=document.createElement("span");valueRow.className="lc-credit-value-row";valueRow.append(value,reservationBadge);content.append(valueRow);}else content.append(value);content.append(note);if(progress){const label=(source.kind==="cos"?"Reported usage including planned dates: ":"Utilized: ")+progress.used+" of "+progress.cap+"; remaining "+progress.remaining+(reserved>0?"; reserved "+reserved+"; available "+(progress.remaining-reserved):"");content.append(creditSegments(progress.used,progress.cap,label,reserved));}item.append(flow,content,creditIcon(row.bucket));item.addEventListener("click",()=>openCreditSettings(row.bucket));return item;
         }));
         hasMandatory=!!result.mandatory;
         const select=bucketSelect;select.replaceChildren(...creditRows.map(r=>new Option(r.label,r.bucket)));if(hasMandatory)select.append(new Option("Mandatory / Forced Leave","mandatory"));
