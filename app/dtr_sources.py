@@ -574,7 +574,8 @@ def maternity_filing_days(con,employee_code,start,end,today):
     for row in rows:
         if row["leave_type"]=="Others" and " ".join((row["details"] or "").split()).casefold() not in ("allocated maternity leave","wellness leave"):
             continue
-        if row["last_outcome"] in ("cancelled","deferred","utilization_voided") or (row["session"]!="full" and row["leave_type"] not in ("Solo Parent Leave","Wellness Leave","Others")):
+        wellness_legacy=row["leave_type"]=="Others" and " ".join((row["details"] or "").split()).casefold()=="wellness leave"
+        if row["last_outcome"] in ("cancelled","deferred","utilization_voided") or (row["session"]!="full" and row["leave_type"] not in ("Solo Parent Leave","Wellness Leave") and not wellness_legacy):
             continue
         try:
             calc=json.loads(row["calculation_json"] or "{}")

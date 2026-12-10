@@ -615,9 +615,9 @@ def sick_completion(con,row,calc,payload):
 
 
 def spl_fresh_calculation(con,row,calc,completion=False):
-    check_filing_eligibility(con,row["employee_code"],row["leave_type"])
-    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
     kind=effective_leave_type(row["leave_type"],row["details"])
+    check_filing_eligibility(con,row["employee_code"],kind)
+    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
     if (kind!="Wellness Leave" and row["session"]!="full") or row["commutation"]!="not_requested" or start.year!=end.year:
         raise HTTPException(422,"Return the filing for correction or reconcile the historical arrangement.")
     try:

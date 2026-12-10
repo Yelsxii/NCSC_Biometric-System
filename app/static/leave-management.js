@@ -1083,6 +1083,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
             note.hidden=true;
           }
           let reserved=0,reservationBadge=null;
+          if(row.bucket==="wellness"&&!wellnessCtx?.verified&&source.amount!=null){
+            note.hidden=false;note.textContent="For verification";
+          }
           const annualCtx=row.bucket==="wellness"?row.wellness_context:row.bucket==="special_privilege"?row.spl_context:null;
           if(annualCtx?.reserved>0){
             const ctx=annualCtx;
