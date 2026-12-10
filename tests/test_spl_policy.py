@@ -2,6 +2,7 @@
 from contextlib import closing
 from unittest.mock import patch
 from app.leave_credits import spl_context, latest
+from app.leave_management import get_leave
 from app.dtr_sources import maternity_filing_days
 from app.db import connect
 from app.security import hash_password
@@ -49,13 +50,24 @@ def test_spl_annual_reservation_and_completion(admin):
     assert second.status_code==201,second.text
     ref=second.json()["reference"]
     assert second.json()["can_approve_and_complete"]
+    preflight=get_leave(ref)["spl_review_context"]
+    assert preflight["completion"] and preflight["error"] is None
+    assert preflight["available"]==3 and preflight["balance"]==3
     with patch("app.leave_management.sick_attendance_conflicts",return_value={"2025-11-18":["Recorded activity"]}):
+        assert "2025-11-18" in get_leave(ref)["approval_attendance_conflicts"]
         blocked=review(ref,"record_approved",signed_decision_verified=True,utilization_verified=True)
         assert blocked.status_code==409,blocked.text
     assert review(ref,"record_approved",signed_decision_verified=True).status_code==200
     with closing(connect()) as db:
         assert latest(db,code,"special_privilege",2025)["balance"]==3
         assert not maternity_filing_days(db,code,"2025-11-17","2025-11-20","2026-12-10")
+    detail=get_leave(ref)
+    assert detail["spl_context"]["remaining"]==0
+    assert detail["spl_review_context"]["available"]==3
+    assert detail["spl_review_context"]["error"] is None
+    with patch("app.leave_management.sick_attendance_conflicts",return_value={"2025-11-18":["Recorded activity"]}):
+        assert "2025-11-18" in get_leave(ref)["spl_attendance_conflicts"]
+        assert review(ref,"confirm_utilization",utilization_verified=True,actual_dates=["2025-11-17","2025-11-18"]).status_code==409
     result=review(ref,"confirm_utilization",utilization_verified=True,actual_dates=["2025-11-17","2025-11-19"])
     assert result.status_code==200,result.text
     assert result.json()["calculation"]["verified_utilization_days"]==2
