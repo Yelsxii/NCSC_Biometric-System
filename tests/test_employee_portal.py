@@ -223,8 +223,13 @@ def test_admin_and_employee_sessions_coexist_and_logout_independently(admin):
     assert employee_login.status_code == 200
     employee_headers = {"X-CSRF-Token":employee_login.json()["csrf"]}
     assert client.get("/api/me").json()["username"] == "workspace-test"
-    assert client.get("/api/employee-portal/me").json()["username"] == "dual-session-employee"
-    assert client.get("/api/employee-portal/me").json()["csrf"] == employee_headers["X-CSRF-Token"]
+    employee_me=client.get("/api/employee-portal/me")
+    assert employee_me.status_code == 200
+    assert employee_me.json()["name"] == "Test Employee"
+    assert employee_me.json()["department"] == "Test Division"
+    assert employee_me.json()["csrf"] == employee_headers["X-CSRF-Token"]
+    assert employee_me.json() == employee_login.json()
+    assert not {"username","employee_code","id","role","password_hash"} & employee_me.json().keys()
     assert client.get("/api/me").json()["csrf"] == admin_headers["X-CSRF-Token"]
     # Neither session's CSRF token may authorize actions in the other portal.
     assert client.post("/api/logout", headers=employee_headers).status_code == 403
