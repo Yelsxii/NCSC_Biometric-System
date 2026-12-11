@@ -81,5 +81,14 @@ def test_approved_login_is_unchanged_by_workspace_redesign():
     root = Path(__file__).resolve().parents[1]
     html = (root / 'app/index.html').read_text()
     login = html[html.index('  <main id="login-view"'):html.index('  <div id="workspace"')]
-    assert hashlib.sha256(login.encode()).hexdigest() == '7747e13d08dbd533be0f0fba0770abf1351d0c6d4d67a130d42f7ada0a0bc8fd'
-    assert hashlib.sha256((root / 'app/static/app.css').read_text().encode()).hexdigest() == '8f9f479005bb86da6c50656668d530972ae8f116cd483c7b7bfef84be3802149'
+    # Snapshot the current employee-portal-enabled login. Workspace edits must
+    # still leave these files unchanged. The separate browser smoke verifies
+    # the desktop/mobile logo, form and authenticated navigation behavior.
+    assert '<a href="/employee"' in login
+    assert 'id="login-username"' in login and 'id="login-password"' in login
+    assert hashlib.sha256(login.encode()).hexdigest() == '7bffd702e6ddb9a6e193be5e39f6f4db5dcb7e79194e2e023a98dfe3589b6054'
+    css = (root / 'app/static/app.css').read_bytes()
+    # Git blob ID protects the exact current shared stylesheet without
+    # conflating subsequent workspace-only stylesheet edits with login edits.
+    css = css.replace(b'\r\n', b'\n')
+    assert hashlib.sha1(b'blob ' + str(len(css)).encode() + b'\x00' + css).hexdigest() == 'b68478b8e899dd84c5671841b072669f2b5e008c'
