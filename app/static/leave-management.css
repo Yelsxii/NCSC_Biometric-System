@@ -1741,3 +1741,32 @@
 .workspace #leave-pilot-panel .aja-form-body .aja-layout #leave-details-field textarea{
   flex:0 0 auto;
 }
+/* Match the taller sidebar by growing only the editable purpose field.
+   The summary remains intrinsic even if the employee enlarges their notes. */
+@media(min-width:1101px){
+  @container employee-filing-layout (min-width:821px){
+    .workspace #leave-pilot-panel .aja-form-body .aja-layout .aja-main{align-self:stretch}
+    .workspace #leave-pilot-panel .aja-form-body .aja-layout .aja-main fieldset{flex:1 0 auto}
+    .workspace #leave-pilot-panel .aja-form-body .aja-layout #leave-details-field:not([hidden]){flex:1 0 auto}
+    .workspace #leave-pilot-panel .aja-form-body .aja-layout #leave-details-field textarea{flex:1 0 110px;min-height:110px}
+  }
+}
+/* Same date chips on the inclusive-range detail and in either preview. */
+.workspace #leave-pilot-panel .leave-working-date-detail{margin-top:8px;gap:4px}
+.workspace #leave-pilot-panel .leave-working-date-chips{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-date-more.aja-ticket-date-chip{cursor:pointer;background:transparent;color:#385780;font:600 10.5px/1.4 "Segoe UI",Arial,sans-serif}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-date-more:hover{background:#dce7f6}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-date-more:focus-visible{outline:2px solid #6d91c5;outline-offset:2px}
+/* Give each balance equal breathing room; keep units and values together. */
+.workspace #leave-pilot-panel .aja-form-body .aja-layout .leave-summary-ticket .lc-employee-summary{padding-top:10px}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:12px;row-gap:6px;margin-top:9px}
+.workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates>div{min-width:0}
+.workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates dt{font-size:11px;line-height:1.35}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates dd{font-size:14px;line-height:1.4;overflow-wrap:normal}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder:not(.lc-credit-text-value){display:block;width:auto;min-width:0;padding:0;background:transparent;border-radius:0;color:#244b82;text-align:left;font-weight:700;line-height:1.4}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder.lc-negative{color:#9b3345}
+.workspace #leave-pilot-panel .lc-employee-summary #lc-employee-reserved:not([hidden]){grid-column:1/-1;grid-row:auto;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.workspace #leave-pilot-panel .lc-employee-summary p:not([hidden]):not(:empty){margin-top:7px;line-height:1.45}
+.workspace #leave-pilot-panel #lc-forced-summary{margin-top:10px;padding-top:9px}
+.workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl{margin-top:7px;gap:12px}
+
