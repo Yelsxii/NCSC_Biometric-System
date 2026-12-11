@@ -38,3 +38,19 @@
 #work-calendar-dialog #work-calendar-error{color:#a32840;font-size:12px;margin:8px 0 0}
 #work-calendar-dialog [hidden],#work-calendar-panel [hidden]{display:none!important}
 @media(max-width:600px){#work-calendar-dialog .wc-grid{grid-template-columns:minmax(0,1fr)}#work-calendar-panel .wc-kpis{gap:6px}#work-calendar-panel .wc-kpis>div{padding:9px}}
+
+/* Keep sync information compact and leave the arrangements table available. */
+#work-calendar-panel .wc-holidays{flex:none;min-width:0;border:1px solid #dce5f2;border-radius:10px;background:#f8faffb8;padding:10px 13px;margin-bottom:12px;color:#385780;font-size:12px}
+#work-calendar-panel .wc-holiday-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#work-calendar-panel .wc-holiday-head>div{min-width:0;flex:1}
+#work-calendar-panel .wc-holidays p{margin:4px 0;line-height:1.45;overflow-wrap:anywhere}
+#work-calendar-panel .wc-holidays summary{cursor:pointer;font-weight:600;margin-top:7px;width:fit-content}
+#work-calendar-panel .wc-holiday-content{max-height:220px;overflow:auto;padding-right:4px;margin-top:8px}
+#work-calendar-panel .wc-holiday-sources,#work-calendar-panel .wc-holiday-source-row,#work-calendar-panel .wc-holiday-actions{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}
+#work-calendar-panel .wc-holiday-sources a,#work-calendar-panel .wc-holiday-source-row a,#work-calendar-panel .wc-holiday-active a{color:#3155a0;text-decoration:underline;text-underline-offset:2px}
+#work-calendar-panel .wc-holiday-content h4{margin:10px 0 5px;font-size:12px}
+#work-calendar-panel .wc-holiday-item{border-top:1px solid #dce5f2;padding:9px 0;overflow-wrap:anywhere}
+#work-calendar-panel .wc-holiday-item strong{font-size:12px}
+#work-calendar-panel .wc-holiday-actions{justify-content:flex-end}
+#work-calendar-panel .wc-holiday-active{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:5px 0;border-bottom:1px solid #e5ebf3}
+#work-calendar-panel .wc-holiday-confirm{margin-top:6px;background:#e8eff9;border-radius:8px;padding:8px}
