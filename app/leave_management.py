@@ -262,7 +262,7 @@ def paternity_working_month(employee_code, month, leave_type="Paternity Leave"):
         raise HTTPException(422,"Select a valid calendar month.")
     following=(month.replace(day=28)+timedelta(days=4)).replace(day=1)
     with closing(connect()) as con:
-        if leave_type not in ("Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"):
+        if leave_type not in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"):
             raise HTTPException(422,"Select an applicable working-date leave type.")
         check_filing_eligibility(con,employee_code,leave_type)
         calc=compute_from_calendar(con,leave_type,month,following-timedelta(days=1),"full",employee_code)
