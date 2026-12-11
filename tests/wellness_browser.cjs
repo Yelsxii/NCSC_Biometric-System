@@ -263,6 +263,24 @@ const net=require('node:net');
         assert.equal(await empPage.locator('#leave-study-requirements').count(),0,'No separate filing reminder');
         await assertCompactSummary();
         const leaveTypes=await empPage.locator('#leave-field-leave_type option').evaluateAll(options=>options.filter(o=>o.value&&!o.disabled&&o.value!=='Study Leave').map(o=>o.value));
+        const creditSummaryTypes=new Set(['Vacation Leave','Mandatory/Forced Leave','Sick Leave','Wellness Leave','Special Privilege Leave','Solo Parent Leave','Paternity Leave','Special Emergency (Calamity) Leave']);
+        const assertSharedCreditUI=async(kind)=>{
+          const credit=empPage.locator('#leave-credit-summary');
+          const expected=creditSummaryTypes.has(kind);
+          assert.equal(await credit.isVisible(),expected,kind+' credit summary applicability');
+          assert.equal(await empPage.locator('#lc-employee-info,#lc-employee-note,#lc-forced-note').count(),0,kind+' no duplicate notes or upper info icon');
+          if(!expected)return;
+          assert.equal(await empPage.locator('#lc-forced-summary').isVisible(),['Mandatory/Forced Leave','Vacation Leave'].includes(kind),kind+' mandatory compliance applicability');
+          const result=await credit.evaluate(el=>{
+            const grid=el.querySelector('.lc-employee-estimates');
+            return {width:el.clientWidth,columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+              fonts:[...grid.querySelectorAll('dd:not(.lc-credit-text-value)')].filter(n=>n.getClientRects().length).map(n=>getComputedStyle(n).fontSize),
+              projected:getComputedStyle(el.querySelector('#lc-employee-remainder')).whiteSpace};
+          });
+          assert.ok(result.fonts.every(size=>size==='10.5px'),kind+' compact shared numeric typography');
+          if(result.width>360)assert.equal(result.columns,3,kind+' normal credit layout');
+          else assert.ok(result.columns<=2,kind+' responsive narrow layout');
+        };
         for(const kind of leaveTypes){
           const typeField=empPage.locator('#leave-field-leave_type');
           const previous=await typeField.inputValue();
@@ -288,7 +306,7 @@ const net=require('node:net');
           assert.equal(await guidance.isVisible(),true,kind+' has a filing reminder');
           const copy=await empPage.locator('#leave-planning-text').innerText();
           assert.ok(copy.trim()&&copy.trim()!=='—',kind+' includes actual filing guidance in the yellow notice');
-          assert.equal(await empPage.locator('#lc-employee-note,#lc-forced-note').count(),0,'No inline credit note footers');
+          await assertSharedCreditUI(kind);
           await assertCompactSummary();
         }
         // Provisional future-year figures must not be misrepresented as verified.
@@ -300,6 +318,7 @@ const net=require('node:net');
           assert.match(await guidance.innerText(),/one \(1\) week/i);
           assert.equal(await empPage.locator('#lc-employee-charge').innerText(),'3 days');
           assert.equal(await empPage.locator('#lc-employee-remainder').innerText(),'0 days');
+          await assertSharedCreditUI('Special Privilege Leave');
           assert.equal(await empPage.locator('#lc-employee-year').innerText(),'Provisional');
           assert.equal(await empPage.locator('#lc-employee-info').count(),0);
         }
@@ -311,6 +330,7 @@ const net=require('node:net');
           assert.equal(await empPage.locator('#lc-employee-balance').innerText(),'330.968 days');
           assert.equal(await empPage.locator('#lc-employee-charge').innerText(),'20 days');
           assert.equal(await empPage.locator('#lc-employee-remainder').innerText(),'310.968 days');
+          await assertSharedCreditUI('Sick Leave');
           assert.equal(await empPage.locator('#lc-employee-year').innerText(),'Provisional');
           assert.equal(await empPage.locator('#lc-employee-info').count(),0);
           const chips=empPage.locator('#leave-summary-working-dates-value');
@@ -399,6 +419,7 @@ const net=require('node:net');
         assert.equal(await empPage.locator('#leave-field-commutation option[value="requested"]').evaluate(el=>el.disabled),true);
         await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='3');
         assert.equal(await empPage.locator('#leave-credit-summary').isHidden(),true);
+        await assertSharedCreditUI('Study Leave');
         // A same-type change or refresh must not discard the current draft.
         await empPage.locator('#leave-field-leave_type').evaluate(el=>el.dispatchEvent(new Event('change',{bubbles:true})));
         assert.equal(await empPage.locator('#leave-field-start_date').inputValue(),'2026-12-01');
