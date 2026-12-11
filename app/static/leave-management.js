@@ -833,7 +833,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("lc-employee-charge-label","Requested days");
       text("lc-employee-balance",fmt(available));
       text("lc-employee-charge",fmt(requested));
-      text("lc-employee-remainder",fmt(Number.isFinite(available)&&Number.isFinite(requested)&&requested<=available?available-requested:null));
+      text("lc-employee-remainder",fmt(Number.isFinite(available)&&Number.isFinite(requested)?Math.max(0,available-requested):null));
       $("lc-employee-year").textContent=years.length>1?"Separate years":"HR verification required";
       panel.setAttribute("aria-label","Recorded days only. Prior availments and extension require confidential HR verification.");
       if(ctx?.reserved>0){reserved.hidden=false;text("lc-employee-reserved-value",fmt(ctx.reserved));}
@@ -2591,7 +2591,32 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const openPeriod=["pending","recommended","approval_recorded"].includes(r.status)&&!r.utilization_confirmed&&!r.cancellation_requested;
     const annualCtx=r[limitedEntitlements[r.leave_type]];
     const usesSharedAdjustment=admin&&["Wellness Leave","Special Privilege Leave","Special Emergency (Calamity) Leave"].includes(r.leave_type)&&(r.can_approve_and_complete||r.can_confirm_utilization);
-    const annualEstimate=!!limitedEntitlements[r.leave_type]&&openPeriod&&!usesSharedAdjustment;
+    const vawcEstimate=r.leave_type==="10-Day VAWC Leave"&&openPeriod;
+    const annualEstimate=!!limitedEntitlements[r.leave_type]&&openPeriod&&!usesSharedAdjustment&&!vawcEstimate;
+    if(vawcEstimate){
+      const credit=group("Leave entitlement"),calc=r.calculation||{};
+      const dates=calc.chargeable_dates||[],contexts=r.vawc_year_contexts||[];
+      const requested=Number.isFinite(calc.working_days_estimate)?calc.working_days_estimate:calc.working_days;
+      const valid=contexts.length>0&&contexts.every(ctx=>!ctx.needs_reconciliation&&Number.isFinite(ctx.remaining))&&
+        calc.mode==="working"&&!calc.requires_correction&&r.session==="full"&&Number.isFinite(requested)&&dates.length===requested;
+      const fmt=n=>Number.isFinite(n)?adjustmentDays(n):"—";
+      let available=null,basic=null,extension=null,remaining=null;
+      if(valid){
+        available=contexts.reduce((sum,ctx)=>sum+ctx.remaining,0);
+        basic=contexts.reduce((sum,ctx)=>sum+Math.min(ctx.remaining,dates.filter(day=>day.startsWith(ctx.year+"-")).length),0);
+        if(r.status==="approval_recorded"&&calc.vawc_entitlement_verified){
+          basic=(calc.vawc_basic_dates||dates).length;
+          if(contexts.some(ctx=>(calc.vawc_basic_dates||dates).filter(day=>day.startsWith(ctx.year+"-")).length>ctx.remaining))basic=null;
+        }
+        if(basic!=null){extension=requested-basic;remaining=available-basic;}
+      }
+      credit("Estimated available days",fmt(available));
+      credit("Requested days",fmt(requested));
+      credit("Estimated remaining",fmt(remaining),"Basic paid entitlement only. No deduction until actual utilization is verified.",remaining!=null);
+      if(extension>0&&!((admin&&r.vawc_review?.extension_dates?.length)||calc.vawc_paid_basis==="extension"))credit("Potential extension",fmt(extension));
+      if(contexts.length>1)credit("Entitlement periods","Separate years");
+      credit("Verification",valid?"HR required":"Review needed");
+    }
     if(annualEstimate){
       const credit=group(r.leave_type+(["Paternity Leave","Special Emergency (Calamity) Leave"].includes(r.leave_type)?" entitlement":" credits"));
       const model=entitlementEstimate(r.leave_type,annualCtx,r.calculation,r.status==="approval_recorded",null,!admin||!paternityActual);
@@ -2688,7 +2713,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(plan?.error){field("Entitlement verification",plan.error);}
       else if(plan?.extension_dates?.length){
         field("Basic paid entitlement",remainingWorkingDaysText(plan.basic_dates.length));
-        field("Authorized extension",remainingWorkingDaysText(plan.extension_dates.length));
+        field("Extension requiring authorization",remainingWorkingDaysText(plan.extension_dates.length));
         const section=document.createElement("div");section.className="maternity-review";history.append(section);
         const pay=maternityField(section,"Extension pay treatment","select",[["","Select authorized treatment"],["vacation","Charge to Vacation Leave"],["sick","Charge to Sick Leave"],["unpaid","Without pay"]]);
         vawcDraft={reference:r.reference,pay};
@@ -2730,6 +2755,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       clearMaternitySelects();selected=null;sickAdjustment=null;maternityDraft=null;maternityOutcome=null;closeLeavePreview();
       const listedRow=rows.find(row=>row.reference===reference);
       text("leave-review-reference",reference);text("leave-review-employee",listedRow?.employee_name);text("leave-review-dates",filingDates(listedRow));
+      $("leave-review-dates").previousElementSibling.textContent="Inclusive dates";
       $("leave-review-dates").classList.remove("leave-review-date-chips");
       const initialStatus=$("leave-review-status");
       initialStatus.dataset.status=listedRow?statusKey(listedRow):"pending";
@@ -2758,8 +2784,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       selected=r;
       const status=$("leave-review-status");status.dataset.status=statusKey(r);status.textContent=statusLabel(r);
       text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);text("leave-review-dates",filingDates(r));
-      const exact=intermittentDates(r)||r.form_working_dates;
+      const vawc=r.leave_type==="10-Day VAWC Leave";
+      const vawcDates=vawc&&!r.calculation?.requires_correction&&Array.isArray(r.calculation?.chargeable_dates)&&r.calculation.chargeable_dates.length?r.calculation.chargeable_dates:null;
+      const exact=vawcDates||intermittentDates(r)||r.form_working_dates;
       const dateNode=$("leave-review-dates");
+      dateNode.previousElementSibling.textContent=vawc&&exact?.length?(r.calculation?.working_days_provisional?"Estimated working dates":"Selected working dates"):"Inclusive dates";
+      if(vawc&&exact?.length)dateNode.setAttribute("aria-label","Selected working dates within "+filingDates({start_date:r.start_date,end_date:r.end_date,session:r.session}));else dateNode.removeAttribute("aria-label");
       dateNode.classList.toggle("leave-review-date-chips",!!(exact?.length||r.start_date&&r.end_date));
       if(exact?.length){
         renderDateChips(dateNode,exact);
@@ -2768,7 +2798,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const chip=document.createElement("span");chip.className="aja-ticket-date-chip";chip.textContent=filingDates(r);
         dateNode.replaceChildren(chip);
       }
-      const chargeable=exact?.length||r.leave_type==="Study Leave"?"":workingDatesLabel(r.calculation,r.start_date,r.end_date);
+      const chargeable=vawc||exact?.length||r.leave_type==="Study Leave"?"":workingDatesLabel(r.calculation,r.start_date,r.end_date);
       const workingField=$("leave-review-working-dates");
       workingField.hidden=!chargeable;
       text("leave-review-working-dates-label",r.calculation?.working_days_provisional?"Estimated working dates":"Chargeable working dates");
