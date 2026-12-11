@@ -637,6 +637,17 @@ def sick_completion(con,row,calc,payload):
     if row["leave_type"]!="Sick Leave":
         if payload.actual_dates is not None or payload.authorized_unpaid_days:
             raise HTTPException(422,"Exception handling currently applies only to Sick Leave.")
+        if row["leave_type"] in (FL,VL) and row["session"]=="full":
+            start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+            fresh=compute_from_calendar(con,row["leave_type"],start,end,row["session"],row["employee_code"])
+            actual=fresh.get("chargeable_dates") or []
+            if (not actual or fresh.get("working_days_provisional",True) or fresh.get("fl_schedule_uncertain",True)
+                or calc.get("working_days_provisional",True) or calc.get("fl_schedule_uncertain",True)
+                or actual!=calc.get("chargeable_dates") or fresh.get("vl_charge_estimate")!=calc.get("vl_charge_estimate")):
+                raise HTTPException(409,"Reconcile the approved leave and current work calendar before confirming utilization.")
+            if sick_attendance_conflicts(con,row,actual):
+                raise HTTPException(409,"Attendance evidence conflicts with the approved leave. Reconcile attendance before confirming utilization.")
+            return dict(calc,verified_utilization_dates=actual,verified_utilization_days=len(actual))
         return calc
     start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
     fresh=compute_from_calendar(con,"Sick Leave",start,end,row["session"],row["employee_code"])
@@ -1126,7 +1137,7 @@ def resolve_leave_outcome(reference,payload,actor):
                     raise HTTPException(422,"Maternity extension credits apply only to maternity leave.")
                 calc=sick_completion(con,row,calculation_for_row(con,row),payload)
                 post_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calc,actor)
-                if row["leave_type"]=="Sick Leave":
+                if row["leave_type"] in ("Sick Leave",FL,VL):
                     store_completed_calculation(con,reference,calc)
             event="utilization_confirmed"
         else:
