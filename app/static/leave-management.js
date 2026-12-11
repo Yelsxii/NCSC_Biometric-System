@@ -773,6 +773,33 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!model&&ctx==null)return "HR verification is required before the estimate is available.";
     return model&&!model.verified?"Subject to HR verification.":"";
   }
+  // Summary explanations never occupy a footer row. The info buttons
+  // expose the same context on hover, keyboard focus or tap.
+  function setSummaryInfo(id,message){
+    const icon=$(id);
+    if(!icon)return;
+    const copy=String(message||"").trim();
+    icon.hidden=!copy;
+    if(icon.dataset.tooltip!==copy){
+      icon.dataset.tooltip=copy;
+      icon.setAttribute("aria-expanded","false");
+    }
+    if(copy)icon.setAttribute("aria-label",copy);
+    else icon.removeAttribute("aria-label");
+    if(icon.dataset.bound)return;
+    icon.dataset.bound="true";
+    icon.addEventListener("click",()=>{
+      const open=icon.getAttribute("aria-expanded")==="true";
+      document.querySelectorAll(".lc-summary-info[aria-expanded=true]").forEach(other=>other.setAttribute("aria-expanded","false"));
+      icon.setAttribute("aria-expanded",String(!open));
+    });
+    icon.addEventListener("keydown",e=>{
+      if(e.key==="Escape"){icon.setAttribute("aria-expanded","false");icon.blur();e.stopPropagation();}
+    });
+    document.addEventListener("pointerdown",e=>{
+      if(!icon.contains(e.target))icon.setAttribute("aria-expanded","false");
+    });
+  }
   function renderCreditSummary(type){
     const panel=$("leave-credit-summary"),bucket=creditBuckets[type];
     if(!panel)return;
@@ -780,7 +807,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     panel.hidden=!bucket&&!limited;if(panel.hidden)return;
     text("lc-employee-charge-label",calamity?"Requested days":"Estimated deduction");
     panel.setAttribute("aria-label",calamity?"Leave entitlement":"Leave credit balance");
-    $("lc-employee-note").classList.remove("lc-entitlement-guidance");
+    $("lc-employee-year").textContent=quoteResult?.working_days_provisional?"Provisional":"";
     const ctx=quoteResult?.[limitedEntitlements[type]];
     const model=limited?entitlementEstimate(type,ctx,quoteResult,false,null,true):null;
     const blockedCalamity=type==="Special Emergency (Calamity) Leave"&&!!ctx?.error;
@@ -795,9 +822,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("lc-employee-balance",blockedCalamity&&!ctx.verified?"Not certified":fmt(model?.balance));
       text("lc-employee-charge",validDayCount?adjustmentDays(quoteResult.working_days):fmt(model?.charge));
       text("lc-employee-remainder",blockedCalamity?"—":fmt(model?.remaining));
-      const note=$("lc-employee-note");
-      note.textContent=creditEstimateGuidance(quoteResult,ctx,model,hasDates,quotePending);note.hidden=!note.textContent;
-      note.classList.toggle("lc-entitlement-guidance",!!ctx?.record_based&&!ctx.error&&!!model?.reliable);
+      const guidance=creditEstimateGuidance(quoteResult,ctx,model,hasDates,quotePending);
+      setSummaryInfo("lc-employee-info",guidance||"Estimates are not actual deductions. Subject to HR verification.");
       if(model?.otherReserved>0){reserved.hidden=false;text("lc-employee-reserved-value",fmt(model.otherReserved));}
       for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){
         const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",/needed|Calculating|Select dates|Not certified|^[—…]$/.test(node.textContent));
@@ -812,19 +838,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const provisional=provisionalCreditPreview(type,current,quoteResult,form.elements.start_date.value);
     const estimatedCharge=current?.requested??provisional?.charge;
     const estimatedRemaining=current?.projected??provisional?.remaining;
-    $("lc-employee-year").textContent="";
     text("lc-employee-balance",snap?.balance==null?"—":adjustmentDays(snap.balance));
     $("lc-employee-balance").classList.toggle("lc-credit-text-value",snap?.balance==null);
     text("lc-employee-charge",estimatedCharge==null?quotePending?"…":"—":adjustmentDays(estimatedCharge));
     $("lc-employee-charge").classList.toggle("lc-credit-text-value",estimatedCharge==null);
     const hasDates=!!form.elements.start_date.value&&!!form.elements.end_date.value;
     text("lc-employee-remainder",estimatedRemaining!=null?adjustmentDays(estimatedRemaining):quotePending?"…":"—");
-    const note=$("lc-employee-note");
     const balanceDetail=snap?.balance==null?"No certified balance available.":"Last certified balance"+(snap.as_of?" as of "+dateText(snap.as_of):"")+(snap.needs_reconciliation?". An earlier approved filing requires reconciliation.":".");
     $("lc-employee-balance").setAttribute("aria-label",creditFormat(snap?.balance)+". "+balanceDetail);
     $("lc-employee-remainder").setAttribute("aria-label",$("lc-employee-remainder").textContent+". Estimated balance after utilization. No actual deduction has been made; excludes other pending requests.");
-    note.textContent=quotePending?"":snap?.balance==null?"No certified balance available.":snap.needs_reconciliation?"HR reconciliation required.":current?.vacation_fallback>0?"Estimated VL fallback: "+creditFormat(current.vacation_fallback)+" days":current?.projected<0?"Exceeds certified balance.":!hasDates?"Select dates to estimate the deduction and remaining balance.":provisional?"Provisional estimates. Subject to work calendar and HR verification.":quoteResult?.working_days_provisional?"Estimates are pending confirmation of the work calendar.":current?.requested==null||current?.projected==null?"HR verification is required before the estimate is available.":"";
-    note.hidden=!note.textContent;
+    const guidance=quotePending?"":snap?.balance==null?"No certified balance available.":snap.needs_reconciliation?"HR reconciliation required.":current?.vacation_fallback>0?"Estimated VL fallback: "+creditFormat(current.vacation_fallback)+" days":current?.projected<0?"Exceeds certified balance.":!hasDates?"Select dates to estimate the deduction and remaining balance.":provisional?"Provisional estimates. Subject to work calendar and HR verification.":quoteResult?.working_days_provisional?"Estimates are pending confirmation of the work calendar.":current?.requested==null||current?.projected==null?"HR verification is required before the estimate is available.":"";
+    setSummaryInfo("lc-employee-info",[guidance,balanceDetail,"No actual deduction until utilization is confirmed."].filter(Boolean).join(" "));
     
     $("lc-employee-remainder").classList.toggle("lc-negative",current?.projected<0);
     $("lc-employee-remainder").classList.toggle("lc-credit-text-value",estimatedRemaining==null);
@@ -839,8 +863,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const count=m?.used??report?.used;
       const remaining=m?.used!=null?m.remaining:report?.remaining;
       const formatCount=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
-      const reportInfo=$("lc-forced-year");
-      reportInfo.hidden=true;
+
       const estimate=m&&quoteResult?.mandatory_preview&&from&&to&&!quotePending?filingComplianceEstimate({start_date:from,session:form.elements.session.value,calculation:quoteResult},m):null;
       text("lc-forced-used-label",report?"Reported utilization":"Recorded utilization");
       text("lc-forced-remaining-label","Outstanding before filing");
@@ -863,9 +886,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       mandatory.setAttribute("aria-label","Annual mandatory leave compliance. "+notes.join(" "));
       $("lc-forced-used").setAttribute("aria-description",report?"Historical reported usage; not certified.":"HR-certified usage when available.");
       $("lc-forced-remaining").setAttribute("aria-description","Outstanding mandatory compliance days before this request, not a separate credit balance.");
-      const forcedNote=$("lc-forced-note");
-      forcedNote.textContent=notes.join(" ");
-      forcedNote.hidden=!forcedNote.textContent;
+      setSummaryInfo("lc-forced-year",notes.join(" "));
     }
   }
   if(admin){
@@ -1492,7 +1513,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     ].filter(item=>item.message).map(item=>({...item,message:item.kind==="error"?formalLeaveNote(item.message):conciseLeaveNote(item.message)}));
     if(["Mandatory/Forced Leave","Vacation Leave"].includes(d.leave_type)&&quoteResult?.mandatory_preview){
       items=items.filter(item=>item.kind==="error"||!/^Five annual forced-leave days|^HR must certify annual mandatory leave applicability|^Annual mandatory leave utilization has not yet been certified/i.test(item.message));
-      if(d.leave_type==="Mandatory/Forced Leave")items=items.filter(item=>item.kind==="error"||!/^Five \(5\) working days is the annual mandatory requirement/i.test(item.message)||!filingComplianceEstimate({start_date:d.start_date,session:d.session,calculation:quoteResult},quoteResult.mandatory_preview));
+      // Keep excess-day classification warnings in the filing form, not in the summary footer.
     }
     // Routine maternity guidance is already shown in the planning card.
     // Keep actionable warnings and all backend validation unchanged.
