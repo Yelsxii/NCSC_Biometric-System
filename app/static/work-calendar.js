@@ -8,7 +8,82 @@ const fmt=v=>v?new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short",day
 const timeMinute=v=>{const [h,m]=v.split(":").map(Number);return h*60+m};
 const duration=n=>Math.floor(n/60)+"h "+String(n%60).padStart(2,"0")+"m";
 const error=m=>{q("work-calendar-error").textContent=m||"";q("work-calendar-error").hidden=!m};
+let holidayBusy=false,holidayPoll=null;
+function holidaySource(url,label){
+  const a=document.createElement("a");
+  try{const parsed=new URL(url);if(parsed.protocol!=="https:"||!["lawphil.net","www.lawphil.net","pco.gov.ph","www.pco.gov.ph"].includes(parsed.hostname))throw Error();a.href=parsed.href;}catch(_){return document.createTextNode(label);}
+  a.target="_blank";a.rel="noopener noreferrer";a.textContent=label;return a;
+}
+function renderHolidays(){
+  const h=data.holidays;
+  if(!h)return;
+  const status=h.status||{},pending=h.review||[],upcoming=h.upcoming||[];
+  const checked=status.last_success?new Intl.DateTimeFormat("en-PH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Manila"}).format(new Date(status.last_success)):"Not yet completed";
+  q("wc-holiday-summary").textContent=(h.enabled?"Automatic checking every six hours. ":"Automatic checking disabled. ")+(status.message||"")+" Last successful check: "+checked+".";
+  q("wc-holiday-toggle").textContent=pending.length?pending.length+" declaration"+(pending.length===1?"":"s")+" for verification · Sources and updates":"Sources and updates";
+  q("wc-holiday-check").disabled=!h.enabled||holidayBusy||status.state==="checking";
+  const holder=q("wc-holiday-pending");holder.replaceChildren();
+  if(pending.length){
+    const heading=document.createElement("h4");heading.textContent="For verification";holder.append(heading);
+    for(const record of pending){
+      const item=document.createElement("article");item.className="wc-holiday-item";
+      const title=document.createElement("strong");title.textContent=record.title;
+      const reason=document.createElement("p");reason.textContent=record.reason;
+      const source=document.createElement("div");source.className="wc-holiday-source-row";source.append(holidaySource(record.source_url,record.proclamation));
+      if(record.official_url)source.append(holidaySource(record.official_url,"Official listing"));
+      const days=Object.entries(record.dates||{}).sort(([a],[b])=>a.localeCompare(b));
+      const dateList=document.createElement("p");dateList.textContent=days.map(([day,name])=>day+" — "+name).join(" · ");
+      const actions=document.createElement("div");actions.className="wc-holiday-actions";
+      const makeButton=(label,action)=>{const b=document.createElement("button");b.type="button";b.className="button outline";b.textContent=label;b.disabled=holidayBusy;b.addEventListener("click",()=>holidayConfirm(record,action,item,actions));return b;};
+      if(days.length&&days.every(([day])=>day>today()))actions.append(makeButton("Apply to office calendar","apply"));
+      actions.append(makeButton("Dismiss","dismiss"));
+      item.append(title,reason,source,dateList,actions);holder.append(item);
+    }
+  }else{const p=document.createElement("p");p.textContent="No detected declarations awaiting review.";holder.append(p);}
+  const active=q("wc-holiday-upcoming");active.replaceChildren();
+  if(upcoming.length){
+    const heading=document.createElement("h4");heading.textContent="Upcoming synchronized dates";active.append(heading);
+    for(const entry of upcoming){const row=document.createElement("div");row.className="wc-holiday-active";const label=document.createElement("span");label.textContent=entry.day+" — "+entry.name;row.append(label,holidaySource(entry.source_url,entry.proclamation));active.append(row);}
+  }
+  const years=document.createElement("p");years.textContent="Announced calendar years: "+(h.announced_years||[]).join(", ")+". Existing office overrides retain priority.";active.append(years);
+}
+function holidayConfirm(record,action,item,actions){
+  if(holidayBusy||session?.role!=="admin")return;
+  const prompt=document.createElement("div");prompt.className="wc-holiday-confirm";
+  const copy=document.createElement("p");copy.textContent=action==="apply"?"Confirm that you verified the proclamation, its applicability to the entire office, and any affected filings or attendance. This updates calendar dates only.":"Dismiss this declaration from the review list?";
+  const footer=document.createElement("div");footer.className="wc-holiday-actions";
+  const back=document.createElement("button"),confirm=document.createElement("button");back.type=confirm.type="button";back.className="button outline";confirm.className="button primary";back.textContent="Back";confirm.textContent=action==="apply"?"Confirm application":"Confirm dismissal";
+  back.addEventListener("click",()=>{prompt.remove();actions.hidden=false;});
+  confirm.addEventListener("click",async()=>{
+    if(holidayBusy||session?.role!=="admin")return;
+    const account=session;holidayBusy=true;confirm.disabled=back.disabled=true;
+    try{
+      await api("/api/work-calendar/holidays/"+encodeURIComponent(record.id)+"/review",{method:"POST",body:JSON.stringify({action})});
+      if(session===account){registerReady=false;toast(action==="apply"?"Holiday calendar updated.":"Declaration dismissed.");await load();}
+    }catch(e){if(session===account)toast(e.message,true);}
+    finally{holidayBusy=false;confirm.disabled=back.disabled=false;if(session===account&&currentPage==="work-calendar")await load();}
+  });
+  footer.append(back,confirm);prompt.append(copy,footer);actions.hidden=true;item.append(prompt);
+}
+async function checkHolidays(){
+  if(holidayBusy||session?.role!=="admin")return;
+  const account=session;holidayBusy=true;q("wc-holiday-check").disabled=true;
+  try{
+    await api("/api/work-calendar/holidays/check",{method:"POST",body:"{}"});
+    if(session===account)toast("Holiday source check requested.");
+    clearTimeout(holidayPoll);
+    let attempts=0;
+    const poll=async()=>{
+      if(session!==account||currentPage!=="work-calendar")return;
+      await load();
+      if(++attempts<30&&(attempts<3||data?.holidays?.status?.state==="checking"))holidayPoll=setTimeout(poll,2000);
+    };
+    holidayPoll=setTimeout(poll,1500);
+  }catch(e){if(session===account)toast(e.message,true);}
+  finally{holidayBusy=false;if(session===account&&currentPage==="work-calendar")await load();}
+}
 function render(){
+  renderHolidays();
   const stamp=data.now, rows=data.arrangements;
   q("wc-active").textContent=rows.filter(r=>r.start_at<=stamp&&(!r.end_at||r.end_at>stamp)).length;
   q("wc-upcoming").textContent=rows.filter(r=>r.start_at>stamp).length;
@@ -66,6 +141,7 @@ function confirmEnd(r){if(busy||session?.role!=="admin")return;owner=session;end
 form.addEventListener("input",sync);form.addEventListener("change",sync);
 q("wc-department").addEventListener("change",()=>{const d=q("wc-department").value;if(d)for(const l of q("wc-employees").children){if(l.dataset.department===d)l.querySelector("input").checked=true;}sync();});
 q("wc-new").addEventListener("click",()=>open());q("wc-refresh").addEventListener("click",load);
+q("wc-holiday-check").addEventListener("click",checkHolidays);
 q("wc-close").addEventListener("click",()=>{if(!busy)dialog.close()});q("wc-cancel").addEventListener("click",()=>{if(!busy)dialog.close()});dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
 form.addEventListener("submit",async e=>{
   e.preventDefault();if(busy||owner!==session||session?.role!=="admin")return;
