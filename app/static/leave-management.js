@@ -300,7 +300,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     let multiDraft=[],workingMonths=new Map(),calendarEpoch=0;
     const multi=()=>!customInputs&&active===form.elements.start_date&&intermittentPaternity();
     const multiLimit=()=>form.elements.leave_type.value==="Special Emergency (Calamity) Leave"?5:7;
-    const workOnly=()=>multi()||(!customInputs&&!!active&&[form.elements.start_date,form.elements.end_date].includes(active)&&["Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"].includes(form.elements.leave_type.value));
+    const workOnly=()=>multi()||(!customInputs&&!!active&&[form.elements.start_date,form.elements.end_date].includes(active)&&["Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"].includes(form.elements.leave_type.value));
     const isOpen=()=>menu.matches(":popover-open");
     function place(){
       if(!isOpen()||!active)return;
@@ -387,7 +387,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(!active||value&&!allowed(value))return;
       const input=active;input.value=value;close(true);
       // Do not retain an end date that becomes invalid after moving From.
-      if(!customInputs&&input.name==="start_date"&&value&&form.elements.end_date.value&&form.elements.end_date.value<value){
+      if(!customInputs&&input.name==="start_date"&&value&&form.elements.end_date.value&&(form.elements.end_date.value<value||(["Mandatory/Forced Leave","Special Privilege Leave","Wellness Leave","Solo Parent Leave","Special Emergency (Calamity) Leave"].includes(form.elements.leave_type.value)&&form.elements.end_date.value.slice(0,4)!==value.slice(0,4)))){
         form.elements.end_date.value="";
       }
       refresh();
@@ -1709,17 +1709,22 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     fields.end_date.required=!intermittent;
     fields.start_date.closest(".leave-date-field").classList.toggle("paternity-multi-date",intermittent);
     const wellness=fields.leave_type.value==="Wellness Leave",spl=fields.leave_type.value==="Special Privilege Leave",calamity=fields.leave_type.value==="Special Emergency (Calamity) Leave",study=fields.leave_type.value==="Study Leave";
+    const forced=fields.leave_type.value==="Mandatory/Forced Leave",annual=forced||wellness||spl||soloParent||calamity;
     const studyLimit=study?({"Completion of Master's Degree":120,"BAR/Board Examination Review":180}[fields.detail_option.value]||0):0;
     const calamityDate=$("leave-calamity-date");$("leave-calamity-field").hidden=!calamity;calamityDate.required=calamity;calamityDate.disabled=busy||!calamity;calamityDate.max=localReportDay();if(!calamity)calamityDate.value="";
     const occurrence=calamity&&calamityDate.value?calamityDate.value:"";
     const calamityEnd=occurrence?new Date(Date.parse(occurrence)+30*86400000).toISOString().slice(0,10):"";
     if(calamity&&intermittent&&(!occurrence||paternitySelectedDates.some(day=>day<occurrence||day>calamityEnd))){paternitySelectedDates=[];fields.start_date.value="";fields.end_date.value="";}
-    fields.start_date.min=occurrence||"2000-01-01";
+    fields.start_date.min=occurrence||(wellness?"2026-01-01":"2000-01-01");
     if(calamityEnd){
       fields.start_date.max=calamityEnd;
       const selectedStart=fields.start_date.value;
       const yearEnd=selectedStart?selectedStart.slice(0,4)+"-12-31":"";
       fields.end_date.max=yearEnd&&yearEnd<calamityEnd?yearEnd:calamityEnd;
+    }
+    if(annual&&fields.start_date.value){
+      const yearEnd=fields.start_date.value.slice(0,4)+"-12-31";
+      if(fields.end_date.max>yearEnd)fields.end_date.max=yearEnd;
     }
     if(study){
       const start=fields.start_date.value;
@@ -1748,7 +1753,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("leave-planning-entitlement",study&&studyLimit?"Up to "+(studyLimit===120?"four (4)":"six (6)")+" months ("+studyLimit+" calendar days).":formalLeaveNote(planning[0]));
       // Guidance is rendered once below, after the selected period is available.
     }
-    const fullOnly=maternity||paternity||spl||wellness||calamity||study||(soloParent&&intermittent);
+    const fullOnly=maternity||paternity||spl||wellness||calamity||study||forced||(soloParent&&intermittent);
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
     syncHalfDayPeriod(fields,busy||ineligible||study&&(!studyLimit||!fields.start_date.value));
@@ -1762,7 +1767,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(paternity){d.paternity_delivery=pDelivery.value;d.paternity_date=pDate.value;d.paternity_maternity_end=pEnd.value;if(intermittent)d.paternity_dates=paternitySelectedDates;}
     if(soloParent&&intermittent)d.solo_parent_dates=paternitySelectedDates;
     if(calamity&&intermittent)d.calamity_dates=paternitySelectedDates;
-    form.elements.end_date.min=[s||"2000-01-01",occurrence||"2000-01-01"].sort().at(-1);
+    form.elements.end_date.min=[s||fields.start_date.min,fields.start_date.min].sort().at(-1);
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
     if(planning){
       const additional={
@@ -1789,9 +1794,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const sessionLabel=d.session==="am"?"Half-day AM":d.session==="pm"?"Half-day PM":"Full day";
     $("leave-summary-session").textContent=sessionLabel;
     const periodError=$("leave-paternity-period-error");
-    const localError=study&&s&&e&&studyLimit&&span+1>studyLimit?"Selected dates exceed the "+studyLimit/30+"-month Study Leave limit for this purpose.":calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":calamity&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File Special Emergency Leave separately for each calendar year.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
-    const calculated=refreshQuote(d,valid&&entitlementReady&&(!study||!!studyLimit&&!localError)&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
-    const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
+    const localError=annual&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File "+d.leave_type+" separately for each calendar year.":wellness&&s&&s<"2026-01-01"?"Wellness Leave policy is effective January 1, 2026.":study&&s&&e&&studyLimit&&span+1>studyLimit?"Selected dates exceed the "+studyLimit/30+"-month Study Leave limit for this purpose.":calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":calamity&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File Special Emergency Leave separately for each calendar year.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
+    const calculated=refreshQuote(d,valid&&!localError&&entitlementReady&&(!study||!!studyLimit&&!localError)&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
+    const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study||forced)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
     const periodMessage=formalLeaveNote(problem.replace(/^Only 0(?:\.0+)? working days? (?:is|are) available\b/i,"No remaining leave days are available"));
     const wellnessLimit=wellness&&(/^Wellness Leave period limit:/i.test(problem)||/^Wellness Leave may not exceed three consecutive days/i.test(problem));
