@@ -2016,14 +2016,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(study){
         renderStudyRequirementProse(supporting,studyRequirementSentences(requirements.some(item=>/clearance/i.test(item)),false,combined),"Requirements for approval");
       }else if(type==="10-Day VAWC Leave"){
-        const rows=[
-          ["Eligibility","Verify eligibility, dates and prior use under the same entitlement. Reconcile distinct entitlements or missing records privately."],
-          ["Supporting documents","Verify the protection order or application certification. Alternatively, a police report and medical certificate may be accepted at the immediate supervisor's discretion."]
+        const sentences=[
+          ["Verify ","eligibility, dates and prior availments",". Reconcile distinct entitlements or missing records privately."],
+          ["Verify the ","protection order or application certification",". Alternatively, a police report and medical certificate may be accepted at the immediate supervisor's discretion."]
         ];
-        if(selected?.vawc_review?.extension_dates?.length)rows.push(["Extension","Verify the protection order and authorized pay treatment."]);
-        if(requirements.some(item=>/clearance/i.test(item)))rows.push(["Clearance","Verify money, property and work-related accountabilities."]);
-        if(combined)rows.push(["Utilization","Verify actual absence dates."]);
-        renderRequirementRows(supporting,rows,"Requirements for approval");
+        if(selected?.vawc_review?.extension_dates?.length)sentences.push(["For extensions, verify the protection order and ","authorized pay treatment","."]);
+        if(requirements.some(item=>/clearance/i.test(item)))sentences.push(["Verify ","clearance from money, property and work-related accountabilities","."]);
+        if(combined)sentences.push(["Verify ","actual absence dates","."]);
+        renderStudyRequirementProse(supporting,sentences,"Requirements for approval");
       }else{
         const covered=["Paternity Leave","Solo Parent Leave","Special Emergency (Calamity) Leave"].includes(type);
         const copies=[guidance,...(covered?[]:requirements.map(item=>formalLeaveNote(item).replace(/\\.?$/,".")))].filter(Boolean);
