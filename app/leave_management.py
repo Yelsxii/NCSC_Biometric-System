@@ -91,6 +91,8 @@ class LeaveInput(BaseModel):
         if self.leave_type not in LEAVE_TYPES:
             raise ValueError("Select a leave type.")
         if self.leave_type=="10-Day VAWC Leave":
+            if self.session!="full":
+                raise ValueError("VAWC Leave is filed in full working days in this pilot. Contact authorized HR for exceptional arrangements.")
             if self.commutation!="not_requested":
                 raise ValueError("VAWC Leave is non-commutable.")
             if self.details:
