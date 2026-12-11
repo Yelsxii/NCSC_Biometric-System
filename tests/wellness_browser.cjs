@@ -256,7 +256,27 @@ const net=require('node:net');
         await assertCompactSummary();
         const leaveTypes=await empPage.locator('#leave-field-leave_type option').evaluateAll(options=>options.filter(o=>o.value&&!o.disabled&&o.value!=='Study Leave').map(o=>o.value));
         for(const kind of leaveTypes){
-          await empPage.locator('#leave-field-leave_type').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}))},kind);
+          const typeField=empPage.locator('#leave-field-leave_type');
+          const previous=await typeField.inputValue();
+          if(previous!==kind){
+            await empPage.evaluate(()=>{
+              document.querySelector('#leave-field-start_date').value='2026-12-21';
+              document.querySelector('#leave-field-end_date').value='2026-12-23';
+              document.querySelector('#leave-field-session').value='am';
+              document.querySelector('#leave-field-commutation').value='requested';
+              document.querySelector('#leave-details-field textarea').value='Previous draft';
+            });
+          }
+          await typeField.evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))},kind);
+          if(previous!==kind){
+            assert.equal(await empPage.locator('#leave-field-start_date').inputValue(),'');
+            assert.equal(await empPage.locator('#leave-field-end_date').inputValue(),'');
+            assert.equal(await empPage.locator('#leave-field-session').inputValue(),'full');
+            assert.equal(await empPage.locator('#leave-field-commutation').inputValue(),'not_requested');
+            assert.equal(await empPage.locator('#leave-details-field textarea').inputValue(),'');
+            assert.equal(await empPage.locator('#leave-summary-days').innerText(),'—');
+            assert.equal(await empPage.locator('#leave-submit').isDisabled(),true);
+          }
           assert.equal(await guidance.isVisible(),true,kind+' has a filing reminder');
           const copy=await empPage.locator('#leave-planning-text').innerText();
           assert.ok(copy.trim()&&copy.trim()!=='—',kind+' includes actual filing guidance in the yellow notice');
@@ -285,6 +305,10 @@ const net=require('node:net');
         assert.equal(await empPage.locator('#leave-field-commutation option[value="requested"]').evaluate(el=>el.disabled),true);
         await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='3');
         assert.equal(await empPage.locator('#leave-credit-summary').isHidden(),true);
+        // A same-type change or refresh must not discard the current draft.
+        await empPage.locator('#leave-field-leave_type').evaluate(el=>el.dispatchEvent(new Event('change',{bubbles:true})));
+        assert.equal(await empPage.locator('#leave-field-start_date').inputValue(),'2026-12-01');
+        assert.equal(await empPage.locator('#leave-field-end_date').inputValue(),'2026-12-03');
         const requirements=empPage.locator('#leave-planning-text');
         assert.equal(await requirements.isVisible(),true);
         assert.match(await requirements.innerText(),/study leave contract/i);
