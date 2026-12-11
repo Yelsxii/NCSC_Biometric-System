@@ -122,3 +122,38 @@ def test_vawc_basic_completion_only_uses_actual_verified_dates(monkeypatch):
     monkeypatch.setattr("app.leave_management.sick_attendance_conflicts",lambda *args: {"2026-12-03":["Biometric punches"]})
     with pytest.raises(HTTPException,match="Attendance evidence conflicts"):
         complete_vawc(None,row,calc,actual)
+
+
+@pytest.mark.parametrize("session", ["am","pm"])
+def test_vawc_full_day_pilot_validation(session):
+    with pytest.raises(ValidationError,match="full working days"):
+        filing(session=session)
+    from app.leave_computation import validate_new_request
+    with pytest.raises(ValueError,match="full working days"):
+        validate_new_request("10-Day VAWC Leave",date(2026,12,1),date(2026,12,1),session,
+                             {"chargeable_dates":["2026-12-01"],"working_days":.5,"working_days_estimate":.5,"warnings":[]})
+
+
+def test_vawc_extension_plan_and_actual_dates(monkeypatch):
+    from app.leave_management import vawc_basic_calculation, complete_vawc, LeaveReview
+    dates=["2026-12-01","2026-12-02","2026-12-03"]
+    row={"leave_type":"10-Day VAWC Leave","reference":"fictional","employee_code":"fictional",
+         "session":"full","start_date":dates[0],"end_date":dates[-1]}
+    saved={"mode":"working","chargeable_dates":dates,"working_days_provisional":False,"warnings":[]}
+    monkeypatch.setattr("app.leave_management.compute_from_calendar",lambda *args:saved)
+    monkeypatch.setattr("app.leave_management.vawc_record_context",lambda *args,**kwargs:{"remaining":1,"used":9,"needs_reconciliation":False})
+    monkeypatch.setattr("app.leave_management.sick_attendance_conflicts",lambda *args:{})
+    seen=[]
+    monkeypatch.setattr("app.leave_management.vawc_extension_credit_plan",lambda con,row,pay,days:seen.append((pay,days)))
+    with pytest.raises(HTTPException,match="authorized pay treatment"):
+        vawc_basic_calculation(None,row,saved)
+    plan=vawc_basic_calculation(None,row,saved,"vacation")
+    assert plan["vawc_basic_dates"]==dates[:1]
+    assert plan["vawc_extension_dates"]==dates[1:]
+    assert seen==[("vacation",dates[1:])]
+    actual=LeaveReview(action="confirm_utilization",utilization_verified=True,actual_dates=dates[:2])
+    result=complete_vawc(None,row,plan,actual)
+    assert result["verified_vawc_basic_dates"]==dates[:1]
+    assert result["verified_vawc_extension_dates"]==dates[1:2]
+    with pytest.raises(HTTPException,match="unused basic dates"):
+        complete_vawc(None,row,plan,LeaveReview(action="confirm_utilization",utilization_verified=True,actual_dates=dates[1:]))
