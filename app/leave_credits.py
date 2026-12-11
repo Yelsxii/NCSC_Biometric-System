@@ -28,6 +28,13 @@ MATERNITY_CREDIT_RISK = """(a.leave_type='Maternity Leave' AND NOT EXISTS(
     SELECT 1 FROM leave_computations mc WHERE mc.reference=a.reference AND
     CASE WHEN json_valid(mc.calculation_json) THEN json_extract(mc.calculation_json,'$.maternity_verified.pay') END IN ('full','without_pay')))"""
 
+# An approved VAWC extension can consume ordinary credits. Keep it in the
+# same conservative reconciliation checks as other unresolved earned leave.
+VAWC_CREDIT_RISK = """(a.leave_type='10-Day VAWC Leave' AND EXISTS(
+    SELECT 1 FROM leave_computations vc WHERE vc.reference=a.reference AND
+    CASE WHEN json_valid(vc.calculation_json) THEN json_extract(vc.calculation_json,'$.vawc_extension_pay') END IN ('sick','vacation')))"""
+EARNED_CREDIT_RISK = f"({MATERNITY_CREDIT_RISK} OR {VAWC_CREDIT_RISK})"
+
 def today():
     return datetime.now(timezone(timedelta(hours=8))).date()
 
@@ -257,7 +264,7 @@ def has_unreconciled_approval(con,code,bucket,year,snapshot):
     types=[k for k,v in TYPE_BUCKET.items() if v==bucket]
     placeholders=",".join("?" for _ in types)
     row=con.execute(f"""SELECT 1 FROM leave_applications a WHERE employee_code=?
-      AND (leave_type IN ({placeholders}) OR (? IN ('sick','vacation') AND {MATERNITY_CREDIT_RISK})) AND status='approval_recorded' AND (updated_at>=? OR end_date>?)
+      AND (leave_type IN ({placeholders}) OR (? IN ('sick','vacation') AND {EARNED_CREDIT_RISK})) AND status='approval_recorded' AND (updated_at>=? OR end_date>?)
       AND NOT EXISTS (SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed')
       AND (?=0 OR substr(start_date,1,4)=CAST(? AS TEXT)) LIMIT 1""",
       (code,*types,bucket,snapshot["recorded_at"],snapshot["as_of"],year,year)).fetchone()
@@ -301,7 +308,7 @@ def reconciliation_preview(con, code, snapshot, *, through=None):
     rows = con.execute(f"""SELECT a.reference,a.start_date,a.end_date,a.updated_at,a.leave_type,
         c.calculation_json FROM leave_applications a
         LEFT JOIN leave_computations c ON c.reference=a.reference
-        WHERE a.employee_code=? AND (a.leave_type IN ('Vacation Leave','Mandatory/Forced Leave') OR {MATERNITY_CREDIT_RISK})
+        WHERE a.employee_code=? AND (a.leave_type IN ('Vacation Leave','Mandatory/Forced Leave') OR {EARNED_CREDIT_RISK})
         AND a.status='approval_recorded' AND (a.end_date>? OR a.updated_at>=?)
         AND NOT EXISTS (SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed')
         ORDER BY a.start_date,a.reference""", (code,cutoff,snapshot["recorded_at"]))
@@ -310,7 +317,7 @@ def reconciliation_preview(con, code, snapshot, *, through=None):
     previous_end = None
     for row in rows:
         ref = row["reference"]
-        if row["leave_type"]=="Maternity Leave":
+        if row["leave_type"] in ("Maternity Leave","10-Day VAWC Leave"):
             issues.append(ref)
             continue
         if row["start_date"] <= cutoff or row["updated_at"] <= snapshot["recorded_at"]:
@@ -395,7 +402,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
         types.append("Sick Leave")
     older=con.execute(f"""SELECT 1 FROM leave_applications a WHERE a.employee_code=? AND a.reference<>?
         AND a.status='approval_recorded' AND (a.leave_type IN ({','.join('?' for _ in types)})
-        OR (? IN ('sick','vacation') AND {MATERNITY_CREDIT_RISK})
+        OR (? IN ('sick','vacation') AND {EARNED_CREDIT_RISK})
         OR (?='wellness' AND a.leave_type='Others' AND lower(trim(a.details))='wellness leave'))
         AND a.start_date<=? AND (a.end_date>? OR a.updated_at>=?)
         AND (?=0 OR substr(a.start_date,1,4)=CAST(? AS TEXT))
@@ -416,7 +423,7 @@ def post_verified_utilization(con,row,kind,calc,actor):
             raise HTTPException(409,"HR must reconcile the certified Vacation Leave balance before Sick Leave fallback.")
         pending_vl=con.execute(f"""SELECT 1 FROM leave_applications a WHERE a.employee_code=?
             AND a.reference<>? AND a.status='approval_recorded'
-            AND (a.leave_type IN ('Vacation Leave','Mandatory/Forced Leave','Sick Leave') OR {MATERNITY_CREDIT_RISK})
+            AND (a.leave_type IN ('Vacation Leave','Mandatory/Forced Leave','Sick Leave') OR {EARNED_CREDIT_RISK})
             AND a.start_date<=? AND (a.end_date>? OR a.updated_at>=?)
             AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference
                 AND e.action='utilization_confirmed') LIMIT 1""",
@@ -468,6 +475,53 @@ def post_verified_utilization(con,row,kind,calc,actor):
             obligation,closed,forfeited_units,reference,recorded_by,vl_entry_id) VALUES(?,?,?,?,?,?,0,0,?,?,?)""",
             (code,start.year,row["end_date"],used,protected,forced["obligation"],"Utilization "+ref,actor,cur.lastrowid))
 
+def vawc_extension_credit_plan(con,row,bucket,dates,*,posting=False):
+    """Explicit signed bucket only; do not assume sick-to-vacation fallback."""
+    if not dates or bucket=="unpaid":
+        return None
+    if bucket not in ("sick","vacation") or len(dates)!=len(set(dates)):
+        raise HTTPException(422,"Select the authorized extension pay treatment.")
+    code,ref=row["employee_code"],row["reference"]
+    snap=latest(con,code,bucket,0)
+    if not snap or min(dates)<=snap["as_of"]:
+        raise HTTPException(409,"The authorized extension overlaps an uncertified or already certified credit period. Reconcile the earned balance first.")
+    # Keep the existing earned ledger chronological. A prior unresolved
+    # ordinary leave may consume the same balance, even with an SL fallback.
+    older=con.execute(f"""SELECT 1 FROM leave_applications a WHERE a.employee_code=? AND a.reference<>?
+        AND a.status='approval_recorded'
+        AND (a.leave_type IN ('Vacation Leave','Mandatory/Forced Leave','Sick Leave') OR {EARNED_CREDIT_RISK})
+        AND a.start_date<=? AND (a.end_date>? OR a.updated_at>=?)
+        AND NOT EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') LIMIT 1""",
+        (code,ref,max(dates),snap["as_of"],snap["recorded_at"])).fetchone()
+    if older:
+        raise HTTPException(409,"Resolve earlier or overlapping approved earned-credit leave before recording this extension.")
+    units=len(dates)*1000
+    opening=int(Decimal(str(snap["balance"]))*1000)
+    if units>opening:
+        raise HTTPException(409,"Insufficient certified credits for the selected extension treatment. Reconcile the signed paid/unpaid allocation with HR.")
+    if posting:
+        if row["status"]!="approval_recorded" or row["end_date"]>=today().isoformat():
+            raise HTTPException(409,"Record extension credits only after the approved period ends.")
+        if con.execute("SELECT 1 FROM leave_credit_entries WHERE employee_code=? AND reference=?",(code,"Utilization "+ref)).fetchone():
+            raise HTTPException(409,"An extension posting already exists. Reconcile before proceeding.")
+    return opening-units
+
+
+def post_vawc_extension(con,row,calc,actor):
+    """Post only the actually utilized, explicitly authorized extension dates."""
+    dates=calc.get("verified_vawc_extension_dates") or []
+    pay=calc.get("vawc_extension_pay")
+    remaining=vawc_extension_credit_plan(con,row,pay,dates,posting=True)
+    if remaining is not None:
+        con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
+            VALUES(?,?,?,?,?,?,?)""",(row["employee_code"],pay,0,remaining,max(dates),"Utilization "+row["reference"],actor))
+    calc["verified_credit_split"]={"sick":len(dates) if pay=="sick" else 0,
+                                  "vacation":len(dates) if pay=="vacation" else 0,
+                                  "unpaid":len(dates) if pay=="unpaid" else 0}
+    # An extension charged to VL is not automatically qualifying mandatory
+    # leave. No mandatory certification is manufactured here.
+
+
 def void_verified_utilization(con,row,kind,calc,actor,reason):
     """Reverse only the latest linked postings; caller owns the transaction."""
     ref,code=row["reference"],row["employee_code"]
@@ -484,8 +538,8 @@ def void_verified_utilization(con,row,kind,calc,actor,reason):
             raise HTTPException(409,"Original utilization is not verifiable.")
         # The void status removes the verified filing from the annual total.
         return {"emergency":amount}
-    split=calc.get("verified_credit_split") if kind=="Sick Leave" else None
-    if kind=="Sick Leave" and split:
+    split=calc.get("verified_credit_split") if kind in ("Sick Leave","10-Day VAWC Leave") else None
+    if kind in ("Sick Leave","10-Day VAWC Leave") and split:
         expected={key: int(Decimal(str(split.get(key,0)))*1000)
                   for key in ("sick","vacation") if Decimal(str(split.get(key,0)))>0}
     elif bucket:
