@@ -184,6 +184,8 @@ def decorate_days(employee_code: str, days: list[dict]) -> None:
             "SELECT * FROM attendance_calendar WHERE attendance_date BETWEEN ? AND ?",
             (days[0]["date"], days[-1]["date"]),
         )}
+        from app.holiday_sync import cached_calendar
+        synced, announced, _ = cached_calendar(con,days[0]["date"],days[-1]["date"])
         manual = {r["attendance_date"]: {"data": json.loads(r["normalized_json"]), "name": r["source_name"],
                   "sheet": r["sheet_key"], "row": r["source_row"]} for r in con.execute(
             "SELECT * FROM manual_dtr_entries WHERE employee_code=? AND attendance_date BETWEEN ? AND ?",
@@ -202,8 +204,8 @@ def decorate_days(employee_code: str, days: list[dict]) -> None:
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
     for day in days:
         review = reviews.get(day["date"], {})
-        calendar = dates.get(day["date"], {"holiday_name": national_holiday(day["date"]), "version": 0})
-        day["calendar_verified"] = int(day["date"][:4]) in VERIFIED_YEARS
+        calendar = dates.get(day["date"], {"holiday_name": synced.get(day["date"],national_holiday(day["date"])), "version": 0})
+        day["calendar_verified"] = int(day["date"][:4]) in announced
         events = {event["id"]: event for event in day["scans"]}
         day["slots"] = {slot: events.get(review.get(slot)) for slot in SLOTS}
         chosen = {event["id"] for event in day["slots"].values() if event}
