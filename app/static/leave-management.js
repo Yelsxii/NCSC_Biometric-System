@@ -592,6 +592,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!form)return;
     const field=form.elements.detail_option,type=form.elements.leave_type.value,values=options[type]||[],prior=field.value;
     const previousType=$("leave-details-field").dataset.type;
+    if(previousType!==undefined&&previousType!==type){
+      // A new leave type starts a fresh draft, never a carried-over period or quote.
+      closePickers();
+      form.elements.start_date.value="";
+      form.elements.end_date.value="";
+      form.elements.session.value="full";
+      form.elements.commutation.value="not_requested";
+      paternitySelectedDates=[];
+      clearTimeout(quoteTimer);quoteEpoch++;quoteKey="";quoteResult=null;quotePending=false;
+      error("leave-form-error","");
+    }
     field.replaceChildren(...(values.length?[new Option("Select details",""),...values.map(v=>new Option(v,v))]:[new Option("","")]));
     if(previousType===type&&values.includes(prior))field.value=prior;
     $("leave-option-field").hidden=!values.length||type==="Maternity Leave";field.required=!!values.length&&type!=="Maternity Leave";
@@ -1630,6 +1641,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!form)return;
     syncEligibleTypes();
     const fields=form.elements;
+    if($("leave-details-field").dataset.type!==fields.leave_type.value)updateOptions();
     if(fields.leave_type.value==="Maternity Leave")fields.detail_option.value=$("leave-maternity-entitlement").value;
     const paternity=fields.leave_type.value==="Paternity Leave",soloParent=fields.leave_type.value==="Solo Parent Leave";
     $("leave-solo-parent-arrangement-field").hidden=!soloParent;
@@ -1643,7 +1655,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!hasMaternityEnd)pEnd.value="";
     const arrangement=$("leave-paternity-arrangement"),soloArrangement=$("leave-solo-parent-arrangement");
     if(arrangementOwner!==fields.leave_type.value){
-      if(paternitySelectedDates.length){fields.start_date.value="";fields.end_date.value="";}
       paternitySelectedDates=[];arrangementOwner=fields.leave_type.value;
     }
     if(!paternity){pDelivery.value="";pDate.value="";pEnd.value="";spouse.value="unknown";arrangement.value="continuous";}
