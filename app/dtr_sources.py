@@ -603,7 +603,7 @@ def maternity_filing_days(con,employee_code,start,end,today):
                         records.setdefault(day,[]).append({"reference":row["reference"],"status":status,"label":row["leave_type"],"session":"full"})
                 continue
             if row["leave_type"]=="10-Day VAWC Leave":
-                if not calc.get("vawc_entitlement_verified") or calc.get("vawc_paid_basis")!="basic":
+                if not calc.get("vawc_entitlement_verified") or calc.get("vawc_paid_basis") not in ("basic","extension"):
                     continue
                 exact=calc.get("verified_utilization_dates") if row["used"] else calc.get("chargeable_dates")
                 if not isinstance(exact,list) or not exact or len(exact)!=len(set(exact)):
