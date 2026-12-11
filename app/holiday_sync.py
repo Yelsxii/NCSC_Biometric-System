@@ -12,7 +12,7 @@ import os
 import re
 import threading
 from urllib.parse import urljoin, urlparse
-from urllib.request import Request, urlopen, HTTPRedirectHandler, build_opener
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 from fastapi import HTTPException
 from app.db import connect
@@ -208,6 +208,16 @@ def _conflict(con,dates):
             return True
     return False
 
+def _affected_filing(con,dates):
+    for day in dates:
+        if con.execute("SELECT 1 FROM leave_applications WHERE start_date<=? AND end_date>=? AND status IN ('pending','recommended','approval_recorded','returned') LIMIT 1",(day,day)).fetchone():
+            return True
+        if con.execute("SELECT 1 FROM travel_orders WHERE start_date<=? AND end_date>=? AND status IN ('pending','approved') LIMIT 1",(day,day)).fetchone():
+            return True
+        if con.execute("SELECT 1 FROM attendance_day_reviews WHERE attendance_date=? LIMIT 1",(day,)).fetchone():
+            return True
+    return False
+
 def _apply(con,record,dates,actor=None):
     for day,name in dates.items():
         con.execute("""INSERT INTO holiday_sync_dates(day,name,source_url,proclamation,confirmed_by)
@@ -236,6 +246,8 @@ def save_candidate(con,record,official_match,today):
         reason="Current or historical date. Review affected attendance before applying."
     elif _conflict(con,dates):
         reason="Conflicts with an existing calendar entry. Retain the HR override."
+    elif _affected_filing(con,dates):
+        reason="Existing filings or reviewed attendance overlap. HR must assess the affected records."
     elif official_match:
         _apply(con,record,dates)
         state,reason="applied","National declaration matched in the official PCO index and Lawphil."
@@ -290,7 +302,7 @@ def discover(today=None):
                 if not national and not LOCAL.search(title):
                     continue
                 scope="national" if national else "local"
-                if day in DATES and national:
+                if day in DATES and national and normalized(DATES[day])==normalized(label):
                     continue
                 dates={day:label}
                 other=one_day(official.get(number,""))
@@ -362,7 +374,7 @@ def review_candidate(identifier,action,actor):
         con.execute("UPDATE holiday_sync_candidates SET state=?,reason=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
                     ("applied" if action=="apply" else "dismissed","Reviewed by HR.",identifier))
         con.execute("INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?,?,?,?,?)",
-                    (actor,action,"holiday_sync",None,json.dumps({"proclamation":record["proclamation"],"dates":dates})))
+                    (actor,action,"holiday_sync",0,json.dumps({"proclamation":record["proclamation"],"dates":dates})))
     return {"ok":True}
 
 def enabled():
