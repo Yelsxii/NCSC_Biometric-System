@@ -190,6 +190,12 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
         calculation["study_max_calendar_days"]=limit
         calculation["summary_label"]="Calendar duration"
         calculation["warnings"]=[w for w in calculation["warnings"] if w!="The selected date span is not an entitlement calculation. HR must verify the applicable leave period and chargeable days."]
+    if leave_type=="10-Day VAWC Leave":
+        if not calculation.get("chargeable_dates"):
+            raise ValueError("Select a period containing scheduled working days. Contact authorized HR for exceptional arrangements.")
+        calculation["vawc_entitlement_verified"]=False
+        if calculation.get("working_days_estimate",0)>10:
+            calculation["warnings"].append("Requests beyond ten (10) paid days require confidential verification of authorized extension and pay treatment.")
     working = calculation["working_days"]
     if calculation["mode"] == "working" and working == 0:
         raise ValueError("Select a period with at least one scheduled working day.")
@@ -214,7 +220,7 @@ RULES = {
     "Special Privilege Leave": ("working", "Three days annually; file one week ahead except emergencies."),
     "Solo Parent Leave": ("working", "Up to seven working days annually; valid SPIC and applicable service requirement."),
     "Study Leave": ("review", "HR verifies eligibility and the signed study leave contract."),
-    "10-Day VAWC Leave": ("review", "Ten-day benefit and possible authorized extension; HR verifies privately."),
+    "10-Day VAWC Leave": ("working", "Estimated scheduled working days only. HR privately verifies entitlement, any authorized extension and the applicable counting basis."),
     "Rehabilitation Privilege": ("review", "Up to six months; verify the medically supported rehabilitation period."),
     "Special Leave Benefits for Women": ("review", "Up to two months; verify eligible recovery period and medical requirements."),
     "Special Emergency (Calamity) Leave": ("working", "Up to five working days annually; verify the calamity and 30-day availment window."),
