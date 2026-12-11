@@ -1,0 +1,1898 @@
+/* Leave pilot follows the same panel, form, table and modal design tokens. */
+.workspace #leave-pilot-panel #leave-form{display:flex;flex:1;flex-direction:column;min-height:0;width:100%;min-width:0}
+.workspace #leave-pilot-panel .leave-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.workspace #leave-pilot-panel .leave-wide{grid-column:1/-1}
+.workspace #leave-pilot-panel .leave-fields select{display:block;width:100%;margin-top:4px;height:33px;min-height:33px;background:#f6f8fc;color:#243e68;border:1px solid #dce5f2;font-size:12px;font-weight:600}
+.workspace #leave-pilot-panel [hidden],.leave-review-dialog [hidden]{display:none!important}
+.workspace #leave-pilot-panel .leave-day-total{font-size:23px;color:#244b9a}
+.leave-hint{font-size:11px;color:#657997;line-height:1.5;margin:12px 0 0}
+.workspace .content-shell .page #leave-list-panel{background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15;backdrop-filter:none}
+.workspace #leave-pilot-panel .panel-header h2{font-size:15px;color:#20375f;font-weight:700}
+/* Native controls remain a fallback, and carry the original form values.
+   Enhanced triggers follow the existing employee profile and travel fields. */
+.workspace #leave-pilot-panel .profile-select-field,.workspace #leave-pilot-panel .leave-date-field{position:relative;min-width:0}
+.workspace #leave-pilot-panel .leave-date-field.enhanced input[type=date]{position:absolute!important;inset:auto!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
+.workspace #leave-pilot-panel .profile-select-trigger{box-sizing:border-box;width:100%;min-width:0;height:33px;min-height:33px;margin-top:4px;padding:5px 9px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;font:600 12px "Segoe UI",system-ui,sans-serif;box-shadow:none;transition:background-color .18s ease,border-color .18s ease,color .18s ease}
+.workspace #leave-pilot-panel .profile-select-trigger[data-empty=true]{color:#8698b3;font-weight:500}
+.workspace #leave-pilot-panel .profile-select-trigger:is(:hover,[aria-expanded=true]):not(:disabled){background:#f8faff;border-color:#a5bce2;color:var(--picker-selected,#2563eb)}
+.workspace #leave-pilot-panel .profile-select-trigger:focus-visible,.workspace #leave-pilot-panel .travel-date-control:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+.workspace #leave-pilot-panel :is(.profile-select-trigger,.travel-date-control):disabled{opacity:.6;cursor:not-allowed}
+.workspace #leave-date-picker .aja-picker-actions .button:disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed}
+.workspace #leave-date-picker .aja-calendar-days button:disabled{opacity:.35;cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){.workspace :is(#leave-pilot-panel,#leave-list-panel) :is(.profile-select-trigger,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button,.travel-date-control){transition:none}}
+
+/* Leave choices are sized to their content rather than the panel width.
+   Keep the left form and the right summary panels in their existing layout. */
+.workspace #leave-pilot-panel .leave-fields{display:flex;flex:1;flex-direction:column;gap:10px;min-height:0}
+.workspace #leave-pilot-panel .leave-top-row,.workspace #leave-pilot-panel .leave-period-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;align-items:start}
+.workspace #leave-pilot-panel .leave-type-field{width:100%;min-width:0}
+.workspace #leave-pilot-panel .leave-duration-field{grid-column:1/-1}
+ /* Exact AJA status row proportions and text-only state treatment. */
+.workspace #leave-pilot-panel .profile-select-menu{padding:5px 7px}
+.workspace #leave-pilot-panel .profile-select-menu button{min-height:31px;margin:0;padding:6px 8px;background:transparent;border-color:transparent;color:var(--picker-ink);font-weight:550;box-shadow:none;transition:color .18s ease}
+.workspace #leave-pilot-panel .profile-select-menu button[aria-selected=true]{background:transparent;border-color:transparent;color:var(--picker-selected);font-weight:700;box-shadow:none}
+.workspace #leave-pilot-panel .profile-select-menu button:not(:disabled):is(:hover,:focus-visible){background:transparent;border-color:transparent;color:var(--picker-hover);box-shadow:none}
+.workspace #leave-pilot-panel .profile-select-menu button:focus-visible{outline:2px solid #7295ce;outline-offset:-2px}
+.workspace #leave-pilot-panel .leave-choice-group{position:relative;box-sizing:border-box;max-width:100%;min-width:0;margin-top:4px}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments]{
+  display:grid;grid-template-columns:repeat(var(--choice-count,2),minmax(0,1fr));gap:3px;
+  width:min(100%,330px);padding:4px;border:0;border-radius:20px;background:rgba(203,217,236,.48);
+  box-shadow:none;isolation:isolate;
+}
+.workspace #leave-pilot-panel .leave-choice-indicator{
+  display:none;position:absolute;left:4px;top:4px;bottom:4px;
+  width:calc((100% - 8px - (var(--choice-count,2) - 1)*3px)/var(--choice-count,2));border-radius:999px;
+  box-sizing:border-box;
+  /* Same flat All employees capsule palette as the directory category filter. */
+  background:color-mix(in srgb,#d3e3fb 86%,#2458b4);
+  border:0;box-shadow:none;
+  pointer-events:none;z-index:0;opacity:0;transform:translate3d(calc(var(--choice-index,0)*(100% + 3px)),0,0);
+  transition:transform .36s cubic-bezier(.22,.8,.25,1),width .36s cubic-bezier(.22,.8,.25,1),opacity .18s ease;
+}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice-indicator{display:block}
+.workspace #leave-pilot-panel .leave-choice-group[data-selected=true] .leave-choice-indicator{opacity:1}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice{
+  position:relative;z-index:1;box-sizing:border-box;min-width:0;min-height:27px;padding:4px 6px;
+  border:0;border-radius:7px;background:transparent;color:#52647f;box-shadow:none;
+  font:600 11.5px/1.35 "Segoe UI",system-ui,sans-serif;white-space:normal;
+  cursor:pointer;transition:color .18s ease;
+}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice:is(:hover,:focus-visible):not(:disabled){color:#1555d6;background:transparent;box-shadow:none}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice[aria-checked=true]{color:#244b9a;font-weight:700}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice:focus-visible{outline:2px solid #7295ce;outline-offset:-2px}
+.workspace #leave-pilot-panel .leave-choice-group .leave-choice:disabled{opacity:.6;cursor:not-allowed}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=radio]{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;min-height:33px}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=radio-stack]{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice{
+  display:flex;align-items:center;gap:8px;text-align:left;padding:4px 2px;min-height:28px;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice::before{
+  content:"";box-sizing:border-box;flex:0 0 15px;width:15px;height:15px;
+  border-radius:50%;border:1px solid #94a8c5;background:#f6f8fc;transition:border-color .24s ease,background-color .24s ease;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice::after{
+  content:"";position:absolute;left:5.5px;top:50%;width:8px;height:8px;border-radius:50%;
+  background:#2563eb;pointer-events:none;opacity:0;transform:translateY(-50%) scale(.35);
+  transition:transform .28s cubic-bezier(.22,.8,.25,1),opacity .2s ease;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice[aria-checked=true]::before{
+  border-color:#2563eb;
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice[aria-checked=true]::after{
+  opacity:1;transform:translateY(-50%) scale(1);
+}
+.workspace #leave-pilot-panel .leave-choice-group:is([data-mode=radio],[data-mode=radio-stack]) .leave-choice:hover::before{border-color:#2563eb}
+.workspace #leave-pilot-panel #leave-details-field{display:flex;flex:0 0 auto;flex-direction:column;min-height:0}
+.workspace #leave-pilot-panel #leave-details-field textarea{display:block;box-sizing:border-box;flex:0 0 auto;min-height:76px;height:76px;resize:vertical}
+.workspace #leave-pilot-panel #leave-details-field[data-compact=true] textarea{padding:7px 9px}
+.workspace #leave-pilot-panel .leave-section-heading{border-top:1px solid #e5ebf3;padding-top:10px;margin-top:2px;color:#385780;font-size:12px;font-weight:700;line-height:1.4}
+.workspace #leave-pilot-panel .aja-layout{min-height:100%;align-items:stretch;grid-template-columns:minmax(0,1.65fr) minmax(250px,1fr)}
+.workspace #leave-pilot-panel .aja-side{grid-template-rows:auto minmax(min-content,1fr);align-items:stretch}
+.workspace #leave-pilot-panel .aja-main fieldset{flex:1;container-type:inline-size}
+.workspace #leave-pilot-panel .aja-form-footer{justify-content:space-between;padding-top:12px}
+@container (min-width:570px){
+  .workspace #leave-pilot-panel .leave-period-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(220px,1.6fr)}
+  .workspace #leave-pilot-panel .leave-duration-field{grid-column:auto}
+  .workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments]{width:100%}
+}
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice{font-size:10.5px}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice{border-radius:999px;min-height:25px;font-weight:650;transition:color .22s ease}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice[aria-checked=true]{color:#124fce;font-weight:650;background:transparent;box-shadow:none}
+.workspace #leave-pilot-panel .leave-choice-group[data-mode=segments] .leave-choice:not([aria-checked=true]):not(:disabled):is(:hover,:focus-visible){color:#344760}
+/* Duration: flat, matte colors with the existing sliding indicator.
+   No gradient, raised edge, inset shadow or drop shadow. */
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments]{
+  background:#e3edfc;
+  border:0;box-shadow:none;
+}
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice-indicator{
+  background:#2e5eae;
+  border:0;box-shadow:none;
+}
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments] .leave-choice{
+  color:#405b80;
+}
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments] .leave-choice[aria-checked=true]{
+  color:#fff;font-weight:650;
+}
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice-group[data-mode=segments] .leave-choice:not([aria-checked=true]):not(:disabled):is(:hover,:focus-visible){
+  color:var(--picker-hover,#1555d6);
+}
+.workspace #leave-pilot-panel .leave-duration-field .leave-choice[aria-checked=true]:focus-visible{
+  outline-color:#fff;
+}
+
+@media(max-width:1000px){
+  .workspace #leave-pilot-panel .aja-layout{grid-template-columns:minmax(0,1fr);min-height:0}
+  .workspace #leave-pilot-panel .aja-side{grid-template-rows:auto}
+  .workspace #leave-pilot-panel #leave-details-field textarea{flex:0 0 auto}
+}
+@media(max-width:740px){.workspace #leave-pilot-panel .aja-side{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:460px){.workspace #leave-pilot-panel :is(.leave-top-row,.leave-period-row){grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){
+  .workspace #leave-pilot-panel .leave-choice-indicator,
+  .workspace #leave-pilot-panel .leave-choice,
+  .workspace #leave-pilot-panel .leave-choice::before,
+  .workspace #leave-pilot-panel .leave-choice::after{transition:none}
+}
+
+
+/* Leave-specific summary layout; common surfaces and employee metadata
+   are shared by all filing forms in employee-portal.css. */
+.workspace #leave-pilot-panel .leave-summary-ticket{
+  display:grid;grid-template-rows:auto auto minmax(min-content,1fr);
+}
+.workspace #leave-pilot-panel .leave-summary-ticket dl{margin:0;min-width:0}
+.workspace #leave-pilot-panel .leave-summary-ticket dt,
+.workspace #leave-pilot-panel .leave-summary-caption{
+  margin:0 0 5px;color:#657997;font-size:11px;font-weight:600;line-height:1.4;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket dd{
+  margin:0;min-width:0;color:#243e68;font-size:13px;font-weight:600;
+  line-height:1.4;overflow-wrap:anywhere;
+}
+.workspace #leave-pilot-panel #leave-summary-type{color:#244b9a;font-size:15px;font-weight:700;line-height:1.35}
+.workspace #leave-pilot-panel :is(#leave-summary-start,#leave-summary-end){font-size:15px;font-weight:700;line-height:1.35}
+.workspace #leave-pilot-panel .leave-summary-period{min-width:0;padding-top:2px}
+.workspace #leave-pilot-panel .leave-summary-route{
+  display:grid;grid-template-columns:minmax(0,auto) minmax(24px,1fr) minmax(0,auto);
+  align-items:end;gap:10px;
+}
+.workspace #leave-pilot-panel .leave-summary-route>dl:last-child{text-align:right}
+.workspace #leave-pilot-panel .leave-summary-route dt{font-size:11px;font-weight:500;margin-bottom:4px}
+.workspace #leave-pilot-panel .leave-summary-route .aja-ticket-connector{
+  align-self:end;min-width:24px;margin:0 0 2px;
+}
+/* Retain the shared AJA route timing and head dimensions, with a clearer stroke. */
+.workspace #leave-pilot-panel .leave-summary-route .aja-route-track{background-size:calc(100% - 4px) 1.5px}
+.workspace #leave-pilot-panel .leave-summary-route .aja-route-trail{background-size:calc(100% - 4px) 2px}
+.workspace #leave-pilot-panel .leave-summary-route .aja-route-head{stroke-width:1.8}
+/* Duration lives on the existing Inclusive dates heading line. All three
+   options share exactly the same row height, so the form never reflows. */
+.workspace #leave-pilot-panel .leave-summary-caption{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:20px;
+}
+.workspace #leave-pilot-panel .leave-summary-session{margin:0}
+.workspace #leave-pilot-panel .leave-summary-ticket .leave-summary-metrics{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  align-items:start;align-content:start;align-self:stretch;min-height:76px;
+  margin:0;
+}
+.workspace #leave-pilot-panel .leave-summary-metrics>div{
+  display:grid;grid-template-rows:auto minmax(24px,auto);align-content:start;min-width:0;
+}
+.workspace #leave-pilot-panel .leave-summary-metrics dt{margin:0 0 6px;font-size:11px;line-height:1.35}
+.workspace #leave-pilot-panel .leave-summary-metrics dd{align-self:start;margin:0;font-size:13px;line-height:1.4}
+.workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-days{
+  font-size:20px;color:#2458b4;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;
+}
+.workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-commutation{color:#244b9a;font-weight:650;line-height:24px}
+@media(max-width:460px){
+  .workspace #leave-pilot-panel .leave-summary-route{gap:5px}
+  .workspace #leave-pilot-panel :is(#leave-summary-start,#leave-summary-end){font-size:13px}
+  .workspace #leave-pilot-panel .leave-summary-ticket .leave-summary-metrics{gap:10px}
+}
+
+/* Leave list uses the same profile-table, filing toolbar, chips and row actions as AJA. */
+.workspace #leave-list-panel .panel-header{justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.workspace #leave-list-panel .panel-header h2{font-size:15px;color:#20375f;font-weight:700}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table){table-layout:fixed;width:100%;min-width:865px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-number{width:44px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-employee{width:21%}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-reference{width:21%}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-filed{width:14%}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-dates{width:23%}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-type{width:auto}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-status{width:180px}
+.workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-actions,.workspace #leave-list-panel .actions-column{width:60px;min-width:60px;max-width:60px}
+.workspace #leave-list-panel .admin-aja-table :is(.leave-col-actions,.actions-column){width:90px;min-width:90px;max-width:90px}
+.workspace #leave-list-panel .leave-number{text-align:center;font-variant-numeric:tabular-nums;padding-inline:4px}
+.workspace #leave-list-panel .leave-reference{font-size:10.5px;overflow-wrap:anywhere}
+.workspace #leave-list-panel .leave-table :is(.leave-filed,.leave-period-cell){white-space:normal;word-break:normal;overflow-wrap:normal}
+.workspace #leave-list-panel .leave-table .leave-filed{white-space:nowrap}
+.workspace #leave-list-panel .leave-table .leave-type-cell{white-space:normal;word-break:normal;overflow-wrap:break-word}
+.workspace #leave-list-panel .leave-table th{white-space:nowrap}
+.workspace #leave-list-panel .leave-table tr:has(button[data-leave-reference])>td:not(.directory-action-cell){cursor:pointer}
+.workspace #leave-list-panel .directory-action-cell{padding-inline:4px}
+.workspace #leave-list-panel .leave-table td .aja-filing-status,.workspace #leave-list-panel .leave-table td .admin-aja-status-chip{max-width:100%}
+#leave-action-menu button[data-action=cancel]{color:#a13b4e}
+#leave-action-menu button[data-action=cancel]:is(:hover,:focus-visible){color:#d0183d;background:transparent}
+
+/* The leave viewer uses the AJA document workspace, controls and typography.
+   Only leave-specific content and action arrangement are defined here. */
+#leave-review-dialog{inset:0;margin:auto}
+#leave-review-dialog [hidden]{display:none!important}
+#leave-review-dialog .admin-aja-review-panel{overflow:auto}
+#leave-review-dialog .leave-review-extras:empty{display:none}
+#leave-review-dialog .leave-review-extras{display:flex;flex-direction:column;gap:10px}
+#leave-review-dialog .leave-review-extras .admin-aja-review-field{min-width:0}
+#leave-review-dialog .admin-aja-review-result .admin-aja-review-field{gap:3px}
+#leave-review-dialog .admin-aja-review-form{flex:none}
+#leave-review-dialog .leave-stage-title{margin:0;color:inherit;font-size:inherit;font-weight:650;line-height:1.4}
+#leave-review-dialog #leave-review-note{box-sizing:border-box;width:100%;min-height:58px;padding:8px 10px;border:1px solid #dce5f1;border-radius:9px;background:#f7faff;color:#243e68;font:400 11px/1.45 Arial,sans-serif;resize:vertical;transition:border-color .2s ease,background-color .2s ease}
+#leave-review-dialog #leave-review-note:focus{outline:none;border-color:#a7bce1;background:#fff}
+#leave-review-dialog .admin-aja-review-actions{flex:none;flex-wrap:wrap;gap:7px;padding-top:0}
+#leave-review-dialog .admin-aja-review-actions .button{flex:1 1 100%;white-space:normal;height:auto;min-height:33px;padding:7px 10px}
+#leave-review-dialog .admin-aja-review-actions:not(:has(button:not([hidden]))){display:none}
+#leave-review-dialog .admin-aja-review-actions .button.primary:not(:disabled){background:#244b9a;color:#fff}
+#leave-review-dialog .admin-aja-review-actions .button.primary:not(:disabled):is(:hover,:focus-visible){background:#3065c4;box-shadow:0 3px 9px #3065c42c;transform:translateY(-1px)}
+#leave-review-dialog .admin-aja-review-actions :is([data-leave-action=cancel],[data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
+#leave-review-dialog .admin-aja-review-actions :is([data-leave-action=cancel],[data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft-hover,#f1c7d3);color:var(--filing-danger-ink,#92213f);transform:translateY(-1px);box-shadow:0 3px 8px var(--filing-danger-shadow,#92213f18)}
+#leave-review-dialog .admin-aja-review-actions [data-leave-action=cancel][data-confirm]:not(:disabled){background:var(--filing-danger,#ac304a);color:#fff}
+#leave-review-dialog.is-loading #leave-form-preview-stage,#leave-review-dialog.preview-failed #leave-form-preview-stage{display:grid;place-items:center;padding:16px}
+#leave-review-dialog.preview-failed #leave-form-preview-loading>span{display:none}
+#leave-review-dialog #leave-form-preview-image{height:auto}
+@media(prefers-reduced-motion:reduce){#leave-review-dialog :is(button,textarea){transition:none;transform:none!important}}
+
+/* Form-first sidebar: do not repeat the printed application. */
+.workspace #leave-pilot-panel #leave-details-field[hidden]{display:none!important}
+#leave-review-dialog .leave-form-exception{flex:none;margin:0;color:#73521c;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+#leave-review-dialog #leave-reason-field{display:flex;flex-direction:column;gap:6px}
+
+/* Two physical Folio pages in one continuous, independently zoomable preview. */
+#leave-review-dialog #leave-form-pages{display:flex;flex-direction:column;align-items:center;gap:14px;width:max-content;min-width:100%;margin:0 auto}
+#leave-review-dialog #leave-form-pages img{display:block;max-width:none;flex:none;background:#fff;box-shadow:0 6px 25px #243e6b24;margin:0 auto;object-fit:contain}
+#leave-review-dialog.is-loading #leave-form-pages{display:none!important}
+
+/* HR decisions: paired actions match AJA; returning an incomplete
+   application is a separate, quiet secondary action, not a denial. */
+#leave-review-dialog .admin-aja-review-actions.leave-hr-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px;padding-top:2px}
+#leave-review-dialog .admin-aja-review-actions.leave-hr-actions:not(:has(button:not([hidden]))){display:none}
+#leave-review-dialog .leave-hr-actions .button{width:100%;min-width:0;min-height:33px;height:auto;padding:7px 5px;line-height:1.25;white-space:normal;text-align:center;overflow-wrap:break-word}
+#leave-review-dialog .leave-return-footer{display:flex;flex:0 0 auto;justify-content:flex-end;align-items:center;margin-top:auto;padding-top:12px}
+#leave-review-dialog .leave-return-footer:not(:has(button:not([hidden]))){display:none}
+#leave-review-dialog .leave-return-footer .leave-return-action{flex:0 0 auto;width:auto;min-height:33px;height:33px;padding:0 14px;font-weight:650}
+#leave-review-dialog .leave-hr-actions :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled){background:#f7edf1;color:var(--filing-danger-ink,#92213f)}
+#leave-review-dialog .leave-hr-actions :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved]):not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
+
+
+#leave-list-panel #leave-archive-back[hidden],#leave-list-panel #leave-archive-toggle[hidden],#leave-list-panel #leave-new[hidden],#leave-action-menu button[hidden]{display:none!important}
+#leave-list-panel .list-footer{display:flex;justify-content:space-between;align-items:center}
+
+/* Compact cancellation confirmation, no decorative deletion artwork. */
+/* Leave and Travel Order cancellation use the same body spacing as AJA. */
+
+/* HR only: keep the recommendation and decision actions in the same
+   compact top-aligned reading flow as the filing details. */
+#leave-review-dialog .leave-recommendation-summary{flex:none;border:1px solid #dce5f1;border-radius:9px;background:#ffffffa0;padding:10px 11px;gap:8px}
+#leave-review-dialog .leave-recommendation-summary .admin-aja-review-field{gap:4px}
+#leave-review-dialog .leave-hr-decision-footer{display:flex;flex:0 0 auto;flex-direction:column;gap:9px;margin-top:0;padding-top:12px;border-top:1px solid #dce5f1;min-width:0}
+#leave-review-dialog .leave-hr-decision-footer:has(#leave-review-controls[hidden]){display:none}
+#leave-review-dialog .leave-hr-decision-footer .leave-stage-title{font-size:12px;font-weight:700;color:#243e68}
+#leave-review-dialog .leave-hr-decision-footer .admin-aja-review-hint{font-size:11px;line-height:1.45}
+#leave-review-dialog .leave-hr-decision-footer .leave-hr-actions{padding-top:0;gap:8px}
+#leave-review-dialog .leave-hr-decision-footer .leave-hr-actions .button{min-height:33px;height:33px;padding:0 5px;font-size:11px;line-height:1.2;white-space:nowrap;overflow-wrap:normal}
+/* Only the standalone secondary actions absorb spare panel height. */
+#leave-review-dialog .admin-aja-review-panel > :is(.leave-return-footer,.aja-preview-cancel-row){display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;margin-top:auto;padding-top:10px;min-width:0}
+#leave-review-dialog .admin-aja-review-panel > :is(.leave-return-footer,.aja-preview-cancel-row):not(:has(>button:not([hidden]))){display:none!important}
+#leave-review-dialog .leave-hr-decision-footer #leave-review-error{margin:0}
+
+/* A decision has one cancel and one explicit confirmation, never a competing
+   approval option. Keep the existing shared feedback surface and button sizes. */
+#leave-review-dialog[data-review-confirming] .leave-hr-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#leave-review-dialog[data-review-confirming] .leave-hr-actions [data-review-confirm]{grid-column:auto;width:100%;white-space:normal}
+#leave-review-dialog .leave-hr-actions .leave-review-back,#leave-review-dialog .leave-return-footer .leave-review-back{background:#f7faff;color:#52688a;border:1px solid #dce5f1;box-shadow:none}
+#leave-review-dialog .leave-review-back:not(:disabled):is(:hover,:focus-visible){background:#eaf0fa;color:#243e68;border-color:#b9cdef}
+#leave-review-dialog .leave-hr-actions [data-review-confirm]:not(:disabled){white-space:normal}
+#leave-review-dialog :is(.leave-hr-actions,.leave-return-footer) :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved],[data-leave-action=return])[data-review-confirm]:not(:disabled){background:var(--filing-danger);color:#fff;border-color:transparent;outline:none}
+#leave-review-dialog :is(.leave-hr-actions,.leave-return-footer) :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved],[data-leave-action=return])[data-review-confirm]:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-hover);color:#fff}
+#leave-review-dialog :is(.leave-hr-actions,.leave-return-footer) :is([data-leave-action=recommend_disapproval],[data-leave-action=record_disapproved],[data-leave-action=return])[data-review-confirm]:not(:disabled):active{background:var(--filing-danger-active)}
+#leave-review-dialog #leave-reason-field label{display:flex;flex-direction:column;gap:6px;color:#52688a;font-size:11px;font-weight:650}
+#leave-review-dialog #leave-review-note{display:block;resize:vertical;min-height:58px;max-height:140px}
+
+/* Reveal the inline review controls with the same short, restrained motion
+   as the shared decision feedback. No additional confirmation panel. */
+@keyframes leave-review-reveal{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes leave-review-confirm-enter{from{opacity:.55;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+/* Inline confirmation motion is now shared through animateFilingChange. */
+
+/* Advisory copy is deliberately quieter than form fields and action labels.
+   Keep actionable warnings visible, separate from ordinary guidance. */
+.workspace #leave-pilot-panel #leave-computation-note{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:3px;margin:0;padding:8px 0 0;border-top:1px solid #e5ebf3;max-width:100%;min-width:0;color:#61718a;font:italic 10.5px/1.5 "Segoe UI",Arial,sans-serif}
+.workspace #leave-pilot-panel #leave-computation-note .leave-computation-line{position:relative;margin:0;padding-left:11px;overflow-wrap:anywhere;font:inherit;color:inherit}
+.workspace #leave-pilot-panel #leave-computation-note .leave-computation-line::before{content:"";position:absolute;left:1px;top:.68em;width:3px;height:3px;border-radius:50%;background:currentColor}
+.workspace #leave-pilot-panel #leave-computation-note .leave-computation-line[data-kind=warning]{color:#73521c}
+.workspace #leave-pilot-panel #leave-computation-note .leave-computation-line[data-kind=error]{color:#a32840;font-style:normal}
+.workspace #leave-pilot-panel .aja-form-footer>.aja-filing-note{font-size:10.5px;font-style:italic;color:#61718a;line-height:1.45}
+#leave-review-dialog #leave-form-preview-warnings{display:flex;flex-direction:column;gap:4px;font-size:10.5px;line-height:1.5;font-style:italic;color:#73521c}
+#leave-review-dialog .leave-preview-warning-line{display:block;overflow-wrap:anywhere}
+
+/* Refresh the document in place between recommendation and final decision.
+   Keep the review sidebar visible; only the document area shows progress. */
+#leave-review-dialog.is-refreshing #leave-form-preview-stage{display:grid;place-items:center;padding:16px}
+#leave-review-dialog.is-refreshing #leave-form-pages{display:none!important}
+
+/* Validation stays in the scrollable left panel, never between the body
+   and fixed action footer. Both cards keep their natural content height. */
+.workspace #leave-pilot-panel #leave-form .aja-form-body{flex:1 1 0;min-height:0;scrollbar-gutter:stable;overflow-y:auto}
+.workspace #leave-pilot-panel .aja-main fieldset{min-width:0;min-height:min-content}
+.workspace #leave-pilot-panel .leave-fields> :not(#leave-details-field){flex-shrink:0}
+.workspace #leave-pilot-panel .aja-form-footer{flex:0 0 auto}
+
+/* Supplemental CSC notice stays inside the scrollable application panel. */
+.workspace #leave-pilot-panel #leave-allocation-guidance{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;min-width:0;color:#61718a;font-size:10.5px;line-height:1.45}
+.workspace #leave-pilot-panel #leave-allocation-guidance .leave-hint{flex:1 1 100%;margin:0;font-size:10.5px;line-height:1.45}
+.workspace #leave-pilot-panel #leave-allocation-guidance a{font-size:10.5px;font-weight:600;color:#3155a0;text-decoration:none}
+.workspace #leave-pilot-panel #leave-allocation-guidance a:hover{text-decoration:underline}
+.workspace #leave-pilot-panel #leave-use-allocation{align-self:flex-start;min-height:28px;height:auto;padding:5px 9px;font-size:11px;border-radius:7px}
+
+/* Small document attachment row, not another full-height form panel. */
+.workspace #leave-pilot-panel .leave-allocation-document{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px 12px;flex:1 1 100%;min-width:0;padding:12px 13px 10px;border:1px solid #dce5f2;border-radius:9px;background:#f6f9fd}
+.workspace #leave-pilot-panel .leave-allocation-icon{display:grid;place-items:center;width:34px;height:38px;flex:none;border-radius:7px;background:#e7effb;color:#42649d}
+.workspace #leave-pilot-panel .leave-allocation-icon svg{width:22px;height:22px}
+.workspace #leave-pilot-panel .leave-allocation-document-title{display:flex;flex-direction:column;flex:1;gap:2px;min-width:0}
+.workspace #leave-pilot-panel .leave-allocation-document-title strong{font-size:12px;color:#244b82}
+.workspace #leave-pilot-panel .leave-allocation-document-title span{font-size:11px;font-weight:600;color:#52688a;overflow-wrap:anywhere}
+.workspace #leave-pilot-panel .leave-allocation-document-title small{font-size:10px;color:#71839b}
+.workspace #leave-pilot-panel .leave-allocation-document-footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding-top:9px;border-top:1px solid #dce5f2}
+.workspace #leave-pilot-panel .leave-allocation-source{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.workspace #leave-pilot-panel .leave-allocation-source svg{width:12px;height:12px}
+.workspace #leave-pilot-panel #leave-download-allocation{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;flex:none;min-height:32px;height:32px;padding:0 10px;font-size:11px;border-radius:7px;color:#3155a0;background:#e7effb;border:0;box-shadow:none;transition:background .18s ease,color .18s ease,transform .18s ease}
+.workspace #leave-pilot-panel #leave-download-allocation:not(:disabled):hover{background:#d7e5f9;color:#234783}
+.workspace #leave-pilot-panel #leave-download-allocation:not(:disabled):active{transform:scale(.98)}
+.workspace #leave-pilot-panel #leave-download-allocation:disabled{opacity:.65;cursor:wait}
+.workspace #leave-pilot-panel #leave-download-allocation svg{width:16px;height:16px;flex:none}
+.workspace #leave-pilot-panel .leave-allocation-download-error{flex:1 1 100%;margin:0;color:#9b3345;font-size:10.5px}
+/* The conditional instruction belongs with the document, not the textarea. */
+.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{display:flex;flex:1 1 auto;min-width:0;align-items:center;gap:8px;margin:0;padding:0;color:#385780;font-style:normal}
+.workspace #leave-pilot-panel .leave-allocation-reminder svg{width:14px;height:14px;flex:none;margin:0;color:#42649d}
+.workspace #leave-pilot-panel .leave-allocation-reminder #leave-allocation-hint{font-size:11px;line-height:1.5;font-weight:600;color:#385780}
+.workspace #leave-pilot-panel .leave-allocation-source{padding:2px 0;justify-self:end;align-self:start}
+@container (max-width:440px){.workspace #leave-pilot-panel .leave-allocation-document{grid-template-columns:34px minmax(0,1fr)}.workspace #leave-pilot-panel .leave-allocation-source{grid-column:2;justify-self:start}.workspace #leave-pilot-panel .leave-allocation-document-footer{flex-wrap:wrap;justify-content:flex-end;gap:8px}.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{flex:1 1 100%;align-items:flex-start}}
+@media(max-width:460px){.workspace #leave-pilot-panel .leave-allocation-document{grid-template-columns:34px minmax(0,1fr)}.workspace #leave-pilot-panel .leave-allocation-source{grid-column:2;justify-self:start}.workspace #leave-pilot-panel .leave-allocation-document-footer{flex-wrap:wrap;justify-content:flex-end;gap:8px}.workspace #leave-pilot-panel #leave-allocation-guidance .leave-allocation-reminder{flex:1 1 100%;align-items:flex-start}}
+
+/* Compact informational callout; amber validation warnings remain distinct. */
+.workspace #leave-pilot-panel #leave-planning-note{display:flex;flex:0 0 auto;align-items:flex-start;gap:7px;min-width:0;margin:-2px 0 1px;padding:8px 10px;border:1px solid #e4dfd2;border-radius:7px;background:#f7f4ed;color:#625b4c;font:400 11px/1.5 "Segoe UI",Arial,sans-serif}
+.workspace #leave-pilot-panel #leave-planning-note svg{width:14px;height:14px;flex:none;margin-top:1px;color:#8a7b5e}
+.workspace #leave-pilot-panel #leave-planning-note p{margin:0;min-width:0;overflow-wrap:anywhere;font:inherit;color:inherit}
+.workspace #leave-pilot-panel #leave-planning-entitlement{font-weight:600;color:#544b39}
+.workspace #leave-pilot-panel #leave-planning-note[hidden]{display:none!important}
+
+/* Certified credit balances: secondary information, existing HR palette. */
+.workspace #leave-pilot-panel .lc-employee-summary{margin-top:10px;padding-top:10px;border-top:1px solid #dce5f2;min-width:0;color:#526780}
+.lc-credit-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:650;color:#385780}
+.lc-credit-heading span{font-size:11px;color:#657997;font-weight:500}
+.lc-employee-summary dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 0}
+.lc-employee-summary dt{font-size:11px;color:#657997}
+.lc-employee-summary dd{margin:4px 0 0;font-size:19px;font-weight:650;color:#244b82;font-variant-numeric:tabular-nums}
+.lc-employee-summary dd.lc-negative{color:#9b3345}
+.lc-employee-summary p{font-size:10.5px;line-height:1.5;margin:7px 0 0;color:#657997}
+#leave-credit-dialog{width:min(750px,calc(100vw - 26px));max-height:calc(100dvh - 32px);padding:0;border:1px solid #dce5f2;border-radius:14px;background:#f8faff;color:#243e68;box-shadow:0 18px 60px #14265044}
+#leave-credit-dialog::backdrop{background:#20375f65;backdrop-filter:blur(3px)}
+#leave-credit-dialog .lc-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid #dce5f2}
+#leave-credit-dialog .lc-header h2{font-size:16px;margin:0}
+#leave-credit-dialog .lc-body{padding:16px 20px;max-height:calc(100dvh - 108px);overflow:auto;box-sizing:border-box}
+#leave-credit-dialog .lc-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+#leave-credit-dialog label{display:block;min-width:0;font-size:12px;font-weight:600;color:#385780}
+#leave-credit-dialog :is(input,select){box-sizing:border-box;width:100%;height:35px;margin-top:5px;border:1px solid #dce5f2;border-radius:7px;background:#fff;padding:6px 9px;color:#243e68;font:500 12px "Segoe UI",sans-serif}
+#leave-credit-dialog .lc-balances{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+#leave-credit-dialog .lc-balances>div{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px;border:1px solid #e0e8f3;border-radius:8px;background:#f0f5fc;font-size:11px;color:#526780}
+#leave-credit-dialog .lc-balances strong{font-size:16px;color:#244b82}
+#leave-credit-dialog .lc-balances small{font-size:10px;color:#657997}
+#leave-credit-dialog h3{font-size:13px;margin:0 0 10px}
+#leave-credit-dialog #lc-form{padding:12px 0;border-top:1px solid #dce5f2}
+#leave-credit-dialog .lc-hint{font-size:11px;color:#657997;margin:8px 0}
+#leave-credit-dialog .lc-actions{display:flex;justify-content:flex-end}
+#leave-credit-dialog #lc-error{color:#9b3345;font-size:12px}
+#leave-credit-dialog details{border-top:1px solid #dce5f2;padding-top:10px;font-size:12px}
+#leave-credit-dialog summary{cursor:pointer;font-weight:600;color:#385780}
+#leave-credit-dialog .lc-history-wrap{overflow:auto;margin-top:8px}
+#leave-credit-dialog table{width:100%;border-collapse:collapse;text-align:left;font-size:11px}
+#leave-credit-dialog th,#leave-credit-dialog td{padding:8px;border-bottom:1px solid #dce5f2;overflow-wrap:anywhere}
+#leave-credit-dialog [hidden]{display:none!important}
+@media(max-width:520px){#leave-credit-dialog .lc-grid,#leave-credit-dialog .lc-balances{grid-template-columns:1fr 1fr}#leave-credit-dialog .lc-body{padding:12px}}
+
+/* Mandatory leave compliance is an annual counter, not another paid balance. */
+#lc-forced-summary{border-top:1px solid #dce5f2;margin-top:10px;padding-top:9px}
+#lc-forced-summary[hidden]{display:none!important}
+#leave-credit-dialog #lc-forced-form{border-top:1px solid #dce5f2;padding:14px 0}
+#leave-credit-dialog #lc-forced-form .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#leave-credit-dialog #lc-forced-form .lc-hint input[type=checkbox]{width:15px;height:15px;vertical-align:middle;margin:0 6px 0 0;accent-color:#3155a0}
+#leave-credit-dialog #lc-forfeiture-field{margin:8px 0}
+@media(max-width:520px){#leave-credit-dialog #lc-forced-form .lc-grid{grid-template-columns:1fr}}
+
+/* Overview-first leave register; show manual forms only on explicit request. */
+#leave-credit-dialog .lc-overview-panel{background:#f0f5fc;border-radius:10px;padding:12px;margin:10px 0;color:#385780}
+#leave-credit-dialog .lc-overview-heading{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#leave-credit-dialog .lc-overview-heading h3{margin:0}
+#leave-credit-dialog .lc-overview-heading span{font-size:11px;color:#657997}
+#leave-credit-dialog #lc-mandatory-value{display:block;font-size:20px;margin:8px 0;color:#244b82;font-variant-numeric:tabular-nums}
+#leave-credit-dialog #lc-mandatory-progress{width:100%;height:7px;accent-color:#3155a0}
+#leave-credit-dialog .lc-overview-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin:12px 0}
+
+#leave-credit-dialog #lc-settings{margin-top:12px;padding:12px;border:0;border-radius:10px;background:#edf3fb}
+#leave-credit-dialog #lc-source-evidence{border:0;padding:12px}
+#leave-credit-dialog #lc-source-status{font-size:10px;font-weight:500;color:#657997}
+#leave-credit-dialog #lc-source-rows p{overflow-wrap:anywhere;white-space:pre-wrap}
+
+/* Leave credits use the existing portal type, controls and picker theme. */
+#leave-credit-dialog{width:min(660px,calc(100vw - 28px));border:0;border-radius:18px;background:#f7f9fd;font-family:Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;color:var(--app-ink,#233457);letter-spacing:-.015em}
+#leave-credit-dialog .lc-header{padding:15px 19px;border-color:#e8edf6}
+#leave-credit-dialog .lc-header h2{font-size:17px;font-weight:680}
+#leave-credit-dialog .lc-icon-button{display:grid;place-items:center;width:31px;height:31px;border:0;border-radius:9px;background:transparent;color:#546b91;cursor:pointer;transition:background .18s,color .18s}
+#leave-credit-dialog .lc-icon-button:hover{background:#e6edf9;color:#2743b4}
+#leave-credit-dialog .lc-icon-button svg{width:16px;height:16px}
+#leave-credit-dialog .lc-body{padding:14px 19px;scrollbar-width:thin;scrollbar-color:#b7c8e3 transparent}
+#leave-credit-dialog .lc-grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+#leave-credit-dialog .lc-balances{gap:7px;margin:10px 0}
+#leave-credit-dialog .lc-balances>div{border:0;border-radius:11px;padding:11px;background:#eaf0fa;gap:3px}
+#leave-credit-dialog .lc-balances strong{font-size:20px;font-weight:680;line-height:1.15;font-variant-numeric:tabular-nums}
+#leave-credit-dialog .lc-balances small{font-size:10px;color:#667997}
+#leave-credit-dialog label{font-size:11.5px;font-weight:600}
+#leave-credit-dialog :is(input,select,.profile-select-trigger,.travel-date-control){box-sizing:border-box;width:100%;min-width:0;min-height:34px;height:34px;margin-top:4px;border:0;border-radius:8px;background:#eaf0fa;color:#29456d;line-height:1.3;box-shadow:none;padding:6px 9px;transition:background .18s,color .18s}
+#leave-credit-dialog :is(input,select,.profile-select-trigger,.travel-date-control){font-family:inherit;font-size:12px;font-weight:550}
+#leave-credit-dialog :is(.profile-select-trigger,.travel-date-control){display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer}
+#leave-credit-dialog :is(.profile-select-trigger,.travel-date-control) svg{width:14px;height:14px;flex:none;color:#31599b}
+#leave-credit-dialog :is(input,.profile-select-trigger,.travel-date-control):not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:#dde8fa;color:#244b9a}
+#leave-credit-dialog .profile-select-field,#leave-credit-dialog .leave-date-field{position:relative;min-width:0}
+#leave-credit-dialog .leave-date-field.enhanced input{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;margin:0!important;opacity:0;pointer-events:none}
+#leave-credit-dialog .profile-select-menu{scrollbar-width:thin}
+#leave-credit-dialog .lc-overview-panel{margin:8px 0;padding:11px;border:0;border-radius:11px;background:#eaf0fa}
+#leave-credit-dialog #lc-mandatory-value{font-size:22px;margin:5px 0}
+#leave-credit-dialog .lc-hint{margin:5px 0;font-size:11px;line-height:1.45}
+#leave-credit-dialog #lc-settings,#leave-credit-dialog #lc-source-evidence{margin:8px 0;padding:10px 12px;background:#eaf0fa;border:0;border-radius:10px}
+#leave-credit-dialog summary{display:flex;align-items:center;gap:6px;list-style:none;font-size:12px;color:#355580;cursor:pointer}
+#leave-credit-dialog summary::-webkit-details-marker{display:none}
+#leave-credit-dialog summary::after{content:"";width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg);margin-left:auto;transition:transform .22s}
+#leave-credit-dialog details[open]>summary::after{transform:rotate(225deg)}
+#leave-credit-dialog summary svg{width:14px;height:14px}
+#leave-credit-dialog .lc-overview-actions{justify-content:flex-start;margin:9px 0 0;gap:7px}
+#leave-credit-dialog .lc-overview-actions .button{background:#dce7f8;border:0;border-radius:8px;padding:7px 10px;min-height:31px;color:#2c4c83;font-size:11.5px;transition:background .18s}
+#leave-credit-dialog .lc-overview-actions .button:hover{background:#cedef5}
+#leave-credit-dialog :is(#lc-form,#lc-forced-form){padding:11px 0;border:0}
+#leave-credit-dialog .lc-optional{font-weight:400;color:#7587a4}
+#leave-credit-dialog .lc-actions{margin-top:8px}
+#leave-credit-dialog .lc-actions .button{border-radius:9px;min-height:34px;font-family:inherit;font-size:12px}
+#leave-credit-dialog #leave-date-picker{position:fixed;inset:auto;margin:0;overflow:auto;max-width:calc(100vw - 16px)}
+@media(max-width:520px){#leave-credit-dialog .lc-grid{grid-template-columns:1fr}#leave-credit-dialog .lc-balances{grid-template-columns:1fr 1fr}#leave-credit-dialog .lc-body{padding:12px}}
+
+#leave-credit-dialog #leave-date-picker{width:min(248px,calc(100vw - 16px));border-radius:12px;padding:9px}
+#leave-credit-dialog #leave-date-picker .aja-calendar-week,#leave-credit-dialog #leave-date-picker .aja-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+#leave-credit-dialog #leave-date-picker .aja-calendar-week{text-align:center;font-size:10px}
+#leave-credit-dialog #leave-date-picker[data-period-mode=months] :is(.aja-calendar-week,.aja-calendar-days),#leave-credit-dialog #leave-date-picker[data-period-mode=years] :is(.aja-calendar-week,.aja-calendar-days){display:none}
+#leave-credit-dialog #leave-date-picker .calendar-period-grid:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#leave-credit-dialog #leave-date-picker .aja-picker-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:7px}
+#leave-credit-dialog #leave-date-picker .aja-calendar-days button:disabled{opacity:.35;cursor:not-allowed}
+
+
+/* Employee directory uses the shared profile table selectors in workspace.css. */
+.workspace [data-view="leave-management"]>:is(#leave-list-panel,#leave-credit-register)[hidden]{display:none!important}
+.workspace .content-shell .page #leave-credit-register{background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15;backdrop-filter:none}
+#leave-credit-register .lc-page-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 15px;flex:none}
+#leave-credit-register .lc-page-header h2{font-size:15px;font-weight:700;color:#20375f;margin:0}
+#leave-credit-register .aja-history-heading{display:flex;align-items:center;gap:9px}
+#leave-credit-register .hr-archive-back{display:grid;place-items:center;width:31px;height:31px;border:0;border-radius:9px;background:transparent;color:#345781;padding:0;cursor:pointer;transition:background .2s,color .2s}
+#leave-credit-register .hr-archive-back svg{width:19px;height:19px}
+#leave-credit-register .hr-archive-back:hover{background:#dbe7f7;color:#244b9a}
+#leave-credit-register .lc-directory{display:flex;flex:1;flex-direction:column;min-height:0}
+#leave-credit-register .lc-directory>.table-wrap{flex:1;min-height:0;overflow:auto}
+#leave-credit-register .lc-directory>.list-footer{flex:none}
+#leave-credit-register #lc-search-form{display:flex;align-items:flex-end;gap:12px;flex:none}
+#leave-credit-register #lc-search-form .search-box{flex:0 1 420px;min-width:0;max-width:100%}
+#leave-credit-register .employee-search-field{position:relative;display:flex;align-items:center;min-width:0;width:100%}
+#leave-credit-register .search-icon{position:absolute;left:12px;width:17px;height:17px;max-width:17px;max-height:17px;flex:none;color:#6f86ae;pointer-events:none}
+#leave-credit-register #lc-search{box-sizing:border-box;width:100%;min-width:0;height:38px;min-height:38px;padding:0 12px 0 37px;border:1px solid #e0e7f3;border-radius:9px;color:#203b67;background:#f6f8fc;font-size:12px;font-family:inherit}
+#leave-credit-register #lc-search:focus{border-color:#7295ce;background:#fff;box-shadow:0 0 0 3px #244b9a12;outline:none}
+#leave-credit-register .lc-year-field{position:relative;width:120px;min-width:0}
+#leave-credit-register .lc-year-field label{font-size:11px;color:#657997;font-weight:550}
+#leave-credit-register .lc-year-field .profile-select-trigger,#leave-credit-register .lc-year-field>select{box-sizing:border-box;width:100%;height:38px;min-height:38px;margin-top:5px;padding:0 11px;border:1px solid #e0e7f3;border-radius:9px;background:#f6f8fc;color:#243e68;font-family:inherit;font-size:12px;font-weight:600;box-shadow:none;transition:background-color .18s,border-color .18s,color .18s}
+#leave-credit-register .lc-year-field .profile-select-trigger:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2}
+#leave-credit-register .profile-select-menu{scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+#leave-credit-register .profile-select-menu::-webkit-scrollbar{width:5px;height:5px}
+#leave-credit-register .profile-select-menu::-webkit-scrollbar-thumb{background:#b8c6dd;border-radius:999px}
+#leave-credit-register .profile-select-menu::-webkit-scrollbar-track{background:transparent}
+.workspace #leave-credit-register .lc-directory-table{min-width:480px}
+#leave-credit-register .lc-col-number{width:70px}
+#leave-credit-register .lc-col-category{width:25%}
+#leave-credit-register .lc-col-action{width:90px}
+.workspace #leave-credit-register .profile-table :is(th,td):first-child{text-align:center}
+.workspace #leave-credit-register .profile-table .actions-column{width:90px;min-width:90px;max-width:90px;text-align:center}
+.workspace #leave-credit-register .profile-table .directory-action-cell{text-align:center}
+.workspace #leave-credit-register .profile-table tr[data-credit-employee]>td:not(.directory-action-cell){cursor:pointer}
+.workspace #leave-credit-register .profile-table tbody tr.lc-selected,.workspace #leave-credit-register .profile-table tbody tr.lc-selected .directory-action-cell{background:#dbe7f7}
+.workspace #leave-credit-register .profile-table tbody tr.lc-selected .employee-name-cell strong{color:#0755c5;text-shadow:0 0 7px rgba(25,102,231,.22)}
+.workspace #leave-credit-register .profile-table tbody tr.lc-selected .name-avatar{background:#afcdf5;color:#154c99}
+#leave-credit-register #lc-register-error{color:#9b3345;font-size:12px}
+#leave-credit-dialog{width:min(680px,calc(100vw - 28px));max-height:calc(100dvh - 32px)}
+#leave-credit-dialog[open]{animation:lc-credit-enter .22s cubic-bezier(.2,.75,.25,1)}
+@keyframes lc-credit-enter{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:none}}
+#leave-credit-dialog .lc-header{gap:12px}
+#leave-credit-dialog .lc-modal-identity{display:flex;align-items:center;gap:10px;min-width:0}
+#leave-credit-dialog .lc-modal-identity .name-avatar{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:10px;background:#e2ebfa;color:#31599b;font-size:13px;font-weight:650}
+#leave-credit-dialog .lc-modal-identity h2{overflow-wrap:anywhere}
+#leave-credit-dialog #lc-subtitle{margin:3px 0 0;font-size:11px;color:#657997}
+#leave-credit-dialog .lc-page-actions{display:flex;align-items:center;gap:5px;flex:none}
+#leave-credit-dialog .lc-icon-button[aria-expanded=true]{background:#dce7f8;color:#244b9a}
+#leave-credit-dialog .lc-body{max-height:calc(100dvh - 130px);padding:14px 19px 18px}
+
+#leave-credit-dialog .lc-balances #lc-mandatory-value{margin:0;font-size:20px;line-height:1.15;font-weight:680}
+#leave-credit-dialog .lc-mandatory-card progress{width:100%;height:5px;margin:2px 0;accent-color:#3155a0}
+#leave-credit-dialog .lc-mandatory-card small{line-height:1.4;overflow-wrap:anywhere}
+#leave-credit-dialog :is(#lc-form,#lc-forced-form){margin-top:9px;padding:12px;border-radius:10px;background:#edf3fb}
+#leave-credit-dialog #lc-form .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#leave-credit-dialog #lc-error{padding:0 19px 8px}
+@media(max-width:480px){#leave-credit-dialog #lc-form .lc-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#leave-credit-dialog[open]{animation:none}}
+
+/* Single-page leave credit overview: use the existing picker menu and
+   the same translucent panel surfaces as the rest of Leave Management. */
+#leave-credit-register{overflow:auto;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+#leave-credit-register .lc-filter-row{display:flex;align-items:flex-end;gap:12px;flex:none;margin:0 0 16px;flex-wrap:wrap}
+#leave-credit-register .lc-employee-field{position:relative;flex:0 1 430px;min-width:0}
+#leave-credit-register .lc-filter-row label{display:block;font-size:11px;color:#657997;font-weight:550}
+#leave-credit-register .lc-filter-row .profile-select-trigger,#leave-credit-register .lc-filter-row select{box-sizing:border-box;width:100%;min-width:0;height:38px;min-height:38px;margin-top:5px;padding:0 11px;border:1px solid #e0e7f3;border-radius:9px;background:#f6f8fc;color:#243e68;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;box-shadow:none;transition:background-color .18s,border-color .18s,color .18s}
+#leave-credit-register .lc-filter-row .profile-select-trigger{font-family:inherit;font-size:12px;font-weight:600}
+#leave-credit-register .lc-filter-row .profile-select-trigger:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:#e3edfc;border-color:#a5bce2}
+#leave-credit-register .lc-register-status{margin:0;color:#657997;font-size:12px}
+#leave-credit-register .lc-register-status:empty{display:none}
+#leave-credit-register #leave-credit-dialog{position:relative;inset:auto;margin:0;width:100%;max-width:none;max-height:none;box-sizing:border-box;border:0;border-radius:12px;background:#f3f7fd99;box-shadow:none;overflow:visible;flex:none}
+#leave-credit-register #leave-credit-dialog[hidden]{display:none!important}
+#leave-credit-register #leave-credit-dialog .lc-header{padding:14px 16px;border-bottom:1px solid #dce6f3}
+#leave-credit-register #leave-credit-dialog .lc-body{max-height:none;overflow:visible;padding:14px 16px 16px}
+#leave-credit-register #leave-credit-dialog .lc-balances{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 10px;gap:10px}
+#leave-credit-register #leave-credit-dialog .lc-balances>div{background:#eaf0fa;border:0;border-radius:10px;padding:13px;min-height:76px}
+#leave-credit-register #leave-credit-dialog .lc-balances strong,#leave-credit-register #leave-credit-dialog #lc-mandatory-value{font-size:23px;font-weight:680;line-height:1.2}
+#leave-credit-register #leave-credit-dialog .lc-balances small{line-height:1.4}
+#leave-credit-register #leave-credit-dialog .lc-overview-panel{background:#eaf0fa}
+#leave-credit-register #leave-credit-dialog :is(#lc-settings,#lc-form,#lc-forced-form){background:#e7eef9}
+@media(max-width:740px){#leave-credit-register .lc-employee-field{flex:1 1 200px}#leave-credit-register #leave-credit-dialog .lc-balances{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){#leave-credit-register #leave-credit-dialog .lc-balances{grid-template-columns:1fr}}
+
+
+/* Shared Attendance KPI glass and motion are defined in workspace.css.
+   Only grid dimensions and credit-specific colors differ here. */
+.workspace .content-shell .page #leave-credit-register{padding:20px 22px}
+#leave-credit-register .lc-page-header{margin-bottom:13px}
+#leave-credit-register .lc-filter-row{max-width:none;margin-bottom:18px;gap:12px}
+#leave-credit-register .lc-employee-field{flex:0 1 365px;min-width:0}
+#leave-credit-register .lc-category-field{position:relative;flex:0 1 158px;min-width:0}
+#leave-credit-register .lc-year-field{flex:0 0 110px;width:110px}
+#leave-credit-register .lc-filter-row .profile-select-field{max-width:100%}
+#leave-credit-register .lc-filter-row :is(.profile-select-trigger,select){height:38px;min-height:38px;background:rgba(255,255,255,.76);border:1px solid #dbe5f2;border-radius:9px;color:#243e68;box-shadow:inset 0 1px 0 #ffffffa8,0 2px 5px #31578b0c;transition:background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease}
+#leave-credit-register .lc-filter-row :is(.profile-select-trigger,select):not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:#f9fbff;border-color:#b5c9e5;color:#1555d6;box-shadow:0 2px 7px #31578b14}
+#leave-credit-register .lc-filter-row .profile-select-trigger[data-empty=true]{color:#687e9e}
+#leave-credit-register .lc-filter-row .profile-select-trigger svg{color:#315f9c}
+.workspace #leave-credit-register #lc-settings-toggle{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;align-self:flex-end;width:auto;height:38px;min-height:38px;flex:0 0 auto;padding:0 12px;gap:8px;cursor:pointer;white-space:nowrap}
+#leave-credit-register #lc-settings-toggle svg{width:19px;height:19px}
+
+.workspace #leave-credit-register #lc-settings-toggle:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+#leave-credit-register #lc-settings-toggle:disabled{opacity:.45;cursor:default}
+@media(max-width:740px){#leave-credit-register .lc-employee-field{flex:1 1 100%}#leave-credit-register .lc-category-field{flex:1 1 120px}#leave-credit-register .lc-year-field{flex:0 1 100px}}
+@media(prefers-reduced-motion:reduce){#leave-credit-register .lc-filter-row :is(.profile-select-trigger,select),.workspace #leave-credit-register #lc-settings-toggle{transition:none}}
+#leave-credit-register #leave-credit-dialog{width:100%;max-width:none;background:transparent;border-radius:0;box-shadow:none}
+#leave-credit-register #leave-credit-dialog .lc-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 16px;border:0;border-radius:11px;background:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 #ffffff80,0 2px 8px #31578b10}
+#leave-credit-register #leave-credit-dialog .lc-modal-identity h2{font-size:15px;font-weight:700;color:#203b66;letter-spacing:-.015em;line-height:1.25}
+#leave-credit-register #leave-credit-dialog .lc-modal-identity{gap:14px;flex:1;min-width:0}
+#leave-credit-register #leave-credit-dialog .lc-modal-identity .name-avatar{width:39px;height:39px;flex:0 0 39px;background:#dbe8fa;color:#365b8e;border:0;border-radius:10px;font-size:13px;font-weight:700;box-shadow:none}
+#leave-credit-register .lc-verification{font-size:11px;font-weight:600;color:#805f2d;background:#f7e8cbb0;padding:5px 9px;border-radius:8px;white-space:nowrap;flex:none}
+#leave-credit-register .lc-verification[data-state=recorded]{background:#d9eae5;color:#376e5d}
+#leave-credit-register #leave-credit-dialog .lc-body{padding:15px 0 0;overflow:visible}
+#leave-credit-register #leave-credit-dialog .lc-balances{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;margin:0;padding:4px}
+.workspace #leave-credit-register .lc-balances>.live-kpi{display:grid;grid-column:span 3;grid-template-columns:minmax(0,1fr) 34px;grid-template-rows:minmax(0,1fr);align-items:center;justify-content:stretch;gap:10px;height:auto;min-height:82px;padding:12px 14px;cursor:pointer}
+.workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]){grid-column:span 4;min-height:88px}
+.workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi{grid-column:span 4}
+.workspace #leave-credit-register .live-kpi .kpi-text{grid-column:1;grid-row:1;min-width:0;gap:4px;align-self:center;text-align:left}
+.workspace #leave-credit-register .live-kpi .kpi-icon{grid-column:2;grid-row:1;align-self:center;justify-self:end;width:34px;height:34px;border-radius:9px;margin:0}
+.workspace #leave-credit-register .live-kpi .kpi-icon svg{width:24px;height:24px;max-width:24px;max-height:24px}
+.workspace #leave-credit-register .live-kpi .lc-credit-label{white-space:normal;line-height:1.25;font-size:11.5px}
+.workspace #leave-credit-register .live-kpi strong,.workspace #leave-credit-register .live-kpi #lc-mandatory-value{font-size:25px;line-height:1.1;margin:0;font-weight:700;color:#1b2e4e}
+.workspace #leave-credit-register .live-kpi:not(:is([aria-pressed=true],:hover,:focus-visible))[data-state=empty] strong{color:#8193aa}
+.workspace #leave-credit-register .live-kpi .lc-credit-status{font-size:10px;font-weight:500;color:#647b98}
+.workspace #leave-credit-register .live-kpi:not(:is([aria-pressed=true],:hover,:focus-visible)):is([data-state=review],[data-state=provisional]) .lc-credit-status{color:#8a642d}
+.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible) :is(small,strong,#lc-mandatory-value){color:#fff}
+
+.workspace #leave-credit-register .live-kpi[data-bucket=vacation]{--status-color:#426da9;--count-bright:#246bb6;--card-start:#254b91;--card-end:#306da1}
+.workspace #leave-credit-register .live-kpi[data-bucket=sick]{--status-color:#367e67;--count-bright:#16805c;--card-start:#185d49;--card-end:#267e72}
+.workspace #leave-credit-register .live-kpi[data-bucket=mandatory]{--status-color:#956e20;--count-bright:#a36a0c;--card-start:#805518;--card-end:#9b6b29}
+.workspace #leave-credit-register .live-kpi[data-bucket=wellness]{--status-color:#317d84;--count-bright:#237b80;--card-start:#215d67;--card-end:#347d89}
+.workspace #leave-credit-register .live-kpi[data-bucket=special_privilege]{--status-color:#625b99;--count-bright:#7050b9;--card-start:#51418c;--card-end:#7861aa}
+.workspace #leave-credit-register .live-kpi[data-bucket=solo_parent]{--status-color:#527eb9;--count-bright:#2866be;--card-start:#294a80;--card-end:#386ca3}
+.workspace #leave-credit-register .live-kpi[data-bucket=emergency]{--status-color:#ac4962;--count-bright:#c02e55;--card-start:#923252;--card-end:#b64b60}
+.workspace #leave-credit-register .live-kpi progress{width:min(110px,100%);height:4px;margin:0;accent-color:var(--status-color)}
+.workspace #leave-credit-register .live-kpi progress[hidden]{display:none!important}
+#leave-credit-dialog #lc-settings-dialog{width:min(490px,calc(100vw - 28px));max-height:calc(100dvh - 32px);background:#f7f9fd;border:0;border-radius:16px;padding:0;overflow:hidden}
+#lc-settings-dialog .lc-settings-head{padding:15px 18px;flex:none;justify-content:space-between}
+#lc-settings-dialog .lc-settings-head h2{font-size:16px;margin:0;color:#243b65}
+#lc-settings-dialog .lc-settings-head p{margin:4px 0 0;font-size:11px;color:#657997}
+#lc-settings-dialog .lc-settings-body{padding:12px 18px 16px;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+#leave-credit-dialog #lc-settings-dialog #lc-settings{padding:0;margin:0;background:transparent}
+#lc-settings-dialog .lc-overview-actions{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+#lc-settings-dialog .lc-overview-actions .button{min-height:30px;font-size:11px}
+#lc-settings-dialog .lc-overview-actions .button[aria-expanded=true]{background:#244b9a;color:#fff}
+#leave-credit-dialog #lc-settings-dialog :is(#lc-form,#lc-forced-form){margin:0;padding:0;border:0;background:transparent}
+#lc-settings-dialog .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#lc-settings-dialog .lc-grid label{min-width:0}
+#lc-settings-dialog .lc-grid input:not([type=checkbox]),#lc-settings-dialog .profile-select-trigger,#lc-settings-dialog .travel-date-control{background:#e9eff9;border:0;border-radius:8px;min-height:34px;height:34px}
+#lc-settings-dialog input[type=checkbox]{width:14px;height:14px;min-height:14px;margin:0 5px 0 0;vertical-align:middle;accent-color:#244b9a}
+#lc-settings-dialog .lc-actions{justify-content:flex-end;margin-top:12px}
+#lc-settings-dialog #lc-error{padding:8px;margin:10px 0 0}
+#lc-settings-dialog #lc-reconcile-overview{margin:0 0 10px;background:#eaf0fa}
+@media(max-width:1040px){.workspace #leave-credit-register .lc-balances>.live-kpi{grid-column:span 6}}
+@media(max-width:740px){.workspace .content-shell .page #leave-credit-register{padding:14px}.workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),.workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi{grid-column:span 6}}
+@media(max-width:460px){.workspace #leave-credit-register .lc-balances>.live-kpi,.workspace #leave-credit-register .lc-balances.lc-has-primary>.live-kpi:is([data-bucket=vacation],[data-bucket=sick],[data-bucket=mandatory]),.workspace #leave-credit-register .lc-balances:not(.lc-has-primary)>.live-kpi{grid-column:span 12}#lc-settings-dialog .lc-grid{grid-template-columns:1fr}}
+
+#leave-credit-register .lc-filter-row{width:100%;box-sizing:border-box}
+#leave-credit-register #leave-credit-dialog .lc-balances{gap:18px;padding:6px 0 14px}
+@media(prefers-reduced-motion:reduce){.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible){transform:none}}
+
+@media(max-width:620px){#leave-credit-register #leave-credit-dialog .lc-header{align-items:flex-start;flex-wrap:wrap}#leave-credit-register #leave-credit-dialog .lc-page-actions{margin-left:auto}}
+
+/* Category/year are already in the filters; keep the identity header concise. */
+#leave-credit-register #leave-credit-dialog .lc-modal-identity>div{min-width:0}
+#leave-credit-register #lc-settings-toggle span{color:inherit;font:inherit}
+@media(max-width:740px){#leave-credit-register #lc-settings-toggle{margin-left:auto}}
+
+#lc-settings-dialog .lc-settings-head{display:flex;align-items:center}
+#lc-settings-dialog #lc-history-toggle{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:transparent;color:#536781;cursor:pointer;transition:background .18s,color .18s}
+#lc-settings-dialog #lc-history-toggle:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:#e3edfa;color:#1555d6}
+#lc-settings-dialog .lc-undo-action{border:0;border-radius:7px;background:#e6edf9;color:#345781;padding:5px 7px;cursor:pointer;font:inherit;white-space:nowrap}
+#lc-settings-dialog .lc-undo-action:hover{color:#a13b4e;background:#f8e6e8}
+#lc-settings-dialog .lc-reversed{color:#8493a8}
+#lc-settings-dialog .lc-history-wrap{overflow:auto}
+#lc-settings-dialog #lc-history table{width:100%;font-size:11px;border-collapse:collapse}
+#lc-settings-dialog #lc-history :is(th,td){padding:7px 5px;text-align:left;border-bottom:1px solid #dce6f3}
+
+#lc-settings-dialog .lc-settings-toolbar{display:flex;justify-content:flex-end;align-items:center;min-height:30px;margin:0 0 7px}
+#lc-settings-dialog #lc-history-toggle{width:30px;height:30px;background:#e9eff9}
+#lc-settings-dialog #lc-settings-close{flex:none}
+#leave-credit-dialog #lc-settings-dialog #lc-form .lc-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px 12px}
+#lc-settings-dialog #lc-type-field{min-width:0;position:relative}
+#lc-settings-dialog #lc-type-field .profile-select-trigger{width:100%;min-width:0;text-align:left}
+#lc-settings-dialog #lc-type-field .profile-select-trigger span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lc-settings-dialog #lc-adjust-note{margin-top:8px}
+@media(max-width:480px){#leave-credit-dialog #lc-settings-dialog #lc-form .lc-grid{grid-template-columns:1fr}}
+
+
+/* Equal-width input columns. History belongs with the footer actions. */
+#leave-credit-dialog #lc-settings-dialog :is(#lc-form,#lc-forced-form) .lc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;align-items:end}
+#lc-settings-dialog .lc-settings-toolbar:empty{display:none}
+#lc-settings-dialog .lc-settings-toolbar:not(:empty){justify-content:flex-start;margin:10px 0 0}
+#lc-settings-dialog .lc-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}
+#lc-settings-dialog .lc-actions .button[type=submit]{margin-left:auto}
+#lc-settings-dialog #lc-history-toggle{display:inline-grid;place-items:center;width:34px;height:34px;flex:0 0 34px;margin:0;padding:0;border:0;border-radius:9px;background:#e9eff9;color:#536781;transition:background .18s,color .18s}
+#lc-settings-dialog #lc-history-toggle:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:#dce9fa;color:#1555d6}
+#lc-settings-dialog #lc-forced-status{margin:8px 0 6px;font-size:11px;line-height:1.4}
+#lc-settings-dialog #lc-forced-status:empty{display:none}
+@media(max-width:480px){#leave-credit-dialog #lc-settings-dialog :is(#lc-form,#lc-forced-form) .lc-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#lc-settings-dialog #lc-history-toggle{transition:none}}
+
+/* History is an internal view with explicit back navigation, not a disclosure. */
+#lc-settings-dialog .lc-settings-heading{display:flex;align-items:center;gap:9px;min-width:0}
+#lc-settings-dialog #lc-history-back{display:grid;place-items:center;width:31px;height:31px;flex:0 0 31px;padding:0;border:0;background:transparent;color:#345781;border-radius:9px;cursor:pointer;transition:background .2s,color .2s}
+#lc-settings-dialog #lc-history-back:not(:disabled):is(:hover,:focus-visible){background:#dbe7f7;color:#244b9a}
+#lc-settings-dialog #lc-history-back:disabled{opacity:.5;cursor:default}
+#lc-settings-dialog :is(#lc-history-back,#lc-history-toolbar,#lc-history)[hidden]{display:none!important}
+#lc-settings-dialog #lc-history{margin:0;padding:0;border:0;background:transparent}
+#lc-settings-dialog #lc-history .lc-history-wrap{margin:0}
+@media(prefers-reduced-motion:reduce){#lc-settings-dialog #lc-history-back{transition:none}}
+
+/* Routine adjustments use the automatically selected date; historical
+   corrections can reveal the original date control without extra clutter. */
+#lc-settings-dialog #lc-form .lc-balance-reason{grid-column:1 / -1}
+#lc-settings-dialog #lc-form .lc-actions{gap:7px}
+#leave-credit-register #leave-credit-dialog .lc-balances{padding-inline:6px}
+.workspace #leave-credit-register .lc-balances>.live-kpi:is([aria-pressed=true],:hover,:focus-visible){transform:scale(1.015)}
+
+@media(prefers-reduced-motion:reduce){.workspace #leave-credit-register .lc-balances>.live-kpi:is([aria-pressed=true],:hover,:focus-visible){transform:none}}
+
+#leave-credit-register #lc-july-open{margin-left:auto;align-self:flex-end;min-height:38px;padding:0 12px;white-space:nowrap}
+.workspace #leave-credit-register #lc-settings-toggle{margin-left:0}
+#lc-july-dialog{width:min(560px,calc(100vw - 30px));max-height:calc(100dvh - 32px);border:0;border-radius:16px;padding:0;background:#f7f9fd;overflow:hidden}
+#lc-july-dialog .lc-settings-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px}
+#lc-july-dialog h2{font-size:16px;margin:0;color:#243b65}
+#lc-july-dialog .lc-settings-body{padding:12px 18px 16px;max-height:65vh;overflow:auto}
+#lc-july-dialog p{font-size:12px;color:#536d90;margin:0 0 10px}
+#lc-july-dialog #lc-july-error{color:#9b3345}
+#lc-july-dialog table{border-collapse:collapse;width:100%;font-size:12px}
+#lc-july-dialog :is(th,td){padding:8px 6px;border-bottom:1px solid #dce6f3;text-align:left}
+#lc-july-dialog #lc-july-issues{margin-top:10px}
+#lc-july-dialog .lc-actions{display:flex;justify-content:flex-end;margin-top:14px}
+#lc-july-dialog .preview-close{display:grid;place-items:center;border:0;border-radius:50%;width:32px;height:32px;background:#f8e5eb;color:#b42d4e;cursor:pointer}
+
+
+/* Contrast stays distinct on both glass states. The used fill is opaque:
+   alpha blending a white fill over a pale track made every segment look full. */
+.workspace #leave-credit-register .live-kpi .lc-credit-segments{display:flex;gap:3px;width:max-content;max-width:100%;margin-top:3px;min-height:5px;pointer-events:none}
+.workspace #leave-credit-register .live-kpi .lc-credit-segment{display:block;flex:0 1 27px;width:27px;min-width:0;height:5px;border-radius:3px;background:#8dbeb1;box-shadow:none;overflow:hidden;transition:background-color .25s ease,box-shadow .25s ease}
+.workspace #leave-credit-register .live-kpi .lc-credit-used{display:block;height:100%;background:#435a73;border-radius:2px;transition:background-color .25s ease}
+.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .lc-credit-segment{background:#203c4c;box-shadow:inset 0 0 0 1px #b6e4d7}
+.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .lc-credit-used{background:#ffffff}
+.workspace #leave-credit-register .live-kpi #lc-mandatory-progress[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.workspace #leave-credit-register .live-kpi :is(.lc-credit-segment,.lc-credit-used){transition:none}}
+
+/* Conditional leave is not an empty numeric balance or a grant of credits. */
+.workspace #leave-credit-register .lc-credit-card .kpi-text > .lc-conditional-value{display:block;font-size:14px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:#314967;overflow-wrap:anywhere;transition:color .3s ease}
+.workspace #leave-credit-register .lc-credit-card:is([aria-pressed=true],:hover,:focus-visible) .kpi-text > .lc-conditional-value{color:#fff}
+
+/* Shared upper-right icon layout for all leave credit cards. */
+.workspace #leave-credit-register .lc-balances>.live-kpi.lc-credit-card{
+  grid-template-columns:minmax(0,1fr) 28px;column-gap:8px;align-items:start;
+}
+.workspace #leave-credit-register .lc-balances>.lc-credit-card .kpi-icon{
+  grid-column:2;grid-row:1;align-self:start;justify-self:end;width:28px;height:28px;border-radius:8px;margin:0;
+}
+.workspace #leave-credit-register .lc-balances>.lc-credit-card .kpi-icon svg{
+  width:20px;height:20px;max-width:20px;max-height:20px;
+}
+.workspace #leave-credit-register .lc-balances>.lc-credit-card .kpi-text{
+  align-self:start;justify-self:stretch;gap:5px;min-width:0;
+}
+.workspace #leave-credit-register .lc-balances>.lc-credit-card .lc-credit-status{
+  white-space:normal;line-height:1.35;
+}
+.workspace #leave-credit-register .lc-credit-card .kpi-text > .lc-conditional-value{
+  line-height:1.35;
+}
+.workspace #leave-credit-register .lc-credit-card .lc-conditional-value + .lc-credit-status{
+  font-weight:400;line-height:1.4;white-space:normal;
+}
+.workspace #leave-credit-register .lc-credit-card:is([aria-pressed=true],:hover,:focus-visible) .lc-conditional-value + .lc-credit-status{
+  color:rgba(255,255,255,.88);
+}
+
+/* Leave credits: full-width, equal card tracks on wide panels.
+   Respond to available content width, not the viewport or sidebar width. */
+#leave-credit-register #lc-detail{
+  container:leave-credit-layout / inline-size;
+}
+#leave-credit-register #leave-credit-dialog .lc-balances{
+  width:100%;
+  max-width:none;
+  min-width:0;
+  box-sizing:border-box;
+  margin:0;
+  padding:5px 0 12px;
+  gap:10px;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));
+  align-items:stretch;
+}
+.workspace #leave-credit-register #lc-balances>.live-kpi.lc-credit-card{
+  grid-column:auto;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto;
+  box-sizing:border-box;
+  min-width:0;
+  height:auto;
+  min-height:100px;
+  padding:11px 12px;
+  gap:0;
+  align-items:start;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-icon{
+  position:absolute;
+  top:11px;
+  right:12px;
+  width:23px;
+  height:23px;
+  border-radius:7px;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-icon svg{
+  width:17px;
+  height:17px;
+  max-width:17px;
+  max-height:17px;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-text{
+  grid-column:1;
+  grid-row:1;
+  width:100%;
+  min-width:0;
+  gap:5px;
+  justify-content:flex-start;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-label{
+  width:100%;
+  box-sizing:border-box;
+  padding-right:28px;
+  min-height:23px;
+  white-space:normal;
+  overflow-wrap:break-word;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-status{
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-segments{
+  max-width:100%;
+}
+@container leave-credit-layout (min-width:1100px){
+  #leave-credit-register #leave-credit-dialog .lc-balances{
+    grid-template-columns:repeat(7,minmax(0,1fr));
+  }
+  .workspace #leave-credit-register #lc-balances>.lc-credit-card{
+    min-height:110px;
+    padding:10px;
+  }
+  .workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-icon{
+    top:10px;
+    right:10px;
+  }
+  .workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-label{
+    min-height:2.5em;
+    padding-right:27px;
+  }
+}
+/* At intermediate widths, balance seven cards across 4 + 3
+   instead of leaving a single orphan card or empty right gutter. */
+@container leave-credit-layout (min-width:740px) and (max-width:1099.99px){
+  #leave-credit-register #leave-credit-dialog .lc-balances{
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+  #leave-credit-register #leave-credit-dialog .lc-balances:has(>.lc-credit-card:nth-child(7):last-child){
+    grid-template-columns:repeat(12,minmax(0,1fr));
+  }
+  .workspace #leave-credit-register #lc-balances:has(>.lc-credit-card:nth-child(7):last-child)>.live-kpi.lc-credit-card{
+    grid-column:span 3;
+  }
+  .workspace #leave-credit-register #lc-balances:has(>.lc-credit-card:nth-child(7):last-child)>.live-kpi.lc-credit-card:nth-child(n+5){
+    grid-column:span 4;
+  }
+}
+@container leave-credit-layout (max-width:739.99px){
+  #leave-credit-register #leave-credit-dialog .lc-balances{
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));
+  }
+}
+
+/* Keep employee identification compact without reducing credit readability. */
+#leave-credit-register #leave-credit-dialog .lc-header{padding:10px 14px}
+#leave-credit-register #leave-credit-dialog .lc-modal-identity{gap:12px}
+#leave-credit-register #leave-credit-dialog .lc-modal-identity h2{font-size:14px;font-weight:650}
+#leave-credit-register #leave-credit-dialog .lc-modal-identity .name-avatar{width:36px;height:36px;flex:0 0 36px}
+
+/* July verification: readable outcomes, no empty table. */
+#lc-july-dialog .lc-history-wrap[hidden]{display:none!important}
+#lc-july-dialog #lc-july-issues{display:grid;gap:9px;margin-top:10px}
+#lc-july-dialog #lc-july-issues:empty{display:none}
+#lc-july-dialog .lc-july-retained{padding:9px 11px;border-radius:8px;background:#e4eee9;color:#366b57;margin:0}
+#lc-july-dialog .lc-july-issue-group{padding:10px 12px;border-radius:8px;background:#eaf0f9;color:#344e70}
+#lc-july-dialog .lc-july-issue-group strong{font-size:12px;font-weight:650}
+#lc-july-dialog .lc-july-issue-group p{font-size:11px;margin:4px 0 6px;line-height:1.45}
+#lc-july-dialog .lc-july-issue-group ul{margin:0;padding-left:17px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+
+/* Compact card hierarchy: anchor icons to the card itself, not an implicit grid track. */
+.workspace #leave-credit-register #lc-balances>.live-kpi.lc-credit-card{
+  position:relative;
+  min-height:98px;
+  padding:10px 12px;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto;
+  align-content:start;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-icon{
+  position:absolute;
+  grid-area:auto;
+  inset:10px 12px auto auto;
+  margin:0;
+  width:23px;
+  height:23px;
+  align-self:start;
+  justify-self:end;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-text{
+  gap:4px;
+  align-self:start;
+}
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-label{
+  min-height:23px;
+  line-height:1.25;
+  padding-right:28px;
+}
+@container leave-credit-layout (min-width:1100px){
+  .workspace #leave-credit-register #lc-balances>.live-kpi.lc-credit-card{
+    padding:10px;
+  }
+  .workspace #leave-credit-register #lc-balances>.lc-credit-card .kpi-icon{
+    inset:10px 10px auto auto;
+  }
+  .workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-label{
+    min-height:2.5em;
+    padding-right:27px;
+  }
+}
+.workspace #leave-credit-register #lc-settings-toggle{margin-left:auto}
+#lc-settings-dialog .lc-july-settings-access{
+  display:flex;
+  justify-content:flex-start;
+  margin-top:12px;
+  padding-top:9px;
+  border-top:1px solid #dce6f3;
+}
+#lc-settings-dialog .lc-july-settings-access[hidden]{display:none!important}
+#leave-credit-register #lc-settings-dialog #lc-july-open{
+  margin:0;
+  min-height:30px;
+  padding:4px 9px;
+  font-size:11px;
+  font-weight:600;
+  color:#536d90;
+  background:transparent;
+  border:0;
+  box-shadow:none;
+  border-radius:7px;
+}
+#leave-credit-register #lc-settings-dialog #lc-july-open:not(:disabled):is(:hover,:focus-visible){
+  background:#e1eaf7;
+  color:#244b9a;
+}
+
+/* Hide routine metadata only; unresolved values and reconciliation notes remain readable. */
+.workspace #leave-credit-register #lc-balances>.lc-credit-card .lc-credit-status[hidden]{display:none!important}
+
+
+/* Case-specific leave benefits are always visible and presented as status cards. */
+#leave-credit-register .lc-case-benefits[hidden]{display:none!important}
+#leave-credit-register .lc-case-benefits{
+  margin:16px 0 0;
+  padding:12px 14px;
+  border-radius:12px;
+  background:rgba(255,255,255,.36);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 6px 18px rgba(49,87,139,.08);
+}
+
+#leave-credit-register .lc-case-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding-bottom:9px;
+  border-bottom:1px solid #dce6f3;
+}
+
+#leave-credit-register .lc-case-head-copy h3{
+  margin:0;
+  font-size:16px;
+  font-weight:700;
+  color:#28436a;
+}
+
+#leave-credit-register .lc-case-head-copy p{
+  margin:4px 0 0;
+  font-size:12px;
+  color:#68809f;
+}
+
+#leave-credit-register .lc-case-count{
+  flex:none;
+  align-self:center;
+  padding:5px 10px;
+  border-radius:999px;
+  background:#e9f1fb;
+  color:#4a678e;
+  font-size:11px;
+  font-weight:650;
+}
+
+#leave-credit-register .lc-case-list{
+  display:grid;
+  grid-template-columns:repeat(var(--lc-case-columns,1),minmax(0,1fr));
+  gap:10px;
+  align-items:start;
+  margin-top:10px;
+}
+#leave-credit-register .lc-case-column{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  gap:10px;
+}
+#leave-credit-register .lc-case-column>.lc-case-card{flex:none;width:100%}
+
+#leave-credit-register .lc-case-card{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  box-sizing:border-box;
+  min-width:0;
+  min-height:44px;
+  border-radius:10px;
+  padding:10px 11px;
+  background:rgba(255,255,255,.5);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 4px 14px rgba(49,87,139,.06);
+  border:1px solid rgba(210,224,242,.7);
+}
+
+#leave-credit-register .lc-case-card[data-state=ongoing]{
+  border-color:#9fd6bf;
+}
+
+#leave-credit-register .lc-case-card[data-state=scheduled]{
+  border-color:#aac4ea;
+}
+
+#leave-credit-register .lc-case-card[data-state=pending],
+#leave-credit-register .lc-case-card[data-state=recommended],
+#leave-credit-register .lc-case-card[data-state=needs_review]{
+  border-color:#e6cf95;
+}
+
+#leave-credit-register .lc-case-card[data-state=disapproved],
+#leave-credit-register .lc-case-card[data-state=cancelled]{
+  border-color:#e5b2be;
+}
+
+#leave-credit-register .lc-case-card-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+
+#leave-credit-register .lc-case-name{
+  font-size:13px;
+  color:#294361;
+  line-height:1.35;
+}
+
+#leave-credit-register .lc-case-card-body{
+  margin-top:8px;
+  display:grid;
+  gap:10px;
+}
+
+#leave-credit-register .lc-case-summary{
+  margin:0;
+  font-size:12px;
+  line-height:1.5;
+  color:#5d7492;
+}
+
+#leave-credit-register .lc-case-state{
+  flex:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:21px;
+  box-sizing:border-box;
+  padding:3px 8px;
+  border-radius:999px;
+  font-size:10.5px;
+  font-weight:650;
+  background:#edf3fb;
+  color:#5f7693;
+  text-align:center;
+}
+
+#leave-credit-register .lc-case-state[data-state=ongoing]{
+  background:#e4f3ec;
+  color:#2d7a60;
+}
+
+#leave-credit-register .lc-case-state[data-state=scheduled]{
+  background:#e8f0fb;
+  color:#34649d;
+}
+
+#leave-credit-register .lc-case-state[data-state=pending],
+#leave-credit-register .lc-case-state[data-state=recommended],
+#leave-credit-register .lc-case-state[data-state=needs_review]{
+  background:#f7f0df;
+  color:#956e20;
+}
+
+#leave-credit-register .lc-case-state[data-state=disapproved],
+#leave-credit-register .lc-case-state[data-state=cancelled]{
+  background:#f8e7ec;
+  color:#9b4c5d;
+}
+
+#leave-credit-register .lc-case-records{
+  display:grid;
+  gap:6px;
+  margin-top:8px;
+}
+
+#leave-credit-register .lc-case-record{
+  display:grid;
+  gap:4px;
+  padding:8px 9px;
+  border-radius:8px;
+  background:#eef4fb;
+}
+
+#leave-credit-register .lc-case-record-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:8px;
+  flex-wrap:wrap;
+}
+
+#leave-credit-register .lc-case-ref{
+  font-size:11px;
+  font-weight:700;
+  color:#3d587c;
+  letter-spacing:.01em;
+}
+
+#leave-credit-register .lc-case-record small{
+  font-size:11px;
+  color:#5c7493;
+}
+
+#leave-credit-register .lc-case-record progress{
+  width:100%;
+  height:5px;
+  accent-color:#398a72;
+}
+
+#leave-credit-register .lc-case-footnote{
+  margin:14px 0 0;
+  font-size:11px;
+  line-height:1.5;
+  color:#7187a2;
+}
+
+@container leave-credit-layout (max-width:760px){
+  #leave-credit-register .lc-case-head{
+    flex-direction:column;
+    align-items:flex-start;
+  }
+}
+
+/* Compact employee leave filing summary. Scope geometry to this form only;
+   preserve shared AJA/TO controls, calendar layout and credit register. */
+.workspace #leave-pilot-panel .aja-layout{gap:12px}
+.workspace #leave-pilot-panel .aja-side{gap:9px;grid-template-rows:auto minmax(min-content,1fr)}
+.workspace #leave-pilot-panel .aja-side .aja-summary-card{padding:10px 12px}
+.workspace #leave-pilot-panel .aja-side .aja-employee-summary h3{margin-bottom:6px}
+.workspace #leave-pilot-panel .aja-side .aja-person{margin-bottom:6px}
+.workspace #leave-pilot-panel .aja-side .filing-employee-meta{padding:7px 9px}
+.workspace #leave-pilot-panel .aja-side #leave-progress{margin:5px 0 6px;height:4px}
+.workspace #leave-pilot-panel .aja-side .leave-summary-ticket{
+  flex:1 0 auto;display:flex;flex-direction:column;gap:8px;padding:10px 11px;
+  align-content:start;align-items:stretch;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket dt{margin-bottom:2px;line-height:1.25}
+.workspace #leave-pilot-panel .leave-summary-caption{margin-bottom:2px;min-height:18px}
+.workspace #leave-pilot-panel .leave-summary-period{padding-top:0}
+.workspace #leave-pilot-panel .leave-summary-ticket .leave-summary-metrics{
+  min-height:0;padding:8px 10px;gap:8px;
+}
+.workspace #leave-pilot-panel .leave-summary-metrics>div{grid-template-rows:auto auto}
+.workspace #leave-pilot-panel .leave-summary-metrics dt{margin-bottom:3px}
+.workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-commutation{line-height:1.35}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary{
+  margin-top:0;padding-top:7px;
+}
+.workspace #leave-pilot-panel .lc-employee-summary .lc-credit-heading{font-size:11.5px;line-height:1.3;gap:5px}
+.workspace #leave-pilot-panel .lc-employee-summary .lc-credit-heading span{font-size:10px;text-align:right}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl{margin:5px 0 0;gap:6px}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dd{font-size:14px;line-height:1.25}
+.workspace #leave-pilot-panel .lc-employee-summary p{font-size:10.5px;line-height:1.25;margin:4px 0 0;color:#886820}
+.workspace #leave-pilot-panel .lc-employee-summary p[hidden]{display:none!important}
+.workspace #leave-pilot-panel #lc-forced-summary{margin-top:7px;padding-top:6px;border-top:1px solid #dce5f2}
+.workspace #leave-pilot-panel #lc-forced-summary[hidden],
+.workspace #leave-pilot-panel #leave-credit-summary[hidden]{display:none!important}
+/* Let notes use the remaining desktop panel height, after reserving
+   space for any required documents and computation/validation notices. */
+.workspace #leave-pilot-panel #leave-details-field{
+  flex:1 0 auto;min-height:0;
+}
+.workspace #leave-pilot-panel #leave-details-field textarea{
+  flex:1 0 110px;min-height:110px;height:110px;resize:vertical;
+}
+@media(max-width:1000px){
+  .workspace #leave-pilot-panel .aja-side{grid-template-rows:auto}
+  .workspace #leave-pilot-panel #leave-details-field{flex:0 0 auto}
+  .workspace #leave-pilot-panel #leave-details-field textarea{flex:0 0 auto;height:120px}
+}
+
+/* Keep the summary surface quiet; give the hypothetical balance a
+   distinct neutral pill, without suggesting approval or actual deduction. */
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary{
+  margin-top:0;padding:7px 0 0;border:0;border-top:1px solid #dce5f2;
+  border-radius:0;background:transparent;box-shadow:none;
+}
+.workspace #leave-pilot-panel .lc-employee-summary .lc-credit-heading{
+  font-size:12px;font-weight:700;color:#294361;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dd{
+  font-size:15px;font-weight:650;line-height:1.35;color:#293e5a;
+  font-variant-numeric:tabular-nums;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder:not(.lc-credit-text-value){
+  display:inline-flex;align-items:center;width:fit-content;max-width:100%;
+  box-sizing:border-box;justify-content:center;min-width:68px;
+  padding:2px 10px;border-radius:999px;background:rgba(106,121,139,.15);
+  color:#293e5a;font-weight:700;line-height:1.25;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder.lc-negative{
+  background:#f7e7e9;color:#9b3345;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dd.lc-credit-text-value{
+  font-size:12px;font-weight:600;color:#52688a;line-height:1.6;
+}
+.workspace #leave-pilot-panel #lc-forced-summary{
+  margin-top:7px;padding-top:6px;border-top:1px solid #dce5f2;
+}
+.workspace #leave-pilot-panel .lc-employee-summary .lc-report-info{
+  display:inline-flex;align-items:center;justify-content:center;position:relative;
+  width:18px;height:18px;flex:none;color:#856a37;cursor:help;border-radius:50%;
+}
+.workspace #leave-pilot-panel .lc-report-info[hidden]{display:none!important}
+.workspace #leave-pilot-panel .lc-report-info svg{width:16px;height:16px}
+.workspace #leave-pilot-panel .lc-report-info:focus-visible{outline:2px solid #6385bd;outline-offset:2px}
+.workspace #leave-pilot-panel .lc-report-info[data-tooltip]:is(:hover,:focus-visible)::after{
+  content:attr(data-tooltip);position:absolute;z-index:3;right:0;bottom:calc(100% + 5px);
+  width:min(195px,45vw);padding:7px 9px;border-radius:7px;
+  background:#29456d;color:#fff;box-shadow:0 4px 12px #14284e30;
+  font:500 11px/1.35 "Segoe UI",sans-serif;text-align:left;pointer-events:none;
+}
+
+/* Outcome controls use the existing review palette and cannot show while hidden. */
+#leave-review-dialog #leave-outcome-controls[hidden]{display:none!important}
+#leave-review-dialog #leave-outcome-controls{display:grid;gap:8px;min-width:0}
+#leave-review-dialog #leave-outcome-controls h4{margin:0;font-size:12px;color:#385780}
+#leave-review-dialog #leave-outcome-controls>label:not(.admin-aja-verification){font-size:11px;color:#52688a;font-weight:600}
+#leave-review-dialog #leave-outcome-note{box-sizing:border-box;width:100%;min-height:48px;padding:7px 9px;border:1px solid #dce5f1;border-radius:8px;background:#f7faff;color:#243e68;font:400 11px/1.45 "Segoe UI",sans-serif;resize:vertical}
+#leave-review-dialog #leave-outcome-controls .leave-hr-actions:has(#leave-outcome-confirm:not([hidden])){grid-template-columns:minmax(0,1fr)}
+#leave-credit-register .lc-case-state[data-state=utilization_confirmed]{background:#e4f3ec;color:#2d7a60}
+#leave-credit-register .lc-case-state[data-state=cancellation_requested]{background:#f7f0df;color:#956e20}
+
+/* Filing preview: distinguish the credit balance from annual compliance.
+   Compact key/value rows; no extra blue card or redundant helper paragraphs. */
+#leave-review-dialog .leave-preview-credit-group{display:grid;gap:5px;min-width:0}
+#leave-review-dialog .leave-preview-credit-group+.leave-preview-credit-group{border-top:1px solid #dce5f1;padding-top:8px;margin-top:2px}
+#leave-review-dialog .leave-preview-credit-group h4{font-size:12px;font-weight:700;color:#294361;margin:0 0 2px}
+#leave-review-dialog .leave-preview-credit-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1.35;font-size:11px;color:#52688a}
+#leave-review-dialog .leave-preview-credit-row>span{min-width:0;flex:1}
+#leave-review-dialog .leave-preview-credit-row>strong{font-size:11.5px;color:#293e5a;font-weight:650;text-align:right;font-variant-numeric:tabular-nums;max-width:55%;overflow-wrap:anywhere}
+#leave-review-dialog .leave-preview-credit-row>.leave-preview-credit-value{padding:2px 8px;background:rgba(106,121,139,.15);border-radius:999px}
+#leave-review-dialog .leave-preview-credit-row>.leave-preview-credit-value.is-negative{background:#f7e7e9;color:#9b3345}
+
+/* Shared glass treatment, with a top-layer tooltip so the scrolling review
+   sidebar cannot clip it. Align the info icon with the right-hand values. */
+#leave-review-dialog .leave-preview-group-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#leave-review-dialog .leave-preview-group-heading>.leave-preview-tooltip-trigger{margin-left:auto}
+#leave-review-dialog .leave-preview-tooltip-trigger{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:20px;height:20px;min-width:20px;min-height:20px;padding:0;border:0;border-radius:50%;
+  background:rgba(124,145,173,.12);color:#667b98;cursor:help;
+  transition:background .18s ease,color .18s ease,transform .18s ease;
+}
+#leave-review-dialog .leave-preview-tooltip-trigger svg{display:block;width:14px;height:14px}
+#leave-review-dialog .leave-preview-tooltip-trigger:not(:disabled):is(:hover,:focus-visible){
+  background:var(--picker-hover-tint,rgba(195,218,252,.38));color:#31588e;transform:translateY(-1px)
+}
+#leave-review-dialog .leave-preview-tooltip-trigger:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+#leave-review-dialog .leave-preview-tooltip-bubble{
+  position:fixed;inset:auto;margin:0;box-sizing:border-box;
+  width:max-content;max-width:min(235px,calc(100vw - 16px));padding:9px 11px;
+  border:1px solid var(--picker-edge,#ffffff40);border-radius:var(--picker-radius,12px);
+  background:var(--picker-surface,rgba(255,255,255,.44));
+  box-shadow:var(--picker-shadow,0 8px 24px rgba(24,43,73,.12));
+  -webkit-backdrop-filter:var(--picker-backdrop,blur(16px) saturate(135%));
+  backdrop-filter:var(--picker-backdrop,blur(16px) saturate(135%));
+  color:#304967;font:500 11px/1.45 "Segoe UI",sans-serif;white-space:normal;
+  overflow-wrap:anywhere;pointer-events:none;
+}
+#leave-review-dialog .leave-preview-tooltip-bubble:popover-open{animation:leaveCreditTipEnter .18s ease both}
+@keyframes leaveCreditTipEnter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){
+  #leave-review-dialog .leave-preview-tooltip-trigger{transition:none;transform:none!important}
+  #leave-review-dialog .leave-preview-tooltip-bubble:popover-open{animation:none}
+}
+
+/* Distinct status for unresolved cancellation requests. */
+:is(.admin-aja-status-chip,.aja-filing-status,#leave-review-status)[data-status="cancellation_requested"]{color:#e1b76d;background:rgba(202,147,63,.15);border-color:transparent}
+:is(.admin-aja-status-chip,.aja-filing-status,#leave-review-status)[data-status="cancellation_overdue"]{color:#f1a49d;background:rgba(222,92,81,.16);border-color:transparent}
+
+/* Preserve shared filing-table actions; allow longer leave status labels. */
+.workspace #leave-list-panel .leave-table.hr-filing-table col.leave-col-status{width:180px}
+.workspace #leave-list-panel .leave-table td :is(.aja-filing-status,.admin-aja-status-chip){white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;max-width:100%;line-height:15px}
+.workspace #leave-list-panel .leave-table td :is(.aja-filing-status,.admin-aja-status-chip)[data-status=cancellation_requested]{--filing-status-bg:#f3dfb8;--filing-status-ink:#805616;--filing-status-active:#a97627}
+.workspace #leave-list-panel .leave-table td :is(.aja-filing-status,.admin-aja-status-chip)[data-status=cancellation_overdue]{--filing-status-bg:#f1c7d3;--filing-status-ink:#92213f;--filing-status-active:#b13e5a}
+
+/* Match My AJA Filings and My Travel Orders at smaller viewport widths. */
+@media(max-width:1250px){
+  .workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-reference{width:145px}
+  .workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-filed{width:105px}
+  .workspace #leave-list-panel .leave-table:not(.hr-filing-table) .leave-col-dates{width:172px}
+}
+
+/* Deferred is a closed, unused filing, not a cancellation or approved usage. */
+:is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status)[data-status=deferred]{--filing-status-bg:#f3dfb8;--filing-status-ink:#805616;--filing-status-active:#a97627}
+#leave-credit-register .lc-case-state[data-state=deferred]{background:#f3dfb8;color:#805616}
+#leave-review-dialog #leave-defer-row[hidden],#leave-review-dialog #leave-defer-row [hidden]{display:none!important}
+#leave-review-dialog #leave-defer-row{display:flex;flex:0 0 auto;flex-direction:column;align-items:stretch;gap:6px;margin-top:auto;padding-top:6px;min-width:0}
+/* A single secondary action sits at the right edge, as with Return/Cancel.
+   A paired confirmation uses the same proportional grid as leave decisions. */
+#leave-review-dialog #leave-defer-row .admin-aja-review-actions{display:flex;flex:0 0 auto;justify-content:flex-end;align-items:center;flex-wrap:nowrap;gap:8px;padding:0}
+#leave-review-dialog #leave-defer-row .admin-aja-review-actions .button{flex:0 0 auto;width:auto;min-width:0;min-height:33px;height:33px;padding:0 14px;border-radius:8px;font-size:11px;font-weight:650;white-space:nowrap}
+#leave-review-dialog #leave-defer-row #leave-defer-start:not(:disabled){background:#f3e8d6;color:#805616;border:1px solid transparent;box-shadow:none}
+#leave-review-dialog #leave-defer-row #leave-defer-start:not(:disabled):is(:hover,:focus-visible){background:#eddcbd;color:#714b13;transform:translateY(-1px)}
+#leave-review-dialog .leave-deferred-result{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;line-height:1.4}
+#leave-review-dialog .leave-deferred-result strong{font-size:11px;color:#805616;font-weight:650}
+#leave-review-dialog .leave-deferred-result span{font-size:10.5px;color:#61718a;text-align:right;overflow-wrap:anywhere}
+
+
+/* Match the original Approve/Disapprove pair, including outcome and defer. */
+#leave-review-dialog :is(#leave-review-actions,#leave-outcome-controls) .filing-paired-actions:has(>button:not([hidden]) ~ button:not([hidden])),#leave-review-dialog #leave-review-actions.filing-paired-actions:has(>button:not([hidden]) ~ button:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+#leave-review-dialog :is(#leave-review-actions,#leave-outcome-controls) .filing-paired-actions>button,#leave-review-dialog #leave-review-actions.filing-paired-actions>button{width:100%;min-width:0;min-height:33px;height:33px;padding:0 5px;font-size:11px;font-weight:650;line-height:1.2;border-radius:8px;white-space:normal}
+
+#leave-review-dialog #leave-outcome-decline:not(:disabled){background:#f7edf1;color:var(--filing-danger-ink,#92213f);border:0;box-shadow:none}
+#leave-review-dialog #leave-outcome-decline:not(:disabled):is(:hover,:focus-visible){background:var(--filing-danger-soft,#f8e0e7);color:var(--filing-danger-ink,#92213f)}
+#leave-review-dialog #leave-outcome-controls{flex:0 0 auto}
+
+
+#leave-review-dialog #leave-defer-row{box-sizing:border-box}
+
+/* Keep the action row anchored. Only the note slot expands or collapses. */
+#leave-review-dialog #leave-defer-row{gap:0}
+
+/* Compact benefit cards: independent column flow, no equal-height rows. */
+#leave-credit-register .lc-case-filing-count{flex:none;color:#68809f;font-size:10.5px;font-weight:600}
+#leave-credit-register .lc-case-record-head{align-items:center}
+#leave-credit-register .lc-case-record .lc-case-duration{color:#385780;font-weight:600}
+#leave-credit-register .lc-case-name{min-width:0;overflow-wrap:break-word}
+#leave-credit-register .lc-case-state{max-width:55%;white-space:normal;line-height:1.25}
+
+
+/* Filed benefits keep exactly the same width as every other benefit tile. */
+#leave-credit-register .lc-case-card.lc-case-has-filings{justify-content:flex-start}
+#leave-credit-register .lc-case-has-filings>.lc-case-records{min-width:0;grid-template-columns:minmax(0,1fr)}
+#leave-credit-register .lc-case-record small{overflow-wrap:break-word}
+
+
+/* Compact exception editor inside the Sick Leave credit summary. */
+#leave-review-dialog .leave-adjust-trigger{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;min-height:25px;padding:4px 8px;border:0;border-radius:7px;background:rgba(125,164,218,.16);color:#315b98;font:600 11px/1.15 "Segoe UI",sans-serif;cursor:pointer;transition:background .18s,color .18s,transform .18s}
+#leave-review-dialog .leave-adjust-trigger svg{width:13px;height:13px;flex:none}
+#leave-review-dialog .leave-adjust-trigger:not(:disabled):is(:hover,:focus-visible),#leave-review-dialog .leave-adjust-trigger[data-expanded=true]{background:rgba(112,153,216,.25);color:#244b86}
+#leave-review-dialog .leave-adjust-trigger:not(:disabled):hover{transform:translateY(-1px)}
+#leave-review-dialog .leave-adjust-panel{display:grid;gap:7px;min-width:0;margin-top:5px;padding-top:8px;border-top:1px solid rgba(146,164,189,.24);animation:leave-adjust-reveal .18s ease-out}
+@keyframes leave-adjust-reveal{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+#leave-review-dialog .leave-adjust-top,#leave-review-dialog .leave-adjust-unused{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:11px;color:#52688a}
+#leave-review-dialog .leave-adjust-top>span{color:#294361;font-weight:650}
+#leave-review-dialog .leave-adjust-top>strong{color:#315b98;font-size:10.5px;font-variant-numeric:tabular-nums}
+#leave-review-dialog .leave-adjust-unused>strong{color:#497d61;font-size:11px}
+#leave-review-dialog .leave-adjust-hint,#leave-review-dialog .leave-adjust-note,#leave-review-dialog .leave-adjust-unpaid small{font-size:10.5px;line-height:1.35;color:#687b96}
+#leave-review-dialog .leave-adjust-note{color:#987128}
+#leave-review-dialog .leave-adjust-dates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-height:192px;overflow:auto;scrollbar-width:thin;scrollbar-color:#a8bbd5 transparent;padding:2px}
+#leave-review-dialog .leave-adjust-date{min-width:0;min-height:43px;display:grid;align-content:center;gap:3px;padding:6px;border:1px solid rgba(159,177,200,.24);border-radius:8px;background:rgba(228,234,243,.44);color:#718199;text-align:left;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+#leave-review-dialog .leave-adjust-date[aria-pressed=true]{background:rgba(149,182,232,.23);border-color:rgba(112,153,216,.42);color:#284f85}
+#leave-review-dialog .leave-adjust-date:not(:disabled):hover{background:rgba(149,182,232,.34)}
+#leave-review-dialog .leave-adjust-date:focus-visible,#leave-review-dialog .leave-adjust-trigger:focus-visible{outline:2px solid #6385bd;outline-offset:1px}
+#leave-review-dialog .leave-adjust-date-top{display:flex;justify-content:space-between;align-items:center;gap:2px;font-size:10px;line-height:1.1}
+#leave-review-dialog .leave-adjust-date>strong{font-size:11px;line-height:1.2;font-weight:650;color:inherit;white-space:nowrap}
+#leave-review-dialog .leave-adjust-tick{width:12px;height:12px;display:grid;place-items:center;border:1px solid #a7b6ca;border-radius:50%;font-size:9px;line-height:1;color:transparent}
+#leave-review-dialog .leave-adjust-date[aria-pressed=true] .leave-adjust-tick{background:#416daa;border-color:#416daa;color:#fff}
+#leave-review-dialog .leave-adjust-summary{font-size:10.5px;color:#497d61;font-weight:600;margin-top:3px}
+#leave-review-dialog .leave-adjust-unpaid{display:grid;gap:4px;padding-top:6px;border-top:1px solid rgba(146,164,189,.24)}
+#leave-review-dialog .leave-adjust-unpaid label{font-size:11px;font-weight:600;color:#52688a}
+#leave-review-dialog .leave-adjust-unpaid input{box-sizing:border-box;width:100%;min-height:32px;padding:5px 8px;border:1px solid rgba(139,163,194,.35);border-radius:7px;background:rgba(255,255,255,.5);color:#294361;font:600 12px "Segoe UI",sans-serif}
+@media(prefers-reduced-motion:reduce){#leave-review-dialog .leave-adjust-panel{animation:none}#leave-review-dialog .leave-adjust-date,#leave-review-dialog .leave-adjust-trigger{transition:none}}
+
+#leave-review-dialog .leave-adjust-summary[data-warning=true]{color:#987128}
+
+
+/* Keep utilization adjustment at the top-right of the entire details card. */
+#leave-review-dialog .admin-aja-review-result .leave-adjust-classification.has-leave-adjust{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;row-gap:3px;align-items:start;min-width:0;
+}
+#leave-review-dialog .leave-adjust-classification.has-leave-adjust>span{grid-column:1;grid-row:1;align-self:center;min-width:0}
+#leave-review-dialog .leave-adjust-classification.has-leave-adjust>strong{grid-column:1 / -1;grid-row:2;min-width:0;overflow-wrap:anywhere}
+#leave-review-dialog .leave-adjust-classification.has-leave-adjust>.leave-adjust-trigger{grid-column:2;grid-row:1;justify-self:end;align-self:start;margin:0}
+
+/* Shared exception-only request and review controls. */
+.filing-void-review{display:grid;gap:8px;padding:12px;border:1px solid rgba(182,150,90,.22);border-radius:11px;background:rgba(250,245,234,.58);min-width:0}
+.filing-void-review h4{margin:0;color:#805616;font-size:12px}
+.filing-void-reason-display{display:grid;gap:4px;overflow-wrap:anywhere;padding:8px;border-radius:7px;background:rgba(255,255,255,.6)}
+.filing-void-reason-display small{color:#6b7890;font-size:11px}
+.filing-void-reason-display strong{color:#344763;font-size:12px;font-weight:600;white-space:pre-wrap}
+.filing-void-review-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.filing-void-review-actions>.button.primary:not(:disabled){background:#8d6536;color:#fff;border-color:transparent}
+.filing-void-review-actions>.button.primary:not(:disabled):is(:hover,:focus-visible){background:#78542c;color:#fff}
+#filing-void-request-dialog .filing-void-reason{box-sizing:border-box;width:100%;text-align:left;display:grid;gap:4px;margin:8px 0 0;max-width:none;min-width:0}
+#filing-void-request-dialog .filing-void-reason label{font-size:11.5px;font-weight:600;color:#52688a}
+#filing-void-request-dialog .filing-void-reason textarea{box-sizing:border-box;width:100%;min-height:48px;max-height:140px;border:1px solid #dce4ef;border-radius:8px;background:#f5f7fb;color:#294361;padding:6px 9px;resize:vertical;font:inherit;font-size:11.5px;line-height:1.45;transition:background .18s,border-color .18s}
+#filing-void-request-dialog .filing-void-reason textarea:focus{border-color:#93adcf;background:#f8fafd;outline:2px solid #dce8f8;outline-offset:1px}
+#filing-void-request-dialog .filing-void-reason textarea::placeholder{color:#607088}
+.filing-void-correction{font-size:11px;color:#667b98;text-align:right}
+.filing-void-correction summary{cursor:pointer}
+.filing-void-correction button{margin-top:6px;font-size:11px;color:#805616}
+.filing-void-menu{color:#805616!important}
+:is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status,.travel-status)[data-status=void_pending]{background:#f4e5c7;color:#805616;--filing-status-bg:#f4e5c7;--filing-status-ink:#805616}
+:is(.admin-aja-status-chip,.aja-filing-status,.aja-review-chip,.employee-aja-detail-status,.travel-status)[data-status=voided]{background:#e6e8ec;color:#657083;--filing-status-bg:#e6e8ec;--filing-status-ink:#657083}
+
+
+/* HR-only attendance evidence flags for actual Sick Leave dates. */
+#leave-review-dialog .leave-adjust-trigger[data-conflict=true]{background:#f4e2e7;color:#a13e53}
+#leave-review-dialog .leave-adjust-trigger[data-conflict=true]:not(:disabled):is(:hover,:focus-visible){background:#efd3dc;color:#873247}
+#leave-review-dialog .leave-adjust-date[data-conflict=true]{border-color:#e4c3cc;color:#956273;background:#f7eff2}
+#leave-review-dialog .leave-adjust-date[data-conflict=true][aria-pressed=true]{border-color:#dca5b3;background:#f6e3e9;color:#96384e}
+#leave-review-dialog .leave-adjust-date[data-conflict=true]:not(:disabled):hover{background:#f2dbe3}
+#leave-review-dialog .leave-adjust-date[data-conflict=true] .leave-adjust-tick{color:#a13e53;background:transparent;border-color:#d6a5b1;font-weight:750}
+#leave-review-dialog .leave-adjust-date[data-conflict=true][aria-pressed=true] .leave-adjust-tick{background:#a13e53;color:#fff;border-color:#a13e53}
+#leave-review-dialog .leave-adjust-summary[data-conflict=true]{color:#a13e53}
+#leave-review-dialog .leave-adjust-conflict-note{display:grid;gap:4px;min-width:0;padding:8px 9px;border:0;border-radius:8px;background:rgba(179,91,115,.065);color:#963e55;font-size:11px;line-height:1.45;overflow:hidden;box-shadow:none}
+#leave-review-dialog .leave-conflict-heading{display:flex;align-items:center;gap:6px;min-width:0}
+#leave-review-dialog .leave-adjust-alert{display:grid;place-items:center;flex:0 0 13px;height:13px;border:1px solid currentColor;border-radius:50%;font-size:9px;font-weight:750}
+#leave-review-dialog .leave-conflict-title{font-weight:650}
+#leave-review-dialog .leave-conflict-copy{display:grid;gap:4px;min-width:0;padding-left:19px}
+#leave-review-dialog .leave-conflict-caption{font-size:11px;font-weight:400;color:inherit;overflow-wrap:anywhere}
+#leave-review-dialog .leave-conflict-toggle{display:inline-flex;align-items:center;justify-self:start;gap:6px;min-width:0;width:auto;padding:2px 3px;margin:0 0 0 -3px;border:0!important;border-radius:4px;background:transparent;color:inherit;font:600 10px/1.4 "Segoe UI",sans-serif;text-align:left;cursor:pointer;box-shadow:none!important;transition:background .18s}
+#leave-review-dialog .leave-conflict-toggle:not(:disabled):hover{background:rgba(179,91,115,.075)}
+#leave-review-dialog .leave-conflict-toggle:focus:not(:focus-visible){outline:none!important}
+#leave-review-dialog .leave-conflict-toggle:focus-visible{outline:1px solid currentColor;outline-offset:1px}
+#leave-review-dialog .leave-conflict-toggle[hidden]{display:none!important}
+#leave-review-dialog .leave-conflict-chevron{width:6px;height:6px;flex:none;margin:-3px 3px 0 1px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .2s ease}
+#leave-review-dialog .leave-adjust-conflict-note[data-expanded=true] .leave-conflict-chevron{transform:translateY(3px) rotate(225deg)}
+#leave-review-dialog .leave-conflict-details{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .22s ease,opacity .18s ease,visibility 0s linear .22s}
+#leave-review-dialog .leave-adjust-conflict-note[data-expanded=true] .leave-conflict-details{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .22s ease,opacity .18s ease,visibility 0s}
+#leave-review-dialog .leave-conflict-inner{overflow:hidden;min-height:0;margin-left:19px}
+#leave-review-dialog .leave-adjust-conflict-note[data-resolved=true]{background:rgba(112,133,158,.07);color:#65778f}
+@media(prefers-reduced-motion:reduce){#leave-review-dialog :is(.leave-conflict-toggle,.leave-conflict-chevron,.leave-conflict-details){transition:none!important}}
+#leave-review-dialog .leave-adjust-conflict-sources{display:grid;gap:3px;max-height:96px;overflow:auto;scrollbar-width:thin;font-size:10px;line-height:1.35;color:#687b96}
+#leave-review-dialog .leave-adjust-conflict-sources>div{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:6px;align-items:start}
+#leave-review-dialog .leave-adjust-conflict-sources>div>span:last-child{text-align:right;overflow-wrap:anywhere}
+#leave-review-dialog .leave-adjust-conflict-sources>div[data-selected=true]{color:#96384e}
+#leave-review-dialog :is(.leave-adjust-conflict-note,.leave-adjust-conflict-sources,.leave-adjust-summary)[hidden]{display:none!important}
+
+/* Return shares the existing compact confirmation dialog, with a neutral corrective accent. */
+#leave-defer-dialog[data-action=return]{--confirm-accent:#466b9e;--confirm-hover:#365985;--confirm-soft:#edf3fc}
+#leave-defer-dialog:not([data-action=return]) .leave-return-art,#leave-defer-dialog[data-action=return] .profile-archive-art:not(.leave-return-art){display:none!important}
+#leave-defer-dialog[data-action=return] #leave-defer-description{text-align:center}
+#leave-defer-dialog[data-action=return] #leave-defer-confirm:disabled{background:#e4ebf5;color:#637b9a;opacity:1}
+#leave-defer-dialog #leave-return-reason-field{box-sizing:border-box;width:100%;max-width:none;min-width:0;margin:9px 0 0;text-align:left;display:grid;gap:4px}
+#leave-defer-dialog #leave-return-reason-field[hidden]{display:none!important}
+#leave-defer-dialog #leave-return-reason-field label{font-size:11.5px;font-weight:600;color:#52688a}
+#leave-defer-dialog #leave-return-reason{box-sizing:border-box;width:100%;min-height:48px;max-height:140px;resize:vertical;padding:6px 9px;border:1px solid #dce4ef;border-radius:8px;background:#f5f7fb;color:#294361;font:inherit;font-size:11.5px;line-height:1.45}
+#leave-defer-dialog #leave-return-reason:focus{outline:2px solid #dce8f8;border-color:#93adcf;background:#f8fafd}
+
+.leave-report-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#leave-report-dialog{width:min(390px,calc(100vw - 24px))}
+#leave-report-dialog .app-dialog-head{display:flex;align-items:center;padding:12px 16px;gap:10px}
+#leave-report-dialog .app-dialog-head h2{margin:0;color:#243b65;font-size:16px}
+#leave-report-dialog .app-dialog-body{padding:14px 16px}
+#leave-report-dialog .leave-report-date-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#leave-report-dialog .leave-date-field{position:relative;min-width:0}
+#leave-report-dialog .leave-date-field label{display:block;font-size:11.5px;font-weight:650;color:#52688a}
+#leave-report-dialog .leave-date-field.enhanced input{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;opacity:0;pointer-events:none}
+#leave-report-dialog .travel-date-control{display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;min-width:0;min-height:34px;margin-top:4px;padding:6px 9px;border:0;border-radius:8px;background:#e9eff9;color:#29456d;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:background .18s,color .18s}
+#leave-report-dialog .travel-date-control svg{width:14px;height:14px;flex:none;color:#31599b}
+#leave-report-dialog .travel-date-control:is(:hover,:focus-visible,[aria-expanded=true]){background:#dde8fa;color:#244b9a}
+#leave-report-dialog .travel-date-control[data-empty=true] span{color:#8698b3}
+#leave-report-dialog .app-dialog-footer{padding:8px 16px 14px;gap:8px}
+#leave-report-dialog .app-dialog-footer .button{min-height:33px;height:33px;border:0;border-radius:8px;font-size:11px;font-weight:650;transition:background .22s,color .22s,transform .22s,box-shadow .22s}
+#leave-report-dialog .app-dialog-footer .button.outline{background:#eaf0fa;color:#31588e}
+#leave-report-dialog .app-dialog-footer .button.primary{background:#244b9a;color:#fff}
+#leave-report-dialog .app-dialog-footer .button:not(:disabled):hover{transform:translateY(-1px)}
+#leave-report-dialog .app-dialog-footer .button.primary:not(:disabled):hover{background:#3065c4}
+#leave-report-preview{inset:0;margin:auto}
+#leave-report-preview[open]{animation:ncsc-modal-enter 260ms cubic-bezier(.22,.75,.25,1) both}
+#leave-report-preview::backdrop{animation:ncsc-modal-backdrop-enter 230ms ease-out both}
+#leave-report-preview [hidden]{display:none!important}
+#leave-report-preview.is-loading #leave-report-stage{display:grid;place-items:center}
+#leave-report-pages{display:flex;flex-direction:column;align-items:center;gap:14px;width:max-content;min-width:100%;margin:0 auto}
+#leave-report-pages img{display:block;max-width:none;flex:none;background:#fff;box-shadow:0 6px 25px #243e6b24;object-fit:contain}
+#leave-report-preview .leave-report-export-actions{margin-top:0;flex:none}
+#leave-report-dialog #leave-date-picker{font-family:inherit;letter-spacing:normal}
+#leave-report-dialog #leave-date-picker .aja-calendar-days button:disabled{opacity:.35;cursor:not-allowed}
+#leave-report-print[aria-busy=true] svg{animation:admin-aja-loading-spin .8s linear infinite}
+@media(prefers-reduced-motion:reduce){#leave-report-preview[open],#leave-report-preview::backdrop{animation:none}#leave-report-dialog button{transition:none;transform:none!important}#leave-report-print[aria-busy=true] svg{animation:none}}
+
+/* Maternity review uses shared modal select components and compact controls. */
+#leave-review-dialog .maternity-review{display:grid;gap:8px;min-width:0}
+#leave-review-dialog .maternity-review h4{margin:0}
+#leave-review-dialog .maternity-review-field{display:grid;gap:4px;position:relative;min-width:0;font-size:11px;font-weight:600;color:#52688a}
+#leave-review-dialog .maternity-review-field[hidden],#leave-allocation-guidance [hidden]{display:none!important}
+#leave-review-dialog .maternity-review-field :is(input,select,textarea,.profile-select-trigger){box-sizing:border-box;width:100%;min-width:0;min-height:34px;padding:6px 9px;border:0;border-radius:8px;background:rgba(231,238,249,.82);color:#29456d;font-family:inherit;font-size:12px;font-weight:600;transition:background .18s,color .18s}
+#leave-review-dialog .maternity-review-field .profile-select-trigger{height:34px;gap:6px;white-space:nowrap}
+#leave-review-dialog .maternity-review-field .profile-select-trigger:not(:disabled):is(:hover,[aria-expanded=true]){background:#dde8fa;color:#244b9a}
+#leave-review-dialog .maternity-review-field :is(input,select,textarea):focus-visible,#leave-review-dialog .maternity-review-field .profile-select-trigger:focus-visible{outline:2px solid rgba(99,133,189,.35);outline-offset:0}
+#leave-review-dialog .maternity-review-note{margin:0;color:#657b98;font-size:10.5px;line-height:1.45}
+#leave-review-dialog .maternity-review-check{display:flex;align-items:flex-start;gap:7px;color:#52688a;font-size:11px;line-height:1.4}
+#leave-review-dialog .maternity-review-check input{flex:none;margin:2px 0 0}
+#leave-review-dialog .maternity-review>.button{width:100%;min-height:34px;font-size:11px}
+/* Maternity allocation: dedicated form checkbox and compact selection card. */
+.workspace #leave-pilot-panel #leave-allocating-field{box-sizing:border-box;display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:start;column-gap:10px;flex:0 0 auto;min-width:0;min-height:0;margin:0;padding:11px 13px;border:1px solid #dbe5f3;border-radius:8px;background:rgba(232,239,249,.72);color:#52688a;cursor:pointer;transition:background-color .22s ease,border-color .22s ease,box-shadow .22s ease}
+.workspace #leave-pilot-panel #leave-allocating-field:hover{background:#e5edfa;border-color:#c3d4eb}
+.workspace #leave-pilot-panel #leave-allocating-field:is(.is-selected,:has(#leave-allocating-toggle:checked)){background:#e2ecfb;border-color:#a8c1e5}
+.workspace #leave-pilot-panel #leave-allocating-field:focus-within{box-shadow:0 0 0 2px #7295ce40}
+.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-copy{display:flex;flex-direction:column;gap:3px;min-width:0;margin:0}
+.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-copy strong{display:block;margin:0;color:#294b7d;font-size:12px;font-weight:650;line-height:16px}
+.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-copy small{display:block;margin:0;color:#526783;font-size:11px;font-weight:400;line-height:1.4}
+.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-optional{align-self:start;white-space:nowrap;margin:0;color:#647792;font-size:10.5px;font-weight:500;line-height:16px}
+.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]{-webkit-appearance:none;appearance:none;box-sizing:border-box;display:grid;place-content:center;align-self:start;width:16px;min-width:16px;max-width:16px;height:16px;min-height:16px;max-height:16px;margin:0;padding:0;border:1.5px solid #829abd;border-radius:4px;background:#f8fbff;box-shadow:none;opacity:1;cursor:pointer;animation:none;transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease,transform .18s ease}
+.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]::before{content:"";box-sizing:border-box;width:8px;height:5px;border:0;border-left:1.7px solid #fff;border-bottom:1.7px solid #fff;opacity:0;transform:translateY(-1px) rotate(-45deg) scale(.35);transition:transform .22s cubic-bezier(.2,.8,.2,1.2),opacity .16s ease}
+.workspace #leave-pilot-panel #leave-allocating-field:hover input#leave-allocating-toggle[type=checkbox]:not(:checked){border-color:#3263ad;background:#fff;box-shadow:0 0 0 3px #3263ad12}
+.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]:checked{background:#3263ad;border-color:#3263ad}
+.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]:checked::before{opacity:1;transform:translateY(-1px) rotate(-45deg) scale(1)}
+.workspace #leave-pilot-panel #leave-allocating-field:active input#leave-allocating-toggle[type=checkbox]{transform:scale(.9)}
+.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+@media(max-width:380px){.workspace #leave-pilot-panel #leave-allocating-field{grid-template-columns:16px minmax(0,1fr)}.workspace #leave-pilot-panel #leave-allocating-field .leave-allocating-optional{display:none}}
+@media(prefers-reduced-motion:reduce){.workspace #leave-pilot-panel #leave-allocating-field,.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox],.workspace #leave-pilot-panel #leave-allocating-field input#leave-allocating-toggle[type=checkbox]::before{transition:none;animation:none}}
+
+/* Dropdown-like motion: layout commits once, painted layers animate independently. */
+.workspace #leave-pilot-panel #leave-allocation-guidance{position:relative;overflow-anchor:none}
+.workspace #leave-pilot-panel #leave-allocation-reveal{display:none;flex:0 0 auto;min-width:0;min-height:0;pointer-events:none}
+.workspace #leave-pilot-panel #leave-allocation-reveal.is-open{display:block;pointer-events:auto}
+.workspace #leave-pilot-panel #leave-allocation-reveal.is-exiting{display:block;position:absolute;inset-inline:0;top:100%;z-index:1;pointer-events:none}
+.workspace #leave-pilot-panel #leave-allocation-reveal>.leave-allocation-reveal-inner{min-width:0;min-height:0;transform-origin:top center}
+.workspace #leave-pilot-panel #leave-allocation-reveal .leave-allocation-document{margin-top:0}
+.workspace #leave-pilot-panel #leave-allocation-reveal>.leave-allocation-reveal-inner{padding-top:6px}
+.workspace #leave-pilot-panel #leave-allocation-reveal .leave-allocation-download-error:not([hidden]){margin-top:5px}
+/* Keep the optional purpose field at its natural minimum height in maternity
+   filings, instead of stretching and shrinking it while Form 6a opens. */
+.workspace #leave-pilot-panel .leave-fields:has(#leave-allocating-field:not([hidden])) #leave-details-field{flex:0 0 auto}
+.workspace #leave-pilot-panel .leave-fields:has(#leave-allocating-field:not([hidden])) #leave-details-field textarea{flex:0 0 auto}
+
+/* Employee-declared maternity entitlement reuses the shared dropdown theme. */
+.workspace #leave-pilot-panel #leave-maternity-entitlement-field{max-width:100%}
+/* Keep the choice and its dependent dropdown in one compact row. The
+   document reveal remains independent and full width beneath the controls. */
+.workspace #leave-pilot-panel #leave-allocation-controls{display:grid;grid-template-columns:minmax(0,1fr) 0px;column-gap:0;align-items:center;min-width:0;transition:grid-template-columns .20s cubic-bezier(.2,.75,.25,1),column-gap .20s cubic-bezier(.2,.75,.25,1)}
+.workspace #leave-pilot-panel #leave-allocation-controls.is-allocating{grid-template-columns:minmax(0,1fr) clamp(124px,21cqi,168px);column-gap:12px}
+.workspace #leave-pilot-panel #leave-allocation-controls .leave-allocation-days-slot{min-width:0;overflow:hidden;opacity:0;transform:translateX(5px);pointer-events:none;transition:opacity .16s ease,transform .20s cubic-bezier(.2,.75,.25,1)}
+.workspace #leave-pilot-panel #leave-allocation-controls.is-allocating .leave-allocation-days-slot{opacity:1;transform:none;pointer-events:auto}
+.workspace #leave-pilot-panel #leave-allocation-days-field{box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;min-width:0;width:100%;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.workspace #leave-pilot-panel #leave-allocation-days-field label{font-size:11px;font-weight:600;color:#294b7d;line-height:14px;margin:0;padding:0;white-space:nowrap}
+.workspace #leave-pilot-panel #leave-allocation-days-field .profile-select-trigger{box-sizing:border-box;height:33px;min-height:33px;margin:4px 0 0;padding:5px 9px}
+.workspace #leave-pilot-panel #leave-allocation-controls #leave-allocating-field{align-content:center;min-height:59px;align-self:center;width:100%}
+.workspace #leave-pilot-panel #leave-allocation-controls.is-allocating #leave-allocating-field{grid-template-columns:16px minmax(0,1fr)}
+.workspace #leave-pilot-panel #leave-allocation-controls.is-allocating .leave-allocating-optional{display:none}
+.workspace #leave-pilot-panel #leave-allocation-controls.is-allocating #leave-allocating-field{align-content:center}
+@container (max-width:500px){
+  .workspace #leave-pilot-panel #leave-allocation-controls,.workspace #leave-pilot-panel #leave-allocation-controls.is-allocating{grid-template-columns:minmax(0,1fr);column-gap:0;transition:none}
+  .workspace #leave-pilot-panel #leave-allocation-controls:not(.is-allocating) .leave-allocation-days-slot{display:none}
+  .workspace #leave-pilot-panel #leave-allocation-controls.is-allocating .leave-allocation-days-slot{margin-top:8px}
+}
+@media(prefers-reduced-motion:reduce){.workspace #leave-pilot-panel #leave-allocation-controls,.workspace #leave-pilot-panel #leave-allocation-controls .leave-allocation-days-slot{transition:none;transform:none}}
+.workspace #leave-pilot-panel #leave-summary-entitlement-field{margin-top:8px}
+.workspace #leave-pilot-panel #leave-summary-entitlement{font-size:12px;font-weight:650;line-height:1.4;color:#385780;overflow-wrap:anywhere}
+
+/* Compact delivery declaration, scoped to Paternity Leave. */
+.workspace #leave-pilot-panel :is(#leave-paternity-fields,#leave-calamity-fields){display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}
+.workspace #leave-pilot-panel :is(#leave-paternity-fields,#leave-calamity-fields)[hidden]{display:none!important}
+.workspace #leave-pilot-panel :is(#leave-paternity-fields,#leave-calamity-fields)>*{min-width:0}
+.workspace #leave-pilot-panel :is(#leave-paternity-date,#leave-calamity-date){box-sizing:border-box;width:100%;min-width:0}
+.workspace #leave-pilot-panel #leave-paternity-summary{margin-top:8px}
+.workspace #leave-pilot-panel #leave-paternity-summary small{font-size:11px;color:#526783}
+@container(max-width:420px){.workspace #leave-pilot-panel :is(#leave-paternity-fields,#leave-calamity-fields){grid-template-columns:1fr}}
+
+/* Paternity controls use existing picker primitives, not global overrides. */
+.workspace #leave-pilot-panel :is(#leave-paternity-arrangement-field,#leave-calamity-arrangement-field){grid-column:auto;min-width:0;align-self:start}
+.workspace #leave-pilot-panel #leave-paternity-ineligible{grid-column:1/-1;margin:0}
+.workspace #leave-pilot-panel #leave-paternity-ineligible[hidden],.workspace #leave-pilot-panel .leave-period-row>.leave-date-field[hidden]{display:none!important}
+/* Intermittent layout is defined below. */
+
+/* Same established Duration theme for arrangement, with no global override. */
+.workspace #leave-pilot-panel :is(#leave-paternity-arrangement-field,#leave-calamity-arrangement-field) .leave-choice-group{width:100%;margin-top:4px}
+.workspace #leave-pilot-panel :is(#leave-paternity-arrangement-field,#leave-calamity-arrangement-field) .leave-choice{font-size:11px;white-space:nowrap}
+/* Keep the two controls adjacent even in the compact desktop layout. */
+.workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date){grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px 14px}
+.workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date)>.leave-duration-field{grid-column:auto;min-width:0}
+.workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date)>.leave-duration-field .leave-choice-group[data-mode=segments]{width:100%;max-width:100%}
+.workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date) .paternity-multi-date{min-width:0;width:100%}
+.workspace #leave-pilot-panel #leave-paternity-period-error{margin:0;padding:8px 11px;border:1px solid #eedce0;border-radius:7px;background:#f9eeee;color:#923b45;font:normal 10.5px/1.5 "Segoe UI",Arial,sans-serif;overflow-wrap:anywhere}
+.workspace #leave-pilot-panel #leave-paternity-period-error[hidden]{display:none!important}
+.workspace #leave-pilot-panel #leave-half-day-hint{margin:0;color:#657997;font:normal 10.5px/1.5 "Segoe UI",Arial,sans-serif}
+.workspace #leave-pilot-panel #leave-half-day-hint[hidden]{display:none!important}
+.workspace #leave-pilot-panel #leave-paternity-period-error[data-balance-warning=true]{font-style:normal}
+.workspace #leave-pilot-panel #leave-paternity-period-error[data-balance-warning=true]>strong{display:block;font-weight:650;margin-bottom:3px}
+.workspace #leave-pilot-panel #leave-paternity-period-error[data-balance-warning=true]>span{display:block}
+@container(max-width:350px){.workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date){grid-template-columns:minmax(0,1fr)}.workspace #leave-pilot-panel .leave-period-row:has(.paternity-multi-date)>.leave-duration-field{grid-column:1/-1}}
+
+.workspace #leave-pilot-panel #leave-paternity-maternity-end-field[hidden]{display:none!important}
+
+.workspace #leave-pilot-panel #leave-paternity-late-note{margin:0;color:#73521c;font:italic 10.5px/1.5 "Segoe UI",Arial,sans-serif}
+.workspace #leave-pilot-panel #leave-paternity-late-note[hidden]{display:none!important}
+.workspace #leave-rows .leave-paternity-batch-tag{display:block;margin-top:3px;font:italic 10.5px/1.4 "Segoe UI",Arial,sans-serif;color:#61718a}
+#leave-review-dialog .leave-paternity-related{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:11px;color:#526783}
+#leave-review-dialog .leave-paternity-related .button{justify-content:flex-start;font-size:11px;white-space:normal;text-align:left}
+#leave-credit-register .lc-paternity-lifetime-label{font:italic 10.5px/1.5 "Segoe UI",Arial,sans-serif;color:#61718a;margin-top:5px}
+#leave-credit-register .lc-paternity-deliveries{display:grid;gap:5px;margin-top:8px}
+#leave-credit-register .lc-paternity-deliveries>div{display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-radius:7px;background:rgba(225,235,248,.55);color:#294b7d;font-size:11px}
+#leave-credit-register .lc-paternity-deliveries small{font-size:10.5px;color:#526783;line-height:1.4}
+
+/* Reuse AJA date chips rather than representing intermittent days as a continuous route. */
+.workspace #leave-pilot-panel :is(#leave-summary-continuous,#leave-summary-intermittent,#leave-paternity-availability,#leave-paternity-summary-advisory)[hidden]{display:none!important}
+.workspace #leave-pilot-panel .leave-paternity-availability{display:flex;align-items:baseline;justify-content:flex-start;flex-wrap:wrap;gap:4px 9px;margin-top:7px;font-size:11px;color:#657997}
+.workspace #leave-pilot-panel .leave-paternity-availability strong{font-size:12px;font-weight:650;color:#244b9a;padding:3px 7px;border-radius:5px;background:#e0e9f8}
+.workspace #leave-pilot-panel #leave-summary-intermittent{padding-top:4px}
+.workspace #leave-pilot-panel .leave-summary-period:has(#leave-summary-intermittent:not([hidden])){border-top:1px solid #dce5f2;padding-top:9px;margin-top:2px}
+.workspace #leave-pilot-panel #leave-paternity-summary-advisory{display:block;margin-top:4px;font:italic 10.5px/1.5 "Segoe UI",Arial,sans-serif;color:#61718a}
+.workspace #leave-pilot-panel #leave-summary-intermittent{min-width:0}
+.workspace #leave-pilot-panel #leave-paternity-selected-summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.workspace #leave-pilot-panel #leave-paternity-selected-summary .aja-ticket-date-chip{white-space:normal}
+.workspace #leave-pilot-panel .leave-paternity-form-count{margin-top:5px;color:#657997;font-size:10.5px;font-weight:550;line-height:1.4}
+.workspace #leave-pilot-panel .leave-paternity-form-count:has(span:empty){display:none}
+
+/* Paternity HR review: retain a single verification step and compact correction disclosure. */
+#leave-review-dialog .leave-paternity-review-line{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;font-size:11px;color:#657997}
+#leave-review-dialog .leave-paternity-review-line strong{color:#24466f;font-weight:650}
+#leave-review-dialog .leave-paternity-review-details{min-width:0;border-top:1px solid #dce5f2;padding-top:6px}
+#leave-review-dialog .leave-paternity-review-details summary{cursor:pointer;font-size:11px;font-weight:650;color:#315b95;line-height:1.5}
+#leave-review-dialog .leave-paternity-review-details[open] summary{margin-bottom:8px}
+#leave-review-dialog .leave-paternity-review-details .maternity-review-field+.maternity-review-field{margin-top:8px}
+
+/* Solo Parent Leave uses the shared date and Decision controls. */
+.workspace #leave-pilot-panel #leave-solo-parent-arrangement-field[hidden],.workspace #leave-pilot-panel #leave-solo-parent-summary[hidden]{display:none!important}
+.workspace #leave-pilot-panel #leave-solo-parent-arrangement-field .leave-choice-group{width:min(100%,330px)}
+.workspace #leave-pilot-panel #leave-solo-parent-summary small{font-size:11px;color:#526783}
+
+/* Benefit links use the existing reference typography. Closed history stays compact. */
+#leave-credit-register button.lc-case-ref{appearance:none;background:none;border:0;padding:0;font:inherit;font-size:11px;font-weight:650;color:#36577e;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+#leave-credit-register button.lc-case-ref:hover{text-decoration:underline}
+#leave-credit-register button.lc-case-ref:focus-visible{outline:2px solid #7196c5;outline-offset:2px;border-radius:3px}
+/* A single live-status tile opens its linked records without changing the grid. */
+#leave-credit-register .lc-case-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:none;max-width:60%}
+#leave-credit-register .lc-case-head-actions .lc-case-state{max-width:none}
+#leave-credit-register .lc-case-chevron{display:inline-flex;align-items:center;justify-content:center;flex:none;color:#6580a2;transition:transform .18s,color .18s}
+#leave-credit-register button.lc-case-clickable{font:inherit;text-align:left;cursor:pointer;transition:background .18s,border-color .18s,box-shadow .18s}
+#leave-credit-register button.lc-case-clickable:is(:hover,:focus-visible){background:rgba(255,255,255,.85);border-color:#a8c2e3;box-shadow:0 4px 14px rgba(49,87,139,.1)}
+#leave-credit-register button.lc-case-clickable:is(:hover,:focus-visible) .lc-case-chevron{transform:translateX(2px);color:#315b95}
+#leave-credit-register button.lc-case-clickable:focus-visible{outline:2px solid #7196c5;outline-offset:2px}
+#leave-credit-register .lc-case-current{margin-top:7px}
+#lc-benefit-history-dialog{width:min(490px,calc(100vw - 28px));max-height:calc(100dvh - 32px);background:#f7f9fd;border:0;border-radius:16px;padding:0;overflow:hidden}
+#lc-benefit-history-dialog .lc-settings-head{display:flex;align-items:center;padding:15px 18px;flex:none;justify-content:space-between}
+#lc-benefit-history-dialog .lc-settings-head h2{font-size:16px;margin:0;color:#243b65}
+#lc-benefit-history-dialog .lc-settings-body{padding:12px 18px 16px;overflow:auto;min-height:0;max-height:min(65dvh,480px);overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+#lc-benefit-history-dialog .lc-benefit-detail-group+.lc-benefit-detail-group{margin-top:14px}
+#lc-benefit-history-dialog .lc-benefit-detail-group h3{font:600 12px/1.4 "Segoe UI",Arial,sans-serif;color:#536e90;margin:0 0 8px}
+#lc-benefit-history-dialog .lc-benefit-table-wrap{border:1px solid #d5e1f0;border-radius:10px;overflow:hidden;background:#f8fafd;box-shadow:0 3px 12px #29426308}
+#lc-benefit-history-dialog .lc-benefit-table{width:100%;border-collapse:collapse;table-layout:fixed;font:11px/1.4 "Segoe UI",Arial,sans-serif;text-align:left}
+#lc-benefit-history-dialog .lc-benefit-table th{background:#dfe9f7;color:#34547b;font-weight:650}
+#lc-benefit-history-dialog .lc-benefit-table :is(th,td){padding:10px;text-align:left;vertical-align:middle;overflow-wrap:anywhere}
+#lc-benefit-history-dialog .lc-benefit-table th:first-child{width:35%}
+#lc-benefit-history-dialog .lc-benefit-table th:nth-child(2){width:39%}
+#lc-benefit-history-dialog .lc-benefit-table :is(th,td):last-child{text-align:center}
+#lc-benefit-history-dialog .lc-benefit-table tbody tr{background:#eaf1fa;cursor:pointer;transition:background .18s}
+#lc-benefit-history-dialog .lc-benefit-table tbody tr:nth-child(even){background:#f7f9fc}
+#lc-benefit-history-dialog .lc-benefit-table tbody tr+tr{border-top:1px solid #dce6f3}
+#lc-benefit-history-dialog .lc-benefit-table tbody tr:is(:hover,:focus-within){background:#dbe7f7}
+#lc-benefit-history-dialog .lc-benefit-table td{color:#415b7c}
+#lc-benefit-history-dialog .lc-benefit-table .lc-case-ref{color:#345781;font-weight:650}
+#lc-benefit-history-dialog .lc-benefit-table tbody tr:is(:hover,:focus-within) .lc-case-ref{color:#1555b5}
+#lc-benefit-history-dialog .lc-benefit-table .lc-case-state{max-width:none;white-space:normal;text-align:center;padding:4px 9px;min-height:23px}
+#lc-benefit-history-dialog .lc-case-state[data-state=cancelled],#lc-benefit-history-dialog .lc-case-state[data-state=disapproved]{background:#f1dce4;color:#92213f}
+@media(prefers-reduced-motion:reduce){#leave-credit-register .lc-case-clickable,#leave-credit-register .lc-case-chevron{transition:none}}
+
+#lc-benefit-history-dialog .lc-benefit-empty{margin:0;padding:23px 12px 25px;text-align:center;font:12px/1.55 "Segoe UI",Arial,sans-serif;color:#61718a;background:rgba(231,238,248,.48);border:1px solid #dce6f3;border-radius:9px}
+
+/* Informational reservations: retain the certified balance and distinguish planned usage. */
+.workspace #leave-credit-register .lc-credit-card .lc-credit-status-row{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-width:0;flex-wrap:wrap}
+.workspace #leave-credit-register .lc-credit-card .lc-credit-reservation{display:inline-block;padding:0 5px;border-radius:4px;background:#f4ead5;color:#80591e;font-size:10px;font-weight:650;line-height:1.4;white-space:nowrap}
+.workspace #leave-credit-register .lc-credit-card:is([aria-pressed=true],:hover,:focus-visible) .lc-credit-reservation{background:#f4ead5;color:#80591e}
+.workspace #leave-credit-register .live-kpi .lc-credit-segment:has(.lc-credit-reserved){display:flex}
+.workspace #leave-credit-register .live-kpi .lc-credit-segment:has(.lc-credit-reserved)>span{flex-shrink:0}
+.workspace #leave-credit-register .live-kpi .lc-credit-reserved{display:block;height:100%;background:#d6b575;flex-shrink:0}
+.workspace #leave-credit-register .live-kpi:is([aria-pressed=true],:hover,:focus-visible) .lc-credit-reserved{background:#e6c88a}
+.leave-summary-ticket .leave-working-date-detail{margin:6px 0 0;display:grid;gap:2px;min-width:0}
+.leave-summary-ticket .leave-working-date-detail[hidden],#leave-review-dialog #leave-review-working-dates[hidden]{display:none!important}
+.leave-summary-ticket .leave-working-date-detail dt{font-size:10px;color:#64748b}
+.leave-summary-ticket .leave-working-date-detail dd{margin:0;font-size:11px;font-weight:650;line-height:1.4;color:inherit;overflow-wrap:anywhere}
+#leave-review-dialog .leave-review-date-chips{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
+#leave-review-dialog .leave-review-date-chips .aja-ticket-date-chip{display:inline-flex;align-items:center;max-width:100%;box-sizing:border-box;padding:4px 7px;border:1px solid #d7e2f2;border-radius:5px;background:#eaf0fa;color:#244b9a;font-size:10.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+#leave-review-dialog .leave-review-date-session{font-size:10px;color:#657997;font-weight:500}
+/* VAWC preview: keep the inclusive period separate; fit working-date chips
+   in two columns when the panel has space, without truncating date text. */
+#leave-review-dialog .leave-review-date-chips.leave-review-vawc-date-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(126px,calc((100% - 5px)/2))),1fr));
+  align-items:center;width:100%;max-width:none;gap:5px
+}
+#leave-review-dialog .leave-review-date-chips.leave-review-vawc-compact-year{
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,max(88px,calc((100% - 5px)/2))),1fr))
+}
+#leave-review-dialog .leave-review-vawc-date-grid .aja-ticket-date-chip{
+  width:100%;min-width:0;white-space:normal;justify-content:center;text-align:center;
+  padding:3px 5px;line-height:1.35;min-height:0;border-radius:6px
+}
+#leave-review-dialog .leave-review-vawc-compact-year .aja-ticket-date-chip{
+  white-space:nowrap;overflow-wrap:normal
+}
+.workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates{grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));align-items:start;gap:6px}
+.workspace #leave-pilot-panel #lc-employee-heading{font:inherit;text-align:left}
+.workspace #leave-pilot-panel #lc-employee-reserved[hidden]{display:none!important}
+ .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates>div{min-width:0;overflow-wrap:anywhere}
+
+/* Align summary values even when a label wraps; keep routine guidance quiet. */
+@supports (grid-template-rows:subgrid){
+  .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates>div:not([hidden]){display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:3px;align-items:start}
+  .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates>div>dt{margin:0}
+  .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates>div>dd{margin:0;align-self:start}
+}
+.workspace #leave-pilot-panel .lc-employee-summary p.lc-entitlement-guidance{color:#657997;line-height:1.4;margin-top:6px}
+
+/* Study Leave shares the compact case-card typography and inset surface. */
+#leave-credit-register .lc-study-case-card .lc-case-state{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+#leave-credit-register .lc-study-obligation{gap:3px;min-width:0}
+#leave-credit-register .lc-study-obligation .lc-study-obligation-status{line-height:1.35}
+#leave-credit-register .lc-study-obligation .lc-study-expected-label{margin-top:4px}
+#lc-benefit-history-dialog .lc-study-history-obligation{display:grid;gap:2px;margin-top:5px;font-size:10.5px;line-height:1.35;color:#5c7493;overflow-wrap:anywhere}
+
+
+/* Shared requirement panels, visually distinct from advisory notes and declarations. */
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-requirements-panel{box-sizing:border-box;min-width:0;margin:0;padding:9px 10px;border:1px solid #d5e1f0;border-radius:9px;background:#f4f8fd;color:#385574;font:400 11px/1.45 "Segoe UI",Arial,sans-serif}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-requirements-heading{display:block;margin:0 0 7px;font-size:12px;font-weight:650;color:#294361}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-requirements-rows{display:grid;gap:7px}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-requirements-row{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-requirements-row+ .leave-requirements-row{padding-top:6px;border-top:1px solid #e0e8f3}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-requirements-row strong{font-weight:650;color:#294361}
+#leave-review-dialog #leave-supporting-list{margin-bottom:8px}
+
+/* Keep every leave filing summary content-sized, independent of the
+   height of the notes or documentary guidance on the left. */
+.workspace #leave-pilot-panel .aja-form-body .aja-layout{
+  min-height:0;align-items:start;align-content:start;
+}
+.workspace #leave-pilot-panel .aja-form-body .aja-layout .aja-main fieldset{
+  flex:0 0 auto;
+}
+.workspace #leave-pilot-panel .aja-form-body .aja-layout .aja-side{
+  grid-template-rows:auto auto;align-self:start;align-content:start;align-items:start;
+}
+.workspace #leave-pilot-panel .aja-form-body .aja-layout .leave-application-summary{
+  height:auto;min-height:0;align-self:start;
+}
+.workspace #leave-pilot-panel .aja-form-body .aja-layout .leave-summary-ticket{
+  flex:0 0 auto;min-height:0;height:auto;justify-content:flex-start;
+}
+.workspace #leave-pilot-panel .aja-form-body .aja-layout .leave-summary-ticket>:is(.leave-summary-metrics,.lc-employee-summary){
+  margin-top:0;
+}
+.workspace #leave-pilot-panel .aja-form-body .aja-layout #leave-details-field,
+.workspace #leave-pilot-panel .aja-form-body .aja-layout #leave-details-field textarea{
+  flex:0 0 auto;
+}
+/* Match the taller sidebar by growing only the editable purpose field.
+   The summary remains intrinsic even if the employee enlarges their notes. */
+@media(min-width:1101px){
+  @container employee-filing-layout (min-width:821px){
+    .workspace #leave-pilot-panel .aja-form-body .aja-layout .aja-main{align-self:stretch}
+    .workspace #leave-pilot-panel .aja-form-body .aja-layout .aja-main fieldset{flex:1 0 auto}
+    .workspace #leave-pilot-panel .aja-form-body .aja-layout #leave-details-field:not([hidden]){flex:1 0 auto}
+    .workspace #leave-pilot-panel .aja-form-body .aja-layout #leave-details-field textarea{flex:1 0 110px;min-height:110px}
+  }
+}
+/* Same date chips on the inclusive-range detail and in either preview. */
+.workspace #leave-pilot-panel .leave-working-date-detail{margin-top:8px;gap:4px}
+.workspace #leave-pilot-panel .leave-working-date-chips{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-date-more.aja-ticket-date-chip{cursor:pointer;background:transparent;color:#385780;font:600 10.5px/1.4 "Segoe UI",Arial,sans-serif}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-date-more:hover{background:#dce7f6}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-date-more:focus-visible{outline:2px solid #6d91c5;outline-offset:2px}
+/* Give each balance equal breathing room; keep units and values together. */
+.workspace #leave-pilot-panel .aja-form-body .aja-layout .leave-summary-ticket .lc-employee-summary{padding-top:10px}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:12px;row-gap:6px;margin-top:9px}
+.workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates>div{min-width:0}
+.workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates dt{font-size:11px;line-height:1.35}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates dd{font-size:12px;line-height:1.4;overflow-wrap:normal}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder:not(.lc-credit-text-value){display:block;width:auto;min-width:0;padding:0;background:transparent;border-radius:0;color:#244b82;text-align:left;font-weight:700;line-height:1.4}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder.lc-negative{color:#9b3345}
+.workspace #leave-pilot-panel .lc-employee-summary #lc-employee-reserved:not([hidden]){grid-column:1/-1;grid-row:auto;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.workspace #leave-pilot-panel .lc-employee-summary p:not([hidden]):not(:empty){margin-top:7px;line-height:1.45}
+.workspace #leave-pilot-panel #lc-forced-summary{margin-top:10px;padding-top:9px}
+.workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl{margin-top:7px;gap:12px}
+
+
+/* Compliance is not a second credit bucket. Keep the projection with the annual record. */
+.workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+.workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl:has(#lc-forced-projection:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}
+.workspace #leave-pilot-panel #lc-forced-projection[hidden]{display:none!important}
+.workspace #leave-pilot-panel #lc-forced-projected{color:#244b82;font-weight:700}
+
+/* No persistent explanatory footers in the employee credit summary. */
+.workspace #leave-pilot-panel .lc-employee-summary .lc-summary-heading-meta{display:inline-flex;align-items:center;gap:5px;flex:none}
+.workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info{border:0;background:transparent;padding:0;color:#657997;cursor:pointer}
+.workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info:hover{color:#315b95}
+.workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info[data-tooltip]:is(:hover,:focus-visible,[aria-expanded=true])::after{content:attr(data-tooltip);position:absolute;z-index:8;right:0;bottom:calc(100% + 6px);width:min(270px,65vw);box-sizing:border-box;padding:9px 11px;border:1px solid #d3e0ef;border-radius:9px;background:#f5f8fdf5;color:#294361;box-shadow:0 5px 18px #14284e26;backdrop-filter:blur(12px);font:500 11px/1.5 "Segoe UI",Arial,sans-serif;text-align:left;white-space:normal;pointer-events:none}
+
+
+/* Shared leave date capsules and responsive numeric summaries. */
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .aja-ticket-date-chip{
+  border-radius:999px;background:#e3edff;border:1px solid #c5d9fc;color:#215bc1;
+  padding:4px 9px;font-size:10.5px;font-weight:650;line-height:1.4;max-width:100%;box-sizing:border-box;
+}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .aja-ticket-date-chip.leave-date-more{
+  background:transparent;color:#215bc1;
+}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .aja-ticket-date-chip.leave-date-more:hover{background:#d5e5ff}
+/* A solid blue accent with white numerals is distinct from the blue-gray ticket. */
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder:not(.lc-credit-text-value),
+.workspace #leave-pilot-panel .lc-employee-summary #lc-forced-projected{
+  display:inline-flex;align-items:center;justify-content:center;width:max-content;min-width:0;max-width:100%;
+  box-sizing:border-box;padding:2px 7px;border-radius:999px;background:#2454a5;color:#fff;
+  text-align:left;font-size:12px;font-weight:650;line-height:1.4;white-space:nowrap;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder.lc-negative:not(.lc-credit-text-value){
+  background:#8e3046;color:#fff;
+}
+.workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info[data-tooltip]:is(:hover,:focus-visible,[aria-expanded=true])::after{
+  top:calc(100% + 6px);bottom:auto;
+}
+/* Measure the summary itself, not the monitor: a narrow desktop sidebar and
+   a minimized window need the same reflow. Keep numeric amounts on one line. */
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary{
+  container:leave-credit-summary / inline-size;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div{
+  min-width:0;align-content:start;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div>dt{
+  overflow-wrap:normal;line-height:1.35;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div>dd{
+  white-space:nowrap;overflow-wrap:normal;justify-self:start;font-variant-numeric:tabular-nums;
+  font-size:12px;font-weight:650;line-height:1.4;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div>dd.lc-credit-text-value{
+  white-space:normal;
+}
+@supports(grid-template-rows:subgrid){
+  .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl>div:not([hidden]){
+    display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:3px;align-items:start;
+  }
+}
+/* Keep the original three-column arrangement at normal sidebar widths.
+   Slightly tighten the gaps in the intermediate range before stacking. */
+@container leave-credit-summary (min-width:361px) and (max-width:410px){
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates,
+  .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl{
+    column-gap:8px;
+  }
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder:not(.lc-credit-text-value){
+    padding-inline:6px;
+  }
+}
+@container leave-credit-summary (max-width:360px){
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates,
+  .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl,
+  .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl:has(#lc-forced-projection:not([hidden])){
+    grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:5px;
+  }
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary :is(.lc-employee-estimates>div:nth-child(3),#lc-forced-projection:not([hidden])){
+    grid-column:1/-1;grid-row:auto;display:flex;align-items:center;justify-content:space-between;
+    flex-wrap:wrap;gap:6px 10px;margin-top:4px;padding:7px 0 0;border-top:1px solid #dce5f2;
+  }
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary :is(.lc-employee-estimates>div:nth-child(3),#lc-forced-projection)>dt{
+    margin:0;
+  }
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary :is(.lc-employee-estimates>div:nth-child(3),#lc-forced-projection)>dd{
+    margin:0;
+  }
+}
+@container leave-credit-summary (max-width:250px){
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates,
+  .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl,
+  .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl:has(#lc-forced-projection:not([hidden])){
+    grid-template-columns:minmax(0,1fr);
+  }
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div:not([hidden]){
+    grid-row:auto;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;
+  }
+}
+
+/* Keep the required VAWC extension selection inside the entitlement breakdown. */
+#leave-review-dialog .vawc-extension-days{color:#294b83}
+#leave-review-dialog .vawc-extension-days>.leave-preview-credit-value{background:#e3edff;color:#2856a1}
+#leave-review-dialog .vawc-extension-treatment{margin-top:3px;padding-top:8px;border-top:1px solid #dce5f1;gap:4px}
+#leave-review-dialog .vawc-extension-treatment .maternity-review-field>label{font-weight:700;color:#294361}
+/* Required decision inputs share the same calm blue emphasis across leave types. */
+#leave-review-dialog .leave-review-required-field>label{font-weight:700;color:#294361}
+#leave-review-dialog .leave-review-required-field[data-required="true"] :is(input,select,textarea,.profile-select-trigger){box-shadow:inset 0 0 0 1px #9bb9e8;background:#e5eeff;color:#244b9a}
+#leave-review-dialog .leave-review-required-note{font-size:10.5px;line-height:1.4;color:#52688a}
+#leave-review-dialog .leave-review-required-note[hidden]{display:none!important}
+#leave-review-dialog .vawc-extension-required-note{font-size:10.5px;line-height:1.4;color:#52688a}
+#leave-review-dialog .vawc-extension-required-note[hidden]{display:none!important}

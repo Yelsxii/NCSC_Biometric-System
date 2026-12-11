@@ -22,6 +22,11 @@ jobs:
           SECRET_KEY: github-actions-test-only-long-random-like-secret-12345
           DATABASE_PATH: data/ci.sqlite3
         run: python -m pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check live diagnostics behavior
+        run: node --test tests/device_live_refresh.cjs
   browser-smoke:
     runs-on: ubuntu-latest
     permissions:
@@ -39,7 +44,29 @@ jobs:
           python -m pip install -r requirements.txt
           npm install --no-save --package-lock=false playwright@1.62.1
           npx playwright install --with-deps chromium
+      - name: Check Mandatory Leave workflow, VL ledger, compliance and DTR in browser
+        env:
+          TEST_PYTHON: python
+          QA_LEAVE_TYPE: mandatory
+        run: node tests/wellness_browser.cjs
+      - name: Check Wellness Leave workflow, balances and DTR in browser
+        if: success() || failure()
+        env:
+          TEST_PYTHON: python
+        run: node tests/wellness_browser.cjs
+      - name: Check Special Emergency Leave workflow, balances and DTR in browser
+        if: success() || failure()
+        env:
+          TEST_PYTHON: python
+          QA_LEAVE_TYPE: emergency
+        run: node tests/wellness_browser.cjs
+      - name: Check VAWC employee date picker and entitlement display
+        if: success() || failure()
+        env:
+          TEST_PYTHON: python
+        run: node tests/vawc_browser.cjs
       - name: Check login, imports, activities and responsive layouts
+        if: success() || failure()
         env:
           TEST_PYTHON: python
         run: node tests/browser_smoke.cjs
