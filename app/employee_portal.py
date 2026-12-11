@@ -1018,15 +1018,16 @@ def employee_paternity_calendar(month: CalendarDate,response: Response,leave_typ
 
 @router.get("/api/employee-portal/leave/computation")
 def employee_leave_computation(leave_type: str,start_date: CalendarDate,end_date: CalendarDate,response: Response,
-                               session: str="full",detail_option: str="",allocated_days: int=0,details: str="",paternity_delivery: int | None=None,paternity_date: CalendarDate | None=None,paternity_dates: str | None=None,paternity_maternity_end: CalendarDate | None=None,solo_parent_dates: str | None=None,calamity_date: CalendarDate | None=None,calamity_dates: str | None=None,preview: bool=False,user=Depends(employee_user)):
+                               session: str="full",detail_option: str="",allocated_days: int=0,details: str="",paternity_delivery: int | None=None,paternity_date: CalendarDate | None=None,paternity_dates: str | None=None,paternity_maternity_end: CalendarDate | None=None,solo_parent_dates: str | None=None,calamity_date: CalendarDate | None=None,calamity_dates: str | None=None,preview: bool=False,vawc_dates: str | None=None,user=Depends(employee_user)):
     response.headers["Cache-Control"]="no-store"
     try:
         selected=[CalendarDate.fromisoformat(d) for d in paternity_dates.split(",")] if paternity_dates is not None else None
         solo=[CalendarDate.fromisoformat(d) for d in solo_parent_dates.split(",")] if solo_parent_dates is not None else None
         calamity=[CalendarDate.fromisoformat(d) for d in calamity_dates.split(",")] if calamity_dates is not None else None
+        vawc=[CalendarDate.fromisoformat(d) for d in vawc_dates.split(",")] if vawc_dates is not None else None
     except ValueError:
         raise HTTPException(422,"Invalid intermittent leave dates.")
-    return quote_leave(leave_type,start_date,end_date,session,detail_option,allocated_days,user["employee_code"],details,paternity_delivery,paternity_date,selected,paternity_maternity_end,solo,calamity_date,calamity,preview)
+    return quote_leave(leave_type,start_date,end_date,session,detail_option,allocated_days,user["employee_code"],details,paternity_delivery,paternity_date,selected,paternity_maternity_end,solo,calamity_date,calamity,preview,vawc_dates=vawc)
 
 
 @router.get("/api/employee-portal/leave/applications")
