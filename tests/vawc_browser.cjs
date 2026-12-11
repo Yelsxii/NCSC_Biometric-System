@@ -186,6 +186,7 @@ const net=require('node:net');
       assert.match(await entitlement.innerText(),/Estimated available days\s+0 days/);
       assert.match(await entitlement.innerText(),/Requested days\s+2 days/);
       assert.match(await entitlement.innerText(),/Estimated remaining\s+0 days/);
+      assert.doesNotMatch(await entitlement.innerText(),/Verification|HR required/);
       const extensionPay=page.locator('#maternity-review-extension-pay-treatment');
       assert.equal(await extensionPay.count(),1);
       await extensionPay.evaluate(el=>{el.value='vacation';el.dispatchEvent(new Event('change',{bubbles:true}));});
