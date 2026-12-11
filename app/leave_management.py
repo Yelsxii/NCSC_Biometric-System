@@ -68,6 +68,7 @@ class LeaveInput(BaseModel):
     solo_parent_dates: list[date] | None = Field(default=None, max_length=7)
     calamity_date: date | None = None
     calamity_dates: list[date] | None = Field(default=None, max_length=5)
+    vawc_dates: list[date] | None = Field(default=None, max_length=366)
     commutation: Literal["not_requested", "requested"] = "not_requested"
 
     @model_validator(mode="after")
@@ -94,6 +95,10 @@ class LeaveInput(BaseModel):
                 raise ValueError("VAWC Leave is non-commutable.")
             if self.details:
                 raise ValueError("Provide supporting information privately to authorized HR. Do not enter case details in the portal.")
+            if self.vawc_dates is not None:
+                validate_vawc_selection(self.start_date,self.end_date,self.session,self.vawc_dates)
+        elif self.vawc_dates is not None:
+            raise ValueError("These selected dates apply only to VAWC Leave.")
         if not 2000 <= self.start_date.year <= self.end_date.year <= 2100:
             raise ValueError("Invalid leave dates.")
         if self.end_date < self.start_date or (self.end_date-self.start_date).days > 365:
@@ -261,13 +266,32 @@ def vacation_eligibility_note(con, calculation, leave_type, employee_code):
     return calculation
 
 
+def validate_vawc_selection(start,end,session,dates):
+    if session!="full" or not dates or len(dates)>366 or len(dates)!=len(set(dates)):
+        raise ValueError("Select unique full working dates for intermittent VAWC Leave.")
+    if (min(dates),max(dates))!=(start,end) or (end-start).days>365:
+        raise ValueError("Selected working dates must match the filing period.")
+
+
+def vawc_exact_calculation(con,code,start,end,session,dates):
+    validate_vawc_selection(start,end,session,dates)
+    calc=compute_from_calendar(con,"10-Day VAWC Leave",start,end,session,code)
+    exact=sorted(d.isoformat() for d in dates)
+    if not set(exact)<=set(calc["chargeable_dates"]):
+        raise ValueError("Select scheduled working dates. Contact authorized HR for exceptional arrangements.")
+    provisional=calc.get("working_days_provisional",True)
+    calc.update(chargeable_dates=exact,vawc_selected_dates=exact,working_days_estimate=len(exact),
+                working_days=None if provisional else len(exact),summary_days=len(exact))
+    return validate_new_request("10-Day VAWC Leave",start,end,session,calc)
+
+
 def paternity_working_month(employee_code, month, leave_type="Paternity Leave"):
     """Read-only planning calendar for the employee's own working-date leave selections."""
     if month.day!=1 or not 2000<=month.year<=2100:
         raise HTTPException(422,"Select a valid calendar month.")
     following=(month.replace(day=28)+timedelta(days=4)).replace(day=1)
     with closing(connect()) as con:
-        if leave_type not in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"):
+        if leave_type not in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","10-Day VAWC Leave"):
             raise HTTPException(422,"Select an applicable working-date leave type.")
         check_filing_eligibility(con,employee_code,leave_type)
         calc=compute_from_calendar(con,leave_type,month,following-timedelta(days=1),"full",employee_code)
@@ -322,13 +346,15 @@ def fresh_solo_parent_calculation(con,row,saved):
         raise HTTPException(422,str(exc)) from exc
 
 
-def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None,solo_parent_dates=None,calamity_date=None,calamity_dates=None,preview=False):
+def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None,solo_parent_dates=None,calamity_date=None,calamity_dates=None,preview=False,vawc_dates=None):
     with closing(connect()) as con:
         try:
             effective = effective_leave_type(leave_type,details)
+            if vawc_dates is not None and (effective!="10-Day VAWC Leave" or employee_code is None):
+                raise ValueError("Multiple VAWC dates apply only to VAWC Leave.")
             if employee_code is not None:
                 check_filing_eligibility(con,employee_code,effective)
-                selected_dates=paternity_dates if paternity_dates is not None else solo_parent_dates if solo_parent_dates is not None else calamity_dates
+                selected_dates=paternity_dates if paternity_dates is not None else solo_parent_dates if solo_parent_dates is not None else calamity_dates if calamity_dates is not None else vawc_dates
                 check_leave_overlap(con,employee_code,leave_type,start_date.isoformat(),end_date.isoformat(),session,selected_dates)
             if effective=="Paternity Leave" and paternity_delivery is not None:
                 if paternity_date is None or paternity_date<date(1996,7,15):
@@ -345,6 +371,8 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 if effective!="Special Emergency (Calamity) Leave" or employee_code is None or session!="full" or not 1<=len(calamity_dates)<=5:
                     raise ValueError("Select one (1) to five (5) full working dates for Special Emergency Leave.")
                 calculation=paternity_exact_calculation(con,employee_code,start_date,end_date,calamity_dates,effective)
+            elif vawc_dates is not None:
+                calculation=vawc_exact_calculation(con,employee_code,start_date,end_date,session,vawc_dates)
             elif solo_parent_dates is not None:
                 if effective!="Solo Parent Leave" or employee_code is None or session!="full":
                     raise ValueError("Select full working dates for Solo Parent Leave.")
@@ -492,6 +520,10 @@ def paternity_list_metadata(con,row,calc=None):
                 **({"calamity_selected_dates":calc.get("calamity_selected_dates"),
                     "retrospective_calamity":any(day<filed_date_manila(row).isoformat() for day in (calc.get("chargeable_dates") or []))}
                    if kind=="Special Emergency (Calamity) Leave" else {})}
+    if row["leave_type"]=="10-Day VAWC Leave":
+        calc=calculation_for_row(con,row) if calc is None else calc
+        return {"vawc_selected_dates":calc.get("vawc_selected_dates"),
+                "retrospective_vawc":row["start_date"]<filed_date_manila(row).isoformat()}
     if row["leave_type"]=="Study Leave":
         return {"retrospective_study":row["start_date"]<filed_date_manila(row).isoformat()}
     if row["leave_type"]=="Solo Parent Leave":
@@ -820,6 +852,8 @@ def get_leave(reference, code=None):
                 "SELECT 1 FROM leave_application_events WHERE reference=? AND action='supporting_documents_verified' AND note=?",
                 (reference,"; ".join(requirements))).fetchone())
         calculation=calculation_for_row(con,row) if row is not None else None
+        if row is not None and row["leave_type"]=="10-Day VAWC Leave":
+            state.update(paternity_list_metadata(con,row,calculation))
         if row is not None and row["leave_type"]=="Study Leave":
             state.update(paternity_list_metadata(con,row,calculation))
             if row["status"] in ("pending","recommended"):
@@ -938,6 +972,8 @@ def check_leave_overlap(con,code,leave_type,start,end,session,selected_dates=Non
     for row in rows:
         saved=json.loads(row["calculation_json"] or "{}")
         existing=saved.get("verified_utilization_dates") if row["utilized"] else None
+        if existing is None and row["leave_type"]=="10-Day VAWC Leave":
+            existing=saved.get("vawc_selected_dates")
         if existing is None and row["leave_type"] in ("Paternity Leave","Solo Parent Leave","Special Emergency (Calamity) Leave"):
             existing=saved.get("paternity_selected_dates") or saved.get("solo_parent_selected_dates") or saved.get("calamity_selected_dates")
         if selected is not None:
@@ -958,7 +994,7 @@ def check_leave_overlap(con,code,leave_type,start,end,session,selected_dates=Non
 def _submit_leave_in_transaction(con,payload,user):
     code=user["employee_code"]
     start,end=payload.start_date.isoformat(),payload.end_date.isoformat()
-    selected_dates=payload.paternity_dates if payload.paternity_dates is not None else payload.solo_parent_dates if payload.solo_parent_dates is not None else payload.calamity_dates
+    selected_dates=payload.paternity_dates if payload.paternity_dates is not None else payload.solo_parent_dates if payload.solo_parent_dates is not None else payload.calamity_dates if payload.calamity_dates is not None else payload.vawc_dates
     check_leave_overlap(con,code,payload.leave_type,start,end,payload.session,selected_dates)
     try:
         effective = effective_leave_type(payload.leave_type,payload.details)
@@ -969,6 +1005,8 @@ def _submit_leave_in_transaction(con,payload,user):
             calculation=paternity_exact_calculation(con,code,payload.start_date,payload.end_date,payload.paternity_dates)
         elif payload.calamity_dates is not None:
             calculation=paternity_exact_calculation(con,code,payload.start_date,payload.end_date,payload.calamity_dates,"Special Emergency (Calamity) Leave")
+        elif payload.vawc_dates is not None:
+            calculation=vawc_exact_calculation(con,code,payload.start_date,payload.end_date,payload.session,payload.vawc_dates)
         elif payload.solo_parent_dates is not None:
             calculation=paternity_exact_calculation(con,code,payload.start_date,payload.end_date,payload.solo_parent_dates,"Solo Parent Leave")
         else:
