@@ -34,7 +34,7 @@ def test_limit_advisory():
     r=calc("Special Privilege Leave","2026-12-14","2026-12-18")
     assert r["working_days"]==5 and any("limit" in w for w in r["warnings"])
 
-@pytest.mark.parametrize("kind",["Wellness Leave","Special Privilege Leave"])
+@pytest.mark.parametrize("kind",["Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Wellness Leave","Special Privilege Leave"])
 def test_working_date_boundaries_exclude_nonworking_endpoints(kind):
     from app.leave_computation import validate_new_request
     start,end=date(2026,12,11),date(2026,12,15)
