@@ -2652,6 +2652,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       
       result.append(label,date);history.append(result);
     }
+    if(r.vawc_accounting_pending)field("Entitlement verification","Confidential entitlement and actual absence dates require reconciliation by authorized HR before utilization or credit reversal can be recorded.");
     if(r.utilization_confirmed)field("Leave outcome",statusLabel(r));
     if(r.leave_type!=="Study Leave"&&r.calculation?.verified_utilization_dates?.length)field(r.utilization_voided?"Previously verified dates":"Verified absence dates",r.calculation.verified_utilization_dates.map(dateText).join(", "));
     if(r.utilization_voided){
@@ -2971,7 +2972,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function syncOutcomeActions(){
     if(!admin)return;
     for(const id of ["leave-outcome-confirm","leave-outcome-cancel","leave-outcome-decline"])
-      $(id).disabled=busy||!!deferContext||!$("leave-outcome-verified").checked||(id==="leave-outcome-confirm"&&(!sickAdjustmentValid()||!maternityOutcomeReady("confirm_utilization")||!paternityOutcomeReady()||!splReviewReady()))||(id==="leave-outcome-cancel"&&!maternityOutcomeReady("approve_cancellation"));
+      $(id).disabled=busy||!!deferContext||!$("leave-outcome-verified").checked||(id==="leave-outcome-confirm"&&(selected?.vawc_accounting_pending||!sickAdjustmentValid()||!maternityOutcomeReady("confirm_utilization")||!paternityOutcomeReady()||!splReviewReady()))||(id==="leave-outcome-cancel"&&!maternityOutcomeReady("approve_cancellation"));
     $("leave-defer-start").disabled=busy||!!deferContext||!selected?.can_defer;
     updateReviewActions();
   }
