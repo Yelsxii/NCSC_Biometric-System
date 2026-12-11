@@ -666,7 +666,7 @@ def sick_requirements_for_row(row,con=None):
         # Verify offline. Never collect incident descriptions, case identifiers
         # or protection-order contents through this general-purpose form.
         requirements=[
-            "Verify eligibility and dates privately. Confirm all prior availments are recorded in this portal and the remaining paid entitlement covers this application. Refer any unrecorded prior usage to authorized HR for reconciliation before digital approval",
+            "Verify eligibility and dates privately. Confirm all prior availments are recorded in this portal and the basic entitlement and any authorized extension are correctly allocated. Refer any unrecorded prior usage to authorized HR for reconciliation before digital approval",
             "Verify a protection order or certification of its application. If unavailable, a police report together with a medical certificate may be accepted at the immediate supervisor's discretion",
             "For any extension, verify the protection order and authorized earned-leave or unpaid treatment"
         ]
