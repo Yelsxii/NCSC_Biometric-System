@@ -52,7 +52,7 @@ class LeaveEligibilityTests(unittest.TestCase):
     def test_optional_notes_for_leaves_without_form_text_slots(self):
         args=dict(start_date="2026-12-14",end_date="2026-12-14")
         for kind in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave",
-                     "Study Leave","10-Day VAWC Leave","Rehabilitation Privilege",
+                     "Study Leave","Rehabilitation Privilege",
                      "Adoption Leave"):
             with self.subTest(kind=kind):
                 options={"detail_option":"Completion of Master's Degree"} if kind=="Study Leave" else {}
@@ -60,6 +60,9 @@ class LeaveEligibilityTests(unittest.TestCase):
                     options.update(paternity_delivery=1,paternity_date="2026-12-14")
                 self.assertEqual(LeaveInput(leave_type=kind,**args,**options).details,"")
                 self.assertEqual(LeaveInput(leave_type=kind,details="Optional note",**args,**options).details,"Optional note")
+        self.assertEqual(LeaveInput(leave_type="10-Day VAWC Leave",**args).details,"")
+        with self.assertRaises(ValidationError):
+            LeaveInput(leave_type="10-Day VAWC Leave",details="Confidential test note",**args)
         with self.assertRaises(ValidationError):
             LeaveInput(leave_type="Solo Parent Leave",details="x"*501,**args)
         with self.assertRaises(ValidationError):
