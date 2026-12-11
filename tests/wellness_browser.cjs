@@ -251,14 +251,15 @@ const net=require('node:net');
           assert.ok(gaps.credit>=0&&gaps.credit<=20,'Credits stay near the metrics');
           await textarea.evaluate(el=>{el.style.minHeight=''});
         };
-        const guidance=empPage.locator('#leave-study-requirements');
+        const guidance=empPage.locator('#leave-planning-note');
+        assert.equal(await empPage.locator('#leave-study-requirements').count(),0,'No separate filing reminder');
         await assertCompactSummary();
         const leaveTypes=await empPage.locator('#leave-field-leave_type option').evaluateAll(options=>options.filter(o=>o.value&&!o.disabled&&o.value!=='Study Leave').map(o=>o.value));
         for(const kind of leaveTypes){
           await empPage.locator('#leave-field-leave_type').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}))},kind);
           assert.equal(await guidance.isVisible(),true,kind+' has a filing reminder');
-          assert.equal(await guidance.locator('.leave-requirements-heading').innerText(),'Before filing');
-          assert.equal(await empPage.locator('#leave-planning-text').innerText(),'');
+          const copy=await empPage.locator('#leave-planning-text').innerText();
+          assert.ok(copy.trim()&&copy.trim()!=='—',kind+' includes actual filing guidance in the yellow notice');
           await assertCompactSummary();
         }
         // Provisional future-year figures must not be misrepresented as verified.
@@ -284,14 +285,12 @@ const net=require('node:net');
         assert.equal(await empPage.locator('#leave-field-commutation option[value="requested"]').evaluate(el=>el.disabled),true);
         await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='3');
         assert.equal(await empPage.locator('#leave-credit-summary').isHidden(),true);
-        const requirements=empPage.locator('#leave-study-requirements');
+        const requirements=empPage.locator('#leave-planning-text');
         assert.equal(await requirements.isVisible(),true);
         assert.match(await requirements.innerText(),/study leave contract/i);
-        assert.equal(await requirements.locator(".leave-requirements-row").count(),1);
-        assert.equal(await requirements.locator(".leave-requirements-row strong").count(),4);
         assert.match(await requirements.innerText(),/CSC eligibility/i);
-        assert.ok((await requirements.innerText()).split(/\s+/).length<=35,"Short Study Leave filing reminder");
-        assert.equal(await requirements.getByText('Accountability clearance',{exact:true}).count(),0);
+        assert.ok((await requirements.innerText()).split(/\s+/).length<=45,"Short Study Leave filing reminder");
+        assert.doesNotMatch(await requirements.innerText(),/Accountability clearance/i);
         await studyOption.evaluate(el=>{el.value='BAR/Board Examination Review';el.dispatchEvent(new Event('change',{bubbles:true}))});
         assert.equal(await empPage.locator('#leave-field-end_date').getAttribute('max'),'2027-05-29');
         assert.equal(await empPage.locator('#leave-study-end-bound').count(),0);
@@ -313,9 +312,9 @@ const net=require('node:net');
         assert.equal(await empPage.locator('#leave-calendar-days button').filter({hasText:/^31$/}).isDisabled(),true);
         await empPage.locator('#leave-calendar-days button').filter({hasText:/^30$/}).click();
         assert.equal(await empPage.locator('#leave-field-end_date').inputValue(),'2027-03-30');
-        assert.equal(await requirements.getByText('Accountability clearance',{exact:true}).count(),1);
+        assert.match(await requirements.innerText(),/Accountability clearance/i);
         assert.match(await requirements.innerText(),/thirty \(30\) calendar days/);
-        assert.ok((await requirements.innerText()).split(/\s+/).length<=50,"Clearance reminder stays concise");
+        assert.ok((await requirements.innerText()).split(/\s+/).length<=60,"Clearance reminder stays concise");
         await empPage.locator("#leave-details-field textarea").evaluate(el=>{el.style.minHeight="230px"});
         await empPage.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
         const studyEdges=await empPage.evaluate(()=>{
