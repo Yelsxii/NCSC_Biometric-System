@@ -365,8 +365,19 @@ const net=require('node:net');
               assert.ok(layout.lines<=1&&!layout.overflow,'Remaining balance stays on one line at width '+width);
               assert.equal(layout.foreground,'rgb(255, 255, 255)');
               assert.equal(layout.background,'rgb(36, 84, 165)');
-              if(layout.width<=410)assert.ok(layout.columns<=2,'Narrow summary reflows instead of compressing three columns');
+              if(layout.width<=360)assert.ok(layout.columns<=2,'Narrow summary reflows instead of compressing three columns');
+              else assert.equal(layout.columns,3,'Restore the original three columns whenever the summary has sufficient room');
             }
+            // Exercise both sides of the container breakpoint independently of viewport width.
+            const responsivePanel=empPage.locator('#leave-credit-summary');
+            try{
+              for(const width of [390,320,390]){
+                await responsivePanel.evaluate((el,width)=>{el.style.width=width+'px';el.style.maxWidth='none';},width);
+                await empPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                const columns=await responsivePanel.evaluate(el=>[el.querySelector('.lc-employee-estimates'),el.querySelector('#lc-forced-summary dl')].map(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length));
+                assert.deepEqual(columns,width>360?[3,3]:[2,2],'Credit and compliance layout follows actual available width, including re-expansion');
+              }
+            }finally{await responsivePanel.evaluate(el=>{el.style.removeProperty('width');el.style.removeProperty('max-width');});}
           }finally{await empPage.setViewportSize(originalViewport);}
           await empPage.locator('#leave-field-end_date').evaluate(el=>{el.value='2026-12-23';el.dispatchEvent(new Event('change',{bubbles:true}))});
           await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='3');
