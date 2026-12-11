@@ -630,11 +630,18 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function refreshDetailRequirements(){
     const fields=form.elements,type=fields.leave_type.value,option=fields.detail_option.value;
     const wrapper=$("leave-details-field"),label=$("leave-details-label");
+    const confidential=type==="10-Day VAWC Leave";
+    if(confidential){
+      fields.details.value="";
+      fields.details.required=false;
+      fields.details.setCustomValidity("");
+    }
+    wrapper.hidden=!type||confidential;
     const location=type==="Vacation Leave"||type==="Special Privilege Leave";
     const medical=type==="Sick Leave"||type==="Special Leave Benefits for Women";
     const late=retrospectiveLeave();
     const calamity=type==="Special Emergency (Calamity) Leave";
-    const required=location||medical||type==="Others"||late||calamity;
+    const required=!confidential&&(location||medical||type==="Others"||late||calamity);
     const abroad=option==="Abroad";
     // Clear a previous location/illness when the applicable checkbox changes.
     if((location||type==="Sick Leave")&&wrapper.dataset.option&&wrapper.dataset.option!==option)fields.details.value="";
@@ -1557,7 +1564,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "Special Privilege Leave":["Up to three (3) working days per calendar year.","Filing","Seek approval one (1) week in advance, except in emergencies. Non-cumulative and non-commutable."],
     "Solo Parent Leave":["Up to seven (7) working days with pay per calendar year.","Requirement","At least six (6) months of service and a valid Solo Parent ID. File five (5) days in advance whenever possible."],
     "Study Leave":["Up to six (6) months for Bar/Board review or four (4) months for Master's completion.","Conditions","Additional time beyond the applicable limit requires authorized Vacation Leave."],
-    "10-Day VAWC Leave":["Ten (10) days of paid leave; extensions subject to applicable rules.","Requirement","Submit supporting documents privately to HR."],
+    "10-Day VAWC Leave":["Up to ten (10) paid leave days, continuous or intermittent. Non-cumulative and non-commutable.","Requirement","File before the leave whenever practicable or upon return. Submit supporting documents privately to authorized HR. Extensions require verification of the protection order and applicable pay treatment."],
     "Rehabilitation Privilege":["Up to six (6) months.","Conditions","Subject to qualifying circumstances and the approved recovery period."],
     "Special Leave Benefits for Women":["Up to two (2) months.","Conditions","Subject to eligibility and medically supported recovery."],
     "Special Emergency (Calamity) Leave":["Up to five (5) working days annually. Continuous or staggered availment.","Filing","Within thirty (30) days of the calamity. Non-cumulative and non-commutable. Extensions require agency-head approval under internal policy."],
@@ -1766,8 +1773,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       fields.end_date.removeAttribute("title");
     }
     const maternity=fields.leave_type.value==="Maternity Leave"||isAllocation(fields.leave_type.value,fields.details.value);
-    for(const option of fields.commutation.options)option.disabled=(wellness||maternity||paternity||soloParent||spl||calamity||study)&&option.value==="requested";
-    if(wellness||maternity||paternity||soloParent||spl||calamity||study)fields.commutation.value="not_requested";
+    const vawc=fields.leave_type.value==="10-Day VAWC Leave";
+    for(const option of fields.commutation.options)option.disabled=(wellness||maternity||paternity||soloParent||spl||calamity||study||vawc)&&option.value==="requested";
+    if(wellness||maternity||paternity||soloParent||spl||calamity||study||vawc)fields.commutation.value="not_requested";
     refreshDetailRequirements();
     const planning=leavePlanningNotes[fields.leave_type.value];
     const planningNode=$("leave-planning-note");
