@@ -1828,7 +1828,18 @@
     display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:3px;align-items:start;
   }
 }
-@container leave-credit-summary (max-width:410px){
+/* Keep the original three-column arrangement at normal sidebar widths.
+   Slightly tighten the gaps in the intermediate range before stacking. */
+@container leave-credit-summary (min-width:361px) and (max-width:410px){
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates,
+  .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl{
+    column-gap:8px;
+  }
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder:not(.lc-credit-text-value){
+    padding-inline:6px;
+  }
+}
+@container leave-credit-summary (max-width:360px){
   .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates,
   .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl,
   .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl:has(#lc-forced-projection:not([hidden])){
