@@ -5,12 +5,17 @@ from app.db import connect
 from app.security import hash_password
 
 
-def test_plan_completion_without_scans(admin, monkeypatch):
+def test_plan_completion_without_scans(admin, monkeypatch, tmp_path):
     import app.employee_portal as portal
+    # CI intentionally has no production AJA template. Keep the real draft
+    # metadata/cache flow but provide a fictional template stamp and rasterizer.
+    monkeypatch.setattr(portal, "ROOT", tmp_path)
+    (tmp_path / "aja-template.pdf").touch()
+    monkeypatch.setattr(portal, "_render_pdf_images", lambda *args, **kwargs: ["test"])
     client, hr = admin
     monkeypatch.setattr(portal, "local_aja_now", lambda: datetime(2026,12,1,16,0))
     monkeypatch.setattr(portal, "build_aja_packet", lambda *args, **kwargs: b"test-pdf")
-    monkeypatch.setattr(portal, "render_saved_pdf", lambda pdf: {"pdf":"test", "previews":["test"]})
+    monkeypatch.setattr(portal, "render_saved_pdf", lambda pdf, **kwargs: {"pdf":"test", "previews":["test"]})
     with closing(connect()) as con, con:
         for code in ("plan-test-1", "plan-test-2"):
             con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",
@@ -93,13 +98,18 @@ def test_draft_preview_validation_keeps_final_times_required():
         AjaDraftPreviewInput(**dict(data,departure="09:00"))
 
 
-def test_advance_authorization_and_cancellation(admin, monkeypatch):
+def test_advance_authorization_and_cancellation(admin, monkeypatch, tmp_path):
     import app.employee_portal as portal
+    # CI intentionally has no production AJA template. Keep the real draft
+    # metadata/cache flow but provide a fictional template stamp and rasterizer.
+    monkeypatch.setattr(portal, "ROOT", tmp_path)
+    (tmp_path / "aja-template.pdf").touch()
+    monkeypatch.setattr(portal, "_render_pdf_images", lambda *args, **kwargs: ["test"])
     client, hr_headers=admin
     now=[datetime(2026,12,1,16,0)]
     monkeypatch.setattr(portal,"local_aja_now",lambda:now[0])
     monkeypatch.setattr(portal,"build_aja_packet",lambda *args,**kwargs:b"test-pdf")
-    monkeypatch.setattr(portal,"render_saved_pdf",lambda pdf:{"pdf":"test","previews":["test"]})
+    monkeypatch.setattr(portal,"render_saved_pdf",lambda pdf, **kwargs:{"pdf":"test","previews":["test"]})
     with closing(connect()) as con, con:
         code="plan-authorize-test"
         con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(code,"Test Employee","Division"))
