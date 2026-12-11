@@ -107,7 +107,7 @@
   function workingDatesLabel(calc,start,end){
     if(calc?.mode!=="working"||!Array.isArray(calc.chargeable_dates)||!calc.chargeable_dates.length||!start||!end)return "";
     const span=(Date.parse(end)-Date.parse(start))/86400000+1;
-    if(!Number.isFinite(span)||calc.chargeable_dates.length>=span)return "";
+    if(!Number.isFinite(span)||span<1||calc.requires_correction)return "";
     return paternityDateList({paternity_selected_dates:calc.chargeable_dates});
   }
   function period(row){const exact=paternityDateList(row);if(exact)return exact+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"");return dateText(row.start_date)+(row.end_date!==row.start_date?" – "+dateText(row.end_date):"")+(row.session==="am"?" (AM)":row.session==="pm"?" (PM)":"")}
@@ -2698,10 +2698,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);text("leave-review-dates",filingDates(r));
       const exact=intermittentDates(r)||r.form_working_dates;
       const dateNode=$("leave-review-dates");
-      dateNode.classList.toggle("leave-review-date-chips",!!exact?.length);
+      dateNode.classList.toggle("leave-review-date-chips",!!(exact?.length||r.start_date&&r.end_date));
       if(exact?.length){
         renderDateChips(dateNode,exact);
         if(r.session!=="full"){const session=document.createElement("span");session.className="leave-review-date-session";session.textContent=r.session==="am"?"Half-day AM":"Half-day PM";dateNode.append(session);}
+      }else if(r.start_date&&r.end_date){
+        const chip=document.createElement("span");chip.className="aja-ticket-date-chip";chip.textContent=filingDates(r);
+        dateNode.replaceChildren(chip);
       }
       const chargeable=exact?.length||r.leave_type==="Study Leave"?"":workingDatesLabel(r.calculation,r.start_date,r.end_date);
       const workingField=$("leave-review-working-dates");
