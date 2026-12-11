@@ -1692,15 +1692,6 @@
 .workspace #leave-pilot-panel #lc-employee-reserved[hidden]{display:none!important}
  .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates>div{min-width:0;overflow-wrap:anywhere}
 
-/* Match the bottom edge of the growing purpose field on desktop without
-   stretching individual controls or changing compact stacked forms. */
-@media(min-width:1101px){
-  @container employee-filing-layout (min-width:821px){
-    .workspace #leave-pilot-panel .aja-form-body .leave-summary-ticket>.lc-employee-summary:not([hidden]){margin-top:auto}
-    .workspace #leave-pilot-panel .aja-form-body .leave-summary-ticket:has(>.lc-employee-summary[hidden])>.leave-summary-metrics{margin-top:auto}
-  }
-}
-
 /* Align summary values even when a label wraps; keep routine guidance quiet. */
 @supports (grid-template-rows:subgrid){
   .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates>div:not([hidden]){display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:3px;align-items:start}
