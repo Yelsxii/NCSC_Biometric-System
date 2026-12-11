@@ -1515,7 +1515,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       items=items.filter(item=>item.kind==="error"||!/^Five annual forced-leave days|^HR must certify annual mandatory leave applicability|^Annual mandatory leave utilization has not yet been certified/i.test(item.message));
       // The compliance tooltip explains the excess when a defensible projection exists.
       const estimate=d.leave_type==="Mandatory/Forced Leave"?filingComplianceEstimate({start_date:d.start_date,session:d.session,calculation:quoteResult},quoteResult.mandatory_preview):null;
-      if(estimate?.excess>0)items=items.filter(item=>item.kind==="error"||!/^Five (?:\(5\)|\(five\)|\(5\) working|working|\(5\) days)|^The requested and scheduled days exceed the remaining mandatory leave requirement/i.test(item.message));
+      if(estimate?.excess>0)items=items.filter(item=>item.kind==="error"||!/^Five(?: \(5\))? working days is the annual mandatory requirement\b/i.test(item.message));
     }
     // Routine maternity guidance is already shown in the planning card.
     // Keep actionable warnings and all backend validation unchanged.
