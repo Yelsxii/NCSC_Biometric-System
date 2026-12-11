@@ -403,7 +403,7 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     if "position" in slots:
         put("position",row["position"],"Position")
     calculation=row.get("calculation")
-    selected=(calculation or {}).get("paternity_selected_dates") if row["leave_type"]=="Paternity Leave" else (calculation or {}).get("solo_parent_selected_dates") if row["leave_type"]=="Solo Parent Leave" else (calculation or {}).get("calamity_selected_dates") if row["leave_type"]=="Special Emergency (Calamity) Leave" else None
+    selected=(calculation or {}).get("paternity_selected_dates") if row["leave_type"]=="Paternity Leave" else (calculation or {}).get("solo_parent_selected_dates") if row["leave_type"]=="Solo Parent Leave" else (calculation or {}).get("calamity_selected_dates") if row["leave_type"]=="Special Emergency (Calamity) Leave" else (calculation or {}).get("vawc_selected_dates") if row["leave_type"]=="10-Day VAWC Leave" else None
     kind=row["leave_type"]
     if kind=="Others" and " ".join((row.get("details") or "").split()).casefold()=="wellness leave":
         kind="Wellness Leave"
