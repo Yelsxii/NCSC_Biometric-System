@@ -89,6 +89,11 @@ class LeaveInput(BaseModel):
                 raise ValueError("Wellness Leave is filed in full working days in this pilot.")
         if self.leave_type not in LEAVE_TYPES:
             raise ValueError("Select a leave type.")
+        if self.leave_type=="10-Day VAWC Leave":
+            if self.commutation!="not_requested":
+                raise ValueError("VAWC Leave is non-commutable.")
+            if self.details:
+                raise ValueError("Provide supporting information privately to authorized HR. Do not enter case details in the portal.")
         if not 2000 <= self.start_date.year <= self.end_date.year <= 2100:
             raise ValueError("Invalid leave dates.")
         if self.end_date < self.start_date or (self.end_date-self.start_date).days > 365:
@@ -558,6 +563,17 @@ def sick_chain(con,code,start,end,reference=None):
 
 
 def sick_requirements_for_row(row,con=None):
+    if row["leave_type"]=="10-Day VAWC Leave":
+        # Verify offline. Never collect incident descriptions, case identifiers
+        # or protection-order contents through this general-purpose form.
+        requirements=[
+            "Verify eligibility, the applicable absence dates, prior availments and remaining paid entitlement privately",
+            "Verify a protection order or certification of its application. If unavailable, a police report together with a medical certificate may be accepted at the immediate supervisor's discretion",
+            "For any extension, verify the protection order and authorized earned-leave or unpaid treatment"
+        ]
+        if (date.fromisoformat(row["end_date"])-date.fromisoformat(row["start_date"])).days+1>=30:
+            requirements.append("Clearance from money, property and work-related accountabilities")
+        return requirements
     if row["leave_type"]=="Study Leave":
         requirements=["Verify CSC MC 21, s. 2004 eligibility, prior grants and fulfilled service obligations, and the signed study leave contract covering the purpose, dates, total authorized duration (including any earlier period under the same grant), and service obligation"]
         if (date.fromisoformat(row["end_date"])-date.fromisoformat(row["start_date"])).days+1>=30:
