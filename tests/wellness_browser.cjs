@@ -277,7 +277,7 @@ const net=require('node:net');
               fonts:[...grid.querySelectorAll('dd:not(.lc-credit-text-value)')].filter(n=>n.getClientRects().length).map(n=>getComputedStyle(n).fontSize),
               projected:getComputedStyle(el.querySelector('#lc-employee-remainder')).whiteSpace};
           });
-          assert.ok(result.fonts.every(size=>size==='10.5px'),kind+' compact shared numeric typography');
+          assert.ok(result.fonts.every(size=>size==='12px'),kind+' compact shared numeric typography');
           if(result.width>360)assert.equal(result.columns,3,kind+' normal credit layout');
           else assert.ok(result.columns<=2,kind+' responsive narrow layout');
         };
@@ -384,7 +384,7 @@ const net=require('node:net');
                   creditFonts:[...panel.querySelectorAll('dl>div:not([hidden])>dd:not(.lc-credit-text-value)')].filter(el=>el.getClientRects().length).map(el=>getComputedStyle(el).fontSize)};
               });
               assert.ok(layout.chipRadius>=20,'Date chip uses ellipse styling');
-              assert.ok(layout.creditFonts.every(size=>size===layout.chipFont),'Credit and compliance numerals match date-chip typography');
+              assert.ok(layout.creditFonts.every(size=>size==='12px')&&layout.chipFont==='10.5px','Credit numerals stay moderately larger than date chips');
               assert.ok(layout.lines<=1&&!layout.overflow,'Remaining balance stays on one line at width '+width);
               assert.equal(layout.foreground,'rgb(255, 255, 255)');
               assert.equal(layout.background,'rgb(36, 84, 165)');
