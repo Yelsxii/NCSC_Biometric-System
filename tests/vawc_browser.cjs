@@ -8,7 +8,8 @@ const {randomBytes}=require('node:crypto');
 const net=require('node:net');
 (async()=>{
   const emergency=false,mandatory=false;
-  const demo=process.argv.includes('--ongoing-demo'), headed=demo&&!process.argv.includes('--headless');
+  const manual=process.argv.includes('--manual-demo');
+  const demo=manual||process.argv.includes('--ongoing-demo'), headed=demo&&!manual&&!process.argv.includes('--headless');
   const bucket='wellness', leaveType='10-Day VAWC Leave';
   const root=resolve(__dirname,'..'),tmp=mkdtempSync(join(tmpdir(),bucket+'-browser-'));
   const listener=net.createServer();await new Promise(r=>listener.listen(0,'127.0.0.1',r));
@@ -55,6 +56,44 @@ const net=require('node:net');
     let ready=false;
     for(let i=0;i<100;i++){try{if((await fetch(base)).ok){ready=true;break}}catch(_){}await new Promise(r=>setTimeout(r,150))}
     assert.ok(ready,'Server failed to start: '+stderr);
+    if(manual){
+      // Use an already approved, normally installed browser manually.
+      // This mode does not spawn any browser executable.
+      const json=async r=>{assert.ok(r.ok(),r.status()+' '+await r.text());return r.json();};
+      const admin=await request.newContext({baseURL:base});
+      try{
+        employee=await request.newContext({baseURL:base});
+        const al=await json(await admin.post('/api/login',{data:{username:'qa-admin',password}}));
+        const el=await json(await employee.post('/api/employee-portal/login',{data:{username:'qa-employee',password}}));
+        const eh={'X-CSRF-Token':el.csrf}, hr={'X-CSRF-Token':al.csrf};
+        const ep='/api/employee-portal/leave/applications';
+        const params={leave_type:leaveType,start_date:'2026-12-01',end_date:'2026-12-23',session:'full'};
+        const full=await json(await employee.get('/api/employee-portal/leave/computation',{params}));
+        assert.equal(full.working_days_provisional,false,'The fixture calendar must be confirmed.');
+        assert.ok(full.chargeable_dates.length>=15,'Need fifteen scheduled working dates.');
+        const original=full.chargeable_dates.slice(0,10),additional=full.chargeable_dates.slice(10,15);
+        const first=await json(await employee.post(ep,{headers:eh,data:{leave_type:leaveType,start_date:original[0],end_date:original.at(-1),session:'full',commutation:'not_requested'}}));
+        await json(await admin.post('/api/leave/applications/'+first.reference+'/review',{headers:hr,data:{action:'record_approved',signed_decision_verified:true,supporting_documents_verified:true}}));
+        const before=await json(await employee.get(ep+'/'+first.reference));
+        assert.equal(before.status,'approval_recorded');
+        assert.equal(before.utilization_confirmed,false);
+        const extensionQuote=await json(await employee.get('/api/employee-portal/leave/computation',{params:{...params,start_date:additional[0],end_date:additional.at(-1)}}));
+        assert.equal(extensionQuote.vawc_context.remaining,0);
+        assert.equal(extensionQuote.working_days,5);
+        console.log('\n=== FICTIONAL VAWC DEMO READY ===');
+        console.log('Employee URL: '+base+'/employee');
+        console.log('Employee username: qa-employee');
+        console.log('HR URL: '+base);
+        console.log('HR username: qa-admin');
+        console.log('Temporary password for both accounts: '+password);
+        console.log('Original approved filing: '+first.reference+' | '+original[0]+' to '+original.at(-1)+' | 10 reserved days, not utilized.');
+        console.log('File this extension: '+additional[0]+' to '+additional.at(-1)+' | Continuous | Full day | 5 working days.');
+        console.log('Open the employee and HR pages in separate normal browser sessions using only these fictional accounts.');
+        console.log('Press Enter here when finished to stop the isolated test server and clean up its temporary database.');
+        await new Promise(r=>{process.stdin.resume();process.stdin.once('data',()=>{process.stdin.pause();r()});});
+      }finally{await admin.dispose();}
+      return;
+    }
     browser=await chromium.launch({headless:!headed,...(process.env.TEST_CHROMIUM?{executablePath:process.env.TEST_CHROMIUM}:{})});
     const page=await browser.newPage({viewport:{width:1440,height:900}});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(18000);
