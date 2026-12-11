@@ -102,3 +102,23 @@ def test_vawc_reservation_estimates_split_years_and_release_cancelled():
     assert vawc_record_context(con,"fictional",2026)["remaining"]==9
     con.execute("UPDATE leave_computations SET calculation_json='{}' WHERE reference='two'")
     assert vawc_record_context(con,"fictional",2026)["remaining"] is None
+
+
+def test_vawc_basic_completion_only_uses_actual_verified_dates(monkeypatch):
+    from app.leave_management import complete_vawc, LeaveReview
+    dates=["2026-12-01","2026-12-03"]
+    row={"leave_type":"10-Day VAWC Leave","reference":"fictional","session":"full"}
+    calc={"vawc_entitlement_verified":True,"vawc_paid_basis":"basic","chargeable_dates":dates}
+    monkeypatch.setattr("app.leave_management.vawc_basic_calculation",lambda *args: calc)
+    monkeypatch.setattr("app.leave_management.sick_attendance_conflicts",lambda *args: {})
+    actual=LeaveReview(action="confirm_utilization",utilization_verified=True,actual_dates=["2026-12-03"])
+    result=complete_vawc(None,row,calc,actual)
+    assert result["verified_utilization_dates"]==["2026-12-03"]
+    assert result["verified_utilization_days"]==1
+    assert result["chargeable_dates"]==dates
+    for selected in ([],["2026-12-02"],["2026-12-03","2026-12-03"]):
+        with pytest.raises(HTTPException):
+            complete_vawc(None,row,calc,LeaveReview(action="confirm_utilization",utilization_verified=True,actual_dates=selected))
+    monkeypatch.setattr("app.leave_management.sick_attendance_conflicts",lambda *args: {"2026-12-03":["Biometric punches"]})
+    with pytest.raises(HTTPException,match="Attendance evidence conflicts"):
+        complete_vawc(None,row,calc,actual)
