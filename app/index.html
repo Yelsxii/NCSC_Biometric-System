@@ -19,8 +19,8 @@
   <script src="/static/action-feedback.js?v=4-inline-decline" defer></script>
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
   <script src="/static/app.js?v=employees-149-clean-hover" defer></script>
-  <link rel="stylesheet" href="/static/work-calendar.css?v=1">
-  <script src="/static/work-calendar.js?v=2" defer></script>
+  <link rel="stylesheet" href="/static/work-calendar.css?v=2-holiday-sync">
+  <script src="/static/work-calendar.js?v=3-holiday-sync" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=237-provisional-credit-estimates" defer></script>
 </head>
@@ -102,6 +102,14 @@
           <div class="panel records-panel list-panel" id="work-calendar-panel">
             <div class="panel-header"><h2>Work arrangements</h2><div class="wc-actions"><button id="wc-refresh" type="button" class="button outline">Refresh</button><button id="wc-new" type="button" class="button primary record-create-action">+ New arrangement</button></div></div>
             <div class="wc-kpis"><div><span>Active arrangements</span><strong id="wc-active">â€”</strong></div><div><span>Upcoming</span><strong id="wc-upcoming">â€”</strong></div><div><span>Attendance gaps</span><strong id="wc-gaps">â€”</strong></div></div>
+            <section class="wc-holidays" aria-label="Holiday calendar">
+              <div class="wc-holiday-head"><div><strong>Holiday calendar</strong><p id="wc-holiday-summary" role="status">Loading holiday status…</p></div><button type="button" class="button outline" id="wc-holiday-check">Check updates</button></div>
+              <details id="wc-holiday-details"><summary id="wc-holiday-toggle">Sources and updates</summary><div class="wc-holiday-content">
+                <p id="wc-holiday-source-note">National declarations are checked automatically. Local or conflicting declarations require HR verification.</p>
+                <div class="wc-holiday-sources"><a href="https://pco.gov.ph/documents-issuances/" target="_blank" rel="noopener noreferrer">Presidential Communications Office</a><a href="https://lawphil.net/executive/proc/proc.html" target="_blank" rel="noopener noreferrer">Lawphil</a></div>
+                <div id="wc-holiday-pending"></div><div id="wc-holiday-upcoming"></div>
+              </div></details>
+            </section>
             <section class="wc-anomaly" id="wc-anomalies" hidden><strong>Attendance gaps for verification</strong><p>No biometric entries across the monitored cohort on these recent working dates. Check synchronization, manual records and official orders before making any attendance decision.</p><div id="wc-anomaly-list"></div></section>
             <div class="table-wrap"><table class="records-table profile-table"><thead><tr><th>Arrangement</th><th>Effective from</th><th>Effective until (exclusive)</th><th>Coverage</th><th>Reference</th><th>Status</th><th>Action</th></tr></thead><tbody id="wc-rows"><tr><td colspan="7" class="table-empty">Loading arrangementsâ€¦</td></tr></tbody></table></div>
             <div class="list-footer"><span>Times shown in PHT. Original attendance evidence is retained.</span></div>
