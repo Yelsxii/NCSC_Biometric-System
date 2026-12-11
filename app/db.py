@@ -472,6 +472,38 @@ CREATE TABLE IF NOT EXISTS attendance_calendar (
  updated_by INTEGER NOT NULL REFERENCES users(id),
  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS holiday_sync_dates (
+ day TEXT PRIMARY KEY,
+ name TEXT NOT NULL,
+ source_url TEXT NOT NULL,
+ proclamation TEXT NOT NULL,
+ confirmed_by INTEGER REFERENCES users(id),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS holiday_sync_years (
+ year INTEGER PRIMARY KEY,
+ source_url TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS holiday_sync_candidates (
+ id TEXT PRIMARY KEY,
+ proclamation TEXT NOT NULL,
+ title TEXT NOT NULL,
+ scope TEXT NOT NULL CHECK(scope IN ('national','local')),
+ dates_json TEXT NOT NULL,
+ source_url TEXT NOT NULL,
+ official_url TEXT NOT NULL DEFAULT '',
+ target_year INTEGER,
+ state TEXT NOT NULL CHECK(state IN ('known','review','applied','dismissed')),
+ reason TEXT NOT NULL,
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS holiday_sync_status (
+ id INTEGER PRIMARY KEY CHECK(id=1),
+ last_attempt TEXT NOT NULL,
+ last_success TEXT,
+ state TEXT NOT NULL,
+ message TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS manual_dtr_imports (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  file_sha256 TEXT NOT NULL,
@@ -573,7 +605,8 @@ def initialize() -> None:
                  "work-calendar" if "work_arrangements" not in tables else
                  "leave-credits" if "leave_credit_entries" not in tables else
                  "mandatory-leave" if "leave_forced_certifications" not in tables or "leave_forced_reviews" not in tables else
-                 "filing-void" if "filing_void_requests" not in tables else None)
+                 "filing-void" if "filing_void_requests" not in tables else
+                 "holiday-sync" if "holiday_sync_dates" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
