@@ -42,6 +42,7 @@ from app.attendance import DayReviewInput, CalendarInput, decorate_days, save_da
 from app.activity_mapping import activity_pairs, dtr_aja_periods
 from app.dtr_sources import present_day
 from app.work_calendar import ArrangementInput, EndArrangementInput, calendar_data, save_arrangement, end_arrangement, load_rules, work_plan, anomaly_dates, apply_day
+from app.holiday_sync import start_holiday_sync, stop_holiday_sync, request_holiday_sync, review_candidate
 from app.live_attendance import live_status
 from app.filing_attendance import filing_days
 from app.dtr_sources import sick_filing_days, apply_sick_filing, maternity_filing_days, apply_maternity_filing
@@ -105,6 +106,7 @@ def on_startup() -> None:
     start_leave_cancellation_sync()
     start_background_sync()
     start_local_source_sync()
+    start_holiday_sync()
 
 
 @app.on_event("shutdown")
@@ -112,6 +114,7 @@ def on_shutdown() -> None:
     stop_leave_cancellation_sync()
     stop_background_sync()
     stop_local_source_sync()
+    stop_holiday_sync()
 
 
 @app.middleware("http")
@@ -771,6 +774,22 @@ def update_attendance_calendar(date: str, payload: CalendarInput, request: Reque
 @app.get("/api/work-calendar")
 def get_work_calendar(user: dict = Depends(require_admin)):
     return calendar_data()
+
+
+@app.post("/api/work-calendar/holidays/check")
+def check_holiday_sources(request: Request, user: dict = Depends(require_admin)):
+    require_csrf(request)
+    return request_holiday_sync()
+
+
+class HolidayReviewInput(BaseModel):
+    action: Literal["apply","dismiss"]
+
+
+@app.post("/api/work-calendar/holidays/{identifier}/review")
+def review_holiday_source(identifier: str, payload: HolidayReviewInput, request: Request, user: dict = Depends(require_admin)):
+    require_csrf(request)
+    return review_candidate(identifier,payload.action,user["id"])
 
 
 @app.post("/api/work-calendar")
