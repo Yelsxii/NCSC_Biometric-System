@@ -299,7 +299,8 @@ const net=require('node:net');
           assert.match(await guidance.innerText(),/one \(1\) week/i);
           assert.equal(await empPage.locator('#lc-employee-charge').innerText(),'3 days');
           assert.equal(await empPage.locator('#lc-employee-remainder').innerText(),'0 days');
-          assert.match(await empPage.locator('#lc-employee-info').getAttribute('data-tooltip'),/provisional estimates/i);
+          assert.equal(await empPage.locator('#lc-employee-year').innerText(),'Provisional');
+          assert.equal(await empPage.locator('#lc-employee-info').count(),0);
         }
         if(leaveTypes.includes('Sick Leave')){
           await empPage.locator('#leave-field-leave_type').evaluate(el=>{el.value='Sick Leave';el.dispatchEvent(new Event('change',{bubbles:true}))});
@@ -309,7 +310,8 @@ const net=require('node:net');
           assert.equal(await empPage.locator('#lc-employee-balance').innerText(),'330.968 days');
           assert.equal(await empPage.locator('#lc-employee-charge').innerText(),'20 days');
           assert.equal(await empPage.locator('#lc-employee-remainder').innerText(),'310.968 days');
-          assert.match(await empPage.locator('#lc-employee-info').getAttribute('data-tooltip'),/provisional estimates/i);
+          assert.equal(await empPage.locator('#lc-employee-year').innerText(),'Provisional');
+          assert.equal(await empPage.locator('#lc-employee-info').count(),0);
           const chips=empPage.locator('#leave-summary-working-dates-value');
           assert.equal(await chips.locator('span.aja-ticket-date-chip').count(),3);
           assert.equal(await chips.getByRole('button',{name:'+1 more',exact:true}).count(),1);
