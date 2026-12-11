@@ -278,15 +278,19 @@ def validate_vawc_selection(start,end,session,dates):
         raise ValueError("Selected working dates must match the filing period.")
 
 
-def vawc_record_context(con,code,year,exclude=None,*,approved_only=False):
-    """Recorded activity only. No fabricated opening balance or external usage."""
+def vawc_record_context(con,code,exclude=None,*,approved_only=False):
+    """Estimate a single continuing entitlement, not a lifetime or annual cap.
+
+    New or distinct entitlements require confidential HR/CSC reconciliation.
+    A date boundary never grants a fresh ten-day benefit.
+    """
     rows=con.execute("""SELECT a.reference,a.status,a.session,c.calculation_json,
         EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS used
         FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
         WHERE a.employee_code=? AND a.leave_type='10-Day VAWC Leave'
         AND a.status IN ('pending','recommended','approval_recorded')
-        AND a.start_date<=? AND a.end_date>=? AND (? IS NULL OR a.reference<>?)""",
-        (code,f"{year}-12-31",f"{year}-01-01",exclude,exclude)).fetchall()
+        AND (? IS NULL OR a.reference<>?)""",
+        (code,exclude,exclude)).fetchall()
     used=reserved=pending=0
     uncertain=False
     for row in rows:
@@ -307,8 +311,10 @@ def vawc_record_context(con,code,year,exclude=None,*,approved_only=False):
                     uncertain=True
                     continue
                 dates=basic
-            factor=1 if row["session"]=="full" else .5
-            count=sum(date.fromisoformat(d).year==year for d in dates)*factor
+            if row["session"]!="full" or any(date.fromisoformat(d).isoformat()!=d for d in dates):
+                uncertain=True
+                continue
+            count=len(dates)
             if row["used"]:
                 used+=count
             elif row["status"]=="approval_recorded":
@@ -317,8 +323,10 @@ def vawc_record_context(con,code,year,exclude=None,*,approved_only=False):
                 pending+=count
         except (ValueError,TypeError,KeyError):
             uncertain=True
+    if used+reserved>10:
+        uncertain=True
     reserved+=min(pending,max(0,10-used-reserved))
-    return {"year":year,"annual_limit":10,"used":used,"reserved":reserved,
+    return {"entitlement_limit":10,"scope":"same_entitlement_estimate","used":used,"reserved":reserved,
             "balance":None if uncertain else max(0,10-used),
             "remaining":None if uncertain else max(0,10-used-reserved),
             "verified":False,"record_based":True,"needs_reconciliation":uncertain}
@@ -327,11 +335,9 @@ def vawc_record_context(con,code,year,exclude=None,*,approved_only=False):
 def attach_vawc_estimate(con,code,start,end,calc):
     if code is None:
         return calc
-    contexts=[vawc_record_context(con,code,year) for year in range(start.year,end.year+1)]
-    calc["vawc_year_contexts"]=contexts
-    if len(contexts)==1:
-        calc["vawc_context"]=contexts[0]
-    if any(ctx["remaining"] is not None and sum(d.startswith(str(ctx["year"])+"-") for d in calc.get("chargeable_dates",[]))>ctx["remaining"] for ctx in contexts):
+    ctx=vawc_record_context(con,code)
+    calc["vawc_context"]=ctx
+    if ctx["remaining"] is not None and len(calc.get("chargeable_dates",[]))>ctx["remaining"]:
         calc["warnings"].append("The requested dates may exceed the remaining basic paid entitlement. Any extension requires private verification of the protection order and authorized pay treatment.")
     return calc
 
@@ -666,7 +672,7 @@ def sick_requirements_for_row(row,con=None):
         # Verify offline. Never collect incident descriptions, case identifiers
         # or protection-order contents through this general-purpose form.
         requirements=[
-            "Verify eligibility and dates privately. Confirm all prior availments are recorded in this portal and the remaining paid entitlement and any authorized extension are correctly allocated. Refer any unrecorded prior usage to authorized HR for reconciliation before digital approval",
+            "Verify eligibility and dates privately. Confirm all prior availments belong to the same entitlement and are recorded in this portal. Verify the remaining paid entitlement and any authorized extension. Refer a distinct or renewed entitlement or unrecorded prior use to authorized HR for confidential reconciliation before digital approval",
             "Verify a protection order or certification of its application. If unavailable, a police report together with a medical certificate may be accepted at the immediate supervisor's discretion",
             "For any extension, verify the protection order and authorized earned-leave or unpaid treatment"
         ]
@@ -922,11 +928,7 @@ def get_leave(reference, code=None):
             state.update(paternity_list_metadata(con,row,calculation))
             # Display estimates exclude this filing so it is not counted twice
             # as both an existing reservation and the requested days.
-            years=range(date.fromisoformat(row["start_date"]).year,date.fromisoformat(row["end_date"]).year+1)
-            contexts=[vawc_record_context(con,row["employee_code"],year,row["reference"]) for year in years]
-            state["vawc_year_contexts"]=contexts
-            if len(contexts)==1:
-                state["vawc_context"]=contexts[0]
+            state["vawc_context"]=vawc_record_context(con,row["employee_code"],row["reference"])
             if code is None and row["status"] in ("pending","recommended"):
                 try:
                     plan=vawc_basic_calculation(con,row,calculation,None,True)
@@ -1189,15 +1191,12 @@ def vawc_basic_calculation(con,row,saved,extension_pay=None,preview=False):
         any("Work calendar changes" in w for w in fresh.get("warnings",[])) or
         saved.get("mode")!="working" or dates!=saved.get("chargeable_dates")):
         raise HTTPException(409,"Reconcile the filed dates and official work calendar before recording the basic paid benefit.")
-    basic,extension=[],[]
-    for year in sorted({date.fromisoformat(d).year for d in dates}):
-        ctx=vawc_record_context(con,row["employee_code"],year,row["reference"],approved_only=True)
-        if ctx["needs_reconciliation"]:
-            raise HTTPException(409,"The basic paid entitlement requires confidential reconciliation by HR. This does not deny the statutory leave.")
-        selected=sorted(d for d in dates if date.fromisoformat(d).year==year)
-        available=int(ctx["remaining"])
-        basic.extend(selected[:available])
-        extension.extend(selected[available:])
+    ctx=vawc_record_context(con,row["employee_code"],row["reference"],approved_only=True)
+    if ctx["needs_reconciliation"]:
+        raise HTTPException(409,"The recorded entitlement requires confidential reconciliation by HR. This does not deny the statutory leave.")
+    available=int(ctx["remaining"])
+    selected=sorted(dates)
+    basic,extension=selected[:available],selected[available:]
     if not preview:
         if extension and extension_pay not in ("sick","vacation","unpaid"):
             raise HTTPException(422,"Verify the protection order and select the authorized pay treatment for the extension.")
@@ -1232,12 +1231,10 @@ def complete_vawc(con,row,calc,payload):
     if extended:
         if calc.get("vawc_extension_pay") not in ("sick","vacation","unpaid"):
             raise HTTPException(409,"Reconcile the authorized extension pay treatment.")
-        for year in sorted({date.fromisoformat(d).year for d in actual}):
-            ctx=vawc_record_context(con,row["employee_code"],year,row["reference"],approved_only=True)
-            b=sum(date.fromisoformat(d).year==year for d in actual_basic)
-            e=sum(date.fromisoformat(d).year==year for d in actual_extension)
-            if ctx["needs_reconciliation"] or b>ctx["remaining"] or (e and ctx["used"]+b!=10):
-                raise HTTPException(409,"Confirm earlier actual VAWC use and reconcile unused basic dates before charging an extension. No credits were posted.")
+        ctx=vawc_record_context(con,row["employee_code"],row["reference"],approved_only=True)
+        b,e=len(actual_basic),len(actual_extension)
+        if ctx["needs_reconciliation"] or b>ctx["remaining"] or (e and ctx["used"]+b!=10):
+            raise HTTPException(409,"Confirm earlier actual VAWC use and reconcile unused basic dates before charging an extension. No credits were posted.")
     return dict(calc,verified_utilization_dates=sorted(actual),verified_utilization_days=len(actual),
                 verified_vawc_basic_dates=actual_basic,verified_vawc_extension_dates=actual_extension)
 
@@ -1283,13 +1280,12 @@ def resolve_leave_outcome(reference,payload,actor):
                 if len(basic)+len(extension)!=len(actual) or set(basic).intersection(extension) or set(basic+extension)!=set(actual):
                     raise HTTPException(409,"Original entitlement and extension dates require reconciliation.")
                 if basic:
-                    years={date.fromisoformat(d).year for d in basic}
                     for dependent in con.execute("""SELECT c.calculation_json FROM leave_applications a
                         JOIN leave_computations c ON c.reference=a.reference
                         WHERE a.employee_code=? AND a.reference<>? AND a.leave_type='10-Day VAWC Leave'
                         AND a.status='approval_recorded'""",(row["employee_code"],reference)):
                         info=json.loads(dependent["calculation_json"] or "{}")
-                        if info.get("vawc_paid_basis")=="extension" and any(date.fromisoformat(d).year in years for d in info.get("vawc_extension_dates",[])):
+                        if info.get("vawc_paid_basis")=="extension" and info.get("vawc_extension_dates"):
                             raise HTTPException(409,"Reconcile any dependent VAWC extension before restoring its basic entitlement.")
                 if calc.get("vawc_paid_basis")=="extension":
                     pay=calc.get("vawc_extension_pay")
