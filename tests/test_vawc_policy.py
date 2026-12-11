@@ -70,3 +70,35 @@ def test_vawc_exact_dates_do_not_count_unselected_days(monkeypatch):
     assert result["vawc_entitlement_verified"] is False
     with pytest.raises(ValueError,match="scheduled working dates"):
         vawc_exact_calculation(None,"fictional",first,date(2026,12,5),"full",[first,date(2026,12,5)])
+
+
+def test_vawc_reservation_estimates_split_years_and_release_cancelled():
+    import sqlite3, json
+    from app.leave_management import vawc_record_context
+    con=sqlite3.connect(":memory:")
+    con.row_factory=sqlite3.Row
+    con.executescript("""
+        CREATE TABLE leave_applications(reference TEXT, employee_code TEXT, leave_type TEXT,
+            status TEXT, session TEXT, start_date TEXT, end_date TEXT);
+        CREATE TABLE leave_computations(reference TEXT, calculation_json TEXT);
+        CREATE TABLE leave_application_events(reference TEXT, action TEXT);
+    """)
+    def add(ref,status,dates,verified=False):
+        con.execute("INSERT INTO leave_applications VALUES(?,?,?,?,?,?,?)",
+                    (ref,"fictional","10-Day VAWC Leave",status,"full",dates[0],dates[-1]))
+        calc=dict(mode="working",working_days_provisional=False,chargeable_dates=dates)
+        if verified:
+            calc.update(vawc_entitlement_verified=True,verified_utilization_dates=dates)
+            con.execute("INSERT INTO leave_application_events VALUES(?,?)",(ref,"utilization_confirmed"))
+        con.execute("INSERT INTO leave_computations VALUES(?,?)",(ref,json.dumps(calc)))
+    add("one","pending",["2026-12-29","2027-01-04"])
+    add("two","approval_recorded",["2026-12-01"],True)
+    add("three","cancelled",["2026-12-02"])
+    ctx=vawc_record_context(con,"fictional",2026)
+    assert (ctx["used"],ctx["reserved"],ctx["remaining"])==(1,1,8)
+    assert not ctx["verified"]
+    assert vawc_record_context(con,"fictional",2027)["reserved"]==1
+    con.execute("UPDATE leave_applications SET status='deferred' WHERE reference='one'")
+    assert vawc_record_context(con,"fictional",2026)["remaining"]==9
+    con.execute("UPDATE leave_computations SET calculation_json='{}' WHERE reference='two'")
+    assert vawc_record_context(con,"fictional",2026)["remaining"] is None
