@@ -2810,6 +2810,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const chargeableNode=$("leave-review-working-dates-value");
       const chipChargeable=!!chargeable&&Array.isArray(r.calculation?.chargeable_dates);
       chargeableNode.classList.toggle("leave-review-date-chips",chipChargeable);
+      chargeableNode.classList.toggle("leave-review-vawc-date-grid",vawc&&chipChargeable);
       if(chipChargeable)renderDateChips(chargeableNode,r.calculation.chargeable_dates);
       showReviewHistory(r);
       error("leave-review-error","");
