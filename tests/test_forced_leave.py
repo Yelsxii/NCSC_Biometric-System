@@ -56,6 +56,17 @@ class MandatoryLeaveTests(unittest.TestCase):
         self.assertEqual(result["working_days"],6)
         self.assertTrue(any("classification" in w for w in result["warnings"]))
         self.assertEqual(result["vl_charge_estimate"],6)
+    def test_new_forced_leave_rejects_half_day_and_nonworking_endpoints(self):
+        day=date(2026,12,14)
+        with self.assertRaisesRegex(ValueError,"full working days"):
+            validate_new_request("Mandatory/Forced Leave",day,day,"am",compute_period("Mandatory/Forced Leave",day,day,"am"))
+        end=date(2026,12,25)
+        with self.assertRaisesRegex(ValueError,"Select working dates"):
+            validate_new_request("Mandatory/Forced Leave",day,end,"full",compute_period("Mandatory/Forced Leave",day,end))
+        start,end=date(2026,12,21),date(2026,12,28)
+        calc=validate_new_request("Mandatory/Forced Leave",start,end,"full",compute_period("Mandatory/Forced Leave",start,end))
+        self.assertEqual(calc["working_days"],4)
+        self.assertEqual(calc["chargeable_dates"],["2026-12-21","2026-12-22","2026-12-23","2026-12-28"])
     def test_cross_year_fl(self):
         start,end=date(2026,12,30),date(2027,1,4)
         with self.assertRaises(ValueError):
