@@ -444,6 +444,7 @@ def lifecycle(con,row):
     retrospective=retrospective_sick_leave(row)
     void_meta=void_state(con,"leave",row["reference"],row["status"]=="approval_recorded" and utilized and not requested)
     return {**void_meta,"utilization_confirmed":utilized,"cancellation_requested":requested,
+            "vawc_accounting_pending":row["leave_type"]=="10-Day VAWC Leave" and row["status"]=="approval_recorded" and not voided,
             "utilization_voided":voided,
             "can_void_completed":row["status"]=="approval_recorded" and utilized and not requested,
             "retrospective_sick_leave":retrospective,
@@ -1045,6 +1046,12 @@ def live_vl_review(con,row):
     apply_forced_quote(con,row["employee_code"],row["leave_type"],start,end,row["session"],calc,row["reference"])
     return calc
 
+def require_vawc_accounting(row,action):
+    """Prevent generic completion or a purported credit restoration without VAWC accounting."""
+    if row["leave_type"]=="10-Day VAWC Leave" and action in ("confirm_utilization","void_completed_leave"):
+        raise HTTPException(409,"VAWC Leave requires confidential entitlement and actual-date reconciliation before utilization or credit reversal can be recorded in this portal. Contact authorized HR.")
+
+
 def resolve_leave_outcome(reference,payload,actor):
     sweep_leave_cancellations()
     with closing(connect()) as con, con:
@@ -1054,6 +1061,7 @@ def resolve_leave_outcome(reference,payload,actor):
             raise HTTPException(404,"Leave application not found.")
         state=lifecycle(con,row)
         action=payload.action
+        require_vawc_accounting(row,action)
         if action=="decline_void":
             decide_request(con,"leave",reference,payload.void_request_id,"declined",actor)
             event="void_declined"
