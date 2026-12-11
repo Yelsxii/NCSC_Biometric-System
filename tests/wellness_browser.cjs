@@ -359,9 +359,12 @@ const net=require('node:net');
                 return {width:panel.clientWidth,columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,
                   lines:range.getClientRects().length,overflow:remainder.scrollWidth>remainder.clientWidth+1,
                   foreground:getComputedStyle(remainder).color,background:getComputedStyle(remainder).backgroundColor,
-                  chipRadius:parseFloat(getComputedStyle(chip).borderTopLeftRadius)};
+                  chipRadius:parseFloat(getComputedStyle(chip).borderTopLeftRadius),
+                  chipFont:getComputedStyle(chip).fontSize,
+                  creditFonts:[...panel.querySelectorAll('dl>div:not([hidden])>dd:not(.lc-credit-text-value)')].filter(el=>el.getClientRects().length).map(el=>getComputedStyle(el).fontSize)};
               });
               assert.ok(layout.chipRadius>=20,'Date chip uses ellipse styling');
+              assert.ok(layout.creditFonts.every(size=>size===layout.chipFont),'Credit and compliance numerals match date-chip typography');
               assert.ok(layout.lines<=1&&!layout.overflow,'Remaining balance stays on one line at width '+width);
               assert.equal(layout.foreground,'rgb(255, 255, 255)');
               assert.equal(layout.background,'rgb(36, 84, 165)');
