@@ -273,7 +273,7 @@ def validate_vawc_selection(start,end,session,dates):
         raise ValueError("Selected working dates must match the filing period.")
 
 
-def vawc_record_context(con,code,year,exclude=None):
+def vawc_record_context(con,code,year,exclude=None,*,approved_only=False):
     """Recorded activity only. No fabricated opening balance or external usage."""
     rows=con.execute("""SELECT a.reference,a.status,a.session,c.calculation_json,
         EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS used
@@ -285,13 +285,15 @@ def vawc_record_context(con,code,year,exclude=None):
     used=reserved=0
     uncertain=False
     for row in rows:
+        if approved_only and row["status"]!="approval_recorded":
+            continue
         try:
             calc=json.loads(row["calculation_json"] or "{}")
             dates=calc.get("verified_utilization_dates") if row["used"] else calc.get("chargeable_dates")
             if not isinstance(dates,list) or not dates or len(dates)!=len(set(dates)) or calc.get("mode")!="working" or calc.get("working_days_provisional",True):
                 uncertain=True
                 continue
-            if row["used"] and not calc.get("vawc_entitlement_verified"):
+            if row["status"]=="approval_recorded" and not calc.get("vawc_entitlement_verified"):
                 uncertain=True
                 continue
             factor=1 if row["session"]=="full" else .5
@@ -518,12 +520,13 @@ def lifecycle(con,row):
     deferred=next((e for e in reversed(events) if e["action"]=="deferred"),None) if row["status"]=="deferred" else None
     retrospective=retrospective_sick_leave(row)
     void_meta=void_state(con,"leave",row["reference"],row["status"]=="approval_recorded" and utilized and not requested)
+    vawc_unverified=row["leave_type"]=="10-Day VAWC Leave" and row["status"]=="approval_recorded" and not calculation_for_row(con,row).get("vawc_entitlement_verified")
     return {**void_meta,"utilization_confirmed":utilized,"cancellation_requested":requested,
-            "vawc_accounting_pending":row["leave_type"]=="10-Day VAWC Leave" and row["status"]=="approval_recorded" and not voided,
+            "vawc_accounting_pending":vawc_unverified and not voided,
             "utilization_voided":voided,
             "can_void_completed":row["status"]=="approval_recorded" and utilized and not requested,
             "retrospective_sick_leave":retrospective,
-            "can_approve_and_complete":row["leave_type"] in ("Sick Leave","Solo Parent Leave","Paternity Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","Study Leave") and row["status"] in ("pending","recommended")
+            "can_approve_and_complete":row["leave_type"] in ("Sick Leave","Solo Parent Leave","Paternity Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","Study Leave","10-Day VAWC Leave") and row["status"] in ("pending","recommended")
                 and not utilized and not requested and row["end_date"]<day,
             "deferred_at":_event_time(deferred["created_at"]).isoformat() if deferred else None,
             "can_defer":not is_maternity(row) and row["status"]=="approval_recorded" and not utilized and not requested and not voided and row["end_date"]<day,
@@ -647,7 +650,7 @@ def sick_requirements_for_row(row,con=None):
         # Verify offline. Never collect incident descriptions, case identifiers
         # or protection-order contents through this general-purpose form.
         requirements=[
-            "Verify eligibility, the applicable absence dates, prior availments and remaining paid entitlement privately",
+            "Verify eligibility and dates privately. Confirm the complete prior availment record, including any outside this portal, is reconciled and the basic paid entitlement covers this application",
             "Verify a protection order or certification of its application. If unavailable, a police report together with a medical certificate may be accepted at the immediate supervisor's discretion",
             "For any extension, verify the protection order and authorized earned-leave or unpaid treatment"
         ]
@@ -901,6 +904,11 @@ def get_leave(reference, code=None):
         calculation=calculation_for_row(con,row) if row is not None else None
         if row is not None and row["leave_type"]=="10-Day VAWC Leave":
             state.update(paternity_list_metadata(con,row,calculation))
+            if code is None and state["can_confirm_utilization"] and not state["vawc_accounting_pending"]:
+                state["vawc_date_options"]=calculation.get("chargeable_dates") or []
+                state["vawc_attendance_conflicts"]=sick_attendance_conflicts(con,row,state["vawc_date_options"])
+            if code is None and state["can_approve_and_complete"]:
+                state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
         if row is not None and row["leave_type"]=="Study Leave":
             state.update(paternity_list_metadata(con,row,calculation))
             if row["status"] in ("pending","recommended"):
@@ -1131,10 +1139,49 @@ def live_vl_review(con,row):
     apply_forced_quote(con,row["employee_code"],row["leave_type"],start,end,row["session"],calc,row["reference"])
     return calc
 
-def require_vawc_accounting(row,action):
-    """Prevent generic completion or a purported credit restoration without VAWC accounting."""
-    if row["leave_type"]=="10-Day VAWC Leave" and action in ("confirm_utilization","void_completed_leave"):
+def require_vawc_accounting(row,action,calc=None):
+    """Prevent generic completion or reversal of legacy/unverified approvals."""
+    if row["leave_type"]=="10-Day VAWC Leave" and action in ("confirm_utilization","void_completed_leave") and not (calc or {}).get("vawc_entitlement_verified"):
         raise HTTPException(409,"VAWC Leave requires confidential entitlement and actual-date reconciliation before utilization or credit reversal can be recorded in this portal. Contact authorized HR.")
+
+
+def vawc_basic_calculation(con,row,saved):
+    """Only the basic paid benefit; exceptional counting and extensions are referred to HR."""
+    start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    if row["session"]!="full":
+        raise HTTPException(409,"Fractional-day VAWC entitlement requires authorized HR reconciliation.")
+    try:
+        explicit=saved.get("vawc_selected_dates")
+        fresh=vawc_exact_calculation(con,row["employee_code"],start,end,"full",[date.fromisoformat(d) for d in explicit]) if explicit else compute_from_calendar(con,"10-Day VAWC Leave",start,end,"full",row["employee_code"])
+    except (ValueError,TypeError) as exc:
+        raise HTTPException(409,"Reconcile the filed working dates with HR.") from exc
+    dates=fresh.get("chargeable_dates") or []
+    if (not dates or fresh.get("working_days_provisional",True) or
+        any("Work calendar changes" in w for w in fresh.get("warnings",[])) or
+        saved.get("mode")!="working" or dates!=saved.get("chargeable_dates")):
+        raise HTTPException(409,"Reconcile the filed dates and official work calendar before recording the basic paid benefit.")
+    for year in sorted({date.fromisoformat(d).year for d in dates}):
+        ctx=vawc_record_context(con,row["employee_code"],year,row["reference"],approved_only=True)
+        requested=sum(date.fromisoformat(d).year==year for d in dates)
+        if ctx["needs_reconciliation"] or requested>ctx["remaining"]:
+            raise HTTPException(409,"The basic paid entitlement requires confidential reconciliation or authorized extension processing by HR. This does not deny the statutory leave.")
+    return dict(fresh,vawc_entitlement_verified=True,vawc_paid_basis="basic")
+
+
+def complete_vawc(con,row,calc,payload):
+    require_vawc_accounting(row,"confirm_utilization",calc)
+    if calc.get("vawc_paid_basis")!="basic" or payload.authorized_unpaid_days or payload.maternity_credit_days is not None:
+        raise HTTPException(422,"Only verified basic paid VAWC Leave can be completed here.")
+    fresh=vawc_basic_calculation(con,row,calc)
+    allowed=fresh["chargeable_dates"]
+    actual=allowed if payload.actual_dates is None else [d.isoformat() for d in payload.actual_dates]
+    if not actual or len(actual)!=len(set(actual)) or not set(actual)<=set(allowed):
+        raise HTTPException(422,"Select unique actual working dates within the approved period. Use deferment if none were utilized.")
+    if payload.action=="record_approved" and set(actual)!=set(allowed):
+        raise HTTPException(422,"Return the filing for correction if the retrospective dates differ.")
+    if sick_attendance_conflicts(con,row,actual):
+        raise HTTPException(409,"Attendance evidence conflicts with the selected dates. Reconcile attendance before recording utilization.")
+    return dict(calc,verified_utilization_dates=sorted(actual),verified_utilization_days=len(actual))
 
 
 def resolve_leave_outcome(reference,payload,actor):
@@ -1146,7 +1193,7 @@ def resolve_leave_outcome(reference,payload,actor):
             raise HTTPException(404,"Leave application not found.")
         state=lifecycle(con,row)
         action=payload.action
-        require_vawc_accounting(row,action)
+        require_vawc_accounting(row,action,calculation_for_row(con,row) if row["leave_type"]=="10-Day VAWC Leave" else None)
         if action=="decline_void":
             decide_request(con,"leave",reference,payload.void_request_id,"declined",actor)
             event="void_declined"
@@ -1169,7 +1216,12 @@ def resolve_leave_outcome(reference,payload,actor):
                     if not calc.get("verified_credit_split"):
                         raise HTTPException(409,"Historical extension deductions are not verified. Reconcile the original credit ledger before voiding.")
                     kind="Sick Leave"
-            if kind=="Solo Parent Leave" and calc.get("solo_parent_verified"):
+            if kind=="10-Day VAWC Leave":
+                actual=calc.get("verified_utilization_dates")
+                if calc.get("vawc_paid_basis")!="basic" or not actual or len(actual)!=len(set(actual)) or calc.get("verified_utilization_days")!=len(actual):
+                    raise HTTPException(409,"Original VAWC utilization requires confidential reconciliation before reversal.")
+                restored={"vawc":len(actual)}
+            elif kind=="Solo Parent Leave" and calc.get("solo_parent_verified"):
                 actual=calc.get("verified_utilization_dates") or []
                 snap=latest(con,row["employee_code"],"solo_parent",date.fromisoformat(row["start_date"]).year)
                 if not actual or (snap and min(actual)<=snap["as_of"]):
@@ -1226,6 +1278,9 @@ def resolve_leave_outcome(reference,payload,actor):
                     raise HTTPException(422,"Maternity extension credits apply only to maternity leave.")
                 calc=spl_completion(con,row,calculation_for_row(con,row),payload)
                 post_verified_utilization(con,row,effective_leave_type(row["leave_type"],row["details"]),calc,actor)
+                store_completed_calculation(con,reference,calc)
+            elif row["leave_type"]=="10-Day VAWC Leave":
+                calc=complete_vawc(con,row,calculation_for_row(con,row),payload)
                 store_completed_calculation(con,reference,calc)
             elif row["leave_type"]=="Study Leave":
                 calc=complete_study(con,row,calculation_for_row(con,row),payload)
@@ -1380,6 +1435,12 @@ def review_leave(reference,payload,actor):
             fresh=spl_fresh_calculation(con,row,calc)
             validate=validate_emergency if effective_leave_type(row["leave_type"],row["details"])=="Special Emergency (Calamity) Leave" else validate_wellness if effective_leave_type(row["leave_type"],row["details"])=="Wellness Leave" else validate_spl
             validate(con,row["employee_code"],start,end,fresh,row["reference"])
+        if payload.action=="record_approved" and row["leave_type"]=="10-Day VAWC Leave":
+            check_filing_eligibility(con,row["employee_code"],row["leave_type"])
+            if not payload.supporting_documents_verified:
+                raise HTTPException(422,"Verify eligibility, supporting documents, complete prior availment records and basic paid entitlement privately.")
+            fresh=vawc_basic_calculation(con,row,calculation_for_row(con,row))
+            store_completed_calculation(con,reference,fresh)
         if payload.action=="record_approved" and row["leave_type"]=="Study Leave":
             check_filing_eligibility(con,row["employee_code"],"Study Leave")
             try:
@@ -1439,7 +1500,9 @@ def review_leave(reference,payload,actor):
         combined_calc=None
         if combined:
             saved=calculation_for_row(con,row)
-            if row["leave_type"]=="Study Leave":
+            if row["leave_type"]=="10-Day VAWC Leave":
+                combined_calc=complete_vawc(con,row,saved,payload)
+            elif row["leave_type"]=="Study Leave":
                 combined_calc=complete_study(con,row,saved,payload)
             elif row["leave_type"]=="Sick Leave":
                 combined_calc=sick_completion(con,row,saved,payload)
