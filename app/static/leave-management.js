@@ -823,7 +823,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("lc-employee-charge",validDayCount?adjustmentDays(quoteResult.working_days):fmt(model?.charge));
       text("lc-employee-remainder",blockedCalamity?"—":fmt(model?.remaining));
       const guidance=creditEstimateGuidance(quoteResult,ctx,model,hasDates,quotePending);
-      setSummaryInfo("lc-employee-info",guidance||"Estimates are not actual deductions. Subject to HR verification.");
+      panel.setAttribute("aria-label",["Leave entitlement",guidance||"Estimates are subject to HR verification."].join(". "));
       if(model?.otherReserved>0){reserved.hidden=false;text("lc-employee-reserved-value",fmt(model.otherReserved));}
       for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){
         const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",/needed|Calculating|Select dates|Not certified|^[—…]$/.test(node.textContent));
@@ -848,7 +848,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("lc-employee-balance").setAttribute("aria-label",creditFormat(snap?.balance)+". "+balanceDetail);
     $("lc-employee-remainder").setAttribute("aria-label",$("lc-employee-remainder").textContent+". Estimated balance after utilization. No actual deduction has been made; excludes other pending requests.");
     const guidance=quotePending?"":snap?.balance==null?"No certified balance available.":snap.needs_reconciliation?"HR reconciliation required.":current?.vacation_fallback>0?"Estimated VL fallback: "+creditFormat(current.vacation_fallback)+" days":current?.projected<0?"Exceeds certified balance.":!hasDates?"Select dates to estimate the deduction and remaining balance.":provisional?"Provisional estimates. Subject to work calendar and HR verification.":quoteResult?.working_days_provisional?"Estimates are pending confirmation of the work calendar.":current?.requested==null||current?.projected==null?"HR verification is required before the estimate is available.":"";
-    setSummaryInfo("lc-employee-info",[guidance,balanceDetail,"No actual deduction until utilization is confirmed."].filter(Boolean).join(" "));
+    panel.setAttribute("aria-label",["Leave credit balance",guidance,balanceDetail,"No actual deduction until utilization is confirmed."].filter(Boolean).join(". "));
     
     $("lc-employee-remainder").classList.toggle("lc-negative",current?.projected<0);
     $("lc-employee-remainder").classList.toggle("lc-credit-text-value",estimatedRemaining==null);
@@ -1513,7 +1513,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     ].filter(item=>item.message).map(item=>({...item,message:item.kind==="error"?formalLeaveNote(item.message):conciseLeaveNote(item.message)}));
     if(["Mandatory/Forced Leave","Vacation Leave"].includes(d.leave_type)&&quoteResult?.mandatory_preview){
       items=items.filter(item=>item.kind==="error"||!/^Five annual forced-leave days|^HR must certify annual mandatory leave applicability|^Annual mandatory leave utilization has not yet been certified/i.test(item.message));
-      // Keep excess-day classification warnings in the filing form, not in the summary footer.
+      // The compliance tooltip explains the excess when a defensible projection exists.
+      const estimate=d.leave_type==="Mandatory/Forced Leave"?filingComplianceEstimate({start_date:d.start_date,session:d.session,calculation:quoteResult},quoteResult.mandatory_preview):null;
+      if(estimate?.excess>0)items=items.filter(item=>item.kind==="error"||!/^Five (?:\(5\)|\(five\)|\(5\) working|working|\(5\) days)|^The requested and scheduled days exceed the remaining mandatory leave requirement/i.test(item.message));
     }
     // Routine maternity guidance is already shown in the planning card.
     // Keep actionable warnings and all backend validation unchanged.
