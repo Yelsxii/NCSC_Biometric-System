@@ -69,10 +69,10 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
         if start.year != end.year:
             raise ValueError("File mandatory leave separately for each calendar year.")
         if session != "full":
-            calculation["warnings"].append("Half-day leave requires HR review for mandatory compliance; it is not automatically counted as a full day.")
+            raise ValueError("Mandatory/Forced Leave is filed in full working days in this pilot. Use Vacation Leave for half-day requests.")
         if calculation.get("working_days") is not None and calculation["working_days"] > 5:
             calculation["warnings"].append("Five working days is the annual mandatory requirement, not a vacation leave ceiling. HR must verify ordinary vacation leave classification for excess days.")
-    if leave_type in ("Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"):
+    if leave_type in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"):
         dates=calculation.get("chargeable_dates") or []
         if start.isoformat() not in dates or end.isoformat() not in dates:
             raise ValueError("Select working dates for the start and end of this leave. Non-working dates within the period are excluded from the charge.")
