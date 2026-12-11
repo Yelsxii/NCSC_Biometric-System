@@ -1806,7 +1806,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("leave-planning-entitlement",study&&studyLimit?"Up to "+(studyLimit===120?"four (4)":"six (6)")+" months ("+studyLimit+" calendar days).":formalLeaveNote(planning[0]));
       // Guidance is rendered once below, after the selected period is available.
     }
-    const fullOnly=maternity||paternity||spl||wellness||calamity||study||forced||((soloParent||vawc)&&intermittent);
+    const fullOnly=maternity||paternity||spl||wellness||calamity||study||forced||vawc||(soloParent&&intermittent);
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
     syncHalfDayPeriod(fields,busy||ineligible||study&&(!studyLimit||!fields.start_date.value));
