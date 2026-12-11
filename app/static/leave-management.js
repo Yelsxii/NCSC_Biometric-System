@@ -865,8 +865,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const formatCount=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
 
       const estimate=m&&quoteResult?.mandatory_preview&&from&&to&&!quotePending?filingComplianceEstimate({start_date:from,session:form.elements.session.value,calculation:quoteResult},m):null;
-      text("lc-forced-used-label",report?"Reported utilization":"Recorded utilization");
-      text("lc-forced-remaining-label","Outstanding before filing");
+      text("lc-forced-used-label",report?"Reported use":"Recorded use");
+      text("lc-forced-remaining-label","Remaining days");
       text("lc-forced-used",count==null?"—":formatCount(count)+"/5");
       text("lc-forced-remaining",remaining==null?"—":adjustmentDays(remaining));
       $("lc-forced-projection").hidden=!estimate;
@@ -2606,12 +2606,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const needsVerification=m.obligation==="unverified"||m.used==null||m.needs_reconciliation||m.uncertain;
       const verificationHelp=needsVerification?(m.needs_reconciliation||m.uncertain?"HR reconciliation required for prior leave records. ": "Annual mandatory leave certification is pending. ")+explanation:"";
       const mandatory=group("Mandatory Leave compliance");
-      mandatory(report?"Reported utilization":"Recorded utilization",used==null?"Awaiting verification":count(used)+"/5",explanation);
-      mandatory("Outstanding before filing",remaining==null?"Awaiting verification":adjustmentDays(remaining),explanation+" Included in the Vacation Leave deduction. No separate credit charge.");
+      mandatory(report?"Reported use":"Recorded use",used==null?"Awaiting verification":count(used)+"/5",explanation);
+      mandatory("Remaining days",remaining==null?"Awaiting verification":adjustmentDays(remaining),explanation+" Included in the Vacation Leave deduction. No separate credit charge.");
       if(openPeriod){
         const estimate=filingComplianceEstimate(r,m);
         const help="Projected annual utilization if this filing is fully utilized and verified. Excludes other scheduled filings. No additional credit deduction."+(estimate?.reported?" Based on historical reported usage, not certified utilization.":"");
-        mandatory("Estimated compliance after leave",estimate?count(estimate.used)+"/5":"Review needed",estimate?help:"A reliable estimate requires verified qualifying dates and an annual compliance baseline.",!!estimate);
+        mandatory("Projected use",estimate?count(estimate.used)+"/5":"Review needed",estimate?help:"A reliable estimate requires verified qualifying dates and an annual compliance baseline.",!!estimate);
         if(estimate&&r.leave_type==="Mandatory/Forced Leave"&&estimate.excess>0)mandatory("Classification",adjustmentDays(estimate.additional)+" toward compliance. "+adjustmentDays(estimate.excess)+" require ordinary VL classification review.","No additional deduction or automatic reclassification.");
       }
       if(admin&&(m.needs_reconciliation||m.uncertain))mandatory("Prior leave records","Review needed",verificationHelp);
