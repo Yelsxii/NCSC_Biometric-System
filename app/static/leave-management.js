@@ -823,7 +823,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     text("lc-employee-balance-label",calamity&&(!ctx||ctx.record_based)?"Available days":blockedCalamity?"Certified balance":limited?(model?.label||"Balance before filing"):"Certified balance");
     const reserved=$("lc-employee-reserved");reserved.hidden=true;
     if(type==="10-Day VAWC Leave"){
-      const ctx=quoteResult?.vawc_context,years=quoteResult?.vawc_year_contexts||[];
+      const ctx=quoteResult?.vawc_context;
       const requested=quoteResult?.working_days_estimate;
       const available=ctx?.remaining;
       const pending=quotePending?"…":"—";
@@ -834,8 +834,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("lc-employee-balance",fmt(available));
       text("lc-employee-charge",fmt(requested));
       text("lc-employee-remainder",fmt(Number.isFinite(available)&&Number.isFinite(requested)?Math.max(0,available-requested):null));
-      $("lc-employee-year").textContent=years.length>1?"Separate years":"HR verification required";
-      panel.setAttribute("aria-label","Recorded days only. Prior availments and extension require confidential HR verification.");
+      $("lc-employee-year").textContent=quoteResult?.working_days_provisional?"Provisional":"";
+      panel.setAttribute("aria-label","Estimate for the same entitlement only. Distinct or renewed entitlements require confidential HR review.");
       if(ctx?.reserved>0){reserved.hidden=false;text("lc-employee-reserved-value",fmt(ctx.reserved));}
       for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){
         const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",/^[—…]$/.test(node.textContent));
@@ -1586,7 +1586,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "Special Privilege Leave":["Up to three (3) working days per calendar year.","Filing","Seek approval one (1) week in advance, except in emergencies. Non-cumulative and non-commutable."],
     "Solo Parent Leave":["Up to seven (7) working days with pay per calendar year.","Requirement","At least six (6) months of service and a valid Solo Parent ID. File five (5) days in advance whenever possible."],
     "Study Leave":["Up to six (6) months for Bar/Board review or four (4) months for Master's completion.","Conditions","Additional time beyond the applicable limit requires authorized Vacation Leave."],
-    "10-Day VAWC Leave":["Up to ten (10) paid leave days, continuous or intermittent. Non-cumulative and non-commutable.","Requirement","File before the leave whenever practicable or upon return. Submit supporting documents privately to authorized HR. Extensions require verification of the protection order and applicable pay treatment."],
+    "10-Day VAWC Leave":["Up to ten (10) paid leave days, continuous or intermittent. Non-cumulative and non-commutable.","Requirement","File before the leave whenever practicable or upon return. Submit supporting documents privately to authorized HR. A distinct or renewed entitlement requires confidential review. Extensions require verification of the protection order and applicable pay treatment."],
     "Rehabilitation Privilege":["Up to six (6) months.","Conditions","Subject to qualifying circumstances and the approved recovery period."],
     "Special Leave Benefits for Women":["Up to two (2) months.","Conditions","Subject to eligibility and medically supported recovery."],
     "Special Emergency (Calamity) Leave":["Up to five (5) working days annually. Continuous or staggered availment.","Filing","Within thirty (30) days of the calamity. Non-cumulative and non-commutable. Extensions require agency-head approval under internal policy."],
@@ -2600,18 +2600,18 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const annualEstimate=!!limitedEntitlements[r.leave_type]&&openPeriod&&!usesSharedAdjustment&&!vawcEstimate;
     if(vawcEstimate){
       const credit=group("Leave entitlement"),calc=r.calculation||{};
-      const dates=calc.chargeable_dates||[],contexts=r.vawc_year_contexts||[];
+      const dates=calc.chargeable_dates||[],ctx=r.vawc_context;
       const requested=Number.isFinite(calc.working_days_estimate)?calc.working_days_estimate:calc.working_days;
-      const valid=contexts.length>0&&contexts.every(ctx=>!ctx.needs_reconciliation&&Number.isFinite(ctx.remaining))&&
+      const valid=!!ctx&&!ctx.needs_reconciliation&&Number.isFinite(ctx.remaining)&&
         calc.mode==="working"&&!calc.requires_correction&&r.session==="full"&&Number.isFinite(requested)&&dates.length===requested;
       const fmt=n=>Number.isFinite(n)?adjustmentDays(n):"—";
       let available=null,basic=null,extension=null,remaining=null;
       if(valid){
-        available=contexts.reduce((sum,ctx)=>sum+ctx.remaining,0);
-        basic=contexts.reduce((sum,ctx)=>sum+Math.min(ctx.remaining,dates.filter(day=>day.startsWith(ctx.year+"-")).length),0);
+        available=ctx.remaining;
+        basic=Math.min(available,requested);
         if(r.status==="approval_recorded"&&calc.vawc_entitlement_verified){
           basic=(calc.vawc_basic_dates||dates).length;
-          if(contexts.some(ctx=>(calc.vawc_basic_dates||dates).filter(day=>day.startsWith(ctx.year+"-")).length>ctx.remaining))basic=null;
+          if(basic>ctx.remaining)basic=null;
         }
         if(basic!=null){extension=requested-basic;remaining=available-basic;}
       }
@@ -2619,9 +2619,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       credit("Requested days",fmt(requested));
       credit("Estimated remaining",fmt(remaining),"Basic paid entitlement only. No deduction until actual utilization is verified.",remaining!=null);
       if(extension>0&&!((admin&&r.vawc_review?.extension_dates?.length)||calc.vawc_paid_basis==="extension"))credit("Potential extension",fmt(extension));
-      if(contexts.length>1)credit("Entitlement periods","Separate years");
-      if(!valid||basic==null)credit.note(contexts.some(ctx=>ctx.needs_reconciliation)?"Reconcile prior leave records before estimating entitlement.":"Entitlement estimate unavailable. Verify the recorded balance and working dates.");
+      if(!valid||basic==null)credit.note(ctx?.needs_reconciliation?"Reconcile prior leave records before estimating entitlement.":"Entitlement estimate unavailable. Verify the recorded balance and working dates.");
       else if(calc.working_days_provisional)credit.note("Provisional estimate. Work calendar confirmation is pending.");
+      else if(ctx.used>0||ctx.reserved>0)credit.note("Estimate for the same entitlement. Refer a distinct or renewed entitlement to HR privately.");
     }
     if(annualEstimate){
       const credit=group(r.leave_type+(["Paternity Leave","Special Emergency (Calamity) Leave"].includes(r.leave_type)?" entitlement":" credits"));
