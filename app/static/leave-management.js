@@ -2611,7 +2611,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(openPeriod){
         const estimate=filingComplianceEstimate(r,m);
         const help="Projected annual utilization if this filing is fully utilized and verified. Excludes other scheduled filings. No additional credit deduction."+(estimate?.reported?" Based on historical reported usage, not certified utilization.":"");
-        mandatory("Projected use",estimate?count(estimate.used)+"/5":"Review needed",estimate?help:"A reliable estimate requires verified qualifying dates and an annual compliance baseline.",!!estimate);
+        mandatory("Estimated use",estimate?count(estimate.used)+"/5":"Review needed",estimate?help:"A reliable estimate requires verified qualifying dates and an annual compliance baseline.",!!estimate);
         if(estimate&&r.leave_type==="Mandatory/Forced Leave"&&estimate.excess>0)mandatory("Classification",adjustmentDays(estimate.additional)+" toward compliance. "+adjustmentDays(estimate.excess)+" require ordinary VL classification review.","No additional deduction or automatic reclassification.");
       }
       if(admin&&(m.needs_reconciliation||m.uncertain))mandatory("Prior leave records","Review needed",verificationHelp);
