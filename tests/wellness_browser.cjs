@@ -348,7 +348,7 @@ const net=require('node:net');
         assert.equal(await empPage.locator('#leave-study-requirements').count(),0,'No separate filing reminder');
         await assertCompactSummary();
         const leaveTypes=await empPage.locator('#leave-field-leave_type option').evaluateAll(options=>options.filter(o=>o.value&&!o.disabled&&o.value!=='Study Leave').map(o=>o.value));
-        const creditSummaryTypes=new Set(['Vacation Leave','Mandatory/Forced Leave','Sick Leave','Wellness Leave','Special Privilege Leave','Solo Parent Leave','Paternity Leave','Special Emergency (Calamity) Leave']);
+        const creditSummaryTypes=new Set(['Vacation Leave','Mandatory/Forced Leave','Sick Leave','Wellness Leave','Special Privilege Leave','Solo Parent Leave','Paternity Leave','Special Emergency (Calamity) Leave','10-Day VAWC Leave']);
         const assertSharedCreditUI=async(kind)=>{
           const credit=empPage.locator('#leave-credit-summary');
           const expected=creditSummaryTypes.has(kind);
