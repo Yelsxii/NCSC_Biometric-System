@@ -69,6 +69,8 @@ const net=require('node:net');
     await selectType(leaveType);
     await empPage.locator('#leave-solo-parent-arrangement-field').waitFor({state:'visible'});
     await empPage.locator('#leave-credit-summary').waitFor({state:'visible'});
+    assert.equal(await empPage.locator('#leave-field-session option[value="am"]').evaluate(el=>el.disabled),true);
+    assert.equal(await empPage.locator('#leave-field-session option[value="pm"]').evaluate(el=>el.disabled),true);
     await empPage.locator('#leave-details-field').waitFor({state:'hidden'});
     assert.equal(await empPage.locator('#leave-field-commutation option[value="requested"]').evaluate(el=>el.disabled),true);
     await empPage.locator('#leave-solo-parent-arrangement').evaluate(el=>{el.value='intermittent';el.dispatchEvent(new Event('change',{bubbles:true}))});
