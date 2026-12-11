@@ -1612,18 +1612,36 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const hint=$("leave-allocation-hint"),message=mother?"Submit a signed Form 6a and applicable supporting documents to HR.":allocation?"Present the approved Form 6a and requested dates to HR.":"";
     if(hint.textContent!==message)hint.textContent=message;
   }
-  function renderDateChips(container,days){
+  function renderDateChips(container,days,emptyLabel=""){
     const ranges=[];
     for(const day of [...new Set(days||[])].sort()){
       const last=ranges.at(-1);
       if(last&&Date.parse(day)-Date.parse(last.end)===86400000)last.end=day;
       else ranges.push({start:day,end:day});
     }
-    container.replaceChildren();
-    for(const range of ranges){
-      const chip=document.createElement("span");chip.className="aja-ticket-date-chip";
-      chip.textContent=filingDates({start_date:range.start,end_date:range.end,session:"full"});container.append(chip);
-    }
+    const signature=JSON.stringify([ranges,emptyLabel]);
+    if(container.dataset.dateSignature===signature&&container.children.length)return;
+    container.dataset.dateSignature=signature;
+    let expanded=false;
+    const render=()=>{
+      container.replaceChildren();
+      if(!ranges.length){
+        if(emptyLabel){const empty=document.createElement("span");empty.className="aja-ticket-date-empty";empty.textContent=emptyLabel;container.append(empty);}
+        return;
+      }
+      for(const range of expanded?ranges:ranges.slice(0,3)){
+        const chip=document.createElement("span");chip.className="aja-ticket-date-chip";
+        chip.textContent=filingDates({start_date:range.start,end_date:range.end,session:"full"});container.append(chip);
+      }
+      if(ranges.length>3){
+        const more=document.createElement("button");more.type="button";more.className="aja-ticket-date-chip leave-date-more";
+        more.textContent=expanded?"Show less":"+"+(ranges.length-3)+" more";
+        more.setAttribute("aria-expanded",String(expanded));
+        more.addEventListener("click",()=>{expanded=!expanded;render();container.querySelector(".leave-date-more")?.focus({preventScroll:true});});
+        container.append(more);
+      }
+    };
+    render();
   }
   function renderLeaveSummaryPeriod(intermittent,calculated,type){
     const shortWorkingLeave=["Wellness Leave","Special Privilege Leave","Paternity Leave","Solo Parent Leave","Special Emergency (Calamity) Leave"].includes(type);
@@ -1633,24 +1651,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-summary-continuous").hidden=useChips;
     $("leave-summary-intermittent").hidden=!useChips;
     text("leave-summary-period-caption",useChips?(estimated?"Estimated working dates":"Selected working dates"):"Inclusive dates");
-    const chips=$("leave-paternity-selected-summary");
-    const ranges=[];
-    if(useChips){
-      for(const day of [...new Set(planned)].sort()){
-        const last=ranges.at(-1);
-        if(last&&Date.parse(day)-Date.parse(last.end)===86400000)last.end=day;
-        else ranges.push({start:day,end:day});
-      }
-    }
-    const emptyLabel=useChips&&!intermittent&&quotePending?"Checking working dates…":"—";
-    const signature=JSON.stringify([ranges,emptyLabel]);
-    if(chips.dataset.signature!==signature||!chips.children.length){
-      chips.dataset.signature=signature;chips.replaceChildren();
-      if(!ranges.length){const empty=document.createElement("span");empty.className="aja-ticket-date-empty";empty.textContent=emptyLabel;chips.append(empty);}
-      else for(const range of ranges){
-        const chip=document.createElement("span");chip.className="aja-ticket-date-chip";chip.textContent=filingDates({start_date:range.start,end_date:range.end,session:"full"});chips.append(chip);
-      }
-    }
+    renderDateChips($("leave-paternity-selected-summary"),useChips?planned:[],useChips&&!intermittent&&quotePending?"Checking working dates…":"—");
     return useChips;
   }
   function syncHalfDayPeriod(fields,locked){
@@ -1814,7 +1815,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const workingField=$("leave-summary-working-dates");
     workingField.hidden=!workingLabel;
     text("leave-summary-working-dates-label",quoteResult?.working_days_provisional?"Estimated working dates":"Chargeable working dates");
-    text("leave-summary-working-dates-value",workingLabel);
+    const workingNode=$("leave-summary-working-dates-value");
+    workingNode.classList.add("leave-working-date-chips");
+    renderDateChips(workingNode,workingLabel?quoteResult.chargeable_dates:[]);
     const ctx=quoteResult?.paternity_context;
     $("leave-paternity-availability").hidden=true;
     text("leave-paternity-summary-remaining",paternity&&ctx?remainingWorkingDaysText(ctx.remaining):"");
@@ -2668,7 +2671,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("leave-review-working-dates-label",r.calculation?.working_days_provisional?"Estimated working dates":"Chargeable working dates");
       text("leave-review-working-dates-value",chargeable);
       const chargeableNode=$("leave-review-working-dates-value");
-      const chipChargeable=!!chargeable&&r.leave_type==="Special Emergency (Calamity) Leave"&&Array.isArray(r.calculation?.chargeable_dates)&&r.calculation.chargeable_dates.length<=5;
+      const chipChargeable=!!chargeable&&Array.isArray(r.calculation?.chargeable_dates);
       chargeableNode.classList.toggle("leave-review-date-chips",chipChargeable);
       if(chipChargeable)renderDateChips(chargeableNode,r.calculation.chargeable_dates);
       showReviewHistory(r);
