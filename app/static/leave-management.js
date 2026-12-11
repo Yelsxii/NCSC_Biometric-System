@@ -88,7 +88,7 @@
   function dateText(value){if(!value)return "—";const d=new Date(value+"T00:00:00Z");return Number.isNaN(+d)?value:leaveDateFormatter.format(d)}
   function localReportDay(){const p=localDateFormatter.formatToParts(new Date());return ["year","month","day"].map(k=>p.find(x=>x.type===k).value).join("-");}
   function intermittentDates(row){
-    return row?.paternity_selected_dates||row?.solo_parent_selected_dates||row?.calamity_selected_dates||row?.calculation?.paternity_selected_dates||row?.calculation?.solo_parent_selected_dates||row?.calculation?.calamity_selected_dates;
+    return row?.vawc_selected_dates||row?.paternity_selected_dates||row?.solo_parent_selected_dates||row?.calamity_selected_dates||row?.calculation?.vawc_selected_dates||row?.calculation?.paternity_selected_dates||row?.calculation?.solo_parent_selected_dates||row?.calculation?.calamity_selected_dates;
   }
   function paternityDateList(row){
     const days=intermittentDates(row)||row?.form_working_dates;
@@ -288,7 +288,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function intermittentPaternity(){
     if(!form)return false;
     const type=form.elements.leave_type.value;
-    return type==="Paternity Leave"?$("leave-paternity-arrangement").value==="intermittent":type==="Solo Parent Leave"?$("leave-solo-parent-arrangement").value==="intermittent":type==="Special Emergency (Calamity) Leave"&&$("leave-calamity-arrangement").value==="staggered";
+    return type==="Paternity Leave"?$("leave-paternity-arrangement").value==="intermittent":["Solo Parent Leave","10-Day VAWC Leave"].includes(type)?$("leave-solo-parent-arrangement").value==="intermittent":type==="Special Emergency (Calamity) Leave"&&$("leave-calamity-arrangement").value==="staggered";
   }
   function enhanceDates(customInputs=null,scrollContainer=null){
     const menu=$("leave-date-picker");
@@ -299,8 +299,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     let active=null,draft="",month=new Date(currentDay().slice(0,7)+"-01T00:00:00Z");
     let multiDraft=[],workingMonths=new Map(),calendarEpoch=0;
     const multi=()=>!customInputs&&active===form.elements.start_date&&intermittentPaternity();
-    const multiLimit=()=>form.elements.leave_type.value==="Special Emergency (Calamity) Leave"?5:7;
-    const workOnly=()=>multi()||(!customInputs&&!!active&&[form.elements.start_date,form.elements.end_date].includes(active)&&["Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"].includes(form.elements.leave_type.value));
+    const multiLimit=()=>form.elements.leave_type.value==="10-Day VAWC Leave"?366:form.elements.leave_type.value==="Special Emergency (Calamity) Leave"?5:7;
+    const workOnly=()=>multi()||(!customInputs&&!!active&&[form.elements.start_date,form.elements.end_date].includes(active)&&["Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","10-Day VAWC Leave"].includes(form.elements.leave_type.value));
     const isOpen=()=>menu.matches(":popover-open");
     function place(){
       if(!isOpen()||!active)return;
@@ -473,7 +473,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(admin){const td=tr.insertCell(),name=document.createElement("strong"),dep=document.createElement("small");td.className="admin-aja-employee-cell";name.textContent=r.employee_name;dep.textContent=r.department||"—";td.append(name,dep);}
       const referenceCell=addCell(r.reference,"id-cell leave-reference"+(admin?" admin-aja-reference-cell":""));
       if(r.paternity_batch||intermittentDates(r)?.length){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent=r.leave_type==="Special Emergency (Calamity) Leave"?"Staggered filing":"Intermittent filing";referenceCell.append(label);}
-      if(r.retrospective_study||r.retrospective_calamity||admin&&(r.retrospective_paternity||r.retrospective_solo_parent||r.retrospective_spl)){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Retrospective";referenceCell.append(label);}
+      if(r.retrospective_study||r.retrospective_calamity||r.retrospective_vawc||admin&&(r.retrospective_paternity||r.retrospective_solo_parent||r.retrospective_spl)){const label=document.createElement("small");label.className="leave-paternity-batch-tag";label.textContent="Retrospective";referenceCell.append(label);}
       addCell(filedText(r.filed_at),"department-name leave-filed");
       addCell(period(r),"department-name leave-period-cell");
       addCell(r.leave_type,(admin?"department-name":"profile-position-cell")+" leave-type-cell");
@@ -1484,7 +1484,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   function refreshQuote(d,valid){
     const allocation=isAllocation(d.leave_type,d.details);
-    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,d.allocated_days,d.paternity_delivery||"",d.paternity_date||"",d.paternity_maternity_end||"",d.paternity_dates?.join(",")||"",d.solo_parent_dates?.join(",")||"",d.calamity_dates?.join(",")||"",d.calamity_date||"",allocation].join("|"):"";
+    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,d.allocated_days,d.paternity_delivery||"",d.paternity_date||"",d.paternity_maternity_end||"",d.paternity_dates?.join(",")||"",d.solo_parent_dates?.join(",")||"",d.calamity_dates?.join(",")||"",d.vawc_dates?.join(",")||"",d.calamity_date||"",allocation].join("|"):"";
     if(key!==quoteKey){
       quoteKey=key;quoteResult=null;quotePending=!!key;
       clearTimeout(quoteTimer);const epoch=++quoteEpoch,owner=identity();
@@ -1495,6 +1495,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           if(d.paternity_dates)params.set("paternity_dates",d.paternity_dates.join(","));
           if(d.solo_parent_dates)params.set("solo_parent_dates",d.solo_parent_dates.join(","));
            if(d.calamity_dates)params.set("calamity_dates",d.calamity_dates.join(","));
+          if(d.vawc_dates)params.set("vawc_dates",d.vawc_dates.join(","));
           if(d.calamity_date){params.set("calamity_date",d.calamity_date);params.set("preview","true");}
           const result=await request("leave/computation?"+params);
           if(epoch!==quoteEpoch||owner!==identity())return;
@@ -1683,7 +1684,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     render();
   }
   function renderLeaveSummaryPeriod(intermittent,calculated,type){
-    const shortWorkingLeave=["Wellness Leave","Special Privilege Leave","Paternity Leave","Solo Parent Leave","Special Emergency (Calamity) Leave"].includes(type);
+    const shortWorkingLeave=["Wellness Leave","Special Privilege Leave","Paternity Leave","Solo Parent Leave","Special Emergency (Calamity) Leave","10-Day VAWC Leave"].includes(type);
     const useChips=intermittent||shortWorkingLeave;
     const planned=intermittent?paternitySelectedDates:(calculated||type==="Special Emergency (Calamity) Leave"&&!!quoteResult?.emergency_context?.error)&&quoteResult?.mode==="working"&&!quoteResult.requires_correction&&Array.isArray(quoteResult.chargeable_dates)?quoteResult.chargeable_dates:[];
     const estimated=!intermittent&&calculated&&quoteResult?.working_days_provisional;
@@ -1706,7 +1707,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if($("leave-details-field").dataset.type!==fields.leave_type.value)updateOptions();
     if(fields.leave_type.value==="Maternity Leave")fields.detail_option.value=$("leave-maternity-entitlement").value;
     const paternity=fields.leave_type.value==="Paternity Leave",soloParent=fields.leave_type.value==="Solo Parent Leave";
-    $("leave-solo-parent-arrangement-field").hidden=!soloParent;
+    const vawc=fields.leave_type.value==="10-Day VAWC Leave";
+    $("leave-solo-parent-arrangement-field").hidden=!soloParent&&!vawc;
     const pDelivery=$("leave-paternity-delivery"),pDate=$("leave-paternity-date"),pEnd=$("leave-paternity-maternity-end");
     $("leave-paternity-fields").hidden=!paternity;
     const spouse=$("leave-paternity-spouse");
@@ -1717,10 +1719,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!hasMaternityEnd)pEnd.value="";
     const arrangement=$("leave-paternity-arrangement"),soloArrangement=$("leave-solo-parent-arrangement");
     if(arrangementOwner!==fields.leave_type.value){
-      paternitySelectedDates=[];arrangementOwner=fields.leave_type.value;
+      paternitySelectedDates=[];if(vawc||arrangementOwner==="10-Day VAWC Leave")soloArrangement.value="continuous";arrangementOwner=fields.leave_type.value;
     }
     if(!paternity){pDelivery.value="";pDate.value="";pEnd.value="";spouse.value="unknown";arrangement.value="continuous";}
-    if(!soloParent)soloArrangement.value="continuous";
+    if(!soloParent&&!vawc)soloArrangement.value="continuous";
     soloArrangement.disabled=busy;
     const emergencyArrangement=$("leave-calamity-arrangement"),isEmergency=fields.leave_type.value==="Special Emergency (Calamity) Leave";
     $("leave-calamity-fields").hidden=!isEmergency;
@@ -1773,7 +1775,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       fields.end_date.removeAttribute("title");
     }
     const maternity=fields.leave_type.value==="Maternity Leave"||isAllocation(fields.leave_type.value,fields.details.value);
-    const vawc=fields.leave_type.value==="10-Day VAWC Leave";
     for(const option of fields.commutation.options)option.disabled=(wellness||maternity||paternity||soloParent||spl||calamity||study||vawc)&&option.value==="requested";
     if(wellness||maternity||paternity||soloParent||spl||calamity||study||vawc)fields.commutation.value="not_requested";
     refreshDetailRequirements();
@@ -1784,7 +1785,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("leave-planning-entitlement",study&&studyLimit?"Up to "+(studyLimit===120?"four (4)":"six (6)")+" months ("+studyLimit+" calendar days).":formalLeaveNote(planning[0]));
       // Guidance is rendered once below, after the selected period is available.
     }
-    const fullOnly=maternity||paternity||spl||wellness||calamity||study||forced||(soloParent&&intermittent);
+    const fullOnly=maternity||paternity||spl||wellness||calamity||study||forced||((soloParent||vawc)&&intermittent);
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
     syncHalfDayPeriod(fields,busy||ineligible||study&&(!studyLimit||!fields.start_date.value));
@@ -1798,6 +1799,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(paternity){d.paternity_delivery=pDelivery.value;d.paternity_date=pDate.value;d.paternity_maternity_end=pEnd.value;if(intermittent)d.paternity_dates=paternitySelectedDates;}
     if(soloParent&&intermittent)d.solo_parent_dates=paternitySelectedDates;
     if(calamity&&intermittent)d.calamity_dates=paternitySelectedDates;
+    if(vawc&&intermittent)d.vawc_dates=paternitySelectedDates;
     form.elements.end_date.min=[s||fields.start_date.min,fields.start_date.min].sort().at(-1);
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
     if(planning){
@@ -1826,8 +1828,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-summary-session").textContent=sessionLabel;
     const periodError=$("leave-paternity-period-error");
     const localError=annual&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File "+d.leave_type+" separately for each calendar year.":wellness&&s&&s<"2026-01-01"?"Wellness Leave policy is effective January 1, 2026.":study&&s&&e&&studyLimit&&span+1>studyLimit?"Selected dates exceed the "+studyLimit/30+"-month Study Leave limit for this purpose.":calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":calamity&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File Special Emergency Leave separately for each calendar year.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
-    const calculated=refreshQuote(d,valid&&!localError&&entitlementReady&&(!study||!!studyLimit&&!localError)&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
-    const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study||forced)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
+    const calculated=refreshQuote(d,valid&&!localError&&entitlementReady&&(!study||!!studyLimit&&!localError)&&(!vawc||!intermittent||paternitySelectedDates.length>0)&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
+    const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study||forced||vawc)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
     const periodMessage=formalLeaveNote(problem.replace(/^Only 0(?:\.0+)? working days? (?:is|are) available\b/i,"No remaining leave days are available"));
     const wellnessLimit=wellness&&(/^Wellness Leave period limit:/i.test(problem)||/^Wellness Leave may not exceed three consecutive days/i.test(problem));
@@ -1915,6 +1917,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(payload.leave_type==="Special Emergency (Calamity) Leave"){payload.calamity_date=$("leave-calamity-date").value;if(intermittentPaternity())payload.calamity_dates=[...paternitySelectedDates];}
       if(payload.leave_type==="Paternity Leave"){payload.paternity_delivery=Number($("leave-paternity-delivery").value);payload.paternity_date=$("leave-paternity-date").value;if($("leave-paternity-maternity-end").value)payload.paternity_maternity_end=$("leave-paternity-maternity-end").value;if(intermittentPaternity())payload.paternity_dates=[...paternitySelectedDates];}
       if(payload.leave_type==="Solo Parent Leave"&&intermittentPaternity())payload.solo_parent_dates=[...paternitySelectedDates];
+      if(payload.leave_type==="10-Day VAWC Leave"&&intermittentPaternity())payload.vawc_dates=[...paternitySelectedDates];
       closePickers();error("leave-form-error","");writing=true;setBusy(true);
       const feedback=beginActionFeedback("leave-submit","Submitting…","Submitted");
       try{
