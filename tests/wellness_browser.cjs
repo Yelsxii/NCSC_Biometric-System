@@ -344,6 +344,33 @@ const net=require('node:net');
           await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='4');
           assert.equal(await empPage.locator('#leave-summary-working-dates-value span.aja-ticket-date-chip').count(),2);
           await assertCompactSummary();
+          const originalViewport=empPage.viewportSize();
+          try{
+            for(const width of [1440,620,480]){
+              await empPage.setViewportSize({width,height:900});
+              await empPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+              const layout=await empPage.evaluate(()=>{
+                const panel=document.querySelector('#leave-credit-summary');
+                const grid=panel.querySelector('.lc-employee-estimates');
+                const remainder=document.querySelector('#lc-employee-remainder');
+                const chip=document.querySelector('#leave-summary-working-dates-value .aja-ticket-date-chip');
+                const range=document.createRange();range.selectNodeContents(remainder);
+                return {width:panel.clientWidth,columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+                  lines:range.getClientRects().length,overflow:remainder.scrollWidth>remainder.clientWidth+1,
+                  foreground:getComputedStyle(remainder).color,background:getComputedStyle(remainder).backgroundColor,
+                  chipRadius:parseFloat(getComputedStyle(chip).borderTopLeftRadius)};
+              });
+              assert.ok(layout.chipRadius>=20,'Date chip uses ellipse styling');
+              assert.ok(layout.lines<=1&&!layout.overflow,'Remaining balance stays on one line at width '+width);
+              assert.equal(layout.foreground,'rgb(255, 255, 255)');
+              assert.equal(layout.background,'rgb(36, 84, 165)');
+              if(layout.width<=410)assert.ok(layout.columns<=2,'Narrow summary reflows instead of compressing three columns');
+            }
+          }finally{await empPage.setViewportSize(originalViewport);}
+          await empPage.locator('#leave-field-end_date').evaluate(el=>{el.value='2026-12-23';el.dispatchEvent(new Event('change',{bubbles:true}))});
+          await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='3');
+          assert.equal(await empPage.locator('#leave-summary-working-dates-value span.aja-ticket-date-chip').count(),1,'Contiguous working dates retain a capsule');
+
         }
         // Study Leave uses the same From/To picker, but the purpose establishes
         // a calendar-duration ceiling, not a working-day credit balance.
