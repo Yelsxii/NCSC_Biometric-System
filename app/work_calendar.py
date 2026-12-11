@@ -175,12 +175,14 @@ def anomaly_dates(con,start,end):
         return set()
     seen = {r[0] for r in con.execute("SELECT DISTINCT substr(happened_at,1,10) FROM active_punches WHERE happened_at>=? AND happened_at<? AND employee_code IN ("+",".join("?" for _ in codes)+")",(first.isoformat(),last.isoformat(),*codes))}
     overrides = {r[0]:r[1] for r in con.execute("SELECT attendance_date,holiday_name FROM attendance_calendar WHERE attendance_date>=? AND attendance_date<?",(first.isoformat(),last.isoformat()))}
+    from app.holiday_sync import cached_calendar
+    synced,_,_ = cached_calendar(con,first.isoformat(),last.isoformat())
     rules = load_rules(con,first.isoformat(),last.isoformat())
     gaps = set()
     for i in range((last-first).days):
         d = first+timedelta(days=i)
         key = d.isoformat()
-        if key in seen or overrides.get(key,national_holiday(key)):
+        if key in seen or overrides.get(key,synced.get(key,national_holiday(key))):
             continue
         plans = [work_plan(rules,code,d) for code in codes]
         expected = [p for p in plans if p["required_minutes"] and not p["wfh"]]
@@ -197,7 +199,9 @@ def calendar_data():
         rows = [dict(r)|{"employees":json.loads(r["employee_codes"])} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,reference,remarks FROM work_arrangements ORDER BY start_at DESC,id DESC LIMIT 250")]
         employees = [dict(r) for r in con.execute("SELECT employee_code,display_name,department FROM employees ORDER BY display_name")]
         anomalies = sorted(anomaly_dates(con,(today-timedelta(days=14)).isoformat(),(today+timedelta(days=1)).isoformat()),reverse=True)
-    return {"arrangements":rows,"employees":employees,"anomalies":anomalies,"now":now_local().isoformat(sep=" ")}
+        from app.holiday_sync import status_view
+        holidays = status_view(con)
+    return {"arrangements":rows,"employees":employees,"anomalies":anomalies,"now":now_local().isoformat(sep=" "),"holidays":holidays}
 
 def apply_day(day,plan,anomaly=False):
     """Modify derived monitoring only; no fake time slots or automatic credit."""
