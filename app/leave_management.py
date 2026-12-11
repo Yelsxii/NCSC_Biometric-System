@@ -273,6 +273,51 @@ def validate_vawc_selection(start,end,session,dates):
         raise ValueError("Selected working dates must match the filing period.")
 
 
+def vawc_record_context(con,code,year,exclude=None):
+    """Recorded activity only. No fabricated opening balance or external usage."""
+    rows=con.execute("""SELECT a.reference,a.status,a.session,c.calculation_json,
+        EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS used
+        FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
+        WHERE a.employee_code=? AND a.leave_type='10-Day VAWC Leave'
+        AND a.status IN ('pending','recommended','approval_recorded')
+        AND a.start_date<=? AND a.end_date>=? AND (? IS NULL OR a.reference<>?)""",
+        (code,f"{year}-12-31",f"{year}-01-01",exclude,exclude)).fetchall()
+    used=reserved=0
+    uncertain=False
+    for row in rows:
+        try:
+            calc=json.loads(row["calculation_json"] or "{}")
+            dates=calc.get("verified_utilization_dates") if row["used"] else calc.get("chargeable_dates")
+            if not isinstance(dates,list) or not dates or len(dates)!=len(set(dates)) or calc.get("mode")!="working" or calc.get("working_days_provisional",True):
+                uncertain=True
+                continue
+            if row["used"] and not calc.get("vawc_entitlement_verified"):
+                uncertain=True
+                continue
+            factor=1 if row["session"]=="full" else .5
+            count=sum(date.fromisoformat(d).year==year for d in dates)*factor
+            if row["used"]:
+                used+=count
+            else:
+                reserved+=count
+        except (ValueError,TypeError,KeyError):
+            uncertain=True
+    return {"year":year,"annual_limit":10,"used":used,"reserved":reserved,
+            "balance":None if uncertain else max(0,10-used),
+            "remaining":None if uncertain else max(0,10-used-reserved),
+            "verified":False,"record_based":True,"needs_reconciliation":uncertain}
+
+
+def attach_vawc_estimate(con,code,start,end,calc):
+    if code is None:
+        return calc
+    contexts=[vawc_record_context(con,code,year) for year in range(start.year,end.year+1)]
+    calc["vawc_year_contexts"]=contexts
+    if len(contexts)==1:
+        calc["vawc_context"]=contexts[0]
+    return calc
+
+
 def vawc_exact_calculation(con,code,start,end,session,dates):
     validate_vawc_selection(start,end,session,dates)
     calc=compute_from_calendar(con,"10-Day VAWC Leave",start,end,session,code)
@@ -395,6 +440,8 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 calculation["wellness_context"]=validate_wellness(con,employee_code,start_date,end_date,calculation)
             if effective=="Sick Leave":
                 sick_chain_warning(con,employee_code,start_date,end_date,session,calculation)
+            if effective=="10-Day VAWC Leave":
+                attach_vawc_estimate(con,employee_code,start_date,end_date,calculation)
             credit_quote(con,employee_code,effective,start_date,end_date,vacation_eligibility_note(con,calculation,effective,employee_code))
             apply_forced_quote(con,employee_code,effective,start_date,end_date,session,calculation)
             # Display evidence only on the live quote. Do not treat it as a
