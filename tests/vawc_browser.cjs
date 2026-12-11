@@ -36,6 +36,21 @@ const net=require('node:net');
     'uvicorn.run("app.main:app",host="127.0.0.1",port=int(os.environ["QA_PORT"]),log_level="error")'
   ].join('\n')],{cwd:root,env,stdio:['ignore','pipe','pipe']});
   let stderr='',browser,employee;server.stderr.on('data',x=>stderr+=x);server.on('error',x=>stderr+=x.message);
+  server.stdout.resume();
+  const serverClosed=new Promise(resolve=>server.once('close',resolve));
+  if(demo)console.log('Starting isolated VAWC demo on '+base+' using temporary database.');
+  const cleanup=async()=>{
+    try{if(employee)await employee.dispose();}catch(e){console.warn('Employee session cleanup:',e.message);}
+    try{if(browser)await browser.close();}catch(e){console.warn('Browser cleanup:',e.message);}
+    if(server.exitCode===null&&server.signalCode===null)server.kill('SIGTERM');
+    let timer;
+    try{
+      await Promise.race([serverClosed,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Test server did not close within 10 seconds.')),10000);})]);
+    }catch(e){console.warn(e.message);return;}
+    finally{clearTimeout(timer);}
+    try{rmSync(tmp,{recursive:true,force:true,maxRetries:12,retryDelay:250});}
+    catch(e){console.warn('Temporary demo folder cleanup failed: '+tmp+' ('+e.code+'). No live database was targeted.');}
+  };
   try{
     let ready=false;
     for(let i=0;i<100;i++){try{if((await fetch(base)).ok){ready=true;break}}catch(_){}await new Promise(r=>setTimeout(r,150))}
@@ -272,5 +287,9 @@ const net=require('node:net');
     }
     assert.deepEqual(errors,[],'Unhandled browser errors: '+errors.join(' | '));
     console.log('VAWC employee picker, confidential filing guidance, estimate display and type reset passed.');
-  }finally{if(employee)await employee.dispose();if(browser)await browser.close();server.kill('SIGTERM');rmSync(tmp,{recursive:true,force:true})}
+  }catch(e){
+    console.error('Original VAWC test error:',e);
+    if(stderr.trim())console.error('Isolated test server diagnostics:',stderr);
+    throw e;
+  }finally{await cleanup();}
 })().catch(e=>{console.error(e);process.exitCode=1});
