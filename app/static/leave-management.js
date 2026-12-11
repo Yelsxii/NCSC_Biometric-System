@@ -730,7 +730,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     try{const result=await request("leave/credits");if(owner===identity()&&creditOverviewOwner===owner){creditOverview=result;if(activePage()==="leave")refreshForm();}}
     catch(e){if(owner===identity()&&activePage()==="leave")renderCreditSummary(form.elements.leave_type.value);}
   }
-  const limitedEntitlements={"Wellness Leave":"wellness_context","Special Privilege Leave":"spl_context","Solo Parent Leave":"solo_parent_context","Paternity Leave":"paternity_context","Special Emergency (Calamity) Leave":"emergency_context"};
+  const limitedEntitlements={"10-Day VAWC Leave":"vawc_context","Wellness Leave":"wellness_context","Special Privilege Leave":"spl_context","Solo Parent Leave":"solo_parent_context","Paternity Leave":"paternity_context","Special Emergency (Calamity) Leave":"emergency_context"};
   // These estimates are display-only. Never use them for approval or utilization.
   function provisionalWorkingCharge(calc){
     if(!calc?.working_days_provisional||calc.mode!=="working"||calc.error||calc.requires_correction||
@@ -822,6 +822,27 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     text("lc-employee-heading",limited?(type==="Paternity Leave"||type==="Special Emergency (Calamity) Leave"?"Leave entitlement":type+" credits"):bucket==="vacation"?"Vacation Leave credits":bucket==="sick"?"Sick Leave credits":"Leave credits");
     text("lc-employee-balance-label",calamity&&(!ctx||ctx.record_based)?"Available days":blockedCalamity?"Certified balance":limited?(model?.label||"Balance before filing"):"Certified balance");
     const reserved=$("lc-employee-reserved");reserved.hidden=true;
+    if(type==="10-Day VAWC Leave"){
+      const ctx=quoteResult?.vawc_context,years=quoteResult?.vawc_year_contexts||[];
+      const requested=quoteResult?.working_days_estimate;
+      const available=ctx?.remaining;
+      const pending=quotePending?"…":"—";
+      const fmt=n=>Number.isFinite(n)?adjustmentDays(n):pending;
+      text("lc-employee-heading","Leave entitlement");
+      text("lc-employee-balance-label","Estimated available days");
+      text("lc-employee-charge-label","Requested days");
+      text("lc-employee-balance",fmt(available));
+      text("lc-employee-charge",fmt(requested));
+      text("lc-employee-remainder",fmt(Number.isFinite(available)&&Number.isFinite(requested)&&requested<=available?available-requested:null));
+      $("lc-employee-year").textContent=years.length>1?"Separate years":"HR verification required";
+      panel.setAttribute("aria-label","Recorded days only. Prior availments and extension require confidential HR verification.");
+      if(ctx?.reserved>0){reserved.hidden=false;text("lc-employee-reserved-value",fmt(ctx.reserved));}
+      for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){
+        const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",/^[—…]$/.test(node.textContent));
+      }
+      $("lc-forced-summary").hidden=true;
+      return;
+    }
     if(limited){
       const hasDates=!!form.elements.start_date.value&&!!form.elements.end_date.value;
       const pending=quotePending?"…":"—";
@@ -1855,6 +1876,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     periodError.hidden=!problem;
     refreshDetailRequirements();
     const lateNote=$("leave-paternity-late-note");lateNote.hidden=calamity||!retrospectiveLeave();
+    lateNote.textContent=vawc?"Retrospective filing is allowed. Submit supporting documents privately to authorized HR.":"Leave dates precede the filing date. Provide a brief explanation for HR review.";
     $("leave-paternity-summary").hidden=!paternity;
     text("leave-paternity-summary-value",paternity&&pDelivery.value?pDelivery.selectedOptions[0].textContent:"—");
     const summaryUsesChips=renderLeaveSummaryPeriod(intermittent,calculated,d.leave_type);
