@@ -38,6 +38,13 @@ class MandatoryLeaveTests(unittest.TestCase):
         calc=apply_forced_quote(self.con,"1","Mandatory/Forced Leave",date(2026,12,16),date(2026,12,17),"full",self.calc())
         self.assertTrue(any("exceed" in w for w in calc["warnings"]))
         self.assertEqual(calc["mandatory_preview"]["projected"],5)
+    def test_projection_respects_protected_days(self):
+        self.certify()
+        self.con.execute("UPDATE leave_forced_certifications SET protected_units=1000")
+        calc=apply_forced_quote(self.con,"1","Mandatory/Forced Leave",date(2026,12,14),date(2026,12,28),"full",self.calc(10))
+        self.assertEqual(calc["mandatory_preview"]["remaining"],2)
+        self.assertEqual(calc["mandatory_preview"]["projected"],4)
+        self.assertEqual(calc["mandatory_preview"]["used"],2)
     def test_half_day_and_legacy_not_auto_counted(self):
         self.assertIsNone(qualifying_days(self.calc(.5),"am"))
         self.assertIsNone(qualifying_days({"working_days":2},"full"))
