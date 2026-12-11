@@ -177,19 +177,30 @@ def test_attendance_upgrade_backs_up_populated_database_once(admin):
 
 
 
-def test_hr_clock_adjustment_preserves_punches_and_requires_reason(admin):
+def test_hr_clock_adjustment_preserves_punches_and_audits_optional_reason(admin):
     client, headers = admin
     seed(client, headers)
     payload = {"version":0,"approved_times":{"am_in":"07:45","aja_out":"08:07","aja_in":"18:00"}}
-    assert client.put(endpoint(), json=payload, headers=headers).status_code == 400
+    # Current approved workflow allows an optional reason, but must audit
+    # every adjustment and preserve the original scan.
+    assert client.put(endpoint(), json=payload, headers=headers).status_code == 200
+    payload["version"]=1
     payload["remark"]="Approved fictional field assignment"
     assert client.put(endpoint(), json=payload, headers=headers).status_code == 200
+    import json
+    with closing(connect()) as con:
+        events=[json.loads(r[0]) for r in con.execute(
+            "SELECT details FROM audit_events WHERE entity='attendance_day' AND action='reviewed' ORDER BY id")]
+        assert len(events)==2
+        assert events[0]["after"]["approved_times"]["am_in"]=="07:45:00"
+        assert events[1]["after"]["remark"]==payload["remark"]
+        assert events[1]["before"]["version"]==1
     day = monitor(client)["days"][1]
     assert day["display_slots"]["am_in"]["origin"] == "hr_approved"
     assert day["display_slots"]["am_in"]["happened_at"].endswith("07:45:00")
     assert day["scans"][0]["happened_at"].endswith("07:30:07")
     assert day["aja_periods"][0]["in"]["origin"] == "hr_approved"
     assert day["aja_periods"][0]["in"]["time"] == "18:00:00"
-    payload.update(version=1,approved_times={})
+    payload.update(version=2,approved_times={})
     assert client.put(endpoint(), json=payload, headers=headers).status_code == 200
     assert monitor(client)["days"][1]["review"]["approved_times"] == {}
