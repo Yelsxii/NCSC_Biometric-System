@@ -93,6 +93,80 @@ const net=require('node:net');
     assert.equal(await empPage.locator('#leave-solo-parent-arrangement').inputValue(),'continuous');
     assert.equal(await empPage.locator('#leave-field-start_date').inputValue(),'');
     assert.equal(await empPage.locator('#leave-field-end_date').inputValue(),'');
+    if(now>'2026-12-03'){
+      const ep='/api/employee-portal/leave/applications';
+      const payload={leave_type:leaveType,start_date:'2026-12-01',end_date:'2026-12-03',session:'full',vawc_dates:['2026-12-01','2026-12-03'],commutation:'not_requested'};
+      const submit=()=>employee.post(ep,{headers:eh,data:payload}).then(json);
+      const own=ref=>employee.get(ep+'/'+ref).then(json);
+      const review=(ref,action,extra)=>page.request.post(base+'/api/leave/applications/'+ref+'/review',{headers:hr,data:{action,...extra}});
+      const quote=()=>employee.get('/api/employee-portal/leave/computation',{params:{leave_type:leaveType,start_date:'2026-12-07',end_date:'2026-12-07',session:'full'}}).then(json);
+      const check=async(used,reserved)=>{
+        const ctx=(await quote()).vawc_context;
+        assert.deepEqual([ctx.used,ctx.reserved,ctx.remaining],[used,reserved,10-used-reserved]);
+        const credits=await employee.get('/api/employee-portal/leave/credits?year=2026').then(json);
+        assert.equal(credits.balances.find(b=>b.bucket==='vacation').snapshot.balance,321.968);
+        assert.equal(credits.balances.find(b=>b.bucket==='sick').snapshot.balance,330.968);
+      };
+      const nav=async()=>{await page.locator('[data-page="leave-management"]').click();await page.locator('#leave-list-panel:not([hidden])').waitFor();};
+      const filter=async value=>page.locator('#leave-filter').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))},value);
+      const open=async(ref,label)=>{
+        const row=page.locator('#leave-rows tr[data-leave-reference="'+ref+'"]');
+        await row.getByText(label,{exact:true}).waitFor();
+        await row.locator('button[data-action-kind]').click();
+        await page.locator('#leave-review-dialog[open]').waitFor();
+        await page.locator('#leave-form-preview-loading').waitFor({state:'hidden'});
+      };
+      const closed=()=>page.locator('#leave-review-dialog').waitFor({state:'hidden'});
+      const dtr=async covered=>{
+        await page.locator('[data-page="employees"]').click();
+        await page.locator('#register-month-trigger').click();
+        await page.locator('#attendance-month-picker[open]').waitFor();
+        const target=page.locator('[data-month-value="2026-12"]');
+        if(!await target.count()){await page.locator('#month-year-trigger').click();await page.locator('[data-year-value="2026"]').click();}
+        await target.click();
+        await page.locator('#register-rows [data-employee="'+employeeCode+'"]').click();
+        await page.locator('#employee-detail:not(.hidden)').waitFor();
+        for(const day of ['01','02','03']){
+          const row=page.locator('#daily-rows [data-date="2026-12-'+day+'"]');await row.waitFor();
+          const leave=row.locator('.leave-status');
+          assert.equal(await leave.count(),covered.includes(day)?1:0,'DTR coverage '+day);
+          if(covered.includes(day))assert.equal((await leave.innerText()).trim(),'LEAVE');
+          assert.doesNotMatch(await row.innerText(),/VAWC/i);
+        }
+        await nav();
+      };
+      const first=await submit();await check(0,2);
+      assert.equal((await review(first.reference,'record_approved',{signed_decision_verified:true})).status(),422);
+      await nav();await filter('all');await open(first.reference,'For approval');
+      await page.locator('#leave-certification-verified').check();
+      await page.locator('[data-leave-action="record_approved"]').click();
+      await closed();
+      assert.equal((await own(first.reference)).utilization_confirmed,true);
+      await check(2,0);await dtr(['01','03']);
+      assert.equal((await review(first.reference,'confirm_utilization',{utilization_verified:true})).status(),409);
+      const voidFiling=async ref=>{
+        await json(await employee.post('/api/employee-portal/filings/leave/'+ref+'/request-void',{headers:eh,data:{reason:'Fictional authorized correction'}}));
+        await filter('void_pending');await open(ref,'Void requested');
+        await page.locator('.filing-void-review input[type=checkbox]').check();
+        await page.locator('.filing-void-review').getByRole('button',{name:'Approve void'}).click();await closed();
+        assert.equal((await own(ref)).utilization_voided,true);
+      };
+      await voidFiling(first.reference);await check(0,0);await dtr([]);
+      const second=await submit();
+      await json(await review(second.reference,'record_approved',{signed_decision_verified:true,supporting_documents_verified:true}));
+      await check(0,2);await filter('awaiting_utilization');await open(second.reference,'Awaiting utilization');
+      await page.locator('.maternity-review-check input[value="2026-12-01"]').uncheck();
+      await page.locator('#leave-outcome-verified').check();
+      await page.locator('#leave-outcome-confirm').click();await closed();
+      assert.deepEqual((await own(second.reference)).calculation.verified_utilization_dates,['2026-12-03']);
+      await check(1,0);await dtr(['03']);
+      await voidFiling(second.reference);await check(0,0);await dtr([]);
+      const third=await submit();
+      await json(await review(third.reference,'record_approved',{signed_decision_verified:true,supporting_documents_verified:true}));
+      await json(await review(third.reference,'defer_leave',{utilization_verified:true}));
+      await check(0,0);await dtr([]);
+      console.log('Basic VAWC retrospective approval, partial utilization, duplicate posting, void, defer, unchanged VL/SL and neutral DTR checks passed.');
+    }
     assert.deepEqual(errors,[],'Unhandled browser errors: '+errors.join(' | '));
     console.log('VAWC employee picker, confidential filing guidance, estimate display and type reset passed.');
   }finally{if(employee)await employee.dispose();if(browser)await browser.close();server.kill('SIGTERM');rmSync(tmp,{recursive:true,force:true})}
