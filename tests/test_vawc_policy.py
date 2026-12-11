@@ -2,7 +2,8 @@
 from datetime import date
 import pytest
 from pydantic import ValidationError
-from app.leave_management import LeaveInput, sick_requirements_for_row
+from fastapi import HTTPException
+from app.leave_management import LeaveInput, sick_requirements_for_row, require_vawc_accounting
 
 def filing(**overrides):
     payload=dict(leave_type="10-Day VAWC Leave",start_date="2026-12-01",
@@ -32,3 +33,15 @@ def test_vawc_privacy_rule_does_not_override_other_leave_details():
     regular=LeaveInput(leave_type="Vacation Leave",start_date="2026-12-01",end_date="2026-12-03",
                        detail_option="Within the Philippines",details="Fictional domestic trip")
     assert regular.details=="Fictional domestic trip"
+
+
+def test_vawc_generic_accounting_cannot_record_false_completion_or_reversal():
+    row={"leave_type":"10-Day VAWC Leave"}
+    for action in ("confirm_utilization","void_completed_leave"):
+        with pytest.raises(HTTPException,match="reconciliation") as exc:
+            require_vawc_accounting(row,action)
+        assert exc.value.status_code==409
+    for action in ("record_approved","defer_leave","approve_cancellation","decline_void"):
+        require_vawc_accounting(row,action)
+    for action in ("confirm_utilization","void_completed_leave"):
+        require_vawc_accounting({"leave_type":"Wellness Leave"},action)
