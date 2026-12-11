@@ -570,7 +570,7 @@ def maternity_filing_days(con,employee_code,start,end,today):
           ORDER BY e.id DESC LIMIT 1) AS last_outcome
         FROM leave_applications a JOIN leave_computations c ON c.reference=a.reference
         WHERE a.employee_code=? AND a.status='approval_recorded' AND a.start_date<? AND a.end_date>=?
-          AND a.leave_type IN ('Maternity Leave','Allocated Maternity Leave','Others','Paternity Leave','Solo Parent Leave','Special Privilege Leave','Wellness Leave','Special Emergency (Calamity) Leave','Study Leave','Mandatory/Forced Leave','Vacation Leave')""",(employee_code,end,start))
+          AND a.leave_type IN ('Maternity Leave','Allocated Maternity Leave','Others','Paternity Leave','Solo Parent Leave','Special Privilege Leave','Wellness Leave','Special Emergency (Calamity) Leave','Study Leave','Mandatory/Forced Leave','Vacation Leave','10-Day VAWC Leave')""",(employee_code,end,start))
     for row in rows:
         if row["leave_type"]=="Others" and " ".join((row["details"] or "").split()).casefold() not in ("allocated maternity leave","wellness leave"):
             continue
@@ -601,6 +601,19 @@ def maternity_filing_days(con,employee_code,start,end,today):
                     if row["start_date"]<=day<=row["end_date"] and start<=day<end:
                         status="confirmed" if row["used"] else "scheduled" if day>today else "approved"
                         records.setdefault(day,[]).append({"reference":row["reference"],"status":status,"label":row["leave_type"],"session":"full"})
+                continue
+            if row["leave_type"]=="10-Day VAWC Leave":
+                if not calc.get("vawc_entitlement_verified") or calc.get("vawc_paid_basis")!="basic":
+                    continue
+                exact=calc.get("verified_utilization_dates") if row["used"] else calc.get("chargeable_dates")
+                if not isinstance(exact,list) or not exact or len(exact)!=len(set(exact)):
+                    continue
+                for day in exact:
+                    if row["start_date"]<=day<=row["end_date"] and start<=day<end:
+                        status="confirmed" if row["used"] else "scheduled" if day>today else "approved"
+                        # General DTR consumers must not receive the sensitive
+                        # category, filing reference or supporting information.
+                        records.setdefault(day,[]).append({"status":status,"label":"Leave","session":"full"})
                 continue
             if row["leave_type"]=="Study Leave":
                 # A signed contract establishes an approved period, not actual
@@ -659,13 +672,13 @@ def apply_maternity_filing(day,plan,records):
     if not records or day.get("calendar",{}).get("holiday_name") or not plan.get("required_minutes"):
         return
     label=records[0]["label"]
-    day["vacation_leave_records" if label in ("Mandatory/Forced Leave","Vacation Leave") else "study_leave_records" if label=="Study Leave" else "emergency_leave_records" if label=="Special Emergency (Calamity) Leave" else "wellness_leave_records" if label=="Wellness Leave" else "special_privilege_leave_records" if label=="Special Privilege Leave" else "solo_parent_leave_records" if label=="Solo Parent Leave" else "paternity_leave_records" if label=="Paternity Leave" else "maternity_leave_records"]=records
+    day["authorized_leave_records" if label=="Leave" else "vacation_leave_records" if label in ("Mandatory/Forced Leave","Vacation Leave") else "study_leave_records" if label=="Study Leave" else "emergency_leave_records" if label=="Special Emergency (Calamity) Leave" else "wellness_leave_records" if label=="Wellness Leave" else "special_privilege_leave_records" if label=="Special Privilege Leave" else "solo_parent_leave_records" if label=="Solo Parent Leave" else "paternity_leave_records" if label=="Paternity Leave" else "maternity_leave_records"]=records
     if label in ("Solo Parent Leave","Wellness Leave") and any(r.get("session")!="full" for r in records):
         # A half-day record must not remove actual attendance or full-day metrics.
         day["wellness_leave_partial" if label=="Wellness Leave" else "solo_parent_leave_partial"]=True
         return
     if len(records)!=1 or day.get("has_attendance_entries") or day.get("travel_order") or day.get("aja_periods") or day.get("source_conflicts") or day.get("sick_leave_records") or day.get("remark_issues"):
-        issue=label+" / attendance conflict" if label in ("Mandatory/Forced Leave","Vacation Leave") else "Study Leave / attendance conflict" if label=="Study Leave" else "Special Emergency Leave / attendance conflict" if label=="Special Emergency (Calamity) Leave" else "Wellness Leave / attendance conflict" if label=="Wellness Leave" else "Special Privilege Leave / attendance conflict" if label=="Special Privilege Leave" else "Solo Parent Leave / attendance conflict" if label=="Solo Parent Leave" else "Paternity leave / attendance conflict" if label=="Paternity Leave" else "Maternity leave / attendance conflict"
+        issue=label+" / attendance conflict" if label in ("Leave","Mandatory/Forced Leave","Vacation Leave") else "Study Leave / attendance conflict" if label=="Study Leave" else "Special Emergency Leave / attendance conflict" if label=="Special Emergency (Calamity) Leave" else "Wellness Leave / attendance conflict" if label=="Wellness Leave" else "Special Privilege Leave / attendance conflict" if label=="Special Privilege Leave" else "Solo Parent Leave / attendance conflict" if label=="Solo Parent Leave" else "Paternity leave / attendance conflict" if label=="Paternity Leave" else "Maternity leave / attendance conflict"
         day["remark_issues"]=list(dict.fromkeys(day.get("remark_issues",[])+[issue]))
         day["display_remark"]=issue
         return
