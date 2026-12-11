@@ -11,8 +11,8 @@ const {join,resolve}=require('node:path');
 const {randomBytes}=require('node:crypto');
 const net=require('node:net');
 (async()=>{
-  const emergency=process.env.QA_LEAVE_TYPE==='emergency';
-  const bucket=emergency?'emergency':'wellness', leaveType=emergency?'Special Emergency (Calamity) Leave':'Wellness Leave';
+  const emergency=process.env.QA_LEAVE_TYPE==='emergency',mandatory=process.env.QA_LEAVE_TYPE==='mandatory';
+  const bucket=mandatory?'vacation':emergency?'emergency':'wellness', leaveType=mandatory?'Mandatory/Forced Leave':emergency?'Special Emergency (Calamity) Leave':'Wellness Leave';
   const root=resolve(__dirname,'..'),tmp=mkdtempSync(join(tmpdir(),bucket+'-browser-'));
   const listener=net.createServer();await new Promise(r=>listener.listen(0,'127.0.0.1',r));
   const port=listener.address().port;await new Promise(r=>listener.close(r));
@@ -32,9 +32,10 @@ const net=require('node:net');
     '    con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",("987654","Fictional Wellness Tester","Test Division"))',
     '    con.execute("INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by) VALUES(?,?,?,?,?,?)",("987654","Fictional","Tester","Permanent","Officer",actor))',
     '    con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",("987654","qa-employee",pw))',
-    '    if os.environ["QA_LEAVE_BUCKET"] != "emergency": con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654",os.environ["QA_LEAVE_BUCKET"],2026,5000,"2026-07-31","Fictional baseline",actor))',
+    '    if os.environ["QA_LEAVE_BUCKET"] not in ("emergency","vacation"): con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654",os.environ["QA_LEAVE_BUCKET"],2026,5000,"2026-07-31","Fictional baseline",actor))',
     '    con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654","sick",0,330968,"2026-07-31","Fictional SL baseline",actor))',
     '    con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654","vacation",0,321968,"2026-07-31","Fictional VL baseline",actor))',
+    '    if os.environ["QA_LEAVE_BUCKET"] == "vacation": con.execute("INSERT INTO leave_forced_certifications(employee_code,credit_year,as_of,used_units,protected_units,obligation,closed,forfeited_units,reference,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?)",("987654",2026,"2026-07-31",2000,0,"required",0,0,"Fictional FL baseline",actor))',
     'uvicorn.run("app.main:app",host="127.0.0.1",port=int(os.environ["QA_PORT"]),log_level="error")'
   ].join('\n')],{cwd:root,env,stdio:['ignore','pipe','pipe']});
   let stderr='',browser,employee;server.stderr.on('data',x=>stderr+=x);server.on('error',x=>stderr+=x.message);
@@ -117,6 +118,90 @@ const net=require('node:net');
       }
       await nav();
     };
+    if(mandatory){
+      const ep='/api/employee-portal/leave/applications';
+      const hp=ref=>base+'/api/leave/applications/'+ref+'/review';
+      const expectStatus=async(response,status)=>{const body=await response.text();assert.equal(response.status(),status,body);};
+      const payload={leave_type:leaveType,start_date:'2026-12-01',end_date:'2026-12-03',session:'full',commutation:'not_requested'};
+      const submit=(extra={})=>employee.post(ep,{headers:eh,data:{...payload,...extra}});
+      const cancel=async(ref,status)=>json(await employee.post(ep+'/'+ref+'/cancel',{headers:eh,data:{expected_status:status}}));
+      const approve=ref=>decision(ref,'record_approved',{signed_decision_verified:true});
+      const outcome=ref=>decision(ref,'confirm_utilization',{utilization_verified:true});
+      const own=ref=>employee.get(ep+'/'+ref).then(json);
+      const check=async(balance,used,scheduled)=>{
+        const credits=await json(await employee.get('/api/employee-portal/leave/credits?year=2026'));
+        assert.equal(credits.balances.find(b=>b.bucket==='vacation').snapshot.balance,balance,'Only the VL balance changes');
+        assert.equal(credits.mandatory.used,used,'Certified annual compliance');
+        assert.equal(credits.mandatory.remaining,5-used);
+        assert.equal(credits.mandatory.scheduled,scheduled,'Pending and approved unutilized dates');
+      };
+      await check(321.968,2,0);
+      await expectStatus(await submit({session:'am',end_date:'2026-12-01'}),422);
+      await expectStatus(await submit({start_date:'2026-12-25',end_date:'2026-12-25'}),422);
+      await expectStatus(await submit({start_date:'2026-12-29',end_date:'2027-01-04'}),422);
+      const quote=await json(await employee.get('/api/employee-portal/leave/computation',{params:{leave_type:leaveType,start_date:'2026-12-01',end_date:'2026-12-03',session:'full'}}));
+      assert.equal(quote.working_days,3);
+      assert.equal(quote.credit_preview.requested,3);
+      assert.equal(quote.credit_preview.projected,318.968);
+      assert.equal(quote.mandatory_preview.projected,5);
+      const pending=await file();
+      await check(321.968,2,3);await dtr([]);
+      await expectStatus(await submit(),409);
+      assert.equal((await cancel(pending,'pending')).status,'cancelled');
+      await check(321.968,2,0);await dtr([]);
+      const ref=await file();
+      await nav();await filter('all');await waitStatus(ref,'For approval');await open(ref);
+      await page.locator('#leave-certification-verified').check();
+      await page.locator('[data-leave-action="record_approved"]').click();
+      // HR confirmation can be a two-click decision. Only the final signed action changes status.
+      const approveButton=page.locator('[data-leave-action="record_approved"]');
+      if(await approveButton.isVisible()&&/confirm/i.test(await approveButton.innerText()))await approveButton.click();
+      await closed();await filter('awaiting_utilization');await waitStatus(ref,'Awaiting utilization');
+      assert.equal((await own(ref)).status,'approval_recorded');
+      await check(321.968,2,3);await dtr(['01','02','03']);
+      await json(await employee.post(ep+'/'+ref+'/cancel',{headers:eh,data:{expected_status:'approval_recorded'}}));
+      await expectStatus(await page.request.post(hp(ref),{headers:hr,data:{action:'confirm_utilization',utilization_verified:true}}),409);
+      await decision(ref,'decline_cancellation',{utilization_verified:true});
+      await filter('awaiting_utilization');await waitStatus(ref,'Awaiting utilization');await open(ref);
+      await page.locator('#leave-outcome-verified').check();await page.locator('#leave-outcome-confirm').click();await closed();
+      await filter('utilization_confirmed');await waitStatus(ref,'Utilization confirmed');
+      assert.equal((await own(ref)).utilization_confirmed,true);
+      await check(318.968,5,0);await dtr(['01','02','03']);
+      await expectStatus(await page.request.post(hp(ref),{headers:hr,data:{action:'confirm_utilization',utilization_verified:true}}),409);
+      await check(318.968,5,0);
+      await json(await employee.post('/api/employee-portal/filings/leave/'+ref+'/request-void',{headers:eh,data:{reason:'Fictional authorized correction'}}));
+      await filter('void_pending');await waitStatus(ref,'Void requested');await open(ref);
+      await page.locator('.filing-void-review input[type=checkbox]').check();
+      await page.locator('.filing-void-review').getByRole('button',{name:'Approve void'}).click();await closed();
+      await filter('voided');await waitStatus(ref,'Voided');
+      assert.equal((await own(ref)).utilization_voided,true);
+      await check(321.968,2,0);await dtr([]);
+      const deferred=await file();await approve(deferred);
+      await filter('awaiting_utilization');await waitStatus(deferred,'Awaiting utilization');
+      await check(321.968,2,3);await dtr(['01','02','03']);
+      await open(deferred);await page.locator('#leave-defer-start').click();await page.locator('#leave-defer-confirm').click();await closed();
+      await filter('deferred');await waitStatus(deferred,'Deferred');
+      await check(321.968,2,0);await dtr([]);
+      const cancelled=await file();await approve(cancelled);await cancel(cancelled,'approval_recorded');
+      await decision(cancelled,'approve_cancellation',{utilization_verified:true});
+      assert.equal((await own(cancelled)).status,'cancelled');
+      await check(321.968,2,0);await dtr([]);
+      // Five days is not a separate paid balance or a hard maximum on VL.
+      const excess=await json(await submit({start_date:'2026-11-23',end_date:'2026-11-27'}));
+      assert.equal(excess.calculation.working_days,5);
+      await approve(excess.reference);await outcome(excess.reference);
+      await check(316.968,5,0);
+      // Qualifying ordinary VL must count, too, after a linked reversal.
+      await json(await employee.post('/api/employee-portal/filings/leave/'+excess.reference+'/request-void',{headers:eh,data:{reason:'Fictional excess correction'}}));
+      const state=await own(excess.reference);
+      await json(await page.request.post(base+'/api/admin/filings/leave/'+excess.reference+'/review-void',{headers:hr,data:{request_id:state.void_request.id,decision:'approved',verified:true}}));
+      await check(321.968,2,0);
+      const vl=await json(await submit({leave_type:'Vacation Leave',detail_option:'Within the Philippines',details:'Fictional domestic leave',start_date:'2026-11-23',end_date:'2026-11-24'}));
+      await approve(vl.reference);await outcome(vl.reference);await check(319.968,4,0);
+      assert.deepEqual(errors,[],'Unhandled browser errors: '+errors.join(' | '));
+      console.log('Mandatory Leave browser workflow passed: filing, approval, DTR, VL deduction, annual compliance, cancellation, defer, void, excess days and qualifying VL.');
+      return;
+    }
     const ref=await file();
     await nav();await filter('all');await open(ref);
     assert.equal(await page.locator('#leave-supporting-list').isVisible(),true);
