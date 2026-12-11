@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 from fastapi import HTTPException
-from app.leave_management import LeaveInput, sick_requirements_for_row, require_vawc_accounting
+from app.leave_management import LeaveInput, sick_requirements_for_row, require_vawc_accounting, vawc_exact_calculation
 
 def filing(**overrides):
     payload=dict(leave_type="10-Day VAWC Leave",start_date="2026-12-01",
@@ -45,3 +45,28 @@ def test_vawc_generic_accounting_cannot_record_false_completion_or_reversal():
         require_vawc_accounting(row,action)
     for action in ("confirm_utilization","void_completed_leave"):
         require_vawc_accounting({"leave_type":"Wellness Leave"},action)
+
+
+def test_intermittent_vawc_dates_require_unique_matching_full_dates():
+    assert filing(vawc_dates=["2026-12-01","2026-12-03"]).vawc_dates == [date(2026,12,1),date(2026,12,3)]
+    for dates in ([],["2026-12-01","2026-12-01","2026-12-03"],["2026-12-02","2026-12-03"]):
+        with pytest.raises(ValidationError):
+            filing(vawc_dates=dates)
+    with pytest.raises(ValidationError):
+        filing(leave_type="Wellness Leave",vawc_dates=["2026-12-01","2026-12-03"])
+    with pytest.raises(ValidationError):
+        filing(session="am",vawc_dates=["2026-12-01","2026-12-03"])
+
+
+def test_vawc_exact_dates_do_not_count_unselected_days(monkeypatch):
+    def calendar(*args):
+        return dict(mode="working",chargeable_dates=["2026-12-01","2026-12-02","2026-12-03"],
+                    working_days=3,working_days_estimate=3,working_days_provisional=False,warnings=[])
+    monkeypatch.setattr("app.leave_management.compute_from_calendar",calendar)
+    first,last=date(2026,12,1),date(2026,12,3)
+    result=vawc_exact_calculation(None,"fictional",first,last,"full",[first,last])
+    assert result["working_days"]==2
+    assert result["chargeable_dates"]==["2026-12-01","2026-12-03"]
+    assert result["vawc_entitlement_verified"] is False
+    with pytest.raises(ValueError,match="scheduled working dates"):
+        vawc_exact_calculation(None,"fictional",first,date(2026,12,5),"full",[first,date(2026,12,5)])
