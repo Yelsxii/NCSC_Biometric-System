@@ -1673,14 +1673,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const hint=$("leave-allocation-hint"),message=mother?"Submit a signed Form 6a and applicable supporting documents to HR.":allocation?"Present the approved Form 6a and requested dates to HR.":"";
     if(hint.textContent!==message)hint.textContent=message;
   }
-  function renderDateChips(container,days,emptyLabel=""){
+  function renderDateChips(container,days,emptyLabel="",compactYear=""){
     const ranges=[];
     for(const day of [...new Set(days||[])].sort()){
       const last=ranges.at(-1);
       if(last&&Date.parse(day)-Date.parse(last.end)===86400000)last.end=day;
       else ranges.push({start:day,end:day});
     }
-    const signature=JSON.stringify([ranges,emptyLabel]);
+    const signature=JSON.stringify([ranges,emptyLabel,compactYear]);
     if(container.dataset.dateSignature===signature&&container.children.length)return;
     container.dataset.dateSignature=signature;
     let expanded=false;
@@ -1692,7 +1692,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       }
       for(const range of expanded?ranges:ranges.slice(0,3)){
         const chip=document.createElement("span");chip.className="aja-ticket-date-chip";
-        chip.textContent=filingDates({start_date:range.start,end_date:range.end,session:"full"});container.append(chip);
+        const fullLabel=filingDates({start_date:range.start,end_date:range.end,session:"full"});
+        const sameYear=compactYear&&range.start.slice(0,4)===compactYear&&range.end.slice(0,4)===compactYear;
+        chip.textContent=sameYear?fullLabel.replace(new RegExp(", "+compactYear+"$"),""):fullLabel;
+        if(sameYear){chip.setAttribute("aria-label",fullLabel);chip.title=fullLabel;}
+        container.append(chip);
       }
       if(ranges.length>3){
         const more=document.createElement("button");more.type="button";more.className="aja-ticket-date-chip leave-date-more";
@@ -2811,7 +2815,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const chipChargeable=!!chargeable&&Array.isArray(r.calculation?.chargeable_dates);
       chargeableNode.classList.toggle("leave-review-date-chips",chipChargeable);
       chargeableNode.classList.toggle("leave-review-vawc-date-grid",vawc&&chipChargeable);
-      if(chipChargeable)renderDateChips(chargeableNode,r.calculation.chargeable_dates);
+      const compactYear=vawc&&r.start_date?.slice(0,4)===r.end_date?.slice(0,4)?r.start_date.slice(0,4):"";
+      chargeableNode.classList.toggle("leave-review-vawc-compact-year",!!compactYear&&chipChargeable);
+      if(chipChargeable)renderDateChips(chargeableNode,r.calculation.chargeable_dates,"",compactYear);
       showReviewHistory(r);
       error("leave-review-error","");
       if(admin)error("leave-outcome-error","");
