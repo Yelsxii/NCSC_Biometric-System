@@ -2606,6 +2606,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const annualCtx=r[limitedEntitlements[r.leave_type]];
     const usesSharedAdjustment=admin&&["Wellness Leave","Special Privilege Leave","Special Emergency (Calamity) Leave"].includes(r.leave_type)&&(r.can_approve_and_complete||r.can_confirm_utilization);
     const vawcEstimate=r.leave_type==="10-Day VAWC Leave"&&openPeriod;
+    const vawcPlan=admin&&r.leave_type==="10-Day VAWC Leave"&&["pending","recommended"].includes(r.status)?r.vawc_review:null;
+    const vawcExtensionReview=!!vawcPlan?.extension_dates?.length&&!vawcPlan.error;
+    let vawcCreditSection=null;
     const annualEstimate=!!limitedEntitlements[r.leave_type]&&openPeriod&&!usesSharedAdjustment&&!vawcEstimate;
     if(vawcEstimate){
       const credit=group("Leave entitlement"),calc=r.calculation||{};
@@ -2624,10 +2627,24 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         }
         if(basic!=null){extension=requested-basic;remaining=available-basic;}
       }
-      credit("Estimated available days",fmt(available));
-      credit("Requested days",fmt(requested));
-      credit("Estimated remaining",fmt(remaining),"Basic paid entitlement only. No deduction until actual utilization is verified.",remaining!=null);
-      if(extension>0&&!((admin&&r.vawc_review?.extension_dates?.length)||calc.vawc_paid_basis==="extension"))credit("Potential extension",fmt(extension));
+      vawcCreditSection=credit.section;
+      if(vawcExtensionReview){
+        const basicDays=vawcPlan.basic_dates.length,extensionDays=vawcPlan.extension_dates.length;
+        credit("Requested days",fmt(basicDays+extensionDays));
+        // When the available estimate and basic allocation are equal, show
+        // that number once. Keep distinct balances visible when they differ.
+        if(available!==basicDays)credit("Estimated available days",fmt(available));
+        credit("Basic paid days",fmt(basicDays));
+        credit("Extension days",fmt(extensionDays),"Requires authorized extension pay treatment.",true).line.classList.add("vawc-extension-days");
+        const projected=available!=null&&available>=basicDays?available-basicDays:null;
+        credit("Estimated remaining",fmt(projected),"Basic paid entitlement only. No deduction until actual utilization is verified.",projected!=null);
+        if(available!=null&&available<basicDays)credit.note("Other pending reservations affect the estimate. Verify the allocation before approval.");
+      }else{
+        credit("Estimated available days",fmt(available));
+        credit("Requested days",fmt(requested));
+        credit("Estimated remaining",fmt(remaining),"Basic paid entitlement only. No deduction until actual utilization is verified.",remaining!=null);
+        if(extension>0&&calc.vawc_paid_basis!=="extension")credit("Potential extension",fmt(extension));
+      }
       if(!valid||basic==null)credit.note(ctx?.needs_reconciliation?"Reconcile prior leave records before estimating entitlement.":"Entitlement estimate unavailable. Verify the recorded balance and working dates.");
       else if(calc.working_days_provisional)credit.note("Provisional estimate. Work calendar confirmation is pending.");
       else if(ctx.used>0||ctx.reserved>0)credit.note("Estimate for the same entitlement. Refer a distinct or renewed entitlement to HR privately.");
@@ -2727,12 +2744,20 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const plan=r.vawc_review;
       if(plan?.error){field("Entitlement verification",plan.error);}
       else if(plan?.extension_dates?.length){
-        field("Basic paid entitlement",remainingWorkingDaysText(plan.basic_dates.length));
-        field("Extension requiring authorization",remainingWorkingDaysText(plan.extension_dates.length));
-        const section=document.createElement("div");section.className="maternity-review";history.append(section);
+        if(!vawcCreditSection){
+          field("Basic paid entitlement",remainingWorkingDaysText(plan.basic_dates.length));
+          field("Extension requiring authorization",remainingWorkingDaysText(plan.extension_dates.length));
+        }
+        const section=document.createElement("div");section.className="maternity-review vawc-extension-treatment";(vawcCreditSection||history).append(section);
         const pay=maternityField(section,"Extension pay treatment","select",[["","Select pay treatment"],["vacation","Vacation Leave credits"],["sick","Sick Leave credits"],["unpaid","Without pay"]]);
+        const hint=document.createElement("small");hint.id="vawc-extension-required-note";hint.className="vawc-extension-required-note";hint.textContent="Select the authorized pay treatment before approval.";
+        section.append(hint);
+        pay.input.setAttribute("aria-describedby",hint.id);
+        pay.wrap.querySelector(".profile-select-trigger")?.setAttribute("aria-describedby",hint.id);
+        const syncTreatment=()=>{const required=!pay.input.value;section.dataset.required=String(required);hint.hidden=!required;};
+        syncTreatment();
         vawcDraft={reference:r.reference,pay};
-        pay.input.addEventListener("change",()=>{$("leave-certification-verified").checked=false;updateReviewActions();});
+        pay.input.addEventListener("change",()=>{syncTreatment();$("leave-certification-verified").checked=false;updateReviewActions();});
       }
     }
     if(r.leave_type==="10-Day VAWC Leave"&&r.calculation?.vawc_entitlement_verified){
