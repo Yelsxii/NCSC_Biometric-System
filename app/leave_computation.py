@@ -191,6 +191,8 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
         calculation["summary_label"]="Calendar duration"
         calculation["warnings"]=[w for w in calculation["warnings"] if w!="The selected date span is not an entitlement calculation. HR must verify the applicable leave period and chargeable days."]
     if leave_type=="10-Day VAWC Leave":
+        if session!="full":
+            raise ValueError("VAWC Leave is filed in full working days in this pilot. Contact authorized HR for exceptional arrangements.")
         if not calculation.get("chargeable_dates"):
             raise ValueError("Select a period containing scheduled working days. Contact authorized HR for exceptional arrangements.")
         calculation["vawc_entitlement_verified"]=False
