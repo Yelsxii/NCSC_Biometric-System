@@ -2422,7 +2422,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const boxes=dates.map(day=>{
       const label=document.createElement("label"),box=document.createElement("input");
       label.className="maternity-review-check";box.type="checkbox";box.value=day;box.checked=true;
-      label.append(box,document.createTextNode(dateText(day)+((row.paternity_attendance_conflicts||row.solo_parent_attendance_conflicts||row.spl_attendance_conflicts||row.vawc_attendance_conflicts)?.[day]?" (attendance conflict)":"")));section.append(label);return box;
+      const treatment=row.leave_type==="10-Day VAWC Leave"&&row.calculation?.vawc_paid_basis==="extension"?(row.calculation.vawc_extension_dates?.includes(day)?" · Extension":" · Basic paid entitlement"):"";
+      label.append(box,document.createTextNode(dateText(day)+treatment+((row.paternity_attendance_conflicts||row.solo_parent_attendance_conflicts||row.spl_attendance_conflicts||row.vawc_attendance_conflicts)?.[day]?" (attendance conflict)":"")));section.append(label);return box;
     });
     paternityActual={reference:row.reference,boxes};
     const splConflicts=row.spl_attendance_conflicts||{};
