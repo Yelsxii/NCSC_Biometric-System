@@ -2589,6 +2589,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         line.append(name,data);section.append(line);
         return {line,label:name,value:data};
       };
+      append.note=message=>{if(!message)return;const note=document.createElement("div");note.className="leave-adjust-note";note.textContent=message;section.append(note);};
       append.section=section;append.heading=heading;return append;
     };
     const live=["pending","recommended"].includes(r.status)&&!!m;
@@ -2619,7 +2620,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       credit("Estimated remaining",fmt(remaining),"Basic paid entitlement only. No deduction until actual utilization is verified.",remaining!=null);
       if(extension>0&&!((admin&&r.vawc_review?.extension_dates?.length)||calc.vawc_paid_basis==="extension"))credit("Potential extension",fmt(extension));
       if(contexts.length>1)credit("Entitlement periods","Separate years");
-      credit("Verification",valid?"HR required":"Review needed");
+      if(!valid||basic==null)credit.note(contexts.some(ctx=>ctx.needs_reconciliation)?"Reconcile prior leave records before estimating entitlement.":"Entitlement estimate unavailable. Verify the recorded balance and working dates.");
+      else if(calc.working_days_provisional)credit.note("Provisional estimate. Work calendar confirmation is pending.");
     }
     if(annualEstimate){
       const credit=group(r.leave_type+(["Paternity Leave","Special Emergency (Calamity) Leave"].includes(r.leave_type)?" entitlement":" credits"));
@@ -2630,7 +2632,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const remaining=credit("Estimated remaining",fmt(model?.remaining),"Projected balance after this filing only. No actual deduction until utilization is confirmed.",!!model?.reliable);
       if(model?.otherReserved>0)credit("Other reserved days",adjustmentDays(model.otherReserved));
       const guidance=creditEstimateGuidance(r.calculation,annualCtx,model,true,false);
-      if(guidance)credit("Verification",guidance);
+      if(guidance&&(model?.provisional||!model?.reliable))credit.note(guidance);
       if(admin&&paternityActual?.reference===r.reference){
         const update=()=>{
           const amount=paternityActual.boxes.filter(b=>b.checked).length*(r.session==="full"?1:.5);
@@ -2654,8 +2656,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         if(q?.vacation_fallback>0)credit("Estimated VL fallback",count(q.vacation_fallback)+" days","Sick Leave credits are exhausted first; subject to HR verification.");
         const estimate=q?.projected??provisional?.remaining;
         credit("Estimated remaining",estimate!=null&&!q?.needs_reconciliation&&!r.calculation?.requires_correction?adjustmentDays(estimate):"—","Projected balance after this filing only, using the displayed certified balance; excludes other pending requests. Not an actual deduction.",estimate!=null&&!q?.needs_reconciliation&&!r.calculation?.requires_correction);
-        if(provisional)credit("Verification","Provisional estimates. Subject to work calendar and HR verification.");
-        else if(charge==null||estimate==null||q?.needs_reconciliation||r.calculation?.requires_correction)credit("Verification",q?.needs_reconciliation?"HR reconciliation required.":r.calculation?.working_days_provisional?"Estimates are pending confirmation of the work calendar.":q?.balance==null?"No certified balance available.":"HR verification required.");
+        if(provisional)credit.note("Provisional estimates. Work calendar confirmation is pending.");
+        else if(charge==null||estimate==null||q?.needs_reconciliation||r.calculation?.requires_correction)credit.note(q?.needs_reconciliation?"Reconcile prior leave records.":r.calculation?.working_days_provisional?"Estimates are pending confirmation of the work calendar.":q?.balance==null?"No certified balance available.":r.calculation?.requires_correction?"Correct the requested leave dates before calculating credits.":"Credit estimate unavailable. Verify the balance and chargeable days.");
       }else if(r.utilization_confirmed&&r.calculation?.verified_credit_split){
         const split=r.calculation.verified_credit_split;
         credit("Deducted from SL",count(split.sick)+" days","Verified utilization recorded.");
