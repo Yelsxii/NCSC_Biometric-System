@@ -785,7 +785,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const model=limited?entitlementEstimate(type,ctx,quoteResult,false,null,true):null;
     const blockedCalamity=type==="Special Emergency (Calamity) Leave"&&!!ctx?.error;
     const validDayCount=blockedCalamity&&Number.isFinite(quoteResult?.working_days)&&!quoteResult.working_days_provisional&&!quoteResult.requires_correction;
-    text("lc-employee-heading",limited?(type==="Paternity Leave"||type==="Special Emergency (Calamity) Leave"?"Leave entitlement":type+" credits"):"Leave credits");
+    text("lc-employee-heading",limited?(type==="Paternity Leave"||type==="Special Emergency (Calamity) Leave"?"Leave entitlement":type+" credits"):bucket==="vacation"?"Vacation Leave credits":bucket==="sick"?"Sick Leave credits":"Leave credits");
     text("lc-employee-balance-label",calamity&&(!ctx||ctx.record_based)?"Available days":blockedCalamity?"Certified balance":limited?(model?.label||"Balance before filing"):"Certified balance");
     const reserved=$("lc-employee-reserved");reserved.hidden=true;
     if(limited){
@@ -840,26 +840,31 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const remaining=m?.used!=null?m.remaining:report?.remaining;
       const formatCount=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
       const reportInfo=$("lc-forced-year");
-      reportInfo.hidden=!report;
-      if(report){
-        const explanation="Historical usage, pending HR certification. As of "+dateText(report.as_of)+".";
-        reportInfo.setAttribute("aria-label",explanation);
-        reportInfo.dataset.tooltip=explanation;
-      }else{
-        reportInfo.removeAttribute("aria-label");
-        delete reportInfo.dataset.tooltip;
-      }
-      text("lc-forced-used-label","Days used");
-      text("lc-forced-remaining-label","Remaining days");
+      reportInfo.hidden=true;
+      const estimate=m&&quoteResult?.mandatory_preview&&from&&to&&!quotePending?filingComplianceEstimate({start_date:from,session:form.elements.session.value,calculation:quoteResult},m):null;
+      text("lc-forced-used-label",report?"Reported utilization":"Recorded utilization");
+      text("lc-forced-remaining-label","Outstanding before filing");
       text("lc-forced-used",count==null?"—":formatCount(count)+"/5");
-      text("lc-forced-remaining",remaining==null?"—":formatCount(remaining));
+      text("lc-forced-remaining",remaining==null?"—":adjustmentDays(remaining));
+      $("lc-forced-projection").hidden=!estimate;
+      text("lc-forced-projected",estimate?formatCount(estimate.used)+"/5":"—");
       const status=m?.obligation==="required"||m?.obligation==="monetization"?"Required":m?.obligation==="optional"?"Optional":m?.obligation==="separated"?"Separation exception":"Applicability not certified";
-      const forcedNote=$("lc-forced-note");
-      const detail=m?.used==null?"Annual utilization not certified.":status+(m.closed?" · Year closed":m.needs_reconciliation||m.uncertain?" · HR reconciliation required":m.scheduled?" · "+m.scheduled+" days in other filings":"")+(m.projected!=null?" · Projected "+m.projected+"/5":"");
-      mandatory.setAttribute("aria-label",report?"Historical report as of "+dateText(report.as_of)+". Not certified; later filings and exceptions may change outstanding days. "+detail:detail);
+      const notes=["Included in the VL deduction. No separate credit charge."];
+      if(report)notes.push("Historical report as of "+dateText(report.as_of)+". HR certification pending.");
+      else if(m?.used==null)notes.push("Annual compliance not certified.");
+      else if(m.closed)notes.push("Year closed.");
+      else if(m?.needs_reconciliation||m?.uncertain)notes.push("Prior filings require reconciliation.");
+      else if(m.obligation!=="required")notes.push(status+".");
+      if(estimate){
+        notes.push("After this filing only, if fully utilized and verified.");
+        if(type==="Mandatory/Forced Leave"&&estimate.excess>0)notes.push(adjustmentDays(estimate.additional)+" toward compliance. HR must verify ordinary VL classification for the remaining "+adjustmentDays(estimate.excess)+".");
+        if(m.scheduled>0)notes.push("Excludes "+adjustmentDays(m.scheduled)+" in other scheduled filings.");
+      }
+      mandatory.setAttribute("aria-label","Annual mandatory leave compliance. "+notes.join(" "));
       $("lc-forced-used").setAttribute("aria-description",report?"Historical reported usage; not certified.":"HR-certified usage when available.");
-      $("lc-forced-remaining").setAttribute("aria-description",report?"Reported days remaining before this request; later filings and exceptions may change the count.":"Remaining mandatory compliance days before this request, after certified exceptions.");
-      forcedNote.textContent=m?.needs_reconciliation||m?.uncertain?"Review needed":report?"":m?.used==null?"Not certified":m.closed?"Year closed":m.obligation==="optional"||m.obligation==="separated"||m.obligation==="monetization"?status:m.scheduled?"Other filings: "+m.scheduled+" days":"";
+      $("lc-forced-remaining").setAttribute("aria-description","Outstanding mandatory compliance days before this request, not a separate credit balance.");
+      const forcedNote=$("lc-forced-note");
+      forcedNote.textContent=notes.join(" ");
       forcedNote.hidden=!forcedNote.textContent;
     }
   }
@@ -1485,6 +1490,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       {kind:"guidance",message:quoteResult?.instruction},
       ...(quoteResult?.warnings||[]).map(message=>({kind:"warning",message}))
     ].filter(item=>item.message).map(item=>({...item,message:item.kind==="error"?formalLeaveNote(item.message):conciseLeaveNote(item.message)}));
+    if(["Mandatory/Forced Leave","Vacation Leave"].includes(d.leave_type)&&quoteResult?.mandatory_preview){
+      items=items.filter(item=>item.kind==="error"||!/^Five annual forced-leave days|^HR must certify annual mandatory leave applicability|^Annual mandatory leave utilization has not yet been certified/i.test(item.message));
+      if(d.leave_type==="Mandatory/Forced Leave")items=items.filter(item=>item.kind==="error"||!/^Five \(5\) working days is the annual mandatory requirement/i.test(item.message)||!filingComplianceEstimate({start_date:d.start_date,session:d.session,calculation:quoteResult},quoteResult.mandatory_preview));
+    }
     // Routine maternity guidance is already shown in the planning card.
     // Keep actionable warnings and all backend validation unchanged.
     if(d.leave_type==="Maternity Leave"){
@@ -1518,7 +1527,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   const leavePlanningNotes={
     "Wellness Leave":["Up to five (5) days annually under the standard CSC policy, subject to authorized allowance; maximum three (3) consecutive days per availment.","Filing","File five (5) days ahead except emergencies. Full working days in this pilot. Non-cumulative and non-commutable."],
     "Vacation Leave":["Eligible full-time employees earn fifteen (15) days of Vacation Leave credits annually. Unused credits accumulate, subject to mandatory leave rules.","Filing","File at least five (5) days in advance whenever possible for leave of one (1) full day or more."],
-    "Mandatory/Forced Leave":["Five (5) working days annually for employees with at least ten (10) VL credits. Charged to Vacation Leave.","Conditions","Below ten (10) generally optional; monetization and forfeiture exceptions apply. Qualifying VL also counts."],
+    "Mandatory/Forced Leave":["Minimum five (5) working days annually for employees with at least ten (10) Vacation Leave credits. Charged only to Vacation Leave credits.","Conditions","Qualifying Vacation Leave also counts toward compliance. Below ten (10) credits, availment is generally optional. Monetization and forfeiture exceptions apply."],
     "Sick Leave":["Eligible full-time employees earn fifteen (15) days of Sick Leave credits annually. Unused credits accumulate without limit.","Requirement","File immediately upon return; advance filing or more than five (5) successive days requires supporting evidence."],
     "Maternity Leave":["One hundred five (105) calendar days for childbirth, one hundred twenty (120) for eligible solo mothers, or sixty (60) for miscarriage or emergency termination.","Requirement","Give notice at least thirty (30) days in advance whenever possible. Submit the required medical certificate to HR."],
     "Paternity Leave":["Seven (7) working days with full pay per eligible delivery.","Conditions","First four (4) qualifying deliveries only. File preferably one (1) week before delivery, except emergencies or unexpected deliveries. HR verifies the applicable period."],
@@ -2416,7 +2425,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
        used+remaining>5||!cutoff||!row.start_date||row.start_date<=cutoff||
        (!report&&m.obligation==="unverified"))return null;
     const additional=Math.min(remaining,m.requested);
-    return {used:used+additional,remaining:remaining-additional,reported:!!report};
+    return {used:used+additional,remaining:remaining-additional,additional,excess:m.requested-additional,reported:!!report};
   }
   function showReviewHistory(r){
     closeReviewCreditTooltip();
@@ -2569,12 +2578,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const needsVerification=m.obligation==="unverified"||m.used==null||m.needs_reconciliation||m.uncertain;
       const verificationHelp=needsVerification?(m.needs_reconciliation||m.uncertain?"HR reconciliation required for prior leave records. ": "Annual mandatory leave certification is pending. ")+explanation:"";
       const mandatory=group("Mandatory Leave compliance");
-      mandatory("Days used",used==null?"Awaiting verification":count(used)+"/5",explanation);
-      mandatory("Remaining days",remaining==null?"Awaiting verification":count(remaining),explanation+" This is not the Vacation Leave credit balance.");
+      mandatory(report?"Reported utilization":"Recorded utilization",used==null?"Awaiting verification":count(used)+"/5",explanation);
+      mandatory("Outstanding before filing",remaining==null?"Awaiting verification":adjustmentDays(remaining),explanation+" Included in the Vacation Leave deduction. No separate credit charge.");
       if(openPeriod){
         const estimate=filingComplianceEstimate(r,m);
         const help="Projected annual utilization if this filing is fully utilized and verified. Excludes other scheduled filings. No additional credit deduction."+(estimate?.reported?" Based on historical reported usage, not certified utilization.":"");
-        mandatory("Compliance after leave",estimate?count(estimate.used)+"/5":"Review needed",estimate?help:"A reliable estimate requires verified qualifying dates and an annual compliance baseline.",!!estimate);
+        mandatory("Estimated compliance after leave",estimate?count(estimate.used)+"/5":"Review needed",estimate?help:"A reliable estimate requires verified qualifying dates and an annual compliance baseline.",!!estimate);
+        if(estimate&&r.leave_type==="Mandatory/Forced Leave"&&estimate.excess>0)mandatory("Classification",adjustmentDays(estimate.additional)+" toward compliance. "+adjustmentDays(estimate.excess)+" require ordinary VL classification review.","No additional deduction or automatic reclassification.");
       }
       if(admin&&(m.needs_reconciliation||m.uncertain))mandatory("Prior leave records","Review needed",verificationHelp);
     }
