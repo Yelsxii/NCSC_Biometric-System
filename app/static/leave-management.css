@@ -1787,7 +1787,7 @@
 /* Shared leave date capsules and responsive numeric summaries. */
 :is(.workspace #leave-pilot-panel,#leave-review-dialog) .aja-ticket-date-chip{
   border-radius:999px;background:#e3edff;border:1px solid #c5d9fc;color:#215bc1;
-  padding:4px 9px;font-weight:650;max-width:100%;box-sizing:border-box;
+  padding:4px 9px;font-size:10.5px;font-weight:650;line-height:1.4;max-width:100%;box-sizing:border-box;
 }
 :is(.workspace #leave-pilot-panel,#leave-review-dialog) .aja-ticket-date-chip.leave-date-more{
   background:transparent;color:#215bc1;
@@ -1797,8 +1797,8 @@
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder:not(.lc-credit-text-value),
 .workspace #leave-pilot-panel .lc-employee-summary #lc-forced-projected{
   display:inline-flex;align-items:center;justify-content:center;width:max-content;min-width:0;max-width:100%;
-  box-sizing:border-box;padding:3px 9px;border-radius:999px;background:#2454a5;color:#fff;
-  text-align:left;font-weight:700;line-height:1.35;white-space:nowrap;
+  box-sizing:border-box;padding:2px 7px;border-radius:999px;background:#2454a5;color:#fff;
+  text-align:left;font-size:10.5px;font-weight:650;line-height:1.4;white-space:nowrap;
 }
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder.lc-negative:not(.lc-credit-text-value){
   background:#8e3046;color:#fff;
@@ -1819,6 +1819,7 @@
 }
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div>dd{
   white-space:nowrap;overflow-wrap:normal;justify-self:start;font-variant-numeric:tabular-nums;
+  font-size:10.5px;font-weight:650;line-height:1.4;
 }
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div>dd.lc-credit-text-value{
   white-space:normal;
