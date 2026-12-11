@@ -238,6 +238,12 @@ const net=require('node:net');
           await textarea.evaluate(el=>{el.style.minHeight='110px'});
           await settle();
           const before=(await card.boundingBox()).height;
+          const edges=await empPage.evaluate(()=>{
+            const main=document.querySelector('#leave-pilot-panel .aja-main fieldset').getBoundingClientRect();
+            const side=document.querySelector('#leave-pilot-panel .aja-side').getBoundingClientRect();
+            return {gap:side.bottom-main.bottom,sideBySide:side.left>=main.right};
+          });
+          if(edges.sideBySide)assert.ok(edges.gap<=3,'Purpose field fills the space below a taller summary');
           await textarea.evaluate(el=>{el.style.minHeight='430px'});
           await settle();
           const after=(await card.boundingBox()).height;
@@ -303,10 +309,25 @@ const net=require('node:net');
           assert.equal(await empPage.locator('#lc-employee-charge').innerText(),'20 days');
           assert.equal(await empPage.locator('#lc-employee-remainder').innerText(),'310.968 days');
           assert.match(await empPage.locator('#lc-employee-note').innerText(),/provisional estimates/i);
+          const chips=empPage.locator('#leave-summary-working-dates-value');
+          assert.equal(await chips.locator('span.aja-ticket-date-chip').count(),3);
+          assert.equal(await chips.getByRole('button',{name:'+1 more',exact:true}).count(),1);
+          await chips.getByRole('button',{name:'+1 more',exact:true}).click();
+          assert.equal(await chips.locator('span.aja-ticket-date-chip').count(),4);
+          await chips.getByRole('button',{name:'Show less',exact:true}).click();
+          assert.equal(await chips.locator('span.aja-ticket-date-chip').count(),3);
           const raw=await json(await employee.get('/api/employee-portal/leave/computation?leave_type=Sick+Leave&start_date=2026-12-31&end_date=2027-01-29&session=full&detail_option=In+Hospital'));
           assert.equal(raw.working_days_provisional,true);
           assert.equal(raw.credit_preview.requested,null,'Authoritative credit charge is still withheld');
           assert.equal(raw.credit_preview.projected,null,'Authoritative projection is still withheld');
+        }
+        if(leaveTypes.includes('Mandatory/Forced Leave')){
+          await empPage.locator('#leave-field-leave_type').evaluate(el=>{el.value='Mandatory/Forced Leave';el.dispatchEvent(new Event('change',{bubbles:true}))});
+          await empPage.locator('#leave-field-start_date').evaluate(el=>{el.value='2026-12-21';el.dispatchEvent(new Event('change',{bubbles:true}))});
+          await empPage.locator('#leave-field-end_date').evaluate(el=>{el.value='2026-12-28';el.dispatchEvent(new Event('change',{bubbles:true}))});
+          await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='4');
+          assert.equal(await empPage.locator('#leave-summary-working-dates-value span.aja-ticket-date-chip').count(),2);
+          await assertCompactSummary();
         }
         // Study Leave uses the same From/To picker, but the purpose establishes
         // a calendar-duration ceiling, not a working-day credit balance.
