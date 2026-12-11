@@ -1726,27 +1726,27 @@
 :is(.workspace #leave-pilot-panel,#leave-review-dialog) .leave-requirements-row strong{font-weight:650;color:#294361}
 #leave-review-dialog #leave-supporting-list{margin-bottom:8px}
 
-/* Study Leave has no leave-credit card. Keep both columns content-sized
-   rather than stretching the summary to the height of the filing form. */
-.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])){
+/* Keep every leave filing summary content-sized, independent of the
+   height of the notes or documentary guidance on the left. */
+.workspace #leave-pilot-panel .aja-form-body .aja-layout{
   min-height:0;align-items:start;align-content:start;
 }
-.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) .aja-main fieldset{
+.workspace #leave-pilot-panel .aja-form-body .aja-layout .aja-main fieldset{
   flex:0 0 auto;
 }
-.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) .aja-side{
+.workspace #leave-pilot-panel .aja-form-body .aja-layout .aja-side{
   grid-template-rows:auto auto;align-self:start;align-content:start;align-items:start;
 }
-.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) .leave-application-summary{
+.workspace #leave-pilot-panel .aja-form-body .aja-layout .leave-application-summary{
   height:auto;min-height:0;align-self:start;
 }
-.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) .leave-summary-ticket{
+.workspace #leave-pilot-panel .aja-form-body .aja-layout .leave-summary-ticket{
   flex:0 0 auto;min-height:0;height:auto;justify-content:flex-start;
 }
-.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) .leave-summary-ticket>.leave-summary-metrics{
+.workspace #leave-pilot-panel .aja-form-body .aja-layout .leave-summary-ticket>:is(.leave-summary-metrics,.lc-employee-summary){
   margin-top:0;
 }
-.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) #leave-details-field,
-.workspace #leave-pilot-panel .aja-layout:has(#leave-study-requirements:not([hidden])) #leave-details-field textarea{
+.workspace #leave-pilot-panel .aja-form-body .aja-layout #leave-details-field,
+.workspace #leave-pilot-panel .aja-form-body .aja-layout #leave-details-field textarea{
   flex:0 0 auto;
 }
