@@ -1762,7 +1762,7 @@
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:12px;row-gap:6px;margin-top:9px}
 .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates>div{min-width:0}
 .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates dt{font-size:11px;line-height:1.35}
-.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates dd{font-size:10.5px;line-height:1.4;overflow-wrap:normal}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates dd{font-size:12px;line-height:1.4;overflow-wrap:normal}
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder:not(.lc-credit-text-value){display:block;width:auto;min-width:0;padding:0;background:transparent;border-radius:0;color:#244b82;text-align:left;font-weight:700;line-height:1.4}
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder.lc-negative{color:#9b3345}
 .workspace #leave-pilot-panel .lc-employee-summary #lc-employee-reserved:not([hidden]){grid-column:1/-1;grid-row:auto;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -1798,7 +1798,7 @@
 .workspace #leave-pilot-panel .lc-employee-summary #lc-forced-projected{
   display:inline-flex;align-items:center;justify-content:center;width:max-content;min-width:0;max-width:100%;
   box-sizing:border-box;padding:2px 7px;border-radius:999px;background:#2454a5;color:#fff;
-  text-align:left;font-size:10.5px;font-weight:650;line-height:1.4;white-space:nowrap;
+  text-align:left;font-size:12px;font-weight:650;line-height:1.4;white-space:nowrap;
 }
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder.lc-negative:not(.lc-credit-text-value){
   background:#8e3046;color:#fff;
@@ -1819,7 +1819,7 @@
 }
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div>dd{
   white-space:nowrap;overflow-wrap:normal;justify-self:start;font-variant-numeric:tabular-nums;
-  font-size:10.5px;font-weight:650;line-height:1.4;
+  font-size:12px;font-weight:650;line-height:1.4;
 }
 .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div>dd.lc-credit-text-value{
   white-space:normal;
