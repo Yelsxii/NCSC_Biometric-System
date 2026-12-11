@@ -2194,6 +2194,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     a.note.hidden=est.ready&&a.dates.size>0;
     a.note.textContent=est.message||(!a.dates.size?"No leave utilization recorded. Defer the filing if the leave was not utilized.":"Leave credits or chargeable dates require verification.");
     const unpaidMissing=est.unpaid>0&&(a.unpaid.value===""||Number(a.unpaid.value)!==est.unpaid);
+    markReviewSelection({wrap:a.unpaidRow,input:a.unpaid},est.unpaid>0,unpaidMissing);
     a.showReadOnlyPanel=!!count||!est.ready||est.unpaid>0;
     const splBlocked=["Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"].includes(a.row.leave_type)&&!est.ready;
     a.summary.hidden=!a.adjustable||a.expanded||(!count&&!adjusted&&!unpaidMissing&&!splBlocked&&a.dates.size>0);
@@ -2271,6 +2272,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   const maternitySelects=[];
   function clearMaternitySelects(){for(const c of maternitySelects.splice(0))c.destroy();}
   const maternityPay={full:"Full pay",without_pay:"Without pay",credits:"SL, then available VL",manual:"Manual reconciliation"};
+  // Shared review presentation only. Each workflow retains its own validation.
+  function markReviewSelection(field,required,missing){
+    const active=!!required&&!field.wrap.hidden;
+    field.wrap.classList.toggle("leave-review-required-field",active);
+    field.wrap.dataset.required=String(active&&!!missing);
+    field.input.setAttribute("aria-required",String(active));
+    field.wrap.querySelector(".profile-select-trigger")?.setAttribute("aria-required",String(active));
+  }
+  function reviewSelectionNote(parent,message){
+    const note=document.createElement("small");
+    note.className="leave-review-required-note";note.textContent=message;note.hidden=true;
+    parent.append(note);return note;
+  }
   function maternityField(parent,label,type,options=[]){
     const wrap=document.createElement("div"),name=document.createElement("label");
     const input=document.createElement(type==="select"?"select":type==="textarea"?"textarea":"input");
@@ -2335,6 +2349,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     d.notice=maternityField(section,"Written extension notice date","date");
     d.emergency=maternityField(section,"Medical emergency exception, if applicable","textarea");d.emergency.input.maxLength=300;
     d.exception=maternityField(section,"Authorized exception and legal basis","textarea");
+    const selectionNote=reviewSelectionNote(section,"Complete the highlighted required fields before verification.");
     const hint=document.createElement("p");hint.className="maternity-review-note";section.append(hint);
     if(d.declared){
       d.kind.input.value=d.declared.kind;
@@ -2364,6 +2379,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(k==="exception")hint.textContent="Record the signed exceptional determination. External claims and remaining benefits require manual reconciliation. No automatic utilization or credit posting.";
       if(row.maternity_adjacent_case&&["live","solo","loss"].includes(k))hint.textContent+=" Verify that this is a distinct contingency and that the authorized periods are consecutive. Multiple children from one delivery do not create additional entitlements.";
       hint.hidden=!hint.textContent;
+      markReviewSelection(d.kind,!d.declared,!d.kind.input.value);
+      markReviewSelection(d.linked,["extension","allocation"].includes(k),!d.linked.input.value);
+      markReviewSelection(d.pay,["extension","allocation"].includes(k),!d.pay.input.value||d.pay.input.selectedOptions[0]?.disabled);
+      markReviewSelection(d.exception,k==="exception",d.exception.input.value.trim().length<12);
+      // The notice and medical emergency explanation are alternatives.
+      // Do not mark both as independently mandatory.
+      selectionNote.hidden=!section.querySelector('.leave-review-required-field[data-required="true"]');
       for(const c of maternitySelects)c.refresh();
       updateReviewActions();syncOutcomeActions();if(d.save)d.save.disabled=busy||!maternityReady()||!d.verify.checked;
     }
@@ -2399,7 +2421,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       maternityOutcome.charge=maternityField(section,"Authorized chargeable working days","number");maternityOutcome.charge.input.min=0;maternityOutcome.charge.input.max=30;maternityOutcome.charge.input.step=".001";
       maternityOutcome.unpaid=maternityField(section,"Authorized unpaid working days","number");maternityOutcome.unpaid.input.min=0;maternityOutcome.unpaid.input.max=30;maternityOutcome.unpaid.input.step=".001";maternityOutcome.unpaid.input.value="0";
     }
-    section.addEventListener("input",syncOutcomeActions);section.addEventListener("change",syncOutcomeActions);
+    const syncRequired=()=>{
+      const o=maternityOutcome;
+      if(o.reason)markReviewSelection(o.reason,true,o.reason.input.value.trim().length<3);
+      else{
+        markReviewSelection(o.charge,true,o.charge.input.value===""||Number(o.charge.input.value)!==row.maternity_extension_charge);
+        markReviewSelection(o.unpaid,true,o.unpaid.input.value===""||Number(o.unpaid.input.value)<0||Number(o.unpaid.input.value)>Number(o.charge.input.value));
+      }
+      syncOutcomeActions();
+    };
+    section.addEventListener("input",syncRequired);section.addEventListener("change",syncRequired);syncRequired();
   }
   function vawcReady(){
     if(selected?.leave_type!=="10-Day VAWC Leave"||!["pending","recommended"].includes(selected.status))return true;
@@ -2547,7 +2578,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(r.maternity_case){
       const info=r.calculation?.maternity_verified;
       const declared=r.calculation?.maternity_declared;
-      field("Maternity entitlement",info?maternityKinds[info.kind]||"Review needed":declared?maternityKinds[declared.kind]||"Awaiting verification":"Awaiting verification");
+      if(info||declared||!admin||!(["pending","recommended"].includes(r.status)||r.can_verify_maternity)||r.cancellation_requested)field("Maternity entitlement",info?maternityKinds[info.kind]||"Review needed":declared?maternityKinds[declared.kind]||"Awaiting verification":"Awaiting verification");
       if(!info&&declared&&["live","solo"].includes(declared.kind))field("Declared allocation",declared.allocated_days?String(declared.allocated_days)+" days":"None");
       field("Calendar duration",String(r.calculation?.calendar_days??info?.calendar_days??"—")+" days");
       if(info){
@@ -2754,7 +2785,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         section.append(hint);
         pay.input.setAttribute("aria-describedby",hint.id);
         pay.wrap.querySelector(".profile-select-trigger")?.setAttribute("aria-describedby",hint.id);
-        const syncTreatment=()=>{const required=!pay.input.value;section.dataset.required=String(required);hint.hidden=!required;};
+        const syncTreatment=()=>{const required=!pay.input.value;markReviewSelection(pay,true,required);section.dataset.required=String(required);hint.hidden=!required;};
         syncTreatment();
         vawcDraft={reference:r.reference,pay};
         pay.input.addEventListener("change",()=>{syncTreatment();$("leave-certification-verified").checked=false;updateReviewActions();});
