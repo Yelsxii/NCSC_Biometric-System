@@ -398,7 +398,8 @@ const net=require('node:net');
                 await responsivePanel.evaluate((el,width)=>{el.style.width=width+'px';el.style.maxWidth='none';},width);
                 await empPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
                 const columns=await responsivePanel.evaluate(el=>[el.querySelector('.lc-employee-estimates'),el.querySelector('#lc-forced-summary dl')].map(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length));
-                assert.deepEqual(columns,width>360?[3,3]:[2,2],'Credit and compliance layout follows actual available width, including re-expansion');
+                const projectionVisible=await empPage.locator('#lc-forced-projection').isVisible();
+                assert.deepEqual(columns,width>360?[3,projectionVisible?3:2]:[2,2],'Credit and compliance layout follows available width and applicable fields, including re-expansion');
               }
             }finally{await responsivePanel.evaluate(el=>{el.style.removeProperty('width');el.style.removeProperty('max-width');});}
           }finally{await empPage.setViewportSize(originalViewport);}
