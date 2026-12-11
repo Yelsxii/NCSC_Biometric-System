@@ -2786,22 +2786,26 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("leave-review-reference",r.reference);text("leave-review-employee",r.employee_name);text("leave-review-dates",filingDates(r));
       const vawc=r.leave_type==="10-Day VAWC Leave";
       const vawcDates=vawc&&!r.calculation?.requires_correction&&Array.isArray(r.calculation?.chargeable_dates)&&r.calculation.chargeable_dates.length?r.calculation.chargeable_dates:null;
-      const exact=vawcDates||intermittentDates(r)||r.form_working_dates;
+      const exact=vawc?null:intermittentDates(r)||r.form_working_dates;
       const dateNode=$("leave-review-dates");
-      dateNode.previousElementSibling.textContent=vawc&&exact?.length?(r.calculation?.working_days_provisional?"Estimated working dates":"Selected working dates"):"Inclusive dates";
-      if(vawc&&exact?.length)dateNode.setAttribute("aria-label","Selected working dates within "+filingDates({start_date:r.start_date,end_date:r.end_date,session:r.session}));else dateNode.removeAttribute("aria-label");
-      dateNode.classList.toggle("leave-review-date-chips",!!(exact?.length||r.start_date&&r.end_date));
-      if(exact?.length){
+      dateNode.previousElementSibling.textContent="Inclusive dates";
+      dateNode.removeAttribute("aria-label");
+      dateNode.classList.toggle("leave-review-date-chips",!vawc&&!!(exact?.length||r.start_date&&r.end_date));
+      if(vawc){
+        // A continuous inclusive period is not a list of chargeable dates.
+        // Keep its entire range visible, including intervening nonwork days.
+        dateNode.textContent=filingDates({start_date:r.start_date,end_date:r.end_date,session:r.session});
+      }else if(exact?.length){
         renderDateChips(dateNode,exact);
         if(r.session!=="full"){const session=document.createElement("span");session.className="leave-review-date-session";session.textContent=r.session==="am"?"Half-day AM":"Half-day PM";dateNode.append(session);}
       }else if(r.start_date&&r.end_date){
         const chip=document.createElement("span");chip.className="aja-ticket-date-chip";chip.textContent=filingDates(r);
         dateNode.replaceChildren(chip);
       }
-      const chargeable=vawc||exact?.length||r.leave_type==="Study Leave"?"":workingDatesLabel(r.calculation,r.start_date,r.end_date);
+      const chargeable=vawc?(vawcDates?workingDatesLabel(r.calculation,r.start_date,r.end_date):""):exact?.length||r.leave_type==="Study Leave"?"":workingDatesLabel(r.calculation,r.start_date,r.end_date);
       const workingField=$("leave-review-working-dates");
       workingField.hidden=!chargeable;
-      text("leave-review-working-dates-label",r.calculation?.working_days_provisional?"Estimated working dates":"Chargeable working dates");
+      text("leave-review-working-dates-label",r.calculation?.working_days_provisional?"Estimated working dates":vawc?"Selected working dates":"Chargeable working dates");
       text("leave-review-working-dates-value",chargeable);
       const chargeableNode=$("leave-review-working-dates-value");
       const chipChargeable=!!chargeable&&Array.isArray(r.calculation?.chargeable_dates);
