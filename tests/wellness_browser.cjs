@@ -33,6 +33,7 @@ const net=require('node:net');
     '    con.execute("INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by) VALUES(?,?,?,?,?,?)",("987654","Fictional","Tester","Permanent","Officer",actor))',
     '    con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",("987654","qa-employee",pw))',
     '    if os.environ["QA_LEAVE_BUCKET"] != "emergency": con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654",os.environ["QA_LEAVE_BUCKET"],2026,5000,"2026-07-31","Fictional baseline",actor))',
+    '    con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654","sick",0,330968,"2026-07-31","Fictional SL baseline",actor))',
     'uvicorn.run("app.main:app",host="127.0.0.1",port=int(os.environ["QA_PORT"]),log_level="error")'
   ].join('\n')],{cwd:root,env,stdio:['ignore','pipe','pipe']});
   let stderr='',browser,employee;server.stderr.on('data',x=>stderr+=x);server.on('error',x=>stderr+=x.message);
@@ -289,9 +290,23 @@ const net=require('node:net');
           await empPage.locator('#leave-field-end_date').evaluate(el=>{el.value='2027-01-06';el.dispatchEvent(new Event('change',{bubbles:true}))});
           await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='3');
           assert.match(await guidance.innerText(),/one \(1\) week/i);
-          assert.equal(await empPage.locator('#lc-employee-charge').innerText(),'—');
-          assert.equal(await empPage.locator('#lc-employee-remainder').innerText(),'—');
-          assert.match(await empPage.locator('#lc-employee-note').innerText(),/work calendar/i);
+          assert.equal(await empPage.locator('#lc-employee-charge').innerText(),'3 days');
+          assert.equal(await empPage.locator('#lc-employee-remainder').innerText(),'0 days');
+          assert.match(await empPage.locator('#lc-employee-note').innerText(),/provisional estimates/i);
+        }
+        if(leaveTypes.includes('Sick Leave')){
+          await empPage.locator('#leave-field-leave_type').evaluate(el=>{el.value='Sick Leave';el.dispatchEvent(new Event('change',{bubbles:true}))});
+          await empPage.locator('#leave-field-start_date').evaluate(el=>{el.value='2026-12-31';el.dispatchEvent(new Event('change',{bubbles:true}))});
+          await empPage.locator('#leave-field-end_date').evaluate(el=>{el.value='2027-01-29';el.dispatchEvent(new Event('change',{bubbles:true}))});
+          await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='20');
+          assert.equal(await empPage.locator('#lc-employee-balance').innerText(),'330.968 days');
+          assert.equal(await empPage.locator('#lc-employee-charge').innerText(),'20 days');
+          assert.equal(await empPage.locator('#lc-employee-remainder').innerText(),'310.968 days');
+          assert.match(await empPage.locator('#lc-employee-note').innerText(),/provisional estimates/i);
+          const raw=await json(await employee.get('/api/employee-portal/leave/computation?leave_type=Sick+Leave&start_date=2026-12-31&end_date=2027-01-29&session=full&detail_option=In+Hospital'));
+          assert.equal(raw.working_days_provisional,true);
+          assert.equal(raw.credit_preview.requested,null,'Authoritative credit charge is still withheld');
+          assert.equal(raw.credit_preview.projected,null,'Authoritative projection is still withheld');
         }
         // Study Leave uses the same From/To picker, but the purpose establishes
         // a calendar-duration ceiling, not a working-day credit balance.
