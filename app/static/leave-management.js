@@ -1703,7 +1703,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     planningNode.hidden=!planning;
     if(planning){
       text("leave-planning-entitlement",study&&studyLimit?"Up to "+(studyLimit===120?"four (4)":"six (6)")+" months ("+studyLimit+" calendar days).":formalLeaveNote(planning[0]));
-      text("leave-planning-text",study?formalLeaveNote(planning[2]):"");
+      // Guidance is rendered once below, after the selected period is available.
     }
     const fullOnly=maternity||paternity||spl||wellness||calamity||study||(soloParent&&intermittent);
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
@@ -1721,22 +1721,16 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(calamity&&intermittent)d.calamity_dates=paternitySelectedDates;
     form.elements.end_date.min=[s||"2000-01-01",occurrence||"2000-01-01"].sort().at(-1);
     const span=s&&e?(Date.parse(e)-Date.parse(s))/86400000:NaN;
-    const studyReminder=$("leave-study-requirements");
-    if(studyReminder){
-      studyReminder.hidden=!planning;
-      studyReminder.setAttribute("aria-label","Leave filing requirements");
-      studyReminder.toggleAttribute("data-study",study);
-      if(study){
-        const sentences=studyRequirementSentences(!Number.isFinite(span)||span+1>=30,true);
-        renderStudyRequirementProse(studyReminder,sentences,"Before filing");
-      }else if(planning){
-        const additional={
-          "Paternity Leave":" Prepare applicable marriage and delivery evidence.",
-          "Special Emergency (Calamity) Leave":" Prepare evidence of direct impact and the applicable declaration or authorized exception."
-        };
-        const copy=formalLeaveNote(planning[2])+(additional[d.leave_type]||"");
-        renderRequirementRows(studyReminder,[["",copy]],"Before filing");
-      }
+    if(planning){
+      const additional={
+        "Paternity Leave":" Prepare applicable marriage and delivery evidence.",
+        "Special Emergency (Calamity) Leave":" Prepare evidence of direct impact and the applicable declaration or authorized exception."
+      };
+      const studyGuidance=study?" Coordinate the signed study leave contract with HR and confirm CSC eligibility, prior grant obligations and agency requirements."+
+        (!Number.isFinite(span)||span+1>=30?" Accountability clearance is required for leave of thirty (30) calendar days or more.":""):"";
+      $("leave-planning-text").textContent=formalLeaveNote(planning[2])+(additional[d.leave_type]||"")+studyGuidance;
+    }else{
+      $("leave-planning-text").textContent="";
     }
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0)&&(!calamity||!!d.calamity_date&&calamityDate.validity.valid);
     const isMother=d.leave_type==="Maternity Leave",declared=d.detail_option,base=maternityBase[declared];
