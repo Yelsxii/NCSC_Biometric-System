@@ -1889,6 +1889,10 @@
 #leave-review-dialog .vawc-extension-days>.leave-preview-credit-value{background:#e3edff;color:#2856a1}
 #leave-review-dialog .vawc-extension-treatment{margin-top:3px;padding-top:8px;border-top:1px solid #dce5f1;gap:4px}
 #leave-review-dialog .vawc-extension-treatment .maternity-review-field>label{font-weight:700;color:#294361}
-#leave-review-dialog .vawc-extension-treatment[data-required="true"] .maternity-review-field :is(select,.profile-select-trigger){box-shadow:inset 0 0 0 1px #9bb9e8;background:#e5eeff;color:#244b9a}
+/* Required decision inputs share the same calm blue emphasis across leave types. */
+#leave-review-dialog .leave-review-required-field>label{font-weight:700;color:#294361}
+#leave-review-dialog .leave-review-required-field[data-required="true"] :is(input,select,textarea,.profile-select-trigger){box-shadow:inset 0 0 0 1px #9bb9e8;background:#e5eeff;color:#244b9a}
+#leave-review-dialog .leave-review-required-note{font-size:10.5px;line-height:1.4;color:#52688a}
+#leave-review-dialog .leave-review-required-note[hidden]{display:none!important}
 #leave-review-dialog .vawc-extension-required-note{font-size:10.5px;line-height:1.4;color:#52688a}
 #leave-review-dialog .vawc-extension-required-note[hidden]{display:none!important}
