@@ -117,6 +117,8 @@ const net=require('node:net');
     };
     const ref=await file();
     await nav();await filter('all');await open(ref);
+    assert.equal(await page.locator('#leave-supporting-list').isVisible(),true);
+    assert.match(await page.locator('#leave-certification-text').innerText(),/requirements above/);
     await page.locator('#leave-certification-verified').check();
     const disapprove=page.locator('[data-leave-action="record_disapproved"]');
     const back=page.locator('#leave-review-back');
@@ -228,23 +230,47 @@ const net=require('node:net');
         assert.equal(await empPage.locator('#leave-field-start_date').inputValue(),'2026-12-01');
         assert.equal(await empPage.locator('#leave-field-end_date').inputValue(),'2026-12-03');
         await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='2');
-        const assertSummaryFill=async()=>{
-          await empPage.locator('#leave-details-field textarea').evaluate(el=>{el.style.minHeight='230px'});
-          await empPage.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-          const edges=await empPage.evaluate(()=>{
-            const main=document.querySelector('#leave-pilot-panel .aja-main fieldset').getBoundingClientRect();
-            const card=document.querySelector('#leave-pilot-panel .leave-application-summary').getBoundingClientRect();
-            const ticket=document.querySelector('#leave-pilot-panel .leave-summary-ticket').getBoundingClientRect();
-            const bottomPadding=parseFloat(getComputedStyle(document.querySelector('#leave-pilot-panel .leave-application-summary')).paddingBottom);
-            return {main:main.bottom,card:card.bottom,ticket:ticket.bottom,padding:bottomPadding};
+        const assertCompactSummary=async()=>{
+          const card=empPage.locator('#leave-pilot-panel .leave-application-summary');
+          const textarea=empPage.locator('#leave-details-field textarea');
+          const settle=()=>empPage.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+          await textarea.evaluate(el=>{el.style.minHeight='110px'});
+          await settle();
+          const before=(await card.boundingBox()).height;
+          await textarea.evaluate(el=>{el.style.minHeight='430px'});
+          await settle();
+          const after=(await card.boundingBox()).height;
+          assert.ok(Math.abs(after-before)<=3,'Summary height is independent of the notes height');
+          const gaps=await empPage.evaluate(()=>{
+            const period=document.querySelector('.leave-summary-period').getBoundingClientRect();
+            const metrics=document.querySelector('.leave-summary-metrics').getBoundingClientRect();
+            const credit=document.querySelector('#leave-credit-summary');
+            return {metric:metrics.top-period.bottom,credit:credit.hidden?0:credit.getBoundingClientRect().top-metrics.bottom};
           });
-          assert.ok(Math.abs(edges.main-edges.card)<=2,'Left and right panels share the bottom edge');
-          assert.ok(Math.abs(edges.card-edges.ticket-edges.padding)<=3,'Summary ticket fills available card height');
+          assert.ok(gaps.metric>=0&&gaps.metric<=20,'Metrics stay near the dates');
+          assert.ok(gaps.credit>=0&&gaps.credit<=20,'Credits stay near the metrics');
+          await textarea.evaluate(el=>{el.style.minHeight=''});
         };
-        await assertSummaryFill();
-        for(const kind of ['Vacation Leave','Paternity Leave']){
+        const guidance=empPage.locator('#leave-study-requirements');
+        await assertCompactSummary();
+        const leaveTypes=await empPage.locator('#leave-field-leave_type option').evaluateAll(options=>options.filter(o=>o.value&&!o.disabled&&o.value!=='Study Leave').map(o=>o.value));
+        for(const kind of leaveTypes){
           await empPage.locator('#leave-field-leave_type').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}))},kind);
-          await assertSummaryFill();
+          assert.equal(await guidance.isVisible(),true,kind+' has a filing reminder');
+          assert.equal(await guidance.locator('.leave-requirements-heading').innerText(),'Before filing');
+          assert.equal(await empPage.locator('#leave-planning-text').innerText(),'');
+          await assertCompactSummary();
+        }
+        // Provisional future-year figures must not be misrepresented as verified.
+        if(leaveTypes.includes('Special Privilege Leave')){
+          await empPage.locator('#leave-field-leave_type').evaluate(el=>{el.value='Special Privilege Leave';el.dispatchEvent(new Event('change',{bubbles:true}))});
+          await empPage.locator('#leave-field-start_date').evaluate(el=>{el.value='2027-01-04';el.dispatchEvent(new Event('change',{bubbles:true}))});
+          await empPage.locator('#leave-field-end_date').evaluate(el=>{el.value='2027-01-06';el.dispatchEvent(new Event('change',{bubbles:true}))});
+          await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='3');
+          assert.match(await guidance.innerText(),/one \\(1\\) week/i);
+          assert.equal(await empPage.locator('#lc-employee-charge').innerText(),'—');
+          assert.equal(await empPage.locator('#lc-employee-remainder').innerText(),'—');
+          assert.match(await empPage.locator('#lc-employee-note').innerText(),/work calendar/i);
         }
         // Study Leave uses the same From/To picker, but the purpose establishes
         // a calendar-duration ceiling, not a working-day credit balance.
