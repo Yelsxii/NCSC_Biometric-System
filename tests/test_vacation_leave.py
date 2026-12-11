@@ -26,7 +26,9 @@ class VacationLeaveTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             LeaveInput(leave_type="Vacation Leave",start_date="2026-12-14",end_date="2026-12-16",detail_option="Abroad",details=" ")
         LeaveInput(leave_type="Vacation Leave",start_date="2026-12-14",end_date="2026-12-16",detail_option="Abroad",details="Japan")
-        LeaveInput(leave_type="Vacation Leave",start_date="2026-12-14",end_date="2026-12-16",detail_option="Within the Philippines")
+        with self.assertRaises(ValidationError):
+            LeaveInput(leave_type="Vacation Leave",start_date="2026-12-14",end_date="2026-12-16",detail_option="Within the Philippines")
+        LeaveInput(leave_type="Vacation Leave",start_date="2026-12-14",end_date="2026-12-16",detail_option="Within the Philippines",details="Test Town")
 
     def test_clearance_threshold(self):
         start=date(2026,12,14)
