@@ -2393,7 +2393,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     return paternityDraft?.reference===selected.reference&&paternityDraft.ready===true;
   }
   function paternityOutcomeReady(){
-    return !["Paternity Leave","Solo Parent Leave"].includes(selected?.leave_type)||!!paternityActual&&paternityActual.reference===selected.reference&&paternityActual.boxes.some(b=>b.checked);
+    return !["Paternity Leave","Solo Parent Leave","10-Day VAWC Leave"].includes(selected?.leave_type)||!!paternityActual&&paternityActual.reference===selected.reference&&paternityActual.boxes.some(b=>b.checked)&&(selected.leave_type!=="10-Day VAWC Leave"||!paternityActual.boxes.some(b=>b.checked&&selected.vawc_attendance_conflicts?.[b.value]));
   }
   function createPaternityReview(row,history){
     const declared=row.calculation?.paternity_declared,ctx=row.paternity_context;
@@ -2410,14 +2410,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
   }
   function createPaternityUtilization(row,history){
-    const dates=row.paternity_date_options||row.solo_parent_date_options||row.spl_date_options||[];
+    const dates=row.paternity_date_options||row.solo_parent_date_options||row.spl_date_options||row.vawc_date_options||[];
     if(!dates.length)return;
     const section=document.createElement("section"),heading=document.createElement("h4");
     section.className="leave-preview-credit-group maternity-review";heading.textContent="Actual utilized working days";section.append(heading);history.append(section);
     const boxes=dates.map(day=>{
       const label=document.createElement("label"),box=document.createElement("input");
       label.className="maternity-review-check";box.type="checkbox";box.value=day;box.checked=true;
-      label.append(box,document.createTextNode(dateText(day)+((row.paternity_attendance_conflicts||row.solo_parent_attendance_conflicts||row.spl_attendance_conflicts)?.[day]?" (attendance conflict)":"")));section.append(label);return box;
+      label.append(box,document.createTextNode(dateText(day)+((row.paternity_attendance_conflicts||row.solo_parent_attendance_conflicts||row.spl_attendance_conflicts||row.vawc_attendance_conflicts)?.[day]?" (attendance conflict)":"")));section.append(label);return box;
     });
     paternityActual={reference:row.reference,boxes};
     const splConflicts=row.spl_attendance_conflicts||{};
@@ -2677,12 +2677,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       
       result.append(label,date);history.append(result);
     }
+    if(r.leave_type==="10-Day VAWC Leave"&&r.calculation?.vawc_entitlement_verified){
+      field("Pay treatment","Basic paid entitlement. No VL or SL deduction.");
+      if(r.utilization_confirmed)field("Actual utilized days",remainingWorkingDaysText(r.calculation?.verified_utilization_days));
+      if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
+    }
     if(r.vawc_accounting_pending)field("Entitlement verification","Confidential entitlement and actual absence dates require reconciliation by authorized HR before utilization or credit reversal can be recorded.");
     if(r.utilization_confirmed)field("Leave outcome",statusLabel(r));
     if(r.leave_type!=="Study Leave"&&r.calculation?.verified_utilization_dates?.length)field(r.utilization_voided?"Previously verified dates":"Verified absence dates",r.calculation.verified_utilization_dates.map(dateText).join(", "));
     if(r.utilization_voided){
       const correction=r.calculation?.voided_utilization;
-      const restored=Object.entries(correction?.restored_credits||{}).map(([bucket,days])=>count(days)+" "+({sick:"SL",vacation:"VL",wellness:"Wellness",special_privilege:"SPL",solo_parent:"Solo Parent",emergency:"Calamity"}[bucket]||bucket)+" day(s)");
+      const restored=Object.entries(correction?.restored_credits||{}).map(([bucket,days])=>count(days)+" "+({sick:"SL",vacation:"VL",wellness:"Wellness",special_privilege:"SPL",solo_parent:"Solo Parent",emergency:"Calamity",vawc:"VAWC"}[bucket]||bucket)+" day(s)");
       field("Credit correction",restored.length?restored.join(" · ")+" restored":"No linked credit deduction");
       field("Correction reason",correction?.reason);
     }
@@ -3060,7 +3065,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const payload={action,utilization_verified:true,supporting_documents_verified:action==="confirm_utilization"&&!!selected.document_requirements?.length&&!selected.supporting_documents_recorded,
           note:correction?maternityOutcome.reason.input.value.trim():"",
           ...(correction?{signed_decision_verified:true}:{}),
-          ...(paid?{maternity_credit_days:Number(maternityOutcome.charge.input.value),authorized_unpaid_days:Number(maternityOutcome.unpaid.input.value)}:action==="confirm_utilization"&&["Paternity Leave","Solo Parent Leave"].includes(selected.leave_type)?{actual_dates:paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)}:action==="confirm_utilization"?sickExceptionPayload():{})};
+          ...(paid?{maternity_credit_days:Number(maternityOutcome.charge.input.value),authorized_unpaid_days:Number(maternityOutcome.unpaid.input.value)}:action==="confirm_utilization"&&["Paternity Leave","Solo Parent Leave","10-Day VAWC Leave"].includes(selected.leave_type)?{actual_dates:paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)}:action==="confirm_utilization"?sickExceptionPayload():{})};
         writing=true;setBusy(true);error("leave-outcome-error","");
         try{
           await request(listPath+"/"+encodeURIComponent(ref)+"/review",payload);
