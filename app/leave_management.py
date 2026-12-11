@@ -920,6 +920,13 @@ def get_leave(reference, code=None):
         calculation=calculation_for_row(con,row) if row is not None else None
         if row is not None and row["leave_type"]=="10-Day VAWC Leave":
             state.update(paternity_list_metadata(con,row,calculation))
+            # Display estimates exclude this filing so it is not counted twice
+            # as both an existing reservation and the requested days.
+            years=range(date.fromisoformat(row["start_date"]).year,date.fromisoformat(row["end_date"]).year+1)
+            contexts=[vawc_record_context(con,row["employee_code"],year,row["reference"]) for year in years]
+            state["vawc_year_contexts"]=contexts
+            if len(contexts)==1:
+                state["vawc_context"]=contexts[0]
             if code is None and row["status"] in ("pending","recommended"):
                 try:
                     plan=vawc_basic_calculation(con,row,calculation,None,True)
