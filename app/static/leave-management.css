@@ -1690,11 +1690,18 @@
 /* VAWC preview: keep the inclusive period separate; fit working-date chips
    in two columns when the panel has space, without truncating date text. */
 #leave-review-dialog .leave-review-date-chips.leave-review-vawc-date-grid{
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(88px,calc((100% - 5px)/2))),1fr));
-  align-items:stretch;width:100%;max-width:none;gap:5px
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(126px,calc((100% - 5px)/2))),1fr));
+  align-items:center;width:100%;max-width:none;gap:5px
+}
+#leave-review-dialog .leave-review-date-chips.leave-review-vawc-compact-year{
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,max(88px,calc((100% - 5px)/2))),1fr))
 }
 #leave-review-dialog .leave-review-vawc-date-grid .aja-ticket-date-chip{
-  width:100%;min-width:0;white-space:normal;justify-content:center;text-align:center
+  width:100%;min-width:0;white-space:normal;justify-content:center;text-align:center;
+  padding:3px 5px;line-height:1.35;min-height:0;border-radius:6px
+}
+#leave-review-dialog .leave-review-vawc-compact-year .aja-ticket-date-chip{
+  white-space:nowrap;overflow-wrap:normal
 }
 .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates{grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));align-items:start;gap:6px}
 .workspace #leave-pilot-panel #lc-employee-heading{font:inherit;text-align:left}
