@@ -1776,4 +1776,9 @@
 .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl:has(#lc-forced-projection:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}
 .workspace #leave-pilot-panel #lc-forced-projection[hidden]{display:none!important}
 .workspace #leave-pilot-panel #lc-forced-projected{color:#244b82;font-weight:700}
-.workspace #leave-pilot-panel #lc-forced-note{color:#657997;line-height:1.45}
+
+/* No persistent explanatory footers in the employee credit summary. */
+.workspace #leave-pilot-panel .lc-employee-summary .lc-summary-heading-meta{display:inline-flex;align-items:center;gap:5px;flex:none}
+.workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info{border:0;background:transparent;padding:0;color:#657997;cursor:pointer}
+.workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info:hover{color:#315b95}
+.workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info[data-tooltip]:is(:hover,:focus-visible,[aria-expanded=true])::after{content:attr(data-tooltip);position:absolute;z-index:8;right:0;bottom:calc(100% + 6px);width:min(270px,65vw);box-sizing:border-box;padding:9px 11px;border:1px solid #d3e0ef;border-radius:9px;background:#f5f8fdf5;color:#294361;box-shadow:0 5px 18px #14284e26;backdrop-filter:blur(12px);font:500 11px/1.5 "Segoe UI",Arial,sans-serif;text-align:left;white-space:normal;pointer-events:none}
