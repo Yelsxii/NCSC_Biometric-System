@@ -1,13 +1,14 @@
 const {chromium,request}=require('playwright');
 const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
-const {mkdtempSync,rmSync}=require('node:fs');
+const {mkdtempSync,rmSync,mkdirSync}=require('node:fs');
 const {tmpdir}=require('node:os');
 const {join,resolve}=require('node:path');
 const {randomBytes}=require('node:crypto');
 const net=require('node:net');
 (async()=>{
   const emergency=false,mandatory=false;
+  const demo=process.argv.includes('--ongoing-demo'), headed=demo&&!process.argv.includes('--headless');
   const bucket='wellness', leaveType='10-Day VAWC Leave';
   const root=resolve(__dirname,'..'),tmp=mkdtempSync(join(tmpdir(),bucket+'-browser-'));
   const listener=net.createServer();await new Promise(r=>listener.listen(0,'127.0.0.1',r));
@@ -39,12 +40,12 @@ const net=require('node:net');
     let ready=false;
     for(let i=0;i<100;i++){try{if((await fetch(base)).ok){ready=true;break}}catch(_){}await new Promise(r=>setTimeout(r,150))}
     assert.ok(ready,'Server failed to start: '+stderr);
-    browser=await chromium.launch({headless:true,...(process.env.TEST_CHROMIUM?{executablePath:process.env.TEST_CHROMIUM}:{})});
+    browser=await chromium.launch({headless:!headed,...(process.env.TEST_CHROMIUM?{executablePath:process.env.TEST_CHROMIUM}:{})});
     const page=await browser.newPage({viewport:{width:1440,height:900}});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(18000);
     const json=async r=>{assert.ok(r.ok(),r.status()+' '+await r.text());return r.json()};
     const pixel='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
-    await page.route('**/api/leave/applications/*/document',async route=>{
+    if(!demo)await page.route('**/api/leave/applications/*/document',async route=>{
       const detail=await route.fetch({url:route.request().url().replace(/\/document$/,'')});
       if(!detail.ok()){await route.fulfill({response:detail});return}
       await route.fulfill({json:{filing:await detail.json(),previews:[pixel,pixel],warnings:[]}});
@@ -67,6 +68,62 @@ const net=require('node:net');
     await empPage.locator('[data-page="leave"]').click();
     const selectType=type=>empPage.locator('#leave-field-leave_type').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}))},type);
     await selectType(leaveType);
+    if(demo){
+      // The original ten basic days stay approved and unutilized. No production
+      // DB, account, biometric connector, or ordinary credits are altered.
+      const ep='/api/employee-portal/leave/applications';
+      const params={leave_type:leaveType,start_date:'2026-12-01',end_date:'2026-12-23',session:'full'};
+      const full=await json(await employee.get('/api/employee-portal/leave/computation',{params}));
+      assert.equal(full.working_days_provisional,false,'The fixture calendar must be confirmed.');
+      const dates=full.chargeable_dates;
+      assert.ok(dates.length>=15,'Need fifteen scheduled working dates.');
+      const original=dates.slice(0,10),additional=dates.slice(10,15);
+      const payload=days=>({leave_type:leaveType,start_date:days[0],end_date:days.at(-1),session:'full',commutation:'not_requested'});
+      const first=await json(await employee.post(ep,{headers:eh,data:payload(original)}));
+      const approve=async(ref,extra={})=>json(await page.request.post(base+'/api/leave/applications/'+ref+'/review',{headers:hr,data:{action:'record_approved',signed_decision_verified:true,supporting_documents_verified:true,...extra}}));
+      await approve(first.reference);
+      const before=await json(await employee.get(ep+'/'+first.reference));
+      assert.equal(before.status,'approval_recorded');
+      assert.equal(before.utilization_confirmed,false);
+      const out=resolve(root,'logs','vawc-demo');
+      mkdirSync(out,{recursive:true});
+      const shot=async(p,name)=>p.screenshot({path:join(out,name+'.png'),fullPage:true,animations:'disabled'});
+      // Show the actual employee form, using its native date fields and quote.
+      await empPage.locator('#leave-field-start_date').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))},additional[0]);
+      await empPage.locator('#leave-field-end_date').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))},additional.at(-1));
+      await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='5'&&document.querySelector('#lc-employee-balance')?.textContent.includes('0'));
+      await shot(empPage,'01-employee-extension-form');
+      const second=await json(await employee.post(ep,{headers:eh,data:payload(additional)}));
+      const detail=await json(await page.request.get(base+'/api/leave/applications/'+second.reference));
+      assert.deepEqual(detail.vawc_review.basic_dates,[]);
+      assert.deepEqual(detail.vawc_review.extension_dates,additional);
+      await page.locator('[data-page="leave-management"]').click();
+      await page.locator('#leave-list-panel:not([hidden])').waitFor();
+      await page.locator('#leave-filter').evaluate(el=>{el.value='all';el.dispatchEvent(new Event('change',{bubbles:true}))});
+      const row=page.locator('#leave-rows tr[data-leave-reference="'+second.reference+'"]');
+      await row.getByText('For approval',{exact:true}).waitFor();
+      await row.locator('button[data-action-kind]').click();
+      await page.locator('#leave-review-dialog[open]').waitFor();
+      await page.locator('#leave-form-preview-loading').waitFor({state:'hidden'});
+      const pay=page.locator('#maternity-review-extension-pay-treatment');
+      await pay.waitFor();
+      await shot(page,'02-hr-extension-review');
+      await pay.evaluate(el=>{el.value='vacation';el.dispatchEvent(new Event('change',{bubbles:true}))});
+      await page.locator('#leave-certification-verified').check();
+      await shot(page,'03-hr-authorized-treatment');
+      const originalAfter=await json(await employee.get(ep+'/'+first.reference));
+      assert.equal(originalAfter.status,'approval_recorded');
+      assert.equal(originalAfter.utilization_confirmed,false);
+      console.log('Fictional original approved: '+original[0]+' to '+original.at(-1)+' (10 days); extension: '+additional[0]+' to '+additional.at(-1)+' (5 days).');
+      console.log('Screenshots: '+out);
+      console.log('Original remains approved. Extension awaits HR decision. No actual utilization or VL/SL deduction recorded.');
+      if(headed){
+        await page.bringToFront();
+        console.log('Inspect the two browser windows. You may approve the fictional extension. Press Enter in this terminal to close and erase the temporary test database.');
+        await new Promise(r=>{process.stdin.resume();process.stdin.once('data',()=>{process.stdin.pause();r()});});
+      }
+      return;
+    }
     await empPage.locator('#leave-solo-parent-arrangement-field').waitFor({state:'visible'});
     await empPage.locator('#leave-credit-summary').waitFor({state:'visible'});
     assert.equal(await empPage.locator('#leave-field-session option[value="am"]').evaluate(el=>el.disabled),true);
