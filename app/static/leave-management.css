@@ -1782,3 +1782,17 @@
 .workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info{border:0;background:transparent;padding:0;color:#657997;cursor:pointer}
 .workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info:hover{color:#315b95}
 .workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info[data-tooltip]:is(:hover,:focus-visible,[aria-expanded=true])::after{content:attr(data-tooltip);position:absolute;z-index:8;right:0;bottom:calc(100% + 6px);width:min(270px,65vw);box-sizing:border-box;padding:9px 11px;border:1px solid #d3e0ef;border-radius:9px;background:#f5f8fdf5;color:#294361;box-shadow:0 5px 18px #14284e26;backdrop-filter:blur(12px);font:500 11px/1.5 "Segoe UI",Arial,sans-serif;text-align:left;white-space:normal;pointer-events:none}
+
+/* Keep leave date capsules consistent and restore the blue projected-balance pill. */
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) :is(#leave-paternity-selected-summary,.leave-working-date-chips,.leave-review-date-chips) .aja-ticket-date-chip{
+  border-radius:999px;background:#e3edff;border:1px solid #c5d9fc;color:#215bc1;padding:4px 9px;font-weight:650;
+}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) :is(#leave-paternity-selected-summary,.leave-working-date-chips,.leave-review-date-chips) .leave-date-more{background:transparent;color:#215bc1}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) :is(#leave-paternity-selected-summary,.leave-working-date-chips,.leave-review-date-chips) .leave-date-more:hover{background:#d5e5ff}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder:not(.lc-credit-text-value){
+  display:inline-flex;align-items:center;justify-content:center;width:fit-content;max-width:100%;box-sizing:border-box;
+  padding:2px 8px;border-radius:999px;background:#dceaff;color:#195bc5;text-align:center;font-weight:700;line-height:1.4;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder.lc-negative:not(.lc-credit-text-value){background:#f7e7e9;color:#9b3345}
+.workspace #leave-pilot-panel .lc-employee-summary #lc-forced-projected{display:inline-flex;align-items:center;width:fit-content;padding:2px 8px;border-radius:999px;background:#dceaff;color:#195bc5;line-height:1.4}
+.workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info[data-tooltip]:is(:hover,:focus-visible,[aria-expanded=true])::after{top:calc(100% + 6px);bottom:auto}
