@@ -666,7 +666,7 @@ def sick_requirements_for_row(row,con=None):
         # Verify offline. Never collect incident descriptions, case identifiers
         # or protection-order contents through this general-purpose form.
         requirements=[
-            "Verify eligibility and dates privately. Confirm all prior availments are recorded in this portal and the basic entitlement and any authorized extension are correctly allocated. Refer any unrecorded prior usage to authorized HR for reconciliation before digital approval",
+            "Verify eligibility and dates privately. Confirm all prior availments are recorded in this portal and the remaining paid entitlement and any authorized extension are correctly allocated. Refer any unrecorded prior usage to authorized HR for reconciliation before digital approval",
             "Verify a protection order or certification of its application. If unavailable, a police report together with a medical certificate may be accepted at the immediate supervisor's discretion",
             "For any extension, verify the protection order and authorized earned-leave or unpaid treatment"
         ]
@@ -1275,6 +1275,15 @@ def resolve_leave_outcome(reference,payload,actor):
                 extension=calc.get("verified_vawc_extension_dates",[])
                 if len(basic)+len(extension)!=len(actual) or set(basic).intersection(extension) or set(basic+extension)!=set(actual):
                     raise HTTPException(409,"Original entitlement and extension dates require reconciliation.")
+                if basic:
+                    years={date.fromisoformat(d).year for d in basic}
+                    for dependent in con.execute("""SELECT c.calculation_json FROM leave_applications a
+                        JOIN leave_computations c ON c.reference=a.reference
+                        WHERE a.employee_code=? AND a.reference<>? AND a.leave_type='10-Day VAWC Leave'
+                        AND a.status='approval_recorded'""",(row["employee_code"],reference)):
+                        info=json.loads(dependent["calculation_json"] or "{}")
+                        if info.get("vawc_paid_basis")=="extension" and any(date.fromisoformat(d).year in years for d in info.get("vawc_extension_dates",[])):
+                            raise HTTPException(409,"Reconcile any dependent VAWC extension before restoring its basic entitlement.")
                 if calc.get("vawc_paid_basis")=="extension":
                     pay=calc.get("vawc_extension_pay")
                     split=calc.get("verified_credit_split")
