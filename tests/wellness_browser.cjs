@@ -268,7 +268,7 @@ const net=require('node:net');
           await empPage.locator('#leave-field-start_date').evaluate(el=>{el.value='2027-01-04';el.dispatchEvent(new Event('change',{bubbles:true}))});
           await empPage.locator('#leave-field-end_date').evaluate(el=>{el.value='2027-01-06';el.dispatchEvent(new Event('change',{bubbles:true}))});
           await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='3');
-          assert.match(await guidance.innerText(),/one \\(1\\) week/i);
+          assert.match(await guidance.innerText(),/one \(1\) week/i);
           assert.equal(await empPage.locator('#lc-employee-charge').innerText(),'—');
           assert.equal(await empPage.locator('#lc-employee-remainder').innerText(),'—');
           assert.match(await empPage.locator('#lc-employee-note').innerText(),/work calendar/i);
