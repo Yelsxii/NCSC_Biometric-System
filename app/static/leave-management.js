@@ -1893,36 +1893,38 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const requiresDocuments=!!requirements.length;
     const combined=!!selected?.can_approve_and_complete;
     syncSickException();
-    const certificationText=$("leave-certification-text");
-    const confirmation=selected?.leave_type==="Solo Parent Leave"
-      ?(combined?"I verified the signed decision and, if approving, the valid Solo Parent ID, eligibility and all filed absence dates.":"I verified the signed decision and, if approving, the valid Solo Parent ID and eligibility requirements.")
-      :selected?.leave_type==="Paternity Leave"
-      ?(combined?"I verified the signed decision and, if approving, eligibility, prior availments, leave period and all filed absence dates.":"I verified the signed decision and, if approving, eligibility, prior availments and applicable leave period.")
-      :selected?.leave_type==="Study Leave"
-      ?"I verified the signed decision and, if approving, the requirements above."
-      :selected?.leave_type==="Special Emergency (Calamity) Leave"
-      ?(combined?"I verified the signed decision, direct calamity impact, applicable evidence, prior annual availment and all filed absence dates.":"I verified the signed decision and, if approving, direct calamity impact, applicable declaration or authorized exception, and prior annual availment.")
-      :selected?.leave_type==="Wellness Leave"
-      ?(combined?"I verified the signed recommendation and approval, the applicable filing requirements, and all filed absence dates.":"I verified the signed recommendation and decision, and, if approving, the authorized entitlement and applicable notice or emergency exception.")
-      :selected?.leave_type==="Special Privilege Leave"
-      ?(combined?"I verified the signed decision and, if approving, the applicable filing requirements and all filed absence dates.":"I verified the signed decision and, if approving, the advance notice requirement or applicable emergency exception.")
-      :combined
-      ?(requiresDocuments?"I verified the signed decision and, if approving, all filed absence dates and required supporting documents.":"I verified the signed decision and, if approving, all filed absence dates.")
-      :(requiresDocuments?"I verified the signed decision and, if approving, the required supporting documents.":"I verified the final decision on the signed application.");
-    if(certificationText.textContent!==confirmation){
-      $("leave-certification-verified").checked=false;
-      certificationText.textContent=confirmation;
-    }
-    const supporting=$("leave-supporting-list");
-    const study=selected?.leave_type==="Study Leave";
-    supporting.hidden=["Paternity Leave","Solo Parent Leave"].includes(selected?.leave_type)||!requiresDocuments||!availableReviewAction("record_approved");
-    if(!supporting.hidden){
+    const certificationText=$("leave-certification-text"),supporting=$("leave-supporting-list");
+    const type=selected?.leave_type,study=type==="Study Leave";
+    const approvalGuidance={
+      "Vacation Leave":"Verify available credits and applicable advance filing.",
+      "Mandatory/Forced Leave":"Verify annual applicability, qualifying availments and Vacation Leave credits.",
+      "Sick Leave":"Verify the applicable filing circumstances and available credits.",
+      "Paternity Leave":"Verify eligibility, prior availments, leave dates and applicable marriage and delivery evidence.",
+      "Solo Parent Leave":"Verify the valid Solo Parent ID, service requirement and annual availability.",
+      "Special Privilege Leave":"Verify annual availability and advance notice or the applicable emergency exception.",
+      "Wellness Leave":"Verify the authorized entitlement and applicable notice or emergency exception.",
+      "Special Emergency (Calamity) Leave":"Verify direct impact, occurrence date, affected area, applicable declaration or authorized exception, and prior availments."
+    };
+    const guidance=approvalGuidance[type]||(!requiresDocuments?leavePlanningNotes[type]?.[2]:"");
+    const showRequirements=availableReviewAction("record_approved")&&(requiresDocuments||!!guidance);
+    supporting.hidden=!showRequirements;
+    if(showRequirements){
       if(study){
         renderStudyRequirementProse(supporting,studyRequirementSentences(requirements.some(item=>/clearance/i.test(item)),false,combined),"Requirements for approval");
       }else{
-        const rows=[...new Set(requirements)].map(item=>["",formalLeaveNote(item).replace(/\.?$/,".")]);
-        renderRequirementRows(supporting,rows,"Requirements for approval");
+        const covered=["Paternity Leave","Solo Parent Leave","Special Emergency (Calamity) Leave"].includes(type);
+        const copies=[guidance,...(covered?[]:requirements.map(item=>formalLeaveNote(item).replace(/\\.?$/,".")))].filter(Boolean);
+        if(combined)copies.push("Verify actual absence dates.");
+        renderRequirementRows(supporting,[["",[...new Set(copies)].join(" ")]],"Requirements for approval");
       }
+    }
+    const signed=type==="Wellness Leave"?"signed recommendation and decision":"signed decision";
+    const confirmation=showRequirements
+      ?"I verified the "+signed+" and, if approving, the requirements above."
+      :combined?"I verified the "+signed+" and, if approving, all filed absence dates.":"I verified the final decision on the signed application.";
+    if(certificationText.textContent!==confirmation){
+      $("leave-certification-verified").checked=false;
+      certificationText.textContent=confirmation;
     }
 
   }
