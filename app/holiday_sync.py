@@ -6,12 +6,11 @@ automatically applied to the entire office. Existing HR calendar overrides win.
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
-import hashlib
 import json
 import os
 import re
 import threading
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urlparse
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 from fastapi import HTTPException
@@ -128,13 +127,17 @@ def annual_year(title):
     m=re.match(r"declaring the regular holidays and special\s*\(\s*non-working\s*\)\s*days for the year\s+(\d{4})\b",clean(title),re.I)
     return int(m.group(1)) if m else None
 
-def annual_dates(html,year):
+def annual_dates(html,year,number=None):
     """Strictly parse explicit regular/non-working sections of a legal text.
 
     Unknown formats, missing headings, inconsistent weekday names and
     incomplete annual lists are deliberately left for manual verification.
     """
     body=Page(html).text
+    if not re.search(r"declaring the regular holidays and special\s*\(\s*non-working\s*\)\s*days for the year\s+"+str(year)+r"\b",body,re.I):
+        return None
+    if number is not None and not re.search(r"proclamation\s+no\.?\s*"+re.escape(str(number))+r"\b",body,re.I):
+        return None
     section=re.search(r"section\s+1\s*\.?(.*?)section\s+2\s*\.?",body,re.I)
     if not section:
         return None
@@ -290,7 +293,7 @@ def discover(today=None):
                 if target<=max(VERIFIED_YEARS) or target<today.year or target>today.year+2:
                     continue
                 try:
-                    dates=annual_dates(fetch(source),target) or {}
+                    dates=annual_dates(fetch(source),target,number) or {}
                 except Exception:
                     dates={}
                 other=official.get(number,"")
