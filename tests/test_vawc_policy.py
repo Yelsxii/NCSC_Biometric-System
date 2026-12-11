@@ -72,7 +72,7 @@ def test_vawc_exact_dates_do_not_count_unselected_days(monkeypatch):
         vawc_exact_calculation(None,"fictional",first,date(2026,12,5),"full",[first,date(2026,12,5)])
 
 
-def test_vawc_reservation_estimates_split_years_and_release_cancelled():
+def test_vawc_same_entitlement_spans_years_and_releases_cancelled():
     import sqlite3, json
     from app.leave_management import vawc_record_context
     con=sqlite3.connect(":memory:")
@@ -94,14 +94,21 @@ def test_vawc_reservation_estimates_split_years_and_release_cancelled():
     add("one","pending",["2026-12-29","2027-01-04"])
     add("two","approval_recorded",["2026-12-01"],True)
     add("three","cancelled",["2026-12-02"])
-    ctx=vawc_record_context(con,"fictional",2026)
-    assert (ctx["used"],ctx["reserved"],ctx["remaining"])==(1,1,8)
+    ctx=vawc_record_context(con,"fictional")
+    assert (ctx["used"],ctx["reserved"],ctx["remaining"])==(1,2,7)
     assert not ctx["verified"]
-    assert vawc_record_context(con,"fictional",2027)["reserved"]==1
+    assert ctx["scope"]=="same_entitlement_estimate"
+    assert "annual_limit" not in ctx
     con.execute("UPDATE leave_applications SET status='deferred' WHERE reference='one'")
-    assert vawc_record_context(con,"fictional",2026)["remaining"]==9
+    assert vawc_record_context(con,"fictional")["remaining"]==9
+    add("four","approval_recorded",["2027-01-04","2027-01-05","2027-01-06"],True)
+    assert vawc_record_context(con,"fictional")["remaining"]==6
+    add("five","approval_recorded",["2027-02-01","2027-02-02","2027-02-03","2027-02-04","2027-02-05","2027-02-08","2027-02-09"],True)
+    assert vawc_record_context(con,"fictional")["needs_reconciliation"]
+    assert vawc_record_context(con,"fictional")["remaining"] is None
+    con.execute("UPDATE leave_applications SET status='cancelled' WHERE reference='five'")
     con.execute("UPDATE leave_computations SET calculation_json='{}' WHERE reference='two'")
-    assert vawc_record_context(con,"fictional",2026)["remaining"] is None
+    assert vawc_record_context(con,"fictional")["remaining"] is None
 
 
 def test_vawc_basic_completion_only_uses_actual_verified_dates(monkeypatch):
@@ -136,7 +143,7 @@ def test_vawc_full_day_pilot_validation(session):
 
 def test_vawc_extension_plan_and_actual_dates(monkeypatch):
     from app.leave_management import vawc_basic_calculation, complete_vawc, LeaveReview
-    dates=["2026-12-01","2026-12-02","2026-12-03"]
+    dates=["2026-12-29","2027-01-04","2027-01-05"]
     row={"leave_type":"10-Day VAWC Leave","reference":"fictional","employee_code":"fictional",
          "session":"full","start_date":dates[0],"end_date":dates[-1]}
     saved={"mode":"working","chargeable_dates":dates,"working_days_provisional":False,"warnings":[]}
