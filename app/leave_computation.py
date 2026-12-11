@@ -222,7 +222,7 @@ RULES = {
     "Others": ("review", "HR identifies the applicable policy and approved computation."),
 }
 
-def compute_period(leave_type, start, end, session="full", overrides=None, work_rules=None, employee_code=None):
+def compute_period(leave_type, start, end, session="full", overrides=None, work_rules=None, employee_code=None, synced_dates=None, announced_years=None, provisional_years=None):
     if leave_type not in RULES:
         raise ValueError("Select a leave type.")
     if not 2000 <= start.year <= end.year <= 2100 or not 0 <= (end-start).days <= 365:
@@ -233,6 +233,11 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
     if mode == "calendar" and session != "full":
         raise ValueError("Maternity leave uses continuous full calendar days.")
     overrides = overrides or {}
+    synced_dates = synced_dates or {}
+    announced_years = VERIFIED_YEARS if announced_years is None else announced_years
+    provisional_years = PROVISIONAL_YEARS if provisional_years is None else provisional_years
+    def holiday_at(key):
+        return synced_dates.get(key,national_holiday(key))
     calendar_days = (end-start).days+1
     factor = 1 if session == "full" else .5
     working = 0
@@ -250,13 +255,13 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
         key = d.isoformat()
         if key in overrides:
             holiday = overrides[key]
-        elif d.year in VERIFIED_YEARS:
-            holiday = national_holiday(key)
-            if d.year in PROVISIONAL_YEARS:
+        elif d.year in announced_years:
+            holiday = holiday_at(key)
+            if d.year in provisional_years:
                 provisional.add(d.year)
         else:
             unknown.add(d.year)
-            holiday = planning_holiday(d)
+            holiday = synced_dates.get(key,planning_holiday(d))
         plan = work_plan(work_rules or [],employee_code,d,bool(holiday))
         if leave_type in ("Vacation Leave","Mandatory/Forced Leave") and plan["modified"]:
             schedules = [r["config"] for r in (work_rules or []) if r["kind"]=="schedule" and applicable(r,employee_code,d)]
@@ -275,7 +280,7 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
                 for offset in range(5):
                     week_day=d-timedelta(days=d.weekday())+timedelta(days=offset)
                     week_key=week_day.isoformat()
-                    week_holiday=overrides.get(week_key,national_holiday(week_key))
+                    week_holiday=overrides.get(week_key,holiday_at(week_key))
                     week_plan=work_plan(work_rules or [],employee_code,week_day,False)
                     if not week_plan["scheduled"] and (week_holiday or any(r["kind"]=="suspension" and applicable(r,employee_code,week_day) for r in (work_rules or []))):
                         fl_schedule_uncertain=True
@@ -357,4 +362,6 @@ def compute_from_calendar(con, leave_type, start, end, session, employee_code=No
         (week_start.isoformat(),week_end.isoformat()))}
     from app.work_calendar import load_rules
     rules = load_rules(con,week_start.isoformat(),(week_end+timedelta(days=1)).isoformat()) if employee_code is not None else []
-    return compute_period(leave_type,start,end,session,overrides,rules,employee_code)
+    from app.holiday_sync import cached_calendar
+    synced,announced,provisional = cached_calendar(con,week_start.isoformat(),week_end.isoformat())
+    return compute_period(leave_type,start,end,session,overrides,rules,employee_code,synced,announced,provisional)
