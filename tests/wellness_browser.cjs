@@ -321,6 +321,19 @@ const net=require('node:net');
           assert.equal(raw.credit_preview.requested,null,'Authoritative credit charge is still withheld');
           assert.equal(raw.credit_preview.projected,null,'Authoritative projection is still withheld');
         }
+        for(const kind of ['Mandatory/Forced Leave','Special Privilege Leave','Solo Parent Leave','Wellness Leave']){
+          if(!leaveTypes.includes(kind))continue;
+          await empPage.locator('#leave-field-leave_type').evaluate((el,kind)=>{el.value=kind;el.dispatchEvent(new Event('change',{bubbles:true}))},kind);
+          await empPage.locator('#leave-field-start_date').evaluate(el=>{el.value='2026-12-21';el.dispatchEvent(new Event('change',{bubbles:true}))});
+          assert.equal(await empPage.locator('#leave-field-end_date').getAttribute('max'),'2026-12-31',kind+' year boundary');
+          assert.equal(await empPage.locator('#leave-field-session option[value="am"]').evaluate(el=>el.disabled),kind!=='Solo Parent Leave');
+          if(kind==='Wellness Leave')assert.equal(await empPage.locator('#leave-field-start_date').getAttribute('min'),'2026-01-01');
+          await empPage.locator('#leave-field-end_date-trigger').click();
+          await empPage.waitForFunction(()=>document.querySelector('#leave-calendar-days button.is-paternity-nonworking'));
+          assert.equal(await empPage.locator('#leave-calendar-days button').filter({hasText:/^25$/}).isDisabled(),true,kind+' holiday');
+          assert.equal(await empPage.locator('#leave-calendar-days button').filter({hasText:/^26$/}).isDisabled(),true,kind+' rest day');
+          await empPage.locator('#leave-calendar-days button').filter({hasText:/^21$/}).click();
+        }
         if(leaveTypes.includes('Mandatory/Forced Leave')){
           await empPage.locator('#leave-field-leave_type').evaluate(el=>{el.value='Mandatory/Forced Leave';el.dispatchEvent(new Event('change',{bubbles:true}))});
           await empPage.locator('#leave-field-start_date').evaluate(el=>{el.value='2026-12-21';el.dispatchEvent(new Event('change',{bubbles:true}))});
