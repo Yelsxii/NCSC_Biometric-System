@@ -1687,6 +1687,15 @@
 #leave-review-dialog .leave-review-date-chips{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
 #leave-review-dialog .leave-review-date-chips .aja-ticket-date-chip{display:inline-flex;align-items:center;max-width:100%;box-sizing:border-box;padding:4px 7px;border:1px solid #d7e2f2;border-radius:5px;background:#eaf0fa;color:#244b9a;font-size:10.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
 #leave-review-dialog .leave-review-date-session{font-size:10px;color:#657997;font-weight:500}
+/* VAWC preview: keep the inclusive period separate; fit working-date chips
+   in two columns when the panel has space, without truncating date text. */
+#leave-review-dialog .leave-review-date-chips.leave-review-vawc-date-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(88px,calc((100% - 5px)/2))),1fr));
+  align-items:stretch;width:100%;max-width:none;gap:5px
+}
+#leave-review-dialog .leave-review-vawc-date-grid .aja-ticket-date-chip{
+  width:100%;min-width:0;white-space:normal;justify-content:center;text-align:center
+}
 .workspace #leave-pilot-panel .lc-employee-summary .lc-employee-estimates{grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));align-items:start;gap:6px}
 .workspace #leave-pilot-panel #lc-employee-heading{font:inherit;text-align:left}
 .workspace #leave-pilot-panel #lc-employee-reserved[hidden]{display:none!important}
