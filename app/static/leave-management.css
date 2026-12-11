@@ -1883,3 +1883,12 @@
     grid-row:auto;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;
   }
 }
+
+/* Keep the required VAWC extension selection inside the entitlement breakdown. */
+#leave-review-dialog .vawc-extension-days{color:#294b83}
+#leave-review-dialog .vawc-extension-days>.leave-preview-credit-value{background:#e3edff;color:#2856a1}
+#leave-review-dialog .vawc-extension-treatment{margin-top:3px;padding-top:8px;border-top:1px solid #dce5f1;gap:4px}
+#leave-review-dialog .vawc-extension-treatment .maternity-review-field>label{font-weight:700;color:#294361}
+#leave-review-dialog .vawc-extension-treatment[data-required="true"] .maternity-review-field :is(select,.profile-select-trigger){box-shadow:inset 0 0 0 1px #9bb9e8;background:#e5eeff;color:#244b9a}
+#leave-review-dialog .vawc-extension-required-note{font-size:10.5px;line-height:1.4;color:#52688a}
+#leave-review-dialog .vawc-extension-required-note[hidden]{display:none!important}
