@@ -1783,16 +1783,75 @@
 .workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info:hover{color:#315b95}
 .workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info[data-tooltip]:is(:hover,:focus-visible,[aria-expanded=true])::after{content:attr(data-tooltip);position:absolute;z-index:8;right:0;bottom:calc(100% + 6px);width:min(270px,65vw);box-sizing:border-box;padding:9px 11px;border:1px solid #d3e0ef;border-radius:9px;background:#f5f8fdf5;color:#294361;box-shadow:0 5px 18px #14284e26;backdrop-filter:blur(12px);font:500 11px/1.5 "Segoe UI",Arial,sans-serif;text-align:left;white-space:normal;pointer-events:none}
 
-/* Keep leave date capsules consistent and restore the blue projected-balance pill. */
-:is(.workspace #leave-pilot-panel,#leave-review-dialog) :is(#leave-paternity-selected-summary,.leave-working-date-chips,.leave-review-date-chips) .aja-ticket-date-chip{
-  border-radius:999px;background:#e3edff;border:1px solid #c5d9fc;color:#215bc1;padding:4px 9px;font-weight:650;
+
+/* Shared leave date capsules and responsive numeric summaries. */
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .aja-ticket-date-chip{
+  border-radius:999px;background:#e3edff;border:1px solid #c5d9fc;color:#215bc1;
+  padding:4px 9px;font-weight:650;max-width:100%;box-sizing:border-box;
 }
-:is(.workspace #leave-pilot-panel,#leave-review-dialog) :is(#leave-paternity-selected-summary,.leave-working-date-chips,.leave-review-date-chips) .leave-date-more{background:transparent;color:#215bc1}
-:is(.workspace #leave-pilot-panel,#leave-review-dialog) :is(#leave-paternity-selected-summary,.leave-working-date-chips,.leave-review-date-chips) .leave-date-more:hover{background:#d5e5ff}
-.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder:not(.lc-credit-text-value){
-  display:inline-flex;align-items:center;justify-content:center;width:fit-content;max-width:100%;box-sizing:border-box;
-  padding:2px 8px;border-radius:999px;background:#dceaff;color:#195bc5;text-align:center;font-weight:700;line-height:1.4;
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .aja-ticket-date-chip.leave-date-more{
+  background:transparent;color:#215bc1;
 }
-.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder.lc-negative:not(.lc-credit-text-value){background:#f7e7e9;color:#9b3345}
-.workspace #leave-pilot-panel .lc-employee-summary #lc-forced-projected{display:inline-flex;align-items:center;width:fit-content;padding:2px 8px;border-radius:999px;background:#dceaff;color:#195bc5;line-height:1.4}
-.workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info[data-tooltip]:is(:hover,:focus-visible,[aria-expanded=true])::after{top:calc(100% + 6px);bottom:auto}
+:is(.workspace #leave-pilot-panel,#leave-review-dialog) .aja-ticket-date-chip.leave-date-more:hover{background:#d5e5ff}
+/* A solid blue accent with white numerals is distinct from the blue-gray ticket. */
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder:not(.lc-credit-text-value),
+.workspace #leave-pilot-panel .lc-employee-summary #lc-forced-projected{
+  display:inline-flex;align-items:center;justify-content:center;width:max-content;min-width:0;max-width:100%;
+  box-sizing:border-box;padding:3px 9px;border-radius:999px;background:#2454a5;color:#fff;
+  text-align:left;font-weight:700;line-height:1.35;white-space:nowrap;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary #lc-employee-remainder.lc-negative:not(.lc-credit-text-value){
+  background:#8e3046;color:#fff;
+}
+.workspace #leave-pilot-panel .lc-employee-summary button.lc-summary-info[data-tooltip]:is(:hover,:focus-visible,[aria-expanded=true])::after{
+  top:calc(100% + 6px);bottom:auto;
+}
+/* Measure the summary itself, not the monitor: a narrow desktop sidebar and
+   a minimized window need the same reflow. Keep numeric amounts on one line. */
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary{
+  container:leave-credit-summary / inline-size;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div{
+  min-width:0;align-content:start;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div>dt{
+  overflow-wrap:normal;line-height:1.35;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div>dd{
+  white-space:nowrap;overflow-wrap:normal;justify-self:start;font-variant-numeric:tabular-nums;
+}
+.workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div>dd.lc-credit-text-value{
+  white-space:normal;
+}
+@supports(grid-template-rows:subgrid){
+  .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl>div:not([hidden]){
+    display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:3px;align-items:start;
+  }
+}
+@container leave-credit-summary (max-width:410px){
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates,
+  .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl,
+  .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl:has(#lc-forced-projection:not([hidden])){
+    grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:5px;
+  }
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary :is(.lc-employee-estimates>div:nth-child(3),#lc-forced-projection:not([hidden])){
+    grid-column:1/-1;grid-row:auto;display:flex;align-items:center;justify-content:space-between;
+    flex-wrap:wrap;gap:6px 10px;margin-top:4px;padding:7px 0 0;border-top:1px solid #dce5f2;
+  }
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary :is(.lc-employee-estimates>div:nth-child(3),#lc-forced-projection)>dt{
+    margin:0;
+  }
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary :is(.lc-employee-estimates>div:nth-child(3),#lc-forced-projection)>dd{
+    margin:0;
+  }
+}
+@container leave-credit-summary (max-width:250px){
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary .lc-employee-estimates,
+  .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl,
+  .workspace #leave-pilot-panel .leave-summary-ticket #lc-forced-summary dl:has(#lc-forced-projection:not([hidden])){
+    grid-template-columns:minmax(0,1fr);
+  }
+  .workspace #leave-pilot-panel .leave-summary-ticket .lc-employee-summary dl>div:not([hidden]){
+    grid-row:auto;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;
+  }
+}
