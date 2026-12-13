@@ -686,7 +686,7 @@ def sick_requirements_for_row(row,con=None):
         # Verify offline. Never collect incident descriptions, case identifiers
         # or protection-order contents through this general-purpose form.
         requirements=[
-            "Verify eligibility, dates and prior availments for each calendar year privately. Reconcile exceptional entitlement claims or missing records before digital approval",
+            "Verify eligibility, dates, prior availments and remaining paid entitlement for each calendar year privately. Reconcile exceptional entitlement claims or missing records before digital approval",
             "Verify a protection order or certification of its application. If unavailable, a police report together with a medical certificate may be accepted at the immediate supervisor's discretion",
             "For any extension, verify the protection order, applicable earned-leave grounds or authorized unpaid basis, and the signed allocation by date"
         ]
@@ -1291,6 +1291,8 @@ def resolve_leave_outcome(reference,payload,actor):
             raise HTTPException(404,"Leave application not found.")
         state=lifecycle(con,row)
         action=payload.action
+        if payload.vawc_reallocated_basic_dates is not None and row["leave_type"]!="10-Day VAWC Leave":
+            raise HTTPException(422,"VAWC basic reallocation applies only to VAWC Leave.")
         require_vawc_accounting(row,action,calculation_for_row(con,row) if row["leave_type"]=="10-Day VAWC Leave" else None)
         if action=="decline_void":
             decide_request(con,"leave",reference,payload.void_request_id,"declined",actor)
