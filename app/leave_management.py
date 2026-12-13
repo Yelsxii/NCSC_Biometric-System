@@ -295,6 +295,7 @@ def vawc_record_context(con,code,year,exclude=None,*,approved_only=False):
         (code,f"{year}-12-31",f"{year}-01-01",exclude,exclude)).fetchall()
     used=reserved=pending=0
     uncertain=False
+    seen_basic=set()
     for row in rows:
         if approved_only and row["status"]!="approval_recorded":
             continue
@@ -316,7 +317,12 @@ def vawc_record_context(con,code,year,exclude=None,*,approved_only=False):
             if row["session"]!="full" or any(date.fromisoformat(d).isoformat()!=d for d in dates):
                 uncertain=True
                 continue
-            count=sum(date.fromisoformat(d).year==year for d in dates)
+            yearly={d for d in dates if date.fromisoformat(d).year==year}
+            if row["status"]=="approval_recorded":
+                if seen_basic.intersection(yearly):
+                    uncertain=True
+                seen_basic.update(yearly)
+            count=len(yearly)
             if row["used"]:
                 used+=count
             elif row["status"]=="approval_recorded":
@@ -335,7 +341,9 @@ def vawc_record_context(con,code,year,exclude=None,*,approved_only=False):
 
 
 def vawc_estimate_context(con,code,dates,years,exclude=None,*,approved_only=False):
-    contexts=[vawc_record_context(con,code,year,exclude,approved_only=approved_only) for year in sorted(set(years))]
+    # Do not include a year that contains no chargeable working dates.
+    selected_years={date.fromisoformat(d).year for d in dates} if dates else set(years)
+    contexts=[vawc_record_context(con,code,year,exclude,approved_only=approved_only) for year in sorted(selected_years)]
     uncertain=not contexts or any(ctx["needs_reconciliation"] for ctx in contexts)
     total=lambda key:sum(ctx[key] for ctx in contexts)
     basic=None if uncertain else sum(min(ctx["remaining"],sum(d.startswith(str(ctx["year"])+"-") for d in dates)) for ctx in contexts)
@@ -1621,7 +1629,7 @@ def review_leave(reference,payload,actor):
             raise HTTPException(422,"Verify actual full leave utilization together with the signed decision.")
         if payload.action=="record_approved" and payload.utilization_verified and not combined:
             raise HTTPException(409,"Combined completion is not available for this filing or its period has not ended. Reopen the record.")
-        if not combined and (payload.actual_dates is not None or payload.authorized_unpaid_days):
+        if not combined and (payload.actual_dates is not None or payload.authorized_unpaid_days or payload.vawc_reallocated_basic_dates is not None):
             raise HTTPException(422,"Actual dates and unpaid days require an eligible ended leave period.")
         combined_calc=None
         if combined:
