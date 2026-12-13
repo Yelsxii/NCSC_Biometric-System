@@ -334,6 +334,54 @@ const net=require('node:net');
       await voidFiling(unpaid.reference);
       await check(10,0);await dtr([]);
       console.log('VAWC extension explicit authorization, earned VL posting, unpaid partial use, neutral DTR and reversal checks passed.');
+      // An original approval reserves its basic entitlement even before use.
+      // A later signed extension can mix treatments without posting credits.
+      await voidFiling(basic.reference);
+      await check(0,0);
+      const original=await employee.post(ep,{headers:eh,data:{leave_type:leaveType,start_date:'2026-11-09',end_date:'2026-11-20',session:'full',commutation:'not_requested'}}).then(json);
+      await json(await review(original.reference,'record_approved',{signed_decision_verified:true,supporting_documents_verified:true}));
+      await check(0,10);
+      const extra=await employee.post(ep,{headers:eh,data:{leave_type:leaveType,start_date:'2026-11-23',end_date:'2026-11-27',session:'full',commutation:'not_requested'}}).then(json);
+      const extraDays=extra.calculation.chargeable_dates;
+      assert.equal(extraDays.length,5);
+      const signed={signed_decision_verified:true,supporting_documents_verified:true,vawc_extension_pay:'mixed'};
+      const treatments=Object.fromEntries(extraDays.map((day,i)=>[day,['vacation','vacation','sick','vacation','unpaid'][i]]));
+      assert.ok(!(await review(extra.reference,'record_approved',{...signed,vawc_extension_treatments:{[extraDays[0]]:'vacation'}})).ok());
+      await filter('all');await open(extra.reference,'For approval');
+      const mixedPay=page.locator('#maternity-review-extension-pay-treatment');
+      await mixedPay.evaluate(el=>{el.value='mixed';el.dispatchEvent(new Event('change',{bubbles:true}));});
+      const mixed=page.locator('.vawc-mixed-allocation');
+      assert.equal(await mixed.locator('select').count(),5);
+      assert.equal(await mixed.locator('.leave-review-required-field[data-required="true"]').count(),5);
+      await page.locator('#leave-certification-verified').check();
+      assert.equal(await page.locator('[data-leave-action="record_approved"]').isDisabled(),true);
+      for(let i=0;i<extraDays.length;i++)await mixed.locator('select').nth(i).evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},treatments[extraDays[i]]);
+      assert.equal(await mixed.locator('.leave-review-required-field[data-required="true"]').count(),0);
+      // Approval-only is intentional here: simulate an original approval
+      // not yet utilized, independent of the date this CI job runs.
+      await page.locator('#leave-review-dialog .preview-close').click();
+      await closed();
+      await json(await review(extra.reference,'record_approved',{...signed,vawc_extension_treatments:treatments}));
+      await check(0,10);
+      assert.equal((await review(extra.reference,'confirm_utilization',{utilization_verified:true,actual_dates:extraDays})).status(),409);
+      await json(await review(original.reference,'confirm_utilization',{utilization_verified:true,actual_dates:original.calculation.chargeable_dates.slice(0,8)}));
+      await check(8,0);
+      assert.equal((await review(extra.reference,'confirm_utilization',{utilization_verified:true,actual_dates:extraDays})).status(),409);
+      await filter('awaiting_utilization');await open(extra.reference,'Awaiting utilization');
+      assert.match(await page.locator('.vawc-outcome-breakdown').innerText(),/Verify revised basic paid dates/);
+      await page.locator('#leave-outcome-verified').check();
+      await page.locator('#leave-outcome-confirm').click();await closed();
+      const mixedDone=await own(extra.reference);
+      assert.deepEqual(mixedDone.calculation.verified_vawc_basic_dates,extraDays.slice(0,2));
+      assert.deepEqual(mixedDone.calculation.verified_vawc_extension_dates,extraDays.slice(2));
+      assert.deepEqual(mixedDone.calculation.verified_credit_split,{sick:1,vacation:1,unpaid:1});
+      assert.equal((await getCredits()).balances.find(b=>b.bucket==='vacation').snapshot.balance,320.968);
+      assert.equal((await getCredits()).balances.find(b=>b.bucket==='sick').snapshot.balance,329.968);
+      assert.equal((await quote()).vawc_context.used,10);
+      assert.equal((await review(extra.reference,'confirm_utilization',{utilization_verified:true,actual_dates:extraDays})).status(),409);
+      await voidFiling(extra.reference);await check(8,0);
+      await voidFiling(original.reference);await check(0,0);
+      console.log('VAWC mixed approval, original reservation, early posting block, released basic reallocation, exact split and linked reversal passed.');
     }
     assert.deepEqual(errors,[],'Unhandled browser errors: '+errors.join(' | '));
     console.log('VAWC employee picker, confidential filing guidance, estimate display and type reset passed.');
