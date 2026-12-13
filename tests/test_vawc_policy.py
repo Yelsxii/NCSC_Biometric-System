@@ -213,3 +213,31 @@ def test_vawc_cross_year_allocation_does_not_pool_unused_days(monkeypatch):
     plan=vawc_basic_calculation(None,row,saved,"unpaid")
     assert plan["vawc_basic_dates"]==dates[1:]
     assert plan["vawc_extension_dates"]==dates[:1]
+
+
+def test_vawc_insufficient_earned_credits_and_atomic_mixed_preflight(monkeypatch):
+    from app.leave_credits import vawc_extension_credit_plan, post_vawc_extension
+    import app.leave_credits as credits
+    class FakeLedger:
+        def __init__(self): self.inserts=[]
+        def execute(self,sql,args):
+            if "INSERT INTO leave_credit_entries" in sql: self.inserts.append(args)
+            return self
+        def fetchone(self): return None
+    con=FakeLedger()
+    row={"employee_code":"fictional","reference":"fictional","status":"approval_recorded","end_date":"2026-11-27"}
+    monkeypatch.setattr(credits,"today",lambda:date(2026,12,1))
+    monkeypatch.setattr(credits,"latest",lambda con,code,bucket,year:{"balance":2 if bucket=="sick" else 0.5,"as_of":"2026-07-31","recorded_at":"2026-07-31"})
+    with pytest.raises(HTTPException,match="Insufficient certified credits"):
+        vawc_extension_credit_plan(con,row,"vacation",["2026-11-25"])
+    calc={"vawc_extension_pay":"mixed","vawc_extension_dates":["2026-11-24","2026-11-25","2026-11-26"],
+          "vawc_extension_treatments":{"2026-11-24":"sick","2026-11-25":"vacation","2026-11-26":"unpaid"},
+          "verified_vawc_extension_dates":["2026-11-24","2026-11-25","2026-11-26"]}
+    with pytest.raises(HTTPException,match="Insufficient certified credits"):
+        post_vawc_extension(con,row,calc,1)
+    assert not con.inserts
+    assert "verified_credit_split" not in calc
+    calc["verified_vawc_extension_dates"]=["2026-11-24","2026-11-26"]
+    post_vawc_extension(con,row,calc,1)
+    assert len(con.inserts)==1
+    assert calc["verified_credit_split"]=={"sick":1,"vacation":0,"unpaid":1}
