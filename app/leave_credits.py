@@ -32,7 +32,7 @@ MATERNITY_CREDIT_RISK = """(a.leave_type='Maternity Leave' AND NOT EXISTS(
 # same conservative reconciliation checks as other unresolved earned leave.
 VAWC_CREDIT_RISK = """(a.leave_type='10-Day VAWC Leave' AND EXISTS(
     SELECT 1 FROM leave_computations vc WHERE vc.reference=a.reference AND
-    CASE WHEN json_valid(vc.calculation_json) THEN json_extract(vc.calculation_json,'$.vawc_extension_pay') END IN ('sick','vacation')))"""
+    CASE WHEN json_valid(vc.calculation_json) THEN json_extract(vc.calculation_json,'$.vawc_extension_pay') END IN ('sick','vacation','mixed')))"""
 EARNED_CREDIT_RISK = f"({MATERNITY_CREDIT_RISK} OR {VAWC_CREDIT_RISK})"
 
 def today():
@@ -507,19 +507,52 @@ def vawc_extension_credit_plan(con,row,bucket,dates,*,posting=False):
     return opening-units
 
 
-def post_vawc_extension(con,row,calc,actor):
-    """Post only the actually utilized, explicitly authorized extension dates."""
-    dates=calc.get("verified_vawc_extension_dates") or []
+def vawc_extension_allocations(calc, dates):
+    """Return the authorized treatment for each requested subset of extension dates.
+
+    Preserve legacy single-treatment approvals. Mixed treatment is date-specific,
+    and never inferred from available balances or a payroll shortfall.
+    """
+    planned=calc.get("vawc_extension_dates") or []
     pay=calc.get("vawc_extension_pay")
-    remaining=vawc_extension_credit_plan(con,row,pay,dates,posting=True)
-    if remaining is not None:
+    if len(planned)!=len(set(planned)) or len(dates)!=len(set(dates)) or not set(dates)<=set(planned):
+        raise HTTPException(409,"Reconcile the authorized extension dates.")
+    if pay=="mixed":
+        allocation=calc.get("vawc_extension_treatments")
+        if (not isinstance(allocation,dict) or set(allocation)!=set(planned) or
+            not set(allocation.values())<={"sick","vacation","unpaid"} or len(set(allocation.values()))<2):
+            raise HTTPException(409,"Reconcile the signed mixed extension allocation.")
+    elif pay in ("sick","vacation","unpaid"):
+        allocation={d:pay for d in planned}
+    else:
+        raise HTTPException(409,"Reconcile the authorized extension pay treatment.")
+    return {d:allocation[d] for d in sorted(dates)}
+
+
+def vawc_extension_split(calc,dates):
+    allocation=vawc_extension_allocations(calc,dates)
+    return {bucket:sum(pay==bucket for pay in allocation.values()) for bucket in ("sick","vacation","unpaid")}
+
+
+def post_vawc_extension(con,row,calc,actor):
+    """Preflight every authorized bucket before posting any actual extension."""
+    dates=calc.get("verified_vawc_extension_dates") or []
+    allocation=vawc_extension_allocations(calc,dates)
+    if con.execute("SELECT 1 FROM leave_credit_entries WHERE employee_code=? AND reference=?",
+                   (row["employee_code"],"Utilization "+row["reference"])).fetchone():
+        raise HTTPException(409,"An extension posting already exists. Reconcile before proceeding.")
+    postings=[]
+    for bucket in ("sick","vacation"):
+        charged=[day for day,pay in allocation.items() if pay==bucket]
+        if charged:
+            remaining=vawc_extension_credit_plan(con,row,bucket,charged,posting=True)
+            postings.append((bucket,remaining,max(charged)))
+    for bucket,remaining,last_day in postings:
         con.execute("""INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by)
-            VALUES(?,?,?,?,?,?,?)""",(row["employee_code"],pay,0,remaining,max(dates),"Utilization "+row["reference"],actor))
-    calc["verified_credit_split"]={"sick":len(dates) if pay=="sick" else 0,
-                                  "vacation":len(dates) if pay=="vacation" else 0,
-                                  "unpaid":len(dates) if pay=="unpaid" else 0}
-    # An extension charged to VL is not automatically qualifying mandatory
-    # leave. No mandatory certification is manufactured here.
+            VALUES(?,?,?,?,?,?,?)""",(row["employee_code"],bucket,0,remaining,last_day,"Utilization "+row["reference"],actor))
+    calc["verified_credit_split"]=vawc_extension_split(calc,dates)
+    calc["verified_vawc_extension_treatments"]=allocation
+    # Do not manufacture mandatory leave compliance or payroll deductions.
 
 
 def void_verified_utilization(con,row,kind,calc,actor,reason):
