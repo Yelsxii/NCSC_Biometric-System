@@ -1,6 +1,6 @@
 # VAWC Leave — workflow audit and acceptance criteria
 
-Reviewed 2026-12-11. This is a development checklist, not a determination of individual entitlement.
+Reviewed 2026-12-14. This is a development checklist, not a determination of individual entitlement.
 
 ## Authorities
 - RA 9262, sections 43 and 44: https://lawphil.net/statutes/repacts/ra2004/ra_9262_2004.html
@@ -14,12 +14,12 @@ Reviewed 2026-12-11. This is a development checklist, not a determination of ind
 - Supporting documents reviewed privately: BPO or TPO/PPO, certification of application, or alternative police report AND medical certificate at the immediate supervisor's discretion. Do not collect incident narratives or upload case documents to general-purpose forms.
 - Extensions require protection-order basis and authorized earned leave or unpaid treatment. No automatically granted additional paid days. Do not blanket-deny an extension.
 - Confirm fractional-day and working-calendar conventions with HR before automating. No invented case window or advance-filing minimum. Reconcile official prior availments before displaying a definitive balance.
-- MC 15, s. 2006 sections 4–6 and RA 9262 section 43, IRR section 42, do not specify an automatic January 1 grant or a lifetime cap. Non-cumulative means unused leave does not accumulate. Interim digital accounting estimates one continuing entitlement across all calendar years. HR must confirm that prior availments belong to the same entitlement before approval. Refer distinct or renewed entitlements, missing external usage, or ambiguous legacy balances privately to authorized HR/CSC; never infer a new grant, statutory denial, or ordinary-credit charge. Do not retroactively alter approved attendance or historical postings. This is an interim control, not a definitive interpretation of renewal rights.
-- A continuation crossing December/January does not gain ten additional days. Reservations and actual basic utilization share the same ten-day allocation; extensions retain their explicitly authorized pay treatment. Prior conflicting allocations over ten days require reconciliation.
+- CSC FAQ (October 23, 2020) explicitly states unused days cannot be used the next year. Track actual and reserved basic dates by calendar year, with no accumulated balance, no automatic grant of verified eligibility, and no lifetime limit. HR confirms the applicable entitlement and complete prior availments on the signed application. Exceptional claims still require confidential HR/CSC determination. Cross-year requests are assessed separately by year. Never retroactively reprice approved or completed leave merely because the accounting version changed.
+- CSC MC 15, s. 2006 section 6 and CSC's December 2024 reminder allow authorized earned leave or unpaid extension. A mixed signed decision must explicitly allocate each extension date to VL, SL or unpaid; no automatic fallback or unpaid assignment. Verify SL grounds or applicable unpaid basis privately. Earned-credit snapshots must be sufficient and chronologically reconcilable. Confirm earlier actual basic use before charging extension; released basic days may cover actual extension dates in the same year only with explicit HR verification of the revised allocation. Post actual remaining extension dates by their approved treatment; preserve original approval and linked reversals.
 - Restrict sensitive records to specifically authorized staff and the employee. Use a neutral authorized leave indication in general attendance reports. Do not expose case details, identifiers, document images or incident narratives in summaries, exports, notifications, or audit previews.
 
 ## Existing implementation / initial corrections
-- Existing review-mode computation, no dedicated reservation/annual utilization engine, no VAWC-specific DTR mapping. The generic completion event is not proof of a calculated entitlement balance.
+- Current implementation tracks conditional annual entitlement, exact working dates, explicit signed extension treatment, utilization and linked credit reversal. General DTR coverage uses the neutral LEAVE indication. The generic completion event alone is not proof of a calculated entitlement balance.
 - Initial scope: non-commutation server/UI, removal of new free-text employee case narratives, shared filing guidance, confidential HR evidence/eligibility and extension verification through existing decision confirmation. No CSS redesign, new HR stage, schema migration, or automatic credit deduction.
 - Legacy records unchanged. Existing access and export paths still require an explicit confidentiality audit before production rollout.
 
