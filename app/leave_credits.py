@@ -520,7 +520,7 @@ def vawc_extension_allocations(calc, dates):
     if pay=="mixed":
         allocation=calc.get("vawc_extension_treatments")
         if (not isinstance(allocation,dict) or set(allocation)!=set(planned) or
-            not set(allocation.values())<={"sick","vacation","unpaid"} or len(set(allocation.values()))<2):
+            any(not isinstance(v,str) or v not in ("sick","vacation","unpaid") for v in allocation.values()) or len(set(allocation.values()))<2):
             raise HTTPException(409,"Reconcile the signed mixed extension allocation.")
     elif pay in ("sick","vacation","unpaid"):
         allocation={d:pay for d in planned}
@@ -536,6 +536,8 @@ def vawc_extension_split(calc,dates):
 
 def post_vawc_extension(con,row,calc,actor):
     """Preflight every authorized bucket before posting any actual extension."""
+    if row["status"]!="approval_recorded" or row["end_date"]>=today().isoformat():
+        raise HTTPException(409,"Record extension utilization only after the approved period ends.")
     dates=calc.get("verified_vawc_extension_dates") or []
     allocation=vawc_extension_allocations(calc,dates)
     if con.execute("SELECT 1 FROM leave_credit_entries WHERE employee_code=? AND reference=?",
