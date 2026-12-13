@@ -833,9 +833,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("lc-employee-charge-label","Requested days");
       text("lc-employee-balance",fmt(available));
       text("lc-employee-charge",fmt(requested));
-      text("lc-employee-remainder",fmt(Number.isFinite(available)&&Number.isFinite(requested)?Math.max(0,available-requested):null));
-      $("lc-employee-year").textContent=quoteResult?.working_days_provisional?"Provisional":"";
-      panel.setAttribute("aria-label","Estimate for the same entitlement only. Distinct or renewed entitlements require confidential HR review.");
+      text("lc-employee-remainder",fmt(Number.isFinite(available)&&Number.isFinite(ctx?.estimated_basic_days)?Math.max(0,available-ctx.estimated_basic_days):null));
+      $("lc-employee-year").textContent=quoteResult?.working_days_provisional?"Provisional":ctx?.year?String(ctx.year):ctx?.years?.length>1?"Separate years":"";
+      panel.setAttribute("aria-label","Conditional calendar-year entitlement estimate. Eligibility and prior availments require confidential verification.");
       if(ctx?.reserved>0){reserved.hidden=false;text("lc-employee-reserved-value",fmt(ctx.reserved));}
       for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){
         const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",/^[—…]$/.test(node.textContent));
@@ -2017,10 +2017,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         renderStudyRequirementProse(supporting,studyRequirementSentences(requirements.some(item=>/clearance/i.test(item)),false,combined),"Requirements for approval");
       }else if(type==="10-Day VAWC Leave"){
         const sentences=[
-          ["Verify ","eligibility, dates and prior availments",". Reconcile distinct entitlements or missing records privately."],
+          ["Verify ","eligibility, dates and prior availments for each year",". Reconcile exceptional claims or missing records privately."],
           ["Verify the ","protection order or application certification",". Alternatively, a police report and medical certificate may be accepted at the immediate supervisor's discretion."]
         ];
-        if(selected?.vawc_review?.extension_dates?.length)sentences.push(["For extensions, verify the protection order and ","authorized pay treatment","."]);
+        if(selected?.vawc_review?.extension_dates?.length)sentences.push(["For extensions, verify the protection order, ","authorized pay treatment"," and applicable earned-leave or unpaid basis."]);
         if(requirements.some(item=>/clearance/i.test(item)))sentences.push(["Verify ","clearance from money, property and work-related accountabilities","."]);
         if(combined)sentences.push(["Verify ","actual absence dates","."]);
         renderStudyRequirementProse(supporting,sentences,"Requirements for approval");
@@ -2435,14 +2435,43 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function vawcReady(){
     if(selected?.leave_type!=="10-Day VAWC Leave"||!["pending","recommended"].includes(selected.status))return true;
     const plan=selected.vawc_review;
-    return !!plan&&!plan.error&&(!plan.extension_dates?.length||(vawcDraft?.reference===selected.reference&&["sick","vacation","unpaid"].includes(vawcDraft.pay.input.value)));
+    if(!plan||plan.error)return false;
+    if(!plan.extension_dates?.length)return true;
+    if(vawcDraft?.reference!==selected.reference)return false;
+    const pay=vawcDraft.pay.input.value;
+    if(["sick","vacation","unpaid"].includes(pay))return true;
+    const values=Object.values(vawcDraft.allocation||{}).map(f=>f.input.value);
+    return pay==="mixed"&&values.length===plan.extension_dates.length&&values.every(v=>["sick","vacation","unpaid"].includes(v))&&new Set(values).size>1;
   }
   function paternityReady(){
     if(selected?.leave_type!=="Paternity Leave")return true;
     return paternityDraft?.reference===selected.reference&&paternityDraft.ready===true;
   }
+  function vawcOutcomeAllocation(row,actual){
+    const calc=row.calculation||{},contexts=row.vawc_outcome_context?.years||[];
+    const originalBasic=new Set(calc.vawc_basic_dates||calc.chargeable_dates||[]),originalExtension=new Set(calc.vawc_extension_dates||[]);
+    const basic=actual.filter(d=>originalBasic.has(d)),extension=actual.filter(d=>originalExtension.has(d)),shifted=[];
+    if(basic.length+extension.length!==actual.length)return {error:"Reconcile the approved date allocation.",shifted:[]};
+    for(const year of [...new Set(actual.map(d=>d.slice(0,4)))].sort()){
+      const ctx=contexts.find(c=>String(c.year)===year),b=basic.filter(d=>d.startsWith(year+"-")),e=extension.filter(d=>d.startsWith(year+"-")).sort();
+      if(!ctx||ctx.needs_reconciliation||!Number.isFinite(ctx.remaining)||b.length>ctx.remaining)return {error:"Reconcile the annual basic entitlement before utilization.",shifted:[]};
+      const moved=e.slice(0,Math.max(0,ctx.remaining-b.length));
+      shifted.push(...moved);
+      if(e.length>moved.length&&ctx.used+b.length+moved.length!==10)return {error:"Confirm earlier actual VAWC use before charging extension days.",shifted:[]};
+    }
+    const remaining=extension.filter(d=>!shifted.includes(d));
+    const split={sick:0,vacation:0,unpaid:0};
+    for(const day of remaining){
+      const pay=calc.vawc_extension_pay==="mixed"?calc.vawc_extension_treatments?.[day]:calc.vawc_extension_pay;
+      if(!Object.hasOwn(split,pay))return {error:"Reconcile the authorized extension treatment.",shifted:[]};
+      split[pay]++;
+    }
+    return {basic:basic.length+shifted.length,extension:remaining.length,shifted,split};
+  }
   function paternityOutcomeReady(){
-    return !["Paternity Leave","Solo Parent Leave","10-Day VAWC Leave"].includes(selected?.leave_type)||!!paternityActual&&paternityActual.reference===selected.reference&&paternityActual.boxes.some(b=>b.checked)&&(selected.leave_type!=="10-Day VAWC Leave"||!paternityActual.boxes.some(b=>b.checked&&selected.vawc_attendance_conflicts?.[b.value]));
+    if(!["Paternity Leave","Solo Parent Leave","10-Day VAWC Leave"].includes(selected?.leave_type))return true;
+    if(!paternityActual||paternityActual.reference!==selected.reference||!paternityActual.boxes.some(b=>b.checked))return false;
+    return selected.leave_type!=="10-Day VAWC Leave"||(!paternityActual.boxes.some(b=>b.checked&&selected.vawc_attendance_conflicts?.[b.value])&&!vawcOutcomeAllocation(selected,paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)).error);
   }
   function createPaternityReview(row,history){
     const declared=row.calculation?.paternity_declared,ctx=row.paternity_context;
@@ -2477,7 +2506,24 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(note)renderAttendanceConflictNote(note,{utilization_attendance_conflicts:splConflicts},boxes.filter(b=>b.checked&&splConflicts[b.value]).map(b=>b.value),conflictDates,true);
     };
     if(note){section.append(note.conflictNote);refreshConflict();}
-    section.addEventListener("change",()=>{$("leave-outcome-verified").checked=false;refreshConflict();syncOutcomeActions();});
+    let refreshVawc=()=>{};
+    if(row.leave_type==="10-Day VAWC Leave"&&row.calculation?.vawc_paid_basis==="extension"){
+      const details=document.createElement("div");details.className="vawc-outcome-breakdown";section.append(details);
+      refreshVawc=()=>{
+        const actual=boxes.filter(b=>b.checked).map(b=>b.value),plan=vawcOutcomeAllocation(row,actual);
+        details.replaceChildren();
+        const line=(label,value)=>{const item=document.createElement("div"),name=document.createElement("span"),amount=document.createElement("strong");item.className="leave-preview-credit-row";name.textContent=label;amount.textContent=value;item.append(name,amount);details.append(item);};
+        const message=copy=>{const hint=document.createElement("small");hint.className="leave-review-required-note";hint.textContent=copy;details.append(hint);};
+        if(plan.error){message(plan.error);return;}
+        if(!actual.length){message("Select actual utilized dates, or use deferment if none were used.");return;}
+        line("Basic paid days",adjustmentDays(plan.basic));
+        line("Extension days",adjustmentDays(plan.extension));
+        for(const [bucket,count] of Object.entries(plan.split))if(count)line(({sick:"Sick Leave credits",vacation:"Vacation Leave credits",unpaid:"Without pay"})[bucket],adjustmentDays(count));
+        if(plan.shifted.length)message("Verify revised basic paid dates: "+plan.shifted.map(dateText).join(", ")+". These dates will not charge earned credits.");
+      };
+      refreshVawc();
+    }
+    section.addEventListener("change",()=>{$("leave-outcome-verified").checked=false;refreshConflict();refreshVawc();syncOutcomeActions();});
   }
   function splReviewReady(row=selected){
     if(!["Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"].includes(row?.leave_type))return true;
@@ -2651,7 +2697,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       let available=null,basic=null,extension=null,remaining=null;
       if(valid){
         available=ctx.remaining;
-        basic=Math.min(available,requested);
+        basic=ctx.estimated_basic_days;
         if(r.status==="approval_recorded"&&calc.vawc_entitlement_verified){
           basic=(calc.vawc_basic_dates||dates).length;
           if(basic>ctx.remaining)basic=null;
@@ -2678,7 +2724,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       }
       if(!valid||basic==null)credit.note(ctx?.needs_reconciliation?"Reconcile prior leave records before estimating entitlement.":"Entitlement estimate unavailable. Verify the recorded balance and working dates.");
       else if(calc.working_days_provisional)credit.note("Provisional estimate. Work calendar confirmation is pending.");
-      else if(ctx.used>0||ctx.reserved>0)credit.note("Estimate for the same entitlement. Refer a distinct or renewed entitlement to HR privately.");
+      else if(ctx.years?.length>1)credit.note("Availability is assessed separately for each calendar year. Unused days do not carry over.");
     }
     if(annualEstimate){
       const credit=group(r.leave_type+(["Paternity Leave","Special Emergency (Calamity) Leave"].includes(r.leave_type)?" entitlement":" credits"));
@@ -2780,15 +2826,27 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           field("Extension requiring authorization",remainingWorkingDaysText(plan.extension_dates.length));
         }
         const section=document.createElement("div");section.className="maternity-review vawc-extension-treatment";(vawcCreditSection||history).append(section);
-        const pay=maternityField(section,"Extension pay treatment","select",[["","Select pay treatment"],["vacation","Vacation Leave credits"],["sick","Sick Leave credits"],["unpaid","Without pay"]]);
+        const choices=[["","Select pay treatment"],["vacation","Vacation Leave credits"],["sick","Sick Leave credits"],["unpaid","Without pay"]];
+        const pay=maternityField(section,"Extension pay treatment","select",[...choices,...(plan.extension_dates.length>1?[["mixed","Mixed pay treatment"]]:[])]);
         const hint=document.createElement("small");hint.id="vawc-extension-required-note";hint.className="vawc-extension-required-note";hint.textContent="Select the authorized pay treatment before approval.";
-        section.append(hint);
+        const mixed=document.createElement("div");mixed.className="vawc-mixed-allocation";mixed.hidden=true;section.append(mixed,hint);
+        const allocation={};
         pay.input.setAttribute("aria-describedby",hint.id);
         pay.wrap.querySelector(".profile-select-trigger")?.setAttribute("aria-describedby",hint.id);
-        const syncTreatment=()=>{const required=!pay.input.value;markReviewSelection(pay,true,required);section.dataset.required=String(required);hint.hidden=!required;};
+        vawcDraft={reference:r.reference,pay,allocation};
+        const syncTreatment=()=>{
+          const isMixed=pay.input.value==="mixed";
+          mixed.hidden=!isMixed;
+          if(isMixed&&!Object.keys(allocation).length){
+            for(const day of plan.extension_dates)allocation[day]=maternityField(mixed,dateText(day),"select",choices);
+          }
+          for(const f of Object.values(allocation))markReviewSelection(f,isMixed,!f.input.value);
+          const required=!vawcReady();
+          markReviewSelection(pay,true,!pay.input.value);section.dataset.required=String(required);hint.hidden=!required;
+          hint.textContent=isMixed?"Assign the signed treatment to every extension date using at least two treatments.":"Select the authorized pay treatment before approval.";
+        };
         syncTreatment();
-        vawcDraft={reference:r.reference,pay};
-        pay.input.addEventListener("change",()=>{syncTreatment();$("leave-certification-verified").checked=false;updateReviewActions();});
+        section.addEventListener("change",()=>{syncTreatment();$("leave-certification-verified").checked=false;updateReviewActions();});
       }
     }
     if(r.leave_type==="10-Day VAWC Leave"&&r.calculation?.vawc_entitlement_verified){
@@ -2796,7 +2854,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(calc.vawc_paid_basis==="extension"){
         field("Basic paid entitlement",remainingWorkingDaysText((r.utilization_confirmed?calc.verified_vawc_basic_dates:calc.vawc_basic_dates)?.length??0));
         field("Authorized extension",remainingWorkingDaysText((r.utilization_confirmed?calc.verified_vawc_extension_dates:calc.vawc_extension_dates)?.length??0));
-        field("Extension pay treatment",({vacation:"Vacation Leave credits",sick:"Sick Leave credits",unpaid:"Without pay"})[calc.vawc_extension_pay]);
+        field("Extension pay treatment",({vacation:"Vacation Leave credits",sick:"Sick Leave credits",unpaid:"Without pay",mixed:"Mixed pay treatment"})[calc.vawc_extension_pay]);
+        if(calc.vawc_extension_pay==="mixed"){
+          const split=r.utilization_confirmed?calc.verified_credit_split:Object.values(calc.vawc_extension_treatments||{}).reduce((counts,pay)=>(counts[pay]=(counts[pay]||0)+1,counts),{});
+          for(const [bucket,days] of Object.entries(split||{}))if(days)field(({sick:"Sick Leave credits",vacation:"Vacation Leave credits",unpaid:"Without pay"})[bucket],adjustmentDays(days));
+        }
       }else field("Pay treatment","Basic paid entitlement. No VL or SL deduction.");
       if(r.utilization_confirmed)field("Actual utilized days",remainingWorkingDaysText(r.calculation?.verified_utilization_days));
       if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
@@ -3197,6 +3259,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           note:correction?maternityOutcome.reason.input.value.trim():"",
           ...(correction?{signed_decision_verified:true}:{}),
           ...(paid?{maternity_credit_days:Number(maternityOutcome.charge.input.value),authorized_unpaid_days:Number(maternityOutcome.unpaid.input.value)}:action==="confirm_utilization"&&["Paternity Leave","Solo Parent Leave","10-Day VAWC Leave"].includes(selected.leave_type)?{actual_dates:paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)}:action==="confirm_utilization"?sickExceptionPayload():{})};
+        if(action==="confirm_utilization"&&selected.leave_type==="10-Day VAWC Leave")payload.vawc_reallocated_basic_dates=vawcOutcomeAllocation(selected,payload.actual_dates).shifted;
         writing=true;setBusy(true);error("leave-outcome-error","");
         try{
           await request(listPath+"/"+encodeURIComponent(ref)+"/review",payload);
@@ -3258,7 +3321,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       utilization_verified:action==="record_approved"&&checked&&!!selected.can_approve_and_complete,
       ...(action==="record_approved"&&selected.can_approve_and_complete?sickExceptionPayload():{}),
       ...(action==="record_approved"&&selected.maternity_case?{maternity:maternityPayload()}: {}),
-      ...(action==="record_approved"&&selected.leave_type==="10-Day VAWC Leave"&&selected.vawc_review?.extension_dates?.length?{vawc_extension_pay:vawcDraft.pay.input.value}:{}),
+      ...(action==="record_approved"&&selected.leave_type==="10-Day VAWC Leave"&&selected.vawc_review?.extension_dates?.length?{vawc_extension_pay:vawcDraft.pay.input.value,...(vawcDraft.pay.input.value==="mixed"?{vawc_extension_treatments:Object.fromEntries(Object.entries(vawcDraft.allocation).map(([day,f])=>[day,f.input.value]))}:{})}:{}),
       };
  
     const copy={return:["Returning…","Returned"],record_approved:selected.can_approve_and_complete?["Completing…","Completed"]:["Approving…","Approved"],record_disapproved:["Disapproving…","Disapproved"]}[action]||["Saving…","Saved"];
