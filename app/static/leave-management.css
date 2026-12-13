@@ -1896,3 +1896,8 @@
 #leave-review-dialog .leave-review-required-note[hidden]{display:none!important}
 #leave-review-dialog .vawc-extension-required-note{font-size:10.5px;line-height:1.4;color:#52688a}
 #leave-review-dialog .vawc-extension-required-note[hidden]{display:none!important}
+
+/* Conditional VAWC split and actual utilization use the same compact review controls. */
+#leave-review-dialog .vawc-mixed-allocation,#leave-review-dialog .vawc-outcome-breakdown{display:grid;gap:6px;min-width:0}
+#leave-review-dialog .vawc-mixed-allocation[hidden]{display:none!important}
+#leave-review-dialog .vawc-outcome-breakdown{border-top:1px solid #dce5f1;padding-top:8px}
