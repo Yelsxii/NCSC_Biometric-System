@@ -816,10 +816,51 @@ def sick_chain_warning(con,code,start,end,session,calculation):
         calculation["potential_extension_references"]=links
 
 
+def rehabilitation_half_time_conflicts(con,row,dates):
+    """Only flag evidence in the authorized half, not ordinary opposite-half work."""
+    from app.work_calendar import minute
+    code=row["employee_code"]
+    session=row["session"]
+    keys=(session+"_in",session+"_out")
+    lo,hi=(0,720) if session=="am" else (780,1440)
+    def overlaps(times):
+        try:
+            first,last=(minute(times[k]) for k in keys)
+            return first<last and max(lo,first)<min(hi,last)
+        except (ValueError,TypeError,KeyError,IndexError):
+            return False
+    conflicts={}
+    for day in sorted(set(dates)):
+        sources=[]
+        manual=con.execute("SELECT normalized_json FROM manual_dtr_entries WHERE employee_code=? AND attendance_date=?",(code,day)).fetchone()
+        if manual and overlaps(json.loads(manual[0]).get("times",{})):
+            sources.append("Manual DTR in authorized rehabilitation session")
+        review=con.execute("SELECT * FROM attendance_day_reviews WHERE employee_code=? AND attendance_date=?",(code,day)).fetchone()
+        if review:
+            times=json.loads(review["approved_times"] or "{}")
+            for key in keys:
+                if not times.get(key) and review[key]:
+                    punch=con.execute("SELECT happened_at FROM active_punches WHERE id=? AND employee_code=?",(review[key],code)).fetchone()
+                    if punch:
+                        times[key]=punch[0][11:19]
+            if overlaps(times):
+                sources.append("Reviewed attendance in authorized rehabilitation session")
+        if con.execute("""SELECT 1 FROM activity_records WHERE employee_code=? AND status='recorded'
+            AND start_at<? AND end_at>? LIMIT 1""",(code,
+            day+" 12:00:00" if session=="am" else (date.fromisoformat(day)+timedelta(days=1)).isoformat()+" 00:00:00",
+            day+(" 00:00:00" if session=="am" else " 13:00:00"))).fetchone():
+            sources.append("Recorded activity in authorized rehabilitation session")
+        if sources:
+            conflicts[day]=sources
+    return conflicts
+
+
 def sick_attendance_conflicts(con,row,dates):
     """Read-only source flags shared by HR preview and transactional completion."""
     conflicts={}
     if row["session"]!="full":
+        if row["leave_type"]=="Rehabilitation Privilege":
+            return rehabilitation_half_time_conflicts(con,row,dates)
         return conflicts
     for day in sorted(set(dates)):
         next_day=(date.fromisoformat(day)+timedelta(days=1)).isoformat()
