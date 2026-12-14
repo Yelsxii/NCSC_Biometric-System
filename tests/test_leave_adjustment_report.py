@@ -97,5 +97,7 @@ def test_vawc_adjustment_report_is_neutral_and_only_lists_affected_dates():
     rows=report_rows(con,date(2026,12,1),date(2026,12,31))
     assert rows[1]["days"]==2
     assert rows[1]["dates"]=="Dec 14-15, 2026"
+    earlier=report_rows(con,date(2026,11,1),date(2026,11,30))
+    assert len(earlier)==1 and earlier[0]["type"]=="Leave" and earlier[0]["days"]==1
     assert "VAWC" not in json.dumps(rows)
     con.close()
