@@ -32,7 +32,13 @@ def date_ranges(days,session="full"):
 
 def affected_dates(row,calc,action):
     start,end,session=row["start_date"],row["end_date"],row["session"]
-    if calc.get("mode")=="calendar" and session=="full":
+    if row["leave_type"]=="Rehabilitation Privilege":
+        dates=calc.get("chargeable_dates")
+        if (not calc.get("rehabilitation_verified") or not isinstance(dates,list) or not dates
+            or any(not isinstance(d,str) or not start<=d<=end for d in dates)
+            or len(set(dates))!=len(dates)):
+            return None
+    elif calc.get("mode")=="calendar" and session=="full":
         first,last=date.fromisoformat(start),date.fromisoformat(end)
         dates=[(first+timedelta(days=i)).isoformat() for i in range((last-first).days+1)]
     elif (calc.get("mode")=="working" and calc.get("working_days_provisional") is False
@@ -57,7 +63,7 @@ def report_rows(con,start,end):
         LEFT JOIN leave_computations c ON c.reference=a.reference
         WHERE e.id=(SELECT MAX(x.id) FROM leave_application_events x WHERE x.reference=a.reference
           AND x.action IN ('cancelled','deferred','utilization_voided','utilization_confirmed')
-          AND (a.leave_type<>'10-Day VAWC Leave' OR date(x.created_at,'+8 hours')<=?))
+          AND (a.leave_type NOT IN ('10-Day VAWC Leave','Rehabilitation Privilege') OR date(x.created_at,'+8 hours')<=?))
         AND EXISTS (SELECT 1 FROM leave_application_events p WHERE p.reference=a.reference
           AND p.action='record_approved' AND p.id<e.id)
         AND date(e.created_at,'+8 hours') BETWEEN ? AND ?
@@ -69,7 +75,7 @@ def report_rows(con,start,end):
         except (ValueError,TypeError): calc={}
         if not isinstance(calc,dict): calc={}
         if action=="utilization_confirmed":
-            if r["leave_type"] not in ("Sick Leave","10-Day VAWC Leave") or not isinstance(calc.get("verified_utilization_dates"),list): continue
+            if r["leave_type"] not in ("Sick Leave","10-Day VAWC Leave","Rehabilitation Privilege") or not isinstance(calc.get("verified_utilization_dates"),list): continue
             original=calc.get("chargeable_dates")
             if not isinstance(original,list) or set(original)==set(calc["verified_utilization_dates"]): continue
         # A maternity correction is not evidence of refundable VL/SL or unused
@@ -77,10 +83,10 @@ def report_rows(con,start,end):
         maternity=r["leave_type"] in ("Maternity Leave","Allocated Maternity Leave") or (r["leave_type"]=="Others" and " ".join((r["details"] or "").split()).casefold()=="allocated maternity leave")
         vawc=r["leave_type"]=="10-Day VAWC Leave"
         dates=None if maternity else affected_dates(r,calc,action)
-        if vawc:
+        if vawc or r["leave_type"]=="Rehabilitation Privilege":
             # Shared correction reports must not identify the confidential
             # statutory benefit. The authorized individual Form 6 is separate.
-            if not calc.get("vawc_entitlement_verified"):
+            if not calc.get("vawc_entitlement_verified" if vawc else "rehabilitation_verified"):
                 dates=None
             elif action=="utilization_voided":
                 actual=calc.get("verified_utilization_dates")
