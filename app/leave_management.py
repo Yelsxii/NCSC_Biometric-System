@@ -384,7 +384,7 @@ def vawc_exact_calculation(con,code,start,end,session,dates):
     return validate_new_request("10-Day VAWC Leave",start,end,session,calc)
 
 
-def paternity_working_month(employee_code, month, leave_type="Paternity Leave"):
+def paternity_working_month(employee_code, month, leave_type="Paternity Leave",session="full"):
     """Read-only planning calendar for the employee's own working-date leave selections."""
     if month.day!=1 or not 2000<=month.year<=2100:
         raise HTTPException(422,"Select a valid calendar month.")
@@ -393,7 +393,9 @@ def paternity_working_month(employee_code, month, leave_type="Paternity Leave"):
         if leave_type not in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","10-Day VAWC Leave","Rehabilitation Privilege"):
             raise HTTPException(422,"Select an applicable working-date leave type.")
         check_filing_eligibility(con,employee_code,leave_type)
-        calc=compute_from_calendar(con,leave_type,month,following-timedelta(days=1),"full",employee_code)
+        if session not in ("full","am","pm") or (session!="full" and leave_type!="Rehabilitation Privilege"):
+            raise HTTPException(422,"Select an applicable working-date session.")
+        calc=compute_from_calendar(con,leave_type,month,following-timedelta(days=1),session,employee_code)
         return {"working_dates":calc["chargeable_dates"],"provisional":calc["working_days_provisional"]}
 
 
