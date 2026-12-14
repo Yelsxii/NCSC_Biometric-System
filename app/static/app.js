@@ -1104,6 +1104,13 @@ function attendanceTimeCells(day){
   if(day.leave_status){
     return '<td colspan="4" class="time-slot slot-leave"><span class="leave-status">'+esc(day.leave_status.toUpperCase())+'</span></td>';
   }
+  if(['am','pm'].includes(day.rehabilitation_covered_session)){
+    const session=day.rehabilitation_covered_session,slots=day.display_slots||{};
+    if(!slots[session+'_in']&&!slots[session+'_out']){
+      const leave='<td colspan="2" class="time-slot slot-leave"><span class="leave-status">REHAB. PRIVILEGE ('+session.toUpperCase()+')</span></td>';
+      return session==='am'?leave+slotCell(day,'pm_in')+slotCell(day,'pm_out'):slotCell(day,'am_in')+slotCell(day,'am_out')+leave;
+    }
+  }
   if(day.aja_covered_slots?.includes('pm_in') && day.aja_covered_slots?.includes('pm_out')){
     const period=day.aja_periods?.[0], start=period?.out?.time, end=period?.in?.time;
     return slotCell(day,'am_in')+slotCell(day,'am_out')+
@@ -1223,7 +1230,7 @@ async function loadDetail({quiet=false}={}){
         '<td class="dtr-date'+(day.is_weekend&&!day.calendar.holiday_name?' calendar-weekend':'')+'"'+(calendarLabel?' title="'+esc(calendarLabel)+'"':'')+'><strong>'+esc(day.date.slice(8))+'</strong><span>'+esc(day.day)+'</span></td>'+
         attendanceTimeCells(day)+
         '<td class="daily-total-value" title="'+esc(estimatedUt?'Documented complete pairs only; missing or unmatched punches need verification':metrics.metrics_origin==='template_recalculated'?'Recalculated using the existing DTR template and resolved attendance times':metrics.metrics_origin==='manual_sheet'?'Manual DTR calculated result':'Elapsed AM + PM time; '+(metrics.total_seconds??'unknown')+' seconds')+'">'+durationText(metrics.total_seconds)+'</td>'+
-        '<td class="undertime-value '+utTone+'" title="'+esc(day.leave_status?'Not applicable on recorded leave':day.aja_covered_slots?.length&&ut==null?'AJA coverage recorded; hours not automatically credited':calendarLabel?'Not applicable on weekends and holidays':ut==null?'For review':estimatedUt?'Based on recorded hours; verify missing or unmatched punches before payroll':metrics.undertime_origin==='reviewed'?'Saved HR undertime override':metrics.undertime_origin==='template_recalculated'?'Recalculated from resolved DTR time entries':'Available DTR undertime')+'">'+(ut==null?'—':Math.floor(ut/3600))+'</td>'+
+        '<td class="undertime-value '+utTone+'" title="'+esc(day.leave_status?'Not applicable on recorded leave':metrics.undertime_origin==='rehabilitation_adjusted'?'Undertime based only on remaining required work after authorized rehabilitation':day.aja_covered_slots?.length&&ut==null?'AJA coverage recorded; hours not automatically credited':calendarLabel?'Not applicable on weekends and holidays':ut==null?'For review':estimatedUt?'Based on recorded hours; verify missing or unmatched punches before payroll':metrics.undertime_origin==='reviewed'?'Saved HR undertime override':metrics.undertime_origin==='template_recalculated'?'Recalculated from resolved DTR time entries':'Available DTR undertime')+'">'+(ut==null?'—':Math.floor(ut/3600))+'</td>'+
         '<td class="undertime-value '+utTone+'">'+(ut==null?'—':String(Math.floor(ut%3600/60)).padStart(2,'0'))+'</td>'+
         '<td class="overtime-value '+otTone+'" title="'+esc(metrics.metrics_origin==='template_recalculated'?'Recalculated DTR excess hours; not payroll overtime approval':'Manual DTR overtime result')+'">'+durationText(metrics.overtime_seconds)+'</td>'+
         activityScanCell(day)+'<td class="day-activities">'+(visibleStatus?'<span title="'+esc(detail===visibleStatus||detail.startsWith(visibleStatus+' · ')?detail:[visibleStatus,detail].filter(Boolean).join(' · '))+'" class="monitor-remark remark-'+kind+'">' +esc(visibleStatus==='Undertime (provisional)'?'Undertime':visibleStatus)+(filingRemark.indicator?'<svg class="filing-remark-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="10" height="9" rx="2"/><path d="M6 4V2.5h4V4M3 8h10"/></svg>':'')+'</span>':'<span class="empty-cell">—</span>')+'</td>'+
