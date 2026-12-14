@@ -335,9 +335,15 @@ def date_cell_bounds(page, underline, calibrated=None):
     Never extend past a measured cell boundary or assume page-wide space.
     """
     x0,y0,x1,y1=underline
+    # When the adjoining Section 6.D heading is extractable, exclude outer
+    # page borders beyond it. A heading is not itself a calibrated border.
+    neighbor=page.search(r"6\s*\.\s*D\s*\.?\s*COMMUTATION",regex=True,case=False)
+    neighbor_x=[hit["x0"] for hit in neighbor if hit["x0"]>=x1-.5
+                and y0-70<=hit["top"]<=y1+10]
+    max_edge=min(neighbor_x)+3 if neighbor_x else float("inf")
     right_edges=[]
     for edge in page.edges:
-        if edge.get("orientation")=="v" and edge["x0"]>=x1-.5 and edge["top"]<=y0+2 and edge["bottom"]>=y1-2:
+        if edge.get("orientation")=="v" and x1-.5<=edge["x0"]<=max_edge and edge["top"]<=y0+2 and edge["bottom"]>=y1-2:
             right_edges.append(edge["x0"]-3)
     text_edges=[c["x0"]-3 for c in page.chars
                 if c["x0"]>=x1-.5 and c["top"]<y1-.5 and c["bottom"]>y0+.5
