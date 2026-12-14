@@ -687,6 +687,15 @@ def apply_maternity_filing(day,plan,records):
     if label in ("Solo Parent Leave","Wellness Leave","Rehabilitation Privilege") and any(r.get("session")!="full" for r in records):
         # A half-day record must not remove actual attendance or full-day metrics.
         day["rehabilitation_leave_partial" if label=="Rehabilitation Privilege" else "wellness_leave_partial" if label=="Wellness Leave" else "solo_parent_leave_partial"]=True
+        if label=="Rehabilitation Privilege":
+            # A half-time authorization is visible but cannot erase actual work,
+            # excuse the entire day, or silently calculate payroll/undertime.
+            sessions="/".join(sorted({r.get("session","").upper() for r in records if r.get("session") in ("am","pm")}))
+            state="Confirmed" if all(r["status"]=="confirmed" for r in records) else "Scheduled" if all(r["status"]=="scheduled" for r in records) else "Approved"
+            remark=state+" Rehabilitation Privilege ("+sessions+")"
+            if not day.get("remark_issues") and not day.get("travel_order") and not day.get("source_conflicts") and not day.get("aja_periods") and not day.get("sick_leave_records") and day.get("documented_status") in (None,"","ABSENT"):
+                day["display_remark"]=remark
+                day["monitoring"]["remarks"]=remark
         return
     if len(records)!=1 or day.get("has_attendance_entries") or day.get("travel_order") or day.get("aja_periods") or day.get("source_conflicts") or day.get("sick_leave_records") or day.get("remark_issues"):
         issue=label+" / attendance conflict" if label in ("Leave","Mandatory/Forced Leave","Vacation Leave","Rehabilitation Privilege") else "Study Leave / attendance conflict" if label=="Study Leave" else "Special Emergency Leave / attendance conflict" if label=="Special Emergency (Calamity) Leave" else "Wellness Leave / attendance conflict" if label=="Wellness Leave" else "Special Privilege Leave / attendance conflict" if label=="Special Privilege Leave" else "Solo Parent Leave / attendance conflict" if label=="Solo Parent Leave" else "Paternity leave / attendance conflict" if label=="Paternity Leave" else "Maternity leave / attendance conflict"
