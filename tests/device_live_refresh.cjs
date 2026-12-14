@@ -5,9 +5,9 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
+const { JSDOM, VirtualConsole } = require('jsdom');
 
 const root = join(__dirname, '..');
-const source = readFileSync(join(root, 'app/static/app.js'), 'utf8');
 const html = readFileSync(join(root, 'app/index.html'), 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const response = (data, status = 200) => ({ok:status < 400,status,json:async()=>data});
@@ -19,24 +19,37 @@ function statusData(stamp = '2026-11-23 13:25:23', total = 4986) {
       latest_result:'Success — No new records',last_error:''}};
 }
 
-async function app() {
-  const timers = new Map(), listeners = new Map(), calls = [], elements = new Map();
-  let nextTimer = 0, reloads = 0;
-  const document = {hidden:false,activeElement:null,
-    getElementById:id=>elements.get(id),querySelectorAll:()=>[],
-    addEventListener:(name,fn)=>listeners.set(name,fn)};
-  for (const [, id] of html.matchAll(/\bid="([^"]+)"/g)) {
-    const classes = new Set();
-    elements.set(id, {id,textContent:'',innerHTML:'',value:'',disabled:false,
-      classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),
-        contains:x=>classes.has(x),toggle:(x,on)=>on?classes.add(x):classes.delete(x)},
-      addEventListener(){},setAttribute(){},reset(){},focus(){document.activeElement=this;},
-      querySelector(selector){if(selector==='.month-trigger-value')return this.monthLabel||(this.monthLabel={textContent:''});return null;}});
+async function app(t) {
+  const timers = new Map(), calls = [], errors = [];
+  let nextTimer = 0, reloads = 0, hidden = false;
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on('jsdomError', error => {
+    if (/navigation/i.test(error.message)) reloads++;
+    else errors.push(error.message);
+  });
+  // Real HTML, elements, attributes, selectors and dependency scripts.
+  // Only network, timer scheduling, and browser layout APIs are controlled.
+  const dom = new JSDOM(html, {url:'http://ncsc.test/',runScripts:'outside-only',
+    pretendToBeVisual:true,virtualConsole});
+  const {window} = dom, {document} = window;
+  t.after(()=>{dom.window.close();assert.deepEqual(errors,[],'Unexpected DOM errors');});
+  if(document.readyState!=='complete')
+    await new Promise(resolve=>window.addEventListener('load',resolve,{once:true}));
+  Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+  const elements = {get:id=>document.getElementById(id)};
+  // jsdom has no layout engine or native popover state. The production code
+  // falls back to native inputs when showPopover is unavailable.
+  if(typeof window.ResizeObserver!=='function')
+    window.ResizeObserver=class {observe(){} unobserve(){} disconnect(){}};
+  if(typeof window.HTMLElement.prototype.showPopover!=='function'){
+    const matches=window.Element.prototype.matches;
+    window.Element.prototype.matches=function(selector){
+      return selector===':popover-open'?false:matches.call(this,selector);
+    };
   }
   const state = {data:statusData(),statusFetch:null,postFetch:null,registerFetch:null,detailFetch:null};
-  const context = vm.createContext({document,console,Headers,FormData,AbortController,URLSearchParams,
-    window:{history:{replaceState(){}},location:{reload(){reloads++;}},
-      setInterval(){return 1;},addEventListener(){}},
+  Object.assign(window,{Headers,FormData,AbortController,
+    setInterval(){return 1;},clearInterval(){},
     setTimeout:(fn,delay)=>{timers.set(++nextTimer,{fn,delay});return nextTimer;},
     clearTimeout:id=>timers.delete(id),
     fetch:async(path,options)=>{
@@ -51,9 +64,24 @@ async function app() {
       if(path.startsWith('/api/dtr/monitor?'))return state.detailFetch?state.detailFetch():response(detailData());
       throw new Error('Unexpected request: '+path);
     }});
-  vm.runInContext(source,context);
+  const context=dom.getInternalVMContext();
+  // Load deferred dependencies in their real page order up to app.js.
+  // Later portal-specific scripts are covered by the real Chromium tests.
+  let loadedApp=false;
+  for(const script of document.querySelectorAll('script[src]')){
+    const url=new URL(script.src);
+    if(url.origin!==window.location.origin||!url.pathname.startsWith('/static/'))continue;
+    const file=join(root,'app',url.pathname.slice(1));
+    vm.runInContext(readFileSync(file,'utf8'),context,{filename:file});
+    if(url.pathname==='/static/app.js'){loadedApp=true;break;}
+  }
+  assert.ok(loadedApp,'Actual application script was loaded');
+  // The document was already loaded, so invoke the registered initializer once.
   await vm.runInContext('initialize()',context);
   await settle();
+  assert.equal(vm.runInContext('session?.role',context),'admin','Admin initialized successfully');
+  // Pin the fixture month independently of the date CI runs.
+  vm.runInContext("setAttendanceMonth('register-month','2026-11');setAttendanceMonth('detail-month','2026-11')",context);
   const run = code=>vm.runInContext(code,context);
   const statusCalls=()=>calls.filter(x=>x.path==='/api/device/status');
   const tick=async(delay=5000)=>{
@@ -63,16 +91,16 @@ async function app() {
   };
   return {state,calls,elements,timers,document,run,statusCalls,tick,
     reloads:()=>reloads,
-    visible:async value=>{document.hidden=!value;listeners.get('visibilitychange')();await settle();}};
+    visible:async value=>{hidden=!value;document.dispatchEvent(new window.Event('visibilitychange'));await settle();}};
 }
 
-test('diagnostics update after a background import without reload, POST, or editor changes', async()=>{
-  const ui=await app();
+test('diagnostics update after a background import without reload, POST, or editor changes', async t=>{
+  const ui=await app(t);
   await ui.run("navigate('staff')");
   assert.equal(ui.statusCalls().length,1);
   ui.elements.get('code-label').value='Unsaved administrator label';
   ui.elements.get('code-label').focus();
-  ui.elements.get('code-rows').innerHTML='Existing work-code rows';
+  ui.elements.get('code-rows').innerHTML='<tr><td>Existing work-code rows</td></tr>';
   ui.state.data=statusData('2026-11-23 13:26:23',4987);
   ui.state.data.attendance_sync.last_inserted=1;
   ui.state.data.attendance_sync.latest_result='Success — 1 new record';
@@ -82,14 +110,14 @@ test('diagnostics update after a background import without reload, POST, or edit
   assert.equal(ui.elements.get('lan-sync').textContent,'On · every 60 seconds');
   assert.equal(ui.elements.get('code-label').value,'Unsaved administrator label');
   assert.equal(ui.document.activeElement.id,'code-label');
-  assert.equal(ui.elements.get('code-rows').innerHTML,'Existing work-code rows');
+  assert.equal(ui.elements.get('code-rows').innerHTML,'<tr><td>Existing work-code rows</td></tr>');
   assert.equal(ui.calls.filter(x=>x.path==='/api/work-codes').length,1);
   assert.equal(ui.calls.filter(x=>(x.method||'GET')!=='GET').length,0);
   assert.equal(ui.reloads(),0);
 });
 
-test('hidden tabs pause requests and refresh immediately on return', async()=>{
-  const ui=await app();
+test('hidden tabs pause requests and refresh immediately on return', async t=>{
+  const ui=await app(t);
   await ui.run("navigate('staff')");
   await ui.visible(false);
   assert.equal(await ui.tick(),false);
@@ -102,8 +130,8 @@ test('hidden tabs pause requests and refresh immediately on return', async()=>{
   assert.equal(ui.statusCalls().length,3);
 });
 
-test('leaving the page or logging out cancels refreshes; re-entry starts one timer', async()=>{
-  const ui=await app();
+test('leaving the page or logging out cancels refreshes; re-entry starts one timer', async t=>{
+  const ui=await app(t);
   await ui.run("navigate('staff')");
   await ui.run("navigate('employees')");
   assert.equal(await ui.tick(),false);
@@ -114,8 +142,8 @@ test('leaving the page or logging out cancels refreshes; re-entry starts one tim
   assert.equal(await ui.tick(),false);
 });
 
-test('slow status requests never overlap', async()=>{
-  const ui=await app();
+test('slow status requests never overlap', async t=>{
+  const ui=await app(t);
   await ui.run("navigate('staff')");
   let finish;
   ui.state.statusFetch=()=>new Promise(resolve=>{finish=resolve;});
@@ -131,8 +159,8 @@ test('slow status requests never overlap', async()=>{
   assert.equal([...ui.timers.values()].filter(x=>x.delay===5000).length,1);
 });
 
-test('late responses from an old page cannot repaint diagnostics', async()=>{
-  const ui=await app();
+test('late responses from an old page cannot repaint diagnostics', async t=>{
+  const ui=await app(t);
   await ui.run("navigate('staff')");
   let finish,signal;
   ui.state.statusFetch=options=>{
@@ -148,14 +176,14 @@ test('late responses from an old page cannot repaint diagnostics', async()=>{
   assert.equal(await ui.tick(),false);
 });
 
-test('temporary failures keep the last result, retry quietly, and recover', async()=>{
-  const ui=await app();
+test('temporary failures keep the last result, retry quietly, and recover', async t=>{
+  const ui=await app(t);
   await ui.run("navigate('staff')");
   ui.state.statusFetch=()=>Promise.reject(new Error('offline'));
   await ui.tick();
   assert.equal(ui.elements.get('lan-last-sync').textContent,'2026-11-23 13:25:23');
   assert.match(ui.elements.get('lan-live-status').textContent,/Retrying automatically/);
-  assert.equal(ui.elements.get('toast').textContent,'');
+  assert.equal(ui.elements.get('toast-message').textContent,'');
   ui.state.statusFetch=null;
   ui.state.data=statusData('2026-11-23 13:29:23');
   await ui.tick();
@@ -163,8 +191,8 @@ test('temporary failures keep the last result, retry quietly, and recover', asyn
   assert.match(ui.elements.get('lan-live-status').textContent,/updates automatically/);
 });
 
-test('session expiration stops polling and returns to login', async()=>{
-  const ui=await app();
+test('session expiration stops polling and returns to login', async t=>{
+  const ui=await app(t);
   await ui.run("navigate('staff')");
   ui.state.statusFetch=()=>response({detail:'Sign in required'},401);
   await ui.tick();
@@ -173,8 +201,8 @@ test('session expiration stops polling and returns to login', async()=>{
   assert.equal(await ui.tick(),false);
 });
 
-test('a hung request times out, preserves the display, and retries', async()=>{
-  const ui=await app();
+test('a hung request times out, preserves the display, and retries', async t=>{
+  const ui=await app(t);
   await ui.run("navigate('staff')");
   let signal;
   ui.state.statusFetch=options=>{
@@ -195,8 +223,8 @@ test('a hung request times out, preserves the display, and retries', async()=>{
   assert.equal(ui.statusCalls().length,3);
 });
 
-test('live status does not re-enable the manual button during an import', async()=>{
-  const ui=await app();
+test('live status does not re-enable the manual button during an import', async t=>{
+  const ui=await app(t);
   await ui.run("navigate('staff')");
   let finish;
   ui.state.postFetch=()=>new Promise(resolve=>{finish=resolve;});
@@ -219,56 +247,56 @@ function detailData(time='08:00:07', month='2026-11'){
       review:{version:1,undertime_minutes:null,remark:'',activity_type:'',activity_reference:''}}]};
 }
 
-test('monthly attendance updates quietly and retains the table scroll position',async()=>{
-  const ui=await app();
+test('monthly attendance updates quietly and retains the table scroll position',async t=>{
+  const ui=await app(t);
   await ui.run("openEmployee('1')");
   ui.elements.get('daily-table-wrap').scrollTop=230;
   ui.state.detailFetch=()=>response(detailData('08:01:09'));
-  assert.equal(await ui.tick(10000),true);
+  assert.equal(await ui.tick(60000),true);
   assert.match(ui.elements.get('daily-rows').innerHTML,/08:01/);
   assert.equal(ui.elements.get('daily-table-wrap').scrollTop,230);
   assert.equal(ui.calls.filter(x=>(x.method||'GET')!=='GET').length,0);
   assert.equal(ui.reloads(),0);
 });
 
-test('attendance refresh pauses for an open editor and while the tab is hidden',async()=>{
-  const ui=await app();
+test('attendance refresh pauses for an open editor and while the tab is hidden',async t=>{
+  const ui=await app(t);
   await ui.run("openEmployee('1')");
   const before=ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length;
-  ui.document.querySelectorAll=selector=>selector==='dialog[open]'?[{}]:[];
+  ui.elements.get('day-review-dialog').setAttribute('open','');
   ui.elements.get('review-remark').value='Unsaved review';
-  await ui.tick(10000);
+  await ui.tick(60000);
   assert.equal(ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length,before);
   assert.equal(ui.elements.get('review-remark').value,'Unsaved review');
   await ui.visible(false);
-  assert.equal(await ui.tick(10000),false);
-  ui.document.querySelectorAll=()=>[];
+  assert.equal(await ui.tick(60000),false);
+  ui.elements.get('day-review-dialog').removeAttribute('open');
   await ui.visible(true);
   assert.equal(ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length,before+1);
 });
 
-test('late monthly responses cannot replace another month or a closed employee view',async()=>{
-  const ui=await app();
+test('late monthly responses cannot replace another month or a closed employee view',async t=>{
+  const ui=await app(t);
   await ui.run("openEmployee('1')");
   let finish;
   ui.state.detailFetch=()=>new Promise(resolve=>{finish=resolve;});
-  await ui.tick(10000);
+  await ui.tick(60000);
   ui.elements.get('detail-month').value='2026-12';
-  ui.elements.get('daily-rows').innerHTML='New month display';
+  ui.elements.get('daily-rows').innerHTML='<tr><td>New month display</td></tr>';
   finish(response(detailData('09:00:00')));await settle();
-  assert.equal(ui.elements.get('daily-rows').innerHTML,'New month display');
+  assert.equal(ui.elements.get('daily-rows').innerHTML,'<tr><td>New month display</td></tr>');
   await ui.run("navigate('staff')");
-  assert.equal(await ui.tick(10000),false);
+  assert.equal(await ui.tick(60000),false);
 });
 
-test('attendance refresh retains evidence through temporary errors and retries',async()=>{
-  const ui=await app();
+test('attendance refresh retains evidence through temporary errors and retries',async t=>{
+  const ui=await app(t);
   await ui.run("openEmployee('1')");
   const before=ui.elements.get('daily-rows').innerHTML;
   ui.state.detailFetch=()=>{throw new Error('Temporary connection failure');};
-  await ui.tick(10000);
+  await ui.tick(60000);
   assert.equal(ui.elements.get('daily-rows').innerHTML,before);
   ui.state.detailFetch=()=>response(detailData('08:02:10'));
-  await ui.tick(10000);
+  await ui.tick(60000);
   assert.match(ui.elements.get('daily-rows').innerHTML,/08:02/);
 });
