@@ -1028,7 +1028,24 @@ def get_leave(reference, code=None):
         if row is not None and row["leave_type"]=="Rehabilitation Privilege":
             state.update(paternity_list_metadata(con,row,calculation))
         if row is not None and row["leave_type"]=="Rehabilitation Privilege" and code is None:
+            if row["status"] in ("pending","recommended"):
+                state["rehabilitation_prior_filings"]=rehabilitation_prior_filings(con,row,calculation.get("rehabilitation_accident_date"))
+                try:
+                    preview=verify_rehabilitation(con,row,calculation)
+                    state["rehabilitation_review"]={"ready":True}
+                    if state["can_approve_and_complete"] and preview.get("working_days") is None:
+                        state["rehabilitation_review"]={"ready":False,"error":"Reconcile the official work calendar before approving and confirming utilization."}
+                except HTTPException as exc:
+                    state["rehabilitation_review"]={"ready":False,"error":exc.detail}
             if state["can_confirm_utilization"]:
+                try:
+                    preview=verify_rehabilitation(con,row,calculation)
+                    state["rehabilitation_outcome_ready"]=preview.get("working_days") is not None
+                    if not state["rehabilitation_outcome_ready"]:
+                        state["rehabilitation_outcome_error"]="Reconcile the official work calendar before confirming rehabilitation utilization."
+                except HTTPException as exc:
+                    state["rehabilitation_outcome_ready"]=False
+                    state["rehabilitation_outcome_error"]=exc.detail
                 state["rehabilitation_date_options"]=calculation.get("chargeable_dates") or []
                 state["rehabilitation_attendance_conflicts"]=sick_attendance_conflicts(con,row,state["rehabilitation_date_options"])
             if state["can_approve_and_complete"]:
@@ -1530,6 +1547,32 @@ def resolve_leave_outcome(reference,payload,actor):
                        VALUES(?,?,?,?,?)""",(reference,"hr",actor,event,payload.note))
     return get_leave(reference)
 
+def rehabilitation_prior_filings(con,row,accident):
+    """Authorized HR review evidence across years and archive states, not an annual balance."""
+    results=[]
+    for prior in con.execute("""SELECT a.reference,a.start_date,a.end_date,a.session,a.status,c.calculation_json,
+        EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS used
+        FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
+        WHERE a.employee_code=? AND a.leave_type='Rehabilitation Privilege' AND a.reference<>?
+        AND a.status IN ('pending','recommended','approval_recorded')
+        ORDER BY a.start_date,a.reference""",(row["employee_code"],row["reference"])):
+        try:
+            calc=json.loads(prior["calculation_json"] or "{}")
+        except (TypeError,ValueError):
+            calc={}
+        if not isinstance(calc,dict):
+            calc={}
+        previous_accident=calc.get("rehabilitation_accident_date")
+        related="same_accident_date" if accident and previous_accident==accident else "different_accident_date" if previous_accident else "unverified"
+        dates=calc.get("verified_utilization_dates") if prior["used"] else calc.get("chargeable_dates")
+        amount=len(dates)*(1 if prior["session"]=="full" else .5) if isinstance(dates,list) and dates and len(dates)==len(set(dates)) else None
+        results.append({"reference":prior["reference"],"start_date":prior["start_date"],"end_date":prior["end_date"],
+                        "session":prior["session"],"relation":related,
+                        "status":"utilization_confirmed" if prior["used"] else prior["status"],
+                        "working_days":amount,"verified":bool(calc.get("rehabilitation_verified"))})
+    return results
+
+
 def verify_rehabilitation(con,row,saved):
     check_filing_eligibility(con,row["employee_code"],"Rehabilitation Privilege")
     try:
@@ -1693,7 +1736,9 @@ def review_leave(reference,payload,actor):
         if payload.action=="record_approved" and row["leave_type"]=="Rehabilitation Privilege":
             if not payload.supporting_documents_verified:
                 raise HTTPException(422,"Verify rehabilitation eligibility, the medical recommendation, the cumulative authorized duration and supporting documents.")
-            store_completed_calculation(con,reference,verify_rehabilitation(con,row,calculation_for_row(con,row)))
+            verified=verify_rehabilitation(con,row,calculation_for_row(con,row))
+            verified["rehabilitation_prior_reviewed"]=[p["reference"] for p in rehabilitation_prior_filings(con,row,verified["rehabilitation_accident_date"])]
+            store_completed_calculation(con,reference,verified)
         if payload.action=="record_approved" and row["leave_type"]=="Study Leave":
             check_filing_eligibility(con,row["employee_code"],"Study Leave")
             try:
