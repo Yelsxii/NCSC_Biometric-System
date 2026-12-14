@@ -92,7 +92,7 @@ class CreditTests(unittest.TestCase):
         import json
         self.con.executescript("""
         DROP TABLE leave_applications;
-        CREATE TABLE leave_applications(reference TEXT,employee_code TEXT,leave_type TEXT,details TEXT,start_date TEXT,end_date TEXT,status TEXT);
+        CREATE TABLE leave_applications(reference TEXT,employee_code TEXT,leave_type TEXT,details TEXT,start_date TEXT,end_date TEXT,status TEXT,session TEXT DEFAULT 'full');
         CREATE TABLE IF NOT EXISTS leave_computations(reference TEXT,calculation_json TEXT);
         """)
         rows=[
@@ -103,7 +103,7 @@ class CreditTests(unittest.TestCase):
             ("R","1","Rehabilitation Privilege","","2026-12-01","2026-12-10","recommended"),
             ("W","1","Others","Wellness Leave","2026-12-01","2026-12-02","approval_recorded"),
             ("X","2","Maternity Leave","","2026-12-01","2027-03-15","approval_recorded")]
-        self.con.executemany("INSERT INTO leave_applications VALUES (?,?,?,?,?,?,?)",rows)
+        self.con.executemany("INSERT INTO leave_applications(reference,employee_code,leave_type,details,start_date,end_date,status) VALUES (?,?,?,?,?,?,?)",rows)
         self.con.execute("INSERT INTO leave_computations VALUES (?,?)",("P",json.dumps({"version":"v1","mode":"working","working_days":7,"working_days_provisional":False})))
         def groups(year,day):
             return {r["key"]:r for r in case_benefits(self.con,"1",year,through=day)}
@@ -128,6 +128,9 @@ class CreditTests(unittest.TestCase):
         self.assertIsNone(g["study"]["filings"][0]["calendar_days"])
         self.assertEqual(g["rehabilitation"]["status"],"recommended")
         self.assertEqual(g["other"]["status"],"as_applicable")
+        self.assertEqual(g["vawc"]["annual_context"]["remaining"],10)
+        self.assertFalse(g["vawc"]["annual_context"]["verified"])
+        self.assertEqual(g["vawc"]["status"],"as_applicable")
         self.assertEqual(groups(2027,date(2027,3,16))["maternity"]["status"],"period_ended")
         self.con.execute("INSERT INTO leave_application_events(reference,action,actor_kind) VALUES ('M','archived','employee')")
         g=groups(2026,date(2026,12,7))
