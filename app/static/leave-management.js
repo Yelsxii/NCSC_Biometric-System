@@ -1151,6 +1151,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         card.className="lc-case-card";
         card.classList.toggle("lc-case-has-filings",!!current||!!obligation);
         if(group.key==="study")card.classList.add("lc-study-case-card");
+        const annualVawc=group.key==="vawc"?group.annual_context:null;
+        const vawcActivity=annualVawc&&(annualVawc.used>0||annualVawc.reserved>0||annualVawc.needs_reconciliation);
         card.dataset.state=displayState;
         head.className="lc-case-card-head";
         name.className="lc-case-name";name.textContent=group.label;head.append(name);
@@ -1195,6 +1197,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
             summary.append(duration,progress);
           }
           card.append(summary);
+        }
+        if(vawcActivity){
+          const summary=document.createElement("span"),value=document.createElement("strong"),note=document.createElement("small");
+          summary.className="lc-case-record lc-case-current";value.className="lc-case-ref";
+          const ctx=annualVawc;
+          value.textContent=ctx.needs_reconciliation?"Records need reconciliation":adjustmentDays(ctx.used)+" used · "+adjustmentDays(ctx.reserved)+" reserved";
+          note.textContent=ctx.needs_reconciliation?"Verify prior annual availments privately.":group.year_ended?"No carryover to the following year.":adjustmentDays(ctx.remaining)+" estimated unreserved · Subject to eligibility";
+          summary.append(value,note);card.append(summary);card.classList.add("lc-case-has-filings");
         }
         if(obligation){
           const summary=document.createElement("span");
