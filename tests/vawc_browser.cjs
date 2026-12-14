@@ -30,6 +30,9 @@ const net=require('node:net');
     '    con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",("987654","Fictional VAWC Tester","Test Division"))',
     '    con.execute("INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by) VALUES(?,?,?,?,?,?)",("987654","Fictional","Tester","Permanent","Officer",actor))',
     '    con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",("987654","qa-employee",pw))',
+    '    con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",("987655","Fictional Other Tester","Test Division"))',
+    '    con.execute("INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by) VALUES(?,?,?,?,?,?)",("987655","Other","Tester","Permanent","Officer",actor))',
+    '    con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",("987655","qa-other",pw))',
     '    if os.environ["QA_LEAVE_BUCKET"] not in ("emergency","vacation"): con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654",os.environ["QA_LEAVE_BUCKET"],2026,5000,"2026-07-31","Fictional baseline",actor))',
     '    con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654","sick",0,330968,"2026-07-31","Fictional SL baseline",actor))',
     '    con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654","vacation",0,321968,"2026-07-31","Fictional VL baseline",actor))',
@@ -249,6 +252,28 @@ const net=require('node:net');
         await nav();
       };
       const first=await submit();await check(0,2);
+      const anonymous=await request.newContext({baseURL:base});
+      const other=await request.newContext({baseURL:base});
+      try{
+        assert.equal((await anonymous.get('/api/leave/applications/'+first.reference)).status(),401);
+        assert.equal((await anonymous.get(ep+'/'+first.reference+'/document')).status(),401);
+        const otherLogin=await json(await other.post('/api/employee-portal/login',{data:{username:'qa-other',password}}));
+        const otherHeaders={'X-CSRF-Token':otherLogin.csrf};
+        assert.equal((await other.get(ep+'/'+first.reference)).status(),404);
+        assert.equal((await other.get(ep+'/'+first.reference+'/document?download_ready=true')).status(),404);
+        assert.equal((await other.post(ep+'/'+first.reference+'/cancel',{headers:otherHeaders,data:{expected_status:'pending'}})).status(),404);
+        assert.equal((await other.get('/api/leave/applications/'+first.reference)).status(),401);
+        assert.equal((await json(await other.get(ep))).applications.length,0);
+        const ownResponse=await employee.get(ep+'/'+first.reference);
+        assert.ok(ownResponse.headers()['cache-control'].includes('no-store'));
+        const ownDetail=await json(ownResponse);
+        assert.equal(ownDetail.reference,first.reference);
+        assert.equal(ownDetail.vawc_review,undefined);
+        assert.equal(ownDetail.details,'');
+        const listResponse=await page.request.get(base+'/api/leave/applications');
+        assert.ok(listResponse.headers()['cache-control'].includes('no-store'));
+      }finally{await anonymous.dispose();await other.dispose();}
+      console.log('VAWC confidential ownership, authentication, cancellation access and no-store checks passed.');
       assert.equal((await review(first.reference,'record_approved',{signed_decision_verified:true})).status(),422);
       await nav();await filter('all');await open(first.reference,'For approval');
       await page.locator('#leave-certification-verified').check();
@@ -382,6 +407,35 @@ const net=require('node:net');
       await voidFiling(extra.reference);await check(8,0);
       await voidFiling(original.reference);await check(0,0);
       console.log('VAWC mixed approval, original reservation, early posting block, released basic reallocation, exact split and linked reversal passed.');
+      const cancel=ref=>employee.post(ep+'/'+ref+'/cancel',{headers:eh});
+      const pending=await submit();await check(0,2);
+      await json(await cancel(pending.reference));await check(0,0);
+      assert.equal((await own(pending.reference)).status,'cancelled');
+      const returned=await submit();
+      await json(await review(returned.reference,'return',{note:'Correct requested dates.'}));await check(0,0);
+      const denied=await submit();
+      await json(await review(denied.reference,'record_disapproved',{signed_decision_verified:true}));await check(0,0);
+      const approved=await submit();
+      await json(await review(approved.reference,'record_approved',{signed_decision_verified:true,supporting_documents_verified:true}));
+      await check(0,2);await dtr(['01','03']);
+      await json(await cancel(approved.reference));
+      assert.equal((await own(approved.reference)).cancellation_requested,true);
+      await check(0,2);
+      assert.equal((await review(approved.reference,'confirm_utilization',{utilization_verified:true})).status(),409);
+      await json(await review(approved.reference,'decline_cancellation',{utilization_verified:true}));
+      assert.equal((await own(approved.reference)).cancellation_requested,false);await check(0,2);
+      await json(await cancel(approved.reference));
+      await json(await review(approved.reference,'approve_cancellation',{utilization_verified:true}));
+      await check(0,0);await dtr([]);
+      const annual=await submit();
+      await json(await review(annual.reference,'record_approved',{signed_decision_verified:true,supporting_documents_verified:true,utilization_verified:true}));
+      const register=async year=>json(await page.request.get(base+'/api/leave/credits?employee_code='+employeeCode+'&year='+year));
+      const current=(await register(2026)).case_benefits.find(g=>g.key==='vawc').annual_context;
+      assert.deepEqual([current.used,current.reserved,current.remaining,current.verified],[2,0,8,false]);
+      const next=(await register(2027)).case_benefits.find(g=>g.key==='vawc').annual_context;
+      assert.deepEqual([next.used,next.reserved,next.remaining,next.verified],[0,0,10,false]);
+      await voidFiling(annual.reference);await check(0,0);
+      console.log('VAWC pending cancellation, return, disapproval, approved cancellation/decline, DTR and annual Credits register checks passed.');
     }
     assert.deepEqual(errors,[],'Unhandled browser errors: '+errors.join(' | '));
     console.log('VAWC employee picker, confidential filing guidance, estimate display and type reset passed.');
