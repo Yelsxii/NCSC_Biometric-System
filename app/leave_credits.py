@@ -812,7 +812,7 @@ def case_benefits(con,code,year,*,through=None):
     labels={label:key for key,label in CASE_BENEFITS}
     rows=con.execute("""SELECT a.reference,a.leave_type,a.details,a.start_date,a.end_date,a.status,
         c.calculation_json FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
-        WHERE a.employee_code=? AND (a.leave_type IN ('Paternity Leave','Study Leave') OR (a.start_date<=? AND a.end_date>=?))
+        WHERE a.employee_code=? AND (a.leave_type IN ('Paternity Leave','Study Leave','Rehabilitation Privilege') OR (a.start_date<=? AND a.end_date>=?))
         ORDER BY a.start_date DESC,a.end_date DESC,a.rowid DESC""",(code,end,start))
     for row in rows:
         label=row["leave_type"]
@@ -894,6 +894,24 @@ def case_benefits(con,code,year,*,through=None):
                 case["paternity_review_required"]=not bool(pcalc.get("paternity_verified"))
             except (ValueError,TypeError,AttributeError):
                 case["paternity_review_required"]=True
+        if key=="rehabilitation":
+            try:
+                rehab=json.loads(row["calculation_json"] or "{}")
+            except (TypeError,ValueError):
+                rehab={}
+            if status=="approval_recorded" and not rehab.get("rehabilitation_verified"):
+                case["needs_verification"]=True
+                if case["status"] not in ("cancellation_requested","utilization_confirmed"):
+                    case["status"]="needs_review"
+            elif rehab.get("rehabilitation_verified") and status=="approval_recorded":
+                if case["status"]=="utilization_confirmed":
+                    case["working_days"]=rehab.get("verified_utilization_days")
+                    case["nonaccrual_dates"]=rehab.get("rehabilitation_nonaccrual_dates",[])
+                    case["nonaccrual_session"]=rehab.get("rehabilitation_nonaccrual_session")
+                else:
+                    case["working_days"]=rehab.get("working_days")
+                    case["working_days_provisional"]=rehab.get("working_days_provisional",True)
+            case["no_ordinary_credit_charge"]=True
         if key=="study":
             # Match the authoritative filing lifecycle. Never treat a completed
             # contract as a new annual grant or an unverified balance.
@@ -930,6 +948,10 @@ def case_benefits(con,code,year,*,through=None):
     groups["vawc"]["annual_context"]=vawc_record_context(con,code,year)
     groups["vawc"]["year_ended"]=year<through.year
     groups["study"]["lifetime"]=True
+    rehab=groups["rehabilitation"]
+    rehab["lifetime"]=True
+    rehab["nonaccrual_periods"]=[{"reference":f["reference"],"dates":f["nonaccrual_dates"],"session":f["nonaccrual_session"]}
+        for f in rehab["filings"] if f.get("nonaccrual_dates") and f["status"]=="utilization_confirmed"]
     paternity=groups["paternity"]
     paternity["lifetime"]=True
     paternity["delivery_cases"]=[]
