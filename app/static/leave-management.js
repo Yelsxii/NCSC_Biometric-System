@@ -3081,14 +3081,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   let formPages=[],formCanExport=false,formPreviewEpoch=0,formScale=.75,formRef="",formVersion="",printFrame=null,printLoading=false,downloadLoading=false;
   function clearLeavePrint(){printFrame?.remove();printFrame=null;}
   function syncLeavePreviewControls(){
-    const ready=formPages.length===2;
+    const ready=formPages.length>=2;
     for(const id of ["leave-form-zoom-out","leave-form-zoom-in","leave-form-zoom-fit"])$(id).disabled=busy||!ready;
     if(!admin){const allowed=ready&&formCanExport&&!!selected;const locked=busy||!allowed||printLoading||downloadLoading;$("leave-form-print").disabled=locked;$("leave-form-download").disabled=locked;$("leave-form-print").title=allowed?"Print Leave Form on Folio paper":"Unavailable for closed filings or pending cancellations";$("leave-form-download").title=allowed?"Download PDF":"Unavailable for closed filings or pending cancellations";$("leave-form-download").setAttribute("aria-busy",String(downloadLoading));}
     $("leave-form-retry").disabled=busy;
   }
   function closeLeavePreview(){
     formPreviewEpoch++;clearLeavePrint();printLoading=false;downloadLoading=false;
-    formCanExport=false;formPages=[];formRef="";formVersion="";pagesHost.hidden=true;paper.removeAttribute("src");backPaper.removeAttribute("src");
+    formCanExport=false;formPages=[];formRef="";formVersion="";pagesHost.hidden=true;paper.removeAttribute("src");backPaper.removeAttribute("src");pagesHost.querySelectorAll("[data-leave-date-attachment]").forEach(el=>el.remove());
     preview.classList.remove("is-loading","is-refreshing","preview-failed");
     $("leave-form-preview-loading").hidden=true;$("leave-form-preview-zoom").hidden=true;
     $("leave-form-preview-error").hidden=true;$("leave-form-preview-warnings").hidden=true;$("leave-form-preview-warnings").textContent="";$("leave-form-retry").hidden=true;
@@ -3102,15 +3102,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(width>0&&height>0)fitScale=Math.max(.12,Math.min(width/816,height/1248,1));
     }
     const zoom=formScale??fitScale;
-    for(const page of [paper,backPaper]){page.style.width=Math.round(816*zoom)+"px";page.style.height=Math.round(1248*zoom)+"px";}
+    for(const page of pagesHost.querySelectorAll("img")){page.style.width=Math.round(816*zoom)+"px";page.style.height=Math.round(1248*zoom)+"px";}
     $("leave-form-zoom-value").textContent=Math.round(zoom*100)+"%";
     $("leave-form-zoom-fit").setAttribute("aria-pressed",String(formScale===null));
   }
   let fitScale=.75;
   function showLeavePages(){
-    if(formPages.length!==2)return;
+    if(formPages.length<2)return;
+    pagesHost.querySelectorAll("[data-leave-date-attachment]").forEach(el=>el.remove());
     paper.src="data:image/png;base64,"+formPages[0];
     backPaper.src="data:image/png;base64,"+formPages[1];
+    for(let i=2;i<formPages.length;i++){const img=document.createElement("img");img.dataset.leaveDateAttachment="true";img.alt="Supplemental selected dates, page "+(i-1);img.src="data:image/png;base64,"+formPages[i];pagesHost.append(img);}
     pagesHost.hidden=false;
     stage.scrollTop=0;stage.scrollLeft=0;applyLeaveZoom();requestAnimationFrame(applyLeaveZoom);syncLeavePreviewControls();
   }
@@ -3132,7 +3134,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const result=outcome.value;
       if(epoch!==formPreviewEpoch||owner!==identity()||!preview.open||selected?.reference!==ref)return;
       if(result.filing&&JSON.stringify(result.filing)!==JSON.stringify(selected))throw Error("This filing changed. Close and reopen the application to view its current document.");
-      if(!Array.isArray(result.previews)||result.previews.length!==2)throw Error("Expected two original Folio pages.");
+      if(!Array.isArray(result.previews)||result.previews.length<2)throw Error("Expected both original Folio pages.");
       formPages=result.previews;formVersion=result.version||"";
       preview.classList.remove("is-loading","is-refreshing");loading.hidden=true;
       $("leave-form-preview-zoom").hidden=false;
@@ -3155,7 +3157,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const archived=rows.some(r=>r.reference===ref&&r.archived);
       if(admin&&selected.leave_type==="Study Leave"&&activeReview)routine.add("Check the applicable clearance requirements on the original form.");
       const exceptions=(result.warnings||[]).filter(w=>!routine.has(w)&&!archived&&(
-        activeReview||(selected.status==="approval_recorded"&&(/too long for its original field|Position requires a shorter HR-approved designation|could not be positioned safely|^Working-day count unavailable/i.test(w)))
+        activeReview||(selected.status==="approval_recorded"&&(/too long for its original field|Position requires a shorter HR-approved designation|could not be positioned safely|^Working-day count unavailable|supplemental date sheet/i.test(w)))
       )).map(conciseLeaveNote);
       const notice=$("leave-form-preview-warnings");
       notice.replaceChildren(...exceptions.map(message=>{
@@ -3169,7 +3171,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   if(!admin){
     $("leave-form-download").addEventListener("click",async()=>{
-      if(busy||!formCanExport||!selected||!identity()||formPages.length!==2||printLoading||downloadLoading)return;
+      if(busy||!formCanExport||!selected||!identity()||formPages.length<2||printLoading||downloadLoading)return;
       const owner=identity(),epoch=formPreviewEpoch,ref=formRef;
       downloadLoading=true;syncLeavePreviewControls();
       try{
@@ -3182,13 +3184,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       finally{if(epoch===formPreviewEpoch){downloadLoading=false;syncLeavePreviewControls();}}
     });
     $("leave-form-print").addEventListener("click",async()=>{
-      if(busy||!formCanExport||!selected||!identity()||formPages.length!==2||printFrame||printLoading||downloadLoading)return;
+      if(busy||!formCanExport||!selected||!identity()||formPages.length<2||printFrame||printLoading||downloadLoading)return;
       const owner=identity(),epoch=formPreviewEpoch,button=$("leave-form-print");printLoading=true;syncLeavePreviewControls();
       try{
         const fresh=await request(listPath+"/"+encodeURIComponent(formRef)+"/document?print_ready=true");
         if(owner!==identity()||epoch!==formPreviewEpoch||!preview.open)return;
         if(fresh.version!==formVersion)throw Error("This filing changed. Close and reopen its preview before printing.");
-        if(!Array.isArray(fresh.previews)||fresh.previews.length!==2)throw Error("Expected two Folio pages.");
+        if(!Array.isArray(fresh.previews)||fresh.previews.length!==formPages.length)throw Error("The document page count changed. Reopen the preview.");
         const frame=document.createElement("iframe");printFrame=frame;frame.className="aja-print-frame";frame.title="Printable leave form";frame.setAttribute("aria-hidden","true");frame.tabIndex=-1;document.body.append(frame);
         const doc=frame.contentDocument;doc.open();
         doc.write('<!doctype html><html><head><meta charset="utf-8"><title>Application for Leave</title><style>@page{size:215.9mm 330.2mm;margin:0}html,body{margin:0;padding:0;width:215.9mm;background:#fff}img{display:block;width:215.9mm;height:330.2mm;object-fit:contain;break-inside:avoid;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}</style></head><body></body></html>');doc.close();
