@@ -678,6 +678,94 @@ def maternity_filing_days(con,employee_code,start,end,today):
     return records
 
 
+def apply_rehabilitation_half_time(day,plan,records):
+    """Apply signed AM/PM absence only to derived attendance, never punches.
+
+    The standard AM/PM split is not a general medical-hours conversion.
+    Nonstandard shifts, contradictory attendance and incomplete remaining
+    evidence require HR review rather than an inferred payroll charge.
+    """
+    from app.work_calendar import duration, intersection, subtract_ranges, minute, now_local
+    day["rehabilitation_leave_partial"]=True
+    sessions={r.get("session") for r in records}
+    metrics=day["monitoring"]
+    state="Confirmed" if all(r["status"]=="confirmed" for r in records) else "Scheduled" if all(r["status"]=="scheduled" for r in records) else "Approved"
+    remark=state+" Rehabilitation Privilege ("+"/".join(sorted(s.upper() for s in sessions if s in ("am","pm")))+")"
+    if (any(r.get("label")!="Rehabilitation Privilege" for r in records) or
+        len(sessions)!=1 or not sessions<= {"am","pm"} or len(records)!=1 or
+        day.get("travel_order") or day.get("source_conflicts") or day.get("aja_periods") or
+        day.get("sick_leave_records") or day.get("leave_status") or
+        day.get("remark_issues") or day.get("documented_status") not in (None,"","ABSENT")):
+        if not day.get("remark_issues"):
+            day["remark_issues"]=["Rehabilitation Privilege / attendance conflict"]
+            day["display_remark"]=day["remark_issues"][0]
+        return
+    day["display_remark"]=remark
+    metrics["remarks"]=remark
+    if state=="Scheduled" or day.get("is_future"):
+        return
+    session=next(iter(sessions))
+    required=plan.get("required",[])
+    scheduled=plan.get("scheduled",required)
+    morning=intersection(scheduled,[(0,720)])
+    afternoon=intersection(scheduled,[(780,1440)])
+    # Only an ordinary equal-half schedule can safely use the existing AM/PM
+    # controls. Modified or compressed work schedules may need a signed,
+    # separately reconciled medical-hours arrangement.
+    ordinary=(duration(morning)==duration(afternoon)>0 and
+              duration(morning)+duration(afternoon)==duration(scheduled) and
+              not plan.get("wfh"))
+    authorized=intersection(required,[(0,720)] if session=="am" else [(780,1440)])
+    remaining=subtract_ranges(required,authorized)
+    day["rehabilitation_authorized_minutes"]=duration(authorized)
+    day["rehabilitation_remaining_minutes"]=duration(remaining)
+    # Retain explicit HR undertime evidence, but don't present it as a newly
+    # recomputed number until an overlapping signed leave is reconciled.
+    reviewed=day.get("review",{}).get("undertime_minutes") is not None
+    if not ordinary or not authorized or reviewed:
+        metrics.update(undertime_seconds=None,undertime_origin="rehabilitation_review",overtime_seconds=None)
+        day["display_remark"]=metrics["remarks"]=remark+" · for review"
+        return
+    now=now_local()
+    closed=day["date"]<now.date().isoformat() or (day["date"]==now.date().isoformat() and
+        minute(now.strftime("%H:%M"))>=max(b for a,b in required))
+    if not closed:
+        metrics.update(undertime_seconds=None,undertime_origin="rehabilitation_review")
+        return
+    slots=day.get("display_slots",{})
+    leave_keys=("am_in","am_out") if session=="am" else ("pm_in","pm_out")
+    duty_keys=("pm_in","pm_out") if session=="am" else ("am_in","am_out")
+    def pair(keys):
+        a,b=(slots.get(k) for k in keys)
+        if not a or not b:
+            return []
+        try:
+            lo=minute(a["happened_at"][11:16]);hi=minute(b["happened_at"][11:16])
+            return [(lo,hi)] if lo<hi else []
+        except (TypeError,ValueError,KeyError):
+            return []
+    if duration(intersection(authorized,pair(leave_keys)))>0:
+        issue="Rehabilitation Privilege / attendance conflict"
+        day["remark_issues"]=[issue]
+        day["display_remark"]=metrics["remarks"]=issue
+        metrics.update(undertime_seconds=None,undertime_origin="rehabilitation_review",overtime_seconds=None)
+        return
+    covered=pair(duty_keys)
+    # Do not treat absence of punches as proven absence or invent an endpoint.
+    if remaining and not covered:
+        metrics.update(undertime_seconds=None,undertime_origin="rehabilitation_review",overtime_seconds=None)
+        day["display_remark"]=metrics["remarks"]=remark+" · attendance for review"
+        day["missing_entries"]=[label for key,label in zip(duty_keys,("PM In","PM Out") if session=="am" else ("AM In","AM Out")) if not slots.get(key)]
+        return
+    actual=duration(intersection(remaining,covered))
+    deficit=max(0,duration(remaining)-actual)
+    metrics.update(undertime_seconds=deficit*60,undertime_origin="rehabilitation_adjusted",
+                   overtime_seconds=None,complete=True)
+    day["missing_entries"]=[]
+    # total_seconds and source slots remain actual evidence. Authorized
+    # minutes are recorded separately, not fabricated as worked time.
+
+
 def apply_maternity_filing(day,plan,records):
     """Use verified approval for authorized absence, not proof of utilization."""
     if not records or day.get("calendar",{}).get("holiday_name") or not plan.get("required_minutes"):
@@ -688,14 +776,7 @@ def apply_maternity_filing(day,plan,records):
         # A half-day record must not remove actual attendance or full-day metrics.
         day["rehabilitation_leave_partial" if label=="Rehabilitation Privilege" else "wellness_leave_partial" if label=="Wellness Leave" else "solo_parent_leave_partial"]=True
         if label=="Rehabilitation Privilege":
-            # A half-time authorization is visible but cannot erase actual work,
-            # excuse the entire day, or silently calculate payroll/undertime.
-            sessions="/".join(sorted({r.get("session","").upper() for r in records if r.get("session") in ("am","pm")}))
-            state="Confirmed" if all(r["status"]=="confirmed" for r in records) else "Scheduled" if all(r["status"]=="scheduled" for r in records) else "Approved"
-            remark=state+" Rehabilitation Privilege ("+sessions+")"
-            if not day.get("remark_issues") and not day.get("travel_order") and not day.get("source_conflicts") and not day.get("aja_periods") and not day.get("sick_leave_records") and day.get("documented_status") in (None,"","ABSENT"):
-                day["display_remark"]=remark
-                day["monitoring"]["remarks"]=remark
+            apply_rehabilitation_half_time(day,plan,records)
         return
     if len(records)!=1 or day.get("has_attendance_entries") or day.get("travel_order") or day.get("aja_periods") or day.get("source_conflicts") or day.get("sick_leave_records") or day.get("remark_issues"):
         issue=label+" / attendance conflict" if label in ("Leave","Mandatory/Forced Leave","Vacation Leave","Rehabilitation Privilege") else "Study Leave / attendance conflict" if label=="Study Leave" else "Special Emergency Leave / attendance conflict" if label=="Special Emergency (Calamity) Leave" else "Wellness Leave / attendance conflict" if label=="Wellness Leave" else "Special Privilege Leave / attendance conflict" if label=="Special Privilege Leave" else "Solo Parent Leave / attendance conflict" if label=="Solo Parent Leave" else "Paternity leave / attendance conflict" if label=="Paternity Leave" else "Maternity leave / attendance conflict"
