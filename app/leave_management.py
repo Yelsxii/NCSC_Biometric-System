@@ -107,7 +107,7 @@ class LeaveInput(BaseModel):
             raise ValueError("Invalid leave dates.")
         if self.end_date < self.start_date or (self.end_date-self.start_date).days > 365:
             raise ValueError("Select a valid inclusive period of up to 366 days.")
-        if self.session != "full" and self.start_date != self.end_date:
+        if self.session != "full" and self.start_date != self.end_date and self.leave_type!="Rehabilitation Privilege":
             raise ValueError("Half-day applications must cover one date.")
         if effective_leave_type(self.leave_type,self.details) in ("Maternity Leave",ALLOCATION_LABEL):
             if self.session != "full":
@@ -450,16 +450,16 @@ def validate_rehabilitation_dates(start,end,session,accident,*,today=None,select
     today=today or datetime.now(_MANILA).date()
     if accident is None or not date(2000,1,1)<=accident<=today or not accident<=start<=end:
         raise ValueError("Select an actual accident date no later than today and rehabilitation dates on or after the accident.")
-    if session not in ("full","am","pm") or (session!="full" and start!=end):
-        raise ValueError("Use a single date for half-day filing. Recurring half-time schedules require authorized HR arrangements.")
+    if session not in ("full","am","pm"):
+        raise ValueError("Select a medically recommended full-day or half-time schedule.")
     # Six consecutive Gregorian months cannot contain more than 184 days.
     # This is only an outer safety bound. Exact cumulative entitlement and
     # medically authorized duration are verified on the signed decision.
     if selected is not None:
-        if (session!="full" or not selected or len(selected)!=len(set(selected)) or
+        if (not selected or len(selected)!=len(set(selected)) or
             len(selected)>184 or (min(selected),max(selected))!=(start,end)):
-            raise ValueError("Select unique full working dates matching the rehabilitation period.")
-    if session=="full" and selected is None and (end-start).days+1>184:
+            raise ValueError("Select unique scheduled working dates matching the rehabilitation period.")
+    if selected is None and (end-start).days+1>184:
         raise ValueError("A continuous rehabilitation period cannot exceed six months. Verify the authorized cumulative duration with HR.")
 
 
@@ -472,9 +472,13 @@ def rehabilitation_calculation(con,code,start,end,session,accident,*,filed_on=No
         exact=sorted(d.isoformat() for d in selected)
         if not set(exact)<=set(calc["chargeable_dates"]):
             raise ValueError("Select scheduled working dates for intermittent rehabilitation.")
+        amount=len(exact)*(1 if session=="full" else .5)
         calc.update(chargeable_dates=exact,rehabilitation_selected_dates=exact,
-            working_days_estimate=len(exact),working_days=None if calc.get("working_days_provisional",True) else len(exact),
-            summary_days=len(exact),summary_label="Selected working days")
+            working_days_estimate=amount,working_days=None if calc.get("working_days") is None else amount,
+            summary_days=amount,summary_label="Selected working days")
+    if session!="full":
+        calc["summary_days"]=calc.get("working_days_estimate")
+        calc["summary_label"]="Estimated working days" if calc.get("working_days_provisional") else "Selected working days"
     filed_on=filed_on or datetime.now(_MANILA).date()
     calc.update(rehabilitation_accident_date=accident.isoformat(),
                 rehabilitation_late_filing=(filed_on-accident).days>7,
@@ -1180,7 +1184,7 @@ def check_leave_overlap(con,code,leave_type,start,end,session,selected_dates=Non
             elif not any(row["start_date"]<=d<=row["end_date"] for d in selected): continue
         elif existing is not None and not any(start<=d<=end for d in existing):
             continue
-        if (start == end == row["start_date"] == row["end_date"]
+        if ((start == end == row["start_date"] == row["end_date"] or leave_type=="Rehabilitation Privilege" or row["leave_type"]=="Rehabilitation Privilege")
                 and session != "full" and row["session"] != "full"
                 and session != row["session"]):
             continue
@@ -1241,7 +1245,7 @@ def _submit_leave_in_transaction(con,payload,user):
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (ref, code, user["name"], user["position"], user["department"], payload.leave_type, start, end,
          payload.session, payload.detail_option, payload.details, payload.commutation,
-         len(selected_dates) if selected_dates is not None else estimated_weekdays(payload.start_date,payload.end_date,payload.session)))
+         len(selected_dates)*(1 if payload.session=="full" else .5) if selected_dates is not None else estimated_weekdays(payload.start_date,payload.end_date,payload.session)))
     save_calculation(con,ref,calculation)
     con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",
                 (ref,"employee",user["id"],"submitted"))
