@@ -67,3 +67,31 @@ def test_report_build_cache_refreshes_rows_and_assets(monkeypatch,tmp_path):
     template.write_bytes(b"changed asset")
     assert report.build_report(start,end,tmp_path)==b"3"
     assert len(calls)==3
+
+
+def test_vawc_adjustment_report_is_neutral_and_only_lists_affected_dates():
+    con=sqlite3.connect(":memory:")
+    con.row_factory=sqlite3.Row
+    con.executescript("""
+        CREATE TABLE leave_applications(id INTEGER PRIMARY KEY, reference TEXT, employee_name TEXT, leave_type TEXT, start_date TEXT, end_date TEXT, session TEXT);
+        CREATE TABLE leave_computations(reference TEXT, calculation_json TEXT);
+        CREATE TABLE leave_application_events(id INTEGER PRIMARY KEY, reference TEXT, action TEXT, created_at TEXT);
+    """)
+    calc=dict(mode="working",working_days_provisional=False,working_days=3,
+              chargeable_dates=["2026-12-14","2026-12-15","2026-12-16"],
+              verified_utilization_dates=["2026-12-14","2026-12-15"],
+              vawc_entitlement_verified=True)
+    for ref,actions in [("A",["record_approved","utilization_confirmed"]),
+                        ("B",["record_approved","utilization_confirmed","utilization_voided"]),
+                        ("C",["record_approved","deferred"])]:
+        con.execute("INSERT INTO leave_applications(reference,employee_name,leave_type,start_date,end_date,session) VALUES(?,?,'10-Day VAWC Leave','2026-12-14','2026-12-16','full')",(ref,"Fictional "+ref))
+        con.execute("INSERT INTO leave_computations VALUES(?,?)",(ref,json.dumps(calc)))
+        for action in actions:
+            con.execute("INSERT INTO leave_application_events(reference,action,created_at) VALUES(?,?,'2026-12-20 12:00:00')",(ref,action))
+    rows=report_rows(con,date(2026,12,1),date(2026,12,31))
+    assert [r["type"] for r in rows]==["Leave"]*3
+    assert [r["days"] for r in rows]==[1,2,3]
+    assert rows[0]["dates"]=="Dec 16, 2026"
+    assert rows[1]["dates"]=="Dec 14-15, 2026"
+    assert "VAWC" not in json.dumps(rows)
+    con.close()
