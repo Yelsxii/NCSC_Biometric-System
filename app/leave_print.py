@@ -326,6 +326,87 @@ def intermittent_date_text(dates, leave_type="Paternity Leave"):
     return " / ".join(chunks)
 
 
+def fit_selected_date_lines(text, suffix, font, preferred, slot):
+    """Fit explicit grouped dates in the calibrated field without clipping."""
+    from reportlab.pdfbase import pdfmetrics
+    x0,y0,x1,y1=slot
+    width,height=x1-x0-3,y1-y0
+    compact=text.replace(", ",",")
+    # Retain full years first. An apostrophe marks a conventional two-digit
+    # year in the 2000s; do not abbreviate 2100.
+    import re
+    short=re.sub(r", (20)([0-9]{2})(?= / |$)",r" '\2",text).replace(", ",",")
+    candidates=list(dict.fromkeys((text,compact,short)))
+    sizes=[]
+    size=min(preferred,height*.95)
+    while size>=7:
+        sizes.append(size)
+        size-=.25
+    if height>=7.4 and 7 not in sizes:
+        sizes.append(7)
+    for value in candidates:
+        for size in sizes:
+            measured=pdfmetrics.stringWidth(value+suffix,font,size)
+            if measured<=width:
+                return [value+suffix],size,100
+    # Use separate month groups only where the actual native field has room.
+    for value in candidates:
+        chunks=value.split(" / ")
+        if len(chunks)==2 and height>=17:
+            lines=[chunks[0],chunks[1]+suffix]
+            size=min(preferred,(height-2)/2.25)
+            while size>=7:
+                if max(pdfmetrics.stringWidth(line,font,size) for line in lines)<=width:
+                    return lines,size,100
+                size-=.25
+    # A modest horizontal fit preserves legibility and native line geometry.
+    if height>=7.4:
+        for value in candidates:
+            measured=pdfmetrics.stringWidth(value+suffix,font,7)
+            scale=100*width/measured if measured else 100
+            if scale>=80:
+                return [value+suffix],7,min(100,scale)
+    return None
+
+
+def selected_dates_attachment(row, selected, font):
+    """Supplemental Folio sheet: never replace explicit dates with a range."""
+    from reportlab.pdfgen import canvas
+    from reportlab.pdfbase import pdfmetrics
+    data=BytesIO()
+    c=canvas.Canvas(data,pagesize=(612,936))
+    dates=sorted(date.fromisoformat(d) for d in selected)
+    per_page=160
+    total=(len(dates)+per_page-1)//per_page
+    def line(value,y,size=11):
+        c.setFont(font,size)
+        while size>8 and pdfmetrics.stringWidth(value,font,size)>528:
+            size-=.25
+            c.setFont(font,size)
+        c.drawString(42,y,value)
+    for index in range(total):
+        batch=dates[index*per_page:(index+1)*per_page]
+        line("APPLICATION FOR LEAVE — SUPPLEMENTAL DATE LIST",876,15)
+        line("Attachment to CS Form No. 6, Section 6.C",850)
+        line("Employee: "+row["employee_name"],816)
+        line("Reference: "+str(row.get("reference") or "Original application"),798)
+        line("Leave type: "+row["leave_type"],780)
+        session={"am":"Half-day AM","pm":"Half-day PM","full":"Full day"}[row["session"]]
+        line("Duration per selected date: "+session,762)
+        line("Original selected dates: "+str(len(dates)),744)
+        c.line(42,730,570,730)
+        c.setFont(font,10)
+        for j,day in enumerate(batch):
+            col,jrow=divmod(j,40)
+            c.drawString(42+132*col,710-15*jrow,day.strftime("%b %d, %Y"))
+        line("Supplemental list of originally filed dates. Not a separate approval.",68,10)
+        line("Date list "+str(index+1)+" of "+str(total),48,10)
+        c.showPage()
+    c.save()
+    data.seek(0)
+    return data
+
+
 @lru_cache(maxsize=8)
 def _installed_position_slot(path, mtime_ns, file_size, filed):
     # Reuse the original installed PDF, even when layout.json predates the
@@ -430,19 +511,27 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     if not selected and row["end_date"]!=row["start_date"]:
         dates+=" - "+fmt(row["end_date"])
     suffix=" ("+row["session"].upper()+")" if row["session"]!="full" else ""
+    attachment=None
     if selected:
-        x0,y0,x1,y1=slots["dates"]
-        minimum=min(7,(y1-y0)*.95)
-        if pdfmetrics.stringWidth(dates+suffix,font,minimum)>x1-x0-3:
-            compact=dates.replace(", ",",").replace(" / "," /")
-            if pdfmetrics.stringWidth(compact+suffix,font,minimum)<=x1-x0-3:
-                dates=compact
-            else:
-                dates=", ".join(date.fromisoformat(d).strftime("%m/%d/%y") for d in selected)
-        if pdfmetrics.stringWidth(dates+suffix,font,minimum)>x1-x0-3:
-            raise HTTPException(422,"Selected dates cannot fit safely in the original Form 6 field. Contact HR for the print arrangement.")
-    dates+=suffix
-    put("dates",dates,"Inclusive dates",True)
+        fitted=fit_selected_date_lines(dates,suffix,font,size,slots["dates"])
+        if fitted:
+            lines,actual,scale=fitted
+            x0,y0,x1,y1=slots["dates"]
+            c.setFillColorRGB(0,0,0)
+            for index,line in enumerate(lines):
+                baseline=(y0+y1)/2+actual*.32+(index-(len(lines)-1)/2)*actual*1.12
+                width=pdfmetrics.stringWidth(line,font,actual)*scale/100
+                t=c.beginText((x0+x1-width)/2,936-baseline)
+                t.setFont(font,actual);t.setHorizScale(scale);t.textOut(line)
+                c.drawText(t)
+        else:
+            # Keep the official two native pages intact. For a date list
+            # that cannot fit legibly, attach every exact date after them.
+            put("dates","See attached date list","Inclusive dates",True)
+            attachment=selected_dates_attachment(row,selected,font)
+            warnings.append("The original selected dates are listed on the supplemental date sheet. Keep it with Form 6 for HR verification.")
+    else:
+        put("dates",dates+suffix,"Inclusive dates",True)
     # The original form explicitly asks for working days, not calendar entitlement.
     calculation=row.get("calculation")
     working=calculation.get("working_days") if calculation is not None else row.get("estimated_weekdays")
@@ -506,6 +595,9 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     writer=PdfWriter()
     writer.add_page(front)
     writer.add_page(blank.pages[1])  # untouched original back page
+    if attachment is not None:
+        for page in PdfReader(attachment).pages:
+            writer.add_page(page)
     # read_folio already verified both physical pages. Set the same print
     # preferences on the first write instead of parsing and cloning the PDF again.
     writer.root_object[NameObject("/ViewerPreferences")]=DictionaryObject({
@@ -541,7 +633,7 @@ def build_leave_pdf(row, folder=TEMPLATE):
                 "filed_at", "department", "employee_name", "position",
                 "start_date", "end_date", "session", "leave_type", "commutation"
             )}
-            for key in ("details", "detail_option", "estimated_weekdays"):
+            for key in ("details", "detail_option", "estimated_weekdays", "reference"):
                 if key in row:
                     printable[key] = row[key]
             calculation = row.get("calculation")
