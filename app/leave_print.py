@@ -292,17 +292,35 @@ def fit_position_text(value, font, preferred, width, height):
         return value,actual,100*width/measured
     return None
 
-def intermittent_date_text(dates):
-    """Compact, explicit Form 6 dates grouped by month and year."""
+def intermittent_date_text(dates, leave_type="Paternity Leave"):
+    """Compact, explicit Form 6 dates grouped by month and year.
+
+    Formatting is not entitlement accounting. Preserve the original
+    seven-date validation for short working-date leave types, but use the
+    existing filing bounds for rehabilitation and VAWC selections.
+    """
     from app.paternity_policy import group_dates
-    days=sorted(date.fromisoformat(d) for d in dates)
-    group_dates(days)  # validate uniqueness and the seven-day cap
+    try:
+        days=sorted(date.fromisoformat(d) for d in dates)
+    except (TypeError,ValueError) as exc:
+        raise HTTPException(422,"The original selected dates require verification.") from exc
+    if leave_type in ("Rehabilitation Privilege","10-Day VAWC Leave"):
+        limit=184 if leave_type=="Rehabilitation Privilege" else 366
+        if not days or len(days)>limit or len(set(days))!=len(days) or (days[-1]-days[0]).days>365:
+            raise HTTPException(422,"The original selected dates require verification.")
+    else:
+        group_dates(days)
     months={}
     for day in days:
         months.setdefault((day.year,day.month),[]).append(day)
     chunks=[]
     for (year,month),values in months.items():
-        ranges=group_dates(values)
+        ranges=[]
+        for day in values:
+            if ranges and day==ranges[-1][1]+timedelta(days=1):
+                ranges[-1]=(ranges[-1][0],day)
+            else:
+                ranges.append((day,day))
         numbers=", ".join(str(a.day) if a==b else f"{a.day}-{b.day}" for a,b in ranges)
         chunks.append(f"{values[0]:%b} {numbers}, {year}")
     return " / ".join(chunks)
@@ -408,18 +426,22 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     if kind=="Others" and " ".join((row.get("details") or "").split()).casefold()=="wellness leave":
         kind="Wellness Leave"
     selected=selected or form_working_dates(kind,row["start_date"],row["end_date"],row["session"],calculation)
-    dates=intermittent_date_text(selected) if selected else fmt(row["start_date"])
+    dates=intermittent_date_text(selected,kind) if selected else fmt(row["start_date"])
     if not selected and row["end_date"]!=row["start_date"]:
         dates+=" - "+fmt(row["end_date"])
+    suffix=" ("+row["session"].upper()+")" if row["session"]!="full" else ""
     if selected:
         x0,y0,x1,y1=slots["dates"]
         minimum=min(7,(y1-y0)*.95)
-        if pdfmetrics.stringWidth(dates,font,minimum)>x1-x0-3:
-            dates=", ".join(date.fromisoformat(d).strftime("%m/%d/%y") for d in selected)
-        if pdfmetrics.stringWidth(dates,font,minimum)>x1-x0-3:
+        if pdfmetrics.stringWidth(dates+suffix,font,minimum)>x1-x0-3:
+            compact=dates.replace(", ",",").replace(" / "," /")
+            if pdfmetrics.stringWidth(compact+suffix,font,minimum)<=x1-x0-3:
+                dates=compact
+            else:
+                dates=", ".join(date.fromisoformat(d).strftime("%m/%d/%y") for d in selected)
+        if pdfmetrics.stringWidth(dates+suffix,font,minimum)>x1-x0-3:
             raise HTTPException(422,"Selected dates cannot fit safely in the original Form 6 field. Contact HR for the print arrangement.")
-    if row["session"]!="full":
-        dates+=" ("+row["session"].upper()+")"
+    dates+=suffix
     put("dates",dates,"Inclusive dates",True)
     # The original form explicitly asks for working days, not calendar entitlement.
     calculation=row.get("calculation")
