@@ -225,8 +225,17 @@ def test_form6_fifteen_dates_use_original_cell_without_extra_pages(tmp_path,monk
     with pdfplumber.open(BytesIO(pdf)) as rendered:
         chars=[c for c in rendered.pages[0].chars if c["x0"]<320 and c["top"]>=198 and c["bottom"]<=214 and c["text"].strip()]
         assert chars
+        assert 40 <= min(c["x0"] for c in chars) <= 42.5
         assert max(c["x1"] for c in chars)>135
         assert max(c["x1"] for c in chars)<317
+    # One date still sits centered on the original underline, not at its left.
+    short=dict(row,end_date=dates[0],calculation={"working_days":1,"rehabilitation_selected_dates":[dates[0]]})
+    short_pdf,_=lp.build_leave_pdf(short,tmp_path)
+    with pdfplumber.open(BytesIO(short_pdf)) as rendered:
+        chars=[c for c in rendered.pages[0].chars if c["x0"]<320 and c["top"]>=198 and c["bottom"]<=214 and c["text"].strip()]
+        assert chars
+        midpoint=(min(c["x0"] for c in chars)+max(c["x1"] for c in chars))/2
+        assert abs(midpoint-(40+135)/2)<2
     # A genuinely impossible list must not truncate or invent extra pages.
     many=[(date(2026,1,1)+timedelta(days=2*i)).isoformat() for i in range(170)]
     huge=dict(row,start_date=many[0],end_date=many[-1],calculation={"working_days":170,"rehabilitation_selected_dates":many})
