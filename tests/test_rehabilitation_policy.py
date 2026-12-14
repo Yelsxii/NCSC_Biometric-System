@@ -151,3 +151,18 @@ def test_rehabilitation_report_uses_verified_actual_dates_not_full_period():
     assert affected_dates(row,calc,"utilization_confirmed")==["2026-12-10"]
     assert affected_dates(row,dict(calc,rehabilitation_verified=False),"deferred") is None
     assert affected_dates(row,calc,"deferred")==["2026-12-01","2026-12-10"]
+
+
+def test_form6_rehabilitation_nine_dates_across_years():
+    from app.leave_print import intermittent_date_text
+    dates=["2026-12-16","2026-12-17","2026-12-22","2026-12-28","2026-12-29",
+           "2027-01-13","2027-01-21","2027-01-26","2027-01-28"]
+    expected="Dec 16-17, 22, 28-29, 2026 / Jan 13, 21, 26, 28, 2027"
+    assert intermittent_date_text(dates,"Rehabilitation Privilege")==expected
+    assert intermittent_date_text(dates,"10-Day VAWC Leave")==expected
+    with pytest.raises(HTTPException):
+        intermittent_date_text(dates,"Paternity Leave")
+    with pytest.raises(HTTPException):
+        intermittent_date_text(dates+[dates[0]],"Rehabilitation Privilege")
+    with pytest.raises(HTTPException):
+        intermittent_date_text(["invalid"],"Rehabilitation Privilege")
