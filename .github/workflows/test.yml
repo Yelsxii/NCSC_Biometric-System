@@ -67,6 +67,11 @@ jobs:
         env:
           TEST_PYTHON: python
         run: node tests/vawc_browser.cjs
+      - name: Check Rehabilitation Privilege recurring half-time and utilization
+        if: success() || failure()
+        env:
+          TEST_PYTHON: python
+        run: node tests/rehabilitation_browser.cjs
       - name: Check login, imports, activities and responsive layouts
         if: success() || failure()
         env:
