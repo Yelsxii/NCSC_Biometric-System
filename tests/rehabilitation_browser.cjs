@@ -20,7 +20,7 @@ const net=require('node:net');
     K14_CONNECTOR_DB:join(tmp,'connector.sqlite3'),K14_LAN_PROBE_ENABLED:'false'};
   const python=process.env.TEST_PYTHON||join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
   const server=spawn(python,['-u','-c',[
-    'import os, uvicorn',
+    'import os, uvicorn, json',
     'from app.db import initialize, connect',
     'from app.security import hash_password',
     'initialize()',
@@ -37,6 +37,7 @@ const net=require('node:net');
     '    con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654","sick",0,330968,"2026-07-31","Fictional SL baseline",actor))',
     '    con.execute("INSERT INTO leave_credit_entries(employee_code,bucket,credit_year,balance_units,as_of,reference,recorded_by) VALUES(?,?,?,?,?,?,?)",("987654","vacation",0,321968,"2026-07-31","Fictional VL baseline",actor))',
     '    if os.environ["QA_LEAVE_BUCKET"] == "vacation": con.execute("INSERT INTO leave_forced_certifications(employee_code,credit_year,as_of,used_units,protected_units,obligation,closed,forfeited_units,reference,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?)",("987654",2026,"2026-07-31",2000,0,"required",0,0,"Fictional FL baseline",actor))',
+    '    for day, start in [("2026-11-03","13:00"),("2026-11-04","13:30")]: con.execute("INSERT INTO attendance_day_reviews(employee_code,attendance_date,approved_times,reviewed_by) VALUES(?,?,?,?)",("987654",day,json.dumps({"pm_in":start,"pm_out":"17:00"}),actor))',
     'uvicorn.run("app.main:app",host="127.0.0.1",port=int(os.environ["QA_PORT"]),log_level="error")'
   ].join('\n')],{cwd:root,env,stdio:['ignore','pipe','pipe']});
   let stderr='',browser,employee;server.stderr.on('data',x=>stderr+=x);server.on('error',x=>stderr+=x.message);
@@ -146,9 +147,18 @@ const net=require('node:net');
       const row=halfRecord(dt,'2026-11-'+day);
       assert.equal(row.rehabilitation_leave_partial,true);
       assert.equal(row.rehabilitation_authorized_minutes,240);
-      assert.equal(row.monitoring.undertime_seconds,null,'No fabricated penalty when actual PM evidence is absent');
+      assert.equal(row.monitoring.undertime_seconds,day==='03'?0:day==='04'?1800:null,'Only remaining verified PM duty counts');
+      assert.equal(row.rehabilitation_covered_session,'am');
       assert.match(row.display_remark,/Rehabilitation Privilege/);
     }
+    const html=await page.evaluate(data=>{
+      const row=data.days.find(x=>x.date==='2026-11-03');
+      return {monitor:attendanceTimeCells(row),print:dtrPrintRows(data,'Permanent')};
+    },dt);
+    assert.match(html.monitor,/colspan="2"[^>]*>.*REHAB\. PRIVILEGE \(AM\)/);
+    assert.match(html.monitor,/13:00/);
+    assert.match(html.monitor,/17:00/);
+    assert.match(html.print,/REHAB\. PRIVILEGE \(AM\)/);
     const intermittent={leave_type:leaveType,start_date:'2026-12-01',end_date:'2026-12-03',session:'pm',rehabilitation_accident_date:'2026-11-01',rehabilitation_dates:['2026-12-01','2026-12-03'],commutation:'not_requested'};
     await empPage.locator('[data-page="leave"]').click();
     await selectType(leaveType);
