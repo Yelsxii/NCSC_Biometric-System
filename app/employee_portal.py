@@ -1011,9 +1011,9 @@ def employee_leave_credits(response: Response,user=Depends(employee_user)):
     return employee_balances(user["employee_code"])
 
 @router.get("/api/employee-portal/leave/paternity-calendar")
-def employee_paternity_calendar(month: CalendarDate,response: Response,leave_type: str="Paternity Leave",user=Depends(employee_user)):
+def employee_paternity_calendar(month: CalendarDate,response: Response,leave_type: str="Paternity Leave",session: str="full",user=Depends(employee_user)):
     response.headers["Cache-Control"]="no-store"
-    return paternity_working_month(user["employee_code"],month,leave_type)
+    return paternity_working_month(user["employee_code"],month,leave_type,session)
 
 
 @router.get("/api/employee-portal/leave/computation")
