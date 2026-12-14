@@ -67,15 +67,24 @@ def report_rows(con,start,end):
         except (ValueError,TypeError): calc={}
         if not isinstance(calc,dict): calc={}
         if action=="utilization_confirmed":
-            if r["leave_type"]!="Sick Leave" or not isinstance(calc.get("verified_utilization_dates"),list): continue
+            if r["leave_type"] not in ("Sick Leave","10-Day VAWC Leave") or not isinstance(calc.get("verified_utilization_dates"),list): continue
             original=calc.get("chargeable_dates")
             if not isinstance(original,list) or set(original)==set(calc["verified_utilization_dates"]): continue
         # A maternity correction is not evidence of refundable VL/SL or unused
         # statutory days. Historical cases and allocation require Central Office review.
         maternity=r["leave_type"] in ("Maternity Leave","Allocated Maternity Leave") or (r["leave_type"]=="Others" and " ".join((r["details"] or "").split()).casefold()=="allocated maternity leave")
+        vawc=r["leave_type"]=="10-Day VAWC Leave"
         dates=None if maternity else affected_dates(r,calc,action)
+        if vawc:
+            # Shared correction reports must not identify the confidential
+            # statutory benefit. The authorized individual Form 6 is separate.
+            if not calc.get("vawc_entitlement_verified"):
+                dates=None
+            elif action=="utilization_voided":
+                actual=calc.get("verified_utilization_dates")
+                dates=sorted(actual) if dates is not None and isinstance(actual,list) and actual and len(set(actual))==len(actual) and set(actual)<=set(dates) else None
         if dates==[]: continue
-        output.append({"employee":r["employee_name"],"type":r["leave_type"],
+        output.append({"employee":r["employee_name"],"type":"Leave" if vawc else r["leave_type"],
                        "approved":period_label(r["start_date"],r["end_date"],r["session"]),
                        "dates":date_ranges(dates,r["session"]) if dates is not None else "For verification",
                        "days":len(dates)*(1 if r["session"]=="full" else .5) if dates is not None else None})
