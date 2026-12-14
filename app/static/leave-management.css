@@ -188,7 +188,6 @@
 }
 .workspace #leave-pilot-panel .leave-summary-metrics #leave-summary-commutation{color:#244b9a;font-weight:650;line-height:24px}
 .workspace #leave-pilot-panel .leave-summary-metrics>div[hidden]{display:none!important}
-.workspace #leave-pilot-panel .leave-summary-metrics :is(#leave-summary-rehabilitation-pay,#leave-summary-rehabilitation-charge) dd{color:#244b9a;font-weight:650}
 .workspace #leave-pilot-panel #leave-planning-text strong{font-weight:600;color:#544b39}
 @media(max-width:460px){
   .workspace #leave-pilot-panel .leave-summary-route{gap:5px}
