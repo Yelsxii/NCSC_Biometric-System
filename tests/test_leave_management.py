@@ -114,7 +114,7 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     # Notes on a type without a printed text slot are stored only in the
     # authenticated application detail, not the list or attendance records.
     note_payload={"leave_type":"Rehabilitation Privilege","start_date":"2026-12-15","end_date":"2026-12-15",
-                  "details":"Optional test note","commutation":"not_requested"}
+                  "details":"Optional test note","commutation":"not_requested","rehabilitation_accident_date":"2026-12-14"}
     note_response=client.post(employee,json=note_payload,headers=headers)
     assert note_response.status_code==201,note_response.text
     note_ref=note_response.json()["reference"]
@@ -126,12 +126,12 @@ def test_leave_filing_and_hr_review(admin,monkeypatch):
     # No synthetic recommendation, no credit deduction, and no repeated approval.
     direct=hr+"/"+note_ref+"/review"
     assert client.post(direct,json={"action":"record_approved","recommendation_verified":True},headers=admin_headers).status_code==422
-    decision={"action":"record_approved","signed_decision_verified":True}
+    decision={"action":"record_approved","signed_decision_verified":True,"supporting_documents_verified":True}
     assert client.post(direct,json=decision,headers=admin_headers).json()["status"]=="approval_recorded"
     assert client.get(hr+"/"+note_ref).json()["recommendation"] is None
     assert client.post(direct,json=decision,headers=admin_headers).status_code==409
     with closing(connect()) as con:
-        assert [x[0] for x in con.execute("SELECT action FROM leave_application_events WHERE reference=? ORDER BY id",(note_ref,))]==["submitted","record_approved"]
+        assert [x[0] for x in con.execute("SELECT action FROM leave_application_events WHERE reference=? ORDER BY id",(note_ref,))]==["submitted","supporting_documents_verified","record_approved"]
     declined=client.post(employee,json=dict(note_payload,start_date="2026-12-16",end_date="2026-12-16"),headers=headers)
     assert declined.status_code==201,declined.text
     route=hr+"/"+declined.json()["reference"]+"/review"
