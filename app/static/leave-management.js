@@ -1956,8 +1956,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     renderCreditSummary(d.leave_type);
     text("leave-summary-secondary-label",rehab?"Maximum privilege":"Commutation");
     text("leave-summary-commutation",rehab?"Up to 6 months":d.commutation==="requested"?"Requested":"Not requested");
-    $("leave-summary-rehabilitation-pay").hidden=!rehab;
-    $("leave-summary-rehabilitation-charge").hidden=!rehab;
     $("leave-submit").disabled=busy||!identity()||!allowedTypes().includes(d.leave_type)||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
   }
   if(form){
