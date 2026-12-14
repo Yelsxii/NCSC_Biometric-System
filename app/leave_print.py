@@ -171,6 +171,7 @@ def calibrate(folder):
         # printed date underline occupies only part of that cell. Center the
         # values over the actual line, not over the entire marker.
         x0,y0,x1,y1=layout["slots"]["dates"]
+        layout["slots"]["dates_cell"]=[x0,y0,x1,y1]
         lines=[e for e in p.edges if e.get("orientation")=="h"
                and e["x0"]>=x0 and e["x1"]<=x1
                and e["x1"]-e["x0"]>=40 and y1-3<=e["top"]<=y1+1]
@@ -326,6 +327,38 @@ def intermittent_date_text(dates, leave_type="Paternity Leave"):
     return " / ".join(chunks)
 
 
+def date_cell_bounds(page, underline, calibrated=None):
+    """Recover the safe right edge of the original Section 6.C answer row.
+
+    Older installed layouts retain only the underline. Locate the first
+    native vertical border or neighboring printed text in the same row.
+    Never extend past a measured cell boundary or assume page-wide space.
+    """
+    x0,y0,x1,y1=underline
+    right_edges=[]
+    for edge in page.edges:
+        if edge.get("orientation")=="v" and edge["x0"]>=x1-.5 and edge["top"]<=y0+2 and edge["bottom"]>=y1-2:
+            right_edges.append(edge["x0"]-3)
+    text_edges=[c["x0"]-3 for c in page.chars
+                if c["x0"]>=x1-.5 and c["top"]<y1-.5 and c["bottom"]>y0+.5
+                and c["text"].strip() and c["text"].strip("_").strip()]
+    if calibrated and calibrated[2]>=x1 and calibrated[0]<=x0+.5:
+        right_edges.append(calibrated[2]-3)
+    if right_edges:
+        right=min(right_edges+text_edges)
+    else:
+        # Without a verified border or probe, keep the original field.
+        right=x1
+    return [x0,y0,max(x1,right),y1]
+
+
+@lru_cache(maxsize=16)
+def _installed_date_cell(path, underline, calibrated, stamp):
+    import pdfplumber
+    with pdfplumber.open(path) as pdf:
+        return tuple(date_cell_bounds(pdf.pages[0],underline,calibrated))
+
+
 def fit_selected_date_lines(text, suffix, font, preferred, slot):
     """Fit explicit grouped dates in the calibrated field without clipping."""
     from reportlab.pdfbase import pdfmetrics
@@ -336,7 +369,10 @@ def fit_selected_date_lines(text, suffix, font, preferred, slot):
     # year in the 2000s; do not abbreviate 2100.
     import re
     short=re.sub(r", (20)([0-9]{2})(?= / |$)",r" '\2",text).replace(", ",",")
-    candidates=list(dict.fromkeys((text,compact,short)))
+    # Keep month names and explicit date groups. Compact separators and
+    # year notation before reducing font size or horizontal scale.
+    tight=short.replace(" / ","/").replace(" '","'")
+    candidates=list(dict.fromkeys((text,compact,short,tight)))
     sizes=[]
     size=min(preferred,height*.95)
     while size>=7:
@@ -367,44 +403,6 @@ def fit_selected_date_lines(text, suffix, font, preferred, slot):
             if scale>=80:
                 return [value+suffix],7,min(100,scale)
     return None
-
-
-def selected_dates_attachment(row, selected, font):
-    """Supplemental Folio sheet: never replace explicit dates with a range."""
-    from reportlab.pdfgen import canvas
-    from reportlab.pdfbase import pdfmetrics
-    data=BytesIO()
-    c=canvas.Canvas(data,pagesize=(612,936))
-    dates=sorted(date.fromisoformat(d) for d in selected)
-    per_page=160
-    total=(len(dates)+per_page-1)//per_page
-    def line(value,y,size=11):
-        c.setFont(font,size)
-        while size>8 and pdfmetrics.stringWidth(value,font,size)>528:
-            size-=.25
-            c.setFont(font,size)
-        c.drawString(42,y,value)
-    for index in range(total):
-        batch=dates[index*per_page:(index+1)*per_page]
-        line("APPLICATION FOR LEAVE — SUPPLEMENTAL DATE LIST",876,15)
-        line("Attachment to CS Form No. 6, Section 6.C",850)
-        line("Employee: "+row["employee_name"],816)
-        line("Reference: "+str(row.get("reference") or "Original application"),798)
-        line("Leave type: "+row["leave_type"],780)
-        session={"am":"Half-day AM","pm":"Half-day PM","full":"Full day"}[row["session"]]
-        line("Duration per selected date: "+session,762)
-        line("Original selected dates: "+str(len(dates)),744)
-        c.line(42,730,570,730)
-        c.setFont(font,10)
-        for j,day in enumerate(batch):
-            col,jrow=divmod(j,40)
-            c.drawString(42+132*col,710-15*jrow,day.strftime("%b %d, %Y"))
-        line("Supplemental list of originally filed dates. Not a separate approval.",68,10)
-        line("Date list "+str(index+1)+" of "+str(total),48,10)
-        c.showPage()
-    c.save()
-    data.seek(0)
-    return data
 
 
 @lru_cache(maxsize=8)
@@ -511,12 +509,23 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     if not selected and row["end_date"]!=row["start_date"]:
         dates+=" - "+fmt(row["end_date"])
     suffix=" ("+row["session"].upper()+")" if row["session"]!="full" else ""
-    attachment=None
     if selected:
-        fitted=fit_selected_date_lines(dates,suffix,font,size,slots["dates"])
+        underline=slots["dates"]
+        # Preserve existing typography and placement for short selections.
+        # Use the full original cell only if the underline is too narrow.
+        fitted=fit_selected_date_lines(dates,suffix,font,size,underline)
+        date_slot=underline
+        if not fitted:
+            source=folder/"blank.pdf"
+            stamp=source.stat()
+            measured=_installed_date_cell(str(source.resolve()),tuple(underline),
+                tuple(slots["dates_cell"]) if slots.get("dates_cell") else None,
+                (stamp.st_mtime_ns,stamp.st_size))
+            date_slot=measured
+            fitted=fit_selected_date_lines(dates,suffix,font,size,date_slot)
         if fitted:
             lines,actual,scale=fitted
-            x0,y0,x1,y1=slots["dates"]
+            x0,y0,x1,y1=date_slot
             c.setFillColorRGB(0,0,0)
             for index,line in enumerate(lines):
                 baseline=(y0+y1)/2+actual*.32+(index-(len(lines)-1)/2)*actual*1.12
@@ -525,11 +534,7 @@ def _build_leave_pdf(row, folder=TEMPLATE):
                 t.setFont(font,actual);t.setHorizScale(scale);t.textOut(line)
                 c.drawText(t)
         else:
-            # Keep the official two native pages intact. For a date list
-            # that cannot fit legibly, attach every exact date after them.
-            put("dates","See attached date list","Inclusive dates",True)
-            attachment=selected_dates_attachment(row,selected,font)
-            warnings.append("The original selected dates are listed on the supplemental date sheet. Keep it with Form 6 for HR verification.")
+            raise HTTPException(422,"The selected dates exceed the safe printable space in Section 6.C. Coordinate the original Form 6 arrangement with HR. No dates have been omitted.")
     else:
         put("dates",dates+suffix,"Inclusive dates",True)
     # The original form explicitly asks for working days, not calendar entitlement.
@@ -595,9 +600,6 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     writer=PdfWriter()
     writer.add_page(front)
     writer.add_page(blank.pages[1])  # untouched original back page
-    if attachment is not None:
-        for page in PdfReader(attachment).pages:
-            writer.add_page(page)
     # read_folio already verified both physical pages. Set the same print
     # preferences on the first write instead of parsing and cloning the PDF again.
     writer.root_object[NameObject("/ViewerPreferences")]=DictionaryObject({
@@ -633,7 +635,7 @@ def build_leave_pdf(row, folder=TEMPLATE):
                 "filed_at", "department", "employee_name", "position",
                 "start_date", "end_date", "session", "leave_type", "commutation"
             )}
-            for key in ("details", "detail_option", "estimated_weekdays", "reference"):
+            for key in ("details", "detail_option", "estimated_weekdays"):
                 if key in row:
                     printable[key] = row[key]
             calculation = row.get("calculation")
