@@ -536,7 +536,12 @@ def _build_leave_pdf(row, folder=TEMPLATE):
             for index,line in enumerate(lines):
                 baseline=(y0+y1)/2+actual*.32+(index-(len(lines)-1)/2)*actual*1.12
                 width=pdfmetrics.stringWidth(line,font,actual)*scale/100
-                t=c.beginText((x0+x1-width)/2,936-baseline)
+                # Longer lists extend rightward from the original answer
+                # line, not from the center of the wider Section 6.C cell.
+                # Short selections retain the original centered alignment.
+                expanded=x1>underline[2]+.5
+                left=underline[0]+1.5 if expanded else (x0+x1-width)/2
+                t=c.beginText(left,936-baseline)
                 t.setFont(font,actual);t.setHorizScale(scale);t.textOut(line)
                 c.drawText(t)
         else:
