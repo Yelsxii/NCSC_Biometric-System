@@ -2927,8 +2927,6 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     if(r.leave_type==="Rehabilitation Privilege"){
       field("Accident date",r.calculation?.rehabilitation_accident_date?dateText(r.calculation.rehabilitation_accident_date):"Requires HR reconciliation");
-      field("Pay treatment","With pay. No accumulated VL or SL deduction.");
-      field("Leave credit accrual","VL and SL are not earned during the applicable rehabilitation period.");
       if(r.calculation?.rehabilitation_late_filing)field("Filing period","Beyond one (1) week. Verify justified delay.");
       if(r.rehabilitation_accounting_pending)field("Authorization","Original authorization requires HR reconciliation.");
       if(admin&&["pending","recommended"].includes(r.status)){
@@ -2943,8 +2941,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       }
       if(r.rehabilitation_outcome_error)field("Required reconciliation",r.rehabilitation_outcome_error);
       if(r.utilization_confirmed)field("Actual utilized working days",adjustmentDays(r.calculation?.verified_utilization_days));
-      if(r.utilization_confirmed&&r.calculation?.rehabilitation_nonaccrual_dates?.length)field("Non-accrual record",adjustmentDays(r.calculation.verified_utilization_days)+" recorded for HR reconciliation. No automatic balance adjustment.");
-      if(r.utilization_voided)field("Non-accrual correction","Reconcile any previously certified accrual with HR.");
+      if(admin&&r.utilization_confirmed&&r.calculation?.rehabilitation_nonaccrual_dates?.length)field("Non-accrual record",adjustmentDays(r.calculation.verified_utilization_days)+" recorded for HR reconciliation. No automatic balance adjustment.");
+      if(admin&&r.utilization_voided)field("Non-accrual correction","Reconcile any previously certified accrual with HR.");
       if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
     }
     if(r.vawc_accounting_pending)field("Entitlement verification","Confidential entitlement and actual absence dates require reconciliation by authorized HR before utilization or credit reversal can be recorded.");
@@ -3154,6 +3152,15 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       // For approved forms keep only actual missing printable-field warnings.
       const archived=rows.some(r=>r.reference===ref&&r.archived);
       if(admin&&selected.leave_type==="Study Leave"&&activeReview)routine.add("Check the applicable clearance requirements on the original form.");
+      if(selected.leave_type==="Rehabilitation Privilege"){
+        // Filing rules and HR verification retain policy reminders. The
+        // document viewer only shows actionable document/calendar exceptions.
+        routine.add("Check the applicable clearance requirements on the original form.");
+        routine.add("Applicable clearance requires HR verification.");
+        routine.add("Working-day estimate uses announced holidays; later proclamations may change it.");
+        routine.add("Working-day estimate uses announced holidays. Later proclamations may change it.");
+        if(selected.calculation?.rehabilitation_late_filing)routine.add("Application is beyond one week from the accident. HR must verify the justified delay.");
+      }
       const exceptions=(result.warnings||[]).filter(w=>!routine.has(w)&&!archived&&(
         activeReview||(selected.status==="approval_recorded"&&(/too long for its original field|Position requires a shorter HR-approved designation|could not be positioned safely|^Working-day count unavailable/i.test(w)))
       )).map(conciseLeaveNote);
