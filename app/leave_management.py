@@ -70,6 +70,7 @@ class LeaveInput(BaseModel):
     calamity_dates: list[date] | None = Field(default=None, max_length=5)
     vawc_dates: list[date] | None = Field(default=None, max_length=366)
     rehabilitation_accident_date: date | None = None
+    rehabilitation_dates: list[date] | None = Field(default=None,max_length=184)
     commutation: Literal["not_requested", "requested"] = "not_requested"
 
     @model_validator(mode="after")
@@ -166,10 +167,10 @@ class LeaveInput(BaseModel):
                 or (not options and self.detail_option)):
             raise ValueError("Select the applicable leave details.")
         if self.leave_type=="Rehabilitation Privilege":
-            validate_rehabilitation_dates(self.start_date,self.end_date,self.session,self.rehabilitation_accident_date)
+            validate_rehabilitation_dates(self.start_date,self.end_date,self.session,self.rehabilitation_accident_date,selected=self.rehabilitation_dates)
             if self.commutation!="not_requested":
                 raise ValueError("Rehabilitation Privilege does not use commutable leave credits.")
-        elif self.rehabilitation_accident_date is not None:
+        elif self.rehabilitation_accident_date is not None or self.rehabilitation_dates is not None:
             raise ValueError("Accident date applies only to Rehabilitation Privilege.")
         if self.leave_type=="Study Leave":
             validate_study_period(self.start_date,self.end_date,self.session,self.detail_option)
@@ -389,7 +390,7 @@ def paternity_working_month(employee_code, month, leave_type="Paternity Leave"):
         raise HTTPException(422,"Select a valid calendar month.")
     following=(month.replace(day=28)+timedelta(days=4)).replace(day=1)
     with closing(connect()) as con:
-        if leave_type not in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","10-Day VAWC Leave"):
+        if leave_type not in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","10-Day VAWC Leave","Rehabilitation Privilege"):
             raise HTTPException(422,"Select an applicable working-date leave type.")
         check_filing_eligibility(con,employee_code,leave_type)
         calc=compute_from_calendar(con,leave_type,month,following-timedelta(days=1),"full",employee_code)
@@ -444,7 +445,7 @@ def fresh_solo_parent_calculation(con,row,saved):
         raise HTTPException(422,str(exc)) from exc
 
 
-def validate_rehabilitation_dates(start,end,session,accident,*,today=None):
+def validate_rehabilitation_dates(start,end,session,accident,*,today=None,selected=None):
     """Date sanity and a conservative outer bound, not a statutory day conversion."""
     today=today or datetime.now(_MANILA).date()
     if accident is None or not date(2000,1,1)<=accident<=today or not accident<=start<=end:
@@ -454,15 +455,26 @@ def validate_rehabilitation_dates(start,end,session,accident,*,today=None):
     # Six consecutive Gregorian months cannot contain more than 184 days.
     # This is only an outer safety bound. Exact cumulative entitlement and
     # medically authorized duration are verified on the signed decision.
-    if session=="full" and (end-start).days+1>184:
+    if selected is not None:
+        if (session!="full" or not selected or len(selected)!=len(set(selected)) or
+            len(selected)>184 or (min(selected),max(selected))!=(start,end)):
+            raise ValueError("Select unique full working dates matching the rehabilitation period.")
+    if session=="full" and selected is None and (end-start).days+1>184:
         raise ValueError("A continuous rehabilitation period cannot exceed six months. Verify the authorized cumulative duration with HR.")
 
 
-def rehabilitation_calculation(con,code,start,end,session,accident,*,filed_on=None):
-    validate_rehabilitation_dates(start,end,session,accident)
+def rehabilitation_calculation(con,code,start,end,session,accident,*,filed_on=None,selected=None):
+    validate_rehabilitation_dates(start,end,session,accident,selected=selected)
     calc=compute_from_calendar(con,"Rehabilitation Privilege",start,end,session,code)
     if not calc.get("chargeable_dates"):
         raise ValueError("Select a period containing scheduled work absence. Contact HR for exceptional schedules.")
+    if selected is not None:
+        exact=sorted(d.isoformat() for d in selected)
+        if not set(exact)<=set(calc["chargeable_dates"]):
+            raise ValueError("Select scheduled working dates for intermittent rehabilitation.")
+        calc.update(chargeable_dates=exact,rehabilitation_selected_dates=exact,
+            working_days_estimate=len(exact),working_days=None if calc.get("working_days_provisional",True) else len(exact),
+            summary_days=len(exact),summary_label="Selected working days")
     filed_on=filed_on or datetime.now(_MANILA).date()
     calc.update(rehabilitation_accident_date=accident.isoformat(),
                 rehabilitation_late_filing=(filed_on-accident).days>7,
@@ -473,7 +485,7 @@ def rehabilitation_calculation(con,code,start,end,session,accident,*,filed_on=No
     return calc
 
 
-def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None,solo_parent_dates=None,calamity_date=None,calamity_dates=None,preview=False,vawc_dates=None,rehabilitation_accident_date=None):
+def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None,solo_parent_dates=None,calamity_date=None,calamity_dates=None,preview=False,vawc_dates=None,rehabilitation_accident_date=None,rehabilitation_dates=None):
     with closing(connect()) as con:
         try:
             effective = effective_leave_type(leave_type,details)
@@ -481,7 +493,7 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 raise ValueError("Multiple VAWC dates apply only to VAWC Leave.")
             if employee_code is not None:
                 check_filing_eligibility(con,employee_code,effective)
-                selected_dates=paternity_dates if paternity_dates is not None else solo_parent_dates if solo_parent_dates is not None else calamity_dates if calamity_dates is not None else vawc_dates
+                selected_dates=paternity_dates if paternity_dates is not None else solo_parent_dates if solo_parent_dates is not None else calamity_dates if calamity_dates is not None else vawc_dates if vawc_dates is not None else rehabilitation_dates
                 check_leave_overlap(con,employee_code,leave_type,start_date.isoformat(),end_date.isoformat(),session,selected_dates)
             if effective=="Paternity Leave" and paternity_delivery is not None:
                 if paternity_date is None or paternity_date<date(1996,7,15):
@@ -508,8 +520,8 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
                 calculation=validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
             if effective=="Rehabilitation Privilege":
-                calculation=rehabilitation_calculation(con,employee_code,start_date,end_date,session,rehabilitation_accident_date)
-            elif rehabilitation_accident_date is not None:
+                calculation=rehabilitation_calculation(con,employee_code,start_date,end_date,session,rehabilitation_accident_date,selected=rehabilitation_dates)
+            elif rehabilitation_accident_date is not None or rehabilitation_dates is not None:
                 raise ValueError("Accident date applies only to Rehabilitation Privilege.")
             if effective=="Solo Parent Leave" and employee_code is not None:
                 calculation["solo_parent_context"]=validate_solo_parent(con,employee_code,start_date,end_date,session,calculation,latest(con,employee_code,"solo_parent",start_date.year))
@@ -660,6 +672,9 @@ def paternity_list_metadata(con,row,calc=None):
         calc=calculation_for_row(con,row) if calc is None else calc
         return {"vawc_selected_dates":calc.get("vawc_selected_dates"),
                 "retrospective_vawc":row["start_date"]<filed_date_manila(row).isoformat()}
+    if row["leave_type"]=="Rehabilitation Privilege":
+        calc=calculation_for_row(con,row) if calc is None else calc
+        return {"rehabilitation_selected_dates":calc.get("rehabilitation_selected_dates")}
     if row["leave_type"]=="Study Leave":
         return {"retrospective_study":row["start_date"]<filed_date_manila(row).isoformat()}
     if row["leave_type"]=="Solo Parent Leave":
@@ -1010,6 +1025,8 @@ def get_leave(reference, code=None):
                 state["vawc_attendance_conflicts"]=sick_attendance_conflicts(con,row,state["vawc_date_options"])
             if code is None and state["can_approve_and_complete"]:
                 state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
+        if row is not None and row["leave_type"]=="Rehabilitation Privilege":
+            state.update(paternity_list_metadata(con,row,calculation))
         if row is not None and row["leave_type"]=="Rehabilitation Privilege" and code is None:
             if state["can_confirm_utilization"]:
                 state["rehabilitation_date_options"]=calculation.get("chargeable_dates") or []
@@ -1134,6 +1151,8 @@ def check_leave_overlap(con,code,leave_type,start,end,session,selected_dates=Non
     for row in rows:
         saved=json.loads(row["calculation_json"] or "{}")
         existing=saved.get("verified_utilization_dates") if row["utilized"] else None
+        if existing is None and row["leave_type"]=="Rehabilitation Privilege":
+            existing=saved.get("rehabilitation_selected_dates")
         if existing is None and row["leave_type"]=="10-Day VAWC Leave":
             existing=saved.get("vawc_selected_dates")
         if existing is None and row["leave_type"] in ("Paternity Leave","Solo Parent Leave","Special Emergency (Calamity) Leave"):
@@ -1156,7 +1175,7 @@ def check_leave_overlap(con,code,leave_type,start,end,session,selected_dates=Non
 def _submit_leave_in_transaction(con,payload,user):
     code=user["employee_code"]
     start,end=payload.start_date.isoformat(),payload.end_date.isoformat()
-    selected_dates=payload.paternity_dates if payload.paternity_dates is not None else payload.solo_parent_dates if payload.solo_parent_dates is not None else payload.calamity_dates if payload.calamity_dates is not None else payload.vawc_dates
+    selected_dates=payload.paternity_dates if payload.paternity_dates is not None else payload.solo_parent_dates if payload.solo_parent_dates is not None else payload.calamity_dates if payload.calamity_dates is not None else payload.vawc_dates if payload.vawc_dates is not None else payload.rehabilitation_dates
     check_leave_overlap(con,code,payload.leave_type,start,end,payload.session,selected_dates)
     try:
         effective = effective_leave_type(payload.leave_type,payload.details)
@@ -1175,7 +1194,7 @@ def _submit_leave_in_transaction(con,payload,user):
             calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
             calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
         if effective=="Rehabilitation Privilege":
-            calculation=rehabilitation_calculation(con,code,payload.start_date,payload.end_date,payload.session,payload.rehabilitation_accident_date)
+            calculation=rehabilitation_calculation(con,code,payload.start_date,payload.end_date,payload.session,payload.rehabilitation_accident_date,selected=payload.rehabilitation_dates)
         if effective=="Paternity Leave":
             validate_paternity_request(con,code,payload.paternity_delivery,payload.paternity_date,calculation,maternity_end=payload.paternity_maternity_end)
             if retrospective_paternity_dates(calculation,datetime.now(_MANILA).date()) and not payload.details.strip():
@@ -1516,7 +1535,8 @@ def verify_rehabilitation(con,row,saved):
     try:
         accident=date.fromisoformat(saved.get("rehabilitation_accident_date") or "")
         fresh=rehabilitation_calculation(con,row["employee_code"],date.fromisoformat(row["start_date"]),
-                date.fromisoformat(row["end_date"]),row["session"],accident,filed_on=filed_date_manila(row))
+                date.fromisoformat(row["end_date"]),row["session"],accident,filed_on=filed_date_manila(row),
+                selected=[date.fromisoformat(d) for d in saved["rehabilitation_selected_dates"]] if saved.get("rehabilitation_selected_dates") is not None else None)
     except (ValueError,TypeError) as exc:
         raise HTTPException(409,"Return the filing for correction or reconcile its accident date and authorized schedule with HR.") from exc
     if row["commutation"]!="not_requested" or fresh["chargeable_dates"]!=saved.get("chargeable_dates"):
