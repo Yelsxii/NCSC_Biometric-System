@@ -912,7 +912,8 @@ def case_benefits(con,code,year,*,through=None):
                     case["working_days"]=rehab.get("working_days")
                     case["working_days_provisional"]=rehab.get("working_days_provisional",True)
             case["no_ordinary_credit_charge"]=True
-        if key=="study":
+            case["rehabilitation_selected_dates"]=rehab.get("rehabilitation_selected_dates")
+        if key in ("study","rehabilitation"):
             # Match the authoritative filing lifecycle. Never treat a completed
             # contract as a new annual grant or an unverified balance.
             from app.filing_void import void_state
@@ -951,7 +952,7 @@ def case_benefits(con,code,year,*,through=None):
     rehab=groups["rehabilitation"]
     rehab["lifetime"]=True
     rehab["nonaccrual_periods"]=[{"reference":f["reference"],"dates":f["nonaccrual_dates"],"session":f["nonaccrual_session"]}
-        for f in rehab["filings"] if f.get("nonaccrual_dates") and f["status"]=="utilization_confirmed"]
+        for f in rehab["filings"] if f.get("nonaccrual_dates") and f["status"] in ("utilization_confirmed","void_pending")]
     paternity=groups["paternity"]
     paternity["lifetime"]=True
     paternity["delivery_cases"]=[]
