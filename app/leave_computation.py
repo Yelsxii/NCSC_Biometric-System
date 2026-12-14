@@ -235,7 +235,7 @@ def compute_period(leave_type, start, end, session="full", overrides=None, work_
         raise ValueError("Select a leave type.")
     if not 2000 <= start.year <= end.year <= 2100 or not 0 <= (end-start).days <= 365:
         raise ValueError("Select a valid inclusive period of up to 366 days.")
-    if session not in ("full","am","pm") or (session != "full" and start != end):
+    if session not in ("full","am","pm") or (session != "full" and start != end and leave_type != "Rehabilitation Privilege"):
         raise ValueError("Half-day applications must cover one date.")
     mode, instruction = RULES[leave_type]
     if mode == "calendar" and session != "full":
