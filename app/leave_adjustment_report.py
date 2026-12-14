@@ -56,11 +56,12 @@ def report_rows(con,start,end):
         FROM leave_applications a JOIN leave_application_events e ON e.reference=a.reference
         LEFT JOIN leave_computations c ON c.reference=a.reference
         WHERE e.id=(SELECT MAX(x.id) FROM leave_application_events x WHERE x.reference=a.reference
-          AND x.action IN ('cancelled','deferred','utilization_voided','utilization_confirmed'))
+          AND x.action IN ('cancelled','deferred','utilization_voided','utilization_confirmed')
+          AND (a.leave_type<>'10-Day VAWC Leave' OR date(x.created_at,'+8 hours')<=?))
         AND EXISTS (SELECT 1 FROM leave_application_events p WHERE p.reference=a.reference
           AND p.action='record_approved' AND p.id<e.id)
         AND date(e.created_at,'+8 hours') BETWEEN ? AND ?
-        ORDER BY a.employee_name COLLATE NOCASE,a.start_date,a.id""",(start.isoformat(),end.isoformat())).fetchall()
+        ORDER BY a.employee_name COLLATE NOCASE,a.start_date,a.id""",(end.isoformat(),start.isoformat(),end.isoformat())).fetchall()
     output=[]
     for r in records:
         action=r["correction_action"]
