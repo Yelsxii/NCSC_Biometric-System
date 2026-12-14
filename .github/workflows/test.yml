@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install diagnostics DOM test dependency
+        run: npm install --no-save --package-lock=false jsdom@26.1.0
       - name: Check live diagnostics behavior
         run: node --test tests/device_live_refresh.cjs
   browser-smoke:
