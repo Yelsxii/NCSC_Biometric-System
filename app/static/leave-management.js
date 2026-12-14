@@ -1206,6 +1206,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           note.textContent=ctx.needs_reconciliation?"Verify prior annual availments privately.":group.year_ended?"No carryover to the following year.":adjustmentDays(ctx.remaining)+" estimated unreserved · Subject to eligibility";
           summary.append(value,note);card.append(summary);card.classList.add("lc-case-has-filings");
         }
+        if(group.key==="rehabilitation"&&(current||group.nonaccrual_periods?.length)){
+          const summary=document.createElement("span"),value=document.createElement("strong"),note=document.createElement("small");
+          summary.className="lc-case-record lc-case-current";value.className="lc-case-ref";
+          value.textContent="No accumulated VL or SL deduction";
+          const total=(group.nonaccrual_periods||[]).reduce((sum,p)=>sum+(p.dates?.length||0)*(p.session==="full"?1:.5),0);
+          note.textContent=total?adjustmentDays(total)+" verified absence days recorded for non-accrual reconciliation.":"No new VL or SL accrual during the applicable period.";
+          summary.append(value,note);card.append(summary);card.classList.add("lc-case-has-filings");
+        }
         if(obligation){
           const summary=document.createElement("span");
           summary.className="lc-case-record lc-case-current lc-study-obligation";
@@ -1827,7 +1835,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const fullOnly=maternity||paternity||spl||wellness||calamity||study||forced||vawc||(soloParent&&intermittent);
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
-    syncHalfDayPeriod(fields,busy||ineligible||study&&(!studyLimit||!fields.start_date.value));
+    syncHalfDayPeriod(fields,busy||ineligible||study&&(!studyLimit||!fields.start_date.value)||rehab&&!calamityDate.value);
     if(study&&studyLimit&&fields.start_date.value)fields.end_date.title="Select an end date through "+dateText(fields.end_date.max);
     $("leave-half-day-hint").hidden=fields.session.value==="full";
     const allocation=isAllocation(fields.leave_type.value,fields.details.value);
@@ -1867,7 +1875,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const sessionLabel=d.session==="am"?"Half-day AM":d.session==="pm"?"Half-day PM":"Full day";
     $("leave-summary-session").textContent=sessionLabel;
     const periodError=$("leave-paternity-period-error");
-    const localError=annual&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File "+d.leave_type+" separately for each calendar year.":wellness&&s&&s<"2026-01-01"?"Wellness Leave policy is effective January 1, 2026.":study&&s&&e&&studyLimit&&span+1>studyLimit?"Selected dates exceed the "+studyLimit/30+"-month Study Leave limit for this purpose.":calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":calamity&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File Special Emergency Leave separately for each calendar year.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
+    const localError=rehab&&s&&e&&span+1>184?"The selected continuous period exceeds six (6) months. Verify the medically authorized duration with HR.":rehab&&s&&calamityDate.value&&s<calamityDate.value?"Rehabilitation dates cannot precede the accident.":annual&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File "+d.leave_type+" separately for each calendar year.":wellness&&s&&s<"2026-01-01"?"Wellness Leave policy is effective January 1, 2026.":study&&s&&e&&studyLimit&&span+1>studyLimit?"Selected dates exceed the "+studyLimit/30+"-month Study Leave limit for this purpose.":calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":calamity&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File Special Emergency Leave separately for each calendar year.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
     const calculated=refreshQuote(d,valid&&!localError&&entitlementReady&&(!study||!!studyLimit&&!localError)&&(!vawc||!intermittent||paternitySelectedDates.length>0)&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
     const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study||forced||vawc)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
