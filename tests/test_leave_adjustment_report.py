@@ -90,8 +90,12 @@ def test_vawc_adjustment_report_is_neutral_and_only_lists_affected_dates():
             con.execute("INSERT INTO leave_application_events(reference,action,created_at) VALUES(?,?,'2026-12-20 12:00:00')",(ref,action))
     rows=report_rows(con,date(2026,12,1),date(2026,12,31))
     assert [r["type"] for r in rows]==["Leave"]*3
-    assert [r["days"] for r in rows]==[1,2,3]
+    assert [r["days"] for r in rows]==[1,3,3]
     assert rows[0]["dates"]=="Dec 16, 2026"
+    assert rows[1]["dates"]=="Dec 14-16, 2026"
+    con.execute("UPDATE leave_application_events SET created_at='2026-11-30 01:00:00' WHERE reference='B' AND action='utilization_confirmed'")
+    rows=report_rows(con,date(2026,12,1),date(2026,12,31))
+    assert rows[1]["days"]==2
     assert rows[1]["dates"]=="Dec 14-15, 2026"
     assert "VAWC" not in json.dumps(rows)
     con.close()
