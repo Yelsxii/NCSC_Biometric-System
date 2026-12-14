@@ -1797,6 +1797,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(calamity&&intermittent&&(!occurrence||paternitySelectedDates.some(day=>day<occurrence||day>calamityEnd))){paternitySelectedDates=[];fields.start_date.value="";fields.end_date.value="";}
     fields.start_date.min=occurrence||(rehab&&calamityDate.value?calamityDate.value:wellness?"2026-01-01":"2000-01-01");
     if(rehab&&!calamityDate.value)fields.start_date.disabled=fields.end_date.disabled=true;
+    // Match the existing backend outer bound, not a certified six-month entitlement.
+    // Continuous recovery dates may include non-working days. The signed medical
+    // recommendation and cumulative entitlement still govern approval.
+    if(rehab&&!intermittent&&fields.start_date.value){
+      const outerEnd=new Date(Date.parse(fields.start_date.value)+183*86400000).toISOString().slice(0,10);
+      fields.end_date.max=outerEnd<"2100-12-31"?outerEnd:"2100-12-31";
+    }
     if(rehab&&intermittent&&paternitySelectedDates.some(day=>day<calamityDate.value)){paternitySelectedDates=[];fields.start_date.value="";fields.end_date.value="";}
     if(calamityEnd){
       fields.start_date.max=calamityEnd;
@@ -1838,7 +1845,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const fullOnly=maternity||paternity||spl||wellness||calamity||study||forced||vawc||((soloParent||rehab)&&intermittent);
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
-    syncHalfDayPeriod(fields,busy||ineligible||study&&(!studyLimit||!fields.start_date.value)||rehab&&!calamityDate.value);
+    syncHalfDayPeriod(fields,busy||ineligible||study&&(!studyLimit||!fields.start_date.value)||rehab&&(!calamityDate.value||!intermittent&&!fields.start_date.value));
     if(study&&studyLimit&&fields.start_date.value)fields.end_date.title="Select an end date through "+dateText(fields.end_date.max);
     $("leave-half-day-hint").hidden=fields.session.value==="full";
     const allocation=isAllocation(fields.leave_type.value,fields.details.value);
