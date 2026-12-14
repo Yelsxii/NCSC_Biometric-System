@@ -2931,7 +2931,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(r.rehabilitation_accounting_pending)field("Authorization","Original authorization requires HR reconciliation.");
       if(admin&&["pending","recommended"].includes(r.status)){
         const prior=r.rehabilitation_prior_filings||[];
-        field("Prior rehabilitation filings",prior.length?prior.length+" recorded. Verify cumulative duration, including any unrecorded availments.":"No other active or completed filings recorded. Verify prior availments with HR.");
+        if(prior.length)field("Prior rehabilitation filings",prior.length+" recorded. Verify cumulative duration, including any unrecorded availments.");
         for(const p of prior){
           const relation=p.relation==="same_accident_date"?"Same accident date":p.relation==="different_accident_date"?"Different accident date":"Accident date unverified";
           const status=p.status==="utilization_confirmed"?"Utilization confirmed":p.status==="approval_recorded"?"Approved":"For approval";
