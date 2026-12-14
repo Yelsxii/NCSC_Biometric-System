@@ -64,3 +64,55 @@ def test_rehabilitation_completion_tracks_only_verified_absence(monkeypatch):
         lm.complete_rehabilitation(None,row,dict(saved,rehabilitation_verified=False),payload)
     with pytest.raises(HTTPException):
         lm.complete_rehabilitation(None,row,saved,lm.LeaveReview(action="confirm_utilization",utilization_verified=True,authorized_unpaid_days=1))
+
+
+def test_rehabilitation_prior_history_is_employee_scoped_and_cross_year():
+    import sqlite3,json
+    con=sqlite3.connect(":memory:")
+    con.row_factory=sqlite3.Row
+    con.executescript("""
+        CREATE TABLE leave_applications(reference TEXT,employee_code TEXT,leave_type TEXT,start_date TEXT,end_date TEXT,session TEXT,status TEXT);
+        CREATE TABLE leave_computations(reference TEXT,calculation_json TEXT);
+        CREATE TABLE leave_application_events(reference TEXT,action TEXT);
+    """)
+    for ref,code,status,accident in [
+        ("old","E","approval_recorded","2025-12-01"),
+        ("next","E","pending","2025-12-01"),
+        ("legacy","E","approval_recorded",None),
+        ("other","E","approval_recorded","2025-11-01"),
+        ("cancelled","E","cancelled","2025-12-01"),
+        ("unrelated","X","approval_recorded","2025-12-01"),
+    ]:
+        con.execute("INSERT INTO leave_applications VALUES(?,?,'Rehabilitation Privilege','2025-12-02','2025-12-03','full',?)",(ref,code,status))
+        con.execute("INSERT INTO leave_computations VALUES(?,?)",(ref,json.dumps(dict(rehabilitation_accident_date=accident,rehabilitation_verified=ref=="old",chargeable_dates=["2025-12-02","2025-12-03"],verified_utilization_dates=["2025-12-02"]))))
+    con.execute("INSERT INTO leave_application_events VALUES('old','utilization_confirmed')")
+    records=lm.rehabilitation_prior_filings(con,{"employee_code":"E","reference":"new"},"2025-12-01")
+    by_ref={r["reference"]:r for r in records}
+    assert set(by_ref)=={"old","next","legacy","other"}
+    assert by_ref["old"]["status"]=="utilization_confirmed"
+    assert by_ref["old"]["working_days"]==1
+    assert by_ref["next"]["relation"]=="same_accident_date"
+    assert by_ref["legacy"]["relation"]=="unverified"
+    assert by_ref["other"]["relation"]=="different_accident_date"
+    con.close()
+
+
+def test_half_day_rehabilitation_remark_preserves_actual_attendance():
+    from app.dtr_sources import apply_maternity_filing
+    day={"calendar":{},"has_attendance_entries":True,"monitoring":{"total_seconds":14400,"undertime_seconds":14400}}
+    records=[{"label":"Rehabilitation Privilege","session":"am","status":"confirmed"}]
+    apply_maternity_filing(day,{"required_minutes":480},records)
+    assert day["rehabilitation_leave_partial"]
+    assert day["display_remark"]=="Confirmed Rehabilitation Privilege (AM)"
+    assert day["monitoring"]["total_seconds"]==14400
+    assert day["monitoring"]["undertime_seconds"]==14400
+    assert "leave_status" not in day
+
+
+def test_rehabilitation_report_uses_verified_actual_dates_not_full_period():
+    from app.leave_adjustment_report import affected_dates
+    row={"leave_type":"Rehabilitation Privilege","start_date":"2026-12-01","end_date":"2026-12-10","session":"full"}
+    calc={"mode":"review","rehabilitation_verified":True,"chargeable_dates":["2026-12-01","2026-12-10"],"verified_utilization_dates":["2026-12-01"]}
+    assert affected_dates(row,calc,"utilization_confirmed")==["2026-12-10"]
+    assert affected_dates(row,dict(calc,rehabilitation_verified=False),"deferred") is None
+    assert affected_dates(row,calc,"deferred")==["2026-12-01","2026-12-10"]
