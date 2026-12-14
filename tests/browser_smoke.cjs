@@ -131,13 +131,23 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.setViewportSize({width:620,height:820});
     assert.ok(await page.locator('#logout-sidebar').isVisible());
     assert.equal(await page.locator('.topbar #logout').count(),0);
+    await page.mouse.move(0,0);
+    await page.waitForFunction(()=>{
+      const nav=document.querySelector('.sidebar .nav-item.active');
+      const edge=nav?.querySelector('.nav-edge-highlight');
+      return edge&&getComputedStyle(edge).opacity==='1'&&!nav.closest('.sidebar').classList.contains('nav-motion-running');
+    });
     const compactChrome=await page.evaluate(()=>{
       const nav=document.querySelector('.nav-item.active');
       const icon=nav.querySelector('.nav-icon');
       const clock=document.querySelector('.workspace-clock');
       const date=document.querySelector('.clock-date-row');
       const time=document.querySelector('#live-time');
-      return {accentContent:getComputedStyle(nav,'::before').content,activeHalo:getComputedStyle(nav,'::before').backgroundImage,activeShadow:getComputedStyle(nav).boxShadow,
+      const edge=nav.querySelector('.nav-edge-highlight'),edgeStyle=getComputedStyle(edge);
+      const rail=nav.closest('.sidebar').getBoundingClientRect(),bounds=edge.getBoundingClientRect();
+      return {oldHalo:getComputedStyle(nav,'::before').opacity,activeShadow:getComputedStyle(nav).boxShadow,
+        edgeOpacity:edgeStyle.opacity,edgeGradient:edgeStyle.backgroundImage,edgePointerEvents:edgeStyle.pointerEvents,
+        edgeRight:bounds.right,railRight:rail.right,edgeHidden:edge.getAttribute('aria-hidden'),
         glow:getComputedStyle(icon).filter, iconColor:getComputedStyle(icon).color,
         activeBackground:getComputedStyle(nav).backgroundColor,
         iconStroke:getComputedStyle(icon).strokeWidth,
@@ -145,12 +155,16 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
         clockLeft:clock.getBoundingClientRect().left,
         signoutLabel:getComputedStyle(document.querySelector('#logout-sidebar span')).display};
     });
-    assert.ok(compactChrome.activeHalo.includes('radial-gradient') && compactChrome.activeHalo.includes('109, 167, 255'),'Selected item has a subtle blue inner halo');
-    assert.ok(compactChrome.activeShadow.includes('76, 137, 255') && compactChrome.activeShadow.includes('52, 112, 235'),'Selected item has a narrow blue outer halo');
-    assert.ok(compactChrome.activeShadow.includes('0px 0px 4px 1px') && compactChrome.activeShadow.includes('0px 0px 8px 0px'),'Blue glow stays close to the selected edge');
+    assert.equal(compactChrome.oldHalo,'0','Legacy inner halo is not painted');
+    assert.equal(compactChrome.activeShadow,'none','Legacy outer glow is not painted');
+    assert.equal(compactChrome.edgeOpacity,'1','Selected compact item has a visible connected highlight');
+    assert.ok(compactChrome.edgeGradient.includes('linear-gradient'),'Connected edge retains the glass gradient');
+    assert.ok(Math.abs(compactChrome.edgeRight-compactChrome.railRight)<=3,'Selected surface joins the rail edge without a protruding lip');
+    assert.equal(compactChrome.edgePointerEvents,'none');
+    assert.equal(compactChrome.edgeHidden,'true');
     assert.ok(compactChrome.glow.includes('drop-shadow'),'Selected icon has a subtle blue glow');
     assert.equal(compactChrome.iconColor,'rgb(36, 104, 213)');
-    assert.equal(compactChrome.activeBackground,'rgb(244, 247, 252)');
+    assert.equal(compactChrome.activeBackground,'rgba(0, 0, 0, 0)','The edge layer supplies the selected background');
     assert.equal(compactChrome.iconStroke,'2px');
     assert.ok(Math.abs(compactChrome.timeLeft-compactChrome.dateLeft)<=1,'Time aligns with left edge of calendar row');
     const clockGlass=await page.locator('.workspace-clock').evaluate(el=>{
@@ -246,12 +260,12 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await menuHover.hover();
     await page.waitForFunction(()=>{
       const el=document.querySelector('[data-page="profiles"]');
-      const icon=getComputedStyle(el.querySelector('.nav-icon'));
-      return icon.transform!=='none' && icon.filter!=='none' &&
-        getComputedStyle(el).backgroundColor==='rgba(220, 235, 255, 0.16)' &&
-        getComputedStyle(el).borderTopColor==='rgba(0, 0, 0, 0)' &&
-        icon.color==='rgb(255, 128, 159)' && icon.filter.includes('1.5px') && !icon.filter.includes('8px');
+      const icon=getComputedStyle(el.querySelector('.nav-icon')),style=getComputedStyle(el);
+      return icon.transform==='none' && icon.filter==='none' &&
+        style.backdropFilter.includes('blur(7px)') &&
+        style.backgroundColor!=='rgba(0, 0, 0, 0)' && style.boxShadow==='none';
     });
+    assert.equal(await menuHover.locator('.nav-edge-highlight').evaluate(el=>getComputedStyle(el).opacity),'0','Hover does not show the selected connected surface');
     assert.equal(await menuHover.getAttribute('aria-current'),null,'Hover must not select a page');
     assert.equal(await page.locator('[data-page="employees"]').getAttribute('aria-current'),'page');
     await page.emulateMedia({reducedMotion:'reduce'});
@@ -263,7 +277,9 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.waitForFunction(()=>{
       const el=document.querySelector('[data-page="employees"]');
       const s=getComputedStyle(el),icon=getComputedStyle(el.querySelector('.nav-icon'));
-      return s.backgroundColor==='rgb(255, 255, 255)' && s.color==='rgb(23, 54, 94)' && icon.color==='rgb(29, 110, 229)';
+      return s.backgroundColor==='rgba(0, 0, 0, 0)' && s.boxShadow==='none' &&
+        s.color==='rgb(23, 54, 94)' && icon.color==='rgb(29, 110, 229)' &&
+        getComputedStyle(el.querySelector('.nav-edge-highlight')).opacity==='1';
     });
     const hoverEdges=await selectedNav.evaluate(el=>{
       const s=getComputedStyle(el);
@@ -280,11 +296,22 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.setViewportSize({width:1440,height:900});
     await page.locator('#workspace:not(.hidden)').waitFor();
     await page.locator('[data-page="employees"].active').waitFor();
-    const desktopActive=await page.locator('[data-page="employees"].active').evaluate(el=>({shadow:getComputedStyle(el).boxShadow,border:getComputedStyle(el).borderTopColor}));
-    assert.ok(desktopActive.shadow.includes('0px 0px 3px 0px inset') && desktopActive.shadow.includes('0px 0px 6px 0px inset'),'Desktop active glow remains close to the inner edge');
-    assert.ok(!desktopActive.shadow.includes('0px 0px 0px 1px'),'Desktop selected item has no solid blue ring');
+    await page.mouse.move(0,0);
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-page="employees"] .nav-edge-highlight')).opacity==='1');
+    const desktopActive=await page.locator('[data-page="employees"].active').evaluate(el=>{
+      const edge=el.querySelector('.nav-edge-highlight'),style=getComputedStyle(edge),rail=el.closest('.sidebar');
+      return {shadow:getComputedStyle(el).boxShadow,border:getComputedStyle(el).borderTopColor,
+        edgeOpacity:style.opacity,edgeGradient:style.backgroundImage,
+        edgeRight:edge.getBoundingClientRect().right,railRight:rail.getBoundingClientRect().right,
+        motionReady:rail.classList.contains('nav-motion-ready')};
+    });
+    assert.equal(desktopActive.shadow,'none','Desktop selected item does not use the old glow');
     assert.equal(desktopActive.border,'rgba(0, 0, 0, 0)');
-    assert.equal(await page.locator('[data-page]').count(),4);
+    assert.equal(desktopActive.edgeOpacity,'1');
+    assert.ok(desktopActive.edgeGradient.includes('linear-gradient'));
+    assert.ok(Math.abs(desktopActive.edgeRight-desktopActive.railRight)<=3,'Desktop connected surface meets the rail edge');
+    assert.ok(desktopActive.motionReady,'Shared navigation animation initialized');
+    assert.deepEqual(await page.locator('.sidebar .nav-item[data-page]:visible').evaluateAll(nodes=>nodes.map(el=>el.dataset.page)),['employees','profiles','work-calendar','activities','travel-orders','leave-management','staff']);
     assert.equal(await page.locator('[data-page="overview"]').count(),0);
     assert.equal(await page.locator('#page-description').count(),0);
 
