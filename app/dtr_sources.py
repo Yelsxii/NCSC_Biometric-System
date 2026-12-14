@@ -695,7 +695,8 @@ def apply_rehabilitation_half_time(day,plan,records):
         len(sessions)!=1 or not sessions<= {"am","pm"} or len(records)!=1 or
         day.get("travel_order") or day.get("source_conflicts") or day.get("aja_periods") or
         day.get("sick_leave_records") or day.get("leave_status") or
-        day.get("remark_issues") or day.get("documented_status") not in (None,"","ABSENT")):
+        day.get("remark_issues") or day.get("documented_status") not in (None,"")):
+        metrics.update(undertime_seconds=None,undertime_origin="rehabilitation_review",overtime_seconds=None)
         if not day.get("remark_issues"):
             day["remark_issues"]=["Rehabilitation Privilege / attendance conflict"]
             day["display_remark"]=day["remark_issues"][0]
@@ -719,6 +720,10 @@ def apply_rehabilitation_half_time(day,plan,records):
     remaining=subtract_ranges(required,authorized)
     day["rehabilitation_authorized_minutes"]=duration(authorized)
     day["rehabilitation_remaining_minutes"]=duration(remaining)
+    slots=day.get("display_slots",{})
+    leave_keys=("am_in","am_out") if session=="am" else ("pm_in","pm_out")
+    if ordinary and authorized and not any(slots.get(k) for k in leave_keys):
+        day["rehabilitation_covered_session"]=session
     # Retain explicit HR undertime evidence, but don't present it as a newly
     # recomputed number until an overlapping signed leave is reconciled.
     reviewed=day.get("review",{}).get("undertime_minutes") is not None
@@ -732,8 +737,6 @@ def apply_rehabilitation_half_time(day,plan,records):
     if not closed:
         metrics.update(undertime_seconds=None,undertime_origin="rehabilitation_review")
         return
-    slots=day.get("display_slots",{})
-    leave_keys=("am_in","am_out") if session=="am" else ("pm_in","pm_out")
     duty_keys=("pm_in","pm_out") if session=="am" else ("am_in","am_out")
     def pair(keys):
         a,b=(slots.get(k) for k in keys)
@@ -749,6 +752,11 @@ def apply_rehabilitation_half_time(day,plan,records):
         day["remark_issues"]=[issue]
         day["display_remark"]=metrics["remarks"]=issue
         metrics.update(undertime_seconds=None,undertime_origin="rehabilitation_review",overtime_seconds=None)
+        return
+    if any(slots.get(k) for k in leave_keys):
+        # Even an isolated clock in the authorized session remains visible.
+        metrics.update(undertime_seconds=None,undertime_origin="rehabilitation_review",overtime_seconds=None)
+        day["display_remark"]=metrics["remarks"]=remark+" · attendance for review"
         return
     covered=pair(duty_keys)
     # Do not treat absence of punches as proven absence or invent an endpoint.
