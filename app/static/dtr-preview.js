@@ -75,7 +75,7 @@ function dtrPrintRows(data,category,from=1,to=dtrLastDay(data.month)){
     const weekday=new Date(day.date+'T00:00:00Z').getUTCDay();
     const offday=day.work_offday||Boolean(day.calendar?.holiday_name)||(!day.work_plan?.modified&&(day.is_weekend||weekday===0||weekday===6));
     const note=day.manual_source?.notes?.find(x=>/\b(?:LEAVE|CTO|WORK SUSPENSION)\b/i.test(x));
-    const special=day.travel_order?travelLabel(day):(!hasEntries&&!periods.length&&day.work_offday)?day.work_calendar_remark.toUpperCase():day.documented_status?day.documented_status:
+    const special=day.travel_order?travelLabel(day):day.leave_status==='REHABILITATION PRIVILEGE'?day.leave_status:(!hasEntries&&!periods.length&&day.work_offday)?day.work_calendar_remark.toUpperCase():day.documented_status?day.documented_status:
       (!hasEntries&&!periods.length?((day.calendar?.holiday_name?'HOLIDAY':'')||note||(day.is_weekend?(day.day==='Sat'?'SATURDAY':'SUNDAY'):'')):'');
     const span=1,ut=offday?null:day.monitoring?.undertime_seconds;
     // Leave both printed undertime cells empty unless a positive duration exists.
@@ -85,7 +85,10 @@ function dtrPrintRows(data,category,from=1,to=dtrLastDay(data.month)){
       '<td class="print-undertime" rowspan="'+span+'">'+(!showUndertime?'':Math.floor(ut/3600))+'</td><td class="print-undertime" rowspan="'+span+'">'+(!showUndertime?'':Math.floor(ut%3600/60))+'</td>';
     const coverage=coveredPM(day)?day.aja_periods[0]:null;
     const notes=coverage?{}:dtrPrintAjaNotes(day);
-    const regularCells=coverage
+    const rehabSession=day.rehabilitation_covered_session;
+    const rehabCoverage=['am','pm'].includes(rehabSession)&&!slots[rehabSession+'_in']&&!slots[rehabSession+'_out'];
+    const rehabCell=rehabCoverage?'<td colspan="2" class="special-day">REHAB. PRIVILEGE ('+rehabSession.toUpperCase()+')</td>':'';
+    const regularCells=rehabCoverage?(rehabSession==='am'?rehabCell+'<td>'+dtrClock(slots.pm_in,!gip)+'</td><td>'+dtrClock(slots.pm_out,!gip)+'</td>':'<td>'+dtrClock(slots.am_in,!gip)+'</td><td>'+dtrClock(slots.am_out,!gip)+'</td>'+rehabCell):coverage
       ? '<td>'+dtrClock(slots.am_in,!gip)+'</td><td>'+dtrClock(slots.am_out,!gip)+'</td><td colspan="2" class="print-aja-coverage">AJA '+dtrAjaClock(coverage.out)+'-'+dtrAjaClock(coverage.in)+'</td>'
       : ['am_in','am_out','pm_in','pm_out'].map(k=>{
         const annotation=[...(notes[k]||[])];
