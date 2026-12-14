@@ -1251,6 +1251,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
             row.classList.add("lc-benefit-linked-row");
             row.addEventListener("click",e=>{if(!e.target.closest("button"))ref.click();});
             statusCell.append(caseState(filing.status));
+            if(group.key==="rehabilitation"&&filing.nonaccrual_dates?.length){
+              const note=document.createElement("small");note.className="lc-study-history-obligation";note.textContent=adjustmentDays(filing.working_days)+" verified absence · Non-accrual reconciliation";statusCell.append(note);
+            }
             if(group.key==="study"&&filing.service_obligation){
               const note=document.createElement("small"),term=document.createElement("span"),state=document.createElement("span");
               note.className="lc-study-history-obligation";
@@ -2528,7 +2531,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function paternityOutcomeReady(){
     if(!["Paternity Leave","Solo Parent Leave","10-Day VAWC Leave","Rehabilitation Privilege"].includes(selected?.leave_type))return true;
     if(!paternityActual||paternityActual.reference!==selected.reference||!paternityActual.boxes.some(b=>b.checked))return false;
-    if(selected.leave_type==="Rehabilitation Privilege")return !paternityActual.boxes.some(b=>b.checked&&selected.rehabilitation_attendance_conflicts?.[b.value]);
+    if(selected.leave_type==="Rehabilitation Privilege")return selected.rehabilitation_outcome_ready===true&&!paternityActual.boxes.some(b=>b.checked&&selected.rehabilitation_attendance_conflicts?.[b.value]);
     return selected.leave_type!=="10-Day VAWC Leave"||(!paternityActual.boxes.some(b=>b.checked&&selected.vawc_attendance_conflicts?.[b.value])&&!vawcOutcomeAllocation(selected,paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)).error);
   }
   function createPaternityReview(row,history){
@@ -2598,7 +2601,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const checked=$("leave-certification-verified").checked;
     dialog.querySelectorAll("[data-leave-action]").forEach(b=>{
       const a=b.dataset.leaveAction;
-      b.disabled=busy||!!deferContext||!availableReviewAction(a)||(a.startsWith("record_")&&!checked)||(a==="record_approved"&&(!sickAdjustmentValid()||!maternityReady()||!paternityReady()||!vawcReady()||!approvalAttendanceClear()||!splReviewReady()));
+      b.disabled=busy||!!deferContext||!availableReviewAction(a)||(a.startsWith("record_")&&!checked)||(a==="record_approved"&&(!sickAdjustmentValid()||!maternityReady()||!paternityReady()||!vawcReady()||!approvalAttendanceClear()||!splReviewReady()||(selected?.leave_type==="Rehabilitation Privilege"&&selected.rehabilitation_review?.ready!==true)));
     });
     $("leave-review-back").disabled=busy;
     if(maternityDraft?.save)maternityDraft.save.disabled=busy||!maternityReady()||!maternityDraft.verify.checked;
@@ -2927,6 +2930,20 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       field("Leave credit accrual","VL and SL are not earned during the applicable rehabilitation period.");
       if(r.calculation?.rehabilitation_late_filing)field("Filing period","Beyond one (1) week. Verify justified delay.");
       if(r.rehabilitation_accounting_pending)field("Authorization","Original authorization requires HR reconciliation.");
+      if(admin&&["pending","recommended"].includes(r.status)){
+        const prior=r.rehabilitation_prior_filings||[];
+        field("Prior rehabilitation filings",prior.length?prior.length+" recorded. Verify cumulative duration, including any unrecorded availments.":"No other active or completed filings recorded. Verify prior availments with HR.");
+        for(const p of prior){
+          const relation=p.relation==="same_accident_date"?"Same accident date":p.relation==="different_accident_date"?"Different accident date":"Accident date unverified";
+          const status=p.status==="utilization_confirmed"?"Utilization confirmed":p.status==="approval_recorded"?"Approved":"For approval";
+          field(relation,filingDates(p)+" · "+status+(p.working_days!=null?" · "+adjustmentDays(p.working_days)+" (recorded working duration)":"")+(p.verified?"":" · Verification required"));
+        }
+        if(r.rehabilitation_review?.error)field("Required reconciliation",r.rehabilitation_review.error);
+      }
+      if(r.rehabilitation_outcome_error)field("Required reconciliation",r.rehabilitation_outcome_error);
+      if(r.utilization_confirmed)field("Actual utilized working days",adjustmentDays(r.calculation?.verified_utilization_days));
+      if(r.utilization_confirmed&&r.calculation?.rehabilitation_nonaccrual_dates?.length)field("Non-accrual record",adjustmentDays(r.calculation.verified_utilization_days)+" recorded for HR reconciliation. No automatic balance adjustment.");
+      if(r.utilization_voided)field("Non-accrual correction","Reconcile any previously certified accrual with HR.");
       if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
     }
     if(r.vawc_accounting_pending)field("Entitlement verification","Confidential entitlement and actual absence dates require reconciliation by authorized HR before utilization or credit reversal can be recorded.");
@@ -3004,7 +3021,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const chargeable=vawc?(vawcDates?workingDatesLabel(r.calculation,r.start_date,r.end_date):""):exact?.length||r.leave_type==="Study Leave"?"":workingDatesLabel(r.calculation,r.start_date,r.end_date);
       const workingField=$("leave-review-working-dates");
       workingField.hidden=!chargeable;
-      text("leave-review-working-dates-label",r.calculation?.working_days_provisional?"Estimated working dates":vawc?"Selected working dates":"Chargeable working dates");
+      text("leave-review-working-dates-label",r.calculation?.working_days_provisional?"Estimated working dates":vawc||r.leave_type==="Rehabilitation Privilege"?"Selected working dates":"Chargeable working dates");
       text("leave-review-working-dates-value",chargeable);
       const chargeableNode=$("leave-review-working-dates-value");
       const chipChargeable=!!chargeable&&Array.isArray(r.calculation?.chargeable_dates);
