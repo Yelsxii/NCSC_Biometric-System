@@ -51,7 +51,8 @@ def affected_dates(row,calc,action):
 def report_rows(con,start,end):
     if end<start or (end-start).days>366:
         raise HTTPException(422,"Select a reporting period of up to 367 days.")
-    records=con.execute("""SELECT a.*, c.calculation_json, e.action AS correction_action
+    records=con.execute("""SELECT a.*, c.calculation_json, e.action AS correction_action,
+        (SELECT date(u.created_at,'+8 hours') FROM leave_application_events u WHERE u.reference=a.reference AND u.action='utilization_confirmed' AND u.id<e.id ORDER BY u.id DESC LIMIT 1) AS prior_utilization_day
         FROM leave_applications a JOIN leave_application_events e ON e.reference=a.reference
         LEFT JOIN leave_computations c ON c.reference=a.reference
         WHERE e.id=(SELECT MAX(x.id) FROM leave_application_events x WHERE x.reference=a.reference
@@ -82,7 +83,13 @@ def report_rows(con,start,end):
                 dates=None
             elif action=="utilization_voided":
                 actual=calc.get("verified_utilization_dates")
-                dates=sorted(actual) if dates is not None and isinstance(actual,list) and actual and len(set(actual))==len(actual) and set(actual)<=set(dates) else None
+                if dates is None or not isinstance(actual,list) or not actual or len(set(actual))!=len(actual) or not set(actual)<=set(dates):
+                    dates=None
+                elif not (r["prior_utilization_day"] and start.isoformat()<=r["prior_utilization_day"]<=end.isoformat()):
+                    dates=sorted(actual)
+                # If partial completion and subsequent void both occurred in
+                # this report window, their disjoint corrections cover all
+                # original approved days. Keep one row, without double count.
         if dates==[]: continue
         output.append({"employee":r["employee_name"],"type":"Leave" if vawc else r["leave_type"],
                        "approved":period_label(r["start_date"],r["end_date"],r["session"]),
