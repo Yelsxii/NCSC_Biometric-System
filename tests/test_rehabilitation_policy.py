@@ -168,20 +168,26 @@ def test_form6_rehabilitation_nine_dates_across_years():
         intermittent_date_text(["invalid"],"Rehabilitation Privilege")
 
 
-def test_form6_nine_dates_renders_real_pdf_even_with_narrow_field(tmp_path,monkeypatch):
+def test_form6_fifteen_dates_use_original_cell_without_extra_pages(tmp_path,monkeypatch):
     import json
+    import re
+    from datetime import timedelta
     from pathlib import Path
-    from datetime import date
     from io import BytesIO
     import reportlab
+    import pdfplumber
     from reportlab.pdfgen import canvas
     from pypdf import PdfReader
     from app import leave_print as lp
 
-    # Synthetic calibrated Folio fixture; do not substitute it for the office template.
+    # Synthetic native geometry: short underline inside a wider cell, with
+    # an adjacent printed field. No office template is reconstructed.
     for filename in ("blank.pdf","checked.pdf"):
         c=canvas.Canvas(str(tmp_path/filename),pagesize=(612,936))
         c.drawString(40,900,"Original front")
+        c.line(40,724,135,724)
+        c.line(320,710,320,755)
+        c.drawString(325,727,"Adjacent field")
         c.showPage()
         c.drawString(40,900,"Original back")
         c.showPage()
@@ -189,34 +195,40 @@ def test_form6_nine_dates_renders_real_pdf_even_with_narrow_field(tmp_path,monke
     slots={"filed":[300,50,500,65],"department":[40,50,200,65],
            "name":[40,90,300,107],"position":[320,90,500,107],
            "dates":[40,200,135,212]}
-    layout={"scale":1,"slots":slots,"checks":{"10":[40,130,48,138],"22":[40,270,48,278]}}
+    layout={"scale":.81,"slots":slots,"checks":{"10":[40,130,48,138],"22":[40,270,48,278]}}
     (tmp_path/"layout.json").write_text(json.dumps(layout),encoding="utf-8")
     monkeypatch.setenv("LEAVE_ARIAL_BOLD_FONT",str(Path(reportlab.__file__).parent/"fonts"/"VeraBd.ttf"))
     monkeypatch.setattr(lp,"_installed_position_slot",lambda *a:slots["position"])
     monkeypatch.setattr(lp,"working_days_slot",lambda *a:[40,180,90,194])
-    dates=["2026-12-16","2026-12-17","2026-12-22","2026-12-28","2026-12-29",
-           "2027-01-13","2027-01-21","2027-01-26","2027-01-28"]
+    dates=["2026-12-15","2026-12-16","2026-12-17","2026-12-22","2026-12-23","2026-12-29",
+           "2027-01-04","2027-01-05","2027-01-13","2027-01-15","2027-01-20","2027-01-21",
+           "2027-01-26","2027-01-28","2027-01-29"]
     row={"reference":"LV-FICTIONAL","filed_at":"2026-12-14T00:00:00Z",
          "department":"AFS","employee_name":"Fictional Tester","position":"Officer",
          "start_date":dates[0],"end_date":dates[-1],"session":"full",
          "leave_type":"Rehabilitation Privilege","commutation":"not_requested",
-         "calculation":{"working_days":9,"rehabilitation_selected_dates":dates}}
-    pdf,warnings=lp.build_leave_pdf(row,tmp_path)
-    pages=PdfReader(BytesIO(pdf)).pages
-    assert len(pages)==3
-    assert "Original front" in pages[0].extract_text()
-    assert "See attached date list" in pages[0].extract_text()
-    assert "Original back" in pages[1].extract_text()
-    text=pages[2].extract_text()
-    assert "LV-FICTIONAL" in text
-    for d in dates:
-        assert date.fromisoformat(d).strftime("%b %d, %Y") in text
-    assert any("supplemental date sheet" in w for w in warnings)
-    # A roomy native field must keep the usual two-page form.
-    slots["dates"]=[40,200,440,215]
-    (tmp_path/"layout.json").write_text(json.dumps(layout),encoding="utf-8")
+         "calculation":{"working_days":15,"rehabilitation_selected_dates":dates}}
+    with pdfplumber.open(tmp_path/"blank.pdf") as original:
+        bounds=lp.date_cell_bounds(original.pages[0],slots["dates"])
+        assert bounds==[40,200,317,212]
     pdf,warnings=lp.build_leave_pdf(row,tmp_path)
     pages=PdfReader(BytesIO(pdf)).pages
     assert len(pages)==2
-    assert "Dec 16-17, 22, 28-29, 2026 / Jan 13, 21, 26, 28, 2027" in pages[0].extract_text()
-    assert not any("supplemental date sheet" in w for w in warnings)
+    assert "Original front" in pages[0].extract_text()
+    assert "Original back" in pages[1].extract_text()
+    text=pages[0].extract_text()
+    normalize=lambda value:re.sub(r"\s+","",value).replace("'","").replace("2026","26").replace("2027","27")
+    expected=lp.intermittent_date_text(dates,"Rehabilitation Privilege")
+    assert normalize(expected).replace(",26","26").replace(",27","27") in normalize(text).replace(",26","26").replace(",27","27")
+    assert "Adjacent field" in text
+    assert not any("supplemental" in w.lower() for w in warnings)
+    with pdfplumber.open(BytesIO(pdf)) as rendered:
+        chars=[c for c in rendered.pages[0].chars if c["x0"]<320 and c["top"]>=198 and c["bottom"]<=214 and c["text"].strip()]
+        assert chars
+        assert max(c["x1"] for c in chars)>135
+        assert max(c["x1"] for c in chars)<317
+    # A genuinely impossible list must not truncate or invent extra pages.
+    many=[(date(2026,1,1)+timedelta(days=2*i)).isoformat() for i in range(170)]
+    huge=dict(row,start_date=many[0],end_date=many[-1],calculation={"working_days":170,"rehabilitation_selected_dates":many})
+    with pytest.raises(HTTPException,match="safe printable space"):
+        lp.build_leave_pdf(huge,tmp_path)
