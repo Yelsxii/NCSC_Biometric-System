@@ -107,7 +107,7 @@ const net=require('node:net');
     await empPage.waitForFunction(()=>document.querySelector('#leave-summary-days')?.textContent.trim()==='1.5'&&!document.querySelector('#leave-submit').disabled);
     assert.equal(await empPage.locator('#leave-field-end_date').inputValue(),'2026-11-05');
     assert.match(await empPage.locator('#leave-half-day-hint').innerText(),/every scheduled working date/);
-    assert.match(await empPage.locator('#leave-summary-rehabilitation-pay').innerText(),/With pay/);
+    assert.equal(await empPage.locator('#leave-summary-rehabilitation-pay,#leave-summary-rehabilitation-charge').count(),0,'Fixed pay and deduction information belongs in the policy notes, not extra summary fields.');
     const submitted=empPage.waitForResponse(r=>r.url().endsWith(ep)&&r.request().method()==='POST');
     await empPage.locator('#leave-submit').click();
     const first=await json(await submitted);
