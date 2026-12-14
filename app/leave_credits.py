@@ -802,7 +802,8 @@ def prior_study_obligations(con,code,before,exclude=None):
 
 def case_benefits(con,code,year,*,through=None):
     """Read-only HR view. A recorded approval is not proof of actual utilization.
-    Dates spanning years remain one case; do not reset or grant an annual balance.
+    Dates spanning years remain one filing. VAWC displays conditional annual
+    utilization separately, never an automatically certified grant.
     Never expose medical details, reasons, or supporting documents here.
     """
     through=through or today()
@@ -922,6 +923,12 @@ def case_benefits(con,code,year,*,through=None):
         # Closed unused filings remain accessible as history but cannot light up a current benefit.
         case["historical"]=case["status"] in ("returned","disapproved","cancelled","deferred","voided") or case["hr_archived"] or case["employee_archived"]
         groups[key]["filings"].append(case)
+    # Reuse the authoritative annual VAWC engine instead of duplicating the
+    # accounting in the Credits register. The import is local to avoid a
+    # module initialization cycle with leave_management.
+    from app.leave_management import vawc_record_context
+    groups["vawc"]["annual_context"]=vawc_record_context(con,code,year)
+    groups["vawc"]["year_ended"]=year<through.year
     groups["study"]["lifetime"]=True
     paternity=groups["paternity"]
     paternity["lifetime"]=True
