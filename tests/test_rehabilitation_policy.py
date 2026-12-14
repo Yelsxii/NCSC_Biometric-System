@@ -10,12 +10,13 @@ def test_rehabilitation_date_sanity_and_outer_duration_bound():
     incident=date(2026,11,1)
     lm.validate_rehabilitation_dates(incident,date(2027,4,30),"full",incident,today=date(2026,12,14))
     lm.validate_rehabilitation_dates(incident,incident,"am",incident,today=date(2026,12,14))
+    lm.validate_rehabilitation_dates(incident,date(2026,11,6),"am",incident,today=date(2026,12,14))
+    lm.validate_rehabilitation_dates(incident,date(2026,11,6),"pm",incident,today=date(2026,12,14),selected=[incident,date(2026,11,6)])
     for first,last,session,accident in [
         (incident,incident,"full",None),
         (incident,incident,"full",date(2026,11,2)),
         (date(2027,1,1),date(2027,1,2),"full",date(2027,1,1)),
         (incident,date(2027,7,1),"full",incident),
-        (incident,date(2026,11,2),"am",incident),
     ]:
         with pytest.raises(ValueError):
             lm.validate_rehabilitation_dates(first,last,session,accident,today=date(2026,12,14))
@@ -97,17 +98,51 @@ def test_rehabilitation_prior_history_is_employee_scoped_and_cross_year():
     con.close()
 
 
-def test_half_day_rehabilitation_remark_preserves_actual_attendance():
+def test_recurring_half_day_uses_shared_calendar():
+    from app.leave_computation import compute_period
+    start,end=date(2026,11,3),date(2026,11,5)
+    for session in ("am","pm"):
+        payload=lm.LeaveInput(leave_type="Rehabilitation Privilege",start_date=start,end_date=end,
+            session=session,rehabilitation_accident_date=date(2026,11,1))
+        assert payload.end_date==end
+        calc=compute_period("Rehabilitation Privilege",start,end,session,
+                            overrides={d:"" for d in ("2026-11-03","2026-11-04","2026-11-05")})
+        assert calc["working_days"]==1.5
+        assert len(calc["chargeable_dates"])==3
+    with pytest.raises(ValidationError):
+        lm.LeaveInput(leave_type="Vacation Leave",start_date=start,end_date=end,session="am",
+                      detail_option="Within the Philippines",details="Test")
+
+
+def test_half_day_rehabilitation_remark_and_remaining_work():
     from app.dtr_sources import apply_maternity_filing
-    day={"calendar":{},"has_attendance_entries":True,"monitoring":{"total_seconds":14400,"undertime_seconds":14400}}
+    import copy
+    plan={"required_minutes":480,"required":[(480,720),(780,1020)],"scheduled":[(480,720),(780,1020)]}
+    day={"date":"2025-11-03","calendar":{},"has_attendance_entries":True,
+         "display_slots":{"pm_in":{"happened_at":"2025-11-03 13:00:00"},"pm_out":{"happened_at":"2025-11-03 17:00:00"}},
+         "monitoring":{"total_seconds":14400,"undertime_seconds":14400},"review":{}}
     records=[{"label":"Rehabilitation Privilege","session":"am","status":"confirmed"}]
-    apply_maternity_filing(day,{"required_minutes":480},records)
+    late=copy.deepcopy(day);late["display_slots"]["pm_in"]["happened_at"]="2025-11-03 13:30:00"
+    missing=copy.deepcopy(day);del missing["display_slots"]["pm_out"]
+    conflict=copy.deepcopy(day);conflict["display_slots"].update(am_in={"happened_at":"2025-11-03 08:00:00"},am_out={"happened_at":"2025-11-03 12:00:00"})
+    apply_maternity_filing(day,plan,records)
     assert day["rehabilitation_leave_partial"]
     assert day["display_remark"]=="Confirmed Rehabilitation Privilege (AM)"
     assert day["monitoring"]["total_seconds"]==14400
-    assert day["monitoring"]["undertime_seconds"]==14400
+    assert day["monitoring"]["undertime_seconds"]==0
+    assert day["rehabilitation_authorized_minutes"]==240
     assert "leave_status" not in day
-
+    apply_maternity_filing(late,plan,records)
+    assert late["monitoring"]["undertime_seconds"]==1800
+    apply_maternity_filing(missing,plan,records)
+    assert missing["monitoring"]["undertime_seconds"] is None
+    assert missing["missing_entries"]==["PM Out"]
+    apply_maternity_filing(conflict,plan,records)
+    assert conflict["monitoring"]["undertime_seconds"] is None
+    assert conflict["remark_issues"]
+    pm=copy.deepcopy(day);pm["display_slots"]={"am_in":{"happened_at":"2025-11-03 08:00:00"},"am_out":{"happened_at":"2025-11-03 11:45:00"}}
+    apply_maternity_filing(pm,plan,[{"label":"Rehabilitation Privilege","session":"pm","status":"confirmed"}])
+    assert pm["monitoring"]["undertime_seconds"]==900
 
 def test_rehabilitation_report_uses_verified_actual_dates_not_full_period():
     from app.leave_adjustment_report import affected_dates
