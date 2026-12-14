@@ -1583,6 +1583,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     // Period errors for these types already appear below the date controls.
     if(["Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","Study Leave"].includes(d.leave_type))items=items.filter(item=>item.kind==="warning");
     if(d.leave_type==="Study Leave")items=items.filter(item=>item.message!=="Applicable clearance requires HR verification.");
+    if(d.leave_type==="Rehabilitation Privilege")items=items.filter(item=>item.kind==="warning"&&item.message!=="Leave entitlement and chargeable days require HR verification."&&!/^Application is beyond one \(1\) week from the accident/i.test(item.message)&&!/^Application is beyond one week from the accident/i.test(item.message));
     if(d.leave_type==="Paternity Leave")items=items.filter(item=>item.kind==="warning").map(item=>({...item,message:item.message.replace("Working-day estimate uses announced holidays. Later proclamations may change it.","Working-day count may change if additional holidays are declared.")}));
     items=items.filter((item,i,all)=>all.findIndex(x=>x.message===item.message)===i);
     const signature=JSON.stringify(items);
@@ -1607,7 +1608,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "Solo Parent Leave":["Up to seven (7) working days with pay per calendar year.","Requirement","At least six (6) months of service and a valid Solo Parent ID. File five (5) days in advance whenever possible."],
     "Study Leave":["Up to six (6) months for Bar/Board review or four (4) months for Master's completion.","Conditions","Additional time beyond the applicable limit requires authorized Vacation Leave."],
     "10-Day VAWC Leave":["Up to ten (10) paid leave days, continuous or intermittent. Non-cumulative and non-commutable.","Requirement","File before the leave whenever practicable or upon return. Submit supporting documents privately to authorized HR. A distinct or renewed entitlement requires confidential review. Extensions require verification of the protection order and applicable pay treatment."],
-    "Rehabilitation Privilege":["Up to six (6) months in total.","Conditions","The medically recommended schedule must be authorized. Existing VL and SL credits are not deducted, and new VL and SL credits are not earned during the rehabilitation period. Submit a written application and applicable supporting documents within one (1) week of the accident, unless a longer period is warranted. Use the existing intermittent date arrangement for full working dates. Coordinate recurring half-time schedules with HR."],
+    "Rehabilitation Privilege":["Up to six (6) months cumulatively.","Conditions","For duty-related injuries, the duration and schedule must follow medical recommendations. Submit a written request, medical certificate and relevant reports within one (1) week of the accident, unless a longer period is justified. No deduction from accumulated VL or SL and no new VL or SL accrual during rehabilitation. A private physician’s recommendation requires written concurrence from a government physician. Coordinate recurring half-time schedules with HR."],
     "Special Leave Benefits for Women":["Up to two (2) months.","Conditions","Subject to eligibility and medically supported recovery."],
     "Special Emergency (Calamity) Leave":["Up to five (5) working days annually. Continuous or staggered availment.","Filing","Within thirty (30) days of the calamity. Non-cumulative and non-commutable. Extensions require agency-head approval under internal policy."],
     "Adoption Leave":["Based on the applicable adoption entitlement.","Requirement","Confirm eligibility and supporting authority with HR."],
@@ -1859,9 +1860,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       };
       const studyGuidance=study?" Coordinate the signed study leave contract with HR and confirm CSC eligibility, prior grant obligations and agency requirements."+
         (!Number.isFinite(span)||span+1>=30?" Accountability clearance is required for leave of thirty (30) calendar days or more.":""):"";
-      $("leave-planning-text").textContent=formalLeaveNote(planning[2])+(additional[d.leave_type]||"")+studyGuidance;
+      const planningText=$("leave-planning-text"),copy=formalLeaveNote(planning[2])+(additional[d.leave_type]||"")+studyGuidance;
+      const signature=JSON.stringify([d.leave_type,copy]);
+      if(planningText.dataset.copy!==signature){
+        planningText.dataset.copy=signature;
+        if(rehab){
+          const terms=/(medical recommendations|one \(1\) week|No deduction from accumulated VL or SL|no new VL or SL accrual|written concurrence)/gi;
+          planningText.replaceChildren(...copy.split(terms).map((part,i)=>{if(i%2===0)return document.createTextNode(part);const strong=document.createElement("strong");strong.textContent=part;return strong;}));
+        }else planningText.textContent=copy;
+      }
     }else{
-      $("leave-planning-text").textContent="";
+      $("leave-planning-text").textContent="";delete $("leave-planning-text").dataset.copy;
     }
     const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0)&&(!calamity||!!d.calamity_date&&calamityDate.validity.valid)&&(!rehab||!!d.rehabilitation_accident_date&&calamityDate.validity.valid&&s>=d.rehabilitation_accident_date&&(intermittent?paternitySelectedDates.length>0:span+1<=184));
     const isMother=d.leave_type==="Maternity Leave",declared=d.detail_option,base=maternityBase[declared];
@@ -1879,7 +1888,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const periodError=$("leave-paternity-period-error");
     const localError=rehab&&!intermittent&&s&&e&&span+1>184?"The selected continuous period exceeds six (6) months. Verify the medically authorized duration with HR.":rehab&&s&&calamityDate.value&&s<calamityDate.value?"Rehabilitation dates cannot precede the accident.":annual&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File "+d.leave_type+" separately for each calendar year.":wellness&&s&&s<"2026-01-01"?"Wellness Leave policy is effective January 1, 2026.":study&&s&&e&&studyLimit&&span+1>studyLimit?"Selected dates exceed the "+studyLimit/30+"-month Study Leave limit for this purpose.":calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":calamity&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File Special Emergency Leave separately for each calendar year.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
     const calculated=refreshQuote(d,valid&&!localError&&entitlementReady&&(!study||!!studyLimit&&!localError)&&(!vawc||!intermittent||paternitySelectedDates.length>0)&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
-    const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study||forced||vawc)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
+    const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study||forced||vawc||rehab)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
     const periodMessage=formalLeaveNote(problem.replace(/^Only 0(?:\.0+)? working days? (?:is|are) available\b/i,"No remaining leave days are available"));
     const wellnessLimit=wellness&&(/^Wellness Leave period limit:/i.test(problem)||/^Wellness Leave may not exceed three consecutive days/i.test(problem));
@@ -1904,15 +1913,23 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     periodError.hidden=!problem;
     refreshDetailRequirements();
-    const lateNote=$("leave-paternity-late-note");lateNote.hidden=calamity||!retrospectiveLeave();
-    lateNote.textContent=vawc?"Retrospective filing is allowed. Submit supporting documents privately to authorized HR.":"Leave dates precede the filing date. Provide a brief explanation for HR review.";
+    const lateNote=$("leave-paternity-late-note");
+    if(rehab){
+      const delayed=calamityDate.value&&(Date.parse(localReportDay())-Date.parse(calamityDate.value))/86400000>7;
+      const pastDates=!!s&&s<localReportDay();
+      lateNote.hidden=!delayed&&!pastDates;
+      lateNote.textContent=delayed?"Filing is beyond one (1) week from the accident. HR must verify the justified delay.":pastDates?"Past rehabilitation dates are subject to verification of actual utilization.":"";
+    }else{
+      lateNote.hidden=calamity||!retrospectiveLeave();
+      lateNote.textContent=vawc?"Retrospective filing is allowed. Submit supporting documents privately to authorized HR.":"Leave dates precede the filing date. Provide a brief explanation for HR review.";
+    }
     $("leave-paternity-summary").hidden=!paternity;
     text("leave-paternity-summary-value",paternity&&pDelivery.value?pDelivery.selectedOptions[0].textContent:"—");
     const summaryUsesChips=renderLeaveSummaryPeriod(intermittent,calculated,d.leave_type);
     const workingLabel=!study&&!summaryUsesChips&&calculated?workingDatesLabel(quoteResult,s,e):"";
     const workingField=$("leave-summary-working-dates");
     workingField.hidden=!workingLabel;
-    text("leave-summary-working-dates-label",quoteResult?.working_days_provisional?"Estimated working dates":"Chargeable working dates");
+    text("leave-summary-working-dates-label",quoteResult?.working_days_provisional?"Estimated working dates":rehab?"Scheduled working dates":"Chargeable working dates");
     const workingNode=$("leave-summary-working-dates-value");
     workingNode.classList.add("leave-working-date-chips");
     renderDateChips(workingNode,workingLabel?quoteResult.chargeable_dates:[]);
@@ -1925,7 +1942,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     text("leave-solo-parent-summary-label",soloCtx?.verified?"Remaining leave days":"Estimated remaining days");
     text("leave-solo-parent-remaining",(soloParent||spl||wellness)&&soloCtx?remainingWorkingDaysText(soloCtx.remaining):"—");
     renderCreditSummary(d.leave_type);
-    text("leave-summary-commutation",d.commutation==="requested"?"Requested":"Not requested");
+    text("leave-summary-secondary-label",rehab?"Maximum privilege":"Commutation");
+    text("leave-summary-commutation",rehab?"Up to 6 months":d.commutation==="requested"?"Requested":"Not requested");
+    $("leave-summary-rehabilitation-pay").hidden=!rehab;
+    $("leave-summary-rehabilitation-charge").hidden=!rehab;
     $("leave-submit").disabled=busy||!identity()||!allowedTypes().includes(d.leave_type)||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
   }
   if(form){
