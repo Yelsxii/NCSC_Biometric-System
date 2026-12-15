@@ -910,7 +910,7 @@ def sick_requirements_for_row(row,con=None):
             requirements.append("Clearance from money, property and work-related accountabilities")
         return requirements
     if row["leave_type"]=="Adoption Leave":
-        requirements=["Verify the qualifying appointment, applicable CSC and adoption authority, eligible claimant, statutory exclusions and authorized period, including any prior or unrecorded availment of the same case. Confirm the full paid period on the signed decision. Review adoption records privately"]
+        requirements=["Verify the qualifying appointment, applicable CSC and adoption authority, claimant eligibility and authorized duration and availment window. For RA 11642 benefits, verify that the adoption is not an adult adoption and prior care and custody was less than three years before the order. Verify prior or unrecorded availments of the same case and the full paid period on the signed decision. Review adoption records privately"]
         if (date.fromisoformat(row["end_date"])-date.fromisoformat(row["start_date"])).days+1>=30:
             requirements.append("Clearance from money, property and work-related accountabilities")
         return requirements
