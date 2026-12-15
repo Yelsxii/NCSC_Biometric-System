@@ -1967,7 +1967,7 @@ def adoption_requested_days(first,last,fresh,authorization):
 def available_adoption_cases(con,code):
     """Expose only the employee's own recorded intermittent cases."""
     cases={}
-    for row in con.execute("SELECT * FROM leave_applications WHERE employee_code=? AND leave_type='Adoption Leave' AND status='approval_recorded' ORDER BY id DESC",(code,)):
+    for row in con.execute("SELECT * FROM leave_applications WHERE employee_code=? AND leave_type='Adoption Leave' AND status='approval_recorded' ORDER BY id ASC",(code,)):
         calc=calculation_for_row(con,row)
         a=calc.get("adoption_authorization") or {}
         if not calc.get("adoption_verified") or a.get("arrangement")!="intermittent" or a.get("case_code") in cases:

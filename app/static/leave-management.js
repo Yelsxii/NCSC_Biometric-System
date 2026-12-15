@@ -2481,6 +2481,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!d||!d.claimant||!d.unit||!d.arrangement||!(/^[A-Za-z0-9][A-Za-z0-9-]{2,39}$/).test(d.case_code)||!Number.isInteger(d.authorized_days)||d.authorized_days<1||d.authorized_days>366||!Number.isInteger(d.prior_days)||d.prior_days<0||d.prior_days>d.authorized_days||!d.window_start||!d.window_end||d.window_start>selected.start_date||d.window_end<selected.end_date)return false;
     if(d.claimant==="primary"&&d.arrangement!=="continuous")return false;
     const requested=d.unit==="calendar"?selected.calculation?.calendar_days:selected.calculation?.working_days;
+    if(d.unit==="working"&&(selected.calculation?.working_days_provisional||!selected.calculation?.chargeable_dates?.includes(selected.start_date)||!selected.calculation?.chargeable_dates?.includes(selected.end_date)))return false;
+    if(selected.adoption_context?.needs_reconciliation)return false;
     if(!Number.isFinite(requested)||requested<1||requested>d.authorized_days-d.prior_days)return false;
     return d.arrangement!=="continuous"||(!d.prior_days&&requested===d.authorized_days);
   }
