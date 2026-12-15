@@ -228,6 +228,22 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     });
     assert.ok(filingButtons.gap>=0&&filingButtons.gap<=16&&filingButtons.top<=1&&filingButtons.height<=1&&filingButtons.right<=16,'Cancel and Save are adjacent, aligned and right positioned');
 
+    const suspensionOpen=page.locator('#wc-filing-panel input[name=open_ended]');
+    await suspensionOpen.check();
+    await page.waitForFunction(()=>{
+      const a=document.querySelector('#wc-start-date-trigger').getBoundingClientRect(),b=document.querySelector('#wc-full-day-trigger').getBoundingClientRect();
+      return Math.abs(a.top-b.top)<=2&&b.left>a.right;
+    });
+    await suspensionOpen.uncheck();
+    await page.waitForFunction(()=>{
+      const a=document.querySelector('#wc-start-date-trigger').getBoundingClientRect(),b=document.querySelector('#wc-full-day-trigger').getBoundingClientRect();
+      return b.top>a.bottom;
+    });
+    const panelAlignment=await page.locator('#wc-filing-panel').evaluate(el=>{
+      const panel=el.getBoundingClientRect(),footer=el.querySelector('.wc-footer').getBoundingClientRect(),left=el.querySelector('.wc-form-main').getBoundingClientRect(),right=el.querySelector('.wc-form-side').getBoundingClientRect();
+      return {bottom:panel.bottom-footer.bottom,columns:Math.abs(left.bottom-right.bottom)};
+    });
+    assert.ok(panelAlignment.bottom>=0&&panelAlignment.bottom<=22&&panelAlignment.columns<=2,'Footer anchors to panel bottom and columns align');
     await page.locator('#wc-kind-trigger').click();
     await page.locator('#wc-kind-menu [data-value=schedule]').click();
     assert.equal(await page.locator('#wc-summary-kind').textContent(),'Modified schedule');
