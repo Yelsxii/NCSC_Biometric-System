@@ -21,7 +21,7 @@ function renderHolidays(){
   const checked=status.last_success?new Intl.DateTimeFormat("en-PH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Manila"}).format(new Date(status.last_success)):"Not yet completed";
   q("wc-holiday-diagnostic").textContent=(h.enabled?"Automatic checking every six hours. ":"Automatic checking disabled. ")+(status.message||"")+" Last successful check: "+checked+".";
   const next=upcoming[0];
-  q("wc-holiday-summary").textContent=pending.length?pending.length+" declaration"+(pending.length===1?"":"s")+" for review":!h.enabled?"Automatic checking disabled":status.state==="checking"?"Checking for updates…":!status.last_success||!["success","ok","idle"].includes(status.state)?"Source check needs attention":next?"Next synchronized date: "+next.day+" · "+next.name:"No upcoming synchronized dates";
+  q("wc-holiday-summary").textContent=pending.length?pending.length+" declaration"+(pending.length===1?"":"s")+" for review":!h.enabled?"Automatic checking disabled":status.state==="checking"?"Checking for updates…":!status.last_success||status.state!=="updated"?"Source check needs attention":next?"Next synchronized date: "+next.day+" · "+next.name:"No upcoming synchronized dates";
   q("wc-holiday-toggle").textContent=pending.length?pending.length+" declaration"+(pending.length===1?"":"s")+" for verification · Sources and updates":"Sources and updates";
   q("wc-holiday-check").disabled=!h.enabled||holidayBusy||status.state==="checking";
   const holder=q("wc-holiday-pending");holder.replaceChildren();
