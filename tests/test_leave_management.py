@@ -183,7 +183,7 @@ def test_seven_day_cancellation_is_review_reminder_only(admin,monkeypatch):
             row=con.execute("SELECT * FROM leave_applications WHERE reference=?",(ref,)).fetchone()
             state=lifecycle(con,row)
             assert state["cancellation_requested"] is requested
-            assert state["cancellation_overdue"] is overdue
+            assert not state["cancellation_overdue"]
             assert not state["cancellation_auto_eligible"]
             assert not state["auto_cancelled_at"] and not state["cancelled_after_approval"]
             if requested:
