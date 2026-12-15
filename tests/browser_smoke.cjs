@@ -345,7 +345,7 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
       const row=document.querySelector('#register-rows tr');
       return getComputedStyle(row).backgroundColor==='rgb(219, 231, 247)' &&
         getComputedStyle(row.querySelector('.directory-action-cell')).backgroundColor==='rgb(219, 231, 247)' &&
-        getComputedStyle(row.querySelector('.employee-name-cell strong')).color==='rgb(18, 87, 186)' &&
+        getComputedStyle(row.querySelector('.employee-name-cell strong')).color==='rgb(7, 85, 197)' &&
         getComputedStyle(row.querySelector('.name-avatar')).backgroundColor==='rgb(175, 205, 245)' &&
         getComputedStyle(row.querySelector('.name-avatar')).color==='rgb(21, 76, 153)';
     });
