@@ -1540,9 +1540,9 @@ async function loadDevice(){
       '<tr><td>'+esc(row.device_id)+'</td><td><span class="code-pill">'+esc(row.work_code)+'</span></td>'+
       '<td>'+esc(row.activity_type)+'</td><td><span class="direction-pill '+(row.direction==='IN'?'direction-in':row.direction==='OUT'?'direction-out':'direction-unmapped')+'">'+esc(row.direction||'Unspecified')+'</span></td><td>'+esc(row.label||'Unmapped')+'</td>'+
       '<td>'+Number(row.scan_count||0)+'</td>'+
-      '<td>'+(session.role==='admin'?'<button class="text-link" type="button" data-map-code="'+
+      '<td class="directory-action-cell">'+(session.role==='admin'?'<button class="text-link" type="button" data-map-code="'+
       esc(row.device_id)+'|'+esc(row.work_code)+'">Edit mapping</button>':'')+'</td></tr>'
-    ).join(''):'<tr><td colspan="7">Import a biometric log to discover device work codes.</td></tr>';
+    ).join(''):'<tr><td colspan="7">No device work codes recorded yet.</td></tr>';
   }catch(error){toast(error.message,true);}
 }
 async function syncConnector(){
