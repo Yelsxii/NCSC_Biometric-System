@@ -75,6 +75,7 @@ class LeaveInput(BaseModel):
     rehabilitation_accident_date: date | None = None
     rehabilitation_dates: list[date] | None = Field(default=None,max_length=184)
     women_surgery_date: date | None = None
+    adoption_case_ref: str | None = Field(default=None,max_length=40)
     commutation: Literal["not_requested", "requested"] = "not_requested"
 
     @model_validator(mode="after")
@@ -96,6 +97,8 @@ class LeaveInput(BaseModel):
                 raise ValueError("Wellness Leave is filed in full working days in this pilot.")
         if self.leave_type not in LEAVE_TYPES:
             raise ValueError("Select a leave type.")
+        if self.adoption_case_ref is not None and self.leave_type!="Adoption Leave":
+            raise ValueError("A linked adoption case applies only to Adoption Leave.")
         if self.leave_type=="10-Day VAWC Leave":
             if self.session!="full":
                 raise ValueError("VAWC Leave is filed in full working days in this pilot. Contact authorized HR for exceptional arrangements.")
@@ -430,7 +433,7 @@ def paternity_working_month(employee_code, month, leave_type="Paternity Leave",s
         raise HTTPException(422,"Select a valid calendar month.")
     following=(month.replace(day=28)+timedelta(days=4)).replace(day=1)
     with closing(connect()) as con:
-        if leave_type not in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","10-Day VAWC Leave","Rehabilitation Privilege"):
+        if leave_type not in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","10-Day VAWC Leave","Rehabilitation Privilege","Adoption Leave"):
             raise HTTPException(422,"Select an applicable working-date leave type.")
         check_filing_eligibility(con,employee_code,leave_type)
         if session not in ("full","am","pm") or (session!="full" and leave_type!="Rehabilitation Privilege"):
@@ -591,7 +594,7 @@ def women_calculation(con,code,start,end,session,surgery,*,exclude=None,filed_on
     return calc
 
 
-def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None,solo_parent_dates=None,calamity_date=None,calamity_dates=None,preview=False,vawc_dates=None,rehabilitation_accident_date=None,rehabilitation_dates=None,women_surgery_date=None):
+def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None,solo_parent_dates=None,calamity_date=None,calamity_dates=None,preview=False,vawc_dates=None,rehabilitation_accident_date=None,rehabilitation_dates=None,women_surgery_date=None,adoption_case_ref=None):
     with closing(connect()) as con:
         try:
             effective = effective_leave_type(leave_type,details)
@@ -625,6 +628,10 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
             else:
                 calculation=compute_from_calendar(con,effective,start_date,end_date,session,employee_code)
                 calculation=validate_new_request(effective,start_date,end_date,session,calculation,detail_option,allocated_days)
+            if adoption_case_ref is not None:
+                if effective!="Adoption Leave" or not employee_code:
+                    raise ValueError("Select a case from your own Adoption Leave records.")
+                calculation=linked_adoption_calculation(con,employee_code,adoption_case_ref,start_date,end_date,calculation)
             if effective==WOMEN_LEAVE:
                 calculation=women_calculation(con,employee_code,start_date,end_date,session,women_surgery_date)
             elif women_surgery_date is not None:
@@ -889,7 +896,8 @@ def list_leaves(code=None):
                 "can_archive":archive_eligible(row) and not state["cancellation_requested"] and not state["void_requested"] and
                     (row["status"]!="approval_recorded" or state["utilization_confirmed"]),
                 "recommendation":recommendations.get(row["reference"])})
-    return {"applications":output}
+        cases=available_adoption_cases(con,code) if code is not None else []
+    return {"applications":output,**({"adoption_cases":cases} if code is not None else {})}
 
 def sick_chain(con,code,start,end,reference=None):
     """Find potentially connected full-day absences; continuity is verified by HR."""
@@ -1471,6 +1479,8 @@ def _submit_leave_in_transaction(con,payload,user):
         else:
             calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
             calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
+        if payload.adoption_case_ref is not None:
+            calculation=linked_adoption_calculation(con,code,payload.adoption_case_ref,payload.start_date,payload.end_date,calculation)
         if effective==WOMEN_LEAVE:
             calculation=women_calculation(con,code,payload.start_date,payload.end_date,payload.session,payload.women_surgery_date)
         if effective=="Rehabilitation Privilege":
@@ -1910,12 +1920,12 @@ def verify_adoption(con,row):
 
 
 def adoption_case_context(con,code,authorization,exclude=None):
-    """Count currently approved linked records across calendar years."""
-    approved=used=0
-    for prior in con.execute("""SELECT a.reference,c.calculation_json,
+    """Count approved and linked pending records across calendar years."""
+    approved=used=pending=0
+    for prior in con.execute("""SELECT a.reference,a.status,c.calculation_json,
         EXISTS(SELECT 1 FROM leave_application_events ev WHERE ev.reference=a.reference AND ev.action='utilization_confirmed') AS used
         FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
-        WHERE a.employee_code=? AND a.leave_type='Adoption Leave' AND a.status='approval_recorded'""",(code,)):
+        WHERE a.employee_code=? AND a.leave_type='Adoption Leave' AND a.status IN ('pending','recommended','approval_recorded')""",(code,)):
         if prior["reference"]==exclude:
             continue
         info=json.loads(prior["calculation_json"] or "{}")
@@ -1927,18 +1937,20 @@ def adoption_case_context(con,code,authorization,exclude=None):
         days=info.get("adoption_granted_days")
         if not isinstance(days,int) or days<1:
             raise HTTPException(409,"Reconcile the original adoption case accounting.")
-        approved+=days
-        if prior["used"]:
-            used+=days
+        if prior["status"]!="approval_recorded":
+            pending+=days
+        else:
+            approved+=days
+            if prior["used"]:
+                used+=days
     total=authorization["authorized_days"]
     prior=authorization["prior_days"]
     return {"authorized":total,"prior":prior,"approved":approved,"used":used,
-            "reserved":approved-used,"remaining":max(0,total-prior-approved),"unit":authorization["unit"]}
+            "approved_reserved":approved-used,"pending":pending,"reserved":approved-used+pending,
+            "remaining":max(0,total-prior-approved-pending),"unit":authorization["unit"]}
 
 
-def authorize_adoption(con,row,authorization):
-    fresh=verify_adoption(con,row)
-    first,last=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+def adoption_requested_days(first,last,fresh,authorization):
     if not authorization.window_start<=first<=last<=authorization.window_end:
         raise HTTPException(422,"The selected dates are outside the verified authorized availment period.")
     if authorization.unit=="working":
@@ -1949,13 +1961,58 @@ def authorize_adoption(con,row,authorization):
             raise HTTPException(422,"Select working dates at both ends of the authorized working-day period.")
     else:
         days=fresh["calendar_days"]
+    return days
+
+
+def available_adoption_cases(con,code):
+    """Expose only the employee's own recorded intermittent cases."""
+    cases={}
+    for row in con.execute("SELECT * FROM leave_applications WHERE employee_code=? AND leave_type='Adoption Leave' AND status='approval_recorded' ORDER BY id DESC",(code,)):
+        calc=calculation_for_row(con,row)
+        a=calc.get("adoption_authorization") or {}
+        if not calc.get("adoption_verified") or a.get("arrangement")!="intermittent" or a.get("case_code") in cases:
+            continue
+        try:
+            ctx=adoption_case_context(con,code,a)
+        except HTTPException:
+            continue
+        cases[a["case_code"]]={"reference":row["reference"],"window_start":a["window_start"],"window_end":a["window_end"],"unit":a["unit"],"claimant":a["claimant"],"remaining":ctx["remaining"],"reserved":ctx["reserved"],"authorized":ctx["authorized"]}
+    return list(cases.values())
+
+
+def linked_adoption_calculation(con,code,reference,first,last,calculation):
+    row=con.execute("SELECT * FROM leave_applications WHERE reference=? AND employee_code=? AND leave_type='Adoption Leave' AND status='approval_recorded'",(reference,code)).fetchone()
+    if row is None:
+        raise HTTPException(404,"Verified adoption case not found.")
+    saved=calculation_for_row(con,row)
+    link=saved.get("adoption_authorization")
+    if not saved.get("adoption_verified") or not link or link.get("arrangement")!="intermittent":
+        raise HTTPException(409,"This case is not available for subsequent intermittent filing.")
+    a=AdoptionAuthorization.model_validate(link)
+    days=adoption_requested_days(first,last,calculation,a)
+    ctx=adoption_case_context(con,code,link)
+    if days>ctx["remaining"]:
+        raise HTTPException(409,"Requested Adoption Leave exceeds the remaining verified case entitlement.")
+    return dict(calculation,adoption_authorization=link,adoption_case_ref=reference,adoption_granted_days=days,
+                adoption_context=dict(ctx,requested=days,estimated_remaining=ctx["remaining"]-days))
+
+
+def authorize_adoption(con,row,authorization):
+    fresh=verify_adoption(con,row)
+    first,last=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    days=adoption_requested_days(first,last,fresh,authorization)
     link=authorization.model_dump(mode="json")
+    saved=calculation_for_row(con,row)
+    if saved.get("adoption_case_ref") and saved.get("adoption_authorization")!=link:
+        raise HTTPException(409,"A linked filing must use its recorded verified case authorization.")
+    if saved.get("adoption_case_ref") and not any(c["reference"]==saved["adoption_case_ref"] or calculation_for_row(con,con.execute("SELECT * FROM leave_applications WHERE reference=?",(c["reference"],)).fetchone()).get("adoption_authorization")==link for c in available_adoption_cases(con,row["employee_code"])):
+        raise HTTPException(409,"The linked adoption case is no longer active. Reconcile the authorization before approval.")
     ctx=adoption_case_context(con,row["employee_code"],link,row["reference"])
     if days>ctx["remaining"]:
         raise HTTPException(409,"Requested Adoption Leave exceeds the remaining verified case entitlement.")
-    if authorization.arrangement=="continuous" and (ctx["approved"] or ctx["prior"] or days!=ctx["authorized"]):
+    if authorization.arrangement=="continuous" and (ctx["approved"] or ctx["pending"] or ctx["prior"] or days!=ctx["authorized"]):
         raise HTTPException(422,"The continuous grant must cover the full authorized entitlement in one filing. Refer corrections or prior partial use to authorized HR.")
-    return dict(fresh,adoption_authorization=link,adoption_granted_days=days)
+    return dict(fresh,adoption_authorization=link,adoption_granted_days=days,**({"adoption_case_ref":saved["adoption_case_ref"]} if saved.get("adoption_case_ref") else {}))
 
 
 def complete_adoption(con,row,calc,payload):

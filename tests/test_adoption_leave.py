@@ -87,3 +87,32 @@ def test_adoption_real_api_review_completion_history_and_void(admin):
     combined=review(second["reference"],"record_approved",signed_decision_verified=True,supporting_documents_verified=True,utilization_verified=True,adoption=authorization)
     assert combined.status_code==200,combined.text
     assert own(second["reference"])["utilization_confirmed"]
+
+    spouse=dict(case_code="TEST-CASE-B",claimant="spouse",unit="calendar",arrangement="intermittent",authorized_days=7,prior_days=0,window_start="2026-11-23",window_end="2026-12-31")
+    anchor=submit("2026-11-23","2026-11-24")["reference"]
+    r=review(anchor,"record_approved",signed_decision_verified=True,supporting_documents_verified=True,adoption=spouse,utilization_verified=True)
+    assert r.status_code==200,r.text
+    cases=client.get(ep).json()["adoption_cases"]
+    assert cases[0]["reference"]==anchor and cases[0]["remaining"]==5
+    linked={"leave_type":KIND,"start_date":"2026-11-25","end_date":"2026-11-27","adoption_case_ref":anchor}
+    q=client.get("/api/employee-portal/leave/computation",params=linked)
+    assert q.status_code==200,q.text
+    assert q.json()["adoption_context"]["estimated_remaining"]==2
+    r=client.post(ep,json=linked,headers=emp)
+    assert r.status_code==201,r.text
+    pending_ref=r.json()["reference"]
+    assert own(anchor)["adoption_context"]["pending"]==3
+    assert own(anchor)["adoption_context"]["remaining"]==2
+    over=client.post(ep,json=linked|{"start_date":"2026-12-01","end_date":"2026-12-03"},headers=emp)
+    assert over.status_code==409,over.text
+    late=client.post(ep,json=linked|{"start_date":"2027-01-04","end_date":"2027-01-05"},headers=emp)
+    assert late.status_code==422,late.text
+    assert review(pending_ref,"record_approved",signed_decision_verified=True,supporting_documents_verified=True,adoption=spouse|{"authorized_days":8}).status_code==409
+    cancel=client.post(ep+"/"+pending_ref+"/cancel",json={"expected_status":"pending"},headers=emp)
+    assert cancel.status_code==200,cancel.text
+    assert own(anchor)["adoption_context"]["remaining"]==5
+    linked_result=client.post(ep,json=linked,headers=emp)
+    assert linked_result.status_code==201,linked_result.text
+    r=review(linked_result.json()["reference"],"record_approved",signed_decision_verified=True,supporting_documents_verified=True,adoption=spouse,utilization_verified=True)
+    assert r.status_code==200,r.text
+    assert own(anchor)["adoption_context"]["used"]==5 and own(anchor)["adoption_context"]["remaining"]==2
