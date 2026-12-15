@@ -869,7 +869,7 @@ def case_benefits(con,code,year,*,through=None):
             elif status not in ("pending","recommended","returned","cancelled","deferred"):
                 case["status"]="needs_review"
         outcome=con.execute("""SELECT action FROM leave_application_events WHERE reference=?
-            AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed','utilization_voided')
+            AND action IN ('cancellation_requested','cancellation_withdrawn','cancellation_declined','cancelled','utilization_confirmed','utilization_voided')
             ORDER BY rowid DESC LIMIT 1""",(row["reference"],)).fetchone()
         if outcome and status in ("approval_recorded","recommended"):
             if outcome["action"] in ("cancellation_requested","utilization_confirmed"):
