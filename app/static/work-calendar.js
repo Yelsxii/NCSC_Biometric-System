@@ -8,7 +8,7 @@ const fmt=v=>v?new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short",day
 const timeMinute=v=>{const [h,m]=v.split(":").map(Number);return h*60+m};
 const duration=n=>Math.floor(n/60)+"h "+String(n%60).padStart(2,"0")+"m";
 const error=m=>{q("work-calendar-error").textContent=m||"";q("work-calendar-error").hidden=!m};
-let holidayBusy=false,holidayPoll=null,gapsExpanded=false;
+let holidayBusy=false,holidayPoll=null,gapsExpanded=false,holidaysExpanded=false;
 const displayDay=day=>new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short",day:"numeric",year:"numeric"}).format(new Date(day+"T00:00:00Z"));
 function toggleHolidayDetails(){const panel=q("wc-holiday-details"),open=panel.hidden;panel.hidden=!open;for(const id of ["wc-holiday-open","wc-holiday-view"])q(id).setAttribute("aria-expanded",String(open));q("wc-holiday-view").firstChild.textContent=open?"Hide updates ":"View updates ";}
 function renderGapDates(dates){const list=q("wc-anomaly-list");list.replaceChildren(...(gapsExpanded?dates:dates.slice(0,3)).map(day=>{const chip=document.createElement("span");chip.className="wc-gap-date";chip.textContent=displayDay(day);return chip;}));if(dates.length>3){const more=document.createElement("button");more.type="button";more.className="wc-more-dates";more.textContent=gapsExpanded?"Show less":"… +"+(dates.length-3);more.setAttribute("aria-expanded",String(gapsExpanded));more.setAttribute("aria-label",gapsExpanded?"Show fewer dates":"Show "+(dates.length-3)+" more dates");more.addEventListener("click",()=>{gapsExpanded=!gapsExpanded;renderGapDates(dates);list.querySelector("button")?.focus({preventScroll:true});});list.append(more);}}
@@ -17,19 +17,34 @@ function holidaySource(url,label){
   try{const parsed=new URL(url);if(parsed.protocol!=="https:"||!["lawphil.net","www.lawphil.net","pco.gov.ph","www.pco.gov.ph"].includes(parsed.hostname))throw Error();a.href=parsed.href;}catch(_){return document.createTextNode(label);}
   a.target="_blank";a.rel="noopener noreferrer";a.textContent=label;return a;
 }
+function renderOfficeHolidays(dates){
+  const holder=q("wc-office-holidays"),more=q("wc-holiday-more");
+  holder.replaceChildren();
+  if(!dates.length){const p=document.createElement("p");p.className="wc-holiday-empty";p.textContent="No declared holidays in the next 90 days.";holder.append(p);}
+  for(const entry of (holidaysExpanded?dates:dates.slice(0,4))){
+    const d=new Date(entry.day+"T00:00:00Z"),row=document.createElement("div"),tile=document.createElement("span"),month=document.createElement("small"),day=document.createElement("strong"),copy=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");
+    row.className="wc-office-holiday-row";tile.className="wc-office-date";
+    month.textContent=new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short"}).format(d);
+    day.textContent=d.getUTCDate();tile.append(month,day);tile.setAttribute("aria-label",displayDay(entry.day));
+    name.textContent=entry.name;meta.textContent=new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",weekday:"long",year:"numeric"}).format(d)+" · "+entry.origin;
+    copy.className="wc-office-holiday-copy";copy.append(name,meta);row.append(tile,copy);holder.append(row);
+  }
+  more.hidden=dates.length<=4;
+  more.setAttribute("aria-expanded",String(holidaysExpanded));
+  more.textContent=holidaysExpanded?"Show less":"… +"+Math.max(0,dates.length-4)+" more";
+}
 function renderHolidays(){
   const h=data.holidays;
   if(!h)return;
   const status=h.status||{},pending=h.review||[],upcoming=h.upcoming||[];
   const checked=status.last_success?new Intl.DateTimeFormat("en-PH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Manila"}).format(new Date(status.last_success)):"Not yet completed";
   q("wc-holiday-diagnostic").textContent=(h.enabled?"Automatic checking every six hours. ":"Automatic checking disabled. ")+(status.message||"")+" Last successful check: "+checked+".";
-  const next=upcoming[0];
+  renderOfficeHolidays(h.office_upcoming||[]);
   const state=pending.length?"review":!h.enabled?"disabled":status.state==="checking"?"checking":status.state==="updated"&&status.last_success?"updated":"attention";
   const summary=q("wc-holiday-summary");summary.dataset.state=state;
   summary.textContent=state==="review"?pending.length+" declaration"+(pending.length===1?"":"s")+" for review":state==="disabled"?"Automatic checks off":state==="checking"?"Checking updates":state==="updated"?"Sources checked":"Source check needs attention";
   q("wc-holiday-last").textContent=status.last_success?"Last successful check: "+checked:"No successful source check yet.";
-  q("wc-next-holiday").hidden=!next;
-  if(next){q("wc-next-date").textContent=displayDay(next.day);q("wc-next-name").textContent=next.name;}
+  // The declared office calendar remains usable even when public-source checks fail.
   q("wc-holiday-toggle").textContent=pending.length?pending.length+" declaration"+(pending.length===1?"":"s")+" for verification · Sources and updates":"Sources and updates";
   q("wc-holiday-check").disabled=!h.enabled||holidayBusy||status.state==="checking";
   const holder=q("wc-holiday-pending");holder.replaceChildren();
@@ -168,6 +183,7 @@ q("wc-department").addEventListener("change",()=>{const d=q("wc-department").val
 q("wc-new").addEventListener("click",()=>open());q("wc-refresh").addEventListener("click",load);
 q("wc-holiday-check").addEventListener("click",checkHolidays);
 q("wc-holiday-open").addEventListener("click",toggleHolidayDetails);q("wc-holiday-view").addEventListener("click",toggleHolidayDetails);
+q("wc-holiday-more").addEventListener("click",()=>{holidaysExpanded=!holidaysExpanded;renderOfficeHolidays(data?.holidays?.office_upcoming||[]);});
 q("wc-close").addEventListener("click",()=>{if(!busy)dialog.close()});q("wc-cancel").addEventListener("click",()=>{if(!busy)dialog.close()});dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
 form.addEventListener("submit",async e=>{
   e.preventDefault();if(busy||owner!==session||session?.role!=="admin")return;
