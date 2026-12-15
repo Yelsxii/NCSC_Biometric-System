@@ -29,3 +29,49 @@ This checklist does not certify legal entitlement, deployment, or hardware. Use 
 - Compressed workweek: verify actual authorized schedules and applicable credit conversion, not biometric presence alone.
   - https://csc.gov.ph/csc-grants-agencies-more-flexibility-in-updated-four-day-workweek-setup
 - Policy sign-off, actual printer verification, and authorized HR acceptance are separate gates. Neither passing CI nor this checklist substitutes for them.
+
+## Acceptance execution record (to be completed by authorized NCSC personnel)
+
+Baseline application commit: 7e827e0. Python regression: 469 passed, 1 skipped, 16 subtests passed; live diagnostics passed. Browser suite not yet complete when this record was prepared. CI evidence: https://github.com/Yelsxii/NCSC_Biometric-System/actions/runs/49474727175
+
+Record the tested application commit, date, workstation/printer, tester role, result (Pass/Fail/Not tested), and evidence reference for each item. Store completed records and any sensitive evidence in authorized internal storage, not in GitHub. Use synthetic records for test transactions; never change live balances or attendance merely to test a workflow.
+
+### P — Physical Form 6 printing
+Printer baseline: Brother DCP-T730DW, Folio (8.5 x 13 in). Original Excel baseline: front print area A1:J71, back A1:K62, front scale 81%. Verify these against the approved local original; preview zoom is not print scaling. For generated PDFs select matching paper, actual size/100% if supported, and verify printable margins and duplex orientation (manual duplex if needed). Do not apply 81% again to an already rendered PDF.
+- [ ] P1. Required local template assets present; compare with original authorized form.
+- [ ] P2. Synthetic ordinary Vacation Leave: name, position, inclusive dates, leave type, Section 6.C, credits and signatory fields match expected values.
+- [ ] P3. Synthetic half-day Sick Leave where authorized: correct fractional units and form fields.
+- [ ] P4. Synthetic intermittent Paternity Leave: selected dates and working days match; no misleading continuous duration.
+- [ ] P5. Synthetic continuous Adoption Leave: calendar entitlement and scheduled working-day form calculation remain distinct; validate policy assumptions before official use.
+- [ ] P6. Front and back on correct Folio paper; alignment, checkboxes, commutation, signatures, original instructions, no clipping, unwanted pages or repeated scaling. Compare physical sample with original.
+- [ ] P7. Authorized HR/operator records printer settings and accepts representative samples, or logs defect and retests.
+
+### C — Policy decision register
+For each question record the governing issuance, authorized written interpretation, effective date, affected employees, system behavior, and any required change/retest. Do not treat an unresolved item as accepted.
+- [ ] C1. Adoption: reconcile MC 5 s. 2021 with RA 11642/IRR; eligibility, primary and spouse entitlements, reckoning window, calendar/working days.
+- [ ] C2. Wellness: signed NCSC grant and COS contract coverage; consecutive-day boundaries around non-working dates and fractional availment. CSC MC 1 s. 2026 sets an agency-discretionary maximum of five days, three consecutive days at a time, and no carryover; COS/JO entitlement depends on contracts and applicable issuances.
+- [ ] C3. VAWC: entitlement period/reset, working/calendar counting, authorized extension documentation and lawful pay/credit treatment. Preserve confidentiality.
+- [ ] C4. Rehabilitation: cumulative six-month measurement, medically approved recurring half-time, time accounting and required medical monitoring.
+- [ ] C5. Other unresolved fractional availment and exceptional arrangements; authorized individual schedules, rest days, holidays and suspensions. Seek CSC clarification where the issuance is ambiguous. Do not create new rules through software defaults.
+
+### U — HR user acceptance and turnover
+- [ ] U1. Authorized HR and employee representatives verify login, role boundaries, employee ownership, session handling, exports and confidential information using fictional accounts. Check actual deployment permissions; CI is not a security certification.
+- [ ] U2. Reconcile authorized opening leave balances, prior utilization, manual DTR sources, biometric ID mappings, holiday and work schedules. Record discrepancies and HR resolution; preserve raw records.
+- [ ] U3. Verify representative file, return for correction, approve/disapprove, retrospective approval, cancellation, defer, adjust and void where applicable. Check reservations, utilization, ledger and DTR after each approved outcome; verify no double deduction or unauthorized change.
+- [ ] U4. Verify biometric import, live refresh, manual DTR fallback, attendance reports, AJA and Travel Order coverage and export, using an authorized test setup.
+- [ ] U5. Verify Form 6 physical acceptance and existing paper approval routing. Regional digital approval does not replace Central Office paper certification/approval where required.
+- [ ] U6. Authorized custodian confirms backup of application data, template/configuration and documented restore test in an isolated location; preserve logs securely. Confirm task restart and recovery instructions, access revocation and support owner. Never share credentials in the repository.
+- [ ] U7. Provide HR quick-start instructions, known limitations, issue-reporting procedure, and responsible system/data custodians; demonstrate workflows to authorized staff.
+- [ ] U8. Review complete CI results, printing evidence, policy register, defect log and reconciliation. Authorized HR/management records decision: accepted for pilot / accepted with explicit scope restrictions / not accepted. Unresolved policy or material defects must be excluded from operational use until authorized resolution. Official turnover requires appropriate approval, not merely a developer sign-off.
+
+### Sign-off record (blank until actual acceptance)
+- Application version / tested commit:
+- Test date and environment:
+- Physical print result / evidence:
+- Policy register reference / unresolved restrictions:
+- HR UAT result / defect log reference:
+- Backup/restore verification / custodian:
+- HR representative / signature / date:
+- Technical custodian / signature / date:
+- Authorizing official / decision / signature / date:
+- Approved operational scope and limitations:
