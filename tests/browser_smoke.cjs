@@ -138,10 +138,11 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#work-calendar-panel table').count(),0);
     assert.ok(await page.locator('#wc-arrangement-cards').isVisible());
     assert.equal(await page.locator('#wc-holiday-details').isVisible(),false);
-    assert.equal(await page.locator('#wc-holiday-view').getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('#wc-holiday-view').getAttribute('aria-haspopup'),'dialog');
     await page.locator('#wc-holiday-view').click();
-    assert.equal(await page.locator('#wc-holiday-details').isVisible(),true);
-    await page.locator('#wc-holiday-view').click();
+    assert.equal(await page.locator('#wc-holiday-details[open]').isVisible(),true);
+    assert.equal(await page.locator('#wc-holiday-details details').count(),0);
+    await page.locator('#wc-holiday-back').click();
     assert.equal(await page.locator('#wc-holiday-check').isVisible(),false);
     const monthLabel=await page.locator('#wc-month-label').textContent();
     assert.ok(await page.locator('#wc-month-grid button').count()>=28);
@@ -153,7 +154,7 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.locator('#wc-holiday-view').click();
     const expandedDayHeight=await page.locator('#wc-month-grid button').first().evaluate(el=>el.getBoundingClientRect().height);
     assert.ok(Math.abs(expandedDayHeight-compactDayHeight)<=1,'Opening holiday updates must not stretch calendar rows');
-    await page.locator('#wc-holiday-view').click();
+    await page.locator('#wc-holiday-close').click();
     await Promise.all([
       page.waitForResponse(r=>new URL(r.url()).pathname==='/api/work-calendar'&&r.ok()),
       page.locator('#wc-month-next').click()
@@ -167,8 +168,7 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     ]);
     await page.waitForFunction(previous=>document.querySelector('#wc-month-label').textContent===previous,monthLabel);
     // The page must scroll by a real mouse wheel over both dashboard columns.
-    await page.setViewportSize({width:1440,height:500});
-    await page.locator('#wc-holiday-view').click();
+    await page.setViewportSize({width:1440,height:420});
     const calendarScroll=page.locator('#main-content');
     await page.waitForFunction(()=>{const el=document.querySelector('#main-content');return el.scrollHeight>el.clientHeight+20;});
     await calendarScroll.evaluate(el=>el.scrollTop=0);
@@ -180,7 +180,6 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.mouse.wheel(0,450);
     await page.waitForFunction(()=>document.querySelector('#main-content').scrollTop>0);
     await calendarScroll.evaluate(el=>el.scrollTop=0);
-    await page.locator('#wc-holiday-view').click();
     await page.setViewportSize({width:1440,height:900});
     await calendarScroll.evaluate(el=>el.scrollTop=0);
     assert.ok(await page.locator('#wc-new').evaluate(el=>getComputedStyle(el,'::before').backgroundImage.includes('radial-gradient')),'Calendar uses shared leave liquid action');
