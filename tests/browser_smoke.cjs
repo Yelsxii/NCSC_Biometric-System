@@ -272,6 +272,24 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     });
     await page.setViewportSize({width:1440,height:900});
     assert.equal(await page.locator('#wc-preview').textContent(),'Actual biometric records are retained.');
+    // Work Calendar dates must be clickable, not hosted in a closed leave dialog.
+    const originalWorkDate=await page.locator('#wc-start-date').inputValue();
+    await page.locator('#wc-start-date-trigger').click();
+    await page.locator('#wc-filing-panel #leave-date-picker:popover-open').waitFor();
+    const startDay=page.locator('#leave-calendar-days button:not(:disabled)').filter({hasText:originalWorkDate.endsWith('-01')?/^2$/:/^1$/});
+    const chosenStart=originalWorkDate.slice(0,8)+(originalWorkDate.endsWith('-01')?'02':'01');
+    await startDay.click();
+    assert.equal(await page.locator('#wc-start-date').inputValue(),chosenStart);
+    assert.equal(await page.locator('#leave-date-picker:popover-open').count(),0);
+    await page.locator('#wc-end-date-trigger').click();
+    await page.locator('#wc-filing-panel #leave-date-picker:popover-open').waitFor();
+    const lastDay=page.locator('#leave-calendar-days button:not(:disabled)').last();
+    const chosenEnd=chosenStart.slice(0,8)+(await lastDay.textContent()).padStart(2,'0');
+    await lastDay.click();
+    assert.equal(await page.locator('#wc-end-date').inputValue(),chosenEnd);
+    assert.equal(await page.locator('#leave-date-picker:popover-open').count(),0);
+    assert.notEqual(await page.locator('#wc-summary-end').textContent(),'—');
+
     await page.locator('#wc-kind-trigger').click();
     await page.locator('#wc-kind-menu [data-value=schedule]').click();
     assert.equal(await page.locator('#wc-summary-kind').textContent(),'Modified schedule');
@@ -283,6 +301,15 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#wc-summary-duration').textContent(),'Open-ended');
     await openEnded.uncheck();
     assert.equal(await page.locator('#wc-end-date-field').isVisible(),true);
+    assert.equal(await page.locator('#wc-weekday-fields input:checked').count(),5);
+    assert.equal(await page.locator('#wc-weekday-fields .aja-selection-check').count(),0);
+    const weekdayAppearance=await page.locator('#wc-weekday-fields').evaluate(el=>{
+      const labels=el.querySelectorAll('label'),input=labels[0].querySelector('input');
+      return {before:getComputedStyle(input,'::before').content,animation:getComputedStyle(input).animationName,selected:getComputedStyle(labels[0]).backgroundColor,unselected:getComputedStyle(labels[6]).backgroundColor};
+    });
+    assert.equal(weekdayAppearance.before,'none');
+    assert.equal(weekdayAppearance.animation,'none');
+    assert.notEqual(weekdayAppearance.selected,weekdayAppearance.unselected);
     await page.locator('#wc-weekday-fields label').last().click();
     assert.equal(await page.locator('#wc-summary-weekday-list span').last().textContent(),'Sun');
     assert.ok(await page.locator('#wc-scope').evaluate(el=>Boolean(el.closest('.wc-form-main'))),'Coverage occupies the left column');
