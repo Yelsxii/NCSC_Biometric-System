@@ -3,6 +3,9 @@ from contextlib import closing
 from datetime import date, timedelta, datetime, timezone
 import secrets
 import json
+import os
+import threading
+import logging
 from app.leave_computation import compute_from_calendar, validate_new_request, MATERNITY_BASES, sick_document_requirements, form_working_dates, validate_study_period
 from typing import Literal
 
@@ -647,22 +650,80 @@ def _event_time(value):
     parsed = datetime.fromisoformat(value)
     return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
 
-def sweep_leave_cancellations(now=None):
-    """Compatibility hook: cancellation requests are resolved by HR only.
+_AUTO_CANCEL_MARKER = "Seven-day automatic cancellation policy accepted."
+_cancel_stop = threading.Event()
+_cancel_worker = None
 
-    The seven-day deadline is a review reminder, not authorization to cancel.
-    Preserve historical automatically cancelled records without rewriting them.
-    """
-    return 0
+
+def auto_cancellation_enabled():
+    return os.getenv("LEAVE_AUTO_CANCEL_AFTER_7_DAYS","false").strip().lower() in ("true","1","yes")
+
+
+def auto_cancellation_safe(row, now, deadline):
+    # Do not cancel an already-started leave or a maternity authorization.
+    # A deadline on the first leave day is not a pre-start deadline.
+    return (auto_cancellation_enabled() and not is_maternity(row)
+            and row["status"] in ("recommended","approval_recorded")
+            and row["start_date"]>max(now.astimezone(_MANILA).date(),deadline.astimezone(_MANILA).date()).isoformat())
+
+
+def sweep_leave_cancellations(now=None):
+    if not auto_cancellation_enabled():
+        return 0
+    now=now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now=now.replace(tzinfo=timezone.utc)
+    count=0
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        rows=con.execute("""SELECT a.*, e.id AS request_id,e.created_at AS request_at,e.note AS request_note
+            FROM leave_applications a JOIN leave_application_events e ON e.reference=a.reference
+            WHERE a.status IN ('recommended','approval_recorded')
+            AND e.action='cancellation_requested' AND e.note=?
+            AND e.id=(SELECT MAX(x.id) FROM leave_application_events x WHERE x.reference=a.reference
+              AND x.action IN ('cancellation_requested','cancellation_withdrawn','cancellation_declined','cancelled',
+                               'utilization_confirmed','deferred','utilization_voided'))
+            """,(_AUTO_CANCEL_MARKER,)).fetchall()
+        for row in rows:
+            deadline=_event_time(row["request_at"])+CANCELLATION_GRACE
+            if now<deadline or not auto_cancellation_safe(row,now,deadline):
+                continue
+            if con.execute("""SELECT 1 FROM leave_application_events WHERE reference=?
+                AND action IN ('utilization_confirmed','utilization_voided') LIMIT 1""",(row["reference"],)).fetchone():
+                continue
+            if con.execute("SELECT 1 FROM leave_credit_entries WHERE employee_code=? AND reference=? LIMIT 1",
+                           (row["employee_code"],row["reference"])).fetchone():
+                continue
+            con.execute("INSERT INTO leave_auto_cancellations(reference,request_event_id,cancelled_at,note) VALUES(?,?,?,?)",
+                        (row["reference"],row["request_id"],now.isoformat(),"Employee request unresolved after seven days before leave began."))
+            con.execute("UPDATE leave_applications SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE reference=?",(row["reference"],))
+            con.execute("DELETE FROM filing_hr_seen WHERE kind='leave' AND reference=?",(row["reference"],))
+            count+=1
+    return count
 
 
 def start_leave_cancellation_sync():
-    """Manual-review policy: no background cancellation worker."""
-    return None
+    global _cancel_worker
+    if not auto_cancellation_enabled() or (_cancel_worker and _cancel_worker.is_alive()):
+        return
+    _cancel_stop.clear()
+    def run():
+        while not _cancel_stop.is_set():
+            try:
+                sweep_leave_cancellations()
+            except Exception:
+                logging.getLogger(__name__).exception("Leave cancellation reconciliation failed")
+            _cancel_stop.wait(30)
+    _cancel_worker=threading.Thread(target=run,name="leave-cancellation-sync",daemon=True)
+    _cancel_worker.start()
 
 
 def stop_leave_cancellation_sync():
-    return None
+    global _cancel_worker
+    _cancel_stop.set()
+    if _cancel_worker:
+        _cancel_worker.join(timeout=5)
+    _cancel_worker=None
 
 
 def filed_date_manila(row):
@@ -677,7 +738,7 @@ def retrospective_sick_leave(row):
 
 
 def lifecycle(con,row):
-    events=con.execute("""SELECT id,action,created_at FROM leave_application_events WHERE reference=?
+    events=con.execute("""SELECT id,action,created_at,note FROM leave_application_events WHERE reference=?
         AND action IN ('cancellation_requested','cancellation_withdrawn','cancellation_declined','cancelled','utilization_confirmed','deferred','utilization_voided')
         ORDER BY id""",(row["reference"],)).fetchall()
     actions=[e["action"] for e in events]
@@ -710,8 +771,9 @@ def lifecycle(con,row):
             "cancellation_deadline":deadline.isoformat() if deadline else None,
             "can_withdraw_cancellation":requested and not utilized and not voided,
             "cancellation_request_id":events[-1]["id"] if requested else None,
-            "cancellation_overdue":bool(deadline and now>=deadline),
-            "cancellation_auto_eligible":False,
+            "cancellation_overdue":False,
+            "cancellation_auto_eligible":bool(requested and events[-1]["note"]==_AUTO_CANCEL_MARKER and auto_cancellation_safe(row,now,deadline)),
+            "cancellation_auto_available":auto_cancellation_safe(row,now,now+CANCELLATION_GRACE),
             "auto_cancelled_at":auto["cancelled_at"] if auto else None,
             "cancelled_after_approval":prior_approval,
             "can_cancel":not utilized and not requested and not voided and row["status"] in ("pending","recommended","approval_recorded"),
@@ -776,6 +838,7 @@ def paternity_list_metadata(con,row,calc=None):
 
 
 def list_leaves(code=None):
+    sweep_leave_cancellations()
     with closing(connect()) as con:
         rows = con.execute("SELECT * FROM leave_applications " +
                            ("WHERE employee_code=? " if code is not None else "") +
@@ -1121,6 +1184,7 @@ def sick_adjustment_context(con,row,fresh,saved):
 
 
 def get_leave(reference, code=None):
+    sweep_leave_cancellations()
     with closing(connect()) as con:
         row = con.execute("SELECT * FROM leave_applications WHERE reference=?" +
                           (" AND employee_code=?" if code is not None else ""),
@@ -1402,6 +1466,7 @@ def _submit_leave_in_transaction(con,payload,user):
     return ref
 
 def cancel_leave(reference,user,expected_status=None):
+    sweep_leave_cancellations()
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         row = con.execute("SELECT * FROM leave_applications WHERE reference=? AND employee_code=?",
@@ -1422,11 +1487,13 @@ def cancel_leave(reference,user,expected_status=None):
                 con.execute("DELETE FROM filing_hr_seen WHERE kind='leave' AND reference=?",(reference,))
             if action=="cancelled":
                 con.execute("UPDATE leave_applications SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE reference=?", (reference,))
-            con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",
-                        (reference,"employee",user["id"],action))
+            note=_AUTO_CANCEL_MARKER if action=="cancellation_requested" and state["cancellation_auto_available"] else ""
+            con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note) VALUES(?,?,?,?,?)",
+                        (reference,"employee",user["id"],action,note))
     return get_leave(reference,user["employee_code"])
 
 def withdraw_leave_cancellation(reference,user,request_id):
+    sweep_leave_cancellations()
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         row=con.execute("SELECT * FROM leave_applications WHERE reference=? AND employee_code=?",
