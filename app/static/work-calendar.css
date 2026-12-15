@@ -429,7 +429,9 @@
 #wc-filing-panel .wc-person-chip,#wc-filing-panel .wc-summary-more{max-width:100%;min-width:0;background:#e3edfc;border:1px solid #cbdcf3;border-radius:7px;padding:5px 7px;color:#315b94;font-size:11px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #wc-filing-panel .wc-summary-more{cursor:pointer;transition:background .2s}
 #wc-filing-panel .wc-summary-more:hover{background:#cedff7}
-#wc-filing-panel:not([hidden]){animation:wc-enter .24s ease-out}
+/* The filing page appears in place, without vertical movement. */
+@keyframes wc-filing-fade{from{opacity:0}to{opacity:1}}
+#wc-filing-panel:not([hidden]){animation:wc-filing-fade .18s ease-out}
 #wc-holiday-details .app-dialog-head{padding-right:58px}
 #wc-holiday-details .preview-close{top:9px;right:12px}
 @media(max-width:740px){.workspace #wc-filing-panel .wc-form-layout{grid-template-columns:minmax(0,1fr)}.workspace #wc-filing-panel{padding:12px}}
