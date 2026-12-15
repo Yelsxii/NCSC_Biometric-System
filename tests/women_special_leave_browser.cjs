@@ -178,7 +178,7 @@ const net=require('node:net');
     const pendingVoid=await own(early.reference);
     assert.equal(pendingVoid.void_requested,true);
     await checkAnnual(10,0);
-    await json(await review(early.reference,'void_completed_leave',{signed_decision_verified:true,utilization_verified:true,void_request_id:pendingVoid.void_request_id,note:'Fictional authorized correction'}));
+    await json(await review(early.reference,'void_completed_leave',{signed_decision_verified:true,utilization_verified:true,void_request_id:pendingVoid.void_request.id,note:'Fictional authorized correction'}));
     assert.equal((await own(early.reference)).utilization_voided,true);
     await checkAnnual(5,0);
     assert.equal((await review(early.reference,'void_completed_leave',{signed_decision_verified:true,utilization_verified:true,note:'Duplicate correction'})).status(),409);
