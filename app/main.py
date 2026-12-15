@@ -31,6 +31,7 @@ from app.leave_management import LeaveReview, LeaveArchiveInput, list_leaves, ge
 from app.leave_print import build_leave_pdf
 from app.leave_adjustment_report import build_report as build_leave_adjustment_report
 from app.parser import MAX_BYTES, digest, parse_attlog
+from app.payroll_preview import MAX_PAYROLL_BYTES, preview_payroll
 from app.ingestion import insert_punches
 from app.k14_sync import run_sync, safe_error, start_background_sync, status_view, stop_background_sync
 from app.security import check_password
@@ -144,6 +145,15 @@ def require_admin(user: dict = Depends(current_user)) -> dict:
         raise HTTPException(403, "Administrator access required.")
     return user
 
+
+def payroll_access(user: dict) -> bool:
+    allowed = {name.strip().casefold() for name in os.environ.get("PAYROLL_AUTHORIZED_USERS", "").split(",") if name.strip()}
+    return user.get("role") == "admin" and str(user.get("username", "")).casefold() in allowed
+
+def require_payroll(user: dict = Depends(current_user)) -> dict:
+    if not payroll_access(user):
+        raise HTTPException(403, "Payroll access is restricted to authorized personnel.")
+    return user
 
 def require_csrf(request: Request) -> None:
     expected = request.session.get("csrf")
@@ -283,7 +293,7 @@ def login(payload: LoginInput, request: Request):
     request.session.clear()
     request.session["uid"] = row["id"]
     request.session["csrf"] = secrets.token_urlsafe(32)
-    return {"username": row["username"], "role": row["role"], "csrf": request.session["csrf"]}
+    return {"username": row["username"], "role": row["role"], "csrf": request.session["csrf"], "payroll_access": payroll_access(dict(row))}
 
 
 @app.post("/api/logout")
@@ -295,7 +305,7 @@ def logout(request: Request, _user: dict = Depends(current_user)):
 
 @app.get("/api/me")
 def me(request: Request, user: dict = Depends(current_user)):
-    return {**user, "csrf": request.session.get("csrf")}
+    return {**user, "csrf": request.session.get("csrf"), "payroll_access": payroll_access(user)}
 
 
 @app.get("/api/overview")
@@ -365,6 +375,25 @@ def punches(limit: int = 100, employee_code: str = "", offset: int = 0,
         rows = [dict(x) for x in con.execute(sql, [*args, limit, offset]).fetchall()]
     return {"items": rows, "total": total,
             "note": "Raw codes are not yet verified as clock-IN or clock-OUT."}
+
+
+@app.post("/api/payroll/preview")
+async def payroll_import_preview(request: Request, file: UploadFile = File(...),
+                                 month: str = Form(...), user: dict = Depends(require_payroll)):
+    require_csrf(request)
+    try:
+        if not (file.filename or "").lower().endswith((".xlsx", ".xlsm")):
+            raise ValueError("Choose an XLSX or XLSM payroll workbook.")
+        raw = await file.read(MAX_PAYROLL_BYTES + 1)
+        from starlette.concurrency import run_in_threadpool
+        result = await run_in_threadpool(preview_payroll, raw, month)
+        return JSONResponse(result, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
+    except ValueError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=400, headers={"Cache-Control": "no-store"})
+    except Exception:
+        return JSONResponse({"detail": "Cannot safely read this payroll workbook."}, status_code=400, headers={"Cache-Control": "no-store"})
+    finally:
+        await file.close()
 
 
 @app.post("/api/imports/preview")
