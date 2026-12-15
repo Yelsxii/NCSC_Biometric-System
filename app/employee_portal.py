@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.db import connect
 from app.filing_void import Kind, VoidRequestInput, request_void, void_state
-from app.leave_management import LeaveInput, LeaveArchiveInput, LeaveCancelInput, list_leaves, get_leave, submit_leave, cancel_leave, quote_leave, set_leave_archive, allowed_leave_types, paternity_working_month
+from app.leave_management import LeaveInput, LeaveArchiveInput, LeaveCancelInput, list_leaves, get_leave, submit_leave, cancel_leave, withdraw_leave_cancellation, quote_leave, set_leave_archive, allowed_leave_types, paternity_working_month
 from app.leave_print import build_leave_pdf
 from app.security import check_password
 from app.aja_print import AjaPrintInput, AjaDraftPreviewInput, build_aja_pdf, folio_print_pdf
@@ -1081,6 +1081,13 @@ def employee_leave_cancel(reference: str,request: Request,response: Response,pay
     check_csrf(request)
     response.headers["Cache-Control"] = "no-store"
     return cancel_leave(reference,user,payload.expected_status if payload else None)
+
+
+@router.post("/api/employee-portal/leave/applications/{reference}/withdraw-cancellation")
+def employee_withdraw_cancellation(reference: str,request: Request,response: Response,request_id: int,user=Depends(employee_user)):
+    check_csrf(request)
+    response.headers["Cache-Control"]="no-store"
+    return withdraw_leave_cancellation(reference,user,request_id)
 
 
 @router.post("/api/employee-portal/filings/{kind}/{reference}/request-void")
