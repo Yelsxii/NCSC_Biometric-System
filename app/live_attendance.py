@@ -127,12 +127,16 @@ def live_status(day, now, arrival_time=""):
         return result(latest[0][1], stamp, latest[0][2], update=update)
     if day.get("work_offday"):
         return result("offday",label=day.get("work_calendar_remark") or "Non-working day",reason="Authorized work calendar arrangement.")
-    if day.get("work_plan",{}).get("wfh"):
+    # Real attendance evidence above remains visible even on non-working days.
+    holiday = day.get("calendar", {}).get("holiday_name")
+    if holiday or (day.get("is_weekend") and not plan.get("modified")):
+        return result("offday", reason=holiday or "Weekend")
+    if plan.get("modified") and plan.get("required_minutes")==0:
+        return result("offday", label="Scheduled rest day", reason="Authorized work calendar arrangement.")
+    if plan.get("wfh"):
         return result("review",label="WFH for verification",reason="Alternative attendance evidence required.")
     if day.get("work_calendar_remark","").startswith("Attendance gap"):
         return result("review",reason="No biometric entries across the monitored cohort; verify the source or office arrangement.")
-    if day.get("calendar", {}).get("holiday_name") or (day.get("is_weekend") and not day.get("work_plan",{}).get("modified")):
-        return result("offday", reason=day.get("calendar", {}).get("holiday_name") or "Weekend")
     # Full-day statuses are already resolved by the DTR presentation layer.
     # They are not live punch events: leave the event timestamp empty.
     # Do not let a note hide contradictory actual scans or unresolved evidence.
@@ -154,6 +158,15 @@ def live_status(day, now, arrival_time=""):
         return result(kind, label=label, reason=reason)
     if manual.get("notes") or review.get("activity_type"):
         return result("review", reason="Documented activity or note without verified live timing.")
+    # The first remaining duty interval is authoritative for modified schedules.
+    # A morning suspension may also postpone the first required arrival.
+    required = plan.get("required") or []
+    scheduled = plan.get("scheduled") or []
+    if required and (plan.get("modified") or (scheduled and required[0][0] > scheduled[0][0])):
+        first_required = min(a for a,b in required)
+        if current_minute > first_required:
+            return result("missing", reason="No recorded entry past the authorized required start time.", label="No entry · past arrival")
+        return result("missing", reason="At or before the authorized required start time.", label="Awaiting time in")
     if arrival_time and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", arrival_time):
         if now.strftime("%H:%M") > arrival_time:
             return result("missing", reason="No recorded entry past the configured arrival time.", label="No entry · past arrival")
