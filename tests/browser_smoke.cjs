@@ -226,13 +226,17 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#wc-start-date-trigger').isVisible(),true);
     assert.equal(await page.locator('#wc-summary-duration').textContent(),'1 calendar day');
     assert.equal(await page.locator('#wc-summary-kind').textContent(),'Work suspension');
-    assert.ok(await page.locator('.wc-form-main').evaluate(el=>el.lastElementChild.classList.contains('wc-coverage-card')),'Coverage follows arrangement details');
-    assert.ok(await page.locator('.wc-form-side').evaluate(el=>el.firstElementChild.classList.contains('wc-form-summary')&&el.lastElementChild.classList.contains('wc-reference-card')),'Reference follows the summary');
+    assert.ok(await page.locator('.wc-form-main').evaluate(el=>el.children[1].classList.contains('wc-coverage-card')&&el.lastElementChild.classList.contains('wc-reference-card')),'Default coverage and reference share the left column');
+    assert.equal(await page.locator('.wc-form-side > .wc-reference-card').count(),0);
+    assert.ok(await page.locator('.wc-form-side > .wc-form-summary').isVisible());
     const filingButtons=await page.locator('#wc-filing-panel .wc-footer').evaluate(el=>{
       const a=el.querySelector('#wc-cancel').getBoundingClientRect(),b=el.querySelector('#wc-save').getBoundingClientRect(),r=el.getBoundingClientRect();
       return {gap:b.left-a.right,top:Math.abs(a.top-b.top),height:Math.abs(a.height-b.height),right:r.right-b.right};
     });
     assert.ok(filingButtons.gap>=0&&filingButtons.gap<=16&&filingButtons.top<=1&&filingButtons.height<=1&&filingButtons.right<=16,'Cancel and Save are adjacent, aligned and right positioned');
+    assert.ok(await page.locator('#wc-save').evaluate(el=>{const r=el.getBoundingClientRect(),main=document.querySelector('#main-content').getBoundingClientRect();return r.bottom<=main.bottom&&r.top>=main.top;}),'Default action row fits inside the visible workspace');
+    await page.locator('#wc-filing-panel [name=reference]').fill('QA reference');
+    await page.locator('#wc-filing-panel [name=remarks]').fill('QA remarks');
 
     const suspensionOpen=page.locator('#wc-filing-panel input[name=open_ended]');
     await suspensionOpen.check();
@@ -271,6 +275,10 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.locator('#wc-scope-trigger').click();
     await page.locator('#wc-scope-menu [data-value=selected]').click();
     assert.equal(await page.locator('#wc-employee-fields').isVisible(),true);
+    assert.equal(await page.locator('.wc-form-side > .wc-reference-card').count(),1);
+    assert.equal(await page.locator('#wc-filing-panel [name=reference]').inputValue(),'QA reference');
+    assert.equal(await page.locator('#wc-filing-panel [name=remarks]').inputValue(),'QA remarks');
+    assert.ok(await page.locator('#wc-save').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#main-content').getBoundingClientRect().bottom),'Expanded coverage retains visible actions');
     await page.locator('#wc-department-trigger').click();
     await page.locator('#wc-department-menu [data-value="QA Department A"]').click();
     assert.equal(await page.locator('#wc-department-value').textContent(),'QA Department A');
@@ -292,6 +300,12 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.locator('#wc-employee-search').fill('QA_NO_MATCH_123');
     assert.equal(await page.locator('#wc-employee-empty').isVisible(),true);
     await page.locator('#wc-employee-search').clear();
+    await page.locator('#wc-scope-trigger').click();
+    await page.locator('#wc-scope-menu [data-value=all]').click();
+    assert.equal(await page.locator('.wc-form-main > .wc-reference-card').count(),1);
+    assert.equal(await page.locator('#wc-filing-panel [name=reference]').inputValue(),'QA reference');
+    assert.equal(await page.locator('#wc-filing-panel [name=remarks]').inputValue(),'QA remarks');
+    assert.equal(await page.locator('#wc-employee-fields').isVisible(),false);
     await page.locator('#wc-filing-back').click();
     await page.locator('#wc-filing-panel').waitFor({state:'hidden'});
     assert.equal(await page.locator('#work-calendar-panel').isVisible(),true);
