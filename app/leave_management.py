@@ -76,6 +76,7 @@ class LeaveInput(BaseModel):
     rehabilitation_dates: list[date] | None = Field(default=None,max_length=184)
     women_surgery_date: date | None = None
     adoption_case_ref: str | None = Field(default=None,max_length=40)
+    adoption_dates: list[date] | None = Field(default=None,max_length=366)
     commutation: Literal["not_requested", "requested"] = "not_requested"
 
     @model_validator(mode="after")
@@ -99,6 +100,10 @@ class LeaveInput(BaseModel):
             raise ValueError("Select a leave type.")
         if self.adoption_case_ref is not None and self.leave_type!="Adoption Leave":
             raise ValueError("A linked adoption case applies only to Adoption Leave.")
+        if self.adoption_dates is not None:
+            if self.leave_type!="Adoption Leave" or not self.adoption_case_ref or self.session!="full":
+                raise ValueError("Select individual dates only for a verified intermittent Adoption Leave case.")
+            validate_adoption_dates(self.start_date,self.end_date,self.adoption_dates)
         if self.leave_type=="10-Day VAWC Leave":
             if self.session!="full":
                 raise ValueError("VAWC Leave is filed in full working days in this pilot. Contact authorized HR for exceptional arrangements.")
@@ -594,15 +599,19 @@ def women_calculation(con,code,start,end,session,surgery,*,exclude=None,filed_on
     return calc
 
 
-def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None,solo_parent_dates=None,calamity_date=None,calamity_dates=None,preview=False,vawc_dates=None,rehabilitation_accident_date=None,rehabilitation_dates=None,women_surgery_date=None,adoption_case_ref=None):
+def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocated_days=0,employee_code=None,details="",paternity_delivery=None,paternity_date=None,paternity_dates=None,paternity_maternity_end=None,solo_parent_dates=None,calamity_date=None,calamity_dates=None,preview=False,vawc_dates=None,rehabilitation_accident_date=None,rehabilitation_dates=None,women_surgery_date=None,adoption_case_ref=None,adoption_dates=None):
     with closing(connect()) as con:
         try:
             effective = effective_leave_type(leave_type,details)
+            if adoption_dates is not None:
+                if effective!="Adoption Leave" or not adoption_case_ref or not employee_code or session!="full":
+                    raise ValueError("Select individual dates only for a verified intermittent Adoption Leave case.")
+                validate_adoption_dates(start_date,end_date,adoption_dates)
             if vawc_dates is not None and (effective!="10-Day VAWC Leave" or employee_code is None):
                 raise ValueError("Multiple VAWC dates apply only to VAWC Leave.")
             if employee_code is not None:
                 check_filing_eligibility(con,employee_code,effective)
-                selected_dates=paternity_dates if paternity_dates is not None else solo_parent_dates if solo_parent_dates is not None else calamity_dates if calamity_dates is not None else vawc_dates if vawc_dates is not None else rehabilitation_dates
+                selected_dates=paternity_dates if paternity_dates is not None else solo_parent_dates if solo_parent_dates is not None else calamity_dates if calamity_dates is not None else vawc_dates if vawc_dates is not None else rehabilitation_dates if rehabilitation_dates is not None else adoption_dates
                 check_leave_overlap(con,employee_code,leave_type,start_date.isoformat(),end_date.isoformat(),session,selected_dates)
             if effective=="Paternity Leave" and paternity_delivery is not None:
                 if paternity_date is None or paternity_date<date(1996,7,15):
@@ -631,6 +640,8 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
             if adoption_case_ref is not None:
                 if effective!="Adoption Leave" or not employee_code:
                     raise ValueError("Select a case from your own Adoption Leave records.")
+                if adoption_dates is not None:
+                    calculation=adoption_exact_calculation(con,employee_code,start_date,end_date,adoption_dates)
                 calculation=linked_adoption_calculation(con,employee_code,adoption_case_ref,start_date,end_date,calculation)
             if effective==WOMEN_LEAVE:
                 calculation=women_calculation(con,employee_code,start_date,end_date,session,women_surgery_date)
@@ -857,6 +868,9 @@ def paternity_list_metadata(con,row,calc=None):
     if row["leave_type"]=="Rehabilitation Privilege":
         calc=calculation_for_row(con,row) if calc is None else calc
         return {"rehabilitation_selected_dates":calc.get("rehabilitation_selected_dates")}
+    if row["leave_type"]=="Adoption Leave":
+        calc=calculation_for_row(con,row) if calc is None else calc
+        return {"adoption_selected_dates":calc.get("adoption_selected_dates")}
     if row["leave_type"]=="Study Leave":
         return {"retrospective_study":row["start_date"]<filed_date_manila(row).isoformat()}
     if row["leave_type"]=="Solo Parent Leave":
@@ -1437,6 +1451,8 @@ def check_leave_overlap(con,code,leave_type,start,end,session,selected_dates=Non
     for row in rows:
         saved=json.loads(row["calculation_json"] or "{}")
         existing=saved.get("verified_utilization_dates") if row["utilized"] else None
+        if row["leave_type"]=="Adoption Leave" and saved.get("adoption_selected_dates") is not None:
+            existing=saved["adoption_selected_dates"]
         if existing is None and row["leave_type"]=="Rehabilitation Privilege":
             existing=saved.get("rehabilitation_selected_dates")
         if existing is None and row["leave_type"]=="10-Day VAWC Leave":
@@ -1461,7 +1477,7 @@ def check_leave_overlap(con,code,leave_type,start,end,session,selected_dates=Non
 def _submit_leave_in_transaction(con,payload,user):
     code=user["employee_code"]
     start,end=payload.start_date.isoformat(),payload.end_date.isoformat()
-    selected_dates=payload.paternity_dates if payload.paternity_dates is not None else payload.solo_parent_dates if payload.solo_parent_dates is not None else payload.calamity_dates if payload.calamity_dates is not None else payload.vawc_dates if payload.vawc_dates is not None else payload.rehabilitation_dates
+    selected_dates=payload.paternity_dates if payload.paternity_dates is not None else payload.solo_parent_dates if payload.solo_parent_dates is not None else payload.calamity_dates if payload.calamity_dates is not None else payload.vawc_dates if payload.vawc_dates is not None else payload.rehabilitation_dates if payload.rehabilitation_dates is not None else payload.adoption_dates
     check_leave_overlap(con,code,payload.leave_type,start,end,payload.session,selected_dates)
     try:
         effective = effective_leave_type(payload.leave_type,payload.details)
@@ -1480,6 +1496,8 @@ def _submit_leave_in_transaction(con,payload,user):
             calculation=compute_from_calendar(con,effective,payload.start_date,payload.end_date,payload.session,code)
             calculation=validate_new_request(effective,payload.start_date,payload.end_date,payload.session,calculation,payload.detail_option,payload.allocated_days)
         if payload.adoption_case_ref is not None:
+            if payload.adoption_dates is not None:
+                calculation=adoption_exact_calculation(con,code,payload.start_date,payload.end_date,payload.adoption_dates)
             calculation=linked_adoption_calculation(con,code,payload.adoption_case_ref,payload.start_date,payload.end_date,calculation)
         if effective==WOMEN_LEAVE:
             calculation=women_calculation(con,code,payload.start_date,payload.end_date,payload.session,payload.women_surgery_date)
@@ -1906,6 +1924,27 @@ def verify_women(con,row,saved):
     return dict(fresh,women_verified=True)
 
 
+def validate_adoption_dates(first,last,dates):
+    if not dates or len(dates)>366 or len(set(dates))!=len(dates) or min(dates)!=first or max(dates)!=last or (last-first).days>365:
+        raise ValueError("Select unique full dates within the filed period.")
+
+
+def adoption_exact_calculation(con,code,first,last,dates):
+    validate_adoption_dates(first,last,dates)
+    days=sorted(dates)
+    # Use the existing work calendar for every explicitly selected date.
+    # The outer span is only an envelope, not leave coverage.
+    parts=[compute_from_calendar(con,"Adoption Leave",d,d,"full",code) for d in days]
+    working=[d for part in parts for d in part["chargeable_dates"]]
+    calc=dict(parts[0],adoption_selected_dates=[d.isoformat() for d in days],
+              calendar_days=len(days),chargeable_dates=working,
+              working_days=len(working) if all(part["working_days"] is not None for part in parts) else None,
+              working_days_estimate=len(working),working_days_provisional=any(part["working_days_provisional"] for part in parts),
+              summary_days=len(days),summary_label="Selected days",
+              warnings=list(dict.fromkeys(w for part in parts for w in part["warnings"])))
+    return validate_new_request("Adoption Leave",first,last,"full",calc)
+
+
 def verify_adoption(con,row):
     """Record the signed case-specific authorization, not an inferred statutory balance."""
     check_filing_eligibility(con,row["employee_code"],"Adoption Leave")
@@ -1913,10 +1952,12 @@ def verify_adoption(con,row):
         raise HTTPException(422,"Refer nonstandard Adoption Leave arrangements to HR for correction.")
     try:
         first,last=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
-        fresh=validate_new_request("Adoption Leave",first,last,"full",compute_from_calendar(con,"Adoption Leave",first,last,"full",row["employee_code"]))
+        saved=calculation_for_row(con,row)
+        selected=saved.get("adoption_selected_dates")
+        fresh=adoption_exact_calculation(con,row["employee_code"],first,last,[date.fromisoformat(d) for d in selected]) if selected is not None else validate_new_request("Adoption Leave",first,last,"full",compute_from_calendar(con,"Adoption Leave",first,last,"full",row["employee_code"]))
     except (TypeError,ValueError) as exc:
         raise HTTPException(422,str(exc)) from exc
-    return dict(fresh,adoption_verified=True,adoption_authorized_calendar_days=(last-first).days+1)
+    return dict(fresh,adoption_verified=True,adoption_authorized_calendar_days=fresh["calendar_days"])
 
 
 def adoption_case_context(con,code,authorization,exclude=None):
@@ -1953,10 +1994,15 @@ def adoption_case_context(con,code,authorization,exclude=None):
 def adoption_requested_days(first,last,fresh,authorization):
     if not authorization.window_start<=first<=last<=authorization.window_end:
         raise HTTPException(422,"The selected dates are outside the verified authorized availment period.")
+    selected=fresh.get("adoption_selected_dates")
+    if selected is not None and authorization.arrangement!="intermittent":
+        raise HTTPException(422,"Individual dates require an authorized intermittent arrangement.")
     if authorization.unit=="working":
         if fresh.get("working_days") is None or fresh.get("working_days_provisional"):
             raise HTTPException(409,"Verify the official work calendar before approving a working-day entitlement.")
         days=len(fresh["chargeable_dates"])
+        if selected is not None and set(selected)!=set(fresh["chargeable_dates"]):
+            raise HTTPException(422,"Select only verified working dates for this case.")
         if first.isoformat() not in fresh["chargeable_dates"] or last.isoformat() not in fresh["chargeable_dates"]:
             raise HTTPException(422,"Select working dates at both ends of the authorized working-day period.")
     else:

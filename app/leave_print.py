@@ -305,7 +305,7 @@ def intermittent_date_text(dates, leave_type="Paternity Leave"):
         days=sorted(date.fromisoformat(d) for d in dates)
     except (TypeError,ValueError) as exc:
         raise HTTPException(422,"The original selected dates require verification.") from exc
-    if leave_type in ("Rehabilitation Privilege","10-Day VAWC Leave"):
+    if leave_type in ("Rehabilitation Privilege","10-Day VAWC Leave","Adoption Leave"):
         limit=184 if leave_type=="Rehabilitation Privilege" else 366
         if not days or len(days)>limit or len(set(days))!=len(days) or (days[-1]-days[0]).days>365:
             raise HTTPException(422,"The original selected dates require verification.")
@@ -506,7 +506,7 @@ def _build_leave_pdf(row, folder=TEMPLATE):
     if "position" in slots:
         put("position",row["position"],"Position")
     calculation=row.get("calculation")
-    selected=(calculation or {}).get("paternity_selected_dates") if row["leave_type"]=="Paternity Leave" else (calculation or {}).get("solo_parent_selected_dates") if row["leave_type"]=="Solo Parent Leave" else (calculation or {}).get("calamity_selected_dates") if row["leave_type"]=="Special Emergency (Calamity) Leave" else (calculation or {}).get("vawc_selected_dates") if row["leave_type"]=="10-Day VAWC Leave" else (calculation or {}).get("rehabilitation_selected_dates") if row["leave_type"]=="Rehabilitation Privilege" else None
+    selected=(calculation or {}).get("paternity_selected_dates") if row["leave_type"]=="Paternity Leave" else (calculation or {}).get("solo_parent_selected_dates") if row["leave_type"]=="Solo Parent Leave" else (calculation or {}).get("calamity_selected_dates") if row["leave_type"]=="Special Emergency (Calamity) Leave" else (calculation or {}).get("vawc_selected_dates") if row["leave_type"]=="10-Day VAWC Leave" else (calculation or {}).get("rehabilitation_selected_dates") if row["leave_type"]=="Rehabilitation Privilege" else (calculation or {}).get("adoption_selected_dates") if row["leave_type"]=="Adoption Leave" else None
     kind=row["leave_type"]
     if kind=="Others" and " ".join((row.get("details") or "").split()).casefold()=="wellness leave":
         kind="Wellness Leave"
@@ -652,7 +652,7 @@ def build_leave_pdf(row, folder=TEMPLATE):
             calculation = row.get("calculation")
             current_warnings = list(calculation.get("warnings", [])) if calculation else []
             if calculation is not None:
-                printable["calculation"] = {"working_days": calculation.get("working_days"), "paternity_selected_dates": calculation.get("paternity_selected_dates"), "solo_parent_selected_dates": calculation.get("solo_parent_selected_dates"), "calamity_selected_dates": calculation.get("calamity_selected_dates"), "vawc_selected_dates": calculation.get("vawc_selected_dates"), "rehabilitation_selected_dates": calculation.get("rehabilitation_selected_dates"),
+                printable["calculation"] = {"working_days": calculation.get("working_days"), "paternity_selected_dates": calculation.get("paternity_selected_dates"), "solo_parent_selected_dates": calculation.get("solo_parent_selected_dates"), "calamity_selected_dates": calculation.get("calamity_selected_dates"), "vawc_selected_dates": calculation.get("vawc_selected_dates"), "rehabilitation_selected_dates": calculation.get("rehabilitation_selected_dates"), "adoption_selected_dates": calculation.get("adoption_selected_dates"),
                                             **{key: calculation.get(key) for key in ("mode","chargeable_dates","working_days_provisional","requires_correction")}}
             row_json = json.dumps(printable, sort_keys=True, ensure_ascii=False, allow_nan=False)
         except (OSError, TypeError, ValueError):

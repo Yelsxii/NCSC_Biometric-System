@@ -101,7 +101,7 @@ def report_rows(con,start,end):
                 # original approved days. Keep one row, without double count.
         if dates==[]: continue
         output.append({"employee":r["employee_name"],"type":"Leave" if vawc or women or adoption else r["leave_type"],
-                       "approved":period_label(r["start_date"],r["end_date"],r["session"]),
+                       "approved":date_ranges(calc["adoption_selected_dates"],r["session"]) if adoption and calc.get("adoption_selected_dates") else period_label(r["start_date"],r["end_date"],r["session"]),
                        "dates":date_ranges(dates,r["session"]) if dates is not None else "For verification",
                        "days":len(dates)*(1 if r["session"]=="full" else .5) if dates is not None else None})
     return output

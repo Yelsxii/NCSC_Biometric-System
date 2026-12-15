@@ -938,6 +938,7 @@ def case_benefits(con,code,year,*,through=None):
                 case["calendar_days"]=info.get("adoption_authorized_calendar_days",case["calendar_days"])
                 case["working_days"]=info.get("verified_utilization_days",info.get("working_days"))
                 case["working_days_provisional"]=bool(info.get("working_days_provisional"))
+                case["adoption_selected_dates"]=info.get("adoption_selected_dates")
                 if info.get("adoption_authorization"):
                     case["adoption_granted_days"]=info.get("adoption_granted_days")
                     case["adoption_unit"]=info["adoption_authorization"].get("unit")

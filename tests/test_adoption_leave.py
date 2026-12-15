@@ -116,6 +116,22 @@ def test_adoption_real_api_review_completion_history_and_void(admin):
     r=review(linked_result.json()["reference"],"record_approved",signed_decision_verified=True,supporting_documents_verified=True,adoption=spouse,utilization_verified=True)
     assert r.status_code==200,r.text
     assert own(anchor)["adoption_context"]["used"]==5 and own(anchor)["adoption_context"]["remaining"]==2
+    exact=linked|{"start_date":"2026-12-01","end_date":"2026-12-03","adoption_dates":["2026-12-01","2026-12-03"]}
+    q=client.get("/api/employee-portal/leave/computation",params={**exact,"adoption_dates":"2026-12-01,2026-12-03"})
+    assert q.status_code==200,q.text
+    assert q.json()["adoption_context"]["estimated_remaining"]==0
+    r=client.post(ep,json=exact,headers=emp)
+    assert r.status_code==201,r.text
+    ref=r.json()["reference"]
+    assert r.json()["calculation"]["adoption_selected_dates"]==exact["adoption_dates"]
+    assert own(anchor)["adoption_context"]["pending"]==2
+    assert review(ref,"record_approved",signed_decision_verified=True,supporting_documents_verified=True,adoption=spouse,utilization_verified=True).status_code==200
+    assert own(ref)["calculation"]["verified_utilization_dates"]==exact["adoption_dates"]
+    dec=client.get("/api/dtr/monitor",params={"employee_code":code,"month":"2026-12"}).json()["days"]
+    byday={d["date"]:d for d in dec}
+    assert "leave" in byday["2026-12-01"]["display_remark"].casefold()
+    assert "leave" not in (byday["2026-12-02"]["display_remark"] or "").casefold()
+    assert "leave" in byday["2026-12-03"]["display_remark"].casefold()
 
 
 def test_adoption_form6_renders_original_dates_and_working_days(tmp_path, monkeypatch):
