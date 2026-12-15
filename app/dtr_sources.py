@@ -506,7 +506,7 @@ def sick_filing_days(con,employee_code,start,end,today):
     for row in con.execute("""SELECT a.reference,a.start_date,a.end_date,a.session,c.calculation_json,
         EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS used,
         (SELECT e.action FROM leave_application_events e WHERE e.reference=a.reference
-          AND e.action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed','deferred')
+          AND e.action IN ('cancellation_requested','cancellation_withdrawn','cancellation_declined','cancelled','utilization_confirmed','deferred')
           ORDER BY e.id DESC LIMIT 1) AS last_outcome
         FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
         WHERE a.employee_code=? AND a.leave_type='Sick Leave' AND a.status='approval_recorded'
@@ -566,7 +566,7 @@ def maternity_filing_days(con,employee_code,start,end,today):
     rows=con.execute("""SELECT a.reference,a.leave_type,a.details,a.start_date,a.end_date,a.session,c.calculation_json,
         EXISTS(SELECT 1 FROM leave_application_events e WHERE e.reference=a.reference AND e.action='utilization_confirmed') AS used,
         (SELECT e.action FROM leave_application_events e WHERE e.reference=a.reference
-          AND e.action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed','deferred','utilization_voided')
+          AND e.action IN ('cancellation_requested','cancellation_withdrawn','cancellation_declined','cancelled','utilization_confirmed','deferred','utilization_voided')
           ORDER BY e.id DESC LIMIT 1) AS last_outcome
         FROM leave_applications a JOIN leave_computations c ON c.reference=a.reference
         WHERE a.employee_code=? AND a.status='approval_recorded' AND a.start_date<? AND a.end_date>=?
