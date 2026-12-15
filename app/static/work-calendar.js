@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const q=id=>document.getElementById(id), form=q("work-calendar-form"), dialog=q("work-calendar-dialog");
-let data=null, busy=false, owner=null, ending=null, calendarMonth=null, selectedDay=null;
+let data=null, busy=false, owner=null, ending=null, calendarMonth=null, selectedDay=null, filingScroll=0, peopleExpanded=false;
 const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const labels={suspension:"Work suspension",schedule:"Modified schedule",wfh:"Work from home"};
 const fmt=v=>v?new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(v.replace(" ","T")+"Z")):"Until further notice";
@@ -264,15 +264,39 @@ function sync(){
   q("wc-preview").textContent=msg;
   q("wc-summary-kind").textContent=labels[k]||"—";
   q("wc-summary-period").textContent=f.start_date.value?displayDay(f.start_date.value)+(until?" – Until further notice":f.end_date.value&&f.end_date.value!==f.start_date.value?" – "+displayDay(f.end_date.value):""):"—";
-  q("wc-summary-coverage").textContent=f.scope.value==="selected"?selected+" selected employee"+(selected===1?"":"s"):"All employees";
+  q("wc-summary-coverage").textContent=f.scope.value==="selected"?selected+" selected employee"+(selected===1?"":"s"):"All employees";renderCoverageSummary();
+}
+function showFiling(){
+  const panel=q("wc-filing-panel"),main=q("main-content");
+  filingScroll=main.scrollTop;
+  panel.append(form);q("work-calendar-panel").hidden=true;panel.hidden=false;
+  q("wc-filing-back").hidden=false;q("wc-close").hidden=true;
+  main.scrollTop=0;q("wc-filing-back").focus({preventScroll:true});
+}
+function closeFiling(restore=true){
+  const panel=q("wc-filing-panel");
+  if(!panel.hidden){
+    panel.hidden=true;q("work-calendar-panel").hidden=false;dialog.append(form);
+    q("wc-filing-back").hidden=true;q("wc-close").hidden=false;
+    if(restore&&currentPage==="work-calendar"){q("main-content").scrollTop=filingScroll;q("wc-new").focus({preventScroll:true});}
+  }
+  if(dialog.open)dialog.close();
+}
+function resetFiling(){closeFiling(false);owner=null;ending=null;peopleExpanded=false;}
+function renderCoverageSummary(){
+  const selected=[...q("wc-employees").querySelectorAll("input:checked")].map(input=>input.closest("label").textContent.split(" · ")[0]);
+  const holder=q("wc-summary-people"),list=q("wc-summary-people-list"),more=q("wc-summary-people-more");
+  holder.hidden=form.elements.scope.value!=="selected"||!selected.length;
+  list.replaceChildren(...(peopleExpanded?selected:selected.slice(0,3)).map(name=>{const chip=document.createElement("span");chip.textContent=name;chip.className="wc-person-chip";chip.title=name;return chip;}));
+  more.hidden=selected.length<=3;more.textContent=peopleExpanded?"Show less":"… +"+(selected.length-3);more.setAttribute("aria-expanded",String(peopleExpanded));more.setAttribute("aria-label",peopleExpanded?"Show fewer employees":"Show "+(selected.length-3)+" more employees");
 }
 function open(day=today()){
-  if(!data||busy||session?.role!=="admin")return;owner=session;ending=null;form.reset();form.elements.start_date.value=day;form.elements.end_date.value=day;
+  if(!data||busy||session?.role!=="admin")return;owner=session;ending=null;peopleExpanded=false;form.reset();form.elements.start_date.value=day;form.elements.end_date.value=day;
   const people=q("wc-employees");people.replaceChildren(...data.employees.map(e=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.name="employee";c.value=e.employee_code;l.append(c,document.createTextNode((e.display_name||e.employee_code)+(e.department?" · "+e.department:"")));l.dataset.department=e.department||"";return l;}));
   const departments=[...new Set(data.employees.map(e=>e.department).filter(Boolean))].sort();q("wc-department").replaceChildren(new Option("Select department",""),...departments.map(d=>new Option(d,d)));
-  q("wc-end-fields").hidden=true;q("wc-create-fields").hidden=false;q("wc-dialog-title").textContent="New work arrangement";q("wc-save").textContent="Save arrangement";error("");sync();dialog.showModal();
+  q("wc-end-fields").hidden=true;q("wc-create-fields").hidden=false;q("wc-dialog-title").textContent="New work arrangement";q("wc-save").textContent="Save arrangement";error("");sync();showFiling();
 }
-function confirmEnd(r){if(busy||session?.role!=="admin")return;owner=session;ending=r;q("wc-create-fields").hidden=true;q("wc-end-fields").hidden=false;q("wc-end-confirm").textContent=r.kind==="suspension"?"Record the actual date and time work resumed. Earlier suspension coverage is retained.":"Choose the first day the regular arrangement resumes. Earlier effective dates are retained.";form.elements.resume_date.value=today();form.elements.resume_time.value=data.now.slice(11,16);form.elements.resume_reference.value="";q("wc-resume-time-field").hidden=r.kind!=="suspension";q("wc-dialog-title").textContent="End arrangement";q("wc-save").textContent="Confirm end";error("");dialog.showModal();}
+function confirmEnd(r){if(busy||session?.role!=="admin")return;owner=session;ending=r;q("wc-create-fields").hidden=true;q("wc-end-fields").hidden=false;q("wc-end-confirm").textContent=r.kind==="suspension"?"Record the actual date and time work resumed. Earlier suspension coverage is retained.":"Choose the first day the regular arrangement resumes. Earlier effective dates are retained.";form.elements.resume_date.value=today();form.elements.resume_time.value=data.now.slice(11,16);form.elements.resume_reference.value="";q("wc-resume-time-field").hidden=r.kind!=="suspension";q("wc-dialog-title").textContent="End arrangement";q("wc-save").textContent="Confirm end";q("wc-filing-back").hidden=true;q("wc-close").hidden=false;error("");dialog.showModal();}
 form.addEventListener("input",sync);form.addEventListener("change",sync);
 q("wc-department").addEventListener("change",()=>{const d=q("wc-department").value;if(d)for(const l of q("wc-employees").children){if(l.dataset.department===d)l.querySelector("input").checked=true;}sync();});
 q("wc-new").addEventListener("click",()=>open());q("wc-refresh").addEventListener("click",()=>load());
@@ -284,7 +308,8 @@ q("wc-gap-more").addEventListener("click",()=>{gapsExpanded=!gapsExpanded;render
 q("wc-arrangement-history").addEventListener("click",()=>{historyExpanded=!historyExpanded;arrangementsExpanded=false;renderArrangements();});
 q("wc-arrangement-more").addEventListener("click",()=>{arrangementsExpanded=!arrangementsExpanded;renderArrangements();});
 q("wc-holiday-more").addEventListener("click",()=>{holidaysExpanded=!holidaysExpanded;renderOfficeHolidays(data?.holidays?.office_upcoming||[]);});
-q("wc-close").addEventListener("click",()=>{if(!busy)dialog.close()});q("wc-cancel").addEventListener("click",()=>{if(!busy)dialog.close()});dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
+for(const id of ["wc-close","wc-cancel","wc-filing-back"])q(id).addEventListener("click",()=>{if(!busy)closeFiling()});dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
+q("wc-summary-people-more").addEventListener("click",()=>{peopleExpanded=!peopleExpanded;renderCoverageSummary();});
 form.addEventListener("submit",async e=>{
   e.preventDefault();if(busy||owner!==session||session?.role!=="admin")return;
   const f=form.elements;let payload;
@@ -298,10 +323,10 @@ form.addEventListener("submit",async e=>{
     if(!payload.reference){error("Enter the official order or announcement reference.");return;}
   }
   else{payload={effective_date:f.resume_date.value,effective_time:ending.kind==="suspension"?f.resume_time.value:"00:00",reference:f.resume_reference.value.trim()};if(!payload.effective_date||!payload.effective_time||!payload.reference){error("Enter the effective resumption date, time and official reference.");return;}}
-  busy=true;q("wc-save").disabled=true;q("wc-cancel").disabled=true;q("wc-close").disabled=true;error("");
-  try{await api(ending?"/api/work-calendar/"+ending.id+"/end":"/api/work-calendar",{method:"POST",body:JSON.stringify(payload)});if(owner===session){dialog.close();toast(ending?"Work arrangement ended.":"Work arrangement saved.");registerReady=false;await load();}}
+  busy=true;q("wc-save").disabled=true;q("wc-cancel").disabled=true;q("wc-close").disabled=true;q("wc-filing-back").disabled=true;error("");
+  try{await api(ending?"/api/work-calendar/"+ending.id+"/end":"/api/work-calendar",{method:"POST",body:JSON.stringify(payload)});if(owner===session){closeFiling();toast(ending?"Work arrangement ended.":"Work arrangement saved.");registerReady=false;await load();}}
   catch(e){if(owner===session)error(e.message)}
-  finally{busy=false;q("wc-save").disabled=false;q("wc-cancel").disabled=false;q("wc-close").disabled=false;}
+  finally{busy=false;q("wc-save").disabled=false;q("wc-cancel").disabled=false;q("wc-close").disabled=false;q("wc-filing-back").disabled=false;}
 });
-window.NcscWorkCalendar={load};
+window.NcscWorkCalendar={load,reset:resetFiling,busy:()=>busy};
 })();
