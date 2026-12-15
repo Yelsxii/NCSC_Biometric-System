@@ -243,9 +243,19 @@ async function load(month=calendarMonth){
 }
 function sync(){
   const f=form.elements,k=f.kind.value,susp=k==="suspension",schedule=k==="schedule",until=f.open_ended.checked,full=f.full_day.value==="true";
-  q("wc-suspension-fields").hidden=!susp;q("wc-clock-fields").hidden=!susp||full;
+  const period=q("wc-period-fields"),coverage=q("wc-suspension-fields");
+  const changed=period.classList.contains("is-open-ended")!==until;
+  const animateCoverage=changed&&susp&&!coverage.hidden&&coverage.getClientRects().length>0&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(animateCoverage)coverage.getAnimations().forEach(a=>a.cancel());
+  const previous=animateCoverage?coverage.getBoundingClientRect():null;
+  coverage.hidden=!susp;q("wc-clock-fields").hidden=!susp||full;
+  period.classList.toggle("is-suspension",susp);
   q("wc-end-time-field").hidden=until;q("wc-end-date-field").hidden=until;f.end_date.required=!until;f.end_date.disabled=until;f.end_date.min=f.start_date.value;
-  q("wc-period-fields").classList.toggle("is-open-ended",until);
+  period.classList.toggle("is-open-ended",until);
+  if(previous){
+    const next=coverage.getBoundingClientRect(),dx=previous.left-next.left,dy=previous.top-next.top;
+    if(dx||dy)coverage.animate([{transform:"translate("+dx+"px,"+dy+"px)",opacity:.85},{transform:"translate(0,0)",opacity:1}],{duration:240,easing:"cubic-bezier(.25,.75,.25,1)"});
+  }
   if(!until&&f.start_date.value&&f.end_date.value&&f.end_date.value<f.start_date.value)f.end_date.value="";
 
   q("wc-weekday-fields").hidden=susp;q("wc-schedule-fields").hidden=!schedule;
