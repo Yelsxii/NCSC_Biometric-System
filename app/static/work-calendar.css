@@ -595,3 +595,17 @@
  .workspace #wc-filing-panel .wc-layout-all .wc-reference-card textarea{height:44px;min-height:44px}
  .workspace #wc-filing-panel .wc-layout-all .wc-form-section{padding:8px 12px}
 }
+
+/* Selected coverage: use the spare right-column height for editable remarks,
+   rather than stretching the summary or adding empty space between its items. */
+@media(min-width:851px){
+ .workspace #wc-filing-panel .wc-layout-selected{align-items:stretch}
+ .workspace #wc-filing-panel .wc-layout-selected>.wc-form-main,
+ .workspace #wc-filing-panel .wc-layout-selected>.wc-form-side{align-self:stretch}
+ .workspace #wc-filing-panel .wc-layout-selected>.wc-form-side{display:flex;flex-direction:column;align-content:start}
+ .workspace #wc-filing-panel .wc-layout-selected .wc-form-summary{flex:0 0 auto;align-content:start}
+ .workspace #wc-filing-panel .wc-layout-selected .wc-reference-card{flex:1 0 auto;display:flex;flex-direction:column;min-width:0}
+ .workspace #wc-filing-panel .wc-layout-selected .wc-reference-card>.wc-grid{flex:1 0 auto;display:flex;flex-direction:column;min-height:0}
+ .workspace #wc-filing-panel .wc-layout-selected .wc-reference-card label:has(textarea){flex:1 0 auto;display:flex;flex-direction:column;min-height:0}
+ .workspace #wc-filing-panel .wc-layout-selected .wc-reference-card textarea{flex:1 1 auto;height:48px;min-height:48px;resize:vertical}
+}
