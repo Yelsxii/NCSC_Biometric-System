@@ -19,8 +19,8 @@
   <script src="/static/action-feedback.js?v=4-inline-decline" defer></script>
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
   <script src="/static/app.js?v=employees-151-device-shared" defer></script>
-  <link rel="stylesheet" href="/static/work-calendar.css?v=11-holiday-popup">
-  <script src="/static/work-calendar.js?v=11-holiday-popup" defer></script>
+  <link rel="stylesheet" href="/static/work-calendar.css?v=12-header-sync">
+  <script src="/static/work-calendar.js?v=12-header-sync" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=283-adoption-summary-parity" defer></script>
 </head>
@@ -100,7 +100,7 @@
       <main id="main-content">
         <section class="page hidden" data-view="work-calendar">
           <div class="panel records-panel list-panel" id="work-calendar-panel">
- <div class="panel-header"><div class="wc-heading"><h2>Calendar overview</h2><p>Manage official schedules, suspensions and holiday updates.</p></div><div class="wc-actions"><button id="wc-refresh" type="button" class="profile-new-trigger wc-refresh" aria-label="Refresh work calendar" title="Refresh work calendar"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"/></svg></button><button id="wc-new" type="button" class="button primary record-create-action" aria-haspopup="dialog"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New arrangement</span></button></div></div>
+ <div class="panel-header"><div class="wc-heading"><h2>Calendar overview</h2><p>Manage official schedules, suspensions and holiday updates.</p></div><div class="wc-actions"><button type="button" id="wc-holiday-check" class="button outline wc-sync-action" aria-busy="false"><svg class="wc-sync-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"/></svg><span>Check updates</span></button><button id="wc-new" type="button" class="button primary record-create-action" aria-haspopup="dialog"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New arrangement</span></button></div></div>
  <div class="wc-dashboard">
   <div class="wc-main-stack">
   <section class="wc-register wc-surface" aria-label="Work arrangements">
@@ -109,7 +109,7 @@
     
   </section>
   <section class="wc-surface wc-month-card" aria-label="Monthly office calendar">
-    <header class="wc-section-head wc-month-head"><div><h3>Monthly calendar</h3><p>Holidays and official arrangement periods</p></div><button type="button" id="wc-month-today" class="profile-new-trigger wc-today">Today</button></header>
+    <header class="wc-section-head wc-month-head"><div><h3>Monthly calendar</h3><p>Holidays and official arrangement periods</p></div><div class="wc-header-actions"><button id="wc-refresh" type="button" class="profile-new-trigger wc-refresh" aria-label="Refresh work calendar" title="Refresh work calendar"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"/></svg></button><button type="button" id="wc-month-today" class="profile-new-trigger wc-today">Today</button></div></header>
     <div class="wc-month-nav"><button type="button" id="wc-month-prev" class="profile-new-trigger wc-mini-icon" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><strong id="wc-month-label" role="status">Loading calendar…</strong><button type="button" id="wc-month-next" class="profile-new-trigger wc-mini-icon" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
     <div class="wc-month-week" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
     <div id="wc-month-grid" class="wc-month-grid" role="group" aria-label="Calendar days"></div>
@@ -576,7 +576,7 @@
     <section class="wc-review-section"><h3>Declarations for review</h3><div id="wc-holiday-pending"></div></section>
     <section class="wc-source-provenance" id="wc-holiday-upcoming" hidden></section>
   </div>
-  <footer class="app-dialog-footer"><button type="button" id="wc-holiday-back" class="button outline">Back</button><button type="button" id="wc-holiday-check" class="button primary"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"/></svg><span>Check updates</span></button></footer>
+  <footer class="app-dialog-footer"><button type="button" id="wc-holiday-back" class="button outline">Back</button></footer>
 </dialog>
 <dialog id="work-calendar-dialog" class="app-dialog" aria-labelledby="wc-dialog-title"><form id="work-calendar-form" autocomplete="off" novalidate>
 <div class="wc-head app-dialog-head"><h2 id="wc-dialog-title">New work arrangement</h2><button class="preview-close" id="wc-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
