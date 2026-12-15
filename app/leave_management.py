@@ -1965,7 +1965,7 @@ def adoption_planning_calculation(detail,first,last,calc):
         if first.isoformat() not in working or last.isoformat() not in working or not 1<=len(working)<=limit:
             raise ValueError("Select up to seven (7) working days for the standard eligible spouse benefit.")
         requested=len(working)
-    return dict(calc,adoption_planning={"claimant":claimant,"unit":unit,"limit":limit,"requested":requested,"estimated_remaining":limit-requested,"verified":False})
+    return dict(calc,summary_days=requested,summary_label="Calendar duration" if unit=="calendar" else "Estimated working days" if calc.get("working_days_provisional") else "Working days",adoption_planning={"claimant":claimant,"unit":unit,"limit":limit,"requested":requested,"estimated_remaining":limit-requested,"verified":False})
 
 
 def validate_linked_adoption_claimant(detail,calc):
@@ -2088,7 +2088,7 @@ def linked_adoption_calculation(con,code,reference,first,last,calculation):
     ctx=adoption_case_context(con,code,link)
     if days>ctx["remaining"]:
         raise HTTPException(409,"Requested Adoption Leave exceeds the remaining verified case entitlement.")
-    return dict(calculation,adoption_authorization=link,adoption_case_ref=reference,adoption_granted_days=days,
+    return dict(calculation,summary_days=days,summary_label="Calendar duration" if a.unit=="calendar" else "Working days",adoption_authorization=link,adoption_case_ref=reference,adoption_granted_days=days,
                 adoption_context=dict(ctx,requested=days,estimated_remaining=ctx["remaining"]-days))
 
 
