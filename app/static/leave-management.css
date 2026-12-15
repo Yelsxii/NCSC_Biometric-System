@@ -11,11 +11,11 @@
 /* Native controls remain a fallback, and carry the original form values.
    Enhanced triggers follow the existing employee profile and travel fields. */
 .workspace #leave-pilot-panel .profile-select-field,.workspace #leave-pilot-panel .leave-date-field{position:relative;min-width:0}
-.workspace #leave-pilot-panel .leave-date-field.enhanced input[type=date]{position:absolute!important;inset:auto!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
-.workspace #leave-pilot-panel .profile-select-trigger{box-sizing:border-box;width:100%;min-width:0;height:33px;min-height:33px;margin-top:4px;padding:5px 9px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;font:600 12px "Segoe UI",system-ui,sans-serif;box-shadow:none;transition:background-color .18s ease,border-color .18s ease,color .18s ease}
-.workspace #leave-pilot-panel .profile-select-trigger[data-empty=true]{color:#8698b3;font-weight:500}
-.workspace #leave-pilot-panel .profile-select-trigger:is(:hover,[aria-expanded=true]):not(:disabled){background:#f8faff;border-color:#a5bce2;color:var(--picker-selected,#2563eb)}
-.workspace #leave-pilot-panel .profile-select-trigger:focus-visible,.workspace #leave-pilot-panel .travel-date-control:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+.workspace :is(#leave-pilot-panel,#wc-filing-panel) .leave-date-field.enhanced input[type=date]{position:absolute!important;inset:auto!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
+.workspace :is(#leave-pilot-panel,#wc-filing-panel) .profile-select-trigger{box-sizing:border-box;width:100%;min-width:0;height:33px;min-height:33px;margin-top:4px;padding:5px 9px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;font:600 12px "Segoe UI",system-ui,sans-serif;box-shadow:none;transition:background-color .18s ease,border-color .18s ease,color .18s ease}
+.workspace :is(#leave-pilot-panel,#wc-filing-panel) .profile-select-trigger[data-empty=true]{color:#8698b3;font-weight:500}
+.workspace :is(#leave-pilot-panel,#wc-filing-panel) .profile-select-trigger:is(:hover,[aria-expanded=true]):not(:disabled){background:#f8faff;border-color:#a5bce2;color:var(--picker-selected,#2563eb)}
+.workspace :is(#leave-pilot-panel,#wc-filing-panel) .profile-select-trigger:focus-visible,.workspace #leave-pilot-panel .travel-date-control:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
 .workspace #leave-pilot-panel :is(.profile-select-trigger,.travel-date-control):disabled{opacity:.6;cursor:not-allowed}
 .workspace #leave-date-picker .aja-picker-actions .button:disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed}
 .workspace #leave-date-picker .aja-calendar-days button:disabled{opacity:.35;cursor:not-allowed}
@@ -29,10 +29,10 @@
 .workspace #leave-pilot-panel .leave-duration-field{grid-column:1/-1}
  /* Exact AJA status row proportions and text-only state treatment. */
 .workspace #leave-pilot-panel .profile-select-menu{padding:5px 7px}
-.workspace #leave-pilot-panel .profile-select-menu button{min-height:31px;margin:0;padding:6px 8px;background:transparent;border-color:transparent;color:var(--picker-ink);font-weight:550;box-shadow:none;transition:color .18s ease}
-.workspace #leave-pilot-panel .profile-select-menu button[aria-selected=true]{background:transparent;border-color:transparent;color:var(--picker-selected);font-weight:700;box-shadow:none}
-.workspace #leave-pilot-panel .profile-select-menu button:not(:disabled):is(:hover,:focus-visible){background:transparent;border-color:transparent;color:var(--picker-hover);box-shadow:none}
-.workspace #leave-pilot-panel .profile-select-menu button:focus-visible{outline:2px solid #7295ce;outline-offset:-2px}
+.workspace :is(#leave-pilot-panel,#wc-filing-panel) .profile-select-menu button{min-height:31px;margin:0;padding:6px 8px;background:transparent;border-color:transparent;color:var(--picker-ink);font-weight:550;box-shadow:none;transition:color .18s ease}
+.workspace :is(#leave-pilot-panel,#wc-filing-panel) .profile-select-menu button[aria-selected=true]{background:transparent;border-color:transparent;color:var(--picker-selected);font-weight:700;box-shadow:none}
+.workspace :is(#leave-pilot-panel,#wc-filing-panel) .profile-select-menu button:not(:disabled):is(:hover,:focus-visible){background:transparent;border-color:transparent;color:var(--picker-hover);box-shadow:none}
+.workspace :is(#leave-pilot-panel,#wc-filing-panel) .profile-select-menu button:focus-visible{outline:2px solid #7295ce;outline-offset:-2px}
 .workspace #leave-pilot-panel .leave-choice-group{position:relative;box-sizing:border-box;max-width:100%;min-width:0;margin-top:4px}
 .workspace #leave-pilot-panel .leave-choice-group[data-mode=segments]{
   display:grid;grid-template-columns:repeat(var(--choice-count,2),minmax(0,1fr));gap:3px;
