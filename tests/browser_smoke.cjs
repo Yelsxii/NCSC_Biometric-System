@@ -241,9 +241,13 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     });
     const panelAlignment=await page.locator('#wc-filing-panel').evaluate(el=>{
       const panel=el.getBoundingClientRect(),footer=el.querySelector('.wc-footer').getBoundingClientRect(),left=el.querySelector('.wc-form-main').getBoundingClientRect(),right=el.querySelector('.wc-form-side').getBoundingClientRect();
-      return {bottom:panel.bottom-footer.bottom,columns:Math.abs(left.bottom-right.bottom)};
+      const note=el.querySelector('#wc-preview'),summary=el.querySelector('.wc-form-summary');
+      const previous=[...summary.children].filter(child=>child!==note&&child.getClientRects().length).at(-1);
+      return {bottom:panel.bottom-footer.bottom,topAlignment:Math.abs(left.top-right.top),noteGap:note.getBoundingClientRect().top-previous.getBoundingClientRect().bottom};
     });
-    assert.ok(panelAlignment.bottom>=0&&panelAlignment.bottom<=22&&panelAlignment.columns<=2,'Footer anchors to panel bottom and columns align');
+    assert.ok(panelAlignment.bottom>=0&&panelAlignment.bottom<=22&&panelAlignment.topAlignment<=2,'Footer anchors to panel bottom and columns start together');
+    assert.ok(panelAlignment.noteGap>=0&&panelAlignment.noteGap<=16,'Summary note follows its content without forced vertical gaps');
+    assert.equal(await page.locator('#wc-preview').textContent(),'Actual biometric records are retained.');
     await page.locator('#wc-kind-trigger').click();
     await page.locator('#wc-kind-menu [data-value=schedule]').click();
     assert.equal(await page.locator('#wc-summary-kind').textContent(),'Modified schedule');
