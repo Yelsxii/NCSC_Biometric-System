@@ -227,8 +227,7 @@ function renderArrangements(){
 function render(){
   renderHolidays();renderMonth();renderArrangements();
   const gaps=data.anomalies.length;
-  q("wc-gap-count").textContent=gaps;
-  q("wc-gap-count").dataset.state=gaps?"review":"clear";
+
   q("wc-gap-summary").textContent=gaps?"Working dates without biometric records":"No recent monitored dates flagged.";
   q("wc-gap-content").hidden=!gaps;
   renderGapDates(data.anomalies);
@@ -265,19 +264,27 @@ function sync(){
   q("wc-summary-kind").textContent=labels[k]||"—";
   q("wc-summary-period").textContent=f.start_date.value?displayDay(f.start_date.value)+(until?" – Until further notice":f.end_date.value&&f.end_date.value!==f.start_date.value?" – "+displayDay(f.end_date.value):""):"—";
   q("wc-summary-coverage").textContent=f.scope.value==="selected"?selected+" selected employee"+(selected===1?"":"s"):"All employees";renderCoverageSummary();
+  q("wc-summary-start").textContent=f.start_date.value?displayDay(f.start_date.value):"—";
+  q("wc-summary-end").textContent=until?"Until further notice":f.end_date.value?displayDay(f.end_date.value):"—";
+  const span=f.start_date.value&&f.end_date.value?Math.round((new Date(f.end_date.value+"T00:00:00Z")-new Date(f.start_date.value+"T00:00:00Z"))/86400000)+1:0;
+  q("wc-summary-duration").textContent=until?"Open-ended":span>0?span+" calendar day"+(span===1?"":"s"):"—";
+  q("wc-summary-mode").textContent=susp?(full?"Full-day suspension":"Specific time"):schedule?"Modified working hours":"Alternative work arrangement";
+  const reference=f.reference.value.trim();q("wc-summary-reference").textContent=reference||"Not yet entered";q("wc-summary-reference").title=reference;
+  window.NcscLeave?.refreshSharedPickers?.();
 }
 function showFiling(){
   const panel=q("wc-filing-panel"),main=q("main-content");
   filingScroll=main.scrollTop;
   panel.append(form);q("work-calendar-panel").hidden=true;panel.hidden=false;
-  q("wc-filing-back").hidden=false;q("wc-close").hidden=true;
+  q("wc-filing-back").hidden=false;q("wc-close").hidden=true;q("section-name").textContent="New work arrangement";
   main.scrollTop=0;q("wc-filing-back").focus({preventScroll:true});
 }
 function closeFiling(restore=true){
+  window.NcscLeave?.closeSharedPickers?.();
   const panel=q("wc-filing-panel");
   if(!panel.hidden){
     panel.hidden=true;q("work-calendar-panel").hidden=false;dialog.append(form);
-    q("wc-filing-back").hidden=true;q("wc-close").hidden=false;
+    q("wc-filing-back").hidden=true;q("wc-close").hidden=false;if(currentPage==="work-calendar")q("section-name").textContent="Work Calendar";
     if(restore&&currentPage==="work-calendar"){q("main-content").scrollTop=filingScroll;q("wc-new").focus({preventScroll:true});}
   }
   if(dialog.open)dialog.close();
