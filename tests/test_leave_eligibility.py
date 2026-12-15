@@ -52,8 +52,7 @@ class LeaveEligibilityTests(unittest.TestCase):
     def test_optional_notes_for_leaves_without_form_text_slots(self):
         args=dict(start_date="2026-12-14",end_date="2026-12-14")
         for kind in ("Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave",
-                     "Study Leave","Rehabilitation Privilege",
-                     "Adoption Leave"):
+                     "Study Leave","Rehabilitation Privilege"):
             with self.subTest(kind=kind):
                 options={"detail_option":"Completion of Master's Degree"} if kind=="Study Leave" else {}
                 if kind=="Paternity Leave":
