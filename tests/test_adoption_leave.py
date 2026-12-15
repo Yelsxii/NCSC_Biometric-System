@@ -50,10 +50,14 @@ def test_adoption_real_api_review_completion_history_and_void(admin):
     assert first["calculation"]["adoption_verified"] is False
     assert review(ref,"record_approved",signed_decision_verified=True).status_code==422
     assert own(ref)["status"]=="pending"
-    approved=review(ref,"record_approved",signed_decision_verified=True,supporting_documents_verified=True)
+    authorization=dict(case_code="TEST-CASE-A",claimant="primary",unit="calendar",arrangement="continuous",authorized_days=5,prior_days=0,window_start="2026-11-09",window_end="2026-11-30")
+    assert review(ref,"record_approved",signed_decision_verified=True,supporting_documents_verified=True).status_code==422
+    assert review(ref,"record_approved",signed_decision_verified=True,supporting_documents_verified=True,adoption=dict(authorization,window_start="2026-11-10")).status_code==422
+    approved=review(ref,"record_approved",signed_decision_verified=True,supporting_documents_verified=True,adoption=authorization)
     assert approved.status_code==200,approved.text
     assert own(ref)["calculation"]["adoption_verified"] is True
     assert own(ref)["calculation"]["adoption_authorized_calendar_days"]==5
+    assert own(ref)["adoption_context"]["reserved"]==5 and own(ref)["adoption_context"]["remaining"]==0
     assert not own(ref)["can_defer"]
     assert review(ref,"defer_leave",utilization_verified=True).status_code==409
     assert review(ref,"confirm_utilization",utilization_verified=True,actual_dates=["2026-11-09"]).status_code==422
@@ -61,6 +65,7 @@ def test_adoption_real_api_review_completion_history_and_void(admin):
     assert done.status_code==200,done.text
     assert own(ref)["utilization_confirmed"] is True
     assert own(ref)["calculation"]["verified_utilization_days"]==5
+    assert own(ref)["adoption_context"]["used"]==5
     assert review(ref,"confirm_utilization",utilization_verified=True).status_code==409
     dtr=client.get("/api/dtr/monitor",params={"employee_code":code,"month":"2026-11"})
     assert dtr.status_code==200,dtr.text
@@ -77,7 +82,8 @@ def test_adoption_real_api_review_completion_history_and_void(admin):
     result=review(ref,"void_completed_leave",utilization_verified=True,signed_decision_verified=True,void_request_id=pending["void_request"]["id"],note="Fictional authorized correction")
     assert result.status_code==200,result.text
     assert own(ref)["utilization_voided"]
+    assert own(ref)["adoption_context"]["remaining"]==5
     second=submit("2026-11-16","2026-11-20")
-    combined=review(second["reference"],"record_approved",signed_decision_verified=True,supporting_documents_verified=True,utilization_verified=True)
+    combined=review(second["reference"],"record_approved",signed_decision_verified=True,supporting_documents_verified=True,utilization_verified=True,adoption=authorization)
     assert combined.status_code==200,combined.text
     assert own(second["reference"])["utilization_confirmed"]

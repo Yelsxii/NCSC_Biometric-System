@@ -938,6 +938,9 @@ def case_benefits(con,code,year,*,through=None):
                 case["calendar_days"]=info.get("adoption_authorized_calendar_days",case["calendar_days"])
                 case["working_days"]=info.get("verified_utilization_days",info.get("working_days"))
                 case["working_days_provisional"]=bool(info.get("working_days_provisional"))
+                if info.get("adoption_authorization"):
+                    case["adoption_granted_days"]=info.get("adoption_granted_days")
+                    case["adoption_unit"]=info["adoption_authorization"].get("unit")
         if key in ("study","rehabilitation","women","adoption"):
             # Match the authoritative filing lifecycle. Never treat a completed
             # contract as a new annual grant or an unverified balance.

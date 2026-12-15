@@ -209,6 +209,28 @@ class LeaveInput(BaseModel):
         # the official form; authorized application detail views retain them.
         return self
 
+class AdoptionAuthorization(BaseModel):
+    """Record the verified paid benefit, not a newly inferred statutory grant."""
+    model_config = {"extra": "forbid", "str_strip_whitespace": True}
+    case_code: str = Field(min_length=3,max_length=40,pattern=r"^[A-Za-z0-9][A-Za-z0-9-]+$")
+    claimant: Literal["primary","spouse"]
+    unit: Literal["calendar","working"]
+    arrangement: Literal["continuous","intermittent"]
+    authorized_days: int = Field(gt=0,le=366,strict=True)
+    prior_days: int = Field(default=0,ge=0,le=366,strict=True)
+    window_start: date
+    window_end: date
+
+    @model_validator(mode="after")
+    def validate_authorization(self):
+        self.case_code=self.case_code.upper()
+        if self.window_start>self.window_end or self.prior_days>self.authorized_days:
+            raise ValueError("Verify the authorized period and prior days.")
+        if self.claimant=="primary" and self.arrangement!="continuous":
+            raise ValueError("Primary adoption leave uses the continuous workflow in this pilot.")
+        return self
+
+
 class LeaveReview(BaseModel):
     model_config = {"extra": "forbid", "str_strip_whitespace": True}
     action: Literal["recommend", "recommend_disapproval", "return", "record_approved", "record_disapproved", "confirm_utilization", "approve_cancellation", "decline_cancellation", "defer_leave", "void_completed_leave", "decline_void", "verify_maternity"]
@@ -223,6 +245,7 @@ class LeaveReview(BaseModel):
     authorized_unpaid_days: float = Field(default=0, ge=0, le=366)
     maternity: MaternityDecision | None = None
     paternity: PaternityDecision | None = None
+    adoption: AdoptionAuthorization | None = None
     maternity_credit_days: float | None = Field(default=None,ge=0,le=30)
     vawc_extension_pay: Literal["sick","vacation","unpaid","mixed"] | None = None
     vawc_extension_treatments: dict[str, Literal["sick","vacation","unpaid"]] | None = Field(default=None,max_length=366)
@@ -236,6 +259,8 @@ class LeaveReview(BaseModel):
             raise ValueError("Mixed treatment requires an explicit authorized allocation by date.")
         if self.vawc_reallocated_basic_dates is not None and self.action not in ("record_approved","confirm_utilization"):
             raise ValueError("VAWC basic reallocation applies only to verified utilization.")
+        if self.adoption is not None and self.action!="record_approved":
+            raise ValueError("Adoption authorization applies only to recording approval.")
         if self.paternity is not None and self.action!="record_approved":
             raise ValueError("Paternity verification applies only to recording approval.")
         if self.maternity is not None and self.action not in ("record_approved","verify_maternity"):
@@ -1229,8 +1254,14 @@ def get_leave(reference, code=None):
                 state["vawc_attendance_conflicts"]=sick_attendance_conflicts(con,row,state["vawc_date_options"])
             if code is None and state["can_approve_and_complete"]:
                 state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
-        if row is not None and row["leave_type"]=="Adoption Leave" and code is None and state["can_approve_and_complete"]:
-            state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
+        if row is not None and row["leave_type"]=="Adoption Leave":
+            if code is None and state["can_approve_and_complete"]:
+                state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
+            if calculation.get("adoption_authorization"):
+                try:
+                    state["adoption_context"]=adoption_case_context(con,row["employee_code"],calculation["adoption_authorization"])
+                except HTTPException:
+                    state["adoption_context"]={"needs_reconciliation":True}
         if row is not None and row["leave_type"]==WOMEN_LEAVE:
             first,last=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
             state["women_annual_context"]=[women_annual_context(con,row["employee_code"],y,row["reference"]) for y in range(first.year,last.year+1)]
@@ -1878,6 +1909,55 @@ def verify_adoption(con,row):
     return dict(fresh,adoption_verified=True,adoption_authorized_calendar_days=(last-first).days+1)
 
 
+def adoption_case_context(con,code,authorization,exclude=None):
+    """Count currently approved linked records across calendar years."""
+    approved=used=0
+    for prior in con.execute("""SELECT a.reference,c.calculation_json,
+        EXISTS(SELECT 1 FROM leave_application_events ev WHERE ev.reference=a.reference AND ev.action='utilization_confirmed') AS used
+        FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
+        WHERE a.employee_code=? AND a.leave_type='Adoption Leave' AND a.status='approval_recorded'""",(code,)):
+        if prior["reference"]==exclude:
+            continue
+        info=json.loads(prior["calculation_json"] or "{}")
+        link=info.get("adoption_authorization") or {}
+        if link.get("case_code")!=authorization["case_code"]:
+            continue
+        if link!=authorization:
+            raise HTTPException(409,"The recorded adoption case has a different authorization. Reconcile the signed grant before approval.")
+        days=info.get("adoption_granted_days")
+        if not isinstance(days,int) or days<1:
+            raise HTTPException(409,"Reconcile the original adoption case accounting.")
+        approved+=days
+        if prior["used"]:
+            used+=days
+    total=authorization["authorized_days"]
+    prior=authorization["prior_days"]
+    return {"authorized":total,"prior":prior,"approved":approved,"used":used,
+            "reserved":approved-used,"remaining":max(0,total-prior-approved),"unit":authorization["unit"]}
+
+
+def authorize_adoption(con,row,authorization):
+    fresh=verify_adoption(con,row)
+    first,last=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+    if not authorization.window_start<=first<=last<=authorization.window_end:
+        raise HTTPException(422,"The selected dates are outside the verified authorized availment period.")
+    if authorization.unit=="working":
+        if fresh.get("working_days") is None or fresh.get("working_days_provisional"):
+            raise HTTPException(409,"Verify the official work calendar before approving a working-day entitlement.")
+        days=len(fresh["chargeable_dates"])
+        if first.isoformat() not in fresh["chargeable_dates"] or last.isoformat() not in fresh["chargeable_dates"]:
+            raise HTTPException(422,"Select working dates at both ends of the authorized working-day period.")
+    else:
+        days=fresh["calendar_days"]
+    link=authorization.model_dump(mode="json")
+    ctx=adoption_case_context(con,row["employee_code"],link,row["reference"])
+    if days>ctx["remaining"]:
+        raise HTTPException(409,"Requested Adoption Leave exceeds the remaining verified case entitlement.")
+    if authorization.arrangement=="continuous" and (ctx["approved"] or ctx["prior"] or days!=ctx["authorized"]):
+        raise HTTPException(422,"The continuous grant must cover the full authorized entitlement in one filing. Refer corrections or prior partial use to authorized HR.")
+    return dict(fresh,adoption_authorization=link,adoption_granted_days=days)
+
+
 def complete_adoption(con,row,calc,payload):
     if not calc.get("adoption_verified") or not payload.utilization_verified or payload.authorized_unpaid_days or payload.maternity_credit_days is not None:
         raise HTTPException(422,"Verify the signed paid Adoption Leave authorization and actual full utilization. Ordinary credit treatments do not apply.")
@@ -2043,6 +2123,8 @@ def review_leave(reference,payload,actor):
         state=lifecycle(con,row)
         if row["status"] not in allowed_before or state["cancellation_requested"]:
             raise HTTPException(409,"Application status changed or cancellation is pending. Reopen the record.")
+        if payload.adoption is not None and row["leave_type"]!="Adoption Leave":
+            raise HTTPException(422,"Adoption authorization applies only to Adoption Leave.")
         if payload.paternity is not None and row["leave_type"]!="Paternity Leave":
             raise HTTPException(422,"Paternity verification applies only to Paternity Leave.")
         if payload.action=="record_approved" and effective_leave_type(row["leave_type"],row["details"]) in ("Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave"):
@@ -2062,7 +2144,9 @@ def review_leave(reference,payload,actor):
         if payload.action=="record_approved" and row["leave_type"]=="Adoption Leave":
             if not payload.supporting_documents_verified:
                 raise HTTPException(422,"Verify the applicable adoption authority, eligibility, authorized paid dates and prior case availments before approval.")
-            store_completed_calculation(con,reference,verify_adoption(con,row))
+            if payload.adoption is None:
+                raise HTTPException(422,"Record the signed case authorization, counting basis and applicable period before approval.")
+            store_completed_calculation(con,reference,authorize_adoption(con,row,payload.adoption))
         if payload.action=="record_approved" and row["leave_type"]==WOMEN_LEAVE:
             if not payload.supporting_documents_verified:
                 raise HTTPException(422,"Verify eligibility, service, medical recommendation and prior annual availments before approval.")
