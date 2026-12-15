@@ -524,7 +524,7 @@
 .workspace #wc-filing-panel .wc-footer :is(#wc-cancel,#wc-save){box-sizing:border-box;height:34px;min-height:34px;white-space:nowrap;align-self:center}
 .workspace #wc-filing-panel .wc-footer :is(#wc-cancel,#wc-save):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
 .workspace #wc-filing-panel .wc-form-main,.workspace #wc-filing-panel .wc-form-side{align-content:start;gap:11px}
-.workspace #wc-filing-panel .wc-form-side .wc-coverage-card{margin:0}
+.workspace #wc-filing-panel .wc-form-main .wc-coverage-card{margin:0}
 .workspace #wc-filing-panel .wc-form-summary{margin:0;align-content:start}
 
 /* Keep actions at the panel bottom without stretching individual cards. */
@@ -542,9 +542,13 @@
 .workspace #wc-filing-panel :is(.wc-form-main,.wc-form-side){align-content:start;align-self:start}
 .workspace #wc-filing-panel .wc-form-summary{flex:0 0 auto;display:grid;grid-auto-rows:auto;align-content:start;gap:12px}
 .workspace #wc-filing-panel .wc-form-summary #wc-preview{margin:0;padding:9px 11px;line-height:1.45}
-.workspace #wc-filing-panel .wc-form-main>.wc-form-section:last-child textarea{height:clamp(76px,12vh,136px);min-height:76px;resize:vertical}
+.workspace #wc-filing-panel .wc-reference-card textarea{height:clamp(76px,12vh,136px);min-height:76px;resize:vertical}
 @media(max-width:440px){
  .workspace #wc-filing-panel .wc-period-fields.is-open-ended.is-suspension .wc-period-inputs{grid-template-columns:minmax(0,1fr)}
  .workspace #wc-filing-panel .wc-period-fields.is-open-ended #wc-suspension-fields{grid-column:1}
 }
 @media(prefers-reduced-motion:reduce){.workspace #wc-filing-panel #wc-end-date-field{animation:none}}
+
+/* Keep filtered rows hidden even when shared checkbox styles set display:flex. */
+.workspace #wc-filing-panel #wc-employees[hidden],.workspace #wc-filing-panel #wc-employees>label[hidden]{display:none!important}
+.workspace #wc-filing-panel #wc-employee-empty{padding:6px 2px}
