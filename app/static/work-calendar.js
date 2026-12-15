@@ -8,7 +8,10 @@ const fmt=v=>v?new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short",day
 const timeMinute=v=>{const [h,m]=v.split(":").map(Number);return h*60+m};
 const duration=n=>Math.floor(n/60)+"h "+String(n%60).padStart(2,"0")+"m";
 const error=m=>{q("work-calendar-error").textContent=m||"";q("work-calendar-error").hidden=!m};
-let holidayBusy=false,holidayPoll=null;
+let holidayBusy=false,holidayPoll=null,gapsExpanded=false;
+const displayDay=day=>new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short",day:"numeric",year:"numeric"}).format(new Date(day+"T00:00:00Z"));
+function toggleHolidayDetails(){const panel=q("wc-holiday-details"),open=panel.hidden;panel.hidden=!open;for(const id of ["wc-holiday-open","wc-holiday-view"])q(id).setAttribute("aria-expanded",String(open));q("wc-holiday-view").firstChild.textContent=open?"Hide updates ":"View updates ";}
+function renderGapDates(dates){const list=q("wc-anomaly-list");list.replaceChildren(...(gapsExpanded?dates:dates.slice(0,3)).map(day=>{const chip=document.createElement("span");chip.className="wc-gap-date";chip.textContent=displayDay(day);return chip;}));if(dates.length>3){const more=document.createElement("button");more.type="button";more.className="wc-more-dates";more.textContent=gapsExpanded?"Show less":"… +"+(dates.length-3);more.setAttribute("aria-expanded",String(gapsExpanded));more.setAttribute("aria-label",gapsExpanded?"Show fewer dates":"Show "+(dates.length-3)+" more dates");more.addEventListener("click",()=>{gapsExpanded=!gapsExpanded;renderGapDates(dates);list.querySelector("button")?.focus({preventScroll:true});});list.append(more);}}
 function holidaySource(url,label){
   const a=document.createElement("a");
   try{const parsed=new URL(url);if(parsed.protocol!=="https:"||!["lawphil.net","www.lawphil.net","pco.gov.ph","www.pco.gov.ph"].includes(parsed.hostname))throw Error();a.href=parsed.href;}catch(_){return document.createTextNode(label);}
@@ -21,7 +24,12 @@ function renderHolidays(){
   const checked=status.last_success?new Intl.DateTimeFormat("en-PH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Manila"}).format(new Date(status.last_success)):"Not yet completed";
   q("wc-holiday-diagnostic").textContent=(h.enabled?"Automatic checking every six hours. ":"Automatic checking disabled. ")+(status.message||"")+" Last successful check: "+checked+".";
   const next=upcoming[0];
-  q("wc-holiday-summary").textContent=pending.length?pending.length+" declaration"+(pending.length===1?"":"s")+" for review":!h.enabled?"Automatic checking disabled":status.state==="checking"?"Checking for updates…":!status.last_success||status.state!=="updated"?"Source check needs attention":next?"Next synchronized date: "+next.day+" · "+next.name:"No upcoming synchronized dates";
+  const state=pending.length?"review":!h.enabled?"disabled":status.state==="checking"?"checking":status.state==="updated"&&status.last_success?"updated":"attention";
+  const summary=q("wc-holiday-summary");summary.dataset.state=state;
+  summary.textContent=state==="review"?pending.length+" declaration"+(pending.length===1?"":"s")+" for review":state==="disabled"?"Automatic checks off":state==="checking"?"Checking updates":state==="updated"?"Sources checked":"Source check needs attention";
+  q("wc-holiday-last").textContent=status.last_success?"Last successful check: "+checked:"No successful source check yet.";
+  q("wc-next-holiday").hidden=!next;
+  if(next){q("wc-next-date").textContent=displayDay(next.day);q("wc-next-name").textContent=next.name;}
   q("wc-holiday-toggle").textContent=pending.length?pending.length+" declaration"+(pending.length===1?"":"s")+" for verification · Sources and updates":"Sources and updates";
   q("wc-holiday-check").disabled=!h.enabled||holidayBusy||status.state==="checking";
   const holder=q("wc-holiday-pending");holder.replaceChildren();
@@ -89,25 +97,31 @@ function render(){
   const stamp=data.now, rows=data.arrangements;
   const active=rows.filter(r=>r.start_at<=stamp&&(!r.end_at||r.end_at>stamp)).length;
   const scheduled=rows.filter(r=>r.start_at>stamp).length;
-  q("wc-overview").textContent=[active?active+" active":"",scheduled?scheduled+" scheduled":""].filter(Boolean).join(" · ");
-  q("wc-overview").hidden=!active&&!scheduled;
+  q("wc-active").textContent=active;
+  q("wc-upcoming").textContent=scheduled;
+  q("wc-overview").textContent=rows.length+" total";
+  q("wc-overview").hidden=!rows.length;
   const gaps=data.anomalies.length;
-  q("wc-anomalies").hidden=!gaps;
-  q("wc-gap-summary").textContent=gaps+" working date"+(gaps===1?"":"s")+" without biometric records";
-  q("wc-anomaly-list").replaceChildren(...data.anomalies.map(day=>{const chip=document.createElement("span");chip.className="wc-gap-date";chip.textContent=day;return chip;}));
+  q("wc-gap-count").textContent=gaps;
+  q("wc-gap-count").dataset.state=gaps?"review":"clear";
+  q("wc-gap-summary").textContent=gaps?gaps+" working date"+(gaps===1?"":"s")+" without biometric records":"No recent monitored dates flagged.";
+  q("wc-gap-content").hidden=!gaps;
+  renderGapDates(data.anomalies);
   const body=q("wc-rows");body.replaceChildren();
   for(const r of rows){
     const tr=document.createElement("tr"),state=r.start_at>stamp?"Scheduled":r.end_at&&r.end_at<=stamp?"Ended":"Active";
-    for(const val of [labels[r.kind],fmt(r.start_at),fmt(r.end_at),r.employees.length?r.employees.length+" selected":"All employees",r.reference]){
-      const td=document.createElement("td");td.textContent=val;tr.append(td);
-    }
+    const identity=document.createElement("td"),title=document.createElement("strong"),reference=document.createElement("span");
+    title.className="wc-arrangement-name";title.textContent=labels[r.kind];reference.className="wc-reference";reference.textContent=r.reference;reference.title=r.reference;identity.append(title,reference);tr.append(identity);
+    const period=document.createElement("td"),from=document.createElement("span"),until=document.createElement("span");
+    from.className="wc-period-date";from.textContent=fmt(r.start_at);until.className="wc-period-end";until.textContent=r.end_at?"Until "+fmt(r.end_at)+" (exclusive)":"Until further notice";period.append(from,until);tr.append(period);
+    const coverage=document.createElement("td");coverage.textContent=r.employees.length?r.employees.length+" selected":"All employees";tr.append(coverage);
     const td=document.createElement("td"), pill=document.createElement("span");pill.className="wc-status";pill.dataset.state=state; pill.textContent=state;td.append(pill);tr.append(td);
     const action=document.createElement("td");action.className="directory-action-cell";if(state==="Active"){
       const b=document.createElement("button");b.className="text-link";b.type="button";b.textContent="End";b.addEventListener("click",()=>confirmEnd(r));action.append(b);
     }else action.textContent="—";
     tr.append(action);body.append(tr);
   }
-  if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.className="table-empty";td.textContent="No work arrangements recorded.";tr.append(td);body.append(tr);}
+  if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.className="table-empty wc-empty";const title=document.createElement("strong"),note=document.createElement("p");title.textContent="No work arrangements yet";note.textContent="Record an official suspension, modified schedule or work-from-home order when applicable.";td.append(title,note);tr.append(td);body.append(tr);}
 }
 let refreshRequest=0;
 async function load(){
@@ -138,6 +152,9 @@ function sync(){
   else if(schedule){const [a,b,c,d]=["work_start","break_start","break_end","work_end"].map(n=>timeMinute(f[n].value));if(a<b&&b<=c&&c<d)msg=duration((b-a)+(d-c))+" scheduled per selected working day.";}
   else msg="Alternative attendance evidence requires HR verification.";
   q("wc-preview").textContent=msg;
+  q("wc-summary-kind").textContent=labels[k]||"—";
+  q("wc-summary-period").textContent=f.start_date.value?displayDay(f.start_date.value)+(until?" – Until further notice":f.end_date.value&&f.end_date.value!==f.start_date.value?" – "+displayDay(f.end_date.value):""):"—";
+  q("wc-summary-coverage").textContent=f.scope.value==="selected"?selected+" selected employee"+(selected===1?"":"s"):"All employees";
 }
 function open(day=today()){
   if(!data||busy||session?.role!=="admin")return;owner=session;ending=null;form.reset();form.elements.start_date.value=day;form.elements.end_date.value=day;
@@ -150,6 +167,7 @@ form.addEventListener("input",sync);form.addEventListener("change",sync);
 q("wc-department").addEventListener("change",()=>{const d=q("wc-department").value;if(d)for(const l of q("wc-employees").children){if(l.dataset.department===d)l.querySelector("input").checked=true;}sync();});
 q("wc-new").addEventListener("click",()=>open());q("wc-refresh").addEventListener("click",load);
 q("wc-holiday-check").addEventListener("click",checkHolidays);
+q("wc-holiday-open").addEventListener("click",toggleHolidayDetails);q("wc-holiday-view").addEventListener("click",toggleHolidayDetails);
 q("wc-close").addEventListener("click",()=>{if(!busy)dialog.close()});q("wc-cancel").addEventListener("click",()=>{if(!busy)dialog.close()});dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault()});
 form.addEventListener("submit",async e=>{
   e.preventDefault();if(busy||owner!==session||session?.role!=="admin")return;
