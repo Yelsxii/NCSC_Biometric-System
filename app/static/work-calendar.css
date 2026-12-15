@@ -204,3 +204,27 @@
 @media(max-width:680px){#work-calendar-panel .wc-side,#work-calendar-dialog .wc-form-layout{grid-template-columns:minmax(0,1fr)}#work-calendar-dialog .wc-form-summary{position:static}#work-calendar-panel .wc-surface{padding:12px}#work-calendar-panel .wc-metric{padding:9px}}
 @media(max-width:430px){#work-calendar-dialog .wc-grid{grid-template-columns:minmax(0,1fr)}#work-calendar-panel .wc-metric{gap:7px}#work-calendar-panel .wc-metric strong{font-size:21px}}
 @media(prefers-reduced-motion:reduce){#work-calendar-panel :is(.wc-source-details,.wc-detail-link svg,.wc-more-dates),#work-calendar-dialog :is(.wc-form-section *, .wc-footer .button){animation:none!important;transition:none!important}}
+
+/* Calendar dates remain visible independently of source-check diagnostics. */
+.workspace #work-calendar-panel .wc-register .profile-table{width:100%;min-width:550px;table-layout:fixed}
+.workspace #work-calendar-panel .wc-register .profile-table th{box-sizing:border-box;white-space:normal;overflow-wrap:normal}
+.workspace #work-calendar-panel .wc-register .profile-table th:nth-child(1){width:27%}
+.workspace #work-calendar-panel .wc-register .profile-table th:nth-child(2){width:30%}
+.workspace #work-calendar-panel .wc-register .profile-table th:nth-child(3){width:16%}
+.workspace #work-calendar-panel .wc-register .profile-table th:nth-child(4){width:16%}
+.workspace #work-calendar-panel .wc-register .profile-table th:nth-child(5){width:11%;min-width:0;max-width:none}
+.workspace #work-calendar-panel .wc-register .profile-table :is(th.actions-column,td.directory-action-cell){position:static;box-shadow:none;text-align:center}
+#work-calendar-panel .wc-office-holidays{display:grid;gap:7px;min-width:0}
+#work-calendar-panel .wc-office-holiday-row{display:flex;align-items:center;gap:11px;padding:7px 0;border-bottom:1px solid #dce5f288}
+#work-calendar-panel .wc-office-holiday-row:last-child{border-bottom:0}
+#work-calendar-panel .wc-office-date{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:0 0 43px;height:43px;background:linear-gradient(145deg,#e7effc,#dce8fa);color:#315b94;border-radius:8px;box-shadow:inset 0 1px 0 #fff9}
+#work-calendar-panel .wc-office-date small{font-size:9px;text-transform:uppercase;font-weight:650;line-height:1}
+#work-calendar-panel .wc-office-date strong{font-size:19px;line-height:1;font-variant-numeric:tabular-nums}
+#work-calendar-panel .wc-office-holiday-copy{display:grid;gap:4px;min-width:0}
+#work-calendar-panel .wc-office-holiday-copy>strong{font-size:12px;color:#263b60;line-height:1.3;overflow-wrap:anywhere}
+#work-calendar-panel .wc-office-holiday-copy>small{font-size:10.5px;color:#657992;line-height:1.4}
+#work-calendar-panel .wc-holiday-empty{color:#657992;font-size:11px;line-height:1.5}
+#work-calendar-panel .wc-upcoming-card .wc-card-bottom{margin-top:5px}
+#work-calendar-panel .wc-upcoming-card .wc-card-bottom:has(button[hidden]){display:none}
+#work-calendar-panel .wc-office-holiday-row{animation:wc-enter .22s ease-out}
+@media(prefers-reduced-motion:reduce){#work-calendar-panel .wc-office-holiday-row{animation:none}}
