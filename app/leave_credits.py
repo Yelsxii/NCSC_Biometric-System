@@ -812,7 +812,7 @@ def case_benefits(con,code,year,*,through=None):
     labels={label:key for key,label in CASE_BENEFITS}
     rows=con.execute("""SELECT a.reference,a.leave_type,a.details,a.start_date,a.end_date,a.status,
         c.calculation_json FROM leave_applications a LEFT JOIN leave_computations c ON c.reference=a.reference
-        WHERE a.employee_code=? AND (a.leave_type IN ('Paternity Leave','Study Leave','Rehabilitation Privilege') OR (a.start_date<=? AND a.end_date>=?))
+        WHERE a.employee_code=? AND (a.leave_type IN ('Paternity Leave','Study Leave','Rehabilitation Privilege','Adoption Leave') OR (a.start_date<=? AND a.end_date>=?))
         ORDER BY a.start_date DESC,a.end_date DESC,a.rowid DESC""",(code,end,start))
     for row in rows:
         label=row["leave_type"]
@@ -926,7 +926,19 @@ def case_benefits(con,code,year,*,through=None):
                 else:
                     case["working_days"]=info.get("verified_utilization_days",info.get("working_days"))
                     case["women_early_return"]=bool(info.get("women_early_return"))
-        if key in ("study","rehabilitation","women"):
+        if key=="adoption" and status=="approval_recorded":
+            try:
+                info=json.loads(row["calculation_json"] or "{}")
+            except (TypeError,ValueError):
+                info={}
+            if not info.get("adoption_verified"):
+                if case["status"]!="voided":
+                    case["status"]="needs_review"
+            else:
+                case["calendar_days"]=info.get("adoption_authorized_calendar_days",case["calendar_days"])
+                case["working_days"]=info.get("verified_utilization_days",info.get("working_days"))
+                case["working_days_provisional"]=bool(info.get("working_days_provisional"))
+        if key in ("study","rehabilitation","women","adoption"):
             # Match the authoritative filing lifecycle. Never treat a completed
             # contract as a new annual grant or an unverified balance.
             from app.filing_void import void_state
@@ -954,6 +966,7 @@ def case_benefits(con,code,year,*,through=None):
     groups["women"]["annual_context"]=women_annual_context(con,code,year)
     groups["women"]["year_ended"]=year<through.year
     groups["study"]["lifetime"]=True
+    groups["adoption"]["lifetime"]=True
     rehab=groups["rehabilitation"]
     rehab["lifetime"]=True
     rehab["nonaccrual_periods"]=[{"reference":f["reference"],"dates":f["nonaccrual_dates"],"session":f["nonaccrual_session"]}

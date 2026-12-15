@@ -630,7 +630,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function refreshDetailRequirements(){
     const fields=form.elements,type=fields.leave_type.value,option=fields.detail_option.value;
     const wrapper=$("leave-details-field"),label=$("leave-details-label");
-    const confidential=type==="10-Day VAWC Leave";
+    const confidential=["10-Day VAWC Leave","Adoption Leave"].includes(type);
     if(confidential){
       fields.details.value="";
       fields.details.required=false;
@@ -811,8 +811,22 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const panel=$("leave-credit-summary"),bucket=creditBuckets[type];
     if(!panel)return;
     const limited=!!limitedEntitlements[type],calamity=type==="Special Emergency (Calamity) Leave";
-    const women=type==="Special Leave Benefits for Women";
-    panel.hidden=!bucket&&!limited&&!women;if(panel.hidden)return;
+    const women=type==="Special Leave Benefits for Women",adoption=type==="Adoption Leave";
+    panel.hidden=!bucket&&!limited&&!women&&!adoption;if(panel.hidden)return;
+    if(adoption){
+      text("lc-employee-heading","Case-based entitlement");
+      text("lc-employee-year","");
+      text("lc-employee-balance-label","Available before filing");
+      text("lc-employee-charge-label","Requested calendar days");
+      text("lc-employee-balance","HR review");
+      text("lc-employee-charge",Number.isFinite(quoteResult?.calendar_days)?adjustmentDays(quoteResult.calendar_days):"—");
+      text("lc-employee-remainder","HR review");
+      $("lc-employee-reserved").hidden=true;
+      $("lc-forced-summary").hidden=true;
+      panel.setAttribute("aria-label","Case-based entitlement. Applicable duration and prior use require HR verification.");
+      for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",id!=="lc-employee-charge");}
+      return;
+    }
     if(women){
       const contexts=quoteResult?.women_annual_context||[];
       const fmt=key=>contexts.length?contexts.map(c=>(contexts.length>1?c.year+": ":"")+adjustmentDays(c[key])).join(" · "):"—";
@@ -1641,7 +1655,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "Rehabilitation Privilege":["Up to six (6) months cumulatively.","Conditions","For duty-related injuries, the duration and schedule must follow medical recommendations. Submit a written request, medical certificate and relevant reports within one (1) week of the accident, unless a longer period is justified. The privilege is granted with pay. No deduction from accumulated VL or SL and no new VL or SL accrual during rehabilitation. A private physician’s recommendation requires written concurrence from a government physician. For half-time rehabilitation, select the medically recommended AM or PM absence. Coordinate exceptional work schedules with HR."],
     "Special Leave Benefits for Women":["Up to sixty (60) calendar days per year.","Conditions","For qualified female government employees with six (6) months of aggregate government service within the twelve (12) months before surgery. Select the medically recommended recovery period. File at least five (5) days before scheduled surgery or upon return after emergency surgery, with agency notification during confinement. Submit supporting medical documents privately to HR. Additional recovery beyond the benefit uses applicable earned leave."],
     "Special Emergency (Calamity) Leave":["Up to five (5) working days annually. Continuous or staggered availment.","Filing","Within thirty (30) days of the calamity. Non-cumulative and non-commutable. Extensions require agency-head approval under internal policy."],
-    "Adoption Leave":["Based on the applicable adoption entitlement.","Requirement","Confirm eligibility and supporting authority with HR."],
+    "Adoption Leave":["Case-based paid entitlement. No Vacation or Sick Leave deduction for the authorized benefit.","Requirement","Submit the applicable placement authority or adoption order privately to HR. HR verifies eligibility, the authorized period and prior availments. Full-day continuous periods only in this pilot. Coordinate other authorized arrangements with HR."],
     "Others":["Based on the applicable leave policy.","Requirement","Confirm supporting requirements with HR."]
   };
   const allocationMotion=new Map();
@@ -1863,9 +1877,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }else{
       fields.end_date.removeAttribute("title");
     }
-    const maternity=fields.leave_type.value==="Maternity Leave"||isAllocation(fields.leave_type.value,fields.details.value);
-    for(const option of fields.commutation.options)option.disabled=(wellness||maternity||paternity||soloParent||spl||calamity||study||vawc||rehab||women)&&option.value==="requested";
-    if(wellness||maternity||paternity||soloParent||spl||calamity||study||vawc||rehab||women)fields.commutation.value="not_requested";
+    const maternity=fields.leave_type.value==="Maternity Leave"||isAllocation(fields.leave_type.value,fields.details.value),adoption=fields.leave_type.value==="Adoption Leave";
+    for(const option of fields.commutation.options)option.disabled=(wellness||maternity||paternity||soloParent||spl||calamity||study||vawc||rehab||women||adoption)&&option.value==="requested";
+    if(wellness||maternity||paternity||soloParent||spl||calamity||study||vawc||rehab||women||adoption)fields.commutation.value="not_requested";
     refreshDetailRequirements();
     const planning=leavePlanningNotes[fields.leave_type.value];
     const planningNode=$("leave-planning-note");
@@ -1874,10 +1888,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("leave-planning-entitlement",study&&studyLimit?"Up to "+(studyLimit===120?"four (4)":"six (6)")+" months ("+studyLimit+" calendar days).":formalLeaveNote(planning[0]));
       // Guidance is rendered once below, after the selected period is available.
     }
-    const fullOnly=maternity||paternity||spl||wellness||calamity||study||forced||vawc||women||(soloParent&&intermittent);
+    const fullOnly=maternity||paternity||spl||wellness||calamity||study||forced||vawc||women||adoption||(soloParent&&intermittent);
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
-    fields.session.closest(".leave-duration-field").hidden=women;
+    fields.session.closest(".leave-duration-field").hidden=women||adoption;
     syncHalfDayPeriod(fields,busy||ineligible||study&&(!studyLimit||!fields.start_date.value)||(rehab||women)&&(!calamityDate.value||!intermittent&&!fields.start_date.value));
     if(study&&studyLimit&&fields.start_date.value)fields.end_date.title="Select an end date through "+dateText(fields.end_date.max);
     $("leave-half-day-hint").hidden=fields.session.value==="full";
@@ -1930,7 +1944,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const periodError=$("leave-paternity-period-error");
     const localError=women&&s&&calamityDate.value&&s<calamityDate.value?"Recovery dates cannot precede the surgery date.":women&&s&&e&&span+1>60?"Select up to sixty (60) calendar days. Additional recovery uses applicable earned leave.":rehab&&!intermittent&&s&&e&&span+1>184?"The selected continuous period exceeds six (6) months. Verify the medically authorized duration with HR.":rehab&&s&&calamityDate.value&&s<calamityDate.value?"Rehabilitation dates cannot precede the accident.":annual&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File "+d.leave_type+" separately for each calendar year.":wellness&&s&&s<"2026-01-01"?"Wellness Leave policy is effective January 1, 2026.":study&&s&&e&&studyLimit&&span+1>studyLimit?"Selected dates exceed the "+studyLimit/30+"-month Study Leave limit for this purpose.":calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":calamity&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File Special Emergency Leave separately for each calendar year.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
     const calculated=refreshQuote(d,valid&&!localError&&entitlementReady&&(!study||!!studyLimit&&!localError)&&(!vawc||!intermittent||paternitySelectedDates.length>0)&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
-    const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study||forced||vawc||rehab||women)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
+    const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study||forced||vawc||rehab||women||adoption)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
     const periodMessage=formalLeaveNote(problem.replace(/^Only 0(?:\.0+)? working days? (?:is|are) available\b/i,"No remaining leave days are available"));
     const wellnessLimit=wellness&&(/^Wellness Leave period limit:/i.test(problem)||/^Wellness Leave may not exceed three consecutive days/i.test(problem));
@@ -1967,7 +1981,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       lateNote.textContent=delayed?"Filing is beyond one (1) week from the accident. HR must verify the justified delay.":pastDates?"Past rehabilitation dates are subject to verification of actual utilization.":"";
     }else{
       lateNote.hidden=calamity||!retrospectiveLeave();
-      lateNote.textContent=vawc?"Retrospective filing is allowed. Submit supporting documents privately to authorized HR.":"Leave dates precede the filing date. Provide a brief explanation for HR review.";
+      lateNote.textContent=vawc||adoption?"Retrospective filing requires verification of actual absence and supporting documents by authorized HR.":"Leave dates precede the filing date. Provide a brief explanation for HR review.";
     }
     $("leave-paternity-summary").hidden=!paternity;
     text("leave-paternity-summary-value",paternity&&pDelivery.value?pDelivery.selectedOptions[0].textContent:"—");
@@ -2966,6 +2980,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(r.utilization_confirmed)field("Actual utilized days",remainingWorkingDaysText(r.calculation?.verified_utilization_days));
       if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
     }
+    if(r.leave_type==="Adoption Leave"){
+      field("Entitlement basis","Case-based paid leave");
+      field("Authorization",r.calculation?.adoption_verified?"Verified signed authorization":"Requires HR verification");
+      if(r.calculation?.adoption_verified)field("Authorized calendar days",r.calculation.adoption_authorized_calendar_days);
+      if(r.utilization_confirmed)field("Actual utilized working days",r.calculation?.verified_utilization_days);
+    }
     if(r.leave_type==="Special Leave Benefits for Women"){
       field("Surgery date",r.calculation?.women_surgery_date?dateText(r.calculation.women_surgery_date):"Requires HR reconciliation");
       if(r.women_review?.error)field("Required reconciliation",r.women_review.error);
@@ -3091,7 +3111,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("leave-outcome-controls").hidden=!(r.cancellation_requested||r.can_confirm_utilization);
         $("leave-outcome-title").textContent=r.cancellation_requested?"Cancellation request":"Confirm utilization";
         const verifyOutstandingDocs=r.can_confirm_utilization&&r.document_requirements?.length&&!r.supporting_documents_recorded;
-        $("leave-outcome-check-text").textContent=r.cancellation_requested?(r.maternity_case?"I verified the authorized correction and actual outcome. Cancellation does not extinguish statutory entitlement.":"I reviewed the request. Approve only if no leave was utilized."):r.leave_type==="Special Leave Benefits for Women"?"I verified the actual recovery period, outstanding medical documents and medical fitness to return to work.":r.leave_type==="Rehabilitation Privilege"?"I verified actual rehabilitation utilization and the applicable non-accrual period. No accumulated VL or SL credits are charged.":r.leave_type==="Study Leave"?(verifyOutstandingDocs?"I verified actual utilization against the current work calendar and the required supporting documents.":"I verified actual Study Leave utilization against the current work calendar."):verifyOutstandingDocs?"I verified actual utilization, the applicable credit charge and required supporting documents: "+r.document_requirements.map(item=>formalLeaveNote(item).replace(/\.?$/,".")).join(" "):"I verified actual leave utilization and the applicable credit charge.";
+        $("leave-outcome-check-text").textContent=r.cancellation_requested?(r.maternity_case?"I verified the authorized correction and actual outcome. Cancellation does not extinguish statutory entitlement.":"I reviewed the request. Approve only if no leave was utilized."):r.leave_type==="Adoption Leave"?"I verified full actual utilization of the authorized Adoption Leave period. No Vacation or Sick Leave credits are charged.":r.leave_type==="Special Leave Benefits for Women"?"I verified the actual recovery period, outstanding medical documents and medical fitness to return to work.":r.leave_type==="Rehabilitation Privilege"?"I verified actual rehabilitation utilization and the applicable non-accrual period. No accumulated VL or SL credits are charged.":r.leave_type==="Study Leave"?(verifyOutstandingDocs?"I verified actual utilization against the current work calendar and the required supporting documents.":"I verified actual Study Leave utilization against the current work calendar."):verifyOutstandingDocs?"I verified actual utilization, the applicable credit charge and required supporting documents: "+r.document_requirements.map(item=>formalLeaveNote(item).replace(/\.?$/,".")).join(" "):"I verified actual leave utilization and the applicable credit charge.";
         $("leave-outcome-verified").checked=false;
 
         $("leave-outcome-confirm").hidden=!r.can_confirm_utilization;

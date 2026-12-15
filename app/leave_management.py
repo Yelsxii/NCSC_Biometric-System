@@ -176,6 +176,11 @@ class LeaveInput(BaseModel):
                 raise ValueError("Rehabilitation Privilege does not use commutable leave credits.")
         elif self.rehabilitation_accident_date is not None or self.rehabilitation_dates is not None:
             raise ValueError("Accident date applies only to Rehabilitation Privilege.")
+        if self.leave_type=="Adoption Leave":
+            if self.session!="full" or self.commutation!="not_requested":
+                raise ValueError("Digital Adoption Leave is filed as full days without commutation. Refer other authorized arrangements to HR.")
+            if self.details:
+                raise ValueError("Submit adoption documents privately to authorized HR. Do not enter case details in the portal.")
         if self.leave_type=="Special Leave Benefits for Women":
             validate_women_period(self.start_date,self.end_date,self.session,self.women_surgery_date)
             if self.commutation!="not_requested":
@@ -662,7 +667,7 @@ def auto_cancellation_enabled():
 def auto_cancellation_safe(row, now, deadline):
     # Do not cancel an already-started leave or a maternity authorization.
     # A deadline on the first leave day is not a pre-start deadline.
-    return (auto_cancellation_enabled() and not is_maternity(row)
+    return (auto_cancellation_enabled() and not is_maternity(row) and row["leave_type"]!="Adoption Leave"
             and row["status"] in ("recommended","approval_recorded")
             and row["start_date"]>max(now.astimezone(_MANILA).date(),deadline.astimezone(_MANILA).date()).isoformat())
 
@@ -753,7 +758,8 @@ def lifecycle(con,row):
         "SELECT 1 FROM leave_application_events WHERE reference=? AND action='record_approved'",(row["reference"],)).fetchone())
     deferred=next((e for e in reversed(events) if e["action"]=="deferred"),None) if row["status"]=="deferred" else None
     retrospective=retrospective_sick_leave(row)
-    void_meta=void_state(con,"leave",row["reference"],row["status"]=="approval_recorded" and utilized and not requested)
+    adoption_unverified=row["leave_type"]=="Adoption Leave" and row["status"]=="approval_recorded" and not calculation_for_row(con,row).get("adoption_verified")
+    void_meta=void_state(con,"leave",row["reference"],row["status"]=="approval_recorded" and utilized and not requested and not adoption_unverified)
     women_unverified=row["leave_type"]==WOMEN_LEAVE and row["status"]=="approval_recorded" and not calculation_for_row(con,row).get("women_verified")
     rehab_unverified=row["leave_type"]=="Rehabilitation Privilege" and row["status"]=="approval_recorded" and not calculation_for_row(con,row).get("rehabilitation_verified")
     vawc_unverified=row["leave_type"]=="10-Day VAWC Leave" and row["status"]=="approval_recorded" and not calculation_for_row(con,row).get("vawc_entitlement_verified")
@@ -761,13 +767,14 @@ def lifecycle(con,row):
             "vawc_accounting_pending":vawc_unverified and not voided,
             "rehabilitation_accounting_pending":rehab_unverified and not voided,
             "women_accounting_pending":women_unverified and not voided,
+            "adoption_accounting_pending":adoption_unverified and not voided,
             "utilization_voided":voided,
-            "can_void_completed":row["status"]=="approval_recorded" and utilized and not requested,
+            "can_void_completed":row["status"]=="approval_recorded" and utilized and not requested and not adoption_unverified,
             "retrospective_sick_leave":retrospective,
-            "can_approve_and_complete":row["leave_type"] in ("Sick Leave","Solo Parent Leave","Paternity Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege",WOMEN_LEAVE) and row["status"] in ("pending","recommended")
+            "can_approve_and_complete":row["leave_type"] in ("Sick Leave","Solo Parent Leave","Paternity Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","Study Leave","10-Day VAWC Leave","Rehabilitation Privilege",WOMEN_LEAVE,"Adoption Leave") and row["status"] in ("pending","recommended")
                 and not utilized and not requested and row["end_date"]<day,
             "deferred_at":_event_time(deferred["created_at"]).isoformat() if deferred else None,
-            "can_defer":not is_maternity(row) and row["leave_type"]!=WOMEN_LEAVE and row["status"]=="approval_recorded" and not utilized and not requested and not voided and row["end_date"]<day,
+            "can_defer":not is_maternity(row) and row["leave_type"] not in (WOMEN_LEAVE,"Adoption Leave") and row["status"]=="approval_recorded" and not utilized and not requested and not voided and row["end_date"]<day,
             "cancellation_deadline":deadline.isoformat() if deadline else None,
             "can_withdraw_cancellation":requested and not utilized and not voided,
             "cancellation_request_id":events[-1]["id"] if requested else None,
@@ -777,7 +784,7 @@ def lifecycle(con,row):
             "auto_cancelled_at":auto["cancelled_at"] if auto else None,
             "cancelled_after_approval":prior_approval,
             "can_cancel":not utilized and not requested and not voided and row["status"] in ("pending","recommended","approval_recorded"),
-            "can_confirm_utilization":row["status"]=="approval_recorded" and not rehab_unverified and not women_unverified and not utilized and not requested and not voided and row["end_date"]<day}
+            "can_confirm_utilization":row["status"]=="approval_recorded" and not rehab_unverified and not women_unverified and not adoption_unverified and not utilized and not requested and not voided and row["end_date"]<day}
 
 def archive_eligible(row):
     return row["status"] in ("cancelled","returned","disapproval_recorded","deferred") or (
@@ -899,6 +906,11 @@ def sick_requirements_for_row(row,con=None):
             "Verify a protection order or certification of its application. If unavailable, a police report together with a medical certificate may be accepted at the immediate supervisor's discretion",
             "For any extension, verify the protection order, applicable earned-leave grounds or authorized unpaid basis, and the signed allocation by date"
         ]
+        if (date.fromisoformat(row["end_date"])-date.fromisoformat(row["start_date"])).days+1>=30:
+            requirements.append("Clearance from money, property and work-related accountabilities")
+        return requirements
+    if row["leave_type"]=="Adoption Leave":
+        requirements=["Verify the qualifying appointment, applicable CSC and adoption authority, eligible claimant, statutory exclusions and authorized period, including any prior or unrecorded availment of the same case. Confirm the full paid period on the signed decision. Review adoption records privately"]
         if (date.fromisoformat(row["end_date"])-date.fromisoformat(row["start_date"])).days+1>=30:
             requirements.append("Clearance from money, property and work-related accountabilities")
         return requirements
@@ -1217,6 +1229,8 @@ def get_leave(reference, code=None):
                 state["vawc_attendance_conflicts"]=sick_attendance_conflicts(con,row,state["vawc_date_options"])
             if code is None and state["can_approve_and_complete"]:
                 state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
+        if row is not None and row["leave_type"]=="Adoption Leave" and code is None and state["can_approve_and_complete"]:
+            state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
         if row is not None and row["leave_type"]==WOMEN_LEAVE:
             first,last=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
             state["women_annual_context"]=[women_annual_context(con,row["employee_code"],y,row["reference"]) for y in range(first.year,last.year+1)]
@@ -1630,6 +1644,8 @@ def resolve_leave_outcome(reference,payload,actor):
         if payload.vawc_reallocated_basic_dates is not None and row["leave_type"]!="10-Day VAWC Leave":
             raise HTTPException(422,"VAWC basic reallocation applies only to VAWC Leave.")
         require_vawc_accounting(row,action,calculation_for_row(con,row) if row["leave_type"]=="10-Day VAWC Leave" else None)
+        if row["leave_type"]=="Adoption Leave" and action in ("confirm_utilization","void_completed_leave") and not calculation_for_row(con,row).get("adoption_verified"):
+            raise HTTPException(409,"Reconcile the original Adoption Leave authorization with HR before recording an outcome.")
         if row["leave_type"]==WOMEN_LEAVE and action in ("confirm_utilization","void_completed_leave") and not calculation_for_row(con,row).get("women_verified"):
             raise HTTPException(409,"Reconcile the original special leave authorization with HR before recording utilization or correction.")
         if row["leave_type"]=="Rehabilitation Privilege" and action in ("confirm_utilization","void_completed_leave"):
@@ -1747,6 +1763,9 @@ def resolve_leave_outcome(reference,payload,actor):
                 if calc.get("vawc_paid_basis")=="extension":
                     post_vawc_extension(con,row,calc,actor)
                 store_completed_calculation(con,reference,calc)
+            elif row["leave_type"]=="Adoption Leave":
+                calc=complete_adoption(con,row,calculation_for_row(con,row),payload)
+                store_completed_calculation(con,reference,calc)
             elif row["leave_type"]==WOMEN_LEAVE:
                 calc=complete_women(con,row,calculation_for_row(con,row),payload)
                 store_completed_calculation(con,reference,calc)
@@ -1844,6 +1863,34 @@ def verify_women(con,row,saved):
     if row["commutation"]!="not_requested":
         raise HTTPException(422,"Reconcile the original special leave authorization and commutation with HR.")
     return dict(fresh,women_verified=True)
+
+
+def verify_adoption(con,row):
+    """Record the signed case-specific authorization, not an inferred statutory balance."""
+    check_filing_eligibility(con,row["employee_code"],"Adoption Leave")
+    if row["session"]!="full" or row["commutation"]!="not_requested":
+        raise HTTPException(422,"Refer nonstandard Adoption Leave arrangements to HR for correction.")
+    try:
+        first,last=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+        fresh=validate_new_request("Adoption Leave",first,last,"full",compute_from_calendar(con,"Adoption Leave",first,last,"full",row["employee_code"]))
+    except (TypeError,ValueError) as exc:
+        raise HTTPException(422,str(exc)) from exc
+    return dict(fresh,adoption_verified=True,adoption_authorized_calendar_days=(last-first).days+1)
+
+
+def complete_adoption(con,row,calc,payload):
+    if not calc.get("adoption_verified") or not payload.utilization_verified or payload.authorized_unpaid_days or payload.maternity_credit_days is not None:
+        raise HTTPException(422,"Verify the signed paid Adoption Leave authorization and actual full utilization. Ordinary credit treatments do not apply.")
+    fresh=verify_adoption(con,row)
+    allowed=fresh.get("chargeable_dates") or []
+    if not allowed or fresh.get("working_days") is None or allowed!=calc.get("chargeable_dates"):
+        raise HTTPException(409,"Reconcile the authorized dates with the current work calendar before confirming utilization.")
+    actual=allowed if payload.actual_dates is None else sorted(d.isoformat() for d in payload.actual_dates)
+    if actual!=allowed:
+        raise HTTPException(422,"Confirm all authorized working dates. Refer partial or exceptional utilization to HR for an authorized correction.")
+    if sick_attendance_conflicts(con,row,actual):
+        raise HTTPException(409,"Attendance evidence conflicts with the authorized Adoption Leave period.")
+    return dict(calc,verified_utilization_dates=actual,verified_utilization_days=len(actual))
 
 
 def complete_women(con,row,calc,payload):
@@ -2012,6 +2059,10 @@ def review_leave(reference,payload,actor):
                 raise HTTPException(422,"Verify eligibility, supporting documents, complete prior availment records and basic paid entitlement privately.")
             fresh=vawc_basic_calculation(con,row,calculation_for_row(con,row),payload.vawc_extension_pay,extension_treatments=payload.vawc_extension_treatments)
             store_completed_calculation(con,reference,fresh)
+        if payload.action=="record_approved" and row["leave_type"]=="Adoption Leave":
+            if not payload.supporting_documents_verified:
+                raise HTTPException(422,"Verify the applicable adoption authority, eligibility, authorized paid dates and prior case availments before approval.")
+            store_completed_calculation(con,reference,verify_adoption(con,row))
         if payload.action=="record_approved" and row["leave_type"]==WOMEN_LEAVE:
             if not payload.supporting_documents_verified:
                 raise HTTPException(422,"Verify eligibility, service, medical recommendation and prior annual availments before approval.")
@@ -2083,6 +2134,8 @@ def review_leave(reference,payload,actor):
             saved=calculation_for_row(con,row)
             if row["leave_type"]=="10-Day VAWC Leave":
                 combined_calc=complete_vawc(con,row,saved,payload)
+            elif row["leave_type"]=="Adoption Leave":
+                combined_calc=complete_adoption(con,row,saved,payload)
             elif row["leave_type"]==WOMEN_LEAVE:
                 combined_calc=complete_women(con,row,saved,payload)
             elif row["leave_type"]=="Rehabilitation Privilege":

@@ -181,6 +181,12 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
         # aggregate cap during HR verification, not from a guessed calendar.
         if calculation["working_days"] is not None and calculation["working_days"] > 7:
             calculation["warnings"].append("Ordinary allocation is limited to seven days; exceptional remaining-benefit claims require HR reconciliation.")
+    if leave_type == "Adoption Leave":
+        if session != "full":
+            raise ValueError("The digital Adoption Leave pilot accepts full-day periods. Coordinate other authorized arrangements with HR.")
+        if not calculation.get("chargeable_dates"):
+            raise ValueError("Select a period containing scheduled working days.")
+        calculation["adoption_verified"] = False
     if leave_type == "Paternity Leave" and session != "full":
         raise ValueError("Paternity Leave in this pilot is filed as full working days. Contact HR for other arrangements.")
     if leave_type=="Study Leave":
@@ -234,7 +240,7 @@ RULES = {
     "Rehabilitation Privilege": ("review", "Up to six months; verify the medically supported rehabilitation period."),
     "Special Leave Benefits for Women": ("review", "Up to two months; verify eligible recovery period and medical requirements."),
     "Special Emergency (Calamity) Leave": ("working", "Up to five working days annually; verify the calamity and 30-day availment window."),
-    "Adoption Leave": ("review", "Verify applicable adoption authority, eligibility and duration under current rules."),
+    "Adoption Leave": ("review", "Case-based paid benefit. HR verifies the applicable adoption authority, eligible claimant, authorized period and earlier availments."),
     "Others": ("review", "HR identifies the applicable policy and approved computation."),
 }
 
