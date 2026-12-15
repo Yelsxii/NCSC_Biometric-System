@@ -677,8 +677,8 @@ def retrospective_sick_leave(row):
 
 
 def lifecycle(con,row):
-    events=con.execute("""SELECT action,created_at FROM leave_application_events WHERE reference=?
-        AND action IN ('cancellation_requested','cancellation_declined','cancelled','utilization_confirmed','deferred','utilization_voided')
+    events=con.execute("""SELECT id,action,created_at FROM leave_application_events WHERE reference=?
+        AND action IN ('cancellation_requested','cancellation_withdrawn','cancellation_declined','cancelled','utilization_confirmed','deferred','utilization_voided')
         ORDER BY id""",(row["reference"],)).fetchall()
     actions=[e["action"] for e in events]
     voided="utilization_voided" in actions
@@ -708,6 +708,8 @@ def lifecycle(con,row):
             "deferred_at":_event_time(deferred["created_at"]).isoformat() if deferred else None,
             "can_defer":not is_maternity(row) and row["leave_type"]!=WOMEN_LEAVE and row["status"]=="approval_recorded" and not utilized and not requested and not voided and row["end_date"]<day,
             "cancellation_deadline":deadline.isoformat() if deadline else None,
+            "can_withdraw_cancellation":requested and not utilized and not voided,
+            "cancellation_request_id":events[-1]["id"] if requested else None,
             "cancellation_overdue":bool(deadline and now>=deadline),
             "cancellation_auto_eligible":False,
             "auto_cancelled_at":auto["cancelled_at"] if auto else None,
@@ -1423,6 +1425,23 @@ def cancel_leave(reference,user,expected_status=None):
             con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,?,?,?)",
                         (reference,"employee",user["id"],action))
     return get_leave(reference,user["employee_code"])
+
+def withdraw_leave_cancellation(reference,user,request_id):
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row=con.execute("SELECT * FROM leave_applications WHERE reference=? AND employee_code=?",
+                        (reference,user["employee_code"])).fetchone()
+        if row is None:
+            raise HTTPException(404,"Leave application not found.")
+        state=lifecycle(con,row)
+        if not state["can_withdraw_cancellation"] or state["cancellation_request_id"]!=request_id:
+            raise HTTPException(409,"The cancellation request is no longer pending or has changed. Reopen the filing.")
+        con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,note)
+            VALUES(?,?,?,?,?)""",(reference,"employee",user["id"],"cancellation_withdrawn","Employee withdrew the pending cancellation request."))
+        con.execute("UPDATE leave_applications SET updated_at=CURRENT_TIMESTAMP WHERE reference=?",(reference,))
+        con.execute("DELETE FROM filing_hr_seen WHERE kind='leave' AND reference=?",(reference,))
+    return get_leave(reference,user["employee_code"])
+
 
 def live_vl_review(con,row):
     start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
