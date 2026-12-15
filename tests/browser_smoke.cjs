@@ -130,6 +130,25 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('.topbar #logout').count(),0);
     assert.equal(await page.locator('.sidebar-footer').count(),0);
     assert.match(await page.locator('#live-time').textContent(),/\d{1,2}:\d{2}:\d{2}/);
+    // Work Calendar presents the actionable register, not duplicate KPI cards.
+    await page.locator('[data-page="work-calendar"]').click();
+    await page.locator('#wc-refresh:enabled').waitFor();
+    await page.locator('#wc-holiday-summary').filter({hasNotText:'Loading holiday status'}).waitFor();
+    assert.equal(await page.locator('#work-calendar-panel .wc-kpi').count(),0);
+    assert.equal(await page.locator('#wc-holiday-details').getAttribute('open'),null);
+    assert.equal(await page.locator('#wc-holiday-check').isVisible(),false);
+    assert.ok(await page.locator('#wc-new').evaluate(el=>getComputedStyle(el,'::before').backgroundImage.includes('radial-gradient')),'Calendar uses shared leave liquid action');
+    await Promise.all([
+      page.waitForResponse(r=>new URL(r.url()).pathname==='/api/work-calendar'&&r.request().method()==='GET'&&r.ok()),
+      page.locator('#wc-refresh').click()
+    ]);
+    await page.locator('#wc-refresh:enabled').waitFor();
+    await page.locator('#wc-new').click();
+    await page.locator('#work-calendar-dialog[open]').waitFor();
+    await page.locator('#wc-close').click();
+    await page.locator('#work-calendar-dialog').waitFor({state:'hidden'});
+    await page.locator('[data-page="employees"]').click();
+    await page.locator('[data-page="employees"].active').waitFor();
     const initialClock=await page.locator('#live-time').textContent();
     await page.waitForFunction(previous=>document.querySelector('#live-time').textContent!==previous,initialClock);
     await page.setViewportSize({width:620,height:820});
