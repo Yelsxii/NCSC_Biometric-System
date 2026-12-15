@@ -430,8 +430,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(typeof actionMenu.showPopover!=="function"){void open(row.reference);return;}
     menuContext={trigger,row,owner:identity()};
     const cancelAction=actionMenu.querySelector('[data-action="cancel"]');
-    cancelAction.hidden=!row.can_cancel||!!row.archived;
-    cancelAction.querySelector("span").textContent=row.status==="pending"?"Cancel filing":"Request cancellation";
+    cancelAction.hidden=!(row.can_cancel||row.can_withdraw_cancellation)||!!row.archived;
+    cancelAction.querySelector("span").textContent=row.can_withdraw_cancellation?"Withdraw cancellation request":row.status==="pending"?"Cancel filing":"Request cancellation";
     $("leave-menu-void").hidden=!row.can_request_void||!!row.archived;
     const archive=actionMenu.querySelector('[data-action="archive"]');archive.hidden=!row.archived&&!row.can_archive;archive.querySelector("span").textContent=row.archived?"Restore":"Archive";
     actionMenu.showPopover();
@@ -537,7 +537,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!row)return "";
     return JSON.stringify([row.status,row.updated_at,!!row.utilization_confirmed,
       !!row.utilization_voided,!!row.cancellation_requested,!!row.cancellation_overdue,
-      !!row.cancelled_after_approval,!!row.void_requested,!!row.can_cancel,!!row.can_request_void,
+      !!row.cancelled_after_approval,!!row.void_requested,!!row.can_cancel,!!row.can_request_void,!!row.can_withdraw_cancellation,row.cancellation_request_id,
       !!row.can_confirm_utilization,!!row.can_approve_and_complete,!!row.can_defer]);
   }
   function leavePreviewCanRefresh(){
@@ -3109,9 +3109,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const archived=!!(r.archived||listed?.archived);
         const canVoid=!!r.can_request_void&&!archived;
         $("leave-preview-void").hidden=!canVoid;
-        $("leave-preview-cancel").hidden=canVoid||!r.can_cancel||archived;
+        $("leave-preview-cancel").hidden=canVoid||!(r.can_cancel||r.can_withdraw_cancellation)||archived;
       }
-      if(!admin)$("leave-preview-cancel").querySelector("span").textContent=r.status==="pending"?"Cancel filing":"Request cancellation";
+      if(!admin)$("leave-preview-cancel").querySelector("span").textContent=r.can_withdraw_cancellation?"Withdraw cancellation request":r.status==="pending"?"Cancel filing":"Request cancellation";
       closeLeavePreview();
       if(!dialog.open)dialog.showModal();
       dialog.querySelector(".admin-aja-review-panel").scrollTop=0;
@@ -3262,12 +3262,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     });
   }
   function openLeaveCancellation(row,trigger,kind="leave",onDone=null){
-    if(admin||busy||archiveBusy||!identity()||!row||(kind==="leave"?!row.can_cancel:row.status!=="pending")||row.archived||$("leave-cancel-dialog").open)return false;
-    const requested=kind==="leave"&&row.status!=="pending";
-    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,requested,status:row.status};
-    text("leave-cancel-heading",requested?"Request cancellation?":"Cancel filing?");
-    text("leave-cancel-description",requested?"HR will review your request. If unresolved after 7 days, it will be marked overdue, not automatically cancelled.":"Are you sure you want to cancel this filing?");
-    text("leave-cancel-submit",requested?"Request cancellation":"Cancel filing");
+    if(admin||busy||archiveBusy||!identity()||!row||(kind==="leave"?!(row.can_cancel||row.can_withdraw_cancellation):row.status!=="pending")||row.archived||$("leave-cancel-dialog").open)return false;
+    const withdrawing=kind==="leave"&&row.can_withdraw_cancellation===true;
+    const requested=kind==="leave"&&row.status!=="pending"&&!withdrawing;
+    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,requested,withdrawing,requestId:row.cancellation_request_id,status:row.status};
+    text("leave-cancel-heading",withdrawing?"Withdraw cancellation request?":requested?"Request cancellation?":"Cancel filing?");
+    text("leave-cancel-description",withdrawing?"Your original leave application will remain active. Only the pending cancellation request will be withdrawn.":requested?"HR will review your request. If unresolved after 7 days, it will be marked overdue, not automatically cancelled.":"Are you sure you want to cancel this filing?");
+    text("leave-cancel-submit",withdrawing?"Withdraw request":requested?"Request cancellation":"Cancel filing");
+    text("leave-cancel-back",withdrawing?"Back":"Keep filing");
     error("leave-cancel-error","");
     text("leave-cancel-reference",row.reference);
     $("leave-cancel-dialog").showModal();
@@ -3295,13 +3297,17 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           const fresh=await request(listPath+"/"+encodeURIComponent(context.reference));
           if(!isCurrent(context.owner,context.token))return;
           rows=rows.map(row=>row.reference===fresh.reference?{...row,status:fresh.status,can_cancel:fresh.can_cancel,cancellation_requested:fresh.cancellation_requested,utilization_confirmed:fresh.utilization_confirmed}:row);
-          if(!fresh.can_cancel){
+          if(context.withdrawing){
+            if(!fresh.can_withdraw_cancellation||fresh.cancellation_request_id!==context.requestId){
+              closeLeaveCancellation(true);if(dialog.open)dialog.close();notify("Cancellation request status changed. Review the updated filing.");void load();return;
+            }
+          }else if(!fresh.can_cancel){
             closeLeaveCancellation(true);
             if(dialog.open)dialog.close();
             notify(fresh.status==="cancelled"?"Leave application already cancelled.":fresh.cancellation_requested?"Cancellation request already submitted.":fresh.utilization_confirmed?"Utilization confirmed. Contact HR for a correction.":"Filing status changed. Cancellation is no longer available.");
             void load();return;
           }
-          if(fresh.status!==context.status){
+          if(!context.withdrawing&&fresh.status!==context.status){
             context.status=fresh.status;context.requested=fresh.status!=="pending";
             text("leave-cancel-heading",context.requested?"Request cancellation?":"Cancel filing?");
             text("leave-cancel-description",context.requested?"HR will review your request. If unresolved after 7 days, it will be marked overdue, not automatically cancelled.":"Are you sure you want to cancel this filing?");
@@ -3310,14 +3316,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
             return;
           }
         }
-        feedback=beginActionFeedback(submit,context.requested?"Requesting…":"Cancelling…",context.requested?"Requested":"Cancelled",!context.requested);
-        const result=context.kind==="travel"?await call("travel/orders/"+encodeURIComponent(context.reference)+"/cancel",{}):await request(listPath+"/"+encodeURIComponent(context.reference)+"/cancel",{expected_status:context.status});
+        feedback=beginActionFeedback(submit,context.withdrawing?"Withdrawing…":context.requested?"Requesting…":"Cancelling…",context.withdrawing?"Withdrawn":context.requested?"Requested":"Cancelled",!context.requested&&!context.withdrawing);
+        const result=context.kind==="travel"?await call("travel/orders/"+encodeURIComponent(context.reference)+"/cancel",{}):context.withdrawing?await request(listPath+"/"+encodeURIComponent(context.reference)+"/withdraw-cancellation?request_id="+encodeURIComponent(context.requestId),{}):await request(listPath+"/"+encodeURIComponent(context.reference)+"/cancel",{expected_status:context.status});
         if(!isCurrent(context.owner,context.token))return;
         await feedback.success();
         if(!isCurrent(context.owner,context.token))return;
         feedback.reset();closeLeaveCancellation(true);
         if(context.kind==="travel"){context.onDone?.(result);notify("Travel Order cancelled.");}
-        else{if(dialog.open)dialog.close();notify(result?.cancellation_requested?"Cancellation requested.":"Leave application cancelled.");void load();}
+        else{if(dialog.open)dialog.close();notify(context.withdrawing?"Cancellation request withdrawn.":result?.cancellation_requested?"Cancellation requested.":"Leave application cancelled.");void load();}
       }catch(e){if(isCurrent(context.owner,context.token))error("leave-cancel-error",e.message);}
       finally{feedback?.reset();submit.disabled=back.disabled=false;if(context.owner===identity()){writing=false;setBusy(false);}}
     });
@@ -3436,7 +3442,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       return;
     }
     if(action==="cancel"){
-      if(admin||!selected.can_cancel||selected.archived)return;
+      if(admin||!(selected.can_cancel||selected.can_withdraw_cancellation)||selected.archived)return;
       openLeaveCancellation(selected,b);
       return;
     }
