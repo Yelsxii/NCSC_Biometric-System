@@ -72,6 +72,11 @@ jobs:
         env:
           TEST_PYTHON: python
         run: node tests/rehabilitation_browser.cjs
+      - name: Check Special Leave Benefits for Women employee and HR workflow
+        if: success() || failure()
+        env:
+          TEST_PYTHON: python
+        run: node tests/women_special_leave_browser.cjs
       - name: Check login, imports, activities and responsive layouts
         if: success() || failure()
         env:
