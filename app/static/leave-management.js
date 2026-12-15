@@ -372,7 +372,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const reportDate=input.id.startsWith("leave-report-");
       if(reportDate){const host=input.closest("dialog");if(menu.parentNode!==host)host.append(menu);}
       else if(menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
-      nav.reset();$("leave-picker-title").textContent=multi()?"Select working dates":input.id==="leave-paternity-maternity-end"?"Select maternity leave end":input.id==="leave-paternity-date"?"Select delivery date":input.id==="leave-calamity-date"?(form?.elements.leave_type.value==="Rehabilitation Privilege"?"Select accident date":"Select calamity date"):customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
+      nav.reset();$("leave-picker-title").textContent=multi()?"Select working dates":input.id==="leave-paternity-maternity-end"?"Select maternity leave end":input.id==="leave-paternity-date"?"Select delivery date":input.id==="leave-calamity-date"?(form?.elements.leave_type.value==="Special Leave Benefits for Women"?"Select surgery date":form?.elements.leave_type.value==="Rehabilitation Privilege"?"Select accident date":"Select calamity date"):customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
       render();menu.showPopover();NCSCPickerPosition.place(triggers.get(input),menu,{reveal:true});triggers.get(input).setAttribute("aria-expanded","true");
       (menu.querySelector(".aja-calendar-days [aria-pressed=true]:not(:disabled)")||menu.querySelector(".aja-calendar-days button:not(:disabled)"))?.focus({preventScroll:true});
     }
@@ -1526,7 +1526,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   }
   function refreshQuote(d,valid){
     const allocation=isAllocation(d.leave_type,d.details);
-    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,d.allocated_days,d.paternity_delivery||"",d.paternity_date||"",d.paternity_maternity_end||"",d.paternity_dates?.join(",")||"",d.solo_parent_dates?.join(",")||"",d.calamity_dates?.join(",")||"",d.vawc_dates?.join(",")||"",d.calamity_date||"",d.rehabilitation_accident_date||"",d.rehabilitation_dates?.join(",")||"",allocation].join("|"):"";
+    const key=valid&&d.leave_type&&identity()?[d.leave_type,d.start_date,d.end_date,d.session,d.detail_option,d.allocated_days,d.paternity_delivery||"",d.paternity_date||"",d.paternity_maternity_end||"",d.paternity_dates?.join(",")||"",d.solo_parent_dates?.join(",")||"",d.calamity_dates?.join(",")||"",d.vawc_dates?.join(",")||"",d.calamity_date||"",d.rehabilitation_accident_date||"",d.rehabilitation_dates?.join(",")||"",d.women_surgery_date||"",allocation].join("|"):"";
     if(key!==quoteKey){
       quoteKey=key;quoteResult=null;quotePending=!!key;
       clearTimeout(quoteTimer);const epoch=++quoteEpoch,owner=identity();
@@ -1540,6 +1540,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           if(d.vawc_dates)params.set("vawc_dates",d.vawc_dates.join(","));
           if(d.calamity_date){params.set("calamity_date",d.calamity_date);params.set("preview","true");}
           if(d.rehabilitation_accident_date)params.set("rehabilitation_accident_date",d.rehabilitation_accident_date);
+          if(d.women_surgery_date)params.set("women_surgery_date",d.women_surgery_date);
           if(d.rehabilitation_dates)params.set("rehabilitation_dates",d.rehabilitation_dates.join(","));
           const result=await request("leave/computation?"+params);
           if(epoch!==quoteEpoch||owner!==identity())return;
@@ -1612,7 +1613,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     "Study Leave":["Up to six (6) months for Bar/Board review or four (4) months for Master's completion.","Conditions","Additional time beyond the applicable limit requires authorized Vacation Leave."],
     "10-Day VAWC Leave":["Up to ten (10) paid leave days, continuous or intermittent. Non-cumulative and non-commutable.","Requirement","File before the leave whenever practicable or upon return. Submit supporting documents privately to authorized HR. A distinct or renewed entitlement requires confidential review. Extensions require verification of the protection order and applicable pay treatment."],
     "Rehabilitation Privilege":["Up to six (6) months cumulatively.","Conditions","For duty-related injuries, the duration and schedule must follow medical recommendations. Submit a written request, medical certificate and relevant reports within one (1) week of the accident, unless a longer period is justified. The privilege is granted with pay. No deduction from accumulated VL or SL and no new VL or SL accrual during rehabilitation. A private physician’s recommendation requires written concurrence from a government physician. For half-time rehabilitation, select the medically recommended AM or PM absence. Coordinate exceptional work schedules with HR."],
-    "Special Leave Benefits for Women":["Up to two (2) months.","Conditions","Subject to eligibility and medically supported recovery."],
+    "Special Leave Benefits for Women":["Up to sixty (60) calendar days per year.","Conditions","For qualified female government employees with six (6) months of aggregate government service within the twelve (12) months before surgery. Select the medically recommended recovery period. File at least five (5) days before scheduled surgery or upon return after emergency surgery, with agency notification during confinement. Submit supporting medical documents privately to HR. Additional recovery beyond the benefit uses applicable earned leave."],
     "Special Emergency (Calamity) Leave":["Up to five (5) working days annually. Continuous or staggered availment.","Filing","Within thirty (30) days of the calamity. Non-cumulative and non-commutable. Extensions require agency-head approval under internal policy."],
     "Adoption Leave":["Based on the applicable adoption entitlement.","Requirement","Confirm eligibility and supporting authority with HR."],
     "Others":["Based on the applicable leave policy.","Requirement","Confirm supporting requirements with HR."]
@@ -1757,7 +1758,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if($("leave-details-field").dataset.type!==fields.leave_type.value)updateOptions();
     if(fields.leave_type.value==="Maternity Leave")fields.detail_option.value=$("leave-maternity-entitlement").value;
     const paternity=fields.leave_type.value==="Paternity Leave",soloParent=fields.leave_type.value==="Solo Parent Leave";
-    const vawc=fields.leave_type.value==="10-Day VAWC Leave",rehab=fields.leave_type.value==="Rehabilitation Privilege";
+    const vawc=fields.leave_type.value==="10-Day VAWC Leave",rehab=fields.leave_type.value==="Rehabilitation Privilege",women=fields.leave_type.value==="Special Leave Benefits for Women";
     $("leave-solo-parent-arrangement-field").hidden=!soloParent&&!vawc&&!rehab;
     const pDelivery=$("leave-paternity-delivery"),pDate=$("leave-paternity-date"),pEnd=$("leave-paternity-maternity-end");
     $("leave-paternity-fields").hidden=!paternity;
@@ -1769,14 +1770,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(!hasMaternityEnd)pEnd.value="";
     const arrangement=$("leave-paternity-arrangement"),soloArrangement=$("leave-solo-parent-arrangement");
     if(arrangementOwner!==fields.leave_type.value){
-      if(["Rehabilitation Privilege","Special Emergency (Calamity) Leave"].includes(arrangementOwner)||["Rehabilitation Privilege","Special Emergency (Calamity) Leave"].includes(fields.leave_type.value))$("leave-calamity-date").value="";
+      if(["Rehabilitation Privilege","Special Emergency (Calamity) Leave","Special Leave Benefits for Women"].includes(arrangementOwner)||["Rehabilitation Privilege","Special Emergency (Calamity) Leave","Special Leave Benefits for Women"].includes(fields.leave_type.value))$("leave-calamity-date").value="";
       paternitySelectedDates=[];if(vawc||rehab||["10-Day VAWC Leave","Rehabilitation Privilege"].includes(arrangementOwner))soloArrangement.value="continuous";arrangementOwner=fields.leave_type.value;
     }
     if(!paternity){pDelivery.value="";pDate.value="";pEnd.value="";spouse.value="unknown";arrangement.value="continuous";}
     if(!soloParent&&!vawc&&!rehab)soloArrangement.value="continuous";
     soloArrangement.disabled=busy;
     const emergencyArrangement=$("leave-calamity-arrangement"),isEmergency=fields.leave_type.value==="Special Emergency (Calamity) Leave";
-    $("leave-calamity-fields").hidden=!isEmergency&&!rehab;
+    $("leave-calamity-fields").hidden=!isEmergency&&!rehab&&!women;
     $("leave-calamity-arrangement-field").hidden=!isEmergency;
     emergencyArrangement.disabled=busy||!isEmergency;
     if(!isEmergency)emergencyArrangement.value="continuous";
@@ -1794,13 +1795,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const wellness=fields.leave_type.value==="Wellness Leave",spl=fields.leave_type.value==="Special Privilege Leave",calamity=fields.leave_type.value==="Special Emergency (Calamity) Leave",study=fields.leave_type.value==="Study Leave";
     const forced=fields.leave_type.value==="Mandatory/Forced Leave",annual=forced||wellness||spl||soloParent||calamity;
     const studyLimit=study?({"Completion of Master's Degree":120,"BAR/Board Examination Review":180}[fields.detail_option.value]||0):0;
-    const calamityDate=$("leave-calamity-date");$("leave-calamity-field").hidden=!calamity&&!rehab;calamityDate.required=calamity||rehab;calamityDate.disabled=busy||(!calamity&&!rehab);calamityDate.max=localReportDay();if(!calamity&&!rehab)calamityDate.value="";
-    $("leave-calamity-date-label").firstChild.textContent=rehab?"Actual accident date ":"Actual calamity date ";
+    const calamityDate=$("leave-calamity-date");$("leave-calamity-field").hidden=!calamity&&!rehab&&!women;calamityDate.required=calamity||rehab||women;calamityDate.disabled=busy||(!calamity&&!rehab&&!women);calamityDate.max=women?"2100-12-31":localReportDay();if(!calamity&&!rehab&&!women)calamityDate.value="";
+    $("leave-calamity-date-label").firstChild.textContent=women?"Expected or actual surgery date ":rehab?"Actual accident date ":"Actual calamity date ";
     const occurrence=calamity&&calamityDate.value?calamityDate.value:"";
     const calamityEnd=occurrence?new Date(Date.parse(occurrence)+30*86400000).toISOString().slice(0,10):"";
     if(calamity&&intermittent&&(!occurrence||paternitySelectedDates.some(day=>day<occurrence||day>calamityEnd))){paternitySelectedDates=[];fields.start_date.value="";fields.end_date.value="";}
-    fields.start_date.min=occurrence||(rehab&&calamityDate.value?calamityDate.value:wellness?"2026-01-01":"2000-01-01");
-    if(rehab&&!calamityDate.value)fields.start_date.disabled=fields.end_date.disabled=true;
+    fields.start_date.min=occurrence||((rehab||women)&&calamityDate.value?calamityDate.value:wellness?"2026-01-01":"2000-01-01");
+    if((rehab||women)&&!calamityDate.value)fields.start_date.disabled=fields.end_date.disabled=true;
+    if(women&&fields.start_date.value){fields.end_date.max=new Date(Date.parse(fields.start_date.value)+59*86400000).toISOString().slice(0,10);if(fields.end_date.value>fields.end_date.max||fields.end_date.value&&fields.end_date.value<fields.start_date.value)fields.end_date.value="";}
     // Match the existing backend outer bound, not a certified six-month entitlement.
     // Continuous recovery dates may include non-working days. The signed medical
     // recommendation and cumulative entitlement still govern approval.
@@ -1836,8 +1838,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       fields.end_date.removeAttribute("title");
     }
     const maternity=fields.leave_type.value==="Maternity Leave"||isAllocation(fields.leave_type.value,fields.details.value);
-    for(const option of fields.commutation.options)option.disabled=(wellness||maternity||paternity||soloParent||spl||calamity||study||vawc||rehab)&&option.value==="requested";
-    if(wellness||maternity||paternity||soloParent||spl||calamity||study||vawc||rehab)fields.commutation.value="not_requested";
+    for(const option of fields.commutation.options)option.disabled=(wellness||maternity||paternity||soloParent||spl||calamity||study||vawc||rehab||women)&&option.value==="requested";
+    if(wellness||maternity||paternity||soloParent||spl||calamity||study||vawc||rehab||women)fields.commutation.value="not_requested";
     refreshDetailRequirements();
     const planning=leavePlanningNotes[fields.leave_type.value];
     const planningNode=$("leave-planning-note");
@@ -1846,10 +1848,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("leave-planning-entitlement",study&&studyLimit?"Up to "+(studyLimit===120?"four (4)":"six (6)")+" months ("+studyLimit+" calendar days).":formalLeaveNote(planning[0]));
       // Guidance is rendered once below, after the selected period is available.
     }
-    const fullOnly=maternity||paternity||spl||wellness||calamity||study||forced||vawc||(soloParent&&intermittent);
+    const fullOnly=maternity||paternity||spl||wellness||calamity||study||forced||vawc||women||(soloParent&&intermittent);
     for(const option of fields.session.options)option.disabled=fullOnly&&option.value!=="full";
     if(fullOnly)fields.session.value="full";
-    syncHalfDayPeriod(fields,busy||ineligible||study&&(!studyLimit||!fields.start_date.value)||rehab&&(!calamityDate.value||!intermittent&&!fields.start_date.value));
+    fields.session.closest(".leave-duration-field").hidden=women;
+    syncHalfDayPeriod(fields,busy||ineligible||study&&(!studyLimit||!fields.start_date.value)||(rehab||women)&&(!calamityDate.value||!intermittent&&!fields.start_date.value));
     if(study&&studyLimit&&fields.start_date.value)fields.end_date.title="Select an end date through "+dateText(fields.end_date.max);
     $("leave-half-day-hint").hidden=fields.session.value==="full";
     $("leave-half-day-hint").textContent=rehab?"The selected half-day applies to every scheduled working date in the filing.":"Half-day applications cover one working date only.";
@@ -1858,6 +1861,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const d=Object.fromEntries([...form.querySelectorAll("input,select,textarea")].filter(el=>el.name).map(el=>[el.name,el.value])),s=d.start_date,e=d.end_date;
     d.allocated_days=allocatedMaternityDays();
     if(calamity)d.calamity_date=calamityDate.value;
+    if(women)d.women_surgery_date=calamityDate.value;
     if(rehab){d.rehabilitation_accident_date=calamityDate.value;if(intermittent)d.rehabilitation_dates=paternitySelectedDates;}
     if(paternity){d.paternity_delivery=pDelivery.value;d.paternity_date=pDate.value;d.paternity_maternity_end=pEnd.value;if(intermittent)d.paternity_dates=paternitySelectedDates;}
     if(soloParent&&intermittent)d.solo_parent_dates=paternitySelectedDates;
@@ -1884,7 +1888,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }else{
       $("leave-planning-text").textContent="";delete $("leave-planning-text").dataset.copy;
     }
-    const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0||rehab)&&(!calamity||!!d.calamity_date&&calamityDate.validity.valid)&&(!rehab||!!d.rehabilitation_accident_date&&calamityDate.validity.valid&&s>=d.rehabilitation_accident_date&&(intermittent?paternitySelectedDates.length>0:span+1<=184));
+    const valid=Number.isFinite(span)&&span>=0&&span<=365&&(d.session==="full"||span===0||rehab)&&(!calamity||!!d.calamity_date&&calamityDate.validity.valid)&&(!rehab||!!d.rehabilitation_accident_date&&calamityDate.validity.valid&&s>=d.rehabilitation_accident_date&&(intermittent?paternitySelectedDates.length>0:span+1<=184))&&(!women||!!d.women_surgery_date&&calamityDate.validity.valid&&s>=d.women_surgery_date&&span+1<=60);
     const isMother=d.leave_type==="Maternity Leave",declared=d.detail_option,base=maternityBase[declared];
     const target=base?base-d.allocated_days:null;
     const entitlementReady=!isMother||!!declared&&(!$("leave-allocating-toggle").checked||d.allocated_days>0);
@@ -1898,9 +1902,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const sessionLabel=d.session==="am"?"Half-day AM":d.session==="pm"?"Half-day PM":"Full day";
     $("leave-summary-session").textContent=sessionLabel;
     const periodError=$("leave-paternity-period-error");
-    const localError=rehab&&!intermittent&&s&&e&&span+1>184?"The selected continuous period exceeds six (6) months. Verify the medically authorized duration with HR.":rehab&&s&&calamityDate.value&&s<calamityDate.value?"Rehabilitation dates cannot precede the accident.":annual&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File "+d.leave_type+" separately for each calendar year.":wellness&&s&&s<"2026-01-01"?"Wellness Leave policy is effective January 1, 2026.":study&&s&&e&&studyLimit&&span+1>studyLimit?"Selected dates exceed the "+studyLimit/30+"-month Study Leave limit for this purpose.":calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":calamity&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File Special Emergency Leave separately for each calendar year.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
+    const localError=women&&s&&calamityDate.value&&s<calamityDate.value?"Recovery dates cannot precede the surgery date.":women&&s&&e&&span+1>60?"Select up to sixty (60) calendar days. Additional recovery uses applicable earned leave.":rehab&&!intermittent&&s&&e&&span+1>184?"The selected continuous period exceeds six (6) months. Verify the medically authorized duration with HR.":rehab&&s&&calamityDate.value&&s<calamityDate.value?"Rehabilitation dates cannot precede the accident.":annual&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File "+d.leave_type+" separately for each calendar year.":wellness&&s&&s<"2026-01-01"?"Wellness Leave policy is effective January 1, 2026.":study&&s&&e&&studyLimit&&span+1>studyLimit?"Selected dates exceed the "+studyLimit/30+"-month Study Leave limit for this purpose.":calamity&&occurrence&&s&&e&&(s<occurrence||e>calamityEnd)?"Select leave dates within thirty (30) days of actual calamity occurrence.":calamity&&s&&e&&s.slice(0,4)!==e.slice(0,4)?"File Special Emergency Leave separately for each calendar year.":paternity&&pEnd.value&&pDate.value&&pEnd.value<pDate.value?"Maternity leave end cannot precede the delivery date.":paternity&&pEnd.value&&e&&e>pEnd.value?"Selected dates exceed the declared maternity leave end.":"";
     const calculated=refreshQuote(d,valid&&!localError&&entitlementReady&&(!study||!!studyLimit&&!localError)&&(!vawc||!intermittent||paternitySelectedDates.length>0)&&(!paternity||!!pDelivery.value&&!!pDate.value&&(!hasMaternityEnd||!!pEnd.value)&&!localError&&!ineligible&&(!intermittent||paternitySelectedDates.length>0)));
-    const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study||forced||vawc||rehab)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
+    const problem=(paternity&&!ineligible||soloParent||spl||wellness||calamity||study||forced||vawc||rehab||women)?(localError||(!isLeaveOverlap(quoteResult?.error)?quoteResult?.error:"")||""):"";
     const balanceWarning=/^Only \d+(?:\.\d+)? working days? (?:is|are) available\b/i.test(problem);
     const periodMessage=formalLeaveNote(problem.replace(/^Only 0(?:\.0+)? working days? (?:is|are) available\b/i,"No remaining leave days are available"));
     const wellnessLimit=wellness&&(/^Wellness Leave period limit:/i.test(problem)||/^Wellness Leave may not exceed three consecutive days/i.test(problem));
@@ -1926,7 +1930,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     periodError.hidden=!problem;
     refreshDetailRequirements();
     const lateNote=$("leave-paternity-late-note");
-    if(rehab){
+    if(women){
+      const shortNotice=calamityDate.value&&(Date.parse(calamityDate.value)-Date.parse(localReportDay()))/86400000<5;
+      lateNote.hidden=!shortNotice;
+      lateNote.textContent="Advance applications should be filed at least five (5) days before surgery. Emergency surgery requires agency notification and filing upon return.";
+    }else if(rehab){
       const delayed=calamityDate.value&&(Date.parse(localReportDay())-Date.parse(calamityDate.value))/86400000>7;
       const pastDates=!!s&&s<localReportDay();
       lateNote.hidden=!delayed&&!pastDates;
@@ -1938,7 +1946,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     $("leave-paternity-summary").hidden=!paternity;
     text("leave-paternity-summary-value",paternity&&pDelivery.value?pDelivery.selectedOptions[0].textContent:"—");
     const summaryUsesChips=renderLeaveSummaryPeriod(intermittent,calculated,d.leave_type);
-    const workingLabel=!study&&!summaryUsesChips&&calculated?workingDatesLabel(quoteResult,s,e):"";
+    const workingLabel=!study&&!women&&!summaryUsesChips&&calculated?workingDatesLabel(quoteResult,s,e):"";
     const workingField=$("leave-summary-working-dates");
     workingField.hidden=!workingLabel;
     text("leave-summary-working-dates-label",quoteResult?.working_days_provisional?"Estimated working dates":rehab?"Scheduled working dates":"Chargeable working dates");
@@ -1954,8 +1962,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     text("leave-solo-parent-summary-label",soloCtx?.verified?"Remaining leave days":"Estimated remaining days");
     text("leave-solo-parent-remaining",(soloParent||spl||wellness)&&soloCtx?remainingWorkingDaysText(soloCtx.remaining):"—");
     renderCreditSummary(d.leave_type);
-    text("leave-summary-secondary-label",rehab?"Maximum privilege":"Commutation");
-    text("leave-summary-commutation",rehab?"Up to 6 months":d.commutation==="requested"?"Requested":"Not requested");
+    text("leave-summary-secondary-label",women?"Annual maximum":rehab?"Maximum privilege":"Commutation");
+    text("leave-summary-commutation",women?"60 calendar days":rehab?"Up to 6 months":d.commutation==="requested"?"Requested":"Not requested");
     $("leave-submit").disabled=busy||!identity()||!allowedTypes().includes(d.leave_type)||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
   }
   if(form){
@@ -1996,6 +2004,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       // The synchronized To input is disabled for half-day filing, so FormData omits it.
       if(payload.session==="am"||payload.session==="pm")payload.end_date=form.elements.end_date.value;
       if(payload.leave_type==="Maternity Leave")payload.allocated_days=allocatedMaternityDays();
+      if(payload.leave_type==="Special Leave Benefits for Women")payload.women_surgery_date=$("leave-calamity-date").value;
       if(payload.leave_type==="Rehabilitation Privilege"){payload.rehabilitation_accident_date=$("leave-calamity-date").value;if(intermittentPaternity())payload.rehabilitation_dates=[...paternitySelectedDates];}
       if(payload.leave_type==="Special Emergency (Calamity) Leave"){payload.calamity_date=$("leave-calamity-date").value;if(intermittentPaternity())payload.calamity_dates=[...paternitySelectedDates];}
       if(payload.leave_type==="Paternity Leave"){payload.paternity_delivery=Number($("leave-paternity-delivery").value);payload.paternity_date=$("leave-paternity-date").value;if($("leave-paternity-maternity-end").value)payload.paternity_maternity_end=$("leave-paternity-maternity-end").value;if(intermittentPaternity())payload.paternity_dates=[...paternitySelectedDates];}
@@ -2072,6 +2081,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(showRequirements){
       if(study){
         renderStudyRequirementProse(supporting,studyRequirementSentences(requirements.some(item=>/clearance/i.test(item)),false,combined),"Requirements for approval");
+      }else if(type==="Special Leave Benefits for Women"){
+        const sentences=[["Verify ","eligibility and aggregate government service",". Confirm the medical recommendation and prior annual availments privately."],["Verify the ","medical certificate and applicable surgical documents",". For advance filing, verify outstanding documents on return. For emergency surgery, verify agency notification and filing on return."]];
+        if(requirements.some(item=>/clearance/i.test(item)))sentences.push(["Verify ","accountability clearance","."]);
+        if(combined)sentences.push(["Verify ","actual recovery period and medical fitness to return to work","."]);
+        renderStudyRequirementProse(supporting,sentences,"Requirements for approval");
       }else if(type==="Rehabilitation Privilege"){
         const sentences=[["Verify ","qualifying appointment and duty connection",". Commuting accidents require the agency head’s determination."],["Verify the ","written application, relevant reports and medical recommendation",". Obtain government physician concurrence for a private physician’s recommendation."],["Verify ","prior availments and cumulative six-month duration",". Confirm any justified delay beyond one (1) week and coordinate monthly medical monitoring and VL/SL non-accrual."]];
         if(combined)sentences.push(["Verify ","actual absence dates","."]);
@@ -2530,8 +2544,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     return {basic:basic.length+shifted.length,extension:remaining.length,shifted,split};
   }
   function paternityOutcomeReady(){
-    if(!["Paternity Leave","Solo Parent Leave","10-Day VAWC Leave","Rehabilitation Privilege"].includes(selected?.leave_type))return true;
+    if(!["Paternity Leave","Solo Parent Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women"].includes(selected?.leave_type))return true;
     if(!paternityActual||paternityActual.reference!==selected.reference||!paternityActual.boxes.some(b=>b.checked))return false;
+    if(selected.leave_type==="Special Leave Benefits for Women"){const chosen=paternityActual.boxes.filter(b=>b.checked).map(b=>b.value);return chosen.every((d,i)=>d===selected.women_date_options?.[i]&&!selected.women_attendance_conflicts?.[d]);}
     if(selected.leave_type==="Rehabilitation Privilege")return selected.rehabilitation_outcome_ready===true&&!paternityActual.boxes.some(b=>b.checked&&selected.rehabilitation_attendance_conflicts?.[b.value]);
     return selected.leave_type!=="10-Day VAWC Leave"||(!paternityActual.boxes.some(b=>b.checked&&selected.vawc_attendance_conflicts?.[b.value])&&!vawcOutcomeAllocation(selected,paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)).error);
   }
@@ -2550,7 +2565,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
   }
   function createPaternityUtilization(row,history){
-    const dates=row.paternity_date_options||row.solo_parent_date_options||row.spl_date_options||row.vawc_date_options||row.rehabilitation_date_options||[];
+    const dates=row.paternity_date_options||row.solo_parent_date_options||row.spl_date_options||row.vawc_date_options||row.rehabilitation_date_options||row.women_date_options||[];
     if(!dates.length)return;
     const section=document.createElement("section"),heading=document.createElement("h4");
     section.className="leave-preview-credit-group maternity-review";heading.textContent="Actual utilized working days";section.append(heading);history.append(section);
@@ -2558,7 +2573,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const label=document.createElement("label"),box=document.createElement("input");
       label.className="maternity-review-check";box.type="checkbox";box.value=day;box.checked=true;
       const treatment=row.leave_type==="10-Day VAWC Leave"&&row.calculation?.vawc_paid_basis==="extension"?(row.calculation.vawc_extension_dates?.includes(day)?" · Extension":" · Basic paid entitlement"):"";
-      label.append(box,document.createTextNode(dateText(day)+treatment+((row.paternity_attendance_conflicts||row.solo_parent_attendance_conflicts||row.spl_attendance_conflicts||row.vawc_attendance_conflicts||row.rehabilitation_attendance_conflicts)?.[day]?" (attendance conflict)":"")));section.append(label);return box;
+      label.append(box,document.createTextNode(dateText(day)+treatment+((row.paternity_attendance_conflicts||row.solo_parent_attendance_conflicts||row.spl_attendance_conflicts||row.vawc_attendance_conflicts||row.rehabilitation_attendance_conflicts||row.women_attendance_conflicts)?.[day]?" (attendance conflict)":"")));section.append(label);return box;
     });
     paternityActual={reference:row.reference,boxes};
     const splConflicts=row.spl_attendance_conflicts||{};
@@ -2602,7 +2617,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const checked=$("leave-certification-verified").checked;
     dialog.querySelectorAll("[data-leave-action]").forEach(b=>{
       const a=b.dataset.leaveAction;
-      b.disabled=busy||!!deferContext||!availableReviewAction(a)||(a.startsWith("record_")&&!checked)||(a==="record_approved"&&(!sickAdjustmentValid()||!maternityReady()||!paternityReady()||!vawcReady()||!approvalAttendanceClear()||!splReviewReady()||(selected?.leave_type==="Rehabilitation Privilege"&&selected.rehabilitation_review?.ready!==true)));
+      b.disabled=busy||!!deferContext||!availableReviewAction(a)||(a.startsWith("record_")&&!checked)||(a==="record_approved"&&(!sickAdjustmentValid()||!maternityReady()||!paternityReady()||!vawcReady()||!approvalAttendanceClear()||!splReviewReady()||(selected?.leave_type==="Rehabilitation Privilege"&&selected.rehabilitation_review?.ready!==true)||(selected?.leave_type==="Special Leave Benefits for Women"&&selected.women_review?.ready!==true)));
     });
     $("leave-review-back").disabled=busy;
     if(maternityDraft?.save)maternityDraft.save.disabled=busy||!maternityReady()||!maternityDraft.verify.checked;
@@ -2925,6 +2940,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(r.utilization_confirmed)field("Actual utilized days",remainingWorkingDaysText(r.calculation?.verified_utilization_days));
       if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
     }
+    if(r.leave_type==="Special Leave Benefits for Women"){
+      field("Surgery date",r.calculation?.women_surgery_date?dateText(r.calculation.women_surgery_date):"Requires HR reconciliation");
+      if(r.women_review?.error)field("Required reconciliation",r.women_review.error);
+      if(r.women_accounting_pending)field("Authorization","Original authorization requires HR reconciliation.");
+      if(admin&&["pending","recommended"].includes(r.status))for(const ctx of r.women_annual_context||[])if(ctx.approved||ctx.reserved)field(ctx.year+" recorded prior leave",ctx.approved+" approved calendar days · "+ctx.reserved+" reserved");
+      if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
+      if(admin&&r.calculation?.women_early_return)field("Early return","Verify payroll treatment with HR. No automatic entitlement release.");
+    }
     if(r.leave_type==="Rehabilitation Privilege"){
       field("Accident date",r.calculation?.rehabilitation_accident_date?dateText(r.calculation.rehabilitation_accident_date):"Requires HR reconciliation");
       if(r.calculation?.rehabilitation_late_filing)field("Filing period","Beyond one (1) week. Verify justified delay.");
@@ -3041,7 +3064,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("leave-outcome-controls").hidden=!(r.cancellation_requested||r.can_confirm_utilization);
         $("leave-outcome-title").textContent=r.cancellation_requested?"Cancellation request":"Confirm utilization";
         const verifyOutstandingDocs=r.can_confirm_utilization&&r.document_requirements?.length&&!r.supporting_documents_recorded;
-        $("leave-outcome-check-text").textContent=r.cancellation_requested?(r.maternity_case?"I verified the authorized correction and actual outcome. Cancellation does not extinguish statutory entitlement.":"I reviewed the request. Approve only if no leave was utilized."):r.leave_type==="Rehabilitation Privilege"?"I verified actual rehabilitation utilization and the applicable non-accrual period. No accumulated VL or SL credits are charged.":r.leave_type==="Study Leave"?(verifyOutstandingDocs?"I verified actual utilization against the current work calendar and the required supporting documents.":"I verified actual Study Leave utilization against the current work calendar."):verifyOutstandingDocs?"I verified actual utilization, the applicable credit charge and required supporting documents: "+r.document_requirements.map(item=>formalLeaveNote(item).replace(/\.?$/,".")).join(" "):"I verified actual leave utilization and the applicable credit charge.";
+        $("leave-outcome-check-text").textContent=r.cancellation_requested?(r.maternity_case?"I verified the authorized correction and actual outcome. Cancellation does not extinguish statutory entitlement.":"I reviewed the request. Approve only if no leave was utilized."):r.leave_type==="Special Leave Benefits for Women"?"I verified the actual recovery period, outstanding medical documents and medical fitness to return to work.":r.leave_type==="Rehabilitation Privilege"?"I verified actual rehabilitation utilization and the applicable non-accrual period. No accumulated VL or SL credits are charged.":r.leave_type==="Study Leave"?(verifyOutstandingDocs?"I verified actual utilization against the current work calendar and the required supporting documents.":"I verified actual Study Leave utilization against the current work calendar."):verifyOutstandingDocs?"I verified actual utilization, the applicable credit charge and required supporting documents: "+r.document_requirements.map(item=>formalLeaveNote(item).replace(/\.?$/,".")).join(" "):"I verified actual leave utilization and the applicable credit charge.";
         $("leave-outcome-verified").checked=false;
 
         $("leave-outcome-confirm").hidden=!r.can_confirm_utilization;
@@ -3349,7 +3372,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         const payload={action,utilization_verified:true,supporting_documents_verified:action==="confirm_utilization"&&!!selected.document_requirements?.length&&!selected.supporting_documents_recorded,
           note:correction?maternityOutcome.reason.input.value.trim():"",
           ...(correction?{signed_decision_verified:true}:{}),
-          ...(paid?{maternity_credit_days:Number(maternityOutcome.charge.input.value),authorized_unpaid_days:Number(maternityOutcome.unpaid.input.value)}:action==="confirm_utilization"&&["Paternity Leave","Solo Parent Leave","10-Day VAWC Leave","Rehabilitation Privilege"].includes(selected.leave_type)?{actual_dates:paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)}:action==="confirm_utilization"?sickExceptionPayload():{})};
+          ...(paid?{maternity_credit_days:Number(maternityOutcome.charge.input.value),authorized_unpaid_days:Number(maternityOutcome.unpaid.input.value)}:action==="confirm_utilization"&&["Paternity Leave","Solo Parent Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women"].includes(selected.leave_type)?{actual_dates:paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)}:action==="confirm_utilization"?sickExceptionPayload():{})};
         if(action==="confirm_utilization"&&selected.leave_type==="10-Day VAWC Leave")payload.vawc_reallocated_basic_dates=vawcOutcomeAllocation(selected,payload.actual_dates).shifted;
         writing=true;setBusy(true);error("leave-outcome-error","");
         try{
