@@ -241,6 +241,22 @@ async function load(month=calendarMonth){
   catch(e){if(request===refreshRequest&&session===account&&currentPage==="work-calendar")toast(e.message,true);}
   finally{if(request===refreshRequest){button.disabled=false;button.removeAttribute("aria-busy");}}
 }
+function syncCoverageLayout(){
+  const layout=q("wc-create-fields"),selected=form.elements.scope.value==="selected";
+  const reference=layout.querySelector(".wc-reference-card"),destination=layout.querySelector(selected?".wc-form-side":".wc-form-main");
+  const moved=reference.parentElement!==destination;
+  const animate=moved&&!q("wc-filing-panel").hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const before=animate?reference.getBoundingClientRect():null;
+  if(moved)reference.getAnimations().forEach(a=>a.cancel());
+  q("wc-employee-fields").hidden=!selected;
+  layout.classList.toggle("wc-layout-all",!selected);
+  layout.classList.toggle("wc-layout-selected",selected);
+  if(moved)destination.append(reference);
+  if(before){
+    const after=reference.getBoundingClientRect(),dx=before.left-after.left,dy=before.top-after.top;
+    if(dx||dy)reference.animate([{transform:"translate("+dx+"px,"+dy+"px)",opacity:.86},{transform:"translate(0,0)",opacity:1}],{duration:280,easing:"cubic-bezier(.25,.75,.25,1)"});
+  }
+}
 function sync(){
   const f=form.elements,k=f.kind.value,susp=k==="suspension",schedule=k==="schedule",until=f.open_ended.checked,full=f.full_day.value==="true";
   const period=q("wc-period-fields"),coverage=q("wc-suspension-fields");
@@ -259,7 +275,7 @@ function sync(){
   if(!until&&f.start_date.value&&f.end_date.value&&f.end_date.value<f.start_date.value)f.end_date.value="";
 
   q("wc-weekday-fields").hidden=susp;q("wc-schedule-fields").hidden=!schedule;
-  q("wc-employee-fields").hidden=f.scope.value!=="selected";
+  syncCoverageLayout();
   const selected=form.querySelectorAll("[name=employee]:checked").length;
   q("wc-scope-count").textContent=selected+" selected";
   let msg="";
