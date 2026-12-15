@@ -531,7 +531,7 @@ def women_annual_context(con,code,year,exclude=None):
                 continue
             if row["status"]=="approval_recorded":
                 approved+=days
-                needs_review=needs_review or not bool(calc.get("women_verified"))
+                needs_review=needs_review or not isinstance(calc,dict) or not bool(calc.get("women_verified"))
             else:
                 reserved+=days
     return {"year":year,"maximum":60,"approved":approved,"reserved":reserved,
@@ -1156,14 +1156,24 @@ def get_leave(reference, code=None):
             state["women_annual_context"]=[women_annual_context(con,row["employee_code"],y,row["reference"]) for y in range(first.year,last.year+1)]
             if code is None and row["status"] in ("pending","recommended"):
                 try:
-                    verify_women(con,row,calculation)
+                    preview=verify_women(con,row,calculation)
                     state["women_review"]={"ready":True}
+                    if state["can_approve_and_complete"] and preview.get("working_days") is None:
+                        state["women_review"]={"ready":False,"error":"Reconcile the official work calendar before combined approval and utilization."}
                 except HTTPException as exc:
                     state["women_review"]={"ready":False,"error":exc.detail}
             if code is None and state["can_approve_and_complete"]:
                 state["approval_attendance_conflicts"]=sick_attendance_conflicts(con,row,calculation.get("chargeable_dates") or [])
             if code is None and state["can_confirm_utilization"]:
                 state["women_date_options"]=calculation.get("chargeable_dates") or []
+                try:
+                    fresh=verify_women(con,row,calculation)
+                    state["women_outcome_ready"]=fresh.get("working_days") is not None and fresh.get("chargeable_dates")==state["women_date_options"]
+                    if not state["women_outcome_ready"]:
+                        state["women_outcome_error"]="Reconcile the approved dates with the current work calendar before confirming utilization."
+                except HTTPException as exc:
+                    state["women_outcome_ready"]=False
+                    state["women_outcome_error"]=exc.detail
                 state["women_attendance_conflicts"]=sick_attendance_conflicts(con,row,state["women_date_options"])
         if row is not None and row["leave_type"]=="Rehabilitation Privilege":
             state.update(paternity_list_metadata(con,row,calculation))
@@ -1757,8 +1767,8 @@ def complete_women(con,row,calc,payload):
         raise HTTPException(422,"Verify actual utilization, return-to-work medical clearance and applicable documents. Ordinary credit treatments do not apply.")
     fresh=verify_women(con,row,calc)
     allowed=fresh["chargeable_dates"]
-    if fresh.get("working_days") is None:
-        raise HTTPException(409,"Reconcile the official work calendar before confirming actual absence.")
+    if fresh.get("working_days") is None or allowed!=calc.get("chargeable_dates"):
+        raise HTTPException(409,"Reconcile the approved dates with the current work calendar before confirming actual absence.")
     actual=allowed if payload.actual_dates is None else sorted(d.isoformat() for d in payload.actual_dates)
     if not actual or actual!=allowed[:len(actual)]:
         raise HTTPException(422,"Actual absence must be the continuous initial recovery period. Reconcile exceptional cases with HR.")
