@@ -141,6 +141,23 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#wc-holiday-details').isVisible(),true);
     await page.locator('#wc-holiday-view').click();
     assert.equal(await page.locator('#wc-holiday-check').isVisible(),false);
+    // The page must scroll by a real mouse wheel over both dashboard columns.
+    await page.setViewportSize({width:1440,height:500});
+    await page.locator('#wc-holiday-view').click();
+    const calendarScroll=page.locator('#main-content');
+    await page.waitForFunction(()=>{const el=document.querySelector('#main-content');return el.scrollHeight>el.clientHeight+20;});
+    await calendarScroll.evaluate(el=>el.scrollTop=0);
+    await page.locator('#work-calendar-panel .wc-register .table-wrap').hover({position:{x:30,y:20}});
+    await page.mouse.wheel(0,450);
+    await page.waitForFunction(()=>document.querySelector('#main-content').scrollTop>0);
+    await calendarScroll.evaluate(el=>el.scrollTop=0);
+    await page.locator('#work-calendar-panel .wc-holiday-card .wc-section-head').hover();
+    await page.mouse.wheel(0,450);
+    await page.waitForFunction(()=>document.querySelector('#main-content').scrollTop>0);
+    await calendarScroll.evaluate(el=>el.scrollTop=0);
+    await page.locator('#wc-holiday-view').click();
+    await page.setViewportSize({width:1440,height:900});
+    await calendarScroll.evaluate(el=>el.scrollTop=0);
     assert.ok(await page.locator('#wc-new').evaluate(el=>getComputedStyle(el,'::before').backgroundImage.includes('radial-gradient')),'Calendar uses shared leave liquid action');
     await Promise.all([
       page.waitForResponse(r=>new URL(r.url()).pathname==='/api/work-calendar'&&r.request().method()==='GET'&&r.ok()),
