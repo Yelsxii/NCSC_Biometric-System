@@ -285,6 +285,12 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     const originalWorkDate=await page.locator('#wc-start-date').inputValue();
     await page.locator('#wc-start-date-trigger').click();
     await page.locator('#wc-filing-panel #leave-date-picker:popover-open').waitFor();
+    const dateMotion=await page.locator('#wc-filing-panel #leave-date-picker').evaluate(el=>{
+      const style=getComputedStyle(el);
+      return {transform:style.transform,properties:style.transitionProperty.split(',').map(p=>p.trim())};
+    });
+    assert.equal(dateMotion.transform,'none','Work calendar date picker has no sliding transform');
+    assert.ok(!dateMotion.properties.includes('transform')&&!dateMotion.properties.includes('all'),'Date picker only fades without moving');
     const startDay=page.locator('#leave-calendar-days button:not(:disabled)').filter({hasText:originalWorkDate.endsWith('-01')?/^2$/:/^1$/});
     const chosenStart=originalWorkDate.slice(0,8)+(originalWorkDate.endsWith('-01')?'02':'01');
     await startDay.click();
