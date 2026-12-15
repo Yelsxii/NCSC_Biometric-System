@@ -330,3 +330,41 @@ def test_employee_withdraw_pending_cancellation(admin):
         assert client.post(url,params={"request_id":new["cancellation_request_id"]},headers=headers).status_code==200
     with closing(connect()) as con:
         assert {table:list(map(tuple,con.execute("SELECT * FROM "+table))) for table in before}==before
+
+
+def test_authorized_auto_cancellation_only_for_new_prestart_requests(admin,monkeypatch):
+    from datetime import datetime,timezone
+    from app import leave_management as lm
+    monkeypatch.setenv("LEAVE_AUTO_CANCEL_AFTER_7_DAYS","true")
+    with closing(connect()) as con, con:
+        code="auto-cancel-test"
+        con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(code,"Test","Test"))
+        for ref,start,kind,marker,outcome in (
+            ("AUTO-NEW","2027-02-01","Vacation Leave",True,None),
+            ("AUTO-LEGACY","2027-02-01","Vacation Leave",False,None),
+            ("AUTO-STARTED","2027-01-08","Vacation Leave",True,None),
+            ("AUTO-MATERNITY","2027-02-01","Maternity Leave",True,None),
+            ("AUTO-WITHDRAWN","2027-02-01","Vacation Leave",True,"cancellation_withdrawn"),
+            ("AUTO-USED","2027-02-01","Vacation Leave",True,"utilization_confirmed"),
+        ):
+            con.execute("""INSERT INTO leave_applications(reference,employee_code,employee_name,position,department,
+                leave_type,start_date,end_date,session,commutation,estimated_weekdays,status)
+                VALUES(?,?,'Test','Officer','Test',?,?,?,'full','not_requested',1,'approval_recorded')""",
+                (ref,code,kind,start,start))
+            con.execute("""INSERT INTO leave_application_events(reference,actor_kind,actor_id,action,created_at,note)
+                VALUES(?,'employee',1,'cancellation_requested','2027-01-01 00:00:00',?)""",
+                (ref,lm._AUTO_CANCEL_MARKER if marker else ""))
+            if outcome:
+                con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,'employee',1,?)",(ref,outcome))
+        before={table:list(map(tuple,con.execute("SELECT * FROM "+table))) for table in ("leave_credit_entries","punches")}
+    assert lm.sweep_leave_cancellations(datetime(2027,1,7,23,59,tzinfo=timezone.utc))==0
+    assert lm.sweep_leave_cancellations(datetime(2027,1,8,0,0,tzinfo=timezone.utc))==1
+    assert lm.sweep_leave_cancellations(datetime(2027,1,8,0,1,tzinfo=timezone.utc))==0
+    with closing(connect()) as con:
+        rows=dict(con.execute("SELECT reference,status FROM leave_applications WHERE employee_code=?",(code,)))
+        assert rows["AUTO-NEW"]=="cancelled"
+        assert all(status=="approval_recorded" for ref,status in rows.items() if ref!="AUTO-NEW")
+        assert con.execute("SELECT COUNT(*) FROM leave_auto_cancellations WHERE reference='AUTO-NEW'").fetchone()[0]==1
+        assert {table:list(map(tuple,con.execute("SELECT * FROM "+table))) for table in before}==before
+    monkeypatch.setenv("LEAVE_AUTO_CANCEL_AFTER_7_DAYS","false")
+    assert lm.sweep_leave_cancellations(datetime(2027,1,9,tzinfo=timezone.utc))==0
