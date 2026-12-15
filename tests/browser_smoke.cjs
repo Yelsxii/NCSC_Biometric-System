@@ -143,7 +143,9 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#wc-holiday-details[open]').isVisible(),true);
     assert.equal(await page.locator('#wc-holiday-details details').count(),0);
     await page.locator('#wc-holiday-back').click();
-    assert.equal(await page.locator('#wc-holiday-check').isVisible(),false);
+    assert.equal(await page.locator('#wc-holiday-check').isVisible(),true);
+    assert.ok(await page.locator('#wc-holiday-check').evaluate(el=>Boolean(el.closest('.wc-actions'))),'Holiday source check is in main toolbar');
+    assert.equal(await page.locator('#wc-holiday-check').getAttribute('aria-busy'),'false');
     const monthLabel=await page.locator('#wc-month-label').textContent();
     assert.ok(await page.locator('#wc-month-grid button').count()>=28);
     for(const id of ['wc-gap-more','wc-holiday-more','wc-arrangement-more','wc-holiday-view']){
@@ -188,6 +190,25 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
       page.locator('#wc-refresh').click()
     ]);
     await page.locator('#wc-refresh:enabled').waitFor();
+    // Deterministic source-check state: no real external network calls from the browser test.
+    let sourceRequested=false,sourceReads=0,sourcePosts=0;
+    const sourceRoute=async route=>{
+      if(route.request().method()==='POST'){sourceRequested=true;sourcePosts++;await route.fulfill({json:{checking:true}});return;}
+      const response=await route.fetch(),payload=await response.json();
+      payload.holidays.enabled=true;
+      payload.holidays.status={state:sourceRequested&&sourceReads++===0?'checking':'updated',last_attempt:sourceRequested?'2026-12-15T04:00:01+00:00':'2026-12-15T04:00:00+00:00',last_success:'2026-12-15T04:00:00+00:00',message:'QA source check'};
+      await route.fulfill({response,json:payload});
+    };
+    await page.route(/\/api\/work-calendar(?:\/holidays\/check|\?.*|$)/,sourceRoute);
+    await page.locator('#wc-refresh').click();
+    await page.locator('#wc-holiday-check:enabled').waitFor();
+    await page.locator('#wc-holiday-check').click();
+    await page.locator('#wc-holiday-check[aria-busy=true]').waitFor();
+    assert.equal(await page.locator('#wc-holiday-check').isDisabled(),true);
+    assert.equal(await page.locator('#wc-holiday-check svg').evaluate(el=>getComputedStyle(el).animationName),'wc-refresh-spin');
+    await page.locator('#wc-holiday-check[aria-busy=false]:enabled').waitFor();
+    assert.equal(sourcePosts,1);
+    await page.unroute(/\/api\/work-calendar(?:\/holidays\/check|\?.*|$)/,sourceRoute);
     await page.locator('#wc-new').click();
     await page.locator('#work-calendar-dialog[open]').waitFor();
     assert.equal(await page.locator('#wc-summary-kind').textContent(),'Work suspension');
