@@ -36,6 +36,10 @@ initialize()
 with connect() as con:
     con.execute("INSERT INTO users(username,password_hash,role) VALUES(?,?,'admin')",
                 ('qa-admin',hash_password(os.environ['QA_PASSWORD'])))
+    # Directory-first register requires an actual roster entry. Raw connector
+    # scans alone must not expose an unregistered device-discovered employee.
+    con.execute("INSERT INTO employees(employee_code,display_name,department,name_source) VALUES(?,?,?,?)",
+                ('1','Sample One','Sample Section','manual'))
 with sqlite3.connect(os.environ['K14_CONNECTOR_DB']) as con:
     con.execute('''CREATE TABLE attendance_raw (
         device_ip TEXT, employee_id TEXT, punch_time_local TEXT,
@@ -315,6 +319,7 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('[data-page="overview"]').count(),0);
     assert.equal(await page.locator('#page-description').count(),0);
 
+    await page.locator('#register-rows .row-action[data-employee="1"]').waitFor();
     assert.equal(await page.locator('#register-rows').locator('tr').count(),1);
     assert.equal(await page.locator('thead').first().getByText('Last scan').count(),0);
     assert.equal(await page.locator('thead').first().getByText('Scans this month').count(),0);

@@ -264,10 +264,10 @@ test('attendance refresh pauses for an open editor and while the tab is hidden',
   await ui.run("openEmployee('1')");
   const before=ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length;
   ui.elements.get('day-review-dialog').setAttribute('open','');
-  ui.elements.get('review-remark').value='Unsaved review';
+  ui.elements.get('clock-am-in').value='08:03:25';
   await ui.tick(60000);
   assert.equal(ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length,before);
-  assert.equal(ui.elements.get('review-remark').value,'Unsaved review');
+  assert.equal(ui.elements.get('clock-am-in').value,'08:03:25');
   await ui.visible(false);
   assert.equal(await ui.tick(60000),false);
   ui.elements.get('day-review-dialog').removeAttribute('open');

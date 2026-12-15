@@ -1,0 +1,91 @@
+"""Cross-module pilot acceptance checks. Synthetic accounts and dates only."""
+from contextlib import closing
+from datetime import date
+import pytest
+from fastapi.testclient import TestClient
+from app.db import connect
+from app.main import app
+from app.security import hash_password
+from app.leave_computation import compute_period
+from app.leave_management import adoption_planning_calculation
+
+WORKING_LEAVES = (
+    "Vacation Leave", "Sick Leave", "Mandatory/Forced Leave", "Paternity Leave",
+    "Special Privilege Leave", "Solo Parent Leave", "Wellness Leave",
+    "Special Emergency (Calamity) Leave", "10-Day VAWC Leave",
+)
+CALENDAR_OR_PERIOD_LEAVES = (
+    "Maternity Leave", "Special Leave Benefits for Women", "Study Leave",
+    "Rehabilitation Privilege", "Adoption Leave",
+)
+
+@pytest.mark.parametrize("kind", WORKING_LEAVES + CALENDAR_OR_PERIOD_LEAVES)
+def test_shared_calendar_excludes_non_duty_dates_from_dtr_candidates(kind):
+    # Fri 13 through Wed 18: weekend, Monday holiday, Tuesday full suspension.
+    first, last = date(2026,11,13), date(2026,11,18)
+    rules = [{"id":1, "kind":"suspension", "start_at":"2026-11-17 00:00:00",
+              "end_at":"2026-11-18 00:00:00","codes":[],"config":{},
+              "reference":"QA-SUSPENSION"}]
+    calc = compute_period(kind,first,last,overrides={"2026-11-16":"QA holiday"},
+                          work_rules=rules,announced_years={2026},provisional_years=set())
+    assert calc["calendar_days"]==6
+    assert calc["working_days"]==2
+    assert calc["chargeable_dates"]==["2026-11-13","2026-11-18"]
+    if kind in WORKING_LEAVES:
+        assert calc["summary_days"]==2
+    else:
+        assert calc["summary_days"]==6
+
+def test_assigned_saturday_and_employee_specific_schedule():
+    rules = [{"id":1,"kind":"schedule","start_at":"2026-11-01 00:00:00",
+              "end_at":None,"codes":["qa-a"],"reference":"QA-SCHEDULE",
+              "config":{"weekdays":[1,2,3,4,5],"work_start":"08:00",
+                        "break_start":"12:00","break_end":"13:00","work_end":"17:00"}}]
+    first,last=date(2026,11,13),date(2026,11,16)
+    a=compute_period("Paternity Leave",first,last,work_rules=rules,employee_code="qa-a")
+    b=compute_period("Paternity Leave",first,last,work_rules=rules,employee_code="qa-b")
+    assert a["chargeable_dates"]==["2026-11-13","2026-11-14"]
+    assert b["chargeable_dates"]==["2026-11-13","2026-11-16"]
+    spouse=adoption_planning_calculation("Eligible spouse",first,date(2026,11,14),a)
+    assert spouse["adoption_planning"]["requested"]==2
+
+def test_leave_access_and_ownership_boundaries(admin):
+    client, hr = admin
+    with closing(connect()) as con, con:
+        for code in ("qa-owner","qa-other"):
+            con.execute("INSERT INTO employees(employee_code,display_name) VALUES(?,?)",(code,code))
+            con.execute("""INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by)
+                VALUES(?,?,?,'Permanent','Officer',(SELECT id FROM users WHERE role='admin' LIMIT 1))""",(code,"Fictional","Tester"))
+            con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",
+                        (code,code,hash_password("fictional-local-test-password")))
+    root="/api/employee-portal/leave/applications"
+    hr_root="/api/leave/applications"
+    with TestClient(app) as owner, TestClient(app) as other, TestClient(app) as reviewer, TestClient(app) as anonymous:
+        def login(c,code):
+            r=c.post("/api/employee-portal/login",json={"username":code,"password":"fictional-local-test-password"})
+            assert r.status_code==200,r.text
+            return {"X-CSRF-Token":r.json()["csrf"]}
+        owner_csrf=login(owner,"qa-owner")
+        other_csrf=login(other,"qa-other")
+        r=owner.post(root,json={"leave_type":"Adoption Leave","start_date":"2026-11-09","end_date":"2026-11-10","detail_option":"Eligible spouse"},headers=owner_csrf)
+        assert r.status_code==201,r.text
+        ref=r.json()["reference"]
+        assert owner.get(root+"/"+ref).status_code==200
+        assert "no-store" in owner.get(root+"/"+ref).headers["cache-control"]
+        assert client.get(hr_root+"/"+ref).status_code==200
+        assert "no-store" in client.get(hr_root+"/"+ref).headers["cache-control"]
+        assert other.get(root+"/"+ref).status_code==404
+        assert other.get(root+"/"+ref+"/document").status_code==404
+        assert other.post(root+"/"+ref+"/cancel",json={"expected_status":"pending"},headers=other_csrf).status_code==404
+        assert ref not in other.get(root).text
+        assert owner.get(hr_root).status_code in (401,403)
+        assert anonymous.get(hr_root).status_code in (401,403)
+        assert anonymous.get(root).status_code in (401,403)
+        r=reviewer.post("/api/login",json={"username":"reviewer-test","password":"local-reviewer-test-password"})
+        assert r.status_code==200,r.text
+        token={"X-CSRF-Token":r.json()["csrf"]}
+        for path in (hr_root,hr_root+"/"+ref,hr_root+"/"+ref+"/document","/api/leave/credits"):
+            assert reviewer.get(path).status_code==403
+        assert reviewer.post(hr_root+"/"+ref+"/review",json={"action":"return","note":"QA"},headers=token).status_code==403
+        assert client.post(hr_root+"/"+ref+"/review",json={"action":"return","note":"QA"}).status_code==403
+        assert owner.get(root+"/"+ref).json()["status"]=="pending"
