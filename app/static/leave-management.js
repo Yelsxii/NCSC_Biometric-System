@@ -1992,7 +1992,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       lateNote.textContent=delayed?"Filing is beyond one (1) week from the accident. HR must verify the justified delay.":pastDates?"Past rehabilitation dates are subject to verification of actual utilization.":"";
     }else{
       lateNote.hidden=calamity||!retrospectiveLeave();
-      lateNote.textContent=vawc||adoption?"Retrospective filing requires verification of actual absence and supporting documents by authorized HR.":"Leave dates precede the filing date. Provide a brief explanation for HR review.";
+      lateNote.textContent=vawc?"Retrospective filing is allowed. Submit supporting documents privately to authorized HR.":adoption?"Retrospective filing requires verification of actual absence. Submit supporting documents privately to authorized HR.":"Leave dates precede the filing date. Provide a brief explanation for HR review.";
     }
     $("leave-paternity-summary").hidden=!paternity;
     text("leave-paternity-summary-value",paternity&&pDelivery.value?pDelivery.selectedOptions[0].textContent:"—");
