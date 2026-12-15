@@ -53,7 +53,7 @@ def test_leave_access_and_ownership_boundaries(admin):
     client, hr = admin
     with closing(connect()) as con, con:
         for code in ("qa-owner","qa-other"):
-            con.execute("INSERT INTO employees(employee_code,display_name) VALUES(?,?)",(code,code))
+            con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(code,code,"QA Department"))
             con.execute("""INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by)
                 VALUES(?,?,?,'Permanent','Officer',(SELECT id FROM users WHERE role='admin' LIMIT 1))""",(code,"Fictional","Tester"))
             con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",
