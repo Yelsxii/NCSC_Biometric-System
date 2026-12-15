@@ -179,3 +179,9 @@ def test_adoption_form6_renders_original_dates_and_working_days(tmp_path, monkey
                    verified_utilization_dates=["2026-11-13"], adoption_verified=True))
     revised, _ = lp.build_leave_pdf(changed, tmp_path)
     assert PdfReader(BytesIO(revised)).pages[0].extract_text() == front
+    exact=dict(row,start_date="2026-11-09",end_date="2026-11-13",calculation={"working_days":2,"adoption_selected_dates":["2026-11-09","2026-11-13"]})
+    selected_pdf, warnings=lp.build_leave_pdf(exact,tmp_path)
+    selected_front=PdfReader(BytesIO(selected_pdf)).pages[0].extract_text()
+    assert "Nov 9, 13, 2026" in selected_front
+    assert "2" in selected_front.splitlines()
+    assert not warnings
