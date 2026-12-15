@@ -1,0 +1,83 @@
+"""Case-based Adoption Leave pilot. No inferred annual or statutory cap."""
+from contextlib import closing
+from datetime import date
+import pytest
+from pydantic import ValidationError
+from app.db import connect
+from app.security import hash_password
+from app import leave_management as lm
+from app.leave_computation import compute_period,validate_new_request
+from app.leave_credits import TYPE_BUCKET,case_benefits
+
+KIND="Adoption Leave"
+
+def test_adoption_full_days_and_no_ordinary_credit_bucket():
+    base=dict(leave_type=KIND,start_date="2026-11-09",end_date="2026-11-13")
+    assert lm.LeaveInput(**base).session=="full"
+    for other in (dict(session="am",end_date="2026-11-09"),dict(commutation="requested"),dict(details="Private case information")):
+        with pytest.raises(ValidationError):
+            lm.LeaveInput(**(base|other))
+    calc=validate_new_request(KIND,date(2026,11,9),date(2026,11,13),"full",compute_period(KIND,date(2026,11,9),date(2026,11,13)))
+    assert calc["calendar_days"]==5 and calc["adoption_verified"] is False
+    assert KIND not in TYPE_BUCKET
+    for category in ("COS","GIP","OJT"):
+        assert KIND not in lm.allowed_leave_types(category)
+
+def test_adoption_real_api_review_completion_history_and_void(admin):
+    client,hr=admin
+    code="adoption-fictional"
+    with closing(connect()) as con, con:
+        con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(code,"Fictional Tester","Test"))
+        con.execute("""INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by)
+            VALUES(?,?,?,?,?,(SELECT id FROM users ORDER BY id LIMIT 1))""",(code,"Fictional","Tester","Permanent","Officer"))
+        con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",(code,code,hash_password("local-test-password")))
+    login=client.post("/api/employee-portal/login",json={"username":code,"password":"local-test-password"})
+    assert login.status_code==200,login.text
+    emp={"X-CSRF-Token":login.json()["csrf"]}
+    ep="/api/employee-portal/leave/applications"
+    def submit(start,end):
+        r=client.post(ep,json={"leave_type":KIND,"start_date":start,"end_date":end},headers=emp)
+        assert r.status_code==201,r.text
+        return r.json()
+    def review(ref,action,**extra):
+        return client.post("/api/leave/applications/"+ref+"/review",json={"action":action,**extra},headers=hr)
+    def own(ref):
+        r=client.get(ep+"/"+ref)
+        assert r.status_code==200,r.text
+        return r.json()
+    first=submit("2026-11-09","2026-11-13")
+    ref=first["reference"]
+    assert first["calculation"]["adoption_verified"] is False
+    assert review(ref,"record_approved",signed_decision_verified=True).status_code==422
+    assert own(ref)["status"]=="pending"
+    approved=review(ref,"record_approved",signed_decision_verified=True,supporting_documents_verified=True)
+    assert approved.status_code==200,approved.text
+    assert own(ref)["calculation"]["adoption_verified"] is True
+    assert own(ref)["calculation"]["adoption_authorized_calendar_days"]==5
+    assert not own(ref)["can_defer"]
+    assert review(ref,"defer_leave",utilization_verified=True).status_code==409
+    assert review(ref,"confirm_utilization",utilization_verified=True,actual_dates=["2026-11-09"]).status_code==422
+    done=review(ref,"confirm_utilization",utilization_verified=True)
+    assert done.status_code==200,done.text
+    assert own(ref)["utilization_confirmed"] is True
+    assert own(ref)["calculation"]["verified_utilization_days"]==5
+    assert review(ref,"confirm_utilization",utilization_verified=True).status_code==409
+    dtr=client.get("/api/dtr/monitor",params={"employee_code":code,"month":"2026-11"})
+    assert dtr.status_code==200,dtr.text
+    day=next(d for d in dtr.json()["days"] if d["date"]=="2026-11-09")
+    assert "Leave" in day["display_remark"] and KIND not in str(day)
+    with closing(connect()) as con:
+        group=next(g for g in case_benefits(con,code,2027) if g["key"]=="adoption")
+        assert group["lifetime"] and group["filings"][0]["working_days"]==5
+        assert con.execute("SELECT COUNT(*) FROM leave_credit_entries WHERE employee_code=?",(code,)).fetchone()[0]==0
+    request=client.post("/api/employee-portal/filings/leave/"+ref+"/request-void",json={"reason":"Fictional authorized correction"},headers=emp)
+    assert request.status_code==200,request.text
+    pending=own(ref)
+    assert pending["void_requested"]
+    result=review(ref,"void_completed_leave",utilization_verified=True,signed_decision_verified=True,void_request_id=pending["void_request"]["id"],note="Fictional authorized correction")
+    assert result.status_code==200,result.text
+    assert own(ref)["utilization_voided"]
+    second=submit("2026-11-16","2026-11-20")
+    combined=review(second["reference"],"record_approved",signed_decision_verified=True,supporting_documents_verified=True,utilization_verified=True)
+    assert combined.status_code==200,combined.text
+    assert own(second["reference"])["utilization_confirmed"]
