@@ -101,3 +101,6 @@
 #work-calendar-panel .wc-holiday-head #wc-holiday-check{min-height:30px;height:30px;padding:0 10px;font-size:11px}
 @media(prefers-reduced-motion:reduce){#work-calendar-panel :is(.wc-refresh svg,.wc-chevron,.wc-notices summary){transition:none;animation:none}}
 @media(max-width:600px){#work-calendar-panel .wc-notice-main{gap:4px 7px}#work-calendar-panel .wc-heading{gap:5px}#work-calendar-panel .wc-actions{gap:6px}}
+
+@media(max-width:600px){#work-calendar-dialog .wc-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){#work-calendar-panel .wc-notice-main strong{white-space:normal}}
