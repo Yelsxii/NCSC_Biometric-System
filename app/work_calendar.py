@@ -210,8 +210,37 @@ def upcoming_office_holidays(con, first, days=90):
     return [records[day] for day in sorted(records)]
 
 
-def calendar_data():
+def month_bounds(month, today):
+    if month is None:
+        first = today.replace(day=1)
+    else:
+        try:
+            first = date.fromisoformat(month + "-01")
+            if first.strftime("%Y-%m") != month or not 2000 <= first.year <= 2100:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise HTTPException(422, "Choose a valid calendar month.")
+    end = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return first, end
+
+
+def calendar_month_view(con, first, end):
+    rules = load_rules(con, first.isoformat(), end.isoformat())
+    return {
+        "month": first.strftime("%Y-%m"),
+        "holidays": upcoming_office_holidays(con, first, (end-first).days),
+        "arrangements": [
+            {"id": r["id"], "kind": r["kind"], "start_at": r["start_at"],
+             "end_at": r["end_at"], "reference": r["reference"],
+             "employee_count": len(r["codes"])}
+            for r in rules
+        ],
+    }
+
+
+def calendar_data(month=None):
     today = now_local().date()
+    first, end = month_bounds(month, today)
     with closing(connect()) as con:
         rows = [dict(r)|{"employees":json.loads(r["employee_codes"])} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,reference,remarks FROM work_arrangements ORDER BY start_at DESC,id DESC LIMIT 250")]
         employees = [dict(r) for r in con.execute("SELECT employee_code,display_name,department FROM employees ORDER BY display_name")]
@@ -219,7 +248,8 @@ def calendar_data():
         from app.holiday_sync import status_view
         holidays = status_view(con)
         holidays["office_upcoming"] = upcoming_office_holidays(con, today)
-    return {"arrangements":rows,"employees":employees,"anomalies":anomalies,"now":now_local().isoformat(sep=" "),"holidays":holidays}
+        monthly = calendar_month_view(con, first, end)
+    return {"arrangements":rows,"employees":employees,"anomalies":anomalies,"now":now_local().isoformat(sep=" "),"holidays":holidays,"monthly":monthly}
 
 def apply_day(day,plan,anomaly=False):
     """Modify derived monitoring only; no fake time slots or automatic credit."""
