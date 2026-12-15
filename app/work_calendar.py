@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 from app.db import connect
 from app.device_access import authorized_ids
-from app.holidays import national_holiday
+from app.holidays import DATES, national_holiday
 
 PHT = timezone(timedelta(hours=8))
 LABELS = {"suspension":"Work suspension","schedule":"Modified schedule","wfh":"Work from home"}
@@ -193,6 +193,23 @@ def anomaly_dates(con,start,end):
         gaps.add(key)
     return gaps
 
+def upcoming_office_holidays(con, first, days=90):
+    """Display the same declared dates and precedence used by attendance.
+    Never invent dates from provisional planning estimates or failed source checks.
+    """
+    start, end = first.isoformat(), (first + timedelta(days=days - 1)).isoformat()
+    records = {day: {"day": day, "name": name, "origin": "National calendar"}
+               for day, name in DATES.items() if start <= day <= end}
+    for row in con.execute("SELECT day,name FROM holiday_sync_dates WHERE day BETWEEN ? AND ?", (start, end)):
+        records[row[0]] = {"day": row[0], "name": row[1], "origin": "Calendar update"}
+    for row in con.execute("SELECT attendance_date,holiday_name FROM attendance_calendar WHERE attendance_date BETWEEN ? AND ?", (start, end)):
+        if row[1]:
+            records[row[0]] = {"day": row[0], "name": row[1], "origin": "Office calendar"}
+        else:
+            records.pop(row[0], None)
+    return [records[day] for day in sorted(records)]
+
+
 def calendar_data():
     today = now_local().date()
     with closing(connect()) as con:
@@ -201,6 +218,7 @@ def calendar_data():
         anomalies = sorted(anomaly_dates(con,(today-timedelta(days=14)).isoformat(),(today+timedelta(days=1)).isoformat()),reverse=True)
         from app.holiday_sync import status_view
         holidays = status_view(con)
+        holidays["office_upcoming"] = upcoming_office_holidays(con, today)
     return {"arrangements":rows,"employees":employees,"anomalies":anomalies,"now":now_local().isoformat(sep=" "),"holidays":holidays}
 
 def apply_day(day,plan,anomaly=False):
