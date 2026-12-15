@@ -228,3 +228,23 @@
 #work-calendar-panel .wc-upcoming-card .wc-card-bottom:has(button[hidden]){display:none}
 #work-calendar-panel .wc-office-holiday-row{animation:wc-enter .22s ease-out}
 @media(prefers-reduced-motion:reduce){#work-calendar-panel .wc-office-holiday-row{animation:none}}
+
+/* Work Calendar uses one vertical page scroller. Do not trap wheel input in
+   nested cards or the arrangement table's horizontal scrollport. */
+.workspace #main-content:has(> [data-view="work-calendar"]:not(.hidden)){
+  overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent;overscroll-behavior-y:contain;
+}
+.workspace [data-view="work-calendar"]{height:auto;min-height:100%;flex:0 0 auto}
+.workspace [data-view="work-calendar"] #work-calendar-panel{flex:1 0 auto;min-height:0;overflow:visible}
+.workspace #work-calendar-panel .wc-dashboard{flex:1 0 auto}
+.workspace #work-calendar-panel .wc-register .table-wrap{flex:1 0 auto;overflow-x:auto;overflow-y:visible;overscroll-behavior:auto;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+.workspace #work-calendar-panel .wc-holiday-content{max-height:none;overflow:visible}
+.workspace #main-content:has(> [data-view="work-calendar"]:not(.hidden))::-webkit-scrollbar,
+.workspace #work-calendar-panel .wc-register .table-wrap::-webkit-scrollbar,
+#work-calendar-dialog .wc-body::-webkit-scrollbar,
+#work-calendar-dialog #wc-employees::-webkit-scrollbar{display:block;width:6px;height:6px}
+.workspace #main-content:has(> [data-view="work-calendar"]:not(.hidden))::-webkit-scrollbar-thumb,
+.workspace #work-calendar-panel .wc-register .table-wrap::-webkit-scrollbar-thumb,
+#work-calendar-dialog .wc-body::-webkit-scrollbar-thumb,
+#work-calendar-dialog #wc-employees::-webkit-scrollbar-thumb{background:#b8c6dd;border-radius:999px}
+#work-calendar-dialog :is(.wc-body,#wc-employees){scrollbar-width:thin;scrollbar-color:#b8c6dd transparent;overscroll-behavior-y:auto}
