@@ -144,6 +144,50 @@ const net=require('node:net');
     const day=dtr.days.find(x=>x.date==='2026-11-09');
     assert.match(day.display_remark,/Leave/i);
     assert.ok(!JSON.stringify(day).includes(leaveType));
+    // Approval-only historical fixture exercises the separate utilization path.
+    const submitPeriod=(start,end)=>employee.post(ep,{headers:eh,data:{...invalid,start_date:start,end_date:end,women_surgery_date:start}}).then(json);
+    const checkAnnual=async(approved,reserved)=>{
+      const value=await annual(2026);
+      assert.deepEqual([value.approved,value.reserved,value.remaining],[approved,reserved,60-approved-reserved]);
+    };
+    const early=await submitPeriod('2026-11-16','2026-11-20');
+    await checkAnnual(5,5);
+    await json(await review(early.reference,'record_approved',decision));
+    await checkAnnual(10,0);
+    assert.equal((await own(early.reference)).can_defer,false);
+    assert.equal((await review(early.reference,'defer_leave',{utilization_verified:true,note:'Synthetic unused period'})).status(),409);
+    await checkAnnual(10,0);
+    assert.equal((await review(early.reference,'confirm_utilization',{utilization_verified:true,actual_dates:['2026-11-17']})).status(),422);
+    // Use real authorized review API for exact dates; this is not a payroll decision.
+    await json(await review(early.reference,'confirm_utilization',{utilization_verified:true,actual_dates:['2026-11-16','2026-11-17']}));
+    const used=await own(early.reference);
+    assert.equal(used.calculation.women_early_return,true);
+    assert.equal(used.calculation.verified_utilization_days,2);
+    await checkAnnual(10,0); // retain the approved paid grant, not merely worked-calendar absences
+    assert.equal((await review(early.reference,'confirm_utilization',{utilization_verified:true})).status(),409);
+    const afterEarly=await page.request.get(base+'/api/dtr/monitor?employee_code='+employeeCode+'&month=2026-11').then(json);
+    assert.match(afterEarly.days.find(x=>x.date==='2026-11-16').display_remark,/Leave/i);
+    assert.doesNotMatch(afterEarly.days.find(x=>x.date==='2026-11-18').display_remark||'',/Leave/i);
+    // Subsequent medically supported filing reserves only remaining annual capacity.
+    const later=await submitPeriod('2026-12-01','2026-12-04');
+    await checkAnnual(10,4);
+    await json(await employee.post(ep+'/'+later.reference+'/cancel',{headers:eh}));
+    await checkAnnual(10,0);
+    // An authorized correction (not ordinary defer or early-return refund).
+    await json(await employee.post('/api/employee-portal/filings/leave/'+early.reference+'/request-void',{headers:eh,data:{reason:'Fictional authorized correction'}}));
+    const pendingVoid=await own(early.reference);
+    assert.equal(pendingVoid.void_requested,true);
+    await checkAnnual(10,0);
+    await json(await review(early.reference,'void_completed_leave',{signed_decision_verified:true,utilization_verified:true,void_request_id:pendingVoid.void_request_id,note:'Fictional authorized correction'}));
+    assert.equal((await own(early.reference)).utilization_voided,true);
+    await checkAnnual(5,0);
+    assert.equal((await review(early.reference,'void_completed_leave',{signed_decision_verified:true,utilization_verified:true,note:'Duplicate correction'})).status(),409);
+    const afterVoid=await page.request.get(base+'/api/dtr/monitor?employee_code='+employeeCode+'&month=2026-11').then(json);
+    assert.doesNotMatch(afterVoid.days.find(x=>x.date==='2026-11-16').display_remark||'',/Leave/i);
+    const finalBalances=(await employee.get('/api/employee-portal/leave/credits').then(json)).balances;
+    assert.equal(finalBalances.find(x=>x.bucket==='vacation').snapshot.balance,321.968);
+    assert.equal(finalBalances.find(x=>x.bucket==='sick').snapshot.balance,330.968);
+    console.log('SLBW early return, defer rejection, subsequent reservation, cancellation and authorized void accounting passed.');
     assert.deepEqual(errors,[]);
     console.log('Women special leave: visible date limits, full-day controls, annual reservation, HR review, retrospective utilization, confidential DTR and unchanged VL/SL passed.');
   }catch(e){
