@@ -2969,6 +2969,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(r.leave_type==="Special Leave Benefits for Women"){
       field("Surgery date",r.calculation?.women_surgery_date?dateText(r.calculation.women_surgery_date):"Requires HR reconciliation");
       if(r.women_review?.error)field("Required reconciliation",r.women_review.error);
+      if(r.women_outcome_error)field("Required reconciliation",r.women_outcome_error);
       if(r.women_accounting_pending)field("Authorization","Original authorization requires HR reconciliation.");
       if(admin&&["pending","recommended"].includes(r.status))for(const ctx of r.women_annual_context||[])if(ctx.approved||ctx.reserved)field(ctx.year+" recorded prior leave",ctx.approved+" approved calendar days · "+ctx.reserved+" reserved");
       if(admin&&r.can_confirm_utilization)createPaternityUtilization(r,history);
