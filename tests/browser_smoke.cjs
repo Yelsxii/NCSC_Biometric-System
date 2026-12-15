@@ -196,6 +196,11 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     const sourceRoute=async route=>{
       if(route.request().method()==='POST'){sourceRequested=true;sourcePosts++;await route.fulfill({json:{checking:true}});return;}
       const response=await route.fetch(),payload=await response.json();
+      payload.employees=[
+        {employee_code:'QA-C1',display_name:'QA Coverage One',department:'QA Department A'},
+        {employee_code:'QA-C2',display_name:'QA Coverage Two',department:'QA Department A'},
+        {employee_code:'QA-C3',display_name:'QA Coverage Three',department:'QA Department B'}
+      ];
       payload.holidays.enabled=true;
       payload.holidays.status={state:sourceRequested&&sourceReads++===0?'checking':'updated',last_attempt:sourceRequested?'2026-12-15T04:00:01+00:00':'2026-12-15T04:00:00+00:00',last_success:'2026-12-15T04:00:00+00:00',message:'QA source check'};
       await route.fulfill({response,json:payload});
@@ -221,7 +226,8 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#wc-start-date-trigger').isVisible(),true);
     assert.equal(await page.locator('#wc-summary-duration').textContent(),'1 calendar day');
     assert.equal(await page.locator('#wc-summary-kind').textContent(),'Work suspension');
-    assert.ok(await page.locator('.wc-form-side').evaluate(el=>el.firstElementChild.classList.contains('wc-coverage-card')),'Coverage precedes the summary');
+    assert.ok(await page.locator('.wc-form-main').evaluate(el=>el.lastElementChild.classList.contains('wc-coverage-card')),'Coverage follows arrangement details');
+    assert.ok(await page.locator('.wc-form-side').evaluate(el=>el.firstElementChild.classList.contains('wc-form-summary')&&el.lastElementChild.classList.contains('wc-reference-card')),'Reference follows the summary');
     const filingButtons=await page.locator('#wc-filing-panel .wc-footer').evaluate(el=>{
       const a=el.querySelector('#wc-cancel').getBoundingClientRect(),b=el.querySelector('#wc-save').getBoundingClientRect(),r=el.getBoundingClientRect();
       return {gap:b.left-a.right,top:Math.abs(a.top-b.top),height:Math.abs(a.height-b.height),right:r.right-b.right};
@@ -261,10 +267,28 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#wc-end-date-field').isVisible(),true);
     await page.locator('#wc-weekday-fields label').last().click();
     assert.equal(await page.locator('#wc-summary-weekday-list span').last().textContent(),'Sun');
-    assert.ok(await page.locator('#wc-scope').evaluate(el=>Boolean(el.closest('.wc-form-side'))),'Coverage occupies the right column');
+    assert.ok(await page.locator('#wc-scope').evaluate(el=>Boolean(el.closest('.wc-form-main'))),'Coverage occupies the left column');
     await page.locator('#wc-scope-trigger').click();
     await page.locator('#wc-scope-menu [data-value=selected]').click();
     assert.equal(await page.locator('#wc-employee-fields').isVisible(),true);
+    await page.locator('#wc-department-trigger').click();
+    await page.locator('#wc-department-menu [data-value="QA Department A"]').click();
+    assert.equal(await page.locator('#wc-department-value').textContent(),'QA Department A');
+    assert.equal(await page.locator('#wc-employees label:visible').count(),2);
+    assert.equal(await page.locator('#wc-employees input:checked').count(),2);
+    await page.locator('#wc-department-trigger').click();
+    await page.locator('#wc-department-menu [data-value="QA Department B"]').click();
+    assert.equal(await page.locator('#wc-department-value').textContent(),'QA Department B');
+    assert.equal(await page.locator('#wc-employees label:visible').count(),1);
+    assert.deepEqual(await page.locator('#wc-employees input:checked').evaluateAll(els=>els.map(el=>el.value)),['QA-C3']);
+    assert.equal(await page.locator('#wc-summary-coverage').textContent(),'1 selected employee');
+    await page.locator('#wc-employees label:visible').click();
+    assert.equal(await page.locator('#wc-employees input:checked').count(),0);
+    await page.locator('#wc-employees label:visible').click();
+    await page.locator('#wc-department-trigger').click();
+    await page.locator('#wc-department-menu [data-value=""]').click();
+    assert.equal(await page.locator('#wc-employees label:visible').count(),3);
+    assert.equal(await page.locator('#wc-employees input:checked').count(),1);
     await page.locator('#wc-employee-search').fill('QA_NO_MATCH_123');
     assert.equal(await page.locator('#wc-employee-empty').isVisible(),true);
     await page.locator('#wc-employee-search').clear();
