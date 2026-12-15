@@ -133,3 +133,23 @@ def test_upcoming_office_holidays_use_declared_dates_and_local_precedence():
         assert by_day["2027-01-01"]["origin"] == "National calendar"
         assert list(by_day) == sorted(by_day)
         assert upcoming_office_holidays(con, date(2035,1,1), 30) == []
+
+
+def test_month_calendar_bounds_and_declared_holidays():
+    import sqlite3
+    from app.work_calendar import month_bounds, calendar_month_view
+    from fastapi import HTTPException
+    first,end = month_bounds("2026-12", date(2026,12,15))
+    assert (first,end)==(date(2026,12,1),date(2027,1,1))
+    with pytest.raises(HTTPException):
+        month_bounds("2026-13",date(2026,12,15))
+    with closing(sqlite3.connect(":memory:")) as con:
+        con.row_factory=sqlite3.Row
+        con.execute("CREATE TABLE holiday_sync_dates(day TEXT,name TEXT)")
+        con.execute("CREATE TABLE attendance_calendar(attendance_date TEXT,holiday_name TEXT)")
+        con.execute("CREATE TABLE work_arrangements(id INTEGER,kind TEXT,start_at TEXT,end_at TEXT,employee_codes TEXT,configuration TEXT,reference TEXT)")
+        con.execute("INSERT INTO work_arrangements VALUES(1,'suspension','2026-12-30 00:00:00','2027-01-01 00:00:00','[]','{}','QA')")
+        con.execute("INSERT INTO work_arrangements VALUES(2,'suspension','2026-11-30 00:00:00','2026-12-01 00:00:00','[]','{}','QA ended')")
+        result=calendar_month_view(con,first,end)
+        assert any(h["day"]=="2026-12-25" for h in result["holidays"])
+        assert [r["id"] for r in result["arrangements"]]==[1]
