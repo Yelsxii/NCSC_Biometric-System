@@ -244,7 +244,10 @@ async function load(month=calendarMonth){
 function sync(){
   const f=form.elements,k=f.kind.value,susp=k==="suspension",schedule=k==="schedule",until=f.open_ended.checked,full=f.full_day.value==="true";
   q("wc-suspension-fields").hidden=!susp;q("wc-clock-fields").hidden=!susp||full;
-  q("wc-end-time-field").hidden=until;q("wc-end-date-field").hidden=until;f.end_date.required=!until;f.end_date.min=f.start_date.value;
+  q("wc-end-time-field").hidden=until;q("wc-end-date-field").hidden=until;f.end_date.required=!until;f.end_date.disabled=until;f.end_date.min=f.start_date.value;
+  q("wc-period-fields").classList.toggle("is-open-ended",until);
+  if(!until&&f.start_date.value&&f.end_date.value&&f.end_date.value<f.start_date.value)f.end_date.value="";
+
   q("wc-weekday-fields").hidden=susp;q("wc-schedule-fields").hidden=!schedule;
   q("wc-employee-fields").hidden=f.scope.value!=="selected";
   const selected=form.querySelectorAll("[name=employee]:checked").length;
@@ -269,6 +272,9 @@ function sync(){
   const span=f.start_date.value&&f.end_date.value?Math.round((new Date(f.end_date.value+"T00:00:00Z")-new Date(f.start_date.value+"T00:00:00Z"))/86400000)+1:0;
   q("wc-summary-duration").textContent=until?"Open-ended":span>0?span+" calendar day"+(span===1?"":"s"):"—";
   q("wc-summary-mode").textContent=susp?(full?"Full-day suspension":"Specific time"):schedule?"Modified working hours":"Alternative work arrangement";
+  q("wc-summary-weekdays").hidden=susp;
+  const dayNames=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  q("wc-summary-weekday-list").replaceChildren(...[...form.querySelectorAll("[name=weekday]:checked")].map(input=>{const chip=document.createElement("span");chip.textContent=dayNames[Number(input.value)];return chip;}));
   const reference=f.reference.value.trim();q("wc-summary-reference").textContent=reference||"Not yet entered";q("wc-summary-reference").title=reference;
   window.NcscLeave?.refreshSharedPickers?.();
 }
@@ -291,7 +297,7 @@ function closeFiling(restore=true){
 }
 function resetFiling(){closeFiling(false);owner=null;ending=null;peopleExpanded=false;}
 function renderCoverageSummary(){
-  const selected=[...q("wc-employees").querySelectorAll("input:checked")].map(input=>input.closest("label").textContent.split(" · ")[0]);
+  const selected=[...q("wc-employees").querySelectorAll("input:checked")].map(input=>input.closest("label").querySelector(".wc-employee-name")?.textContent||input.value);
   const holder=q("wc-summary-people"),list=q("wc-summary-people-list"),more=q("wc-summary-people-more");
   holder.hidden=form.elements.scope.value!=="selected"||!selected.length;
   list.replaceChildren(...(peopleExpanded?selected:selected.slice(0,3)).map(name=>{const chip=document.createElement("span");chip.textContent=name;chip.className="wc-person-chip";chip.title=name;return chip;}));
@@ -299,13 +305,21 @@ function renderCoverageSummary(){
 }
 function open(day=today()){
   if(!data||busy||session?.role!=="admin")return;owner=session;ending=null;peopleExpanded=false;form.reset();form.elements.start_date.value=day;form.elements.end_date.value=day;
-  const people=q("wc-employees");people.replaceChildren(...data.employees.map(e=>{const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.name="employee";c.value=e.employee_code;l.append(c,document.createTextNode((e.display_name||e.employee_code)+(e.department?" · "+e.department:"")));l.dataset.department=e.department||"";return l;}));
-  const departments=[...new Set(data.employees.map(e=>e.department).filter(Boolean))].sort();q("wc-department").replaceChildren(new Option("Select department",""),...departments.map(d=>new Option(d,d)));
+  const people=q("wc-employees");people.replaceChildren(...data.employees.map(e=>{const l=document.createElement("label"),c=document.createElement("input"),copy=document.createElement("span"),name=document.createElement("strong"),dept=document.createElement("small");c.type="checkbox";c.className="aja-selection-check";c.name="employee";c.value=e.employee_code;name.className="wc-employee-name";name.textContent=e.display_name||e.employee_code;dept.textContent=e.department||"";copy.className="wc-employee-copy";copy.append(name,dept);l.append(c,copy);l.dataset.department=e.department||"";return l;}));
+  q("wc-employee-search").value="";filterEmployees();
+  const departments=[...new Set(data.employees.map(e=>e.department).filter(Boolean))].sort();q("wc-department").replaceChildren(new Option("Choose department",""),...departments.map(d=>new Option(d,d)));
   q("wc-end-fields").hidden=true;q("wc-create-fields").hidden=false;q("wc-dialog-title").textContent="New work arrangement";q("wc-save").textContent="Save arrangement";error("");sync();showFiling();
 }
 function confirmEnd(r){if(busy||session?.role!=="admin")return;owner=session;ending=r;q("wc-create-fields").hidden=true;q("wc-end-fields").hidden=false;q("wc-end-confirm").textContent=r.kind==="suspension"?"Record the actual date and time work resumed. Earlier suspension coverage is retained.":"Choose the first day the regular arrangement resumes. Earlier effective dates are retained.";form.elements.resume_date.value=today();form.elements.resume_time.value=data.now.slice(11,16);form.elements.resume_reference.value="";q("wc-resume-time-field").hidden=r.kind!=="suspension";q("wc-dialog-title").textContent="End arrangement";q("wc-save").textContent="Confirm end";q("wc-filing-back").hidden=true;q("wc-close").hidden=false;error("");dialog.showModal();}
 form.addEventListener("input",sync);form.addEventListener("change",sync);
-q("wc-department").addEventListener("change",()=>{const d=q("wc-department").value;if(d)for(const l of q("wc-employees").children){if(l.dataset.department===d)l.querySelector("input").checked=true;}sync();});
+function filterEmployees(){
+  const query=q("wc-employee-search").value.trim().toLocaleLowerCase();
+  let visible=0;
+  for(const row of q("wc-employees").children){row.hidden=!row.textContent.toLocaleLowerCase().includes(query);if(!row.hidden)visible++;}
+  q("wc-employee-empty").hidden=visible>0;
+}
+q("wc-employee-search").addEventListener("input",filterEmployees);
+q("wc-department").addEventListener("change",()=>{const d=q("wc-department").value;if(d){for(const l of q("wc-employees").children){if(l.dataset.department===d)l.querySelector("input").checked=true;}q("wc-department").value="";}sync();});
 q("wc-new").addEventListener("click",()=>open());q("wc-refresh").addEventListener("click",()=>load());
 q("wc-month-prev").addEventListener("click",()=>moveMonth(-1));q("wc-month-next").addEventListener("click",()=>moveMonth(1));q("wc-month-today").addEventListener("click",()=>{selectedDay=today();load(selectedDay.slice(0,7));});
 q("wc-holiday-check").addEventListener("click",checkHolidays);
