@@ -32,9 +32,9 @@ def date_ranges(days,session="full"):
 
 def affected_dates(row,calc,action):
     start,end,session=row["start_date"],row["end_date"],row["session"]
-    if row["leave_type"]=="Rehabilitation Privilege":
+    if row["leave_type"] in ("Rehabilitation Privilege","Special Leave Benefits for Women"):
         dates=calc.get("chargeable_dates")
-        if (not calc.get("rehabilitation_verified") or not isinstance(dates,list) or not dates
+        if (not calc.get("women_verified" if row["leave_type"]=="Special Leave Benefits for Women" else "rehabilitation_verified") or not isinstance(dates,list) or not dates
             or any(not isinstance(d,str) or not start<=d<=end for d in dates)
             or len(set(dates))!=len(dates)):
             return None
@@ -63,7 +63,7 @@ def report_rows(con,start,end):
         LEFT JOIN leave_computations c ON c.reference=a.reference
         WHERE e.id=(SELECT MAX(x.id) FROM leave_application_events x WHERE x.reference=a.reference
           AND x.action IN ('cancelled','deferred','utilization_voided','utilization_confirmed')
-          AND (a.leave_type NOT IN ('10-Day VAWC Leave','Rehabilitation Privilege') OR date(x.created_at,'+8 hours')<=?))
+          AND (a.leave_type NOT IN ('10-Day VAWC Leave','Rehabilitation Privilege','Special Leave Benefits for Women') OR date(x.created_at,'+8 hours')<=?))
         AND EXISTS (SELECT 1 FROM leave_application_events p WHERE p.reference=a.reference
           AND p.action='record_approved' AND p.id<e.id)
         AND date(e.created_at,'+8 hours') BETWEEN ? AND ?
@@ -75,7 +75,7 @@ def report_rows(con,start,end):
         except (ValueError,TypeError): calc={}
         if not isinstance(calc,dict): calc={}
         if action=="utilization_confirmed":
-            if r["leave_type"] not in ("Sick Leave","10-Day VAWC Leave","Rehabilitation Privilege") or not isinstance(calc.get("verified_utilization_dates"),list): continue
+            if r["leave_type"] not in ("Sick Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women") or not isinstance(calc.get("verified_utilization_dates"),list): continue
             original=calc.get("chargeable_dates")
             if not isinstance(original,list) or set(original)==set(calc["verified_utilization_dates"]): continue
         # A maternity correction is not evidence of refundable VL/SL or unused
@@ -83,10 +83,11 @@ def report_rows(con,start,end):
         maternity=r["leave_type"] in ("Maternity Leave","Allocated Maternity Leave") or (r["leave_type"]=="Others" and " ".join((r["details"] or "").split()).casefold()=="allocated maternity leave")
         vawc=r["leave_type"]=="10-Day VAWC Leave"
         dates=None if maternity else affected_dates(r,calc,action)
-        if vawc or r["leave_type"]=="Rehabilitation Privilege":
+        women=r["leave_type"]=="Special Leave Benefits for Women"
+        if vawc or women or r["leave_type"]=="Rehabilitation Privilege":
             # Shared correction reports must not identify the confidential
             # statutory benefit. The authorized individual Form 6 is separate.
-            if not calc.get("vawc_entitlement_verified" if vawc else "rehabilitation_verified"):
+            if not calc.get("vawc_entitlement_verified" if vawc else "women_verified" if women else "rehabilitation_verified"):
                 dates=None
             elif action=="utilization_voided":
                 actual=calc.get("verified_utilization_dates")
@@ -98,7 +99,7 @@ def report_rows(con,start,end):
                 # this report window, their disjoint corrections cover all
                 # original approved days. Keep one row, without double count.
         if dates==[]: continue
-        output.append({"employee":r["employee_name"],"type":"Leave" if vawc else r["leave_type"],
+        output.append({"employee":r["employee_name"],"type":"Leave" if vawc or women else r["leave_type"],
                        "approved":period_label(r["start_date"],r["end_date"],r["session"]),
                        "dates":date_ranges(dates,r["session"]) if dates is not None else "For verification",
                        "days":len(dates)*(1 if r["session"]=="full" else .5) if dates is not None else None})
