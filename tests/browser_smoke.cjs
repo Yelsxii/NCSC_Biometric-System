@@ -215,8 +215,14 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#work-calendar-dialog[open]').count(),0);
     assert.equal(await page.locator('#work-calendar-panel').isVisible(),false);
     assert.equal(await page.locator('#wc-filing-back').isVisible(),true);
+    assert.equal(await page.locator('#wc-filing-back').evaluate(el=>Boolean(el.closest('.topbar-heading'))),true);
+    assert.equal(await page.locator('#wc-gap-count').count(),0);
+    assert.equal(await page.locator('#wc-kind-trigger').isVisible(),true);
+    assert.equal(await page.locator('#wc-start-date-trigger').isVisible(),true);
+    assert.equal(await page.locator('#wc-summary-duration').textContent(),'1 calendar day');
     assert.equal(await page.locator('#wc-summary-kind').textContent(),'Work suspension');
-    await page.locator('#work-calendar-form select[name=kind]').selectOption('schedule');
+    await page.locator('#wc-kind-trigger').click();
+    await page.locator('#wc-kind-menu [data-value=schedule]').click();
     assert.equal(await page.locator('#wc-summary-kind').textContent(),'Modified schedule');
     assert.equal(await page.locator('#wc-schedule-fields').isVisible(),true);
     await page.locator('#wc-filing-back').click();
