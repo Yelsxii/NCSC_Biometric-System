@@ -526,12 +526,30 @@
 .workspace #wc-filing-panel .wc-form-main,.workspace #wc-filing-panel .wc-form-side{align-content:start;gap:11px}
 .workspace #wc-filing-panel .wc-form-side .wc-coverage-card{margin:0}
 .workspace #wc-filing-panel .wc-form-summary{margin:0;align-content:start}
+
+/* Keep form actions anchored to the panel bottom; fill space using the form,
+   not an artificial gap below the actions. */
+.workspace #wc-filing-panel:not([hidden]){display:flex;flex-direction:column}
+.workspace #wc-filing-panel>form{flex:1 0 auto;min-width:0}
+.workspace #wc-filing-panel .wc-body{display:flex;flex-direction:column;min-width:0}
+.workspace #wc-filing-panel .wc-form-layout{flex:1 0 auto;min-width:0}
+.workspace #wc-filing-panel .wc-footer{margin-top:auto}
+.workspace #wc-filing-panel .wc-period-fields.is-open-ended.is-suspension .wc-period-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.workspace #wc-filing-panel .wc-period-inputs>#wc-suspension-fields{grid-column:1;min-width:0;animation:none}
+.workspace #wc-filing-panel .wc-period-fields.is-open-ended #wc-suspension-fields{grid-column:2}
+.workspace #wc-filing-panel #wc-end-date-field:not([hidden]){animation:wc-enter .22s ease-out}
 @media(min-width:851px){
- .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))){align-items:stretch}
- .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))) :is(.wc-form-main,.wc-form-side){display:flex;flex-direction:column}
- .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))) .wc-form-main>.wc-form-section:last-child{flex:1;display:flex;flex-direction:column}
- .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))) .wc-form-main>.wc-form-section:last-child>.wc-grid{flex:1;display:flex;flex-direction:column}
- .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))) .wc-form-main>.wc-form-section:last-child label:has(textarea){flex:1;display:flex;flex-direction:column}
- .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))) .wc-form-main>.wc-form-section:last-child textarea{flex:1;min-height:50px}
- .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))) .wc-form-summary{flex:1}
+ .workspace #wc-filing-panel .wc-form-layout{align-items:stretch}
+ .workspace #wc-filing-panel .wc-form-layout :is(.wc-form-main,.wc-form-side){display:flex;flex-direction:column}
+ .workspace #wc-filing-panel .wc-form-main>.wc-form-section:last-child{flex:1;display:flex;flex-direction:column}
+ .workspace #wc-filing-panel .wc-form-main>.wc-form-section:last-child>.wc-grid{flex:1;display:flex;flex-direction:column}
+ .workspace #wc-filing-panel .wc-form-main>.wc-form-section:last-child label:has(textarea){flex:1;display:flex;flex-direction:column}
+ .workspace #wc-filing-panel .wc-form-main>.wc-form-section:last-child textarea{flex:1;min-height:64px;resize:vertical}
+ .workspace #wc-filing-panel .wc-form-summary{flex:1;display:flex;flex-direction:column}
+ .workspace #wc-filing-panel .wc-form-summary #wc-preview{margin-top:auto}
 }
+@media(max-width:440px){
+ .workspace #wc-filing-panel .wc-period-fields.is-open-ended.is-suspension .wc-period-inputs{grid-template-columns:minmax(0,1fr)}
+ .workspace #wc-filing-panel .wc-period-fields.is-open-ended #wc-suspension-fields{grid-column:1}
+}
+@media(prefers-reduced-motion:reduce){.workspace #wc-filing-panel #wc-end-date-field{animation:none}}
