@@ -2111,7 +2111,13 @@ def authorize_adoption(con,row,authorization):
         raise HTTPException(409,"Requested Adoption Leave exceeds the remaining verified case entitlement.")
     if authorization.arrangement=="continuous" and (ctx["approved"] or ctx["pending"] or ctx["prior"] or days!=ctx["authorized"]):
         raise HTTPException(422,"The continuous grant must cover the full authorized entitlement in one filing. Refer corrections or prior partial use to authorized HR.")
-    return dict(fresh,adoption_authorization=link,adoption_granted_days=days,**({"adoption_case_ref":saved["adoption_case_ref"]} if saved.get("adoption_case_ref") else {}),**({"adoption_planning":planning} if planning else {}))
+    # Keep the authorized counting basis across filing, approval and completion.
+    # Form 6 and DTR continue to use the separate actual working-day fields.
+    return dict(fresh,summary_days=days,
+                summary_label="Calendar duration" if authorization.unit=="calendar" else "Working days",
+                adoption_authorization=link,adoption_granted_days=days,
+                **({"adoption_case_ref":saved["adoption_case_ref"]} if saved.get("adoption_case_ref") else {}),
+                **({"adoption_planning":planning} if planning else {}))
 
 
 def complete_adoption(con,row,calc,payload):

@@ -67,7 +67,7 @@ def test_leave_access_and_ownership_boundaries(admin):
             return {"X-CSRF-Token":r.json()["csrf"]}
         owner_csrf=login(owner,"qa-owner")
         other_csrf=login(other,"qa-other")
-        r=owner.post(root,json={"leave_type":"Adoption Leave","start_date":"2026-11-09","end_date":"2026-11-10","detail_option":"Eligible spouse"},headers=owner_csrf)
+        r=owner.post(root,json={"leave_type":"Adoption Leave","start_date":"2026-11-13","end_date":"2026-11-16","detail_option":"Eligible spouse"},headers=owner_csrf)
         assert r.status_code==201,r.text
         ref=r.json()["reference"]
         assert owner.get(root+"/"+ref).status_code==200
@@ -89,3 +89,27 @@ def test_leave_access_and_ownership_boundaries(admin):
         assert reviewer.post(hr_root+"/"+ref+"/review",json={"action":"return","note":"QA"},headers=token).status_code==403
         assert client.post(hr_root+"/"+ref+"/review",json={"action":"return","note":"QA"}).status_code==403
         assert owner.get(root+"/"+ref).json()["status"]=="pending"
+        # Approval and completion must preserve the spouse's two-day entitlement
+        # rather than changing the displayed summary to four calendar days.
+        decision={"action":"record_approved","signed_decision_verified":True,
+                  "supporting_documents_verified":True,"utilization_verified":True,
+                  "adoption":{"case_code":"QA-PRIVATE-CASE","claimant":"spouse",
+                              "unit":"working","arrangement":"intermittent",
+                              "authorized_days":7,"prior_days":0,
+                              "window_start":"2026-11-01","window_end":"2026-12-31"}}
+        approved=client.post(hr_root+"/"+ref+"/review",json=decision,headers=hr)
+        assert approved.status_code==200,approved.text
+        calc=owner.get(root+"/"+ref).json()["calculation"]
+        assert calc["summary_days"]==2 and calc["summary_label"]=="Working days"
+        assert calc["calendar_days"]==4
+        assert calc["verified_utilization_dates"]==["2026-11-13","2026-11-16"]
+        response=reviewer.get("/api/dtr/monitor",params={"employee_code":"qa-owner","month":"2026-11"})
+        assert response.status_code==200,response.text
+        days={d["date"]:d for d in response.json()["days"]}
+        for day in ("2026-11-13","2026-11-16"):
+            assert "leave" in days[day]["display_remark"].lower()
+            assert "adoption" not in str(days[day]).lower()
+            assert ref not in str(days[day])
+            assert "QA-PRIVATE-CASE" not in str(days[day])
+        for day in ("2026-11-14","2026-11-15"):
+            assert "leave" not in (days[day].get("display_remark") or "").lower()
