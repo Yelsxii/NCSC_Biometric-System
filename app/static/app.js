@@ -114,6 +114,7 @@ async function api(path,options={}) {
   return data;
 }
 function showLogin(){
+  window.NcscWorkCalendar?.reset();
   window.NcscLeave?.reset();
   resetAdminTravel();resetAdminAja();
   closeProfileMenu();closeNewProfiles();profileArchived=false;profileArchiveBusy=false;profileArchiveContext=null;
@@ -149,9 +150,10 @@ function showApp(){
   navigate('employees');
 }
 function navigate(page){
-  if(window.NcscLeave?.busy()||adminTravelBulkBusy)return;
+  if(window.NcscLeave?.busy()||adminTravelBulkBusy||window.NcscWorkCalendar?.busy())return;
   window.NcscLeave?.enter(page, true);
   if (!session || !titles[page] || (['activities','travel-orders','leave-management','work-calendar'].includes(page)&&session.role!=='admin')) return;
+  if(page!=="work-calendar"||currentPage==="work-calendar")window.NcscWorkCalendar?.reset();
   stopAdminAjaRefresh();closeAdminAjaFilter();
   closeProfileMenu();closeNewProfiles();
   cancelRegisterSearch();
