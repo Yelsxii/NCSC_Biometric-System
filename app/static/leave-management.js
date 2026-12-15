@@ -367,7 +367,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           draft=day;
           // Employee From/To are single dates. Commit immediately so the
           // native value, date summary and quote update on the same click.
-          if(!customInputs||active.id.startsWith("leave-report-")){commitDate(day);return;}
+          if(!customInputs||active.id.startsWith("leave-report-")||active.id.startsWith("wc-")){commitDate(day);return;}
           render();grid.querySelectorAll("button")[n-1]?.focus({preventScroll:true});
         });grid.append(b);
       }
@@ -997,7 +997,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     let creditToken=0,creditBusy=false,creditRows=[],sourceEvidence=null,creditEmployees=[],hasMandatory=false;
     const overview=$("lc-overview"),bucketSelect=$("lc-bucket");
     [employee,category,year,creditForm.elements.bucket,forcedForm.elements.obligation].forEach(enhanceSelect);
-    dateControl=enhanceDates([forcedForm.elements.as_of,$("leave-report-start"),$("leave-report-end")],settingsDialog.querySelector(".lc-settings-body"));
+    const calendarSelects=["wc-kind","wc-full-day","wc-scope","wc-department"].map($).filter(Boolean);
+    calendarSelects.forEach(enhanceSelect);
+    dateControl=enhanceDates([forcedForm.elements.as_of,$("leave-report-start"),$("leave-report-end"),...["wc-start-date","wc-end-date"].map($).filter(Boolean)],settingsDialog.querySelector(".lc-settings-body"));
     for(const input of [creditForm.elements.as_of,forcedForm.elements.as_of]){input.min="2000-01-01";input.max=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
     const lcFormat=n=>n==null?"—":Number(n).toLocaleString("en-PH",{minimumFractionDigits:3,maximumFractionDigits:3});
     const localDay=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -3777,6 +3779,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   $("leave-search").addEventListener("input",render);$("leave-filter").addEventListener("change",render);
   window.NcscLeave={
     busy:()=>writing||creditPageBusy(),
+    refreshSharedPickers:refreshPickers,
+    closeSharedPickers:closePickers,
     cancelTravel:(row,trigger,onDone)=>openLeaveCancellation(row,trigger,"travel",onDone),
     reset,
     enter(page,before=false){
