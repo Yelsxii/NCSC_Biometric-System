@@ -113,3 +113,23 @@ def test_leave_access_and_ownership_boundaries(admin):
             assert "QA-PRIVATE-CASE" not in str(days[day])
         for day in ("2026-11-14","2026-11-15"):
             assert "leave" not in (days[day].get("display_remark") or "").lower()
+
+
+def test_upcoming_office_holidays_use_declared_dates_and_local_precedence():
+    import sqlite3
+    from app.work_calendar import upcoming_office_holidays
+    with closing(sqlite3.connect(":memory:")) as con:
+        con.execute("CREATE TABLE holiday_sync_dates(day TEXT, name TEXT)")
+        con.execute("CREATE TABLE attendance_calendar(attendance_date TEXT, holiday_name TEXT)")
+        con.execute("INSERT INTO holiday_sync_dates VALUES('2026-12-23','QA declared holiday')")
+        con.execute("INSERT INTO attendance_calendar VALUES('2026-12-23','QA office holiday')")
+        con.execute("INSERT INTO attendance_calendar VALUES('2026-12-24','')")
+        rows = upcoming_office_holidays(con, date(2026,12,15), 30)
+        by_day = {r["day"]:r for r in rows}
+        assert by_day["2026-12-23"]["name"] == "QA office holiday"
+        assert by_day["2026-12-23"]["origin"] == "Office calendar"
+        assert "2026-12-24" not in by_day
+        assert by_day["2026-12-25"]["name"] == "Christmas Day"
+        assert by_day["2027-01-01"]["origin"] == "National calendar"
+        assert list(by_day) == sorted(by_day)
+        assert upcoming_office_holidays(con, date(2035,1,1), 30) == []
