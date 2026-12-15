@@ -434,3 +434,43 @@
 #wc-holiday-details .preview-close{top:9px;right:12px}
 @media(max-width:740px){.workspace #wc-filing-panel .wc-form-layout{grid-template-columns:minmax(0,1fr)}.workspace #wc-filing-panel{padding:12px}}
 @media(prefers-reduced-motion:reduce){#wc-filing-panel:not([hidden]){animation:none}#wc-filing-panel .wc-summary-more{transition:none}}
+
+/* Filing controls share the actual Leave Management picker implementation. */
+.workspace #wc-filing-back[hidden]{display:none!important}
+.workspace #wc-filing-back{transition:background .2s,color .2s,border-color .2s}
+.workspace #wc-filing-panel .wc-head{padding-bottom:10px}
+.workspace #wc-filing-panel .wc-form-layout{grid-template-columns:minmax(0,1.55fr) minmax(265px,1fr);align-items:start;gap:12px}
+.workspace #wc-filing-panel .wc-form-section,.workspace #wc-filing-panel .wc-form-summary{padding:12px 15px}
+.workspace #wc-filing-panel .wc-form-section h3{margin-bottom:9px}
+.workspace #wc-filing-panel .wc-grid{gap:8px 12px}
+.workspace #wc-filing-panel .wc-form-divider{border-top:1px solid #dce5f2;padding-top:10px;margin-top:2px}
+.workspace #wc-filing-panel .wc-form-divider h3{margin:0}
+.workspace #wc-filing-panel :is(.profile-select-field,.leave-date-field){position:relative;min-width:0}
+.workspace #wc-filing-panel :is(.profile-select-trigger,.travel-date-control){box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;height:33px;min-height:33px;margin-top:4px;padding:5px 9px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;font:600 12px "Segoe UI",system-ui,sans-serif;box-shadow:none;cursor:pointer;text-align:left;transition:background .18s,border-color .18s,color .18s}
+.workspace #wc-filing-panel :is(.profile-select-trigger,.travel-date-control)>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace #wc-filing-panel :is(.profile-select-trigger,.travel-date-control) svg{width:14px;height:14px;flex:none;color:#31599b}
+.workspace #wc-filing-panel :is(.profile-select-trigger,.travel-date-control):is(:hover,:focus-visible,[aria-expanded=true]){background:#f8faff;border-color:#a5bce2;color:#244b9a}
+.workspace #wc-filing-panel .wc-toggle{min-height:23px;align-items:center;margin:0}
+.workspace #wc-filing-panel textarea{min-height:50px}
+.workspace #wc-filing-panel .wc-form-summary{display:grid;gap:12px}
+.workspace #wc-filing-panel .wc-summary-hero{display:grid;gap:4px;border-radius:10px;background:linear-gradient(135deg,#e1ebfb,#edf4ff);padding:12px 13px}
+#wc-filing-panel .wc-summary-label{font-size:11px;color:#657997;font-weight:600;line-height:1.3}
+#wc-filing-panel #wc-summary-kind{color:#244b9a;font-size:17px;font-weight:700;line-height:1.35}
+#wc-filing-panel .wc-summary-mode{font-size:11px;color:#52688a}
+#wc-filing-panel .wc-summary-period-box{border:1px solid #dce5f2;border-radius:10px;padding:11px 12px;background:#fff8}
+#wc-filing-panel .wc-summary-period-head{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:12px;flex-wrap:wrap}
+#wc-filing-panel .wc-summary-duration{font-size:11px;font-weight:650;color:#315b94;background:#e3edfc;padding:4px 7px;border-radius:6px}
+#wc-filing-panel .wc-summary-route{display:grid;grid-template-columns:minmax(0,1fr) minmax(12px,.4fr) minmax(0,1fr);align-items:center;gap:8px}
+#wc-filing-panel .wc-summary-route>div{display:grid;gap:4px;min-width:0}
+#wc-filing-panel .wc-summary-route>div:last-child{text-align:right}
+#wc-filing-panel .wc-summary-route small{font-size:10.5px;color:#657997}
+#wc-filing-panel .wc-summary-route strong{font-size:14px;color:#243e68;line-height:1.35;overflow-wrap:anywhere}
+#wc-filing-panel .wc-summary-connector{border-top:2px dotted #a7bcdd;position:relative}
+#wc-filing-panel .wc-summary-connector::after{content:"";position:absolute;right:0;top:-4px;width:6px;height:6px;border-top:1.6px solid #7295ce;border-right:1.6px solid #7295ce;transform:rotate(45deg)}
+#wc-filing-panel .wc-summary-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#wc-filing-panel .wc-summary-meta>div{display:grid;gap:5px;min-width:0}
+#wc-filing-panel .wc-summary-meta strong{font-size:12px;color:#243e68;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wc-filing-panel .wc-summary-people{margin:0}
+#wc-filing-panel #wc-preview{padding:9px 11px;line-height:1.45}
+@media(max-width:740px){.workspace #wc-filing-panel .wc-form-layout{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.workspace #wc-filing-panel :is(.profile-select-trigger,.travel-date-control),.workspace #wc-filing-back{transition:none}}
