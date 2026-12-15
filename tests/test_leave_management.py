@@ -284,3 +284,49 @@ def test_overlap_preflight_tracks_cancellation():
         check()
     finally:
         con.close()
+
+
+def test_employee_withdraw_pending_cancellation(admin):
+    client,admin_headers=admin
+    code="withdraw-test"
+    with closing(connect()) as con, con:
+        actor=con.execute("SELECT id FROM users ORDER BY id LIMIT 1").fetchone()[0]
+        for employee_code in (code,"withdraw-other"):
+            con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(employee_code,"Test","Test"))
+            con.execute("INSERT INTO employee_profiles(employee_code,first_name,last_name,employment_type,position,registered_by) VALUES(?,?,?,?,?,?)",(employee_code,"Test","Employee","Permanent","Officer",actor))
+            con.execute("INSERT INTO employee_portal_accounts(employee_code,username,password_hash) VALUES(?,?,?)",(employee_code,employee_code,hash_password("local-test-password")))
+        for ref,status in (("WITHDRAW-APPROVED","approval_recorded"),("WITHDRAW-RECOMMENDED","recommended")):
+            con.execute("""INSERT INTO leave_applications(reference,employee_code,employee_name,position,department,
+                leave_type,start_date,end_date,session,commutation,estimated_weekdays,status)
+                VALUES(?,?,'Test','Officer','Test','Vacation Leave','2099-01-05','2099-01-05','full','not_requested',1,?)""",(ref,code,status))
+            con.execute("INSERT INTO leave_application_events(reference,actor_kind,actor_id,action) VALUES(?,'employee',1,'cancellation_requested')",(ref,))
+        before={table:list(map(tuple,con.execute("SELECT * FROM "+table))) for table in ("leave_credit_entries","punches")}
+    def login(name):
+        result=client.post("/api/employee-portal/login",json={"username":name,"password":"local-test-password"})
+        assert result.status_code==200
+        return {"X-CSRF-Token":result.json()["csrf"]}
+    base="/api/employee-portal/leave/applications/"
+    headers=login(code)
+    for ref,status in (("WITHDRAW-APPROVED","approval_recorded"),("WITHDRAW-RECOMMENDED","recommended")):
+        original=client.get(base+ref).json()
+        assert original["can_withdraw_cancellation"]
+        rid=original["cancellation_request_id"]
+        url=base+ref+"/withdraw-cancellation"
+        assert client.post(url,params={"request_id":rid}).status_code==403
+        other=login("withdraw-other")
+        assert client.post(url,params={"request_id":rid},headers=other).status_code==404
+        headers=login(code)
+        result=client.post(url,params={"request_id":rid},headers=headers)
+        assert result.status_code==200,result.text
+        saved=result.json()
+        assert saved["status"]==status and not saved["cancellation_requested"]
+        assert not saved["can_withdraw_cancellation"] and saved["can_cancel"]
+        assert saved["start_date"]==original["start_date"] and saved["end_date"]==original["end_date"]
+        assert client.post(url,params={"request_id":rid},headers=headers).status_code==409
+        assert client.post("/api/leave/applications/"+ref+"/review",headers=admin_headers,json={"action":"approve_cancellation","utilization_verified":True}).status_code==409
+        new=client.post(base+ref+"/cancel",headers=headers,json={"expected_status":status}).json()
+        assert new["cancellation_requested"] and new["cancellation_request_id"]!=rid
+        assert client.post(url,params={"request_id":rid},headers=headers).status_code==409
+        assert client.post(url,params={"request_id":new["cancellation_request_id"]},headers=headers).status_code==200
+    with closing(connect()) as con:
+        assert {table:list(map(tuple,con.execute("SELECT * FROM "+table))) for table in before}==before
