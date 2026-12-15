@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const q=id=>document.getElementById(id), form=q("work-calendar-form"), dialog=q("work-calendar-dialog");
-let data=null, busy=false, owner=null, ending=null;
+let data=null, busy=false, owner=null, ending=null, calendarMonth=null, selectedDay=null;
 const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const labels={suspension:"Work suspension",schedule:"Modified schedule",wfh:"Work from home"};
 const fmt=v=>v?new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(v.replace(" ","T")+"Z")):"Until further notice";
@@ -107,8 +107,59 @@ async function checkHolidays(){
   }catch(e){if(session===account)toast(e.message,true);}
   finally{holidayBusy=false;if(session===account&&currentPage==="work-calendar")await load();}
 }
+function eventsForDay(day){
+  const monthly=data?.monthly||{},events=[];
+  for(const h of monthly.holidays||[])if(h.day===day)events.push({kind:"holiday",title:h.name,note:h.origin});
+  const start=day+" 00:00:00",end=new Date(new Date(day+"T00:00:00Z").getTime()+86400000).toISOString().slice(0,10)+" 00:00:00";
+  for(const r of monthly.arrangements||[])if(r.start_at<end&&(!r.end_at||r.end_at>start)){
+    events.push({kind:"arrangement",title:labels[r.kind]||"Work arrangement",note:(r.employee_count?r.employee_count+" selected employees":"All employees")+" · "+r.reference});
+  }
+  if((data?.anomalies||[]).includes(day))events.push({kind:"gap",title:"Biometric records for verification",note:"Missing entries alone do not establish absence."});
+  return events;
+}
+function renderDay(){
+  q("wc-day-heading").textContent=displayDay(selectedDay);
+  const holder=q("wc-day-events");holder.replaceChildren();
+  const events=eventsForDay(selectedDay);
+  if(!events.length){const p=document.createElement("p");p.textContent="No recorded holiday, arrangement period or recent attendance flag.";holder.append(p);}
+  for(const event of events){
+    const row=document.createElement("div"),dot=document.createElement("i"),copy=document.createElement("div"),title=document.createElement("strong"),note=document.createElement("small");
+    row.className="wc-day-event";dot.dataset.kind=event.kind;title.textContent=event.title;note.textContent=event.note;copy.append(title,note);row.append(dot,copy);holder.append(row);
+  }
+}
+function renderMonth(){
+  if(!data?.monthly)return;
+  const month=data.monthly.month,first=new Date(month+"-01T00:00:00Z"),year=first.getUTCFullYear(),m=first.getUTCMonth(),count=new Date(Date.UTC(year,m+1,0)).getUTCDate();
+  const grid=q("wc-month-grid"),current=data.now.slice(0,10);
+  if(!selectedDay||!selectedDay.startsWith(month+"-"))selectedDay=current.startsWith(month+"-")?current:month+"-01";
+  q("wc-month-label").textContent=new Intl.DateTimeFormat("en-PH",{month:"long",year:"numeric",timeZone:"UTC"}).format(first);
+  q("wc-month-prev").disabled=month<="2000-01";
+  q("wc-month-next").disabled=month>="2100-12";
+  grid.replaceChildren();
+  for(let i=0;i<first.getUTCDay();i++){const blank=document.createElement("span");blank.className="wc-month-blank";grid.append(blank);}
+  for(let n=1;n<=count;n++){
+    const day=month+"-"+String(n).padStart(2,"0"),b=document.createElement("button"),number=document.createElement("span"),markers=document.createElement("span"),events=eventsForDay(day);
+    b.type="button";b.className="wc-month-day";b.dataset.day=day;b.setAttribute("aria-pressed",String(day===selectedDay));
+    if(day===current)b.setAttribute("aria-current","date");
+    if([0,6].includes(new Date(day+"T00:00:00Z").getUTCDay()))b.dataset.weekend="true";
+    const kinds=[...new Set(events.map(e=>e.kind))];
+    if(kinds.includes("holiday"))b.dataset.holiday="true";
+    b.setAttribute("aria-label",displayDay(day)+(events.length?", "+events.length+" recorded item"+(events.length===1?"":"s"):""));
+    number.textContent=n;markers.className="wc-day-markers";markers.setAttribute("aria-hidden","true");
+    for(const kind of kinds){const dot=document.createElement("i");dot.dataset.kind=kind;markers.append(dot);}
+    b.append(number,markers);b.addEventListener("click",()=>{selectedDay=day;for(const cell of grid.querySelectorAll("button"))cell.setAttribute("aria-pressed",String(cell.dataset.day===day));renderDay();});grid.append(b);
+  }
+  renderDay();
+}
+function moveMonth(delta){
+  if(!calendarMonth)return;
+  const d=new Date(calendarMonth+"-01T00:00:00Z");d.setUTCMonth(d.getUTCMonth()+delta);
+  const month=d.toISOString().slice(0,7);if(month<"2000-01"||month>"2100-12")return;
+  load(month);
+}
 function render(){
   renderHolidays();
+  renderMonth();
   const stamp=data.now, rows=data.arrangements;
   const active=rows.filter(r=>r.start_at<=stamp&&(!r.end_at||r.end_at>stamp)).length;
   const scheduled=rows.filter(r=>r.start_at>stamp).length;
@@ -139,11 +190,11 @@ function render(){
   if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.className="table-empty wc-empty";const title=document.createElement("strong"),note=document.createElement("p");title.textContent="No work arrangements yet";note.textContent="Record an official suspension, modified schedule or work-from-home order when applicable.";td.append(title,note);tr.append(td);body.append(tr);}
 }
 let refreshRequest=0;
-async function load(){
+async function load(month=calendarMonth){
   if(session?.role!=="admin")return;
   const account=session,request=++refreshRequest,button=q("wc-refresh");
   button.disabled=true;button.setAttribute("aria-busy","true");
-  try{const next=await api("/api/work-calendar",{cache:"no-store"});if(request!==refreshRequest||session!==account||currentPage!=="work-calendar")return;data=next;render();}
+  try{const next=await api("/api/work-calendar"+(typeof month==="string"?"?month="+encodeURIComponent(month):""),{cache:"no-store"});if(request!==refreshRequest||session!==account||currentPage!=="work-calendar")return;data=next;calendarMonth=next.monthly?.month||today().slice(0,7);render();}
   catch(e){if(request===refreshRequest&&session===account&&currentPage==="work-calendar")toast(e.message,true);}
   finally{if(request===refreshRequest){button.disabled=false;button.removeAttribute("aria-busy");}}
 }
@@ -180,7 +231,8 @@ function open(day=today()){
 function confirmEnd(r){if(busy||session?.role!=="admin")return;owner=session;ending=r;q("wc-create-fields").hidden=true;q("wc-end-fields").hidden=false;q("wc-end-confirm").textContent=r.kind==="suspension"?"Record the actual date and time work resumed. Earlier suspension coverage is retained.":"Choose the first day the regular arrangement resumes. Earlier effective dates are retained.";form.elements.resume_date.value=today();form.elements.resume_time.value=data.now.slice(11,16);form.elements.resume_reference.value="";q("wc-resume-time-field").hidden=r.kind!=="suspension";q("wc-dialog-title").textContent="End arrangement";q("wc-save").textContent="Confirm end";error("");dialog.showModal();}
 form.addEventListener("input",sync);form.addEventListener("change",sync);
 q("wc-department").addEventListener("change",()=>{const d=q("wc-department").value;if(d)for(const l of q("wc-employees").children){if(l.dataset.department===d)l.querySelector("input").checked=true;}sync();});
-q("wc-new").addEventListener("click",()=>open());q("wc-refresh").addEventListener("click",load);
+q("wc-new").addEventListener("click",()=>open());q("wc-refresh").addEventListener("click",()=>load());
+q("wc-month-prev").addEventListener("click",()=>moveMonth(-1));q("wc-month-next").addEventListener("click",()=>moveMonth(1));q("wc-month-today").addEventListener("click",()=>{selectedDay=today();load(selectedDay.slice(0,7));});
 q("wc-holiday-check").addEventListener("click",checkHolidays);
 q("wc-holiday-open").addEventListener("click",toggleHolidayDetails);q("wc-holiday-view").addEventListener("click",toggleHolidayDetails);
 q("wc-holiday-more").addEventListener("click",()=>{holidaysExpanded=!holidaysExpanded;renderOfficeHolidays(data?.holidays?.office_upcoming||[]);});
