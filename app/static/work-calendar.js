@@ -316,20 +316,34 @@ function renderCoverageSummary(){
 function open(day=today()){
   if(!data||busy||session?.role!=="admin")return;owner=session;ending=null;peopleExpanded=false;form.reset();form.elements.start_date.value=day;form.elements.end_date.value=day;
   const people=q("wc-employees");people.replaceChildren(...data.employees.map(e=>{const l=document.createElement("label"),c=document.createElement("input"),copy=document.createElement("span"),name=document.createElement("strong"),dept=document.createElement("small");c.type="checkbox";c.className="aja-selection-check";c.name="employee";c.value=e.employee_code;name.className="wc-employee-name";name.textContent=e.display_name||e.employee_code;dept.textContent=e.department||"";copy.className="wc-employee-copy";copy.append(name,dept);l.append(c,copy);l.dataset.department=e.department||"";return l;}));
-  q("wc-employee-search").value="";filterEmployees();
-  const departments=[...new Set(data.employees.map(e=>e.department).filter(Boolean))].sort();q("wc-department").replaceChildren(new Option("Choose department",""),...departments.map(d=>new Option(d,d)));
+  const departments=[...new Set(data.employees.map(e=>e.department).filter(Boolean))].sort();
+  q("wc-department").replaceChildren(new Option("All departments",""),...departments.map(d=>new Option(d,d)));
+  q("wc-department").value="";q("wc-employee-search").value="";filterEmployees();
   q("wc-end-fields").hidden=true;q("wc-create-fields").hidden=false;q("wc-dialog-title").textContent="New work arrangement";q("wc-save").textContent="Save arrangement";error("");sync();showFiling();
 }
 function confirmEnd(r){if(busy||session?.role!=="admin")return;owner=session;ending=r;q("wc-create-fields").hidden=true;q("wc-end-fields").hidden=false;q("wc-end-confirm").textContent=r.kind==="suspension"?"Record the actual date and time work resumed. Earlier suspension coverage is retained.":"Choose the first day the regular arrangement resumes. Earlier effective dates are retained.";form.elements.resume_date.value=today();form.elements.resume_time.value=data.now.slice(11,16);form.elements.resume_reference.value="";q("wc-resume-time-field").hidden=r.kind!=="suspension";q("wc-dialog-title").textContent="End arrangement";q("wc-save").textContent="Confirm end";q("wc-filing-back").hidden=true;q("wc-close").hidden=false;error("");dialog.showModal();}
 form.addEventListener("input",sync);form.addEventListener("change",sync);
 function filterEmployees(){
-  const query=q("wc-employee-search").value.trim().toLocaleLowerCase();
+  const department=q("wc-department").value,query=q("wc-employee-search").value.trim().toLocaleLowerCase();
   let visible=0;
-  for(const row of q("wc-employees").children){row.hidden=!row.textContent.toLocaleLowerCase().includes(query);if(!row.hidden)visible++;}
+  for(const row of q("wc-employees").children){
+    row.hidden=Boolean(department&&row.dataset.department!==department)||!row.textContent.toLocaleLowerCase().includes(query);
+    if(!row.hidden)visible++;
+  }
   q("wc-employee-empty").hidden=visible>0;
+  q("wc-employees").hidden=visible===0;
+  q("wc-department-help").textContent=department?"Only employees in this department are listed. Switching departments replaces the selection.":"Select employees individually or choose a department to select its employees.";
 }
 q("wc-employee-search").addEventListener("input",filterEmployees);
-q("wc-department").addEventListener("change",()=>{const d=q("wc-department").value;if(d){for(const l of q("wc-employees").children){if(l.dataset.department===d)l.querySelector("input").checked=true;}q("wc-department").value="";}sync();});
+q("wc-department").addEventListener("change",()=>{
+  const department=q("wc-department").value;
+  if(department){
+    for(const row of q("wc-employees").children)row.querySelector("input").checked=row.dataset.department===department;
+    peopleExpanded=false;
+  }
+  q("wc-employee-search").value="";
+  filterEmployees();sync();
+});
 q("wc-new").addEventListener("click",()=>open());q("wc-refresh").addEventListener("click",()=>load());
 q("wc-month-prev").addEventListener("click",()=>moveMonth(-1));q("wc-month-next").addEventListener("click",()=>moveMonth(1));q("wc-month-today").addEventListener("click",()=>{selectedDay=today();load(selectedDay.slice(0,7));});
 q("wc-holiday-check").addEventListener("click",checkHolidays);
