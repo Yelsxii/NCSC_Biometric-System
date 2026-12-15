@@ -19,7 +19,9 @@ function renderHolidays(){
   if(!h)return;
   const status=h.status||{},pending=h.review||[],upcoming=h.upcoming||[];
   const checked=status.last_success?new Intl.DateTimeFormat("en-PH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Manila"}).format(new Date(status.last_success)):"Not yet completed";
-  q("wc-holiday-summary").textContent=(h.enabled?"Automatic checking every six hours. ":"Automatic checking disabled. ")+(status.message||"")+" Last successful check: "+checked+".";
+  q("wc-holiday-diagnostic").textContent=(h.enabled?"Automatic checking every six hours. ":"Automatic checking disabled. ")+(status.message||"")+" Last successful check: "+checked+".";
+  const next=upcoming[0];
+  q("wc-holiday-summary").textContent=pending.length?pending.length+" declaration"+(pending.length===1?"":"s")+" for review":!h.enabled?"Automatic checking disabled":status.state==="checking"?"Checking for updates…":!status.last_success||!["success","ok","idle"].includes(status.state)?"Source check needs attention":next?"Next synchronized date: "+next.day+" · "+next.name:"No upcoming synchronized dates";
   q("wc-holiday-toggle").textContent=pending.length?pending.length+" declaration"+(pending.length===1?"":"s")+" for verification · Sources and updates":"Sources and updates";
   q("wc-holiday-check").disabled=!h.enabled||holidayBusy||status.state==="checking";
   const holder=q("wc-holiday-pending");holder.replaceChildren();
@@ -85,11 +87,14 @@ async function checkHolidays(){
 function render(){
   renderHolidays();
   const stamp=data.now, rows=data.arrangements;
-  q("wc-active").textContent=rows.filter(r=>r.start_at<=stamp&&(!r.end_at||r.end_at>stamp)).length;
-  q("wc-upcoming").textContent=rows.filter(r=>r.start_at>stamp).length;
-  q("wc-gaps").textContent=data.anomalies.length;
-  q("wc-anomalies").hidden=!data.anomalies.length;
-  q("wc-anomaly-list").replaceChildren(...data.anomalies.map(day=>{const b=document.createElement("button");b.type="button";b.className="button outline";b.textContent=day;b.addEventListener("click",()=>open(day));return b;}));
+  const active=rows.filter(r=>r.start_at<=stamp&&(!r.end_at||r.end_at>stamp)).length;
+  const scheduled=rows.filter(r=>r.start_at>stamp).length;
+  q("wc-overview").textContent=[active?active+" active":"",scheduled?scheduled+" scheduled":""].filter(Boolean).join(" · ");
+  q("wc-overview").hidden=!active&&!scheduled;
+  const gaps=data.anomalies.length;
+  q("wc-anomalies").hidden=!gaps;
+  q("wc-gap-summary").textContent=gaps+" working date"+(gaps===1?"":"s")+" without biometric records";
+  q("wc-anomaly-list").replaceChildren(...data.anomalies.map(day=>{const chip=document.createElement("span");chip.className="wc-gap-date";chip.textContent=day;return chip;}));
   const body=q("wc-rows");body.replaceChildren();
   for(const r of rows){
     const tr=document.createElement("tr"),state=r.start_at>stamp?"Scheduled":r.end_at&&r.end_at<=stamp?"Ended":"Active";
@@ -104,11 +109,14 @@ function render(){
   }
   if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.className="table-empty";td.textContent="No work arrangements recorded.";tr.append(td);body.append(tr);}
 }
+let refreshRequest=0;
 async function load(){
   if(session?.role!=="admin")return;
-  const account=session;
-  try{const next=await api("/api/work-calendar",{cache:"no-store"});if(session!==account||currentPage!=="work-calendar")return;data=next;render();}
-  catch(e){if(session===account&&currentPage==="work-calendar")toast(e.message,true);}
+  const account=session,request=++refreshRequest,button=q("wc-refresh");
+  button.disabled=true;button.setAttribute("aria-busy","true");
+  try{const next=await api("/api/work-calendar",{cache:"no-store"});if(request!==refreshRequest||session!==account||currentPage!=="work-calendar")return;data=next;render();}
+  catch(e){if(request===refreshRequest&&session===account&&currentPage==="work-calendar")toast(e.message,true);}
+  finally{if(request===refreshRequest){button.disabled=false;button.removeAttribute("aria-busy");}}
 }
 function sync(){
   const f=form.elements,k=f.kind.value,susp=k==="suspension",schedule=k==="schedule",until=f.open_ended.checked,full=f.full_day.value==="true";
