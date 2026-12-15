@@ -34,3 +34,8 @@ Do not automatically apply the old under-seven condition, blanket 60-day duratio
 
 ## Release boundary
 Policy reconciliation is required before making disputed adoption entitlements automatic. This audit changes no runtime behavior or existing employee records. 
+
+## Interim implementation (15 December 2026)
+The development branch now supports manual verification of continuous full-day paid adoption periods in the existing approval workflow, without an automatic statutory entitlement. An authorized approval is recorded with its calendar span and planned working dates; confirmed full utilization records actual work dates. The existing Credits card shows case-based history across years and DTR uses neutral Leave coverage. Shared cancellation/void actions remain, with automatic cancellation and ordinary defer disabled for this pilot. No annual balance or automatic duration is certified. Intermittent spouse entitlement, formal case linkage/aggregate cap, and reconciled date-window policy are still outstanding. Do not release as a complete statutory Adoption Leave engine until these items and dedicated browser tests are verified.
+
+RA 11642 IRR Section 57 and NACC MC 1 s. 2023 Section 27 use a placement-to-order formulation that differs from RA 11642 Section 36's Order of Adoption reference. This is an additional reason to avoid a universal date limit. The DOLE FOI response dated 6 March 2025 describes a 60-day adoption benefit in a private-sector context; it is not a CSC implementing issuance for this government pilot.
