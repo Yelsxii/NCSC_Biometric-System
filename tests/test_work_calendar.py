@@ -1,8 +1,9 @@
 """Focused work-calendar tests; run with python -m unittest discover -s tests."""
 import unittest
-from datetime import date
+from datetime import date, datetime
 from app.work_calendar import ArrangementInput, interval, work_plan, apply_day, duration
 from app.leave_computation import compute_period
+from app.live_attendance import live_status
 
 DAY = date(2026,12,7)
 
@@ -51,6 +52,75 @@ class CalendarTests(unittest.TestCase):
         self.assertEqual(p["calendar_days"],3)
         self.assertEqual(p["summary_days"],3)
         self.assertEqual(p["working_days"],2)
+
+    def live_day(self, rules, when, code="1", holiday="", scans=None):
+        d = when.date()
+        plan = work_plan(rules, code, d, bool(holiday))
+        day = {"date":d.isoformat(), "is_future":False,
+               "is_weekend":d.weekday()>=5, "calendar":{"holiday_name":holiday},
+               "monitoring":{}, "scans":scans or [], "has_attendance_entries":bool(scans)}
+        apply_day(day, plan)
+        return day
+
+    def test_wfh_requires_duty_even_when_order_includes_non_working_dates(self):
+        wfh = rule("wfh","2026-12-07 00:00:00",weekdays=list(range(7)))
+        schedule = rule("schedule","2026-12-07 00:00:00",codes=["1"],weekdays=[0,1,2,5])
+        for rules, stamp, holiday, expected in (
+            ([wfh],"2026-12-08 10:00:00","QA holiday","offday"),
+            ([wfh],"2026-12-12 10:00:00","","offday"),
+            ([wfh,schedule],"2026-12-10 10:00:00","","offday"),
+            ([wfh,schedule],"2026-12-12 10:00:00","","review"),
+            ([wfh],"2026-12-07 10:00:00","","review"),
+        ):
+            with self.subTest(stamp=stamp,expected=expected):
+                now = datetime.fromisoformat(stamp)
+                day = self.live_day(rules,now,holiday=holiday)
+                self.assertEqual(day["work_plan"]["wfh"],expected=="review")
+                result = live_status(day,now,"08:00")
+                self.assertEqual(result["status"],expected)
+                self.assertIsNone(result["at"])
+                if expected=="review":
+                    self.assertEqual(result["label"],"WFH for verification")
+
+    def test_holiday_wfh_preserves_actual_punch(self):
+        now = datetime.fromisoformat("2026-12-08 10:00:00")
+        wfh = rule("wfh","2026-12-07 00:00:00",weekdays=list(range(7)))
+        punch = {"id":1,"happened_at":"2026-12-08 09:00:00","verified_slot":"am_in"}
+        day = self.live_day([wfh],now,holiday="QA holiday",scans=[punch])
+        result = live_status(day,now,"08:00")
+        self.assertEqual(result["status"],"in")
+        self.assertEqual(result["last_update"],"AM IN")
+        self.assertEqual(day["scans"],[punch])
+
+    def test_modified_arrival_uses_employee_schedule_and_end_boundary(self):
+        schedule = rule("schedule","2026-12-07 00:00:00","2026-12-08 00:00:00",
+                        codes=["1"],work_start="09:00",work_end="18:00")
+        for stamp, code, cutoff, expected in (
+            ("2026-12-07 08:30:00","1","08:00","Awaiting time in"),
+            ("2026-12-07 09:00:00","1","08:00","Awaiting time in"),
+            ("2026-12-07 09:01:00","1","","No entry · past arrival"),
+            ("2026-12-07 08:30:00","2","08:00","No entry · past arrival"),
+            ("2026-12-08 08:30:00","1","08:00","No entry · past arrival"),
+        ):
+            with self.subTest(stamp=stamp,code=code):
+                now = datetime.fromisoformat(stamp)
+                result = live_status(self.live_day([schedule],now,code),now,cutoff)
+                self.assertEqual(result["label"],expected)
+                self.assertEqual(result["status"],"missing")
+                self.assertIsNone(result["at"])
+
+    def test_earlier_modified_arrival_and_morning_suspension(self):
+        early = rule("schedule","2026-12-07 00:00:00",work_start="07:00")
+        morning = rule("suspension","2026-12-07 00:00:00","2026-12-07 10:00:00")
+        for rules,stamp,expected in (
+            ([early],"2026-12-07 07:30:00","No entry · past arrival"),
+            ([morning],"2026-12-07 09:00:00","Work suspended"),
+            ([morning],"2026-12-07 10:00:00","Awaiting time in"),
+            ([morning],"2026-12-07 10:01:00","No entry · past arrival"),
+        ):
+            with self.subTest(stamp=stamp):
+                now = datetime.fromisoformat(stamp)
+                self.assertEqual(live_status(self.live_day(rules,now),now,"08:00")["label"],expected)
 
 if __name__=="__main__":
     unittest.main()
