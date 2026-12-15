@@ -957,20 +957,21 @@ def sick_requirements_for_row(row,con=None):
             requirements.append("Clearance from money, property and work-related accountabilities")
         return requirements
     if row["leave_type"]=="Adoption Leave":
-        requirements=["Verify the qualifying appointment, applicable CSC and adoption authority, claimant eligibility and authorized duration and availment window. For RA 11642 benefits, verify that the adoption is not an adult adoption and prior care and custody was less than three years before the order. Verify prior or unrecorded availments of the same case and the full paid period on the signed decision. Review adoption records privately"]
-        if (date.fromisoformat(row["end_date"])-date.fromisoformat(row["start_date"])).days+1>=30:
-            requirements.append("Clearance from money, property and work-related accountabilities")
-        return requirements
+        return ["Verify the qualifying appointment, applicable CSC and adoption authority, claimant eligibility and authorized duration and availment window. For RA 11642 benefits, verify that the adoption is not an adult adoption and prior care and custody was less than three years before the order. Verify prior or unrecorded availments of the same case and the full paid period on the signed decision",
+                "For the Form 6 placement-authority route, verify an authenticated Pre-Adoptive Placement Authority (PAPA). CSC Resolution 2101012 permits a temporary photocopy during calamity, disaster or emergency, followed by the authenticated copy. For newer adoption authorities, verify the applicable documentation privately with HR"]
     if row["leave_type"]==WOMEN_LEAVE:
         requirements=["Verify female employee eligibility, qualifying government appointment, six months aggregate service in the twelve months before surgery, medical recommendation and annual prior availments",
-                      "Verify the medical certificate and available surgical documentation. For advance applications, verify outstanding documents upon return. For emergency surgery, verify agency notification and filing upon return"]
+                      "Verify the medical certificate, clinical summary, histopathological report, operative technique, surgery and confinement duration, and estimated recovery period. For advance applications, verify outstanding documents upon return. For emergency surgery, verify agency notification and filing upon return"]
         if (date.fromisoformat(row["end_date"])-date.fromisoformat(row["start_date"])).days+1>=30:
             requirements.append("Clearance from money, property and work-related accountabilities")
         return requirements
     if row["leave_type"]=="Rehabilitation Privilege":
-        return ["Verify the qualifying appointment and agency-head determination of duty connection, including applicable commuting accident evidence",
-                "Verify the written application, relevant reports and medical recommendation covering the authorized dates and schedule, with written government physician concurrence when the attending physician is private",
+        requirements=["Verify the qualifying appointment and agency-head determination of duty connection, including applicable commuting accident evidence",
+                "Verify the letter request, relevant reports and medical certificate covering the authorized dates, treatment and recovery schedule, with written government physician concurrence when the attending physician is private",
                 "Verify prior and linked availments against the cumulative six-month limit and any justified delay beyond one week. Coordinate monthly medical monitoring and non-accrual of VL and SL"]
+        if (date.fromisoformat(row["end_date"])-date.fromisoformat(row["start_date"])).days+1>=30:
+            requirements.append("Clearance from money, property and work-related accountabilities")
+        return requirements
     if row["leave_type"]=="Study Leave":
         requirements=["Verify CSC MC 21, s. 2004 eligibility, prior grants and fulfilled service obligations, and the signed study leave contract covering the purpose, dates, total authorized duration (including any earlier period under the same grant), and service obligation"]
         if (date.fromisoformat(row["end_date"])-date.fromisoformat(row["start_date"])).days+1>=30:
@@ -985,7 +986,9 @@ def sick_requirements_for_row(row,con=None):
     if is_maternity(row):
         if row["leave_type"]!="Maternity Leave":
             return ["Verify Form 6a, relationship, authorized dates and pay treatment"]
-        requirements=["Medical certificate and applicable entitlement documents"]
+        requirements=["Proof of pregnancy or applicable medical evidence and entitlement documents"]
+        if (date.fromisoformat(row["end_date"])-date.fromisoformat(row["start_date"])).days+1>=30:
+            requirements.append("Clearance from money, property and work-related accountabilities")
         if con is not None:
             saved=con.execute("SELECT calculation_json FROM leave_computations WHERE reference=?",(row["reference"],)).fetchone()
             try: info=(json.loads(saved["calculation_json"] or "{}").get("maternity_verified") or {}) if saved else {}
