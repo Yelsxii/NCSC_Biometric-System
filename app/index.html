@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#142650">
   <title>NCSC | Attendance Records</title>
   <link rel="stylesheet" href="/static/app.css">
-  <link rel="stylesheet" href="/static/workspace.css?v=employees-263-calendar-actions">
+  <link rel="stylesheet" href="/static/workspace.css?v=employees-264-calendar-filing">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-48">
-  <link rel="stylesheet" href="/static/dtr-preview.css?v=78-verification-first-line">
+  <link rel="stylesheet" href="/static/dtr-preview.css?v=79-calendar-close">
   <link rel="stylesheet" href="/static/leave-management.css?v=201-rehabilitation-summary">
   <link rel="stylesheet" href="/static/picker-theme.css?v=22-maternity-picker">
   <script src="/static/dtr-preview.js?v=26-rehabilitation" defer></script>
@@ -18,9 +18,9 @@
   <script src="/static/picker-position.js?v=1-downward-first" defer></script>
   <script src="/static/action-feedback.js?v=4-inline-decline" defer></script>
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
-  <script src="/static/app.js?v=employees-151-device-shared" defer></script>
-  <link rel="stylesheet" href="/static/work-calendar.css?v=12-header-sync">
-  <script src="/static/work-calendar.js?v=12-header-sync" defer></script>
+  <script src="/static/app.js?v=employees-152-calendar-filing" defer></script>
+  <link rel="stylesheet" href="/static/work-calendar.css?v=13-filing-page">
+  <script src="/static/work-calendar.js?v=13-filing-page" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=283-adoption-summary-parity" defer></script>
 </head>
@@ -100,7 +100,7 @@
       <main id="main-content">
         <section class="page hidden" data-view="work-calendar">
           <div class="panel records-panel list-panel" id="work-calendar-panel">
- <div class="panel-header"><div class="wc-heading"><h2>Calendar overview</h2><p>Manage official schedules, suspensions and holiday updates.</p></div><div class="wc-actions"><button type="button" id="wc-holiday-check" class="button outline wc-sync-action" aria-busy="false"><svg class="wc-sync-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"/></svg><span>Check updates</span></button><button id="wc-new" type="button" class="button primary record-create-action" aria-haspopup="dialog"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New arrangement</span></button></div></div>
+ <div class="panel-header"><div class="wc-heading"><h2>Calendar overview</h2><p>Manage official schedules, suspensions and holiday updates.</p></div><div class="wc-actions"><button type="button" id="wc-holiday-check" class="button outline wc-sync-action" aria-busy="false"><svg class="wc-sync-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"/></svg><span>Check updates</span></button><button id="wc-new" type="button" class="button primary record-create-action" aria-controls="wc-filing-panel"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New arrangement</span></button></div></div>
  <div class="wc-dashboard">
   <div class="wc-main-stack">
   <section class="wc-register wc-surface" aria-label="Work arrangements">
@@ -137,6 +137,7 @@
   </aside>
  </div>
 </div>
+        <section id="wc-filing-panel" class="panel records-panel" aria-labelledby="wc-dialog-title" hidden></section>
         </section>
         <section class="page" data-view="employees">
           <div class="panel list-panel" id="attendance-register-panel">
@@ -579,7 +580,7 @@
   <footer class="app-dialog-footer"><button type="button" id="wc-holiday-back" class="button outline">Back</button></footer>
 </dialog>
 <dialog id="work-calendar-dialog" class="app-dialog" aria-labelledby="wc-dialog-title"><form id="work-calendar-form" autocomplete="off" novalidate>
-<div class="wc-head app-dialog-head"><h2 id="wc-dialog-title">New work arrangement</h2><button class="preview-close" id="wc-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="wc-head app-dialog-head"><div class="wc-filing-heading"><button type="button" id="wc-filing-back" class="back-button" aria-label="Back to Work Calendar" hidden><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M5 12h14"/></svg></button><h2 id="wc-dialog-title">New work arrangement</h2></div><button class="preview-close" id="wc-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="wc-body app-dialog-body"><div id="wc-create-fields" class="wc-form-layout">
  <div class="wc-form-main">
   <section class="wc-form-section"><h3>Arrangement details</h3><div class="wc-grid"><label class="wc-wide">Arrangement type<select name="kind"><option value="suspension">Work suspension</option><option value="schedule">Modified schedule / compressed workweek</option><option value="wfh">Work from home</option></select></label>
@@ -596,9 +597,9 @@
 <label class="wc-wide">Remarks (optional)<textarea name="remarks" maxlength="300" placeholder="Reason or instructions"></textarea></label>
 </div></section>
  </div>
- <aside class="wc-form-summary"><div class="wc-card-identity"><span class="wc-icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg></span><h3>Summary</h3></div><dl><dt>Arrangement</dt><dd id="wc-summary-kind">—</dd><dt>Effective period</dt><dd id="wc-summary-period">—</dd><dt>Coverage</dt><dd id="wc-summary-coverage">—</dd></dl><p id="wc-preview"></p></aside>
+ <aside class="wc-form-summary"><div class="wc-card-identity"><span class="wc-icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg></span><h3>Summary</h3></div><dl><dt>Arrangement</dt><dd id="wc-summary-kind">—</dd><dt>Effective period</dt><dd id="wc-summary-period">—</dd><dt>Coverage</dt><dd id="wc-summary-coverage">—</dd></dl><div id="wc-summary-people" class="wc-summary-people" hidden><div id="wc-summary-people-list"></div><button type="button" id="wc-summary-people-more" class="wc-summary-more" aria-expanded="false" aria-controls="wc-summary-people-list" hidden>…</button></div><p id="wc-preview"></p></aside>
 </div><div id="wc-end-fields" class="wc-grid" hidden><p id="wc-end-confirm" class="wc-wide"></p><label>Resumption date<input type="date" name="resume_date"></label><label id="wc-resume-time-field">Resumption time<input type="time" name="resume_time" value="08:00"></label><label class="wc-wide">Official resumption reference<input name="resume_reference" maxlength="140" placeholder="Order or announcement"></label></div><p id="work-calendar-error" role="alert" hidden></p></div>
-<div class="wc-footer app-dialog-footer"><button type="button" id="wc-cancel" class="button outline">Cancel</button><button type="submit" id="wc-save" class="button primary">Save arrangement</button></div></form></dialog>
+<div class="wc-footer app-dialog-footer"><button type="button" id="wc-cancel" class="button outline">Cancel</button><button type="submit" id="wc-save" class="button primary record-create-action">Save arrangement</button></div></form></dialog>
 
 
 <dialog id="leave-defer-dialog" class="app-dialog" data-action="defer" aria-labelledby="leave-defer-heading" aria-describedby="leave-defer-reference leave-defer-description">
