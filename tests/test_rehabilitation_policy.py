@@ -44,9 +44,13 @@ def test_rehabilitation_late_filing_advisory_not_automatic_rejection(monkeypatch
     assert any("justified delay" in w for w in calc["warnings"])
 
 def test_rehabilitation_supporting_requirements():
-    requirements=" ".join(lm.sick_requirements_for_row({"leave_type":"Rehabilitation Privilege"})).lower()
+    row={"leave_type":"Rehabilitation Privilege","start_date":"2025-11-01","end_date":"2025-11-29"}
+    requirements=" ".join(lm.sick_requirements_for_row(row)).lower()
     for term in ("agency-head","government physician","six-month","justified delay","monthly medical monitoring","non-accrual"):
         assert term in requirements
+    assert "clearance from money" not in requirements
+    long_period=dict(row,end_date="2025-11-30")
+    assert "clearance from money" in " ".join(lm.sick_requirements_for_row(long_period)).lower()
 
 def test_rehabilitation_completion_tracks_only_verified_absence(monkeypatch):
     row={"leave_type":"Rehabilitation Privilege","employee_code":"synthetic","session":"full"}
