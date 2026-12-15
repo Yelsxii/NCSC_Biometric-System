@@ -73,6 +73,7 @@ const titles = {
   'travel-orders':'Travel Orders',
   'leave-management':'Leave Management',
   'work-calendar':'Work Calendar',
+  'payroll':'Payroll & Payslips',
   staff:'Users & Work Codes'
 };
 let activityRequest = 0;
@@ -114,6 +115,7 @@ async function api(path,options={}) {
   return data;
 }
 function showLogin(){
+  window.NcscPayroll?.reset();
   window.NcscWorkCalendar?.reset();
   window.NcscLeave?.reset();
   resetAdminTravel();resetAdminAja();
@@ -140,6 +142,7 @@ function showApp(){
   document.querySelector('[data-page="travel-orders"]').hidden=!canWrite;
   document.querySelector('[data-page="leave-management"]').hidden=!canWrite;
   document.querySelector('[data-page="work-calendar"]').hidden=!canWrite;
+  document.querySelector('[data-page="payroll"]').hidden=!session.payroll_access;
   document.querySelectorAll('#usb-form button,#roster-form button')
     .forEach(el=>el.disabled=!canWrite);
   $('open-attendance-import').disabled=!canWrite;
@@ -153,6 +156,8 @@ function navigate(page){
   if(window.NcscLeave?.busy()||adminTravelBulkBusy||window.NcscWorkCalendar?.busy())return;
   window.NcscLeave?.enter(page, true);
   if (!session || !titles[page] || (['activities','travel-orders','leave-management','work-calendar'].includes(page)&&session.role!=='admin')) return;
+  if(page==="payroll"&&!session.payroll_access)return;
+  if(page!=="payroll")window.NcscPayroll?.reset();
   if(page!=="work-calendar"||currentPage==="work-calendar")window.NcscWorkCalendar?.reset();
   stopAdminAjaRefresh();closeAdminAjaFilter();
   closeProfileMenu();closeNewProfiles();
@@ -184,6 +189,7 @@ function navigate(page){
   if (page==='travel-orders') {adminTravelSelection?.reset();return loadAdminTravel();}
   if (page==='leave-management') return window.NcscLeave?.enter(page);
   if (page==='work-calendar') return window.NcscWorkCalendar?.load();
+  if (page==='payroll') return window.NcscPayroll?.enter();
   if (page==='staff') {startDeviceRefresh();return loadDevice();}
 }
 function cancelRegisterSearch(){requestSerial++;registerInFlight?.controller.abort();registerInFlight=null;}
