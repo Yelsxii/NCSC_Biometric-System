@@ -2,7 +2,6 @@
 .workspace #work-calendar-panel{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
 #work-calendar-panel .panel-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #work-calendar-panel .wc-actions{display:flex;align-items:center;gap:8px}
-#work-calendar-panel .wc-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
 #work-calendar-panel .wc-anomaly{border:1px solid #e5d9bc;background:#fffbef80;border-radius:10px;padding:12px 14px;margin-bottom:12px;color:#73521c;font-size:12px}
 #work-calendar-panel .wc-anomaly p{margin:5px 0 9px;line-height:1.5}
 #work-calendar-panel #wc-anomaly-list{display:flex;flex-wrap:wrap;gap:6px}
@@ -34,7 +33,6 @@
 #work-calendar-dialog #wc-preview{margin:0;padding:10px 12px;background:#e8eff9;border-radius:8px;font-size:12px;color:#385780;line-height:1.5}
 #work-calendar-dialog #work-calendar-error{color:#a32840;font-size:12px;margin:8px 0 0}
 #work-calendar-dialog [hidden],#work-calendar-panel [hidden]{display:none!important}
-@media(max-width:600px){#work-calendar-dialog .wc-grid{grid-template-columns:minmax(0,1fr)}#work-calendar-panel .wc-kpis{gap:6px}#work-calendar-panel .wc-kpis>div{padding:7px 10px}}
 
 /* Keep sync information compact and leave the arrangements table available. */
 #work-calendar-panel .wc-holidays{flex:none;min-width:0;border:1px solid #dce5f2;border-radius:10px;background:#f8faffb8;padding:10px 13px;margin-bottom:12px;color:#385780;font-size:12px}
@@ -52,14 +50,6 @@
 #work-calendar-panel .wc-holiday-active{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:5px 0;border-bottom:1px solid #e5ebf3}
 #work-calendar-panel .wc-holiday-confirm{margin-top:6px;background:#e8eff9;border-radius:8px;padding:8px}
 
-/* Shared, non-interactive overview cards; only actual actions are buttons. */
-.workspace #work-calendar-panel .wc-kpis{gap:16px;margin-bottom:14px}
-.workspace #work-calendar-panel .wc-kpi{grid-template-columns:minmax(0,1fr) 38px;justify-content:stretch;padding:9px 15px;cursor:default}
-.workspace #work-calendar-panel .wc-kpi small{white-space:normal}
-.workspace #work-calendar-panel .wc-kpi:nth-child(2){--status-color:#5679ad;--count-bright:#2866be}
-.workspace #work-calendar-panel .wc-kpi:nth-child(3){--status-color:#a17c35;--count-bright:#896321}
-.workspace #work-calendar-panel .wc-kpi .kpi-text{gap:5px}
-.workspace #work-calendar-panel .wc-kpi:hover{transform:none}
 .workspace .content-shell .page :is(#work-calendar-panel,#device-code-panel){background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15;-webkit-backdrop-filter:none;backdrop-filter:none}
 .workspace #device-code-panel{min-height:0}
 .workspace #device-code-panel .table-wrap{overflow:auto}
@@ -81,10 +71,33 @@
 #work-calendar-dialog input[type=checkbox]{width:13px;height:13px;flex:0 0 13px;margin:0}
 #work-calendar-dialog .wc-grid label{line-height:1.4}
 @media(max-width:720px){
- .workspace #work-calendar-panel .wc-kpis{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}
- .workspace #work-calendar-panel .wc-kpi{grid-template-columns:minmax(0,1fr) 30px;padding:7px 10px}
- .workspace #work-calendar-panel .wc-kpi .kpi-icon{width:30px;height:30px}
- .workspace #work-calendar-panel .wc-kpi .kpi-icon svg{width:21px;height:21px}
  #work-calendar-panel .wc-holiday-head{align-items:flex-start}
 }
-@media(max-width:400px){.workspace #work-calendar-panel .wc-kpis{grid-template-columns:1fr}}
+
+/* Arrangement list first; technical details are available on demand. */
+#work-calendar-panel .wc-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-width:0}
+#work-calendar-panel .wc-overview{font-size:11px;color:#60748f;font-weight:550}
+.workspace #work-calendar-panel .wc-refresh{width:36px;height:36px;min-height:36px;justify-content:center;padding:0;flex:none}
+#work-calendar-panel .wc-refresh svg{transition:transform .28s ease}
+#work-calendar-panel .wc-refresh:not(:disabled):hover svg{transform:rotate(35deg)}
+#work-calendar-panel .wc-refresh[aria-busy=true] svg{animation:wc-refresh-spin .75s linear infinite}
+@keyframes wc-refresh-spin{to{transform:rotate(360deg)}}
+#work-calendar-panel .wc-refresh:disabled{cursor:wait;opacity:.65}
+#work-calendar-panel .wc-notices{display:grid;gap:7px;flex:none;margin:0 0 12px;min-width:0}
+#work-calendar-panel .wc-notices details{padding:0;margin:0;border-radius:9px}
+#work-calendar-panel .wc-notices summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;width:auto;margin:0;padding:9px 12px;cursor:pointer;min-height:36px;box-sizing:border-box;border-radius:9px;transition:background-color .2s ease}
+#work-calendar-panel .wc-notices summary::-webkit-details-marker{display:none}
+#work-calendar-panel .wc-notices summary:hover{background:#ffffff65}
+#work-calendar-panel .wc-notices summary:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+#work-calendar-panel .wc-notice-main{display:flex;align-items:center;gap:7px 10px;flex-wrap:wrap;min-width:0;font-size:11px;font-weight:500}
+#work-calendar-panel .wc-notice-main strong{font-size:11.5px;white-space:nowrap}
+#work-calendar-panel .wc-notice-main>svg,#work-calendar-panel .wc-chevron{width:17px;height:17px;flex:none}
+#work-calendar-panel .wc-chevron{transition:transform .2s ease}
+#work-calendar-panel details[open]>.wc-chevron,#work-calendar-panel details[open]>summary .wc-chevron{transform:rotate(90deg)}
+#work-calendar-panel .wc-holiday-content,#work-calendar-panel .wc-gap-content{padding:8px 12px 11px;margin:0;border-top:1px solid #dce5f2}
+#work-calendar-panel .wc-gap-content p{margin:0 0 8px}
+#work-calendar-panel .wc-gap-content #wc-anomaly-list .wc-gap-date{display:inline-flex;align-items:center;background:#fff9;border:1px solid #e5d9bc;border-radius:7px;padding:5px 9px;font-size:11px;color:#73521c}
+#work-calendar-panel .wc-holiday-head{gap:8px}
+#work-calendar-panel .wc-holiday-head #wc-holiday-check{min-height:30px;height:30px;padding:0 10px;font-size:11px}
+@media(prefers-reduced-motion:reduce){#work-calendar-panel :is(.wc-refresh svg,.wc-chevron,.wc-notices summary){transition:none;animation:none}}
+@media(max-width:600px){#work-calendar-panel .wc-notice-main{gap:4px 7px}#work-calendar-panel .wc-heading{gap:5px}#work-calendar-panel .wc-actions{gap:6px}}
