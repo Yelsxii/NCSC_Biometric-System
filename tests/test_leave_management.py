@@ -335,7 +335,8 @@ def test_employee_withdraw_pending_cancellation(admin):
 def test_authorized_auto_cancellation_only_for_new_prestart_requests(admin,monkeypatch):
     from datetime import datetime,timezone
     from app import leave_management as lm
-    monkeypatch.setenv("LEAVE_AUTO_CANCEL_AFTER_7_DAYS","true")
+    monkeypatch.delenv("LEAVE_AUTO_CANCEL_AFTER_7_DAYS", raising=False)
+    assert lm.auto_cancellation_enabled()
     with closing(connect()) as con, con:
         code="auto-cancel-test"
         con.execute("INSERT INTO employees(employee_code,display_name,department) VALUES(?,?,?)",(code,"Test","Test"))
