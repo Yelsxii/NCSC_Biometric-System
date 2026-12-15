@@ -77,6 +77,11 @@ jobs:
         env:
           TEST_PYTHON: python
         run: node tests/women_special_leave_browser.cjs
+      - name: Check Adoption Leave employee filing, linked entitlement and HR review
+        if: success() || failure()
+        env:
+          TEST_PYTHON: python
+        run: node tests/adoption_browser.cjs
       - name: Check login, imports, activities and responsive layouts
         if: success() || failure()
         env:
