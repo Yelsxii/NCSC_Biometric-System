@@ -293,6 +293,19 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#wc-filing-panel [name=reference]').inputValue(),'QA reference');
     assert.equal(await page.locator('#wc-filing-panel [name=remarks]').inputValue(),'QA remarks');
     assert.ok(await page.locator('#wc-save').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#main-content').getBoundingClientRect().bottom),'Expanded coverage retains visible actions');
+    await page.waitForFunction(()=>{
+      const panel=document.querySelector('#wc-filing-panel'),ref=panel.querySelector('.wc-reference-card'),coverage=panel.querySelector('.wc-coverage-card');
+      return !ref.getAnimations().length&&Math.abs(ref.getBoundingClientRect().bottom-coverage.getBoundingClientRect().bottom)<=2;
+    });
+    const expandedRemarks=await page.locator('#wc-filing-panel').evaluate(el=>{
+      const field=el.querySelector('[name=remarks]'),card=el.querySelector('.wc-reference-card');
+      const note=el.querySelector('#wc-preview'),summary=el.querySelector('.wc-form-summary');
+      const previous=[...summary.children].filter(child=>child!==note&&child.getClientRects().length).at(-1);
+      return {height:field.getBoundingClientRect().height,bottomGap:card.getBoundingClientRect().bottom-field.getBoundingClientRect().bottom,noteGap:note.getBoundingClientRect().top-previous.getBoundingClientRect().bottom};
+    });
+    assert.ok(expandedRemarks.height>72&&expandedRemarks.bottomGap<=18,'Remarks fills the available reference card height');
+    assert.ok(expandedRemarks.noteGap>=0&&expandedRemarks.noteGap<=16,'Expanded coverage does not stretch summary content');
+
     await page.locator('#wc-department-trigger').click();
     await page.locator('#wc-department-menu [data-value="QA Department A"]').click();
     assert.equal(await page.locator('#wc-department-value').textContent(),'QA Department A');
