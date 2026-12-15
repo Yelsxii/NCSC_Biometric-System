@@ -392,3 +392,16 @@
 #wc-holiday-details .app-dialog-footer{padding:9px 16px;justify-content:space-between;background:#f8faff}
 #wc-holiday-details #wc-holiday-check{display:inline-flex;align-items:center;gap:6px}
 #wc-holiday-details [hidden]{display:none}
+
+/* Source check is a secondary toolbar action; regular data refresh stays by Today. */
+.workspace #work-calendar-panel .wc-actions{flex-wrap:wrap;justify-content:flex-end}
+.workspace #work-calendar-panel .wc-sync-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:123px;height:33px;min-height:33px;padding:0 11px;border:1px solid #dce6f4;border-radius:8px;background:#ffffffa0;color:#315b94;white-space:nowrap;transition:background .24s ease,color .24s ease,border-color .24s ease}
+.workspace #work-calendar-panel .wc-sync-action:not(:disabled):hover{background:#e0eafa;border-color:#c4d7f1;color:#244b82}
+.workspace #work-calendar-panel .wc-sync-icon{width:16px;height:16px;flex:none;transform-origin:center;transform-box:fill-box}
+.workspace #work-calendar-panel .wc-sync-action[aria-busy=true]{cursor:wait;opacity:1;background:#e0eafa;color:#315b94}
+.workspace #work-calendar-panel .wc-sync-action[aria-busy=true] .wc-sync-icon{animation:wc-refresh-spin 1s linear infinite}
+.workspace #work-calendar-panel .wc-sync-action:disabled:not([aria-busy=true]){opacity:.55;cursor:default}
+.workspace #work-calendar-panel .wc-month-head .wc-refresh{width:29px;height:29px;min-height:29px}
+.workspace #work-calendar-panel .wc-month-head .wc-refresh svg{width:16px;height:16px}
+#wc-holiday-details .app-dialog-footer{justify-content:flex-start}
+@media(prefers-reduced-motion:reduce){.workspace #work-calendar-panel .wc-sync-action,.workspace #work-calendar-panel .wc-sync-action[aria-busy=true] .wc-sync-icon{transition:none;animation:none}}
