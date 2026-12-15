@@ -190,6 +190,14 @@ def validate_new_request(leave_type, start, end, session, calculation, detail_op
         calculation["study_max_calendar_days"]=limit
         calculation["summary_label"]="Calendar duration"
         calculation["warnings"]=[w for w in calculation["warnings"] if w!="The selected date span is not an entitlement calculation. HR must verify the applicable leave period and chargeable days."]
+    if leave_type=="Special Leave Benefits for Women":
+        if session!="full":
+            raise ValueError("Select a continuous full-day recovery period. Refer exceptional arrangements to HR.")
+        if (end-start).days+1>60:
+            raise ValueError("Special Leave Benefits for Women allows up to sixty (60) calendar days per year. File additional medically required recovery under the applicable earned leave.")
+        calculation["summary_label"]="Calendar duration"
+        calculation["summary_days"]=(end-start).days+1
+        calculation["warnings"]=[w for w in calculation["warnings"] if w!="The selected date span is not an entitlement calculation. HR must verify the applicable leave period and chargeable days."]
     if leave_type=="10-Day VAWC Leave":
         if session!="full":
             raise ValueError("VAWC Leave is filed in full working days in this pilot. Contact authorized HR for exceptional arrangements.")
