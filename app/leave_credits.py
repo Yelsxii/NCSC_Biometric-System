@@ -763,7 +763,7 @@ CASE_BENEFITS = (
     ("other","Others"),
 )
 CASE_STATUS_PRIORITY={"ongoing":0,"scheduled":1,"pending":2,"recommended":3,
-                      "cancellation_requested":0,"cancellation_overdue":0,"void_pending":0,"period_ended":4,"utilization_confirmed":5,"needs_review":6,"returned":7,"disapproved":8,"cancelled":9,"deferred":9,"voided":9}
+                      "cancellation_requested":0,"void_pending":0,"period_ended":4,"utilization_confirmed":5,"needs_review":6,"returned":7,"disapproved":8,"cancelled":9,"deferred":9,"voided":9}
 
 def study_service_obligation(calculation,end_date,through):
     """Planning estimate only, based on CSC MC 21 s. 2004, Section III.
@@ -932,16 +932,6 @@ def case_benefits(con,code,year,*,through=None):
             from app.filing_void import void_state
             if case["status"]=="utilization_confirmed" and void_state(con,"leave",row["reference"],False)["void_requested"]:
                 case["status"]="void_pending"
-            elif case["status"]=="cancellation_requested" and outcome:
-                try:
-                    event=con.execute("""SELECT created_at FROM leave_application_events WHERE reference=? AND action='cancellation_requested' ORDER BY rowid DESC LIMIT 1""",(row["reference"],)).fetchone()
-                    stamp=datetime.fromisoformat(event["created_at"].replace("Z","+00:00"))
-                    if stamp.tzinfo is None:
-                        stamp=stamp.replace(tzinfo=timezone.utc)
-                    if datetime.now(timezone.utc)>=stamp+timedelta(days=7):
-                        case["status"]="cancellation_overdue"
-                except (ValueError,TypeError,AttributeError):
-                    pass
         if key=="study":
             try:
                 study_calc=json.loads(row["calculation_json"] or "{}")
