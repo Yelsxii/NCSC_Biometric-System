@@ -570,7 +570,7 @@ def maternity_filing_days(con,employee_code,start,end,today):
           ORDER BY e.id DESC LIMIT 1) AS last_outcome
         FROM leave_applications a JOIN leave_computations c ON c.reference=a.reference
         WHERE a.employee_code=? AND a.status='approval_recorded' AND a.start_date<? AND a.end_date>=?
-          AND a.leave_type IN ('Maternity Leave','Allocated Maternity Leave','Others','Paternity Leave','Solo Parent Leave','Special Privilege Leave','Wellness Leave','Special Emergency (Calamity) Leave','Study Leave','Mandatory/Forced Leave','Vacation Leave','10-Day VAWC Leave','Rehabilitation Privilege')""",(employee_code,end,start))
+          AND a.leave_type IN ('Maternity Leave','Allocated Maternity Leave','Others','Paternity Leave','Solo Parent Leave','Special Privilege Leave','Wellness Leave','Special Emergency (Calamity) Leave','Study Leave','Mandatory/Forced Leave','Vacation Leave','10-Day VAWC Leave','Rehabilitation Privilege','Special Leave Benefits for Women')""",(employee_code,end,start))
     for row in rows:
         if row["leave_type"]=="Others" and " ".join((row["details"] or "").split()).casefold() not in ("allocated maternity leave","wellness leave"):
             continue
@@ -613,6 +613,18 @@ def maternity_filing_days(con,employee_code,start,end,today):
                         status="confirmed" if row["used"] else "scheduled" if day>today else "approved"
                         # General DTR consumers must not receive the sensitive
                         # category, filing reference or supporting information.
+                        records.setdefault(day,[]).append({"status":status,"label":"Leave","session":"full"})
+                continue
+            if row["leave_type"]=="Special Leave Benefits for Women":
+                if not calc.get("women_verified"):
+                    continue
+                exact=calc.get("verified_utilization_dates") if row["used"] else calc.get("chargeable_dates")
+                if not isinstance(exact,list) or not exact or len(exact)!=len(set(exact)):
+                    continue
+                for day in exact:
+                    if row["start_date"]<=day<=row["end_date"] and start<=day<end:
+                        status="confirmed" if row["used"] else "scheduled" if day>today else "approved"
+                        # General attendance views do not need medical details or a sensitive filing reference.
                         records.setdefault(day,[]).append({"status":status,"label":"Leave","session":"full"})
                 continue
             if row["leave_type"]=="Rehabilitation Privilege":
