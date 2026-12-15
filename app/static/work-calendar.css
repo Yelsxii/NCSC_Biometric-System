@@ -515,3 +515,23 @@
 @media(max-width:850px){.workspace #wc-filing-panel .wc-form-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:440px){.workspace #wc-filing-panel .wc-weekday-picker{grid-template-columns:repeat(4,minmax(0,1fr))}.workspace #wc-filing-panel .wc-period-inputs{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.workspace #wc-filing-panel :is(.wc-weekday-picker label,#wc-employees label,#wc-employee-fields,#wc-weekday-fields){animation:none!important;transition:none!important}}
+
+/* Filing actions are a single right-aligned group; end-confirmation modal is unchanged. */
+.workspace #wc-filing-panel .wc-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 0 0;margin:0;flex-wrap:wrap}
+.workspace #wc-filing-panel .wc-footer #wc-cancel{margin:0;flex:0 0 auto;background:#f7f9fe;color:#52688a;border:1px solid #dce5f2;box-shadow:none}
+.workspace #wc-filing-panel .wc-footer #wc-cancel:not(:disabled):is(:hover,:focus-visible){background:#dbe7fa;border-color:#bdcfee;color:#244b9a}
+.workspace #wc-filing-panel .wc-footer #wc-save{margin:0;flex:0 0 auto}
+.workspace #wc-filing-panel .wc-footer :is(#wc-cancel,#wc-save){box-sizing:border-box;height:34px;min-height:34px;white-space:nowrap;align-self:center}
+.workspace #wc-filing-panel .wc-footer :is(#wc-cancel,#wc-save):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+.workspace #wc-filing-panel .wc-form-main,.workspace #wc-filing-panel .wc-form-side{align-content:start;gap:11px}
+.workspace #wc-filing-panel .wc-form-side .wc-coverage-card{margin:0}
+.workspace #wc-filing-panel .wc-form-summary{margin:0;align-content:start}
+@media(min-width:851px){
+ .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))){align-items:stretch}
+ .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))) :is(.wc-form-main,.wc-form-side){display:flex;flex-direction:column}
+ .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))) .wc-form-main>.wc-form-section:last-child{flex:1;display:flex;flex-direction:column}
+ .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))) .wc-form-main>.wc-form-section:last-child>.wc-grid{flex:1;display:flex;flex-direction:column}
+ .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))) .wc-form-main>.wc-form-section:last-child label:has(textarea){flex:1;display:flex;flex-direction:column}
+ .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))) .wc-form-main>.wc-form-section:last-child textarea{flex:1;min-height:50px}
+ .workspace #wc-filing-panel .wc-form-layout:not(:has(#wc-employee-fields:not([hidden]))) .wc-form-summary{flex:1}
+}
