@@ -8,7 +8,7 @@ const fmt=v=>v?new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short",day
 const timeMinute=v=>{const [h,m]=v.split(":").map(Number);return h*60+m};
 const duration=n=>Math.floor(n/60)+"h "+String(n%60).padStart(2,"0")+"m";
 const error=m=>{q("work-calendar-error").textContent=m||"";q("work-calendar-error").hidden=!m};
-let holidayBusy=false,holidayPoll=null,gapsExpanded=false,holidaysExpanded=false,historyExpanded=false,arrangementsExpanded=false;
+let holidayBusy=false,holidayPoll=null,sourceCheck=null,gapsExpanded=false,holidaysExpanded=false,historyExpanded=false,arrangementsExpanded=false;
 const displayDay=day=>new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short",day:"numeric",year:"numeric"}).format(new Date(day+"T00:00:00Z"));
 function openHolidayDetails(){
   if(session?.role!=="admin"||!data)return;
@@ -41,9 +41,17 @@ function renderOfficeHolidays(dates){
   more.setAttribute("aria-expanded",String(holidaysExpanded));
   more.textContent=holidaysExpanded?"Show less":"View all";more.setAttribute("aria-label",holidaysExpanded?"Show fewer holidays":"View all "+dates.length+" upcoming holidays");
 }
+function syncCheckButton(){
+  const h=data?.holidays,button=q("wc-holiday-check");
+  const checking=Boolean(sourceCheck)||h?.status?.state==="checking";
+  button.disabled=!h?.enabled||holidayBusy||checking;
+  button.setAttribute("aria-busy",String(checking));
+  button.querySelector("span").textContent=checking?"Checking…":"Check updates";
+  button.title=!h?.enabled?"Holiday source checking is disabled":"Check official holiday sources";
+}
 function renderHolidays(){
   const h=data.holidays;
-  if(!h)return;
+  if(!h){syncCheckButton();return;}
   const status=h.status||{},pending=h.review||[],upcoming=h.upcoming||[];
   const checked=status.last_success?new Intl.DateTimeFormat("en-PH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Manila"}).format(new Date(status.last_success)):"Not yet completed";
   q("wc-holiday-diagnostic").textContent=status.state==="checking"?"Checking official sources…":status.message||"No source check recorded.";
@@ -56,8 +64,7 @@ function renderHolidays(){
   // The declared office calendar remains usable even when public-source checks fail.
   q("wc-holiday-modal-state").textContent=summary.textContent;
   q("wc-holiday-modal-state").dataset.state=state;
-  q("wc-holiday-check").querySelector("span").textContent=holidayBusy||status.state==="checking"?"Checking…":"Check updates";
-  q("wc-holiday-check").disabled=!h.enabled||holidayBusy||status.state==="checking";
+  syncCheckButton();
   const holder=q("wc-holiday-pending");holder.replaceChildren();
   if(pending.length){
     const heading=document.createElement("h4");heading.textContent="For verification";holder.append(heading);
@@ -103,21 +110,32 @@ function holidayConfirm(record,action,item,actions){
   footer.append(back,confirm);prompt.append(copy,footer);actions.hidden=true;item.append(prompt);
 }
 async function checkHolidays(){
-  if(holidayBusy||session?.role!=="admin")return;
-  const account=session;holidayBusy=true;q("wc-holiday-check").disabled=true;
+  if(holidayBusy||sourceCheck||session?.role!=="admin"||!data?.holidays?.enabled)return;
+  const account=session,baseline=data.holidays.status||{},request={account};
+  sourceCheck=request;syncCheckButton();
+  clearTimeout(holidayPoll);
+  let attempts=0,sawChecking=false;
+  const finish=()=>{
+    if(sourceCheck!==request)return;
+    sourceCheck=null;syncCheckButton();
+  };
+  const poll=async()=>{
+    if(sourceCheck!==request)return;
+    if(session!==account||currentPage!=="work-calendar"){finish();return;}
+    const result=await load();
+    if(sourceCheck!==request)return;
+    const status=result?.holidays?.status;
+    if(status?.state==="checking")sawChecking=true;
+    const completed=status&&status.state!=="checking"&&(sawChecking||status.last_attempt!==baseline.last_attempt||status.state!==baseline.state);
+    if(completed){finish();return;}
+    if(++attempts>=60){finish();return;}
+    holidayPoll=setTimeout(poll,1500);
+  };
   try{
     await api("/api/work-calendar/holidays/check",{method:"POST",body:"{}"});
-    if(session===account)toast("Holiday source check requested.");
-    clearTimeout(holidayPoll);
-    let attempts=0;
-    const poll=async()=>{
-      if(session!==account||currentPage!=="work-calendar")return;
-      await load();
-      if(++attempts<30&&(attempts<3||data?.holidays?.status?.state==="checking"))holidayPoll=setTimeout(poll,2000);
-    };
-    holidayPoll=setTimeout(poll,1500);
-  }catch(e){if(session===account)toast(e.message,true);}
-  finally{holidayBusy=false;if(session===account&&currentPage==="work-calendar")await load();}
+    if(session!==account){finish();return;}
+    holidayPoll=setTimeout(poll,750);
+  }catch(e){if(session===account)toast(e.message,true);finish();}
 }
 function eventsForDay(day){
   const monthly=data?.monthly||{},events=[];
@@ -220,7 +238,7 @@ async function load(month=calendarMonth){
   if(session?.role!=="admin")return;
   const account=session,request=++refreshRequest,button=q("wc-refresh");
   button.disabled=true;button.setAttribute("aria-busy","true");
-  try{const next=await api("/api/work-calendar"+(typeof month==="string"?"?month="+encodeURIComponent(month):""),{cache:"no-store"});if(request!==refreshRequest||session!==account||currentPage!=="work-calendar")return;data=next;calendarMonth=next.monthly?.month||today().slice(0,7);render();}
+  try{const next=await api("/api/work-calendar"+(typeof month==="string"?"?month="+encodeURIComponent(month):""),{cache:"no-store"});if(request!==refreshRequest||session!==account||currentPage!=="work-calendar")return;data=next;calendarMonth=next.monthly?.month||today().slice(0,7);render();return next;}
   catch(e){if(request===refreshRequest&&session===account&&currentPage==="work-calendar")toast(e.message,true);}
   finally{if(request===refreshRequest){button.disabled=false;button.removeAttribute("aria-busy");}}
 }
