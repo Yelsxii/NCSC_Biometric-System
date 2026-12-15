@@ -60,3 +60,50 @@ def test_actual_continuous_recovery_and_early_return_do_not_post_ordinary_credit
             lm.complete_women(None,row,saved,lm.LeaveReview(action="confirm_utilization",utilization_verified=True,actual_dates=dates))
     with pytest.raises(HTTPException):
         lm.complete_women(None,row,saved,lm.LeaveReview(action="confirm_utilization",utilization_verified=True,authorized_unpaid_days=1))
+
+
+def test_slbw_form6_renders_original_dates_and_working_days(tmp_path, monkeypatch):
+    """Exercise the actual PDF writer against synthetic native-sized geometry."""
+    from io import BytesIO
+    from pathlib import Path
+    import reportlab
+    from reportlab.pdfgen import canvas
+    from pypdf import PdfReader
+    from app import leave_print as lp
+
+    for filename in ("blank.pdf", "checked.pdf"):
+        c = canvas.Canvas(str(tmp_path / filename), pagesize=(612, 936))
+        c.drawString(40, 900, "Original front")
+        c.showPage()
+        c.drawString(40, 900, "Original back")
+        c.showPage()
+        c.save()
+    slots = {"filed":[300,50,500,65], "department":[40,50,200,65],
+             "name":[40,90,300,107], "position":[320,90,500,107],
+             "dates":[40,200,310,214], "38":[320,150,550,165]}
+    layout = {"scale":.81, "slots":slots,
+              "checks":{"11":[40,130,48,138], "22":[40,270,48,278]}}
+    (tmp_path / "layout.json").write_text(json.dumps(layout), encoding="utf-8")
+    monkeypatch.setenv("LEAVE_ARIAL_BOLD_FONT", str(Path(reportlab.__file__).parent / "fonts" / "VeraBd.ttf"))
+    monkeypatch.setattr(lp, "_installed_position_slot", lambda *a: slots["position"])
+    monkeypatch.setattr(lp, "working_days_slot", lambda *a: [40,180,90,194])
+    row = {"reference":"LV-FICTIONAL", "filed_at":"2026-11-01T00:00:00Z",
+           "department":"AFS", "employee_name":"Fictional Tester", "position":"Officer",
+           "leave_type":KIND, "start_date":"2026-11-13", "end_date":"2026-11-16",
+           "session":"full", "commutation":"not_requested", "details":"Synthetic certification",
+           "calculation":{"summary_days":4,"working_days":2,"chargeable_dates":["2026-11-13","2026-11-16"]}}
+    pdf, warnings = lp.build_leave_pdf(row, tmp_path)
+    pages = PdfReader(BytesIO(pdf)).pages
+    assert len(pages) == 2
+    front = pages[0].extract_text()
+    assert "Original front" in front
+    assert "Original back" in pages[1].extract_text()
+    assert "Nov 13, 2026 - Nov 16, 2026" in front
+    assert "Synthetic certification" in front
+    assert "2" in front.splitlines()
+    assert not warnings
+    # A later utilization outcome must not rewrite original Section 6.C.
+    changed = dict(row, calculation=dict(row["calculation"], verified_utilization_days=1,
+                   verified_utilization_dates=["2026-11-13"], women_early_return=True))
+    revised, _ = lp.build_leave_pdf(changed, tmp_path)
+    assert PdfReader(BytesIO(revised)).pages[0].extract_text() == front
