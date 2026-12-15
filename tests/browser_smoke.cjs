@@ -134,8 +134,12 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.locator('[data-page="work-calendar"]').click();
     await page.locator('#wc-refresh:enabled').waitFor();
     await page.locator('#wc-holiday-summary').filter({hasNotText:'Loading holiday status'}).waitFor();
-    assert.equal(await page.locator('#work-calendar-panel .wc-kpi').count(),0);
-    assert.equal(await page.locator('#wc-holiday-details').getAttribute('open'),null);
+    assert.equal(await page.locator('#work-calendar-panel .wc-metric').count(),2);
+    assert.equal(await page.locator('#wc-holiday-details').isVisible(),false);
+    assert.equal(await page.locator('#wc-holiday-view').getAttribute('aria-expanded'),'false');
+    await page.locator('#wc-holiday-view').click();
+    assert.equal(await page.locator('#wc-holiday-details').isVisible(),true);
+    await page.locator('#wc-holiday-view').click();
     assert.equal(await page.locator('#wc-holiday-check').isVisible(),false);
     assert.ok(await page.locator('#wc-new').evaluate(el=>getComputedStyle(el,'::before').backgroundImage.includes('radial-gradient')),'Calendar uses shared leave liquid action');
     await Promise.all([
@@ -145,6 +149,10 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.locator('#wc-refresh:enabled').waitFor();
     await page.locator('#wc-new').click();
     await page.locator('#work-calendar-dialog[open]').waitFor();
+    assert.equal(await page.locator('#wc-summary-kind').textContent(),'Work suspension');
+    await page.locator('#work-calendar-form select[name=kind]').selectOption('schedule');
+    assert.equal(await page.locator('#wc-summary-kind').textContent(),'Modified schedule');
+    assert.equal(await page.locator('#wc-schedule-fields').isVisible(),true);
     await page.locator('#wc-close').click();
     await page.locator('#work-calendar-dialog').waitFor({state:'hidden'});
     await page.locator('[data-page="employees"]').click();
