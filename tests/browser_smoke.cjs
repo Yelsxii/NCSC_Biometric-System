@@ -221,6 +221,13 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#wc-start-date-trigger').isVisible(),true);
     assert.equal(await page.locator('#wc-summary-duration').textContent(),'1 calendar day');
     assert.equal(await page.locator('#wc-summary-kind').textContent(),'Work suspension');
+    assert.ok(await page.locator('.wc-form-side').evaluate(el=>el.firstElementChild.classList.contains('wc-coverage-card')),'Coverage precedes the summary');
+    const filingButtons=await page.locator('#wc-filing-panel .wc-footer').evaluate(el=>{
+      const a=el.querySelector('#wc-cancel').getBoundingClientRect(),b=el.querySelector('#wc-save').getBoundingClientRect(),r=el.getBoundingClientRect();
+      return {gap:b.left-a.right,top:Math.abs(a.top-b.top),height:Math.abs(a.height-b.height),right:r.right-b.right};
+    });
+    assert.ok(filingButtons.gap>=0&&filingButtons.gap<=16&&filingButtons.top<=1&&filingButtons.height<=1&&filingButtons.right<=16,'Cancel and Save are adjacent, aligned and right positioned');
+
     await page.locator('#wc-kind-trigger').click();
     await page.locator('#wc-kind-menu [data-value=schedule]').click();
     assert.equal(await page.locator('#wc-summary-kind').textContent(),'Modified schedule');
