@@ -145,6 +145,15 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#wc-holiday-check').isVisible(),false);
     const monthLabel=await page.locator('#wc-month-label').textContent();
     assert.ok(await page.locator('#wc-month-grid button').count()>=28);
+    for(const id of ['wc-gap-more','wc-holiday-more','wc-arrangement-more','wc-holiday-view']){
+      assert.equal(await page.locator('#'+id).evaluate(el=>Boolean(el.closest('header.wc-section-head'))),true,'Calendar expansion belongs in card header');
+    }
+    const compactDayHeight=await page.locator('#wc-month-grid button').first().evaluate(el=>el.getBoundingClientRect().height);
+    assert.ok(compactDayHeight<=45,'Calendar cells are compact');
+    await page.locator('#wc-holiday-view').click();
+    const expandedDayHeight=await page.locator('#wc-month-grid button').first().evaluate(el=>el.getBoundingClientRect().height);
+    assert.ok(Math.abs(expandedDayHeight-compactDayHeight)<=1,'Opening holiday updates must not stretch calendar rows');
+    await page.locator('#wc-holiday-view').click();
     await Promise.all([
       page.waitForResponse(r=>new URL(r.url()).pathname==='/api/work-calendar'&&r.ok()),
       page.locator('#wc-month-next').click()
