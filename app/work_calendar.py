@@ -160,7 +160,9 @@ def work_plan(rules,code,day,holiday=False):
                 suspended.append((lo,hi))
     suspended = intersection(scheduled,suspended)
     required = subtract_ranges(scheduled,suspended)
-    wfh = any(r["kind"]=="wfh" and day.weekday() in r["config"]["weekdays"] for r in matches)
+    # WFH changes the location/evidence of required work, not the duty calendar.
+    # Retain matching orders in rules even when no work is required that day.
+    wfh = bool(required) and any(r["kind"]=="wfh" and day.weekday() in r["config"]["weekdays"] for r in matches)
     return {"rules":[{"id":r["id"],"kind":r["kind"],"reference":r["reference"]} for r in matches],
         "scheduled":scheduled,"required":required,"suspended":suspended,"wfh":wfh,
         "modified":bool(plan),"required_minutes":duration(required),"suspended_minutes":duration(suspended)}
