@@ -656,7 +656,7 @@ _cancel_worker = None
 
 
 def auto_cancellation_enabled():
-    return os.getenv("LEAVE_AUTO_CANCEL_AFTER_7_DAYS","false").strip().lower() in ("true","1","yes")
+    return os.getenv("LEAVE_AUTO_CANCEL_AFTER_7_DAYS","true").strip().lower() in ("true","1","yes")
 
 
 def auto_cancellation_safe(row, now, deadline):
