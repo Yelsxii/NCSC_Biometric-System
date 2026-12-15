@@ -913,7 +913,20 @@ def case_benefits(con,code,year,*,through=None):
                     case["working_days_provisional"]=rehab.get("working_days_provisional",True)
             case["no_ordinary_credit_charge"]=True
             case["rehabilitation_selected_dates"]=rehab.get("rehabilitation_selected_dates")
-        if key in ("study","rehabilitation"):
+        if key=="women":
+            try:
+                info=json.loads(row["calculation_json"] or "{}")
+            except (TypeError,ValueError):
+                info={}
+            if status=="approval_recorded":
+                if not info.get("women_verified"):
+                    case["needs_verification"]=True
+                    if case["status"] not in ("cancellation_requested","utilization_confirmed"):
+                        case["status"]="needs_review"
+                else:
+                    case["working_days"]=info.get("verified_utilization_days",info.get("working_days"))
+                    case["women_early_return"]=bool(info.get("women_early_return"))
+        if key in ("study","rehabilitation","women"):
             # Match the authoritative filing lifecycle. Never treat a completed
             # contract as a new annual grant or an unverified balance.
             from app.filing_void import void_state
@@ -945,9 +958,11 @@ def case_benefits(con,code,year,*,through=None):
     # Reuse the authoritative annual VAWC engine instead of duplicating the
     # accounting in the Credits register. The import is local to avoid a
     # module initialization cycle with leave_management.
-    from app.leave_management import vawc_record_context
+    from app.leave_management import vawc_record_context, women_annual_context
     groups["vawc"]["annual_context"]=vawc_record_context(con,code,year)
     groups["vawc"]["year_ended"]=year<through.year
+    groups["women"]["annual_context"]=women_annual_context(con,code,year)
+    groups["women"]["year_ended"]=year<through.year
     groups["study"]["lifetime"]=True
     rehab=groups["rehabilitation"]
     rehab["lifetime"]=True
