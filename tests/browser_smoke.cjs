@@ -141,6 +141,20 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#wc-holiday-details').isVisible(),true);
     await page.locator('#wc-holiday-view').click();
     assert.equal(await page.locator('#wc-holiday-check').isVisible(),false);
+    const monthLabel=await page.locator('#wc-month-label').textContent();
+    assert.ok(await page.locator('#wc-month-grid button').count()>=28);
+    await Promise.all([
+      page.waitForResponse(r=>new URL(r.url()).pathname==='/api/work-calendar'&&r.ok()),
+      page.locator('#wc-month-next').click()
+    ]);
+    await page.waitForFunction(previous=>document.querySelector('#wc-month-label').textContent!==previous,monthLabel);
+    await page.locator('#wc-month-grid button').first().click();
+    assert.equal(await page.locator('#wc-month-grid button[aria-pressed=true]').count(),1);
+    await Promise.all([
+      page.waitForResponse(r=>new URL(r.url()).pathname==='/api/work-calendar'&&r.ok()),
+      page.locator('#wc-month-today').click()
+    ]);
+    await page.waitForFunction(previous=>document.querySelector('#wc-month-label').textContent===previous,monthLabel);
     // The page must scroll by a real mouse wheel over both dashboard columns.
     await page.setViewportSize({width:1440,height:500});
     await page.locator('#wc-holiday-view').click();
