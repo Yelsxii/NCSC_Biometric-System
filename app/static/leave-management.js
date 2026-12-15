@@ -856,9 +856,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const linked=adoptionCase(),ctx=quoteResult?.adoption_context,plan=adoptionPlan(),estimate=quoteResult?.adoption_planning;
       text("lc-employee-heading","Case-based entitlement");
       text("lc-employee-year","");
-      text("lc-employee-balance-label","Available before filing");
-      text("lc-employee-charge-label","Requested "+(linked?.unit||plan?.unit||"calendar")+" days");
-      text("lc-employee-balance-label",linked?"Available before filing":"Standard entitlement (subject to HR verification)");
+      text("lc-employee-charge-label","Requested days");
+      text("lc-employee-balance-label",linked?"Available before filing":"Standard entitlement");
       text("lc-employee-balance",linked?adjustmentDays(ctx?.remaining??linked.remaining):plan?adjustmentDays(plan.limit):"HR review");
       const requested=linked?ctx?.requested:estimate?.requested;
       text("lc-employee-charge",Number.isFinite(requested)?adjustmentDays(requested):"—");
@@ -867,7 +866,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       text("lc-employee-reserved-value",linked?adjustmentDays(ctx?.reserved??linked.reserved):"—");
       $("lc-forced-summary").hidden=true;
       panel.setAttribute("aria-label","Case-based entitlement. Applicable duration and prior use require HR verification.");
-      for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",!linked&&id!=="lc-employee-charge");}
+      for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",/^(?:HR review|—|…)$/.test(node.textContent));}
       return;
     }
     if(women){
@@ -2085,8 +2084,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     text("leave-solo-parent-summary-label",soloCtx?.verified?"Remaining leave days":"Estimated remaining days");
     text("leave-solo-parent-remaining",(soloParent||spl||wellness)&&soloCtx?remainingWorkingDaysText(soloCtx.remaining):"—");
     renderCreditSummary(d.leave_type);
-    text("leave-summary-secondary-label",women?"Annual maximum":rehab?"Maximum privilege":adoption?"Entitlement basis":"Commutation");
-    text("leave-summary-commutation",women?"60 calendar days":rehab?"Up to 6 months":adoption?"Case-based":d.commutation==="requested"?"Requested":"Not requested");
+    const adoptionCalendar=adoption&&adoptionUnit()==="calendar";
+    const adoptionWorking=adoptionCalendar&&!quoteResult?.error?(quoteResult?.working_days??quoteResult?.working_days_estimate):null;
+    text("leave-summary-secondary-label",women?"Annual maximum":rehab?"Maximum privilege":adoptionCalendar?(quoteResult?.working_days_provisional?"Estimated working days":"Working days applied for"):adoption?"Entitlement basis":"Commutation");
+    text("leave-summary-commutation",women?"60 calendar days":rehab?"Up to 6 months":adoptionCalendar?(quotePending?"…":Number.isFinite(adoptionWorking)?String(adoptionWorking):"—"):adoption?"Per adoption case":d.commutation==="requested"?"Requested":"Not requested");
     $("leave-submit").disabled=busy||!identity()||!allowedTypes().includes(d.leave_type)||!valid||!calculated||![...form.elements].every(el=>!el.willValidate||el.validity.valid);refreshLeaveProgress();refreshPickers();
   }
   if(form){
