@@ -270,7 +270,7 @@ function sync(){
       const exc=Math.max(0,Math.min(720,b)-Math.max(480,a))+Math.max(0,Math.min(1020,b)-Math.max(780,a));
       msg=b>a?"Standard 8–5 schedule: "+duration(exc)+" excused; "+duration(480-exc)+" required.":"End time must be later than start time.";
     }
-  }else if(susp)msg="Full-day coverage. Actual recorded punches are retained.";
+  }else if(susp)msg="Actual biometric records are retained.";
   else if(schedule){const [a,b,c,d]=["work_start","break_start","break_end","work_end"].map(n=>timeMinute(f[n].value));if(a<b&&b<=c&&c<d)msg=duration((b-a)+(d-c))+" scheduled per selected working day.";}
   else msg="Alternative attendance evidence requires HR verification.";
   q("wc-preview").textContent=msg;
