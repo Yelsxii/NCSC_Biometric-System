@@ -491,7 +491,12 @@
 .workspace #wc-filing-panel .wc-weekday-picker label{display:flex;position:relative;justify-content:center;align-items:center;min-width:0;gap:4px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;min-height:30px;font-size:11px;font-weight:600;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
 .workspace #wc-filing-panel .wc-weekday-picker label:has(input:checked){background:#e4edfc;border-color:#b9cdec;color:#244b9a}
 .workspace #wc-filing-panel .wc-weekday-picker label:hover{border-color:#93add3}
-.workspace #wc-filing-panel .wc-weekday-picker input{position:absolute;width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;opacity:0}
+.workspace #wc-filing-panel .wc-weekday-picker input.wc-weekday-input{position:absolute;inset:auto;clip-path:inset(50%);width:1px;height:1px;min-width:0;min-height:0;margin:0;padding:0;border:0;opacity:0;animation:none;pointer-events:none}
+.workspace #wc-filing-panel .wc-weekday-picker input.wc-weekday-input::before,.workspace #wc-filing-panel .wc-weekday-picker input.wc-weekday-input::after{content:none}
+.workspace #wc-filing-panel .wc-weekday-picker label>span{pointer-events:none;line-height:1.2}
+.workspace #wc-filing-panel .wc-weekday-picker label{background:#f7f9fc;border-color:#dce5f2;color:#637792;font-weight:600}
+.workspace #wc-filing-panel .wc-weekday-picker label:has(input:checked){background:#e0ebfc;border-color:#a9c0e6;color:#244b9a;font-weight:650}
+.workspace #wc-filing-panel .wc-weekday-picker label:has(input:not(:checked)):hover{background:#edf3fb;border-color:#a9c0e6;color:#315b94}
 .workspace #wc-filing-panel .wc-weekday-picker label:has(input:focus-visible){outline:2px solid #7295ce;outline-offset:1px}
 .workspace #wc-filing-panel .wc-coverage-card{min-width:0}
 .workspace #wc-filing-panel .wc-employee-selection{display:grid;gap:7px;border-top:1px solid #dce5f2;margin-top:10px;padding-top:10px}
