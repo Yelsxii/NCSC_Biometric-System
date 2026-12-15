@@ -311,9 +311,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       NCSCPickerPosition.place(triggers.get(active),menu);
     }
     function close(restore=false){
-      const trigger=triggers.get(active);
+      const trigger=triggers.get(active),workCalendarDate=active?.id.startsWith("wc-");
       if(isOpen())menu.hidePopover();
       NCSCPickerPosition.release(menu);
+      if(workCalendarDate&&menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
       for(const b of triggers.values())b.setAttribute("aria-expanded","false");
       active=null;if(restore&&trigger&&!trigger.disabled)trigger.focus({preventScroll:true});
     }
@@ -382,10 +383,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       closePickers();active=input;draft=input.value;multiDraft=multi()?[...paternitySelectedDates]:[];
       if(workOnly()){calendarEpoch++;workingMonths=new Map();}
       month=new Date((draft||input.min&&input.name==="end_date"&&input.min!=="2000-01-01"&&input.min||currentDay()).slice(0,7)+"-01T00:00:00Z");
-      const reportDate=input.id.startsWith("leave-report-");
-      if(reportDate){const host=input.closest("dialog");if(menu.parentNode!==host)host.append(menu);}
+      const reportDate=input.id.startsWith("leave-report-"),workCalendarDate=input.id.startsWith("wc-");
+      // A popover inside a closed credit-settings dialog is not interactive.
+      // Host the shared picker in the active filing panel while choosing work dates.
+      const host=workCalendarDate?input.closest("#wc-filing-panel"):reportDate?input.closest("dialog"):null;
+      if(host){if(menu.parentNode!==host)host.append(menu);}
       else if(menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
-      nav.reset();$("leave-picker-title").textContent=multi()?(form.elements.leave_type.value==="Adoption Leave"&&adoptionUnit()==="calendar"?"Select calendar dates":"Select working dates"):input.id==="leave-paternity-maternity-end"?"Select maternity leave end":input.id==="leave-paternity-date"?"Select delivery date":input.id==="leave-calamity-date"?(form?.elements.leave_type.value==="Special Leave Benefits for Women"?"Select surgery date":form?.elements.leave_type.value==="Rehabilitation Privilege"?"Select accident date":"Select calamity date"):customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
+      nav.reset();$("leave-picker-title").textContent=multi()?(form.elements.leave_type.value==="Adoption Leave"&&adoptionUnit()==="calendar"?"Select calendar dates":"Select working dates"):input.id==="leave-paternity-maternity-end"?"Select maternity leave end":input.id==="leave-paternity-date"?"Select delivery date":input.id==="leave-calamity-date"?(form?.elements.leave_type.value==="Special Leave Benefits for Women"?"Select surgery date":form?.elements.leave_type.value==="Rehabilitation Privilege"?"Select accident date":"Select calamity date"):workCalendarDate?(input.name==="start_date"?"Select effective from":"Select effective through"):customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
       render();menu.showPopover();NCSCPickerPosition.place(triggers.get(input),menu,{reveal:true});triggers.get(input).setAttribute("aria-expanded","true");
       (menu.querySelector(".aja-calendar-days [aria-pressed=true]:not(:disabled)")||menu.querySelector(".aja-calendar-days button:not(:disabled)"))?.focus({preventScroll:true});
     }
@@ -417,6 +421,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     document.addEventListener("pointerdown",e=>{if(isOpen()&&!menu.contains(e.target)&&![...triggers.values()].some(b=>b.contains(e.target)))close();},true);
     menu.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();if(!nav.back())close(true);}else if(e.key==="Tab"){close(true);}});
     (scrollContainer||form.querySelector(".aja-form-body")).addEventListener("scroll",()=>{if(isOpen())place();},{passive:true});
+    if(customInputs&&inputs.some(input=>input.id.startsWith("wc-"))){
+      const workBody=$("work-calendar-form")?.querySelector(".wc-body");
+      workBody?.addEventListener("scroll",()=>{if(active?.id.startsWith("wc-")&&isOpen())place();},{passive:true});
+    }
     refresh();return {refresh,close};
   }
   function setBusy(value){busy=value;leaveSelection?.sync();dialog.querySelectorAll("button,input,textarea,select").forEach(b=>b.disabled=value);if(admin){updateReviewActions();syncOutcomeActions();if(!value){dialog.querySelector(".filing-void-review")?.syncVoidReview?.();if(!dialog.open)refreshCreditAfterLeave();}}syncLeavePreviewControls();if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}
