@@ -217,6 +217,15 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.unroute(/\/api\/work-calendar(?:\/holidays\/check|\?.*|$)/,sourceRoute);
     await page.locator('#wc-new').click();
     await page.locator('#wc-filing-panel').waitFor({state:'visible'});
+    const filingTransition=await page.locator('#wc-filing-panel').evaluate(el=>{
+      const name=getComputedStyle(el).animationName;
+      const stylesheet=[...document.styleSheets].find(sheet=>sheet.href?.includes('/static/work-calendar.css'));
+      const rule=[...(stylesheet?.cssRules||[])].find(rule=>rule.name==='wc-filing-fade');
+      return {name,frames:[...(rule?.cssRules||[])].map(frame=>({opacity:frame.style.opacity,transform:frame.style.transform,translate:frame.style.translate}))};
+    });
+    assert.equal(filingTransition.name,'wc-filing-fade');
+    assert.equal(filingTransition.frames.length,2);
+    assert.ok(filingTransition.frames.every(frame=>!frame.transform&&!frame.translate),'Opening the filing page only fades, without movement');
     assert.equal(await page.locator('#work-calendar-dialog[open]').count(),0);
     assert.equal(await page.locator('#work-calendar-panel').isVisible(),false);
     assert.equal(await page.locator('#wc-filing-back').isVisible(),true);
