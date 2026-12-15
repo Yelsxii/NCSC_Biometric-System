@@ -772,8 +772,8 @@ def update_attendance_calendar(date: str, payload: CalendarInput, request: Reque
 # ── Streamlined employee records ─────────────────────────────────────────────
 
 @app.get("/api/work-calendar")
-def get_work_calendar(user: dict = Depends(require_admin)):
-    return calendar_data()
+def get_work_calendar(month: str | None = None, user: dict = Depends(require_admin)):
+    return calendar_data(month)
 
 
 @app.post("/api/work-calendar/holidays/check")
