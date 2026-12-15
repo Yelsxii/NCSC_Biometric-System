@@ -363,3 +363,32 @@
 @media(prefers-reduced-motion:reduce){#work-calendar-panel .wc-header-link{transition:none}}
 /* Explicitly honor hidden on moved header controls. */
 #work-calendar-panel .wc-header-link[hidden]{display:none}
+
+/* Holiday review uses the shared modal shell, independent of dashboard height. */
+#wc-holiday-details{width:min(480px,calc(100vw - 28px));border-radius:13px}
+#wc-holiday-details .app-dialog-head{position:relative;align-items:center;padding:13px 52px 12px 16px;gap:8px}
+#wc-holiday-details .app-dialog-head h2{font-size:15px}
+#wc-holiday-details .app-dialog-head p{font-size:11px;margin-top:3px}
+#wc-holiday-details .preview-close{position:absolute;top:10px;right:12px}
+#wc-holiday-details .app-dialog-body{display:grid;gap:10px;padding:12px 16px;background:#edf3fa;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+#wc-holiday-details .app-dialog-body::-webkit-scrollbar{display:block;width:6px}
+#wc-holiday-details .app-dialog-body::-webkit-scrollbar-thumb{background:#b8c6dd;border-radius:999px}
+#wc-holiday-details :is(.wc-source-status,.wc-review-section,.wc-source-provenance){background:#ffffffa0;border:1px solid #fff;border-radius:9px;padding:10px 12px;min-width:0}
+#wc-holiday-details .wc-holiday-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#wc-holiday-details :is(h3,.wc-holiday-head>strong){font-size:12px;font-weight:650;color:#263b60;margin:0}
+#wc-holiday-details .wc-state{font-size:10.5px;font-weight:650;border-radius:6px;padding:4px 7px;background:#e7eef8;color:#526781}
+#wc-holiday-details .wc-state[data-state=updated]{background:#dcefe5;color:#32664e}
+#wc-holiday-details .wc-state:is([data-state=review],[data-state=attention]){background:#f5ebd5;color:#805c22}
+#wc-holiday-details p{font-size:11px;color:#526781;line-height:1.5;margin:7px 0;overflow-wrap:anywhere}
+#wc-holiday-details .wc-holiday-sources,#wc-holiday-details .wc-holiday-source-row{display:flex;gap:5px 12px;flex-wrap:wrap;font-size:11px}
+#wc-holiday-details a{color:#315b94;text-decoration:underline;text-underline-offset:2px}
+#wc-holiday-details .wc-review-empty{margin-bottom:0;color:#657992}
+#wc-holiday-details .wc-holiday-item{border-top:1px solid #dce5f2;margin-top:9px;padding-top:9px;font-size:11px}
+#wc-holiday-details .wc-holiday-item>strong{font-size:12px;color:#263b60}
+#wc-holiday-details #wc-holiday-pending>h4{display:none}
+#wc-holiday-details .wc-holiday-active{font-size:11px;margin-top:7px}
+#wc-holiday-details .wc-holiday-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:8px}
+#wc-holiday-details .wc-holiday-confirm{padding:8px;background:#e5edf9;border-radius:8px;margin-top:7px}
+#wc-holiday-details .app-dialog-footer{padding:9px 16px;justify-content:space-between;background:#f8faff}
+#wc-holiday-details #wc-holiday-check{display:inline-flex;align-items:center;gap:6px}
+#wc-holiday-details [hidden]{display:none}
