@@ -185,3 +185,18 @@ def test_adoption_form6_renders_original_dates_and_working_days(tmp_path, monkey
     assert "Nov 9, 13, 2026" in selected_front
     assert "2" in selected_front.splitlines()
     assert not warnings
+
+
+def test_adoption_standard_planning_defaults():
+    from datetime import date
+    first=date(2026,11,9)
+    primary=lm.adoption_planning_calculation("Primary adoptive parent",first,date(2027,1,7),{"calendar_days":60})
+    assert primary["adoption_planning"]=={"claimant":"primary","unit":"calendar","limit":60,"requested":60,"estimated_remaining":0,"verified":False}
+    with pytest.raises(ValueError):
+        lm.adoption_planning_calculation("Primary adoptive parent",first,first,{"calendar_days":1})
+    spouse=lm.adoption_planning_calculation("Eligible spouse",first,date(2026,11,11),{"calendar_days":3,"chargeable_dates":["2026-11-09","2026-11-11"],"adoption_selected_dates":["2026-11-09","2026-11-11"]})
+    assert spouse["adoption_planning"]["unit"]=="working"
+    assert spouse["adoption_planning"]["estimated_remaining"]==5
+    with pytest.raises(ValueError):
+        lm.adoption_planning_calculation("Eligible spouse",first,date(2026,11,11),{"calendar_days":3,"chargeable_dates":["2026-11-09"],"adoption_selected_dates":["2026-11-09","2026-11-11"]})
+    assert lm.LeaveInput(leave_type=KIND,detail_option="Eligible spouse",start_date="2026-11-09",end_date="2026-11-11",adoption_dates=["2026-11-09","2026-11-11"]).adoption_dates

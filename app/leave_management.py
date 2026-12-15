@@ -48,7 +48,16 @@ def check_filing_eligibility(con, code, leave_type):
 def allocation_claim(leave_type, details):
     return leave_type == "Others" and " ".join(details.split()).casefold() == ALLOCATION_LABEL.casefold()
 
+# Standard NCSC pilot planning defaults (CSC MC 5 s. 2021; counting
+# interpretations require authorized confirmation). Historical signed case
+# authorizations are not rewritten or treated as annual credits.
+ADOPTION_DEFAULTS = {
+    "Primary adoptive parent": ("primary", "calendar", 60),
+    "Eligible spouse": ("spouse", "working", 7),
+}
+
 DETAIL_OPTIONS = {
+    "Adoption Leave": tuple(ADOPTION_DEFAULTS),
     "Maternity Leave": tuple(MATERNITY_BASES),
     "Vacation Leave": ("Within the Philippines", "Abroad"),
     "Special Privilege Leave": ("Within the Philippines", "Abroad"),
@@ -101,7 +110,7 @@ class LeaveInput(BaseModel):
         if self.adoption_case_ref is not None and self.leave_type!="Adoption Leave":
             raise ValueError("A linked adoption case applies only to Adoption Leave.")
         if self.adoption_dates is not None:
-            if self.leave_type!="Adoption Leave" or not self.adoption_case_ref or self.session!="full":
+            if self.leave_type!="Adoption Leave" or (not self.adoption_case_ref and self.detail_option!="Eligible spouse") or self.session!="full":
                 raise ValueError("Select individual dates only for a verified intermittent Adoption Leave case.")
             validate_adoption_dates(self.start_date,self.end_date,self.adoption_dates)
         if self.leave_type=="10-Day VAWC Leave":
@@ -175,7 +184,7 @@ class LeaveInput(BaseModel):
         elif self.solo_parent_dates is not None:
             raise ValueError("These selected dates apply only to Solo Parent Leave.")
         options = DETAIL_OPTIONS.get(self.leave_type, ())
-        if ((options and self.detail_option not in options and not (self.leave_type == "Maternity Leave" and not self.detail_option))
+        if ((options and self.detail_option not in options and not (self.leave_type in ("Maternity Leave","Adoption Leave") and not self.detail_option))
                 or (not options and self.detail_option)):
             raise ValueError("Select the applicable leave details.")
         if self.leave_type=="Rehabilitation Privilege":
@@ -604,7 +613,7 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
         try:
             effective = effective_leave_type(leave_type,details)
             if adoption_dates is not None:
-                if effective!="Adoption Leave" or not adoption_case_ref or not employee_code or session!="full":
+                if effective!="Adoption Leave" or (not adoption_case_ref and detail_option!="Eligible spouse") or not employee_code or session!="full":
                     raise ValueError("Select individual dates only for a verified intermittent Adoption Leave case.")
                 validate_adoption_dates(start_date,end_date,adoption_dates)
             if vawc_dates is not None and (effective!="10-Day VAWC Leave" or employee_code is None):
@@ -643,6 +652,11 @@ def quote_leave(leave_type,start_date,end_date,session,detail_option="",allocate
                 if adoption_dates is not None:
                     calculation=adoption_exact_calculation(con,employee_code,start_date,end_date,adoption_dates)
                 calculation=linked_adoption_calculation(con,employee_code,adoption_case_ref,start_date,end_date,calculation)
+                validate_linked_adoption_claimant(detail_option,calculation)
+            elif effective=="Adoption Leave":
+                if adoption_dates is not None:
+                    calculation=adoption_exact_calculation(con,employee_code,start_date,end_date,adoption_dates)
+                calculation=adoption_planning_calculation(detail_option,start_date,end_date,calculation)
             if effective==WOMEN_LEAVE:
                 calculation=women_calculation(con,employee_code,start_date,end_date,session,women_surgery_date)
             elif women_surgery_date is not None:
@@ -1502,6 +1516,11 @@ def _submit_leave_in_transaction(con,payload,user):
             if payload.adoption_dates is not None:
                 calculation=adoption_exact_calculation(con,code,payload.start_date,payload.end_date,payload.adoption_dates)
             calculation=linked_adoption_calculation(con,code,payload.adoption_case_ref,payload.start_date,payload.end_date,calculation)
+            validate_linked_adoption_claimant(payload.detail_option,calculation)
+        elif effective=="Adoption Leave":
+            if payload.adoption_dates is not None:
+                calculation=adoption_exact_calculation(con,code,payload.start_date,payload.end_date,payload.adoption_dates)
+            calculation=adoption_planning_calculation(payload.detail_option,payload.start_date,payload.end_date,calculation)
         if effective==WOMEN_LEAVE:
             calculation=women_calculation(con,code,payload.start_date,payload.end_date,payload.session,payload.women_surgery_date)
         if effective=="Rehabilitation Privilege":
@@ -1927,6 +1946,33 @@ def verify_women(con,row,saved):
     return dict(fresh,women_verified=True)
 
 
+def adoption_planning_calculation(detail,first,last,calc):
+    """Validate standard declared claims, without granting or certifying eligibility."""
+    if not detail:  # Legacy callers/filings still require case-specific HR verification.
+        return calc
+    if detail not in ADOPTION_DEFAULTS:
+        raise ValueError("Select the applicable Adoption Leave claimant.")
+    claimant,unit,limit=ADOPTION_DEFAULTS[detail]
+    selected=calc.get("adoption_selected_dates")
+    if claimant=="primary":
+        if selected is not None or calc["calendar_days"]!=limit:
+            raise ValueError("The standard primary adoption filing covers sixty (60) continuous calendar days. Refer exceptional authorizations to HR.")
+        requested=limit
+    else:
+        working=calc.get("chargeable_dates") or []
+        if selected is not None and set(selected)!=set(working):
+            raise ValueError("Select only scheduled working dates.")
+        if first.isoformat() not in working or last.isoformat() not in working or not 1<=len(working)<=limit:
+            raise ValueError("Select up to seven (7) working days for the standard eligible spouse benefit.")
+        requested=len(working)
+    return dict(calc,adoption_planning={"claimant":claimant,"unit":unit,"limit":limit,"requested":requested,"estimated_remaining":limit-requested,"verified":False})
+
+
+def validate_linked_adoption_claimant(detail,calc):
+    if detail and (detail not in ADOPTION_DEFAULTS or ADOPTION_DEFAULTS[detail][0]!=calc["adoption_authorization"]["claimant"]):
+        raise ValueError("The claimant must match the verified adoption case.")
+
+
 def validate_adoption_dates(first,last,dates):
     if not dates or len(dates)>366 or len(set(dates))!=len(dates) or min(dates)!=first or max(dates)!=last or (last-first).days>365:
         raise ValueError("Select unique full dates within the filed period.")
@@ -2052,6 +2098,10 @@ def authorize_adoption(con,row,authorization):
     days=adoption_requested_days(first,last,fresh,authorization)
     link=authorization.model_dump(mode="json")
     saved=calculation_for_row(con,row)
+    planning=saved.get("adoption_planning")
+    if planning and not saved.get("adoption_case_ref"):
+        if (authorization.claimant,authorization.unit,authorization.authorized_days)!=(planning["claimant"],planning["unit"],planning["limit"]):
+            raise HTTPException(422,"The signed authorization must match the standard declared benefit. Refer exceptional authorizations to HR for reconciliation.")
     if saved.get("adoption_case_ref") and saved.get("adoption_authorization")!=link:
         raise HTTPException(409,"A linked filing must use its recorded verified case authorization.")
     if saved.get("adoption_case_ref") and not any(c["reference"]==saved["adoption_case_ref"] or calculation_for_row(con,con.execute("SELECT * FROM leave_applications WHERE reference=?",(c["reference"],)).fetchone()).get("adoption_authorization")==link for c in available_adoption_cases(con,row["employee_code"])):
@@ -2061,7 +2111,7 @@ def authorize_adoption(con,row,authorization):
         raise HTTPException(409,"Requested Adoption Leave exceeds the remaining verified case entitlement.")
     if authorization.arrangement=="continuous" and (ctx["approved"] or ctx["pending"] or ctx["prior"] or days!=ctx["authorized"]):
         raise HTTPException(422,"The continuous grant must cover the full authorized entitlement in one filing. Refer corrections or prior partial use to authorized HR.")
-    return dict(fresh,adoption_authorization=link,adoption_granted_days=days,**({"adoption_case_ref":saved["adoption_case_ref"]} if saved.get("adoption_case_ref") else {}))
+    return dict(fresh,adoption_authorization=link,adoption_granted_days=days,**({"adoption_case_ref":saved["adoption_case_ref"]} if saved.get("adoption_case_ref") else {}),**({"adoption_planning":planning} if planning else {}))
 
 
 def complete_adoption(con,row,calc,payload):
