@@ -3261,14 +3261,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       finally{if(epoch===formPreviewEpoch){clearLeavePrint();printLoading=false;syncLeavePreviewControls();}}
     });
   }
-  const cancellationPrompt=row=>row.cancellation_auto_available?"Automatically cancelled after seven (7) days without HR action, if the leave has not started.":"Subject to HR review.";
+  const cancellationPrompt=row=>row.cancellation_auto_available?"HR will review your request. If no action is taken within seven (7) days, the leave will be automatically cancelled, provided it has not started.":"HR will review your cancellation request. Your leave application will remain active until the request is approved.";
   function openLeaveCancellation(row,trigger,kind="leave",onDone=null){
     if(admin||busy||archiveBusy||!identity()||!row||(kind==="leave"?!(row.can_cancel||row.can_withdraw_cancellation):row.status!=="pending")||row.archived||$("leave-cancel-dialog").open)return false;
     const withdrawing=kind==="leave"&&row.can_withdraw_cancellation===true;
     const requested=kind==="leave"&&row.status!=="pending"&&!withdrawing;
     cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,requested,withdrawing,autoAvailable:!!row.cancellation_auto_available,requestId:row.cancellation_request_id,status:row.status};
     text("leave-cancel-heading",withdrawing?"Withdraw request?":requested?"Request cancellation?":"Cancel filing?");
-    text("leave-cancel-description",withdrawing?"Your leave application will remain active.":requested?cancellationPrompt(row):"Are you sure you want to cancel this filing?");
+    text("leave-cancel-description",withdrawing?"Only the cancellation request will be withdrawn. Your original leave application will remain active.":requested?cancellationPrompt(row):"Are you sure you want to cancel this filing?");
     text("leave-cancel-submit",withdrawing?"Withdraw request":requested?"Request cancellation":"Cancel filing");
     text("leave-cancel-back",withdrawing?"Back":"Keep filing");
     error("leave-cancel-error","");
