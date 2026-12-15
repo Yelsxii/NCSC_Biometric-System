@@ -543,7 +543,7 @@
 .workspace #wc-filing-panel .wc-period-fields.is-open-ended.is-suspension .wc-period-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
 .workspace #wc-filing-panel .wc-period-inputs>#wc-suspension-fields{grid-column:1;min-width:0;animation:none}
 .workspace #wc-filing-panel .wc-period-fields.is-open-ended #wc-suspension-fields{grid-column:2}
-.workspace #wc-filing-panel #wc-end-date-field:not([hidden]){animation:wc-enter .22s ease-out}
+.workspace #wc-filing-panel #wc-end-date-field:not([hidden]){animation:wc-filing-fade .18s ease-out}
 /* The outer form fills the workspace; cards retain their natural content height. */
 .workspace #wc-filing-panel .wc-form-layout{align-items:start;align-content:start}
 .workspace #wc-filing-panel :is(.wc-form-main,.wc-form-side){align-content:start;align-self:start}
@@ -615,4 +615,18 @@
  .workspace #wc-filing-panel .wc-layout-selected .wc-reference-card>.wc-grid{flex:1 0 auto;display:flex;flex-direction:column;min-height:0}
  .workspace #wc-filing-panel .wc-layout-selected .wc-reference-card label:has(textarea){flex:1 0 auto;display:flex;flex-direction:column;min-height:0}
  .workspace #wc-filing-panel .wc-layout-selected .wc-reference-card textarea{flex:1 1 auto;height:48px;min-height:48px;resize:vertical}
+}
+
+/* Work Calendar date popover fades in place. Other shared pickers keep their
+   existing motion and geometry. */
+.workspace #wc-filing-panel #leave-date-picker{
+  transform:none;
+  transition:opacity .18s ease-out,display .18s allow-discrete,overlay .18s allow-discrete;
+}
+.workspace #wc-filing-panel #leave-date-picker:popover-open{transform:none}
+@starting-style{
+  .workspace #wc-filing-panel #leave-date-picker:popover-open{opacity:0;transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .workspace #wc-filing-panel #leave-date-picker{transition:none;transform:none}
 }
