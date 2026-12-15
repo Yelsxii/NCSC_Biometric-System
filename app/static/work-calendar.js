@@ -17,7 +17,7 @@ function toggleHolidayDetails(){
 function renderGapDates(dates){
   const list=q("wc-anomaly-list"),more=q("wc-gap-more");
   list.replaceChildren(...(gapsExpanded?dates:dates.slice(0,3)).map(day=>{const chip=document.createElement("span");chip.className="wc-gap-date";chip.textContent=displayDay(day);return chip;}));
-  more.hidden=dates.length<=3;more.setAttribute("aria-expanded",String(gapsExpanded));more.textContent=gapsExpanded?"Show fewer dates":"View all "+dates.length+" dates";
+  more.hidden=dates.length<=3;more.setAttribute("aria-expanded",String(gapsExpanded));more.textContent=gapsExpanded?"Show less":"View all";more.setAttribute("aria-label",gapsExpanded?"Show fewer attendance review dates":"View all "+dates.length+" attendance review dates");
 }
 function holidaySource(url,label){
   const a=document.createElement("a");
@@ -38,7 +38,7 @@ function renderOfficeHolidays(dates){
   }
   more.hidden=dates.length<=4;
   more.setAttribute("aria-expanded",String(holidaysExpanded));
-  more.textContent=holidaysExpanded?"Show fewer holidays":"View all "+dates.length+" holidays";
+  more.textContent=holidaysExpanded?"Show less":"View all";more.setAttribute("aria-label",holidaysExpanded?"Show fewer holidays":"View all "+dates.length+" upcoming holidays");
 }
 function renderHolidays(){
   const h=data.holidays;
@@ -200,7 +200,7 @@ function renderArrangements(){
     if(r.remarks){const note=document.createElement("p");note.textContent=r.remarks;ref.append(note);}
     card.append(head,period,meta,ref);holder.append(card);
   }
-  more.hidden=visible.length<=3;more.setAttribute("aria-expanded",String(arrangementsExpanded));more.textContent=arrangementsExpanded?"Show fewer arrangements":"View all "+visible.length+" arrangements";
+  more.hidden=visible.length<=3;more.setAttribute("aria-expanded",String(arrangementsExpanded));more.textContent=arrangementsExpanded?"Show less":"View all";more.setAttribute("aria-label",arrangementsExpanded?"Show fewer arrangements":"View all "+visible.length+" arrangements");
 }
 function render(){
   renderHolidays();renderMonth();renderArrangements();
