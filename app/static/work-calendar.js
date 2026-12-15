@@ -97,8 +97,8 @@ function render(){
       const td=document.createElement("td");td.textContent=val;tr.append(td);
     }
     const td=document.createElement("td"), pill=document.createElement("span");pill.className="wc-status";pill.dataset.state=state; pill.textContent=state;td.append(pill);tr.append(td);
-    const action=document.createElement("td");if(state==="Active"){
-      const b=document.createElement("button");b.className="button outline";b.type="button";b.textContent="End";b.addEventListener("click",()=>confirmEnd(r));action.append(b);
+    const action=document.createElement("td");action.className="directory-action-cell";if(state==="Active"){
+      const b=document.createElement("button");b.className="text-link";b.type="button";b.textContent="End";b.addEventListener("click",()=>confirmEnd(r));action.append(b);
     }else action.textContent="—";
     tr.append(action);body.append(tr);
   }
