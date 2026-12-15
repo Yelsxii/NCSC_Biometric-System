@@ -5,8 +5,8 @@
   const $=id=>document.getElementById(id), form=$("leave-form"), admin=!form;
   const dialog=$("leave-review-dialog"), rowsNode=$("leave-rows");
   const labels={"pending":"For approval","recommended":"For approval","returned":"Returned","approval_recorded":"Approved","disapproval_recorded":"Disapproved","cancelled":"Cancelled","deferred":"Deferred"};
-  const statusKey=r=>r.void_requested?"void_pending":r.utilization_voided?"voided":r.cancellation_requested?(r.cancellation_overdue?"cancellation_overdue":"cancellation_requested"):r.status;
-  const statusLabel=r=>r.void_requested?"Void requested":r.utilization_voided?"Voided":r.cancellation_requested?(r.cancellation_overdue?"Cancellation overdue":"Cancellation pending"):r.status==="cancelled"?(r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?(r.leave_type==="Sick Leave"?"Completed":"Utilization confirmed"):r.can_confirm_utilization?"Awaiting utilization":(labels[r.status]||"For review");
+  const statusKey=r=>r.void_requested?"void_pending":r.utilization_voided?"voided":r.cancellation_requested?"cancellation_requested":r.status;
+  const statusLabel=r=>r.void_requested?"Void requested":r.utilization_voided?"Voided":r.cancellation_requested?"Cancellation pending":r.status==="cancelled"?(r.cancelled_after_approval?"Cancelled after approval":"Cancelled"):r.utilization_confirmed?(r.leave_type==="Sick Leave"?"Completed":"Utilization confirmed"):r.can_confirm_utilization?"Awaiting utilization":(labels[r.status]||"For review");
   // Filtering follows the displayed lifecycle, independently of status-chip styling.
   const filterStatus=r=>r.void_requested||r.utilization_voided||r.cancellation_requested?statusKey(r):
     r.utilization_confirmed?"utilization_confirmed":r.can_confirm_utilization?"awaiting_utilization":r.status;
@@ -431,7 +431,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     menuContext={trigger,row,owner:identity()};
     const cancelAction=actionMenu.querySelector('[data-action="cancel"]');
     cancelAction.hidden=!(row.can_cancel||row.can_withdraw_cancellation)||!!row.archived;
-    cancelAction.querySelector("span").textContent=row.can_withdraw_cancellation?"Withdraw cancellation request":row.status==="pending"?"Cancel filing":"Request cancellation";
+    cancelAction.querySelector("span").textContent=row.can_withdraw_cancellation?"Withdraw request":row.status==="pending"?"Cancel filing":"Request cancellation";
     $("leave-menu-void").hidden=!row.can_request_void||!!row.archived;
     const archive=actionMenu.querySelector('[data-action="archive"]');archive.hidden=!row.archived&&!row.can_archive;archive.querySelector("span").textContent=row.archived?"Restore":"Archive";
     actionMenu.showPopover();
@@ -1094,7 +1094,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       creditBusy=value;for(const el of [employee,category,year,$("lc-close"),$("lc-settings-toggle"),$("lc-settings-close"),$("lc-history-toggle"),$("lc-history-back"),...creditForm.elements,...forcedForm.elements])el.disabled=value;$("lc-settings-toggle").disabled=value||overview.hidden;refreshPickers();
     }
     const casePanel=$("lc-case-benefits"),caseList=$("lc-case-list");
-    const caseLabels={as_applicable:"As applicable",pending:"For approval",recommended:"For approval",scheduled:"Scheduled",ongoing:"Ongoing",period_ended:"Awaiting utilization",utilization_confirmed:"Utilization confirmed",cancellation_requested:"Cancellation pending",cancellation_overdue:"Cancellation overdue",void_pending:"Void requested",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",deferred:"Deferred",voided:"Voided",needs_review:"Review needed"};
+    const caseLabels={as_applicable:"As applicable",pending:"For approval",recommended:"For approval",scheduled:"Scheduled",ongoing:"Ongoing",period_ended:"Awaiting utilization",utilization_confirmed:"Utilization confirmed",cancellation_requested:"Cancellation pending",void_pending:"Void requested",returned:"Returned",disapproved:"Disapproved",cancelled:"Cancelled",deferred:"Deferred",voided:"Voided",needs_review:"Review needed"};
 
     function caseState(status){
       const state=document.createElement("span");
@@ -2906,7 +2906,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(r.status==="disapproval_recorded")field("Internal note",r.review_note);
     if(r.status==="returned")field("Reason for return",r.review_note);
     if(r.cancellation_requested){
-      if(r.cancellation_deadline)field("HR review due",filedText(r.cancellation_deadline));
+      if(r.cancellation_auto_eligible&&r.cancellation_deadline)field("Auto-cancels on",filedText(r.cancellation_deadline));
     }
     if(r.status==="cancelled"){
       field("Leave outcome",statusLabel(r));
@@ -3111,7 +3111,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         $("leave-preview-void").hidden=!canVoid;
         $("leave-preview-cancel").hidden=canVoid||!(r.can_cancel||r.can_withdraw_cancellation)||archived;
       }
-      if(!admin)$("leave-preview-cancel").querySelector("span").textContent=r.can_withdraw_cancellation?"Withdraw cancellation request":r.status==="pending"?"Cancel filing":"Request cancellation";
+      if(!admin)$("leave-preview-cancel").querySelector("span").textContent=r.can_withdraw_cancellation?"Withdraw request":r.status==="pending"?"Cancel filing":"Request cancellation";
       closeLeavePreview();
       if(!dialog.open)dialog.showModal();
       dialog.querySelector(".admin-aja-review-panel").scrollTop=0;
@@ -3261,13 +3261,14 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       finally{if(epoch===formPreviewEpoch){clearLeavePrint();printLoading=false;syncLeavePreviewControls();}}
     });
   }
+  const cancellationPrompt=row=>row.cancellation_auto_available?"Automatically cancelled after seven (7) days without HR action, if the leave has not started.":"Subject to HR review.";
   function openLeaveCancellation(row,trigger,kind="leave",onDone=null){
     if(admin||busy||archiveBusy||!identity()||!row||(kind==="leave"?!(row.can_cancel||row.can_withdraw_cancellation):row.status!=="pending")||row.archived||$("leave-cancel-dialog").open)return false;
     const withdrawing=kind==="leave"&&row.can_withdraw_cancellation===true;
     const requested=kind==="leave"&&row.status!=="pending"&&!withdrawing;
-    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,requested,withdrawing,requestId:row.cancellation_request_id,status:row.status};
-    text("leave-cancel-heading",withdrawing?"Withdraw cancellation request?":requested?"Request cancellation?":"Cancel filing?");
-    text("leave-cancel-description",withdrawing?"Your original leave application will remain active. Only the pending cancellation request will be withdrawn.":requested?"HR will review your request. If unresolved after 7 days, it will be marked overdue, not automatically cancelled.":"Are you sure you want to cancel this filing?");
+    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,requested,withdrawing,autoAvailable:!!row.cancellation_auto_available,requestId:row.cancellation_request_id,status:row.status};
+    text("leave-cancel-heading",withdrawing?"Withdraw request?":requested?"Request cancellation?":"Cancel filing?");
+    text("leave-cancel-description",withdrawing?"Your leave application will remain active.":requested?cancellationPrompt(row):"Are you sure you want to cancel this filing?");
     text("leave-cancel-submit",withdrawing?"Withdraw request":requested?"Request cancellation":"Cancel filing");
     text("leave-cancel-back",withdrawing?"Back":"Keep filing");
     error("leave-cancel-error","");
@@ -3307,10 +3308,11 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
             notify(fresh.status==="cancelled"?"Leave application already cancelled.":fresh.cancellation_requested?"Cancellation request already submitted.":fresh.utilization_confirmed?"Utilization confirmed. Contact HR for a correction.":"Filing status changed. Cancellation is no longer available.");
             void load();return;
           }
-          if(!context.withdrawing&&fresh.status!==context.status){
+          if(!context.withdrawing&&(fresh.status!==context.status||!!fresh.cancellation_auto_available!==context.autoAvailable)){
+            context.autoAvailable=!!fresh.cancellation_auto_available;
             context.status=fresh.status;context.requested=fresh.status!=="pending";
             text("leave-cancel-heading",context.requested?"Request cancellation?":"Cancel filing?");
-            text("leave-cancel-description",context.requested?"HR will review your request. If unresolved after 7 days, it will be marked overdue, not automatically cancelled.":"Are you sure you want to cancel this filing?");
+            text("leave-cancel-description",context.requested?cancellationPrompt(fresh):"Are you sure you want to cancel this filing?");
             text("leave-cancel-submit",context.requested?"Request cancellation":"Cancel filing");
             error("leave-cancel-error","Filing status updated. Please confirm the updated action.");
             return;
