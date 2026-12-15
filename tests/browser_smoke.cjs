@@ -257,6 +257,20 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     });
     assert.ok(panelAlignment.bottom>=0&&panelAlignment.bottom<=22&&panelAlignment.topAlignment<=2,'Footer anchors to panel bottom and columns start together');
     assert.ok(panelAlignment.noteGap>=0&&panelAlignment.noteGap<=16,'Summary note follows its content without forced vertical gaps');
+    const defaultLayout=await page.locator('#wc-filing-panel').evaluate(el=>{
+      const left=el.querySelector('.wc-reference-card').getBoundingClientRect(),summary=el.querySelector('.wc-form-summary').getBoundingClientRect(),remarks=el.querySelector('[name=remarks]').getBoundingClientRect();
+      return {edgeDifference:Math.abs(left.bottom-summary.bottom),remarksHeight:remarks.height};
+    });
+    assert.ok(defaultLayout.edgeDifference<=2,'Default summary and reference bottom edges align');
+    assert.ok(defaultLayout.remarksHeight<=72,'Default remarks field stays compact');
+    await page.setViewportSize({width:1440,height:760});
+    await page.waitForFunction(()=>{
+      const panel=document.querySelector('#wc-filing-panel'),body=panel.querySelector('.wc-body');
+      const footer=panel.querySelector('.wc-footer').getBoundingClientRect();
+      const main=document.querySelector('#main-content').getBoundingClientRect();
+      return body.scrollHeight<=body.clientHeight+2&&footer.bottom<=main.bottom;
+    });
+    await page.setViewportSize({width:1440,height:900});
     assert.equal(await page.locator('#wc-preview').textContent(),'Actual biometric records are retained.');
     await page.locator('#wc-kind-trigger').click();
     await page.locator('#wc-kind-menu [data-value=schedule]').click();
