@@ -811,7 +811,25 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const panel=$("leave-credit-summary"),bucket=creditBuckets[type];
     if(!panel)return;
     const limited=!!limitedEntitlements[type],calamity=type==="Special Emergency (Calamity) Leave";
-    panel.hidden=!bucket&&!limited;if(panel.hidden)return;
+    const women=type==="Special Leave Benefits for Women";
+    panel.hidden=!bucket&&!limited&&!women;if(panel.hidden)return;
+    if(women){
+      const contexts=quoteResult?.women_annual_context||[];
+      const fmt=key=>contexts.length?contexts.map(c=>(contexts.length>1?c.year+": ":"")+adjustmentDays(c[key])).join(" · "):"—";
+      text("lc-employee-heading","Calendar-day entitlement");
+      text("lc-employee-balance-label","Estimated available days");
+      text("lc-employee-charge-label","Requested days");
+      text("lc-employee-balance",fmt("remaining"));
+      text("lc-employee-charge",fmt("requested"));
+      text("lc-employee-remainder",fmt("estimated_remaining"));
+      text("lc-employee-year",contexts.map(c=>c.year).join(" / "));
+      $("lc-employee-reserved").hidden=!contexts.some(c=>c.reserved);
+      text("lc-employee-reserved-value",fmt("reserved"));
+      $("lc-forced-summary").hidden=true;
+      panel.setAttribute("aria-label","Estimated annual calendar-day entitlement, subject to HR verification of eligibility and prior grants.");
+      for(const id of ["lc-employee-balance","lc-employee-charge","lc-employee-remainder"]){const node=$(id);node.removeAttribute("aria-label");node.classList.remove("lc-negative");node.classList.toggle("lc-credit-text-value",contexts.length!==1);}
+      return;
+    }
     text("lc-employee-charge-label",calamity?"Requested days":"Estimated deduction");
     panel.setAttribute("aria-label",calamity?"Leave entitlement":"Leave credit balance");
     $("lc-employee-year").textContent=quoteResult?.working_days_provisional?"Provisional":"";
@@ -1206,6 +1224,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           note.textContent=ctx.needs_reconciliation?"Verify prior annual availments privately.":group.year_ended?"No carryover to the following year.":adjustmentDays(ctx.remaining)+" estimated unreserved · Subject to eligibility";
           summary.append(value,note);card.append(summary);card.classList.add("lc-case-has-filings");
         }
+        if(group.key==="women"&&group.annual_context&&(group.annual_context.approved||group.annual_context.reserved||group.annual_context.needs_review)){
+          const ctx=group.annual_context,summary=document.createElement("span"),value=document.createElement("strong"),note=document.createElement("small");
+          summary.className="lc-case-record lc-case-current";value.className="lc-case-ref";
+          value.textContent=adjustmentDays(ctx.approved)+" approved · "+adjustmentDays(ctx.reserved)+" reserved";
+          note.textContent=ctx.needs_review?"Prior grants require HR verification.":group.year_ended?"No carryover.":adjustmentDays(ctx.remaining)+" estimated unreserved calendar days. Subject to eligibility.";
+          summary.append(value,note);card.append(summary);card.classList.add("lc-case-has-filings");
+        }
         if(group.key==="rehabilitation"&&(current||group.nonaccrual_periods?.length)){
           const summary=document.createElement("span"),value=document.createElement("strong"),note=document.createElement("small");
           summary.className="lc-case-record lc-case-current";value.className="lc-case-ref";
@@ -1553,7 +1578,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         finally{if(epoch===quoteEpoch&&owner===identity()){quotePending=false;refreshForm();}}
       },160);
     }
-    text("leave-summary-days-label",quoteResult?.summary_label||(d.leave_type==="Study Leave"?"Calendar duration":"Working days"));
+    text("leave-summary-days-label",quoteResult?.summary_label||(["Study Leave","Special Leave Benefits for Women"].includes(d.leave_type)?"Calendar duration":"Working days"));
     text("leave-summary-days",quotePending?"…":quoteResult?.summary_days==null?"—":String(quoteResult.summary_days));
     renderQuoteNotes(d);
     return !!key&&!quotePending&&!!quoteResult&&!quoteResult.error;
@@ -1586,6 +1611,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     // Period errors for these types already appear below the date controls.
     if(["Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","Study Leave"].includes(d.leave_type))items=items.filter(item=>item.kind==="warning");
+    if(d.leave_type==="Special Leave Benefits for Women")items=items.filter(item=>item.kind==="error"||item.kind==="warning"&&!/^Applicable clearance requires HR verification|^Working-day estimate uses announced holidays/i.test(item.message));
     if(d.leave_type==="Study Leave")items=items.filter(item=>item.message!=="Applicable clearance requires HR verification.");
     if(d.leave_type==="Rehabilitation Privilege")items=items.filter(item=>item.kind==="warning"&&item.message!=="Leave entitlement and chargeable days require HR verification."&&!/^Application is beyond one \(1\) week from the accident/i.test(item.message)&&!/^Application is beyond one week from the accident/i.test(item.message));
     if(d.leave_type==="Paternity Leave")items=items.filter(item=>item.kind==="warning").map(item=>({...item,message:item.message.replace("Working-day estimate uses announced holidays. Later proclamations may change it.","Working-day count may change if additional holidays are declared.")}));
@@ -2546,7 +2572,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function paternityOutcomeReady(){
     if(!["Paternity Leave","Solo Parent Leave","10-Day VAWC Leave","Rehabilitation Privilege","Special Leave Benefits for Women"].includes(selected?.leave_type))return true;
     if(!paternityActual||paternityActual.reference!==selected.reference||!paternityActual.boxes.some(b=>b.checked))return false;
-    if(selected.leave_type==="Special Leave Benefits for Women"){const chosen=paternityActual.boxes.filter(b=>b.checked).map(b=>b.value);return chosen.every((d,i)=>d===selected.women_date_options?.[i]&&!selected.women_attendance_conflicts?.[d]);}
+    if(selected.leave_type==="Special Leave Benefits for Women"){const chosen=paternityActual.boxes.filter(b=>b.checked).map(b=>b.value);return selected.women_outcome_ready===true&&chosen.every((d,i)=>d===selected.women_date_options?.[i]&&!selected.women_attendance_conflicts?.[d]);}
     if(selected.leave_type==="Rehabilitation Privilege")return selected.rehabilitation_outcome_ready===true&&!paternityActual.boxes.some(b=>b.checked&&selected.rehabilitation_attendance_conflicts?.[b.value]);
     return selected.leave_type!=="10-Day VAWC Leave"||(!paternityActual.boxes.some(b=>b.checked&&selected.vawc_attendance_conflicts?.[b.value])&&!vawcOutcomeAllocation(selected,paternityActual.boxes.filter(b=>b.checked).map(b=>b.value)).error);
   }
@@ -3175,6 +3201,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       // For approved forms keep only actual missing printable-field warnings.
       const archived=rows.some(r=>r.reference===ref&&r.archived);
       if(admin&&selected.leave_type==="Study Leave"&&activeReview)routine.add("Check the applicable clearance requirements on the original form.");
+      if(selected.leave_type==="Special Leave Benefits for Women"){
+        routine.add("Check the applicable clearance requirements on the original form.");
+        routine.add("Working-day estimate uses announced holidays; later proclamations may change it.");
+      }
       if(selected.leave_type==="Rehabilitation Privilege"){
         // Filing rules and HR verification retain policy reminders. The
         // document viewer only shows actionable document/calendar exceptions.
