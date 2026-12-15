@@ -134,7 +134,9 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.locator('[data-page="work-calendar"]').click();
     await page.locator('#wc-refresh:enabled').waitFor();
     await page.locator('#wc-holiday-summary').filter({hasNotText:'Loading holiday status'}).waitFor();
-    assert.equal(await page.locator('#work-calendar-panel .wc-metric').count(),2);
+    assert.equal(await page.locator('#work-calendar-panel .wc-metric').count(),0);
+    assert.equal(await page.locator('#work-calendar-panel table').count(),0);
+    assert.ok(await page.locator('#wc-arrangement-cards').isVisible());
     assert.equal(await page.locator('#wc-holiday-details').isVisible(),false);
     assert.equal(await page.locator('#wc-holiday-view').getAttribute('aria-expanded'),'false');
     await page.locator('#wc-holiday-view').click();
@@ -161,11 +163,11 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     const calendarScroll=page.locator('#main-content');
     await page.waitForFunction(()=>{const el=document.querySelector('#main-content');return el.scrollHeight>el.clientHeight+20;});
     await calendarScroll.evaluate(el=>el.scrollTop=0);
-    await page.locator('#work-calendar-panel .wc-register .table-wrap').hover({position:{x:30,y:20}});
+    await page.locator('#work-calendar-panel .wc-register').hover({position:{x:30,y:20}});
     await page.mouse.wheel(0,450);
     await page.waitForFunction(()=>document.querySelector('#main-content').scrollTop>0);
     await calendarScroll.evaluate(el=>el.scrollTop=0);
-    await page.locator('#work-calendar-panel .wc-holiday-card .wc-section-head').hover();
+    await page.locator('#work-calendar-panel .wc-review-card .wc-section-head').hover();
     await page.mouse.wheel(0,450);
     await page.waitForFunction(()=>document.querySelector('#main-content').scrollTop>0);
     await calendarScroll.evaluate(el=>el.scrollTop=0);
