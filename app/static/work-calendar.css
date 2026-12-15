@@ -286,3 +286,42 @@
 #work-calendar-panel .wc-day-event small{font-size:10.5px;color:#657992;overflow-wrap:anywhere}
 @media(max-width:430px){#work-calendar-panel .wc-month-week,#work-calendar-panel .wc-month-grid{gap:3px}#work-calendar-panel .wc-month-day{min-height:32px}}
 @media(prefers-reduced-motion:reduce){#work-calendar-panel .wc-month-day{transition:none;transform:none}}
+
+/* Card-first calendar dashboard. Keep vertical scrolling on the page. */
+#work-calendar-panel .wc-dashboard{align-items:stretch}
+#work-calendar-panel .wc-main-stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+#work-calendar-panel .wc-main-stack .wc-register{align-self:stretch;flex:0 0 auto}
+#work-calendar-panel .wc-month-card{flex:1 0 auto;display:flex;flex-direction:column}
+#work-calendar-panel .wc-month-grid{flex:1 0 auto;grid-auto-rows:minmax(39px,1fr)}
+#work-calendar-panel .wc-side{display:flex;flex-direction:column;gap:14px}
+#work-calendar-panel .wc-side .wc-holiday-card{flex:1 0 auto}
+#work-calendar-panel .wc-register .wc-section-head{margin-bottom:10px}
+#work-calendar-panel .wc-arrangement-cards{display:grid;gap:8px}
+#work-calendar-panel .wc-arrangement-empty{display:flex;align-items:center;justify-content:center;min-height:37px;border:1px dashed #d2deee;border-radius:8px;background:#fff5;color:#627794;padding:7px 10px;text-align:center}
+#work-calendar-panel .wc-arrangement-empty strong{font-size:11px;font-weight:550}
+#work-calendar-panel .wc-order-card{background:#ffffff80;border:1px solid #dce5f2;border-radius:10px;padding:11px 13px;min-width:0;animation:wc-enter .22s ease-out}
+#work-calendar-panel .wc-order-head,#work-calendar-panel .wc-order-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#work-calendar-panel .wc-order-head>strong{font-size:13px;color:#263b60}
+#work-calendar-panel .wc-order-period{display:grid;gap:4px;margin:9px 0;color:#315b94}
+#work-calendar-panel .wc-order-period>strong{font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+#work-calendar-panel .wc-order-period>small,#work-calendar-panel .wc-order-meta{font-size:11px;color:#657992}
+#work-calendar-panel .wc-end-action{border:1px solid #e5c9cf;background:#fff5f6;border-radius:7px;padding:5px 8px;color:#9f4058;font-size:11px;font-weight:650;cursor:pointer;transition:background .2s,color .2s}
+#work-calendar-panel .wc-end-action:hover{background:#f5dce3}
+#work-calendar-panel .wc-order-reference{border-top:1px solid #e4eaf3;margin-top:9px;padding-top:7px;color:#526781;font-size:11px}
+#work-calendar-panel .wc-order-reference summary,#work-calendar-panel .wc-source-extra summary{cursor:pointer;color:#315b94;font-weight:600}
+#work-calendar-panel .wc-order-reference p{margin:6px 0 0;overflow-wrap:anywhere;line-height:1.45}
+#work-calendar-panel .wc-secondary-link{white-space:nowrap;flex:none}
+#work-calendar-panel .wc-expand-link{align-self:flex-end;margin-top:6px}
+#work-calendar-panel .wc-gap-content .wc-expand-link{display:flex;margin-left:auto}
+#work-calendar-panel .wc-upcoming-card .wc-card-bottom,#work-calendar-panel .wc-holiday-card .wc-card-bottom{margin-top:8px}
+#work-calendar-panel .wc-card-bottom .wc-detail-link,#work-calendar-panel .wc-expand-link{padding:5px 9px;background:#e5edf9;border-radius:7px;transition:background .22s,color .22s}
+#work-calendar-panel .wc-card-bottom .wc-detail-link:hover,#work-calendar-panel .wc-expand-link:hover{background:#d4e3f9}
+#work-calendar-panel .wc-sync-meta{display:grid;gap:8px;margin:10px 0 0}
+#work-calendar-panel .wc-sync-meta>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#work-calendar-panel .wc-sync-meta dt{font-size:11px;color:#657992}
+#work-calendar-panel .wc-sync-meta dd{font-size:11px;font-weight:650;color:#334d73;margin:0}
+#work-calendar-panel .wc-source-extra{border-top:1px solid #dce5f2;margin-top:9px;padding-top:8px}
+#work-calendar-panel .wc-review-note{font-size:11px}
+@media(max-width:1120px){#work-calendar-panel .wc-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#work-calendar-panel .wc-month-grid{grid-auto-rows:minmax(39px,auto)}}
+@media(max-width:680px){#work-calendar-panel .wc-side{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#work-calendar-panel :is(.wc-order-card,.wc-end-action,.wc-expand-link){animation:none;transition:none}}
