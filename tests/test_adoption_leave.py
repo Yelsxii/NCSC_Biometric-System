@@ -65,7 +65,7 @@ def test_adoption_real_api_review_completion_history_and_void(admin):
     dtr=client.get("/api/dtr/monitor",params={"employee_code":code,"month":"2026-11"})
     assert dtr.status_code==200,dtr.text
     day=next(d for d in dtr.json()["days"] if d["date"]=="2026-11-09")
-    assert "Leave" in day["display_remark"] and KIND not in str(day)
+    assert "leave" in day["display_remark"].casefold() and KIND.casefold() not in str(day).casefold()
     with closing(connect()) as con:
         group=next(g for g in case_benefits(con,code,2027) if g["key"]=="adoption")
         assert group["lifetime"] and group["filings"][0]["working_days"]==5
