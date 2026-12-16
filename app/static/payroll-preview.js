@@ -51,7 +51,21 @@ function renderHistory(){
     const period=monthLabel(item.month),card=node("article",null,"payroll-month-card");
     card.setAttribute("role","listitem");
     const glass=node("div",null,"payroll-month-glass");glass.setAttribute("aria-hidden","true");
-    for(const key of ["a","b","c"])glass.append(node("span",null,"payroll-orb payroll-orb-"+key));
+    // Deterministic variations keep every month visually distinct across refreshes.
+    let seed=2166136261;for(const char of item.id){seed=Math.imul(seed^char.charCodeAt(0),16777619)>>>0;}
+    const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    for(let i=0;i<7;i++){
+      const orb=node("span",null,"payroll-orb"),duration=7+random()*6;
+      orb.style.setProperty("--orb-x",(20+random()*85).toFixed(1)+"%");
+      orb.style.setProperty("--orb-y",(-8+random()*120).toFixed(1)+"%");
+      orb.style.setProperty("--orb-size",Math.round(45+random()*105)+"px");
+      orb.style.setProperty("--orb-opacity",(.40+random()*.35).toFixed(2));
+      orb.style.setProperty("--orb-duration",duration.toFixed(2)+"s");
+      orb.style.setProperty("--orb-delay",(-random()*duration).toFixed(2)+"s");
+      orb.style.setProperty("--orb-dx",((random()<.5?-1:1)*(20+random()*48)).toFixed(1)+"px");
+      orb.style.setProperty("--orb-dy",((random()<.5?-1:1)*(16+random()*34)).toFixed(1)+"px");
+      glass.append(orb);
+    }
     const open=node("button",null,"payroll-month-open");open.type="button";open.setAttribute("aria-label",(item.special?"Actions for special payroll ":"Review payroll for ")+period);
     const icon=node("span",null,"payroll-month-icon");icon.setAttribute("aria-hidden","true");icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18M8 14h3m3 0h2m-8 3h3"/></svg>';
     const copy=node("span",null,"payroll-month-copy");copy.append(node("strong",period,"payroll-month-name"),node("span",item.special?"Special payroll":"Monthly payroll","payroll-month-type"));open.append(icon,copy);

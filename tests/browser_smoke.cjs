@@ -156,6 +156,10 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-card").count(),2);
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-open").count(),2);
     await page.mouse.move(0,0);
+    assert.equal(await page.locator("#payroll-history-cards .payroll-orb").count(),14);
+    assert.equal(await page.locator(".payroll-month-card").first().evaluate(el=>getComputedStyle(el).borderTopWidth),"0px");
+    const positions=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>card.querySelector(".payroll-orb").style.getPropertyValue("--orb-x")));
+    assert.notEqual(positions[0],positions[1]);
     const orb=page.locator("#payroll-history-cards .payroll-orb").first();
     assert.equal(await orb.evaluate(el=>getComputedStyle(el).animationPlayState),"paused");
     await page.locator("#payroll-history-cards .payroll-month-card").first().hover();
