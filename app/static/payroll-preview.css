@@ -19,3 +19,6 @@
 .payroll-breakdown{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;max-width:720px;font-size:.85rem}
 .payroll-breakdown dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:800px){.payroll-summary{grid-template-columns:1fr}.payroll-import{align-items:stretch;flex-direction:column}.payroll-import input[type=file]{max-width:100%}}
+
+/* Do not let shared flex navigation override restricted visibility. */
+.workspace .sidebar .nav-item[data-page="payroll"][hidden]{display:none!important}
