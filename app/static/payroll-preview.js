@@ -3,7 +3,7 @@
 const q=id=>document.getElementById(id),form=q("payroll-preview-form"),importDialog=q("payroll-import-dialog");
 const menu=q("payroll-action-menu"),tabs=q("payroll-type-tabs"),carousel=q("payroll-history-cards"),jump=q("payroll-jump-select");
 const jumpControl=initializeDirectorySelect({selectId:"payroll-jump-select",prefix:"payroll-jump",labelId:"payroll-jump-label",fallback:"Go to month"});
-let generation=0,pending=null,archiveGeneration=0,archivePending=null,activeFeedback=null,history=[],filter="all",menuTrigger=null,menuItem=null,indicatorFrame=0;
+let generation=0,pending=null,archiveGeneration=0,archivePending=null,activeFeedback=null,history=[],filter="all",menuTrigger=null,menuItem=null,indicatorFrame=0,pageAnchor=0,pageSize=6;
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
 const fmt=value=>Number(value).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
 const monthLabel=month=>attendanceMonthFull.format(new Date(month+"-01T00:00:00Z"));
@@ -29,22 +29,30 @@ function carouselCards(){return [...carousel.querySelectorAll(".payroll-month-ca
 function syncCarousel(){
   const cards=carouselCards(),toolbar=q("payroll-carousel-toolbar");toolbar.hidden=!cards.length;
   if(!cards.length)return;
-  const rect=carousel.getBoundingClientRect();if(!rect.width)return;
-  const visible=cards.map((card,index)=>({index,rect:card.getBoundingClientRect()})).filter(x=>x.rect.right>rect.left+6&&x.rect.left<rect.right-6);
-  q("payroll-carousel-range").textContent=visible.length?(visible[0].index+1)+"–"+(visible[visible.length-1].index+1)+" of "+cards.length:"";
-  q("payroll-carousel-prev").disabled=carousel.scrollLeft<=2;
-  q("payroll-carousel-next").disabled=carousel.scrollLeft>=carousel.scrollWidth-carousel.clientWidth-2;
+  const width=carousel.clientWidth;if(!width)return;
+  const columns=width>=740?3:width>=460?2:1;
+  pageSize=columns===1?3:columns*2;
+  carousel.style.setProperty("--payroll-columns",String(columns));
+  pageAnchor=Math.min(Math.max(0,pageAnchor),cards.length-1);
+  const start=Math.floor(pageAnchor/pageSize)*pageSize,end=Math.min(cards.length,start+pageSize);
+  cards.forEach((card,index)=>{card.hidden=index<start||index>=end;});
+  q("payroll-carousel-range").textContent=(start+1)+"–"+end+" of "+cards.length;
+  q("payroll-carousel-prev").disabled=start===0;
+  q("payroll-carousel-next").disabled=end>=cards.length;
+  const selected=cards.findIndex(card=>card.dataset.sourceId===jump.value);
+  if(selected>=0&&(selected<start||selected>=end)){jump.value="";jumpControl?.refresh();}
 }
-function scrollToCard(card,instant=false){
-  if(!card)return;
-  const left=card.getBoundingClientRect().left-carousel.getBoundingClientRect().left+carousel.scrollLeft-5;
-  carousel.scrollTo({left,behavior:instant||matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
-  syncCarousel();
+function showPage(index,animate=true){
+  const cards=carouselCards();if(!cards.length||index<0||index>=cards.length)return;
+  closeMenu();cancelPreview();clearError();pageAnchor=index;syncCarousel();
+  if(animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&typeof carousel.animate==="function"){
+    carousel.getAnimations().forEach(animation=>animation.cancel());
+    carousel.animate([{opacity:.6,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],{duration:220,easing:"cubic-bezier(.22,.8,.25,1)"});
+  }
 }
 function stepCarousel(direction){
-  closeMenu();closeJump();const cards=carouselCards(),left=carousel.getBoundingClientRect().left+5;
-  const target=direction>0?cards.find(card=>card.getBoundingClientRect().left>left+3):cards.slice().reverse().find(card=>card.getBoundingClientRect().left<left-3);
-  scrollToCard(target);
+  closeJump();const start=Math.floor(pageAnchor/pageSize)*pageSize;
+  showPage(start+direction*pageSize);
 }
 function refreshJump(items){
   closeJump();jump.replaceChildren(new Option("Go to month",""),...items.map(item=>new Option(monthLabel(item.month)+(item.special?" · Special":""),item.id)));
@@ -67,7 +75,7 @@ function updateTabs(){
 }
 function historyMessage(message){const empty=node("div",message,"payroll-empty-card");empty.setAttribute("role","listitem");q("payroll-history-cards").replaceChildren(empty);refreshJump([]);}
 function renderHistory(){
-  closeMenu();closeJump();updateTabs();const grid=carousel;grid.replaceChildren();grid.scrollLeft=0;
+  closeMenu();closeJump();updateTabs();const grid=carousel;grid.replaceChildren();pageAnchor=0;
   const regular=history.filter(x=>!x.special),special=history.filter(x=>x.special);
   for(const [key,count] of [["all",history.length],["monthly",regular.length],["special",special.length]])q("payroll-"+key+"-count").textContent=String(count);
   const visible=filter==="monthly"?regular:filter==="special"?special:history;
@@ -171,7 +179,7 @@ window.addEventListener("resize",()=>{closeMenu();closeJump();queueIndicator();s
 carousel.addEventListener("scroll",()=>{closeMenu();syncCarousel();},{passive:true});
 q("payroll-carousel-prev").addEventListener("click",()=>stepCarousel(-1));
 q("payroll-carousel-next").addEventListener("click",()=>stepCarousel(1));
-jump.addEventListener("change",()=>{const card=carouselCards().find(x=>x.dataset.sourceId===jump.value);closeMenu();scrollToCard(card);});
+jump.addEventListener("change",()=>{const index=carouselCards().findIndex(x=>x.dataset.sourceId===jump.value);if(index>=0)showPage(index);});
 if(typeof ResizeObserver==="function"){const observer=new ResizeObserver(syncCarousel);observer.observe(carousel);}
 window.NcscPayroll={enter,reset};
 })();

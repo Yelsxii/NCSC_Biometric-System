@@ -23,8 +23,8 @@
   <script src="/static/work-calendar.js?v=19-responsive-filing" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=285-calendar-picker-host" defer></script>
-  <link rel="stylesheet" href="/static/payroll-preview.css?v=10-compact-carousel">
-  <script src="/static/payroll-preview.js?v=9-compact-carousel" defer></script>
+  <link rel="stylesheet" href="/static/payroll-preview.css?v=11-balanced-pages">
+  <script src="/static/payroll-preview.js?v=10-balanced-pages" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -252,15 +252,15 @@
   <section id="payroll-history" class="payroll-directory">
     <div class="panel-header"><div class="aja-history-heading"><h2>Payroll register</h2></div><div class="payroll-header-actions"><button type="button" id="payroll-guide-open" class="profile-new-trigger" aria-haspopup="dialog"><span class="profile-new-icon"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg></span><span>Turnover guide</span></button><button type="button" id="payroll-import-open" class="button primary record-create-action" aria-haspopup="dialog"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3M7 8l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>Import payroll</span></button></div></div>
     <div class="toolbar profile-toolbar payroll-filter-toolbar"><div class="category-tabs" id="payroll-type-tabs" role="group" aria-label="Payroll type"><button type="button" class="category-tab active" data-payroll-type="all" aria-pressed="true">All payroll <span id="payroll-all-count">0</span></button><button type="button" class="category-tab" data-payroll-type="monthly" aria-pressed="false">Monthly <span id="payroll-monthly-count">0</span></button><button type="button" class="category-tab" data-payroll-type="special" aria-pressed="false">Special <span id="payroll-special-count">0</span></button></div><button type="button" id="payroll-history-refresh" class="profile-new-trigger"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"/></svg><span>Refresh</span></button></div>
-    <div class="registry-summary" id="payroll-history-note" role="status">Loading payroll records...</div>
     <p id="payroll-error" class="payroll-warning" role="alert" hidden></p>
     <div class="payroll-carousel">
-      <div id="payroll-history-cards" class="payroll-history-grid" role="list" aria-label="Historical payroll workbooks"><div class="payroll-empty-card" role="listitem">Loading records...</div></div>
-      <div class="payroll-carousel-toolbar" id="payroll-carousel-toolbar" hidden>
+      <div class="payroll-carousel-heading"><div class="registry-summary" id="payroll-history-note" role="status">Loading payroll records...</div><div class="payroll-carousel-toolbar" id="payroll-carousel-toolbar" hidden>
         <div class="profile-select-field payroll-jump-field"><label id="payroll-jump-label" class="sr-only" for="payroll-jump-select">Go to month</label><select id="payroll-jump-select"><option value="">Go to month</option></select></div>
         <div class="payroll-carousel-navigation"><span id="payroll-carousel-range" aria-live="polite"></span><button type="button" id="payroll-carousel-prev" class="profile-new-trigger payroll-carousel-arrow" aria-label="Previous payroll months" aria-controls="payroll-history-cards" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button type="button" id="payroll-carousel-next" class="profile-new-trigger payroll-carousel-arrow" aria-label="Next payroll months" aria-controls="payroll-history-cards" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
-      </div>
-    </div><div class="list-footer"><span id="payroll-history-count" role="status"></span></div>
+      </div></div>
+      <div id="payroll-history-cards" class="payroll-history-grid" role="list" aria-label="Historical payroll workbooks"><div class="payroll-empty-card" role="listitem">Loading records...</div></div>
+      <span id="payroll-history-count" class="sr-only" role="status"></span>
+    </div>
   </section>
   <section id="payroll-result" class="payroll-directory" hidden>
     <div class="panel-header"><div class="aja-history-heading"><button type="button" class="hr-archive-back" id="payroll-close-result" aria-label="Back to payroll register"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg></button><h2 id="payroll-result-title">Payroll reconciliation</h2></div></div>
