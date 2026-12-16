@@ -62,7 +62,7 @@ function renderHistory(){
   const periods=new Set(visible.map(x=>x.month)).size;q("payroll-history-count").textContent=periods+" "+(periods===1?"period":"periods");
   q("payroll-history-note").textContent=history.length?selectedYear+" payroll archive":"No archived source workbooks";
   if(!visible.length)historyMessage(history.length?"No matching payroll workbooks.":"No historical payroll workbooks available.");
-  const years=new Map(),quarters=new Map(),quarterNames=["January–March","April–June","July–September","October–December"];
+  const years=new Map(),quarters=new Map(),quarterNames=["January to March","April to June","July to September","October to December"];
   const ordered=[...visible].sort((a,b)=>b.month.localeCompare(a.month)||a.id.localeCompare(b.id));
   for(const item of ordered){
     const year=item.month.slice(0,4),quarter=Math.ceil(Number(item.month.slice(5,7))/3),key=year+"-"+quarter;

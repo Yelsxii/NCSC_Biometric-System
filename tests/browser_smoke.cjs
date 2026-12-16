@@ -207,6 +207,9 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.mouse.move(0,0);
     assert.equal(await page.locator("#payroll-history-cards .payroll-orb").count(),0);
     assert.equal(await page.locator(".payroll-filter-actions #payroll-year-trigger").count(),1);
+    const filterAlignment=await page.locator(".payroll-filter-toolbar").evaluate(toolbar=>({justify:getComputedStyle(toolbar).justifyContent,order:[...toolbar.querySelector(".payroll-filter-actions").children].map(el=>el.id)}));
+    assert.equal(filterAlignment.justify,"flex-start");
+    assert.deepEqual(filterAlignment.order,["payroll-year-field","payroll-archive-toolbar"]);
     assert.equal(await page.locator("#payroll-type-tabs, [data-payroll-type]").count(),0);
     assert.deepEqual(await page.locator(".payroll-month-type").allTextContents(),["Payroll workbook","Payroll workbook"]);
     assert.equal(await page.locator(".payroll-month-card").first().evaluate(el=>getComputedStyle(el).borderTopWidth),"1px");
@@ -328,7 +331,7 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
       const bounds=header.getBoundingClientRect(),a=title.getBoundingClientRect(),b=range.getBoundingClientRect();
       return {title:title.textContent,range:range.textContent,justify:style.justifyContent,left:a.left-bounds.left,right:bounds.right-b.right,gap:b.left-a.right};
     }));
-    assert.deepEqual(quarterHeadings.map(h=>[h.title,h.range]),[["Quarter 4","October–December"],["Quarter 3","July–September"],["Quarter 2","April–June"],["Quarter 1","January–March"]]);
+    assert.deepEqual(quarterHeadings.map(h=>[h.title,h.range]),[["Quarter 4","October to December"],["Quarter 3","July to September"],["Quarter 2","April to June"],["Quarter 1","January to March"]]);
     if(archiveFit.width>=892)assert.ok(quarterHeadings.every(h=>h.justify==="space-between"&&Math.abs(h.left-3)<=1&&Math.abs(h.right-3)<=1&&h.gap>=12));
     await page.setViewportSize({width:1440,height:900});
     const balanced=await page.locator("#payroll-history-cards").evaluate(grid=>{
