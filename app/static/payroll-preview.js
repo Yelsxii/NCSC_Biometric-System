@@ -77,11 +77,11 @@ function renderHistory(){
     if(!quarters.has(key)){
       const section=node("section",null,"payroll-quarter"),heading=node("header",null,"payroll-quarter-heading"),months=node("div",null,"payroll-quarter-months");
       section.setAttribute("aria-label",year+" quarter "+quarter);section.dataset.quarter=key;
-      heading.append(node("h4","Q"+quarter),node("span",quarterNames[quarter-1]));
+      heading.append(node("h4","Quarter "+quarter),node("span",quarterNames[quarter-1]));
       section.append(heading,months);years.get(year).append(section);quarters.set(key,months);
     }
     const period=monthLabel(item.month),card=node("article",null,"payroll-month-card");
-    card.dataset.sourceId=item.id;
+    card.dataset.sourceId=item.id;card.dataset.special=String(item.special);
     const glass=node("div",null,"payroll-month-glass");glass.setAttribute("aria-hidden","true");
     // Deterministic variations keep every month visually distinct across refreshes.
     let seed=2166136261;for(const char of item.id){seed=Math.imul(seed^char.charCodeAt(0),16777619)>>>0;}
@@ -90,8 +90,8 @@ function renderHistory(){
       const orb=node("span",null,"payroll-orb"),duration=7+random()*6;
       orb.style.setProperty("--orb-x",(48+random()*57).toFixed(1)+"%");
       orb.style.setProperty("--orb-y",(-8+random()*120).toFixed(1)+"%");
-      orb.style.setProperty("--orb-size",Math.round(16+random()*35)+"px");
-      orb.style.setProperty("--orb-opacity",(.24+random()*.26).toFixed(2));
+      orb.style.setProperty("--orb-size",Math.round(14+random()*30)+"px");
+      orb.style.setProperty("--orb-opacity",(.29+random()*.23).toFixed(2));
       orb.style.setProperty("--orb-duration",duration.toFixed(2)+"s");
       orb.style.setProperty("--orb-delay",(-random()*duration).toFixed(2)+"s");
       orb.style.setProperty("--orb-dx",((random()<.5?-1:1)*(12+random()*23)).toFixed(1)+"px");
