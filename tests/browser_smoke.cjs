@@ -218,7 +218,7 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     for(const mesh of meshes){
       assert.ok(mesh.clipped);
       assert.ok(mesh.fields.length>=3&&mesh.fields.length<=4);
-      assert.ok(mesh.fields.every(f=>f.x>=1&&f.x<=99&&f.y>=1&&f.y<=99&&f.w>=89&&f.w<=166&&f.h>=84&&f.h<=160&&f.h/f.w>=.69&&f.h/f.w<=1.31&&f.duration>=15&&f.duration<=21&&f.background!=="none"));
+      assert.ok(mesh.fields.every(f=>f.x>=1&&f.x<=99&&f.y>=1&&f.y<=99&&f.w>=120&&f.w<=176&&f.h>=112&&f.h<=177&&f.h/f.w>=.85&&f.h/f.w<=1.19&&f.duration>=9&&f.duration<=13&&f.background!=="none"));
       assert.ok(mesh.fields.some(f=>Math.min(f.x,f.y,100-f.x,100-f.y)<=27.1));
       assert.ok(mesh.fields.every(f=>f.background.includes("closest-side")&&f.repeat.split(",").every(v=>v.trim()==="no-repeat")&&f.size.includes("%")));
     }
@@ -287,6 +287,8 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
       return Math.abs(dx)>2*Math.abs(dy)?"horizontal":Math.abs(dy)>2*Math.abs(dx)?"vertical":dx*dy>0?"diagonal-down":"diagonal-up";
     }));
     assert.equal(new Set(payrollMeshDirections).size,4);
+    const companionHues=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>Number(card.querySelectorAll(".payroll-glow:not(.glow-rose):not(.glow-reflection):not(.glow-soft)")[1].style.getPropertyValue("--pool-hue"))));
+    assert.ok(companionHues.some(h=>h<200)&&companionHues.some(h=>h>235),"Aqua and lavender accents complement the primary blue");
     const airyMeshes=await page.locator(".payroll-month-glass").evaluateAll(layers=>layers.map(layer=>[...layer.querySelectorAll(".payroll-glow")].map(el=>{
       const n=k=>parseFloat(el.style.getPropertyValue(k));
       const x=n("--glow-x"),y=n("--glow-y");
@@ -296,7 +298,8 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     for(const mesh of airyMeshes){
       assert.ok(mesh.filter(f=>f.region==="interior").length<=1);
       assert.ok(mesh.filter(f=>f.region==="outer").length>=2);
-      assert.ok(mesh.every(f=>f.region==="interior"?f.opacity<=.42&&f.active<=.46&&f.edge>=28.9:f.edge<=25.1&&f.path.every(edge=>edge<=28.2)));
+      assert.ok(mesh.some(f=>f.region==="outer"&&f.path[0]-f.edge>=12),"A visible inward sweep without losing the resting composition");
+      assert.ok(mesh.every(f=>f.region==="interior"?f.opacity<=.42&&f.active<=.46&&f.edge>=28.9:f.edge<=25.1&&f.path[0]>=21.9&&f.path.every(edge=>edge<=42.2)));
     }
 
     assert.ok(new Set(compositions.map(c=>c.clear)).size>=8);

@@ -117,8 +117,8 @@ function renderHistory(){
     card.style.setProperty("--glass-mid",pct(mid));
     card.style.setProperty("--glass-depth",pct(depth));
     // Limit the strong pools to a broad outer band, not literal corners.
-    // Each pool keeps its own side and can wander along it or slightly inward.
-    // No two strong pools converge on the center as the animation progresses.
+    // Outer pools keep their resting positions but drift inward on hover.
+    // One primary blue and one quieter companion tint keep the archive cohesive.
     const edgeOf=(x,y)=>Math.min(x,y,100-x,100-y);
     function constrainPoint(x,y,side,limit){
       x=clamp(x,1,99);y=clamp(y,1,99);
@@ -128,6 +128,8 @@ function renderHistory(){
       if(side===3)y=Math.max(y,100-limit);
       return [x,y];
     }
+    const companionHues=[188,249,203,176,252,194,243,182,218,251,185,224];
+    let blueIndex=0;
     for(const [pigment,x,y,w,h,strength,tilt] of design.fields){
       const interior=edgeOf(x,y)>28;
       const distances=[x,y,100-x,100-y];
@@ -137,18 +139,21 @@ function renderHistory(){
       const [gx,gy]=interior?[clamp(rawX,29,71),clamp(rawY,29,71)]:constrainPoint(rawX,rawY,side,25);
       const rose=pigment==="rose",soft=pigment==="soft",reflection=pigment==="white";
       const glow=node("span",null,"payroll-glow"+(rose?" glow-rose":soft?" glow-soft":reflection?" glow-reflection":""));
-      const sizeW=Math.round(w+between(-4,4)),sizeH=Math.round(h+between(-4,4));
-      const opacity=clamp((rose?strength*.75:strength)+between(-.025,.025),.16,interior?.42:.85);
+      const companion=pigment==="blue"&&blueIndex++===1;
+      // Broad overlapping lobes avoid thin, isolated streaks.
+      const sizeW=Math.round(clamp(w+between(5,13),120,176));
+      const sizeH=Math.round(clamp(h+between(7,15),Math.max(112,sizeW*.86),Math.min(177,sizeW*1.18)));
+      const opacity=clamp((rose?Math.max(.38,strength*1.12):companion?strength*.94:strength)+between(-.025,.025),.24,interior?.42:.85);
       glow.dataset.glowRegion=interior?"interior":"outer";
       glow.style.setProperty("--glow-x",pct(gx));
       glow.style.setProperty("--glow-y",pct(gy));
       glow.style.setProperty("--glow-w",sizeW+"px");
       glow.style.setProperty("--glow-h",sizeH+"px");
       glow.style.setProperty("--glow-opacity",opacity.toFixed(2));
-      glow.style.setProperty("--glow-active",Math.min(interior?.46:rose?.40:.88,opacity+.07).toFixed(2));
-      glow.style.setProperty("--pool-hue",String(Math.round(rose?between(346,354):between(208,214))));
-      glow.style.setProperty("--pool-sat",pct(rose?between(49,58):between(70,80)));
-      glow.style.setProperty("--pool-light",pct(rose?between(72,78):between(60,72)));
+      glow.style.setProperty("--glow-active",Math.min(interior?.46:rose?.56:.88,opacity+.10).toFixed(2));
+      glow.style.setProperty("--pool-hue",String(Math.round(rose?between(340,353):companion?(companionHues[monthIndex]??205)+between(-3,3):between(208,214))));
+      glow.style.setProperty("--pool-sat",pct(rose?between(48,60):companion?between(48,65):between(70,80)));
+      glow.style.setProperty("--pool-light",pct(rose?between(72,78):companion?between(66,74):between(60,72)));
       // Independent gradient tiles remain within their own transparent perimeter.
       // Each organic pool can face horizontally, vertically or diagonally.
       const lobeDirections=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
@@ -158,22 +163,32 @@ function renderHistory(){
       glow.style.setProperty("--lobe-y",pct(anchor(ly)));
       glow.style.setProperty("--lobe-b-x",pct(anchor(-lx)));
       glow.style.setProperty("--lobe-b-y",pct(anchor(-ly)));
-      glow.style.setProperty("--lobe-rx",pct(between(82,95)));
-      glow.style.setProperty("--lobe-ry",pct(between(83,100)));
-      glow.style.setProperty("--lobe-b-rx",pct(between(64,83)));
-      glow.style.setProperty("--lobe-b-ry",pct(between(66,88)));
+      glow.style.setProperty("--lobe-rx",pct(between(92,100)));
+      glow.style.setProperty("--lobe-ry",pct(between(93,100)));
+      glow.style.setProperty("--lobe-b-rx",pct(between(82,96)));
+      glow.style.setProperty("--lobe-b-ry",pct(between(84,97)));
       glow.style.setProperty("--glow-angle",(tilt*.65+between(-6,6)).toFixed(1)+"deg");
       glow.style.setProperty("--glow-turn",between(3,9).toFixed(1)+"deg");
       glow.style.setProperty("--glow-back",between(-9,-3).toFixed(1)+"deg");
       glow.style.setProperty("--glow-scale-a",between(1.05,1.13).toFixed(2));
       glow.style.setProperty("--glow-scale-b",between(1.06,1.15).toFixed(2));
-      glow.style.setProperty("--glow-duration",between(15,21).toFixed(2)+"s");
-      const amplitude=interior?between(7,12):soft||reflection?between(9,14):rose?between(12,18):between(18,27);
+      glow.style.setProperty("--glow-duration",between(9,13).toFixed(2)+"s");
+      const amplitude=interior?between(9,14):soft||reflection?between(13,20):rose?between(18,25):between(23,32);
       const phase=between(0,Math.PI*2),direction=random()<.5?-1:1;
       for(let step=1;step<=3;step++){
         const p=phase+direction*step*Math.PI/2.3;
         const tx=gx+amplitude*Math.cos(p),ty=gy+amplitude*Math.sin(p);
-        const [nx,ny]=interior?[clamp(tx,29,71),clamp(ty,29,71)]:constrainPoint(tx,ty,side,28);
+        let [nx,ny]=interior?[clamp(tx,29,71),clamp(ty,29,71)]:constrainPoint(tx,ty,side,42);
+        // First beat is a visible inward sweep, staggered by pigment and seed.
+        if(!interior&&step===1){
+          const inward=companion?between(34,40):rose?between(30,38):between(39,42);
+          if(side===0)nx=inward;
+          if(side===1)ny=inward;
+          if(side===2)nx=100-inward;
+          if(side===3)ny=100-inward;
+          if(side===0||side===2)ny=clamp(ny,22,78);
+          else nx=clamp(nx,22,78);
+        }
         glow.style.setProperty("--glow-x"+step,pct(nx-gx));
         glow.style.setProperty("--glow-y"+step,pct(ny-gy));
       }
