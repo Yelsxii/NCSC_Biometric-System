@@ -87,11 +87,9 @@ function renderHistory(){
     // Deterministic variations keep every month visually distinct across refreshes.
     let seed=2166136261;for(const char of item.id){seed=Math.imul(seed^char.charCodeAt(0),16777619)>>>0;}
     const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-    // Distinct month surfaces, all within the same light blue family.
+    // One consistent blue palette; vary only the light direction and arrangement.
     const monthIndex=Number(item.month.slice(5,7))-1;
-    const hues=[210,214,207,212,217,209,215,206,216,211,208,213];
-    card.style.setProperty("--glass-hue",String(hues[monthIndex]??211));
-    card.style.setProperty("--glass-angle",String(108+monthIndex*13)+"deg");
+    card.style.setProperty("--glass-angle",String(115+monthIndex*11)+"deg");
     const px=value=>value.toFixed(1)+"px";
     // Four soft, closed light pools per month. The first two sit near
     // opposite edges, so their faded silhouettes are partly cropped by the glass.
@@ -102,12 +100,12 @@ function renderHistory(){
       const anchor=anchors[i===0?corner:corner^1];
       const gx=i<2?anchor[0]+(random()-.5)*24:26+random()*54;
       const gy=i<2?anchor[1]+(random()-.5)*24:18+random()*64;
-      const size=Math.round(110+random()*65),ratio=.88+random()*.24;
+      const size=Math.round(64+random()*36),ratio=.88+random()*.24;
       glow.style.setProperty("--glow-x",gx.toFixed(1)+"%");
       glow.style.setProperty("--glow-y",gy.toFixed(1)+"%");
       glow.style.setProperty("--glow-w",size+"px");
       glow.style.setProperty("--glow-h",Math.round(size*ratio)+"px");
-      const opacity=.48+random()*.18;
+      const opacity=i===3?.66+random()*.14:.55+random()*.16;
       glow.style.setProperty("--glow-opacity",opacity.toFixed(2));
       glow.style.setProperty("--glow-active",Math.min(.92,opacity+.25).toFixed(2));
       glow.style.setProperty("--glow-duration",duration.toFixed(2)+"s");
@@ -115,7 +113,7 @@ function renderHistory(){
       glow.style.setProperty("--glow-angle",angle.toFixed(1)+"deg");
       glow.style.setProperty("--glow-turn",(angle+18).toFixed(1)+"deg");
       glow.style.setProperty("--glow-back",(angle-15).toFixed(1)+"deg");
-      const dx=(random()<.5?-1:1)*(20+random()*25),dy=(random()<.5?-1:1)*(16+random()*22);
+      const dx=(random()<.5?-1:1)*(18+random()*23),dy=(random()<.5?-1:1)*(13+random()*19);
       glow.style.setProperty("--glow-dx",px(dx));
       glow.style.setProperty("--glow-dy",px(dy));
       glow.style.setProperty("--glow-y1",px(dy*.42));

@@ -165,13 +165,15 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.mouse.move(0,0);
     assert.equal(await page.locator("#payroll-history-cards .payroll-orb").count(),0);
     assert.equal(await page.locator("#payroll-history-cards .payroll-glow").count(),8);
-    assert.ok(await page.locator("#payroll-history-cards .payroll-glow").evaluateAll(glows=>glows.every(el=>{const w=parseFloat(el.style.getPropertyValue("--glow-w")),h=parseFloat(el.style.getPropertyValue("--glow-h"));return w>=110&&w<=175&&h/w>=.87&&h/w<=1.13&&getComputedStyle(el).borderRadius==="0px";})));
+    assert.ok(await page.locator("#payroll-history-cards .payroll-glow").evaluateAll(glows=>glows.every(el=>{const w=parseFloat(el.style.getPropertyValue("--glow-w")),h=parseFloat(el.style.getPropertyValue("--glow-h"));return w>=64&&w<=100&&h/w>=.87&&h/w<=1.13&&getComputedStyle(el).borderRadius==="0px";})));
     assert.equal(await page.locator(".payroll-month-card").first().evaluate(el=>getComputedStyle(el).borderTopWidth),"1px");
     const positions=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>card.querySelector(".payroll-glow").style.getPropertyValue("--glow-x")));
     assert.notEqual(positions[0],positions[1]);
     assert.ok(await page.locator(".payroll-month-glass").evaluateAll(layers=>layers.every(layer=>getComputedStyle(layer).overflow==="hidden"&&[...layer.children].slice(0,2).every(el=>{const x=parseFloat(el.style.getPropertyValue("--glow-x")),y=parseFloat(el.style.getPropertyValue("--glow-y"));return (x<25||x>75)&&(y<25||y>75);} ))));
     const glassSurfaces=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>getComputedStyle(card).backgroundImage));
     assert.notEqual(glassSurfaces[0],glassSurfaces[1]);
+    const glowPalettes=await page.locator('.payroll-month-card').evaluateAll(cards=>cards.map(card=>[...card.querySelectorAll('.payroll-glow')].map(el=>getComputedStyle(el).backgroundImage)));
+    assert.deepEqual(glowPalettes[0],glowPalettes[1]);
     assert.ok(await page.locator(".payroll-glow").evaluateAll(orbs=>orbs.every(el=>{const duration=parseFloat(getComputedStyle(el).animationDuration);return duration>=4.8&&duration<=7.2&&getComputedStyle(el).filter==="none";})));
     const orb=page.locator("#payroll-history-cards .payroll-glow").first();
     assert.equal(await orb.evaluate(el=>getComputedStyle(el).animationPlayState),"paused");
