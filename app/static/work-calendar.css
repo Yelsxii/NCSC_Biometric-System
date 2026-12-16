@@ -112,11 +112,11 @@
 #work-calendar-panel .wc-heading h2{font-size:15px;color:#263b60;margin:0}
 #work-calendar-panel .wc-heading p{margin:4px 0 0;color:#61758f;font-size:11.5px}
 #work-calendar-panel .wc-dashboard{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(260px,1fr);gap:17px;align-items:start;min-width:0;flex:1}
-#work-calendar-panel .wc-surface{min-width:0;background:linear-gradient(145deg,#ffffff88,#f7fbff46);border:1px solid #ffffffb8;border-radius:13px;box-shadow:0 4px 14px #31578b0e,inset 0 1px 0 #fff9;padding:15px}
+:is(#work-calendar-panel,#payroll-panel) .wc-surface{min-width:0;background:linear-gradient(145deg,#ffffff88,#f7fbff46);border:1px solid #ffffffb8;border-radius:13px;box-shadow:0 4px 14px #31578b0e,inset 0 1px 0 #fff9;padding:15px}
 #work-calendar-panel .wc-register{display:flex;flex-direction:column;min-height:330px;align-self:stretch}
-#work-calendar-panel .wc-section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:13px;min-width:0}
-#work-calendar-panel h3,:is(#work-calendar-dialog,#wc-filing-panel) h3{font-size:13px;font-weight:700;color:#263b60;margin:0}
-#work-calendar-panel .wc-section-head p{font-size:11px;color:#657992;margin:4px 0 0;line-height:1.35}
+:is(#work-calendar-panel,#payroll-panel) .wc-section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:13px;min-width:0}
+:is(#work-calendar-panel,#payroll-panel) h3,:is(#work-calendar-dialog,#wc-filing-panel) h3{font-size:13px;font-weight:700;color:#263b60;margin:0}
+:is(#work-calendar-panel,#payroll-panel) .wc-section-head p{font-size:11px;color:#657992;margin:4px 0 0;line-height:1.35}
 #work-calendar-panel .wc-overview{white-space:nowrap}
 #work-calendar-panel .wc-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 15px}
 #work-calendar-panel .wc-metric{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;background:#fff7;box-shadow:inset 0 1px 0 #fff9;min-width:0}
@@ -201,7 +201,7 @@
 :is(#work-calendar-dialog,#wc-filing-panel) .wc-footer .button.outline:hover{background:#dbe7fa;color:#244b9a}
 :is(#work-calendar-dialog,#wc-filing-panel) .wc-form-section :is(#wc-suspension-fields,#wc-clock-fields,#wc-weekday-fields,#wc-schedule-fields,#wc-employee-fields):not([hidden]){animation:wc-enter .22s ease-out}
 @media(max-width:1120px){#work-calendar-panel .wc-dashboard{grid-template-columns:minmax(0,1fr)}#work-calendar-panel .wc-side{grid-template-columns:repeat(2,minmax(0,1fr))}#work-calendar-panel .wc-register{min-height:290px}}
-@media(max-width:680px){#work-calendar-panel .wc-side,:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-layout{grid-template-columns:minmax(0,1fr)}:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-summary{position:static}#work-calendar-panel .wc-surface{padding:12px}#work-calendar-panel .wc-metric{padding:9px}}
+@media(max-width:680px){#work-calendar-panel .wc-side,:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-layout{grid-template-columns:minmax(0,1fr)}:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-summary{position:static}:is(#work-calendar-panel,#payroll-panel) .wc-surface{padding:12px}#work-calendar-panel .wc-metric{padding:9px}}
 @media(max-width:430px){:is(#work-calendar-dialog,#wc-filing-panel) .wc-grid{grid-template-columns:minmax(0,1fr)}#work-calendar-panel .wc-metric{gap:7px}#work-calendar-panel .wc-metric strong{font-size:21px}}
 @media(prefers-reduced-motion:reduce){#work-calendar-panel :is(.wc-source-details,.wc-detail-link svg,.wc-more-dates),:is(#work-calendar-dialog,#wc-filing-panel) :is(.wc-form-section *, .wc-footer .button){animation:none!important;transition:none!important}}
 
@@ -329,14 +329,14 @@
 /* Compact dashboard density; header actions never occupy a separate footer row. */
 #work-calendar-panel .wc-main-stack,#work-calendar-panel .wc-side{gap:10px;align-content:start}
 #work-calendar-panel .wc-register,#work-calendar-panel .wc-month-card,#work-calendar-panel .wc-side>.wc-surface{padding:11px 13px;box-sizing:border-box;min-height:0}
-#work-calendar-panel .wc-section-head{margin-bottom:8px;gap:6px;align-items:flex-start}
+:is(#work-calendar-panel,#payroll-panel) .wc-section-head{margin-bottom:8px;gap:6px;align-items:flex-start}
 #work-calendar-panel .wc-header-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;flex:0 0 auto}
 #work-calendar-panel .wc-header-link{display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;flex-shrink:0;margin:0;padding:4px 6px;min-height:24px;font-size:10.5px;border-radius:6px;color:#315b94;transition:background .2s,color .2s}
 #work-calendar-panel .wc-header-link:hover{background:#dce8fa;color:#244b82}
 #work-calendar-panel .wc-card-identity{gap:8px;min-width:0}
 #work-calendar-panel .wc-side .wc-icon-tile{width:31px;height:31px;flex:0 0 31px;border-radius:8px}
 #work-calendar-panel .wc-side .wc-icon-tile svg{width:17px;height:17px}
-#work-calendar-panel .wc-section-head p{margin-top:2px;font-size:10.5px;line-height:1.3}
+:is(#work-calendar-panel,#payroll-panel) .wc-section-head p{margin-top:2px;font-size:10.5px;line-height:1.3}
 #work-calendar-panel .wc-review-count{font-size:16px;line-height:1.2;padding:4px 7px}
 #work-calendar-panel .wc-review-copy{margin:0 0 6px;font-size:11px}
 #work-calendar-panel .wc-gap-content .wc-review-note{margin-top:7px;font-size:10.5px;line-height:1.4}
@@ -358,7 +358,7 @@
 #work-calendar-panel .wc-month-legend{margin:8px 0}
 #work-calendar-panel .wc-day-detail{padding-top:7px}
 #work-calendar-panel .wc-arrangement-empty{min-height:29px;padding:5px 8px}
-@media(max-width:680px){#work-calendar-panel .wc-section-head{flex-wrap:wrap}#work-calendar-panel .wc-header-actions{margin-left:auto}}
+@media(max-width:680px){:is(#work-calendar-panel,#payroll-panel) .wc-section-head{flex-wrap:wrap}#work-calendar-panel .wc-header-actions{margin-left:auto}}
 @media(max-width:430px){#work-calendar-panel .wc-month-grid{grid-auto-rows:32px;gap:3px}}
 @media(prefers-reduced-motion:reduce){#work-calendar-panel .wc-header-link{transition:none}}
 /* Explicitly honor hidden on moved header controls. */

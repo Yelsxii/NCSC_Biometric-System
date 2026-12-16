@@ -1,9 +1,10 @@
 (() => {
 "use strict";
 const q=id=>document.getElementById(id), form=q("payroll-preview-form");
-let generation=0, pending=null, archiveGeneration=0, archivePending=null;
+let generation=0, pending=null, archiveGeneration=0, archivePending=null, activeFeedback=null;
+function clearFeedback(){activeFeedback?.reset();activeFeedback=null;q("payroll-preview-submit").disabled=false;q("payroll-preview-submit").removeAttribute("aria-busy");}
 function reset(){
-  generation++; pending?.abort(); pending=null;
+  generation++; pending?.abort(); pending=null;clearFeedback();
   archiveGeneration++;archivePending?.abort();archivePending=null;
   q("payroll-history-rows").replaceChildren();q("payroll-history-count").textContent="—";q("payroll-history-note").textContent="";
   form.reset();q("payroll-file-name").textContent="Choose workbook"; q("payroll-result").hidden=true; if(q("payroll-detail").open)q("payroll-detail").close();if(q("payroll-guide").open)q("payroll-guide").close();
@@ -45,13 +46,13 @@ form.addEventListener("submit",async event=>{
   pending?.abort(); const serial=++generation, controller=new AbortController();pending=controller;
   q("payroll-result").hidden=true;if(q("payroll-detail").open)q("payroll-detail").close();q("payroll-error").hidden=true;
   for(const id of ["payroll-summary","payroll-warnings","payroll-rows","payroll-detail-content"])q(id).replaceChildren();
-  const button=q("payroll-preview-submit");button.disabled=true;button.setAttribute("aria-busy","true");const feedback=beginActionFeedback(button,"Checking payroll…","Review ready");
+  const button=q("payroll-preview-submit");button.disabled=true;button.setAttribute("aria-busy","true");const feedback=beginActionFeedback(button,"Checking payroll…","Review ready");activeFeedback=feedback;
   try{
     const data=await api("/api/payroll/preview",{method:"POST",body:payload,signal:controller.signal});
     if(serial===generation&&currentPage==="payroll"&&session?.payroll_access){render(data);await feedback.success();}
   }catch(e){
     if(serial===generation&&e.name!=="AbortError"){q("payroll-error").textContent=e.message;q("payroll-error").hidden=false;}
-  }finally{feedback.reset();if(serial===generation){pending=null;button.disabled=false;button.removeAttribute("aria-busy");}}
+  }finally{feedback.reset();if(activeFeedback===feedback)activeFeedback=null;if(serial===generation){pending=null;button.disabled=false;button.removeAttribute("aria-busy");}}
 });
 q("payroll-clear").addEventListener("click",enter);
 q("payroll-file-trigger").addEventListener("click",()=>q("payroll-file").click());
@@ -59,10 +60,10 @@ q("payroll-file").addEventListener("change",()=>{q("payroll-file-name").textCont
 for(const id of ["payroll-detail-close","payroll-detail-back"])q(id).addEventListener("click",()=>q("payroll-detail").close());
 q("payroll-guide-open").addEventListener("click",()=>q("payroll-guide").showModal());
 for(const id of ["payroll-guide-close","payroll-guide-back"])q(id).addEventListener("click",()=>q("payroll-guide").close());
-q("payroll-close-result").addEventListener("click",()=>{generation++;pending?.abort();pending=null;q("payroll-result").hidden=true;q("payroll-detail-content").replaceChildren();for(const id of ["payroll-summary","payroll-warnings","payroll-rows"])q(id).replaceChildren();});
+q("payroll-close-result").addEventListener("click",()=>{generation++;pending?.abort();pending=null;clearFeedback();q("payroll-result").hidden=true;q("payroll-detail-content").replaceChildren();for(const id of ["payroll-summary","payroll-warnings","payroll-rows"])q(id).replaceChildren();});
 q("payroll-history-refresh").addEventListener("click",loadHistory);
 for(const id of ["payroll-month","payroll-file"])q(id).addEventListener("change",()=>{
-  generation++;pending?.abort();pending=null;q("payroll-result").hidden=true;if(q("payroll-detail").open)q("payroll-detail").close();q("payroll-error").hidden=true;
+  generation++;pending?.abort();pending=null;clearFeedback();q("payroll-result").hidden=true;if(q("payroll-detail").open)q("payroll-detail").close();q("payroll-error").hidden=true;
   for(const k of ["payroll-summary","payroll-warnings","payroll-rows","payroll-detail-content"])q(k).replaceChildren();
   q("payroll-preview-submit").disabled=false;q("payroll-preview-submit").textContent="Review payroll";
 });
@@ -90,7 +91,7 @@ async function loadHistory(){
   finally{if(serial===archiveGeneration){archivePending=null;refresh.disabled=false;}}
 }
 async function reviewHistory(item){
-  pending?.abort();const serial=++generation,controller=new AbortController();pending=controller;const account=session;
+  clearFeedback();pending?.abort();const serial=++generation,controller=new AbortController();pending=controller;const account=session;
   q("payroll-result").hidden=true;q("payroll-error").hidden=true;if(q("payroll-detail").open)q("payroll-detail").close();
   for(const id of ["payroll-summary","payroll-warnings","payroll-rows","payroll-detail-content"])q(id).replaceChildren();
   setAttendanceMonth("payroll-month",item.month);q("payroll-file").value="";q("payroll-file-name").textContent="Choose workbook";
