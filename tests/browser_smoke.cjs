@@ -323,6 +323,13 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     if(archiveFit.width>=892)assert.equal(quarterLayout.columns,3);
     assert.equal(quarterLayout.bg,"none");
     assert.equal(quarterLayout.heading,"Quarter 4");
+    const quarterHeadings=await page.locator(".payroll-quarter-heading").evaluateAll(headings=>headings.map(header=>{
+      const title=header.querySelector("h4"),range=header.querySelector("span"),style=getComputedStyle(header);
+      const bounds=header.getBoundingClientRect(),a=title.getBoundingClientRect(),b=range.getBoundingClientRect();
+      return {title:title.textContent,range:range.textContent,justify:style.justifyContent,left:a.left-bounds.left,right:bounds.right-b.right,gap:b.left-a.right};
+    }));
+    assert.deepEqual(quarterHeadings.map(h=>[h.title,h.range]),[["Quarter 4","October–December"],["Quarter 3","July–September"],["Quarter 2","April–June"],["Quarter 1","January–March"]]);
+    if(archiveFit.width>=892)assert.ok(quarterHeadings.every(h=>h.justify==="space-between"&&Math.abs(h.left-3)<=1&&Math.abs(h.right-3)<=1&&h.gap>=12));
     await page.setViewportSize({width:1440,height:900});
     const balanced=await page.locator("#payroll-history-cards").evaluate(grid=>{
       const year=grid.querySelector(".payroll-year"),group=year.querySelector(".payroll-quarter"),card=group.querySelector(".payroll-month-card");
