@@ -218,6 +218,18 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     if(archiveFit.width>=892)assert.equal(quarterLayout.columns,3);
     assert.ok(quarterLayout.bg.includes("linear-gradient"));
     assert.equal(quarterLayout.heading,"Quarter 4");
+    await page.setViewportSize({width:1440,height:900});
+    const balanced=await page.locator("#payroll-history-cards").evaluate(grid=>{
+      const year=grid.querySelector(".payroll-year"),group=year.querySelector(".payroll-quarter"),card=group.querySelector(".payroll-month-card");
+      return {height:year.getBoundingClientRect().height,available:grid.clientHeight-15,width:grid.clientWidth,
+        groupBackground:getComputedStyle(group).backgroundImage,cardBackground:getComputedStyle(card).backgroundImage,
+        border:getComputedStyle(card).borderTopWidth,overflowX:grid.scrollWidth-grid.clientWidth};
+    });
+    assert.ok(balanced.overflowX<=2);
+    assert.notEqual(balanced.groupBackground,balanced.cardBackground);
+    assert.equal(balanced.border,"0px");
+    if(balanced.width>=892&&balanced.available>=360)assert.ok(balanced.height>=Math.min(balanced.available,510)-3);
+
     await page.setViewportSize({width:620,height:820});
     await page.waitForFunction(()=>{const grid=document.querySelector("#payroll-history-cards");return grid.clientWidth>0&&grid.scrollWidth<=grid.clientWidth+2;});
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-card:visible").count(),12);
