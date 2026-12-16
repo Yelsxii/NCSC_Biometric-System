@@ -91,27 +91,33 @@ function renderHistory(){
     const monthIndex=Number(item.month.slice(5,7))-1;
     const hues=[210,214,207,212,217,209,215,206,216,211,208,213];
     card.style.setProperty("--glass-hue",String(hues[monthIndex]??211));
-    card.style.setProperty("--glass-depth",String(70+(monthIndex%4)*2)+"%");
     card.style.setProperty("--glass-angle",String(108+monthIndex*13)+"deg");
-    card.style.setProperty("--glass-light-x",(8+random()*35).toFixed(1)+"%");
-    card.style.setProperty("--glass-light-y",(5+random()*36).toFixed(1)+"%");
     const px=value=>value.toFixed(1)+"px";
-    for(let i=0;i<7;i++){
-      const orb=node("span",null,"payroll-orb"),duration=4.8+random()*2.8;
-      orb.style.setProperty("--orb-x",(42+random()*62).toFixed(1)+"%");
-      orb.style.setProperty("--orb-y",(-4+random()*110).toFixed(1)+"%");
-      orb.style.setProperty("--orb-size",Math.round(15+random()*29)+"px");
-      orb.style.setProperty("--orb-opacity",(.34+random()*.20).toFixed(2));
-      orb.style.setProperty("--orb-duration",duration.toFixed(2)+"s");
-      orb.style.setProperty("--orb-delay",(-random()*duration).toFixed(2)+"s");
-      const dx=(random()<.5?-1:1)*(15+random()*25),dy=(random()<.5?-1:1)*(10+random()*20);
-      orb.style.setProperty("--orb-dx",px(dx));
-      orb.style.setProperty("--orb-dy",px(dy));
-      orb.style.setProperty("--orb-y1",px(dy*.42));
-      orb.style.setProperty("--orb-x2",px(dx*.3));
-      orb.style.setProperty("--orb-x3",px(-dx*.72));
-      orb.style.setProperty("--orb-y3",px(dy*.35));
-      glass.append(orb);
+    // Each month gets stable, unique light fields; sizes and axes are deliberately
+    // unequal to avoid any visible round bubble silhouette.
+    for(let i=0;i<4;i++){
+      const glow=node("span",null,"payroll-glow"),duration=4.5+random()*2.2;
+      const angle=-38+random()*76;
+      glow.style.setProperty("--glow-x",(30+random()*75).toFixed(1)+"%");
+      glow.style.setProperty("--glow-y",(5+random()*95).toFixed(1)+"%");
+      glow.style.setProperty("--glow-w",Math.round(84+random()*75)+"px");
+      glow.style.setProperty("--glow-h",Math.round(40+random()*42)+"px");
+      const opacity=.38+random()*.18;
+      glow.style.setProperty("--glow-opacity",opacity.toFixed(2));
+      glow.style.setProperty("--glow-active",Math.min(.86,opacity+.27).toFixed(2));
+      glow.style.setProperty("--glow-duration",duration.toFixed(2)+"s");
+      glow.style.setProperty("--glow-delay",(-random()*duration).toFixed(2)+"s");
+      glow.style.setProperty("--glow-angle",angle.toFixed(1)+"deg");
+      glow.style.setProperty("--glow-turn",(angle+26).toFixed(1)+"deg");
+      glow.style.setProperty("--glow-back",(angle-22).toFixed(1)+"deg");
+      const dx=(random()<.5?-1:1)*(18+random()*28),dy=(random()<.5?-1:1)*(10+random()*24);
+      glow.style.setProperty("--glow-dx",px(dx));
+      glow.style.setProperty("--glow-dy",px(dy));
+      glow.style.setProperty("--glow-y1",px(dy*.42));
+      glow.style.setProperty("--glow-x2",px(dx*.3));
+      glow.style.setProperty("--glow-x3",px(-dx*.72));
+      glow.style.setProperty("--glow-y3",px(dy*.35));
+      glass.append(glow);
     }
     const open=node("button",null,"payroll-month-open");open.type="button";open.setAttribute("aria-label",(item.special?"Actions for special payroll ":"Review payroll for ")+period);
     const icon=node("span",null,"payroll-month-icon");icon.setAttribute("aria-hidden","true");icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18M8 14h3m3 0h2m-8 3h3"/></svg>';
