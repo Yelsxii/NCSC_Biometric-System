@@ -4,16 +4,14 @@
 .payroll-directory{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
 .payroll-directory>.table-wrap{flex:1;min-height:0}
 .payroll-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.workspace #payroll-panel .payroll-filter-toolbar{justify-content:space-between;align-items:center}
+.workspace #payroll-panel .payroll-filter-toolbar{justify-content:flex-end;align-items:center}
 /* Month archive: light quarter surfaces and reflective blue glass tiles. */
 #payroll-panel .payroll-archive{width:100%;min-width:0;flex:1;min-height:0;display:flex;flex-direction:column}
 #payroll-panel .payroll-filter-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
 #payroll-panel .payroll-filter-actions #payroll-history-refresh{min-height:35px}
 .workspace #payroll-panel .payroll-filter-toolbar{flex-wrap:wrap;gap:10px}
-#payroll-panel .payroll-filter-group{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
-#payroll-panel .payroll-filter-group .category-tabs{margin-bottom:0}
 #payroll-panel .payroll-year-field{width:100px;max-width:100%;position:relative}
-#payroll-panel .payroll-history-grid{container-type:size;flex:1;min-width:0;min-height:0;overflow:auto;padding:5px 6px 10px;scrollbar-width:thin;scrollbar-color:#b8c6dd80 transparent;overscroll-behavior:contain}
+#payroll-panel .payroll-history-grid{container-type:inline-size;flex:1;min-width:0;min-height:0;overflow:auto;padding:5px 6px 10px;scrollbar-width:thin;scrollbar-color:#b8c6dd80 transparent;overscroll-behavior:contain}
 #payroll-panel .payroll-year{margin:0 0 18px}
 #payroll-panel .payroll-year:last-child{margin-bottom:0}
 
@@ -152,7 +150,6 @@
   #payroll-panel .payroll-month-name{font-size:14px}
   #payroll-panel .payroll-month-type{font-size:11px}
 }
-#payroll-panel .payroll-month-card[data-special=true] .payroll-month-type{font-weight:650;color:#315b96}
 @media(max-height:780px){
   #payroll-panel .payroll-quarter{padding:10px}
   #payroll-panel .payroll-quarter-grid{gap:13px}
@@ -165,26 +162,14 @@
 }
 @media(max-width:740px){#payroll-panel .payroll-filter-actions{gap:6px;justify-content:flex-start}}
 
-/* Balance a complete desktop year within the actual archive viewport. Keep a
-   natural minimum and a height cap; never stretch a sparse filtered result.
-   The scroll container remains active for smaller windows and multiple years. */
-@container (min-width:880px) and (min-height:360px){
-  #payroll-panel .payroll-year[data-complete="true"]:only-child{
-    display:flex;flex-direction:column;min-height:min(100cqh,510px);
-  }
-  #payroll-panel .payroll-year[data-complete="true"]:only-child .payroll-quarter-grid{
-    flex:1;grid-template-rows:repeat(2,minmax(min-content,1fr));align-items:stretch;gap:16px
-  }
-  #payroll-panel .payroll-year[data-complete="true"]:only-child .payroll-quarter-months{
-    flex:1;align-content:stretch;grid-auto-rows:1fr
-  }
-  #payroll-panel .payroll-year[data-complete="true"]:only-child .payroll-month-open{
-    justify-content:space-between;gap:8px;padding:12px 11px
-  }
+/* Keep the compact archive size regardless of the number of periods.
+   Extra screen height stays below the grid rather than stretching the tiles. */
+@container (min-width:880px){
+  #payroll-panel .payroll-month-card{height:108px;min-height:108px}
+  #payroll-panel .payroll-month-open{justify-content:center}
 }
-@container (min-width:880px) and (max-height:410px){
-  #payroll-panel .payroll-quarter{padding:10px}
-  #payroll-panel .payroll-quarter-heading{margin-bottom:8px;padding-bottom:7px}
-  #payroll-panel .payroll-quarter-grid{gap:12px}
-  #payroll-panel .payroll-month-card{min-height:91px}
+@media(max-height:780px){
+  @container (min-width:880px){
+    #payroll-panel .payroll-month-card{height:100px;min-height:100px}
+  }
 }

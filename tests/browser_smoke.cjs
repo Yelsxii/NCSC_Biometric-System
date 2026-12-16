@@ -148,7 +148,7 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.locator("#payroll-history-cards").getByText("No historical payroll workbooks available.").waitFor();
     assert.equal(await page.locator("#payroll-history-count").textContent(),"0 periods");
     assert.ok(await page.locator("#payroll-history-refresh").isVisible());
-    // Fictional historical records exercise shared category selection and action menus.
+    // Fictional historical records exercise the unified archive and safe action menus.
     await page.route("**/api/payroll/history",route=>route.fulfill({json:{items:[{id:"2026-12.xlsx",month:"2026-12",special:false},{id:"2026-09-special.xlsx",month:"2026-09",special:true}]}}));
     await page.locator("#payroll-history-refresh").click();
     await page.getByRole("button",{name:"Review payroll for December 2026",exact:true}).waitFor();
@@ -162,12 +162,13 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.ok(await page.locator("#payroll-year-trigger").isVisible());
     assert.equal(await page.locator("#payroll-carousel-prev").count(),0);
     await page.locator("#payroll-jump-trigger").click();
-    await page.locator("#payroll-jump-menu").getByRole("option",{name:"September 2026 · Special"}).click();
+    await page.locator("#payroll-jump-menu").getByRole("option",{name:"September 2026",exact:true}).click();
     assert.equal(await page.locator("#payroll-jump-select").inputValue(),"2026-09-special.xlsx");
     await page.mouse.move(0,0);
     assert.equal(await page.locator("#payroll-history-cards .payroll-orb").count(),0);
     assert.equal(await page.locator(".payroll-filter-actions #payroll-year-trigger").count(),1);
-    assert.equal(await page.locator(".payroll-filter-group #payroll-year-trigger").count(),0);
+    assert.equal(await page.locator("#payroll-type-tabs, [data-payroll-type]").count(),0);
+    assert.deepEqual(await page.locator(".payroll-month-type").allTextContents(),["Payroll workbook","Payroll workbook"]);
     assert.equal(await page.locator(".payroll-month-card").first().evaluate(el=>getComputedStyle(el).borderTopWidth),"1px");
     const meshes=await page.locator(".payroll-month-glass").evaluateAll(layers=>layers.map(layer=>{
       const n=(el,key)=>parseFloat(el.style.getPropertyValue(key));
@@ -201,15 +202,13 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.emulateMedia({reducedMotion:"no-preference"});
     assert.equal(await page.locator("#payroll-history-cards .profile-more").count(),2);
     assert.equal(await page.locator("#payroll-history-cards .row-action").count(),0);
-    await page.locator("[data-payroll-type=special]").click();
-    assert.equal(await page.locator("#payroll-history-cards .payroll-month-card").count(),1);
-    assert.equal(await page.locator("[data-payroll-type=special]").getAttribute("aria-pressed"),"true");
-    await page.getByRole("button",{name:"Actions for September 2026"}).click();
+    assert.equal(await page.locator("#payroll-history-cards .payroll-month-card").count(),2);
+    await page.getByRole("button",{name:"Open payroll workbook for September 2026",exact:true}).click();
     await page.locator("#payroll-action-menu").waitFor({state:"visible"});
     assert.equal(await page.locator("#payroll-menu-review").isVisible(),false);
     assert.ok(await page.locator("#payroll-menu-download").isVisible());
     await page.keyboard.press("Escape");
-    await page.locator("[data-payroll-type=all]").click();
+    assert.equal(await page.locator("#payroll-history-cards .payroll-month-card").count(),2);
     await page.getByRole("button",{name:"Actions for December 2026"}).click();
     await page.locator("#payroll-action-menu").waitFor({state:"visible"});
     assert.ok(await page.locator("#payroll-menu-review").isVisible());
@@ -223,7 +222,7 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.waitForFunction(()=>document.querySelector("#payroll-year-select").options.length===2);
     await page.locator("#payroll-year-trigger").click();
     await page.locator("#payroll-year-menu").getByRole("option",{name:"2025",exact:true}).click();
-    assert.equal(await page.locator("#payroll-all-count").textContent(),"1");
+    assert.equal(await page.locator("#payroll-history-count").textContent(),"1 period");
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-card").count(),1);
     assert.ok(await page.getByRole("button",{name:"Review payroll for November 2025"}).isVisible());
     assert.equal(await page.locator("#payroll-jump-select option").count(),2);
@@ -232,7 +231,7 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.ok(await page.getByRole("button",{name:"Review payroll for December 2026"}).isVisible());
     await page.unroute("**/api/payroll/history");
     // A full fictional year remains accessible without pagination.
-    await page.route("**/api/payroll/history",route=>route.fulfill({json:{items:Array.from({length:12},(_,i)=>{const month="2026-"+String(12-i).padStart(2,"0");return {id:month+".xlsx",month,special:false};})}}));
+    await page.route("**/api/payroll/history",route=>route.fulfill({json:{items:Array.from({length:12},(_,i)=>{const month="2026-"+String(12-i).padStart(2,"0");return {id:month+(month==="2026-09"?"-special":"")+".xlsx",month,special:month==="2026-09"};})}}));
     await page.locator("#payroll-history-refresh").click();
     await page.waitForFunction(()=>document.querySelectorAll("#payroll-history-cards .payroll-month-card").length===12);
     const yearMeshCounts=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>card.querySelectorAll(".payroll-glow").length));
@@ -304,7 +303,13 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
       }
     }
     assert.equal(balanced.border,"1px");
-    if(balanced.width>=892&&balanced.available>=360)assert.ok(balanced.height>=Math.min(balanced.available,510)-3);
+    if(balanced.width>=892){
+      assert.ok(paired.every(group=>group.tiles.every(tile=>Math.abs(tile.height-108)<=1)));
+      assert.ok(balanced.height<=400,"Archive must not stretch to fill a tall viewport");
+    }
+    assert.equal(await page.locator("#payroll-type-tabs").count(),0);
+    assert.ok((await page.locator(".payroll-month-type").allTextContents()).every(label=>label==="Payroll workbook"));
+    assert.ok(await page.getByRole("button",{name:"Open payroll workbook for September 2026",exact:true}).isVisible());
 
     await page.setViewportSize({width:620,height:820});
     await page.waitForFunction(()=>{const grid=document.querySelector("#payroll-history-cards");return grid.clientWidth>0&&grid.scrollWidth<=grid.clientWidth+2;});
