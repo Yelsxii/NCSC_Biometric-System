@@ -33,5 +33,6 @@ path). Name regular workbooks `YYYY-MM.xlsx` and special payroll workbooks
 `YYYY-MM-special.xlsx`. Use one standard source per period unless reviewing variants.
 The Regional Admin history lists the available originals and can download or preview
 standard registers. Special payroll sources remain downloadable for separate review.
+Historical standard previews may display structurally valid registers with unresolved amounts. Such cells are shown as For verification, never silently zeroed; reconciliation checks that depend on unavailable amounts are not performed. New imports retain strict numeric and formula-cache validation. Neither kind of preview authorizes payslip issuance.
 Source files and payroll records must stay outside Git; the archive is not a ledger,
 validated payroll or automatic Drive synchronization. The original files are not edited.

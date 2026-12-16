@@ -9,6 +9,7 @@ import zipfile
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 MAX_PAYROLL_BYTES = 8 * 1024 * 1024
 CENT = Decimal("0.01")
@@ -37,7 +38,7 @@ def integer(value, low, high):
         return None
     return int(value) if low <= value <= high and int(value) == value else None
 
-def preview_payroll(raw: bytes, month: str):
+def preview_payroll(raw: bytes, month: str, *, archive_review: bool = False):
     if len(raw) > MAX_PAYROLL_BYTES:
         raise ValueError("Payroll workbook exceeds 8 MB.")
     if not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", month):
@@ -55,13 +56,13 @@ def preview_payroll(raw: bytes, month: str):
     try:
         formulas = load_workbook(io.BytesIO(raw), read_only=True, data_only=False, keep_links=False, keep_vba=False)
         try:
-            return _inspect(wb, formulas, raw, month)
+            return _inspect(wb, formulas, raw, month, archive_review=archive_review)
         finally:
             formulas.close()
     finally:
         wb.close()
 
-def _inspect(wb, formulas, raw, month):
+def _inspect(wb, formulas, raw, month, *, archive_review=False):
     names = [n for n in wb.sheetnames if norm(n) == "payrollroi"]
     if len(names) != 1:
         raise ValueError("Expected exactly one Payroll_ROI worksheet.")
@@ -100,6 +101,7 @@ def _inspect(wb, formulas, raw, month):
     if len(source_periods) != 1 or norm(source_periods[0].split(":",1)[-1]) != norm(period):
         warnings.append("Source period differs from the selected full-month period or could not be verified. Confirm the official period.")
     result = []
+    unresolved = 0
     seen = set()
     total = None
     end = min(ws.max_row or 5000, 5000)
@@ -122,14 +124,24 @@ def _inspect(wb, formulas, raw, month):
         seen.add(code.casefold())
         issues=[]
         def amount(c,optional=False):
-            if a[c] is None and fcells[c].data_type=="f":
-                raise ValueError(f"Missing cached formula result at row {r}, column {c+1}. Save a recalculated workbook.")
-            return money(a[c],f"row {r}, column {c+1}",optional)
+            nonlocal unresolved
+            try:
+                if a[c] is None and fcells[c].data_type=="f":
+                    raise ValueError(f"Missing cached formula result at row {r}, column {c+1}. Save a recalculated workbook.")
+                return money(a[c],f"row {r}, column {c+1}",optional)
+            except ValueError:
+                if not archive_review:
+                    raise
+                unresolved += 1
+                cell = f"{get_column_letter(c+1)}{r}"
+                label = str(rows[h][c] or "Amount").strip()
+                issues.append(f"{label} ({cell}): missing or invalid source amount. Verify the original workbook.")
+                return None
         earnings=[amount(c,c!=basic) for c in range(basic,gross)]
         deductions=[amount(c,True) for c in range(gross+1,ded)]
         vals={key:amount(c) for key,c in (("gross",gross),("deductions",ded),("net",net),("first",first),("second",second),("due",due))}
         refund_amount=amount(refund,True)
-        if any(x<0 for x in deductions) or earnings[0]<0:
+        if any(x is not None and x<0 for x in deductions) or (earnings[0] is not None and earnings[0]<0):
             issues.append("Negative salary or deduction requires review.")
         if earnings[1] or earnings[2]:
             issues.append("LWOP / adjusted salary treatment requires verification.")
@@ -144,17 +156,44 @@ def _inspect(wb, formulas, raw, month):
         for other in [i for i,v in enumerate(labels[:step]) if v=="sg"]:
             if a[other] not in (None,"") and integer(a[other],1,33)!=grade:
                 issues.append("Conflicting salary grade fields.")
-        for key,calculated in (("gross",sum(earnings,ZERO)),("deductions",sum(deductions,ZERO)),("net",vals["gross"]+refund_amount-vals["deductions"]),("first",(vals["net"]/2).quantize(CENT,rounding=ROUND_HALF_UP)),("second",vals["net"]-vals["first"]),("due",vals["first"]+vals["second"])):
-            if vals[key]!=calculated:
+        def checked_sum(values):
+            return sum(values,ZERO) if all(x is not None for x in values) else None
+        def known(*values):
+            return all(x is not None for x in values)
+        calculations = (
+            ("gross", checked_sum(earnings)),
+            ("deductions", checked_sum(deductions)),
+            ("net", vals["gross"]+refund_amount-vals["deductions"] if known(vals["gross"],refund_amount,vals["deductions"]) else None),
+            ("first", (vals["net"]/2).quantize(CENT,rounding=ROUND_HALF_UP) if known(vals["net"]) else None),
+            ("second", vals["net"]-vals["first"] if known(vals["net"],vals["first"]) else None),
+            ("due", checked_sum([vals["first"],vals["second"]])),
+        )
+        for key,calculated in calculations:
+            if known(vals[key],calculated) and vals[key]!=calculated:
                 issues.append(f"{key.title()} differs from workbook arithmetic.")
-        if vals["due"]!=vals["net"]:
+        if known(vals["due"],vals["net"]) and vals["due"]!=vals["net"]:
             issues.append("Cutoffs do not equal net salary.")
-        result.append({"source_row":r,"employee_no":code,"name":a[name].strip(),"position":a[pos].strip(),"sg":grade,"step":st,"basic":str(earnings[0]),"earnings":[str(x) for x in earnings],"deduction_items":[{"column":gross+2+i,"label":str(rows[h][gross+1+i]).strip(),"amount":str(x)} for i,x in enumerate(deductions)],"refund":str(refund_amount),**{k:str(v) for k,v in vals.items()},"issues":issues})
+        def serialize(value):
+            return str(value) if value is not None else None
+        result.append({"source_row":r,"employee_no":code,"name":a[name].strip(),"position":a[pos].strip(),"sg":grade,"step":st,"basic":serialize(earnings[0]),"earnings":[serialize(x) for x in earnings],"deduction_items":[{"column":gross+2+i,"label":str(rows[h][gross+1+i]).strip(),"amount":serialize(x)} for i,x in enumerate(deductions)],"refund":serialize(refund_amount),**{k:serialize(v) for k,v in vals.items()},"issues":issues})
     if not result or total is None:
         raise ValueError("No complete employee register with a TOTAL row was found.")
     a,fcells,r=total
     for key,c in (("gross",gross),("deductions",ded),("net",net),("first",first),("second",second),("due",due)):
+        try:
+            actual_total=money(a[c],f"total row {r}, column {c+1}")
+        except ValueError:
+            if not archive_review:
+                raise
+            unresolved += 1
+            warnings.append(f"Register {key} total is missing or invalid at {get_column_letter(c+1)}{r}.")
+            continue
+        if any(x[key] is None for x in result):
+            warnings.append(f"Register {key} total cannot be reconciled because employee amounts are unresolved.")
+            continue
         expected_total=sum((Decimal(x[key]) for x in result),ZERO)
-        if money(a[c],f"total row {r}, column {c+1}")!=expected_total:
+        if actual_total!=expected_total:
             warnings.append(f"Register {key} total differs from employee row totals.")
-    return {"month":month,"source_period":source_periods[0] if source_periods else None,"sha256":hashlib.sha256(raw).hexdigest(),"rows":result,"warnings":warnings,"review_count":sum(bool(x["issues"]) for x in result),"status":"preview_only","statutory_validation":"not_performed","stored":False}
+    if unresolved:
+        warnings.insert(0, f"{unresolved} source amount(s) require verification. Unavailable amounts are not treated as zero. Do not issue payslips from this review.")
+    return {"month":month,"source_period":source_periods[0] if source_periods else None,"sha256":hashlib.sha256(raw).hexdigest(),"rows":result,"warnings":warnings,"review_count":sum(bool(x["issues"]) for x in result),"status":"preview_only","unresolved_amounts":unresolved,"statutory_validation":"not_performed","stored":False}

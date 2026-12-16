@@ -401,7 +401,7 @@ def payroll_history_preview(source_id: str, user: dict = Depends(require_payroll
     try:
         with path.open("rb") as stream:
             raw = stream.read(MAX_PAYROLL_BYTES + 1)
-        result = preview_payroll(raw, source_id[:7])
+        result = preview_payroll(raw, source_id[:7], archive_review=True)
         return JSONResponse(result, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
     except ValueError as exc:
         return JSONResponse({"detail": str(exc)}, status_code=400, headers={"Cache-Control": "no-store"})

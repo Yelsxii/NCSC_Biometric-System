@@ -7,7 +7,7 @@ const yearControl=initializeDirectorySelect({selectId:"payroll-year-select",pref
 let selectedYear="";
 let generation=0,pending=null,archiveGeneration=0,archivePending=null,activeFeedback=null,history=[],menuTrigger=null,menuItem=null;
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
-const fmt=value=>Number(value).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
+const fmt=value=>value==null?"For verification":Number(value).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
 const monthLabel=month=>attendanceMonthFull.format(new Date(month+"-01T00:00:00Z"));
 const allowed=()=>currentPage==="payroll"&&session?.role==="admin"&&session?.payroll_access;
 const fileUrl=item=>"/api/payroll/history/"+encodeURIComponent(item.id)+"/file";
@@ -235,7 +235,7 @@ async function reviewHistory(item,button){
   button.disabled=true;button.setAttribute("aria-busy","true");
   try{const data=await api("/api/payroll/history/"+encodeURIComponent(item.id)+"/preview",{signal:controller.signal});
     if(serial===generation&&allowed()&&session===account)render(data);
-  }catch(e){if(serial===generation&&e.name!=="AbortError"){q("payroll-error").replaceChildren(notice(e.message));q("payroll-error").hidden=false;}}
+  }catch(e){if(serial===generation&&e.name!=="AbortError"){q("payroll-error").replaceChildren(notice(monthLabel(item.month)+": "+e.message));q("payroll-error").hidden=false;}}
   finally{button.disabled=false;button.removeAttribute("aria-busy");if(serial===generation)pending=null;}
 }
 q("payroll-import-open").addEventListener("click",()=>{if(!allowed())return;cancelPreview();clearImport();closeMenu();importDialog.showModal();});

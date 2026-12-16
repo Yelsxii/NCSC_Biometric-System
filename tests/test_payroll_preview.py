@@ -3,7 +3,7 @@ import unittest
 from openpyxl import Workbook
 from app.payroll_preview import preview_payroll
 
-def workbook(*, wrong_net=False, missing_sg=False, duplicate=False, uncached=False):
+def workbook(*, wrong_net=False, missing_sg=False, duplicate=False, uncached=False, invalid_amount=False, invalid_total=False):
     wb=Workbook()
     ws=wb.active
     ws.title="Payroll_ROI"
@@ -16,6 +16,7 @@ def workbook(*, wrong_net=False, missing_sg=False, duplicate=False, uncached=Fal
     values=[1,"QA EMPLOYEE","QA Position","QA-001",1]+([] if missing_sg else [11])
     values += [30000,None,None,None,None,2000,32000,100,2700,None,None,None,None,None,None,750,200,None,None,None,None,3750,None,28250 if not wrong_net else 28251,14125,14125,28250]
     if uncached:values[headers.index("BIR Tax")]="=50+50"
+    if invalid_amount:values[headers.index("BIR Tax")]="N/A"
     for c,value in enumerate(values,4):ws.cell(16,c,value)
     if duplicate:
         for c,value in enumerate(values,4):ws.cell(17,c,value)
@@ -23,6 +24,7 @@ def workbook(*, wrong_net=False, missing_sg=False, duplicate=False, uncached=Fal
     ws.cell(last,5,"T O T A L")
     for label in ("GROSS AMOUNT EARNED","TOTAL DEDUCTIONS","Net Salary","FIRST CUT OFF","SECOND CUT OFF","NET AMOUNT DUE"):
         ws.cell(last,headers.index(label)+4,values[headers.index(label)])
+    if invalid_total:ws.cell(last,headers.index("Net Salary")+4,"N/A")
     stream=io.BytesIO();wb.save(stream);wb.close();return stream.getvalue()
 
 class PayrollPreviewTests(unittest.TestCase):
@@ -51,3 +53,33 @@ class PayrollPreviewTests(unittest.TestCase):
     def test_invalid_file_rejected(self):
         with self.assertRaises(ValueError):
             preview_payroll(b"not excel","2026-10")
+
+    def test_archive_invalid_deduction_is_unknown_not_zero(self):
+        raw=workbook(invalid_amount=True)
+        with self.assertRaisesRegex(ValueError,"Invalid numeric"):
+            preview_payroll(raw,"2026-10")
+        result=preview_payroll(raw,"2026-10",archive_review=True)
+        row=result["rows"][0]
+        self.assertIsNone(row["deduction_items"][0]["amount"])
+        self.assertEqual(row["net"],"28250.00")
+        self.assertEqual(result["unresolved_amounts"],1)
+        self.assertEqual(result["review_count"],1)
+        self.assertTrue(any("BIR Tax" in issue for issue in row["issues"]))
+        self.assertFalse(result["stored"])
+
+    def test_archive_missing_formula_cache_is_unknown(self):
+        result=preview_payroll(workbook(uncached=True),"2026-10",archive_review=True)
+        self.assertIsNone(result["rows"][0]["deduction_items"][0]["amount"])
+        self.assertEqual(result["unresolved_amounts"],1)
+
+    def test_archive_invalid_total_is_reported(self):
+        raw=workbook(invalid_total=True)
+        with self.assertRaisesRegex(ValueError,"Invalid numeric"):
+            preview_payroll(raw,"2026-10")
+        result=preview_payroll(raw,"2026-10",archive_review=True)
+        self.assertEqual(result["unresolved_amounts"],1)
+        self.assertTrue(any("Register net total is missing" in warning for warning in result["warnings"]))
+
+    def test_archive_still_rejects_duplicate_employees(self):
+        with self.assertRaisesRegex(ValueError,"duplicate"):
+            preview_payroll(workbook(duplicate=True),"2026-10",archive_review=True)
