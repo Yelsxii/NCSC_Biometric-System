@@ -29,7 +29,7 @@ function clearError(){q("payroll-error").hidden=true;q("payroll-error").replaceC
 function reset(){
   cancelPreview();archiveGeneration++;archivePending?.abort();archivePending=null;closeMenu();history=[];filter="all";
   if(importDialog.open)importDialog.close();if(q("payroll-guide").open)q("payroll-guide").close();
-  clearPreview();clearImport();clearError();q("payroll-history-rows").replaceChildren();q("payroll-history-count").textContent="";q("payroll-history-note").textContent="";
+  clearPreview();clearImport();clearError();q("payroll-history-cards").replaceChildren();q("payroll-history-count").textContent="";q("payroll-history-note").textContent="";
   for(const key of ["all","monthly","special"])q("payroll-"+key+"-count").textContent="0";
   updateTabs();q("payroll-history-refresh").disabled=false;q("payroll-history-refresh").removeAttribute("aria-busy");
 }
@@ -38,9 +38,9 @@ function updateTabs(){
   for(const b of tabs.querySelectorAll("[data-payroll-type]")){const selected=b.dataset.payrollType===filter;b.classList.toggle("active",selected);b.setAttribute("aria-pressed",String(selected));}
   queueIndicator();
 }
-function historyMessage(message){const tr=node("tr"),td=node("td",message,"table-empty");td.colSpan=3;tr.append(td);q("payroll-history-rows").replaceChildren(tr);}
+function historyMessage(message){const empty=node("div",message,"payroll-empty-card");empty.setAttribute("role","listitem");q("payroll-history-cards").replaceChildren(empty);}
 function renderHistory(){
-  closeMenu();updateTabs();const tbody=q("payroll-history-rows");tbody.replaceChildren();
+  closeMenu();updateTabs();const grid=q("payroll-history-cards");grid.replaceChildren();
   const regular=history.filter(x=>!x.special),special=history.filter(x=>x.special);
   for(const [key,count] of [["all",history.length],["monthly",regular.length],["special",special.length]])q("payroll-"+key+"-count").textContent=String(count);
   const visible=filter==="monthly"?regular:filter==="special"?special:history;
@@ -48,12 +48,19 @@ function renderHistory(){
   q("payroll-history-note").textContent=history.length?"Historical source workbooks":"No archived source workbooks";
   if(!visible.length)historyMessage(history.length?"No matching payroll workbooks.":"No historical payroll workbooks available.");
   for(const item of visible){
-    const period=monthLabel(item.month),tr=node("tr"),periodCell=node("td",null,"employee-name-cell");periodCell.append(node("strong",period));tr.append(periodCell,node("td",item.special?"Special payroll":"Monthly payroll","profile-position-cell"));
-    const td=node("td",null,"directory-action-cell"),more=node("button",null,"profile-more");
-    more.type="button";more.dataset.payrollSource=item.id;
+    const period=monthLabel(item.month),card=node("article",null,"payroll-month-card");
+    card.setAttribute("role","listitem");
+    const glass=node("div",null,"payroll-month-glass");glass.setAttribute("aria-hidden","true");
+    for(const key of ["a","b","c"])glass.append(node("span",null,"payroll-orb payroll-orb-"+key));
+    const open=node("button",null,"payroll-month-open");open.type="button";open.setAttribute("aria-label",(item.special?"Actions for special payroll ":"Review payroll for ")+period);
+    const icon=node("span",null,"payroll-month-icon");icon.setAttribute("aria-hidden","true");icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18M8 14h3m3 0h2m-8 3h3"/></svg>';
+    const copy=node("span",null,"payroll-month-copy");copy.append(node("strong",period,"payroll-month-name"),node("span",item.special?"Special payroll":"Monthly payroll","payroll-month-type"));open.append(icon,copy);
+    const more=node("button",null,"profile-more");more.type="button";more.dataset.payrollSource=item.id;
     more.setAttribute("aria-haspopup","true");more.setAttribute("aria-expanded","false");more.setAttribute("aria-controls","payroll-action-menu");more.setAttribute("aria-label","Actions for "+period);
     more.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
-    more.addEventListener("click",()=>openMenu(more,item));td.append(more);tr.append(td);tbody.append(tr);
+    more.addEventListener("click",()=>openMenu(more,item));
+    open.addEventListener("click",()=>{if(!allowed())return;if(item.special)openMenu(more,item);else void reviewHistory(item,open);});
+    card.append(glass,open,more);grid.append(card);
   }
 }
 async function loadHistory(){
@@ -119,7 +126,6 @@ q("payroll-menu-download").addEventListener("click",()=>{const item=menuItem;clo
 document.addEventListener("pointerdown",e=>{if(menuTrigger&&!menu.contains(e.target)&&!menuTrigger.contains(e.target))closeMenu();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&menuTrigger){e.preventDefault();closeMenu(true);}});
 window.addEventListener("resize",()=>{closeMenu();queueIndicator();});
-q("payroll-history").querySelector(".table-wrap").addEventListener("scroll",()=>closeMenu(),{passive:true});
-bindRowShortcut(q("payroll-history-rows"),"[data-payroll-source]",allowed,trigger=>{const item=history.find(x=>x.id===trigger.dataset.payrollSource);if(!item)return;if(item.special)openMenu(trigger,item);else void reviewHistory(item,trigger);});
+q("payroll-history-cards").addEventListener("scroll",()=>closeMenu(),{passive:true});
 window.NcscPayroll={enter,reset};
 })();
