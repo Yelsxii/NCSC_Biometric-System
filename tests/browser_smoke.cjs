@@ -165,12 +165,12 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.mouse.move(0,0);
     assert.equal(await page.locator("#payroll-history-cards .payroll-orb").count(),14);
     assert.ok(await page.locator("#payroll-history-cards .payroll-orb").evaluateAll(orbs=>orbs.every(el=>parseFloat(el.style.getPropertyValue("--orb-size"))<=68)));
-    assert.equal(await page.locator(".payroll-month-card").first().evaluate(el=>getComputedStyle(el).borderTopWidth),"0px");
+    assert.equal(await page.locator(".payroll-month-card").first().evaluate(el=>getComputedStyle(el).borderTopWidth),"1px");
     const positions=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>card.querySelector(".payroll-orb").style.getPropertyValue("--orb-x")));
     assert.notEqual(positions[0],positions[1]);
     const glassSurfaces=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>getComputedStyle(card).backgroundImage));
     assert.notEqual(glassSurfaces[0],glassSurfaces[1]);
-    assert.ok(await page.locator(".payroll-orb").evaluateAll(orbs=>orbs.every(el=>{const duration=parseFloat(getComputedStyle(el).animationDuration);return duration>=3.6&&duration<=6.2&&getComputedStyle(el).filter==="none";})));
+    assert.ok(await page.locator(".payroll-orb").evaluateAll(orbs=>orbs.every(el=>{const duration=parseFloat(getComputedStyle(el).animationDuration);return duration>=4.8&&duration<=7.6&&getComputedStyle(el).filter==="none";})));
     const orb=page.locator("#payroll-history-cards .payroll-orb").first();
     assert.equal(await orb.evaluate(el=>getComputedStyle(el).animationPlayState),"paused");
     await page.locator("#payroll-history-cards .payroll-month-card").first().hover();
@@ -235,7 +235,17 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     });
     assert.ok(balanced.overflowX<=2);
     assert.notEqual(balanced.groupBackground,balanced.cardBackground);
-    assert.equal(balanced.border,"0px");
+    const paired=await page.locator(".payroll-quarter").evaluateAll(groups=>groups.map(g=>{const r=g.getBoundingClientRect(),tiles=[...g.querySelectorAll(".payroll-month-card")].map(el=>{const t=el.getBoundingClientRect();return {top:t.top,bottom:t.bottom,height:t.height};});return {top:r.top,bottom:r.bottom,width:r.width,tiles};}));
+    if(balanced.width>=892){
+      for(const [i,j] of [[0,1],[2,3]]){
+        assert.ok(Math.abs(paired[i].top-paired[j].top)<=1);
+        assert.ok(Math.abs(paired[i].bottom-paired[j].bottom)<=1);
+        assert.ok(Math.abs(paired[i].width-paired[j].width)<=1);
+        assert.ok(Math.abs(paired[i].tiles[0].top-paired[j].tiles[0].top)<=1);
+        assert.ok(Math.abs(paired[i].tiles[0].bottom-paired[j].tiles[0].bottom)<=1);
+      }
+    }
+    assert.equal(balanced.border,"1px");
     if(balanced.width>=892&&balanced.available>=360)assert.ok(balanced.height>=Math.min(balanced.available,510)-3);
 
     await page.setViewportSize({width:620,height:820});

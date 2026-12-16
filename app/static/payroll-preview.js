@@ -71,6 +71,7 @@ function renderHistory(){
     if(!years.has(year)){
       const section=node("section",null,"payroll-year"),heading=node("header",null,"payroll-year-heading"),groups=node("div",null,"payroll-quarter-grid");
       const count=new Set(ordered.filter(x=>x.month.startsWith(year+"-")).map(x=>x.month)).size;
+      section.dataset.complete=String(count===12&&ordered.filter(x=>x.month.startsWith(year+"-")).length===12);
       heading.append(node("h3",year),node("span",count+" "+(count===1?"period":"periods")));
       section.append(heading,groups);grid.append(section);years.set(year,groups);
     }
@@ -88,7 +89,7 @@ function renderHistory(){
     const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
     // Distinct month surfaces, all within the same light blue family.
     const monthIndex=Number(item.month.slice(5,7))-1;
-    const hues=[206,218,200,213,223,204,215,197,220,209,202,216];
+    const hues=[210,214,207,212,217,209,215,206,216,211,208,213];
     card.style.setProperty("--glass-hue",String(hues[monthIndex]??211));
     card.style.setProperty("--glass-depth",String(70+(monthIndex%4)*2)+"%");
     card.style.setProperty("--glass-angle",String(108+monthIndex*13)+"deg");
@@ -96,14 +97,14 @@ function renderHistory(){
     card.style.setProperty("--glass-light-y",(5+random()*36).toFixed(1)+"%");
     const px=value=>value.toFixed(1)+"px";
     for(let i=0;i<7;i++){
-      const orb=node("span",null,"payroll-orb"),duration=3.6+random()*2.6;
-      orb.style.setProperty("--orb-x",(34+random()*68).toFixed(1)+"%");
+      const orb=node("span",null,"payroll-orb"),duration=4.8+random()*2.8;
+      orb.style.setProperty("--orb-x",(42+random()*62).toFixed(1)+"%");
       orb.style.setProperty("--orb-y",(-4+random()*110).toFixed(1)+"%");
-      orb.style.setProperty("--orb-size",Math.round(13+random()*30)+"px");
-      orb.style.setProperty("--orb-opacity",(.33+random()*.24).toFixed(2));
+      orb.style.setProperty("--orb-size",Math.round(15+random()*29)+"px");
+      orb.style.setProperty("--orb-opacity",(.34+random()*.20).toFixed(2));
       orb.style.setProperty("--orb-duration",duration.toFixed(2)+"s");
       orb.style.setProperty("--orb-delay",(-random()*duration).toFixed(2)+"s");
-      const dx=(random()<.5?-1:1)*(18+random()*28),dy=(random()<.5?-1:1)*(12+random()*22);
+      const dx=(random()<.5?-1:1)*(15+random()*25),dy=(random()<.5?-1:1)*(10+random()*20);
       orb.style.setProperty("--orb-dx",px(dx));
       orb.style.setProperty("--orb-dy",px(dy));
       orb.style.setProperty("--orb-y1",px(dy*.42));
