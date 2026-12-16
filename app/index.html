@@ -23,8 +23,8 @@
   <script src="/static/work-calendar.js?v=19-responsive-filing" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=285-calendar-picker-host" defer></script>
-  <link rel="stylesheet" href="/static/payroll-preview.css?v=30-shared-refresh">
-  <script src="/static/payroll-preview.js?v=27-unified-archive" defer></script>
+  <link rel="stylesheet" href="/static/payroll-preview.css?v=31-clean-toolbar">
+  <script src="/static/payroll-preview.js?v=28-auto-archive" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -251,7 +251,7 @@
         <section class="page hidden" data-view="payroll"><div class="panel list-panel payroll-panel" id="payroll-panel">
   <section id="payroll-history" class="payroll-directory">
     <div class="panel-header"><div class="aja-history-heading"><h2>Payroll register</h2></div><div class="payroll-header-actions"><button type="button" id="payroll-guide-open" class="profile-new-trigger" aria-haspopup="dialog"><span class="profile-new-icon"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg></span><span>Turnover guide</span></button><button type="button" id="payroll-import-open" class="button primary record-create-action" aria-haspopup="dialog"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3M7 8l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>Import payroll</span></button></div></div>
-    <div class="toolbar profile-toolbar payroll-filter-toolbar"><div class="payroll-filter-actions"><div id="payroll-year-field" class="profile-select-field payroll-year-field" hidden><label id="payroll-year-label" class="sr-only" for="payroll-year-select">Payroll year</label><select id="payroll-year-select"><option value="">Year</option></select></div><div id="payroll-archive-toolbar" class="profile-select-field payroll-jump-field" hidden><label id="payroll-jump-label" class="sr-only" for="payroll-jump-select">Go to month</label><select id="payroll-jump-select"><option value="">Go to month</option></select></div><button type="button" id="payroll-history-refresh" class="profile-new-trigger shared-refresh-trigger" aria-label="Refresh payroll history" title="Refresh payroll history"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"/></svg></button></div></div>
+    <div class="toolbar profile-toolbar payroll-filter-toolbar"><div class="payroll-filter-actions"><div id="payroll-year-field" class="profile-select-field payroll-year-field" hidden><label id="payroll-year-label" class="sr-only" for="payroll-year-select">Payroll year</label><select id="payroll-year-select"><option value="">Year</option></select></div><div id="payroll-archive-toolbar" class="profile-select-field payroll-jump-field" hidden><label id="payroll-jump-label" class="sr-only" for="payroll-jump-select">Go to month</label><select id="payroll-jump-select"><option value="">Go to month</option></select></div></div></div>
     <p id="payroll-error" class="payroll-warning" role="alert" hidden></p>
     <div class="payroll-archive">
       <div class="sr-only" id="payroll-history-note" role="status">Loading payroll records...</div>

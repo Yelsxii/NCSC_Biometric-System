@@ -8,7 +8,6 @@
 /* Month archive: light quarter surfaces and reflective blue glass tiles. */
 #payroll-panel .payroll-archive{width:100%;min-width:0;flex:1;min-height:0;display:flex;flex-direction:column}
 #payroll-panel .payroll-filter-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
-#payroll-panel .payroll-filter-actions #payroll-history-refresh{width:35px;height:35px;min-height:35px}
 .workspace #payroll-panel .payroll-filter-toolbar{flex-wrap:wrap;gap:10px}
 #payroll-panel .payroll-year-field{width:100px;max-width:100%;position:relative}
 #payroll-panel .payroll-history-grid{container-type:inline-size;flex:1;min-width:0;min-height:0;overflow:auto;padding:5px 6px 10px;scrollbar-width:thin;scrollbar-color:#b8c6dd80 transparent;overscroll-behavior:contain}

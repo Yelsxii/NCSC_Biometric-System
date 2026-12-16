@@ -147,28 +147,21 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.locator("#payroll-guide-back").click();
     await page.locator("#payroll-history-cards").getByText("No historical payroll workbooks available.").waitFor();
     assert.equal(await page.locator("#payroll-history-count").textContent(),"0 periods");
-    assert.ok(await page.locator("#payroll-history-refresh").isVisible());
-    // Hold a fictional response to exercise the real request-driven refresh
-    // animation without relying on network speed or an artificial UI delay.
-    const payrollRefresh=page.getByRole("button",{name:"Refresh payroll history",exact:true});
-    assert.ok(await payrollRefresh.evaluate(el=>el.classList.contains("shared-refresh-trigger")&&el.getBoundingClientRect().width===el.getBoundingClientRect().height));
+    assert.equal(await page.locator("#payroll-history-refresh").count(),0);
+    // Reopening the archive automatically loads current records, without
+    // a separate refresh button. All responses below use fictional data.
+    const reopenPayrollArchive=async()=>{
+      await page.locator('[data-page="employees"]').click();
+      await page.locator('[data-view="payroll"]').waitFor({state:"hidden"});
+      await Promise.all([
+        page.waitForResponse(r=>new URL(r.url()).pathname==="/api/payroll/history"&&r.request().method()==="GET"&&r.ok()),
+        page.locator('[data-page="payroll"]').click()
+      ]);
+      await page.locator('[data-view="payroll"]').waitFor({state:"visible"});
+    };
     const payrollFixture={items:[{id:"2026-12.xlsx",month:"2026-12",special:false},{id:"2026-09-special.xlsx",month:"2026-09",special:true}]};
-    let releasePayrollRefresh;
-    const payrollRefreshGate=new Promise(resolve=>{releasePayrollRefresh=resolve;});
-    await page.route("**/api/payroll/history",async route=>{await payrollRefreshGate;await route.fulfill({json:payrollFixture});});
-    await payrollRefresh.click();
-    try{
-      await page.waitForFunction(()=>document.querySelector("#payroll-history-refresh").getAttribute("aria-busy")==="true");
-      assert.ok(await payrollRefresh.isDisabled());
-      assert.equal(await payrollRefresh.locator("svg").evaluate(el=>getComputedStyle(el).animationName),"wc-refresh-spin");
-      await page.emulateMedia({reducedMotion:"reduce"});
-      try{
-        assert.equal(await payrollRefresh.locator("svg").evaluate(el=>getComputedStyle(el).animationName),"none");
-      }finally{await page.emulateMedia({reducedMotion:null});}
-    }finally{releasePayrollRefresh();}
-    await page.locator("#payroll-history-refresh:enabled").waitFor();
-    assert.equal(await payrollRefresh.getAttribute("aria-busy"),null);
-    assert.equal(await payrollRefresh.locator("svg").evaluate(el=>getComputedStyle(el).animationName),"none");
+    await page.route("**/api/payroll/history",route=>route.fulfill({json:payrollFixture}));
+    await reopenPayrollArchive();
     await page.getByRole("button",{name:"Review payroll for December 2026",exact:true}).waitFor();
     assert.equal(await page.locator(".payroll-history-table").count(),0);
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-card").count(),2);
@@ -265,7 +258,7 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.unroute("**/api/payroll/history");
     // The year control is a real filter, including counts and direct month choices.
     await page.route("**/api/payroll/history",route=>route.fulfill({json:{items:[{id:"2026-12.xlsx",month:"2026-12",special:false},{id:"2025-11.xlsx",month:"2025-11",special:false}]}}));
-    await page.locator("#payroll-history-refresh").click();
+    await reopenPayrollArchive();
     await page.waitForFunction(()=>document.querySelector("#payroll-year-select").options.length===2);
     await page.locator("#payroll-year-trigger").click();
     await page.locator("#payroll-year-menu").getByRole("option",{name:"2025",exact:true}).click();
@@ -279,7 +272,7 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.unroute("**/api/payroll/history");
     // A full fictional year remains accessible without pagination.
     await page.route("**/api/payroll/history",route=>route.fulfill({json:{items:Array.from({length:12},(_,i)=>{const month="2026-"+String(12-i).padStart(2,"0");return {id:month+(month==="2026-09"?"-special":"")+".xlsx",month,special:month==="2026-09"};})}}));
-    await page.locator("#payroll-history-refresh").click();
+    await reopenPayrollArchive();
     await page.waitForFunction(()=>document.querySelectorAll("#payroll-history-cards .payroll-month-card").length===12);
     const yearMeshCounts=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>card.querySelectorAll(".payroll-glow").length));
     assert.deepEqual([...new Set(yearMeshCounts)].sort(),[3,4]);
