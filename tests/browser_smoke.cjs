@@ -200,6 +200,24 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-card:visible").count(),12);
     assert.equal(await page.locator("#payroll-history-cards .payroll-quarter").count(),4);
     assert.deepEqual(await page.locator("#payroll-history-cards .payroll-quarter").evaluateAll(groups=>groups.map(g=>g.querySelectorAll(".payroll-month-card").length)),[3,3,3,3]);
+    const archiveViewport=page.viewportSize();
+    await page.setViewportSize({width:1440,height:760});
+    await page.waitForFunction(()=>{
+      const grid=document.querySelector("#payroll-history-cards"),quarters=grid.querySelector(".payroll-quarter-grid");
+      return grid.clientWidth>0&&getComputedStyle(quarters).gridTemplateColumns.split(" ").length===(grid.clientWidth-12>=880?4:grid.clientWidth-12>=480?2:1);
+    });
+    const archiveFit=await page.locator("#payroll-history-cards").evaluate(grid=>{
+      const bounds=grid.getBoundingClientRect();
+      const cards=[...grid.querySelectorAll(".payroll-month-card")];
+      return {width:grid.clientWidth,overflowX:grid.scrollWidth-grid.clientWidth,allFit:cards.every(card=>{const r=card.getBoundingClientRect();return r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1;})};
+    });
+    assert.ok(archiveFit.overflowX<=2);
+    if(archiveFit.width>=892)assert.ok(archiveFit.allFit,"A full year should fit the wide desktop archive without scrolling");
+    await page.setViewportSize({width:620,height:820});
+    await page.waitForFunction(()=>{const grid=document.querySelector("#payroll-history-cards");return grid.clientWidth>0&&grid.scrollWidth<=grid.clientWidth+2;});
+    assert.equal(await page.locator("#payroll-history-cards .payroll-month-card:visible").count(),12);
+    await page.setViewportSize(archiveViewport);
+
     assert.equal(await page.locator("#payroll-carousel-next").count(),0);
     await page.locator("#payroll-jump-trigger").click();
     await page.locator("#payroll-jump-menu").getByRole("option",{name:"January 2026",exact:true}).click();
