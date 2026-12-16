@@ -102,56 +102,55 @@ function renderHistory(){
     card.style.setProperty("--glass-hue",String(209+(monthIndex%3)*2));
     card.style.setProperty("--glass-depth",String(75+(monthIndex%4)*2)+"%");
     const pct=value=>value.toFixed(1)+"%";
-    // Sample continuous coordinates, not a small set of templates.
-    // Mix outer and inner fields with a minimum spacing preference.
+    // Broad, separated organic light pools, including a restrained rose
+    // accent and occasional white reflection. Vary their positions per file.
     const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
     const between=(min,max)=>min+random()*(max-min);
-    const count=3+(monthIndex+Math.floor(monthIndex/3))%3;
+    const count=3+Math.floor(random()*2);
     const used=[];
     function samplePoint(kind){
       let best=null,bestDistance=-1;
       for(let attempt=0;attempt<128;attempt++){
-        const gx=between(1,99),gy=between(1,99);
+        const gx=between(5,95),gy=between(5,95);
         const edge=Math.min(gx,gy,100-gx,100-gy);
-        if(kind==="outer"&&edge>18)continue;
-        if(kind==="inner"&&(edge<20||edge>44))continue;
+        if(kind==="outer"&&edge>20)continue;
+        if(kind==="inner"&&(edge<18||edge>44))continue;
         const distance=used.length?Math.min(...used.map(([x,y])=>Math.hypot(gx-x,gy-y))):100;
         if(distance>bestDistance){best=[gx,gy];bestDistance=distance;}
-        if(distance>=24&&attempt>=2)break;
+        if(distance>=30&&attempt>=3)break;
       }
-      const point=best||(kind==="outer"?[between(2,14),between(15,85)]:[between(24,76),between(24,76)]);
+      const point=best||(kind==="outer"?[between(5,15),between(12,88)]:[between(24,76),between(24,76)]);
       used.push(point);return point;
     }
     for(let i=0;i<count;i++){
       const kind=i===0?"outer":i===1?"inner":"any";
       const [gx,gy]=samplePoint(kind);
-      const nearCenter=Math.hypot(gx-50,gy-50)<24;
-      const soft=nearCenter||i===1&&random()<.35;
-      const reflection=!soft&&i>=2&&random()<.32;
-      const glow=node("span",null,"payroll-glow"+(soft?" glow-soft":reflection?" glow-reflection":""));
-      const size=Math.round(soft?between(52,92):i===0?between(100,142):i===1?between(43,79):between(38,118));
-      const ratio=between(.82,1.18);
-      const opacity=soft?between(.35,.52):reflection?between(.55,.78):between(.55,.81);
+      const rose=i===2,reflection=i===3;
+      const soft=i===1&&Math.hypot(gx-50,gy-50)<25;
+      const glow=node("span",null,"payroll-glow"+(rose?" glow-rose":reflection?" glow-reflection":soft?" glow-soft":""));
+      const size=Math.round(i===0?between(118,148):soft?between(98,120):rose?between(94,126):reflection?between(106,140):between(96,126));
+      const ratio=between(.86,1.10);
+      const opacity=rose?between(.32,.46):reflection?between(.52,.66):soft?between(.48,.60):between(.64,.78);
       glow.style.setProperty("--glow-x",pct(gx));
       glow.style.setProperty("--glow-y",pct(gy));
       glow.style.setProperty("--glow-w",size+"px");
       glow.style.setProperty("--glow-h",Math.round(size*ratio)+"px");
       glow.style.setProperty("--glow-opacity",opacity.toFixed(2));
-      glow.style.setProperty("--glow-active",Math.min(soft?.62:.90,opacity+.09).toFixed(2));
-      glow.style.setProperty("--glow-hue",String(Math.round(between(207,215))));
-      glow.style.setProperty("--glow-light",pct(between(59,73)));
-      glow.style.setProperty("--glow-core",pct(between(14,38)));
-      glow.style.setProperty("--glow-angle",between(-28,28).toFixed(1)+"deg");
-      glow.style.setProperty("--glow-scale-a",between(1.05,1.23).toFixed(2));
-      glow.style.setProperty("--glow-scale-b",between(1.06,1.25).toFixed(2));
-      glow.style.setProperty("--glow-duration",between(13,20).toFixed(2)+"s");
-      const amplitude=soft?between(7,13):between(14,27);
+      glow.style.setProperty("--glow-active",Math.min(rose?.52:.85,opacity+.08).toFixed(2));
+      glow.style.setProperty("--glow-hue",String(Math.round(between(208,214))));
+      glow.style.setProperty("--glow-light",pct(between(62,70)));
+      glow.style.setProperty("--lobe-x",pct(between(34,44)));
+      glow.style.setProperty("--lobe-y",pct(between(36,47)));
+      glow.style.setProperty("--glow-angle",between(-30,30).toFixed(1)+"deg");
+      glow.style.setProperty("--glow-scale-a",between(1.07,1.16).toFixed(2));
+      glow.style.setProperty("--glow-scale-b",between(1.08,1.17).toFixed(2));
+      glow.style.setProperty("--glow-duration",between(15,22).toFixed(2)+"s");
+      const amplitude=soft?between(6,11):between(10,20);
       const angle=between(0,Math.PI*2),direction=random()<.5?-1:1;
       for(let step=1;step<=3;step++){
-        const phase=angle+direction*step*Math.PI/2;
-        const dx=amplitude*Math.cos(phase),dy=amplitude*Math.sin(phase);
-        glow.style.setProperty("--glow-x"+step,pct(clamp(gx+dx,0,100)-gx));
-        glow.style.setProperty("--glow-y"+step,pct(clamp(gy+dy,0,100)-gy));
+        const phase=angle+direction*step*Math.PI/2.3;
+        glow.style.setProperty("--glow-x"+step,pct(clamp(gx+amplitude*Math.cos(phase),0,100)-gx));
+        glow.style.setProperty("--glow-y"+step,pct(clamp(gy+amplitude*Math.sin(phase),0,100)-gy));
       }
       glass.append(glow);
     }

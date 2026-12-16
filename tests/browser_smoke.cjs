@@ -176,13 +176,14 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     }));
     for(const mesh of meshes){
       assert.ok(mesh.clipped);
-      assert.ok(mesh.fields.length>=3&&mesh.fields.length<=5);
-      assert.ok(mesh.fields.every(f=>f.x>=1&&f.x<=99&&f.y>=1&&f.y<=99&&f.w>=38&&f.w<=142&&f.h/f.w>=.80&&f.h/f.w<=1.20&&f.duration>=13&&f.duration<=20&&f.background!=="none"));
-      assert.ok(Math.min(mesh.fields[0].x,mesh.fields[0].y,100-mesh.fields[0].x,100-mesh.fields[0].y)<=18.1);
-      assert.ok(Math.min(mesh.fields[1].x,mesh.fields[1].y,100-mesh.fields[1].x,100-mesh.fields[1].y)>=19.9);
-      assert.ok(Math.max(...mesh.fields.map(f=>f.w))-Math.min(...mesh.fields.map(f=>f.w))>=8);
+      assert.ok(mesh.fields.length>=3&&mesh.fields.length<=4);
+      assert.ok(mesh.fields.every(f=>f.x>=5&&f.x<=95&&f.y>=5&&f.y<=95&&f.w>=94&&f.w<=148&&f.h/f.w>=.85&&f.h/f.w<=1.11&&f.duration>=15&&f.duration<=22&&f.background!=="none"));
+      assert.ok(Math.min(mesh.fields[0].x,mesh.fields[0].y,100-mesh.fields[0].x,100-mesh.fields[0].y)<=20.1);
+      assert.ok(Math.min(mesh.fields[1].x,mesh.fields[1].y,100-mesh.fields[1].x,100-mesh.fields[1].y)>=17.9);
+      assert.ok(mesh.fields.every(f=>f.background.includes("radial-gradient")));
     }
     assert.notDeepEqual(meshes[0].fields,meshes[1].fields);
+    assert.ok(await page.locator(".payroll-month-glass").evaluateAll(layers=>layers.every(layer=>layer.querySelectorAll(".glow-rose").length===1)));
     const orb=page.locator("#payroll-history-cards .payroll-glow").first();
     assert.equal(await orb.evaluate(el=>getComputedStyle(el).animationPlayState),"paused");
     const activeCard=page.locator("#payroll-history-cards .payroll-month-card").first();
@@ -236,7 +237,7 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.locator("#payroll-history-refresh").click();
     await page.waitForFunction(()=>document.querySelectorAll("#payroll-history-cards .payroll-month-card").length===12);
     const yearMeshCounts=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>card.querySelectorAll(".payroll-glow").length));
-    assert.deepEqual([...new Set(yearMeshCounts)].sort(),[3,4,5]);
+    assert.deepEqual([...new Set(yearMeshCounts)].sort(),[3,4]);
 
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-card:visible").count(),12);
     assert.equal(await page.locator("#payroll-history-cards .payroll-quarter").count(),4);
