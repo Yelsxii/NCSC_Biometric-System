@@ -39,7 +39,7 @@
 #payroll-panel .payroll-month-card{
   position:relative;isolation:isolate;display:flex;min-width:0;min-height:53px;box-sizing:border-box;
   border:1px solid rgba(255,255,255,.61);border-radius:16px;
-  background:linear-gradient(var(--glass-angle,145deg),rgba(250,253,255,.82) 0%,rgba(233,244,255,.64) 34%,hsla(var(--glass-hue,211),75%,85%,.47) 68%,hsla(var(--glass-hue,211),68%,var(--glass-depth,76%),.42) 100%);
+  background:linear-gradient(var(--glass-angle,145deg),rgba(250,253,255,.85) 0%,rgba(238,247,255,.68) var(--glass-clear,34%),hsla(var(--glass-hue,211),75%,85%,.47) var(--glass-mid,68%),hsla(var(--glass-hue,211),68%,var(--glass-depth,76%),.44) 100%);
   box-shadow:inset 0 1px 2px rgba(255,255,255,.52),inset 0 -3px 9px rgba(87,139,205,.12),0 4px 12px rgba(51,87,141,.15);
   transition:box-shadow .22s ease,border-color .22s ease
 }
@@ -54,13 +54,14 @@
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   background:linear-gradient(118deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 32%,transparent 65%)
 }
-/* Broad organic light pools with overlapping soft lobes, not tiny circular
-   spots or streaks. Static gradients avoid animated filter repainting. */
+/* Individual organic mesh compositions. Different closed, overlapping
+   lobes create broad islands of color, without tiny dots or narrow streaks.
+   Only the layer transform animates, leaving the painted mesh static. */
 #payroll-panel .payroll-glow{
   position:absolute;display:block;pointer-events:none;inset:0;
   transform-origin:var(--glow-x,50%) var(--glow-y,50%);
   opacity:var(--glow-opacity,.68);
-  animation:payrollAuroraDrift var(--glow-duration,18s) ease-in-out infinite;
+  animation:payrollAuroraDrift var(--glow-duration,19s) ease-in-out infinite;
   animation-play-state:paused;transition:opacity .35s ease
 }
 #payroll-panel .payroll-glow::before{
@@ -68,36 +69,31 @@
   width:var(--glow-w,116px);height:var(--glow-h,106px);
   transform:translate(-50%,-50%) rotate(var(--glow-angle,0deg));
   background:
-    radial-gradient(ellipse 53% 49% at var(--lobe-x,39%) var(--lobe-y,42%),
-      hsl(var(--glow-hue,211) 76% var(--glow-light,66%) / .68) 0%,
-      hsl(var(--glow-hue,211) 77% calc(var(--glow-light,66%) + 6%) / .48) 31%,
-      hsl(var(--glow-hue,211) 78% 82% / .16) 72%,transparent 100%),
-    radial-gradient(ellipse 46% 51% at 65% 60%,
-      hsl(var(--glow-hue,211) 77% calc(var(--glow-light,66%) + 5%) / .45) 0%,
-      hsl(var(--glow-hue,211) 77% 80% / .27) 38%,transparent 100%)
+    radial-gradient(ellipse var(--lobe-rx,53%) var(--lobe-ry,49%) at var(--lobe-x,39%) var(--lobe-y,42%),
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) var(--pool-light,66%) / .78) 0%,
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 5%) / .62) var(--pool-core,30%),
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 13%) / .24) 71%,transparent 100%),
+    radial-gradient(ellipse var(--lobe-b-rx,44%) var(--lobe-b-ry,49%) at var(--lobe-b-x,65%) var(--lobe-b-y,60%),
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 5%) / .63) 0%,
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 12%) / .38) 38%,transparent 100%)
 }
 #payroll-panel .payroll-glow.glow-soft::before{
   background:
-    radial-gradient(ellipse 55% 50% at 41% 42%,rgba(116,170,235,.42),rgba(150,193,245,.20) 43%,transparent 100%),
-    radial-gradient(ellipse 46% 48% at 62% 61%,rgba(154,199,246,.34),rgba(176,214,250,.12) 48%,transparent 100%)
-}
-#payroll-panel .payroll-glow.glow-rose::before{
-  background:
-    radial-gradient(ellipse 53% 49% at 39% 44%,rgba(211,122,143,.47),rgba(232,164,178,.30) 38%,rgba(247,207,216,.10) 74%,transparent 100%),
-    radial-gradient(ellipse 44% 48% at 65% 61%,rgba(236,170,187,.34),rgba(249,216,224,.15) 43%,transparent 100%)
+    radial-gradient(ellipse 55% 50% at var(--lobe-x,41%) var(--lobe-y,42%),rgba(116,170,235,.44),rgba(150,193,245,.21) 43%,transparent 100%),
+    radial-gradient(ellipse 46% 48% at var(--lobe-b-x,62%) var(--lobe-b-y,61%),rgba(154,199,246,.36),rgba(176,214,250,.12) 48%,transparent 100%)
 }
 #payroll-panel .payroll-glow.glow-reflection::before{
   background:
-    radial-gradient(ellipse 55% 51% at 42% 43%,rgba(255,255,255,.92),rgba(249,253,255,.59) 38%,transparent 100%),
-    radial-gradient(ellipse 45% 48% at 65% 60%,rgba(255,255,255,.48),rgba(235,247,255,.19) 45%,transparent 100%)
+    radial-gradient(ellipse 55% 51% at var(--lobe-x,42%) var(--lobe-y,43%),rgba(255,255,255,.95),rgba(249,253,255,.68) 38%,transparent 100%),
+    radial-gradient(ellipse 45% 48% at var(--lobe-b-x,65%) var(--lobe-b-y,60%),rgba(255,255,255,.55),rgba(235,247,255,.20) 45%,transparent 100%)
 }
 #payroll-panel .payroll-month-card:is(:hover,:focus-within,:has(.profile-more[aria-expanded=true])) .payroll-glow{
   animation-play-state:running;will-change:transform;opacity:var(--glow-active,.76)
 }
 @keyframes payrollAuroraDrift{
   0%,100%{transform:translate3d(0,0,0) scale(1,.98)}
-  25%{transform:translate3d(var(--glow-x1),var(--glow-y1),0) scale(var(--glow-scale-a,1.10),.96)}
-  50%{transform:translate3d(var(--glow-x2),var(--glow-y2),0) scale(.96,var(--glow-scale-b,1.12))}
+  25%{transform:translate3d(var(--glow-x1),var(--glow-y1),0) rotate(var(--glow-turn,5deg)) scale(var(--glow-scale-a,1.10),.96)}
+  50%{transform:translate3d(var(--glow-x2),var(--glow-y2),0) rotate(var(--glow-back,-5deg)) scale(.96,var(--glow-scale-b,1.12))}
   75%{transform:translate3d(var(--glow-x3),var(--glow-y3),0) scale(1.05,1.03)}
 }
 #payroll-panel .payroll-month-open{display:flex;flex:1;min-width:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;padding:7px 36px 7px 10px;border:0;border-radius:inherit;background:none;color:inherit;box-shadow:none;transform:none;text-align:left;cursor:pointer}

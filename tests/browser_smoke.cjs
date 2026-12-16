@@ -177,9 +177,8 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     for(const mesh of meshes){
       assert.ok(mesh.clipped);
       assert.ok(mesh.fields.length>=3&&mesh.fields.length<=4);
-      assert.ok(mesh.fields.every(f=>f.x>=5&&f.x<=95&&f.y>=5&&f.y<=95&&f.w>=94&&f.w<=148&&f.h/f.w>=.85&&f.h/f.w<=1.11&&f.duration>=15&&f.duration<=22&&f.background!=="none"));
-      assert.ok(Math.min(mesh.fields[0].x,mesh.fields[0].y,100-mesh.fields[0].x,100-mesh.fields[0].y)<=20.1);
-      assert.ok(Math.min(mesh.fields[1].x,mesh.fields[1].y,100-mesh.fields[1].x,100-mesh.fields[1].y)>=17.9);
+      assert.ok(mesh.fields.every(f=>f.x>=1&&f.x<=99&&f.y>=1&&f.y<=99&&f.w>=89&&f.w<=166&&f.h>=84&&f.h<=160&&f.h/f.w>=.69&&f.h/f.w<=1.31&&f.duration>=16&&f.duration<=23&&f.background!=="none"));
+      assert.ok(mesh.fields.some(f=>Math.min(f.x,f.y,100-f.x,100-f.y)<=23.1));
       assert.ok(mesh.fields.every(f=>f.background.includes("radial-gradient")));
     }
     assert.notDeepEqual(meshes[0].fields,meshes[1].fields);
@@ -238,6 +237,11 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.waitForFunction(()=>document.querySelectorAll("#payroll-history-cards .payroll-month-card").length===12);
     const yearMeshCounts=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>card.querySelectorAll(".payroll-glow").length));
     assert.deepEqual([...new Set(yearMeshCounts)].sort(),[3,4]);
+    const compositions=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>({angle:card.style.getPropertyValue("--glass-angle"),clear:card.style.getPropertyValue("--glass-clear"),fields:[...card.querySelectorAll(".payroll-glow")].map(el=>[el.className,el.style.getPropertyValue("--glow-x"),el.style.getPropertyValue("--glow-y"),el.style.getPropertyValue("--glow-w"),el.style.getPropertyValue("--glow-h")])})));
+    assert.equal(new Set(compositions.map(c=>JSON.stringify(c.fields))).size,12);
+    assert.equal(new Set(compositions.map(c=>c.angle)).size,12);
+    assert.ok(new Set(compositions.map(c=>c.clear)).size>=8);
+
 
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-card:visible").count(),12);
     assert.equal(await page.locator("#payroll-history-cards .payroll-quarter").count(),4);
