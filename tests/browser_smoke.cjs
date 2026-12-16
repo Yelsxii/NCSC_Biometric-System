@@ -171,15 +171,15 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator(".payroll-month-card").first().evaluate(el=>getComputedStyle(el).borderTopWidth),"1px");
     const meshes=await page.locator(".payroll-month-glass").evaluateAll(layers=>layers.map(layer=>{
       const n=(el,key)=>parseFloat(el.style.getPropertyValue(key));
-      const fields=[...layer.children].map(el=>({x:n(el,"--glow-x"),y:n(el,"--glow-y"),w:n(el,"--glow-w"),h:n(el,"--glow-h"),duration:parseFloat(getComputedStyle(el).animationDuration),background:getComputedStyle(el,"::before").backgroundImage}));
+      const fields=[...layer.children].map(el=>({x:n(el,"--glow-x"),y:n(el,"--glow-y"),w:n(el,"--glow-w"),h:n(el,"--glow-h"),duration:parseFloat(getComputedStyle(el).animationDuration),background:getComputedStyle(el,"::before").backgroundImage,repeat:getComputedStyle(el,"::before").backgroundRepeat,size:getComputedStyle(el,"::before").backgroundSize}));
       return {clipped:getComputedStyle(layer).overflow==="hidden",fields};
     }));
     for(const mesh of meshes){
       assert.ok(mesh.clipped);
       assert.ok(mesh.fields.length>=3&&mesh.fields.length<=4);
-      assert.ok(mesh.fields.every(f=>f.x>=1&&f.x<=99&&f.y>=1&&f.y<=99&&f.w>=89&&f.w<=166&&f.h>=84&&f.h<=160&&f.h/f.w>=.69&&f.h/f.w<=1.31&&f.duration>=16&&f.duration<=23&&f.background!=="none"));
-      assert.ok(mesh.fields.some(f=>Math.min(f.x,f.y,100-f.x,100-f.y)<=23.1));
-      assert.ok(mesh.fields.every(f=>f.background.includes("radial-gradient")));
+      assert.ok(mesh.fields.every(f=>f.x>=1&&f.x<=99&&f.y>=1&&f.y<=99&&f.w>=89&&f.w<=166&&f.h>=84&&f.h<=160&&f.h/f.w>=.69&&f.h/f.w<=1.31&&f.duration>=15&&f.duration<=21&&f.background!=="none"));
+      assert.ok(mesh.fields.some(f=>Math.min(f.x,f.y,100-f.x,100-f.y)<=27.1));
+      assert.ok(mesh.fields.every(f=>f.background.includes("closest-side")&&f.repeat.split(",").every(v=>v.trim()==="no-repeat")&&f.size.includes("%")));
     }
     assert.notDeepEqual(meshes[0].fields,meshes[1].fields);
     assert.ok(await page.locator(".payroll-month-glass").evaluateAll(layers=>layers.every(layer=>layer.querySelectorAll(".glow-rose").length===1)));

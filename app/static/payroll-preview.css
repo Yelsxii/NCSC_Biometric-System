@@ -54,47 +54,54 @@
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   background:linear-gradient(118deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 32%,transparent 65%)
 }
-/* Individual organic mesh compositions. Different closed, overlapping
-   lobes create broad islands of color, without tiny dots or narrow streaks.
-   Only the layer transform animates, leaving the painted mesh static. */
+/* Seamless organic light islands. Each individual gradient is centered
+   within its own background tile and reaches zero alpha at every tile edge.
+   Overlapping tiles give a rounded asymmetrical mesh without clipped
+   rectangular silhouettes. The card clips only the complete light field. */
 #payroll-panel .payroll-glow{
   position:absolute;display:block;pointer-events:none;inset:0;
   transform-origin:var(--glow-x,50%) var(--glow-y,50%);
   opacity:var(--glow-opacity,.68);
-  animation:payrollAuroraDrift var(--glow-duration,19s) ease-in-out infinite;
+  animation:payrollAuroraDrift var(--glow-duration,18s) infinite;
   animation-play-state:paused;transition:opacity .35s ease
 }
 #payroll-panel .payroll-glow::before{
   content:"";position:absolute;left:var(--glow-x,50%);top:var(--glow-y,50%);
   width:var(--glow-w,116px);height:var(--glow-h,106px);
   transform:translate(-50%,-50%) rotate(var(--glow-angle,0deg));
-  background:
-    radial-gradient(ellipse var(--lobe-rx,53%) var(--lobe-ry,49%) at var(--lobe-x,39%) var(--lobe-y,42%),
-      hsl(var(--pool-hue,211) var(--pool-sat,76%) var(--pool-light,66%) / .78) 0%,
-      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 5%) / .62) var(--pool-core,30%),
-      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 13%) / .24) 71%,transparent 100%),
-    radial-gradient(ellipse var(--lobe-b-rx,44%) var(--lobe-b-ry,49%) at var(--lobe-b-x,65%) var(--lobe-b-y,60%),
-      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 5%) / .63) 0%,
-      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 12%) / .38) 38%,transparent 100%)
+  background-image:
+    radial-gradient(ellipse closest-side at center,
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) var(--pool-light,66%) / .76) 0%,
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 5%) / .54) 30%,
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 13%) / .19) 65%,
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 13%) / .04) 85%,transparent 100%),
+    radial-gradient(ellipse closest-side at center,
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 3%) / .60) 0%,
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 9%) / .37) 36%,
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 13%) / .09) 73%,transparent 100%);
+  background-size:var(--lobe-rx,88%) var(--lobe-ry,94%),var(--lobe-b-rx,74%) var(--lobe-b-ry,85%);
+  background-position:var(--lobe-x,0%) var(--lobe-y,10%),var(--lobe-b-x,100%) var(--lobe-b-y,100%);
+  background-repeat:no-repeat;
 }
 #payroll-panel .payroll-glow.glow-soft::before{
-  background:
-    radial-gradient(ellipse 55% 50% at var(--lobe-x,41%) var(--lobe-y,42%),rgba(116,170,235,.44),rgba(150,193,245,.21) 43%,transparent 100%),
-    radial-gradient(ellipse 46% 48% at var(--lobe-b-x,62%) var(--lobe-b-y,61%),rgba(154,199,246,.36),rgba(176,214,250,.12) 48%,transparent 100%)
+  background-image:
+    radial-gradient(ellipse closest-side at center,rgba(116,170,235,.44),rgba(150,193,245,.19) 43%,rgba(150,193,245,.04) 80%,transparent 100%),
+    radial-gradient(ellipse closest-side at center,rgba(154,199,246,.36),rgba(176,214,250,.12) 48%,transparent 100%)
 }
 #payroll-panel .payroll-glow.glow-reflection::before{
-  background:
-    radial-gradient(ellipse 55% 51% at var(--lobe-x,42%) var(--lobe-y,43%),rgba(255,255,255,.95),rgba(249,253,255,.68) 38%,transparent 100%),
-    radial-gradient(ellipse 45% 48% at var(--lobe-b-x,65%) var(--lobe-b-y,60%),rgba(255,255,255,.55),rgba(235,247,255,.20) 45%,transparent 100%)
+  background-image:
+    radial-gradient(ellipse closest-side at center,rgba(255,255,255,.95),rgba(249,253,255,.60) 38%,rgba(249,253,255,.08) 80%,transparent 100%),
+    radial-gradient(ellipse closest-side at center,rgba(255,255,255,.58),rgba(235,247,255,.20) 45%,transparent 100%)
 }
 #payroll-panel .payroll-month-card:is(:hover,:focus-within,:has(.profile-more[aria-expanded=true])) .payroll-glow{
   animation-play-state:running;will-change:transform;opacity:var(--glow-active,.76)
 }
+/* Slow, independent travel, with a gentler change of direction and shape. */
 @keyframes payrollAuroraDrift{
-  0%,100%{transform:translate3d(0,0,0) scale(1,.98)}
-  25%{transform:translate3d(var(--glow-x1),var(--glow-y1),0) rotate(var(--glow-turn,5deg)) scale(var(--glow-scale-a,1.10),.96)}
-  50%{transform:translate3d(var(--glow-x2),var(--glow-y2),0) rotate(var(--glow-back,-5deg)) scale(.96,var(--glow-scale-b,1.12))}
-  75%{transform:translate3d(var(--glow-x3),var(--glow-y3),0) scale(1.05,1.03)}
+  0%,100%{transform:translate3d(0,0,0) scale(1,.98);animation-timing-function:cubic-bezier(.35,.12,.65,.88)}
+  25%{transform:translate3d(var(--glow-x1),var(--glow-y1),0) rotate(var(--glow-turn,5deg)) scale(var(--glow-scale-a,1.10),.96);animation-timing-function:cubic-bezier(.35,.12,.65,.88)}
+  50%{transform:translate3d(var(--glow-x2),var(--glow-y2),0) rotate(var(--glow-back,-5deg)) scale(.96,var(--glow-scale-b,1.12));animation-timing-function:cubic-bezier(.35,.12,.65,.88)}
+  75%{transform:translate3d(var(--glow-x3),var(--glow-y3),0) scale(1.05,1.03);animation-timing-function:cubic-bezier(.35,.12,.65,.88)}
 }
 #payroll-panel .payroll-month-open{display:flex;flex:1;min-width:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;padding:7px 36px 7px 10px;border:0;border-radius:inherit;background:none;color:inherit;box-shadow:none;transform:none;text-align:left;cursor:pointer}
 #payroll-panel .payroll-month-open:is(:hover,:active,:focus-visible){background:none;box-shadow:none;transform:none}
