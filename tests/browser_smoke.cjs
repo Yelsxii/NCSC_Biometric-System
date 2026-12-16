@@ -151,13 +151,14 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     // Fictional historical records exercise shared category selection and action menus.
     await page.route("**/api/payroll/history",route=>route.fulfill({json:{items:[{id:"2026-12.xlsx",month:"2026-12",special:false},{id:"2026-09-special.xlsx",month:"2026-09",special:true}]}}));
     await page.locator("#payroll-history-refresh").click();
-    await page.locator("#payroll-history-cards").getByText("December 2026").waitFor();
+    await page.getByRole("button",{name:"Review payroll for December 2026",exact:true}).waitFor();
     assert.equal(await page.locator(".payroll-history-table").count(),0);
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-card").count(),2);
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-open").count(),2);
-    assert.ok(await page.locator("#payroll-carousel-toolbar").isVisible());
+    assert.ok(await page.locator("#payroll-archive-toolbar").isVisible());
+    assert.equal(await page.locator("#payroll-history-cards .payroll-quarter").count(),2);
     assert.equal(await page.locator("#payroll-jump-select option").count(),3);
-    assert.equal(await page.locator("#payroll-carousel-prev").isDisabled(),true);
+    assert.equal(await page.locator("#payroll-carousel-prev").count(),0);
     await page.locator("#payroll-jump-trigger").click();
     await page.locator("#payroll-jump-menu").getByRole("option",{name:"September 2026 · Special"}).click();
     assert.equal(await page.locator("#payroll-jump-select").inputValue(),"2026-09-special.xlsx");
@@ -192,20 +193,18 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.keyboard.press("Escape");
     await page.locator("#payroll-action-menu").waitFor({state:"hidden"});
     await page.unroute("**/api/payroll/history");
-    // Twelve fictional periods verify page navigation and direct jumps without exposing real payroll.
+    // A full fictional year remains accessible without pagination.
     await page.route("**/api/payroll/history",route=>route.fulfill({json:{items:Array.from({length:12},(_,i)=>{const month="2026-"+String(12-i).padStart(2,"0");return {id:month+".xlsx",month,special:false};})}}));
     await page.locator("#payroll-history-refresh").click();
-    await page.locator("#payroll-history-cards .payroll-month-card").last().waitFor({state:"attached"});
     await page.waitForFunction(()=>document.querySelectorAll("#payroll-history-cards .payroll-month-card").length===12);
-    const visibleCards=page.locator("#payroll-history-cards .payroll-month-card:visible");
-    assert.ok(await visibleCards.count()<=6);
-    assert.equal(await page.locator("#payroll-carousel-prev").isDisabled(),true);
-    await page.locator("#payroll-carousel-next").click();
-    assert.equal(await page.locator("#payroll-carousel-prev").isDisabled(),false);
+    assert.equal(await page.locator("#payroll-history-cards .payroll-month-card:visible").count(),12);
+    assert.equal(await page.locator("#payroll-history-cards .payroll-quarter").count(),4);
+    assert.deepEqual(await page.locator("#payroll-history-cards .payroll-quarter").evaluateAll(groups=>groups.map(g=>g.querySelectorAll(".payroll-month-card").length)),[3,3,3,3]);
+    assert.equal(await page.locator("#payroll-carousel-next").count(),0);
     await page.locator("#payroll-jump-trigger").click();
     await page.locator("#payroll-jump-menu").getByRole("option",{name:"January 2026",exact:true}).click();
     assert.ok(await page.getByRole("button",{name:"Review payroll for January 2026"}).isVisible());
-    assert.equal(await page.locator("#payroll-carousel-next").isDisabled(),true);
+    assert.equal(await page.locator("#payroll-jump-select").inputValue(),"2026-01.xlsx");
     await page.unroute("**/api/payroll/history");
     const payrollAllowed=await page.evaluate(async()=>{
       const me=await (await fetch('/api/me')).json();
