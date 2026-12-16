@@ -93,24 +93,29 @@ function renderHistory(){
     card.style.setProperty("--glass-hue",String(hues[monthIndex]??211));
     card.style.setProperty("--glass-angle",String(108+monthIndex*13)+"deg");
     const px=value=>value.toFixed(1)+"px";
-    // Each month gets stable, unique light fields; sizes and axes are deliberately
-    // unequal to avoid any visible round bubble silhouette.
+    // Four soft, closed light pools per month. The first two sit near
+    // opposite edges, so their faded silhouettes are partly cropped by the glass.
+    const corner=monthIndex%4,anchors=[[96,8],[8,92],[88,90],[12,8]];
     for(let i=0;i<4;i++){
-      const glow=node("span",null,"payroll-glow"),duration=4.5+random()*2.2;
-      const angle=-38+random()*76;
-      glow.style.setProperty("--glow-x",(30+random()*75).toFixed(1)+"%");
-      glow.style.setProperty("--glow-y",(5+random()*95).toFixed(1)+"%");
-      glow.style.setProperty("--glow-w",Math.round(84+random()*75)+"px");
-      glow.style.setProperty("--glow-h",Math.round(40+random()*42)+"px");
-      const opacity=.38+random()*.18;
+      const glow=node("span",null,"payroll-glow"),duration=4.8+random()*2.4;
+      const angle=-18+random()*36;
+      const anchor=anchors[i===0?corner:corner^1];
+      const gx=i<2?anchor[0]+(random()-.5)*24:26+random()*54;
+      const gy=i<2?anchor[1]+(random()-.5)*24:18+random()*64;
+      const size=Math.round(110+random()*65),ratio=.88+random()*.24;
+      glow.style.setProperty("--glow-x",gx.toFixed(1)+"%");
+      glow.style.setProperty("--glow-y",gy.toFixed(1)+"%");
+      glow.style.setProperty("--glow-w",size+"px");
+      glow.style.setProperty("--glow-h",Math.round(size*ratio)+"px");
+      const opacity=.48+random()*.18;
       glow.style.setProperty("--glow-opacity",opacity.toFixed(2));
-      glow.style.setProperty("--glow-active",Math.min(.86,opacity+.27).toFixed(2));
+      glow.style.setProperty("--glow-active",Math.min(.92,opacity+.25).toFixed(2));
       glow.style.setProperty("--glow-duration",duration.toFixed(2)+"s");
       glow.style.setProperty("--glow-delay",(-random()*duration).toFixed(2)+"s");
       glow.style.setProperty("--glow-angle",angle.toFixed(1)+"deg");
-      glow.style.setProperty("--glow-turn",(angle+26).toFixed(1)+"deg");
-      glow.style.setProperty("--glow-back",(angle-22).toFixed(1)+"deg");
-      const dx=(random()<.5?-1:1)*(18+random()*28),dy=(random()<.5?-1:1)*(10+random()*24);
+      glow.style.setProperty("--glow-turn",(angle+18).toFixed(1)+"deg");
+      glow.style.setProperty("--glow-back",(angle-15).toFixed(1)+"deg");
+      const dx=(random()<.5?-1:1)*(20+random()*25),dy=(random()<.5?-1:1)*(16+random()*22);
       glow.style.setProperty("--glow-dx",px(dx));
       glow.style.setProperty("--glow-dy",px(dy));
       glow.style.setProperty("--glow-y1",px(dy*.42));

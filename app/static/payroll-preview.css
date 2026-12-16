@@ -37,48 +37,52 @@
 #payroll-panel .payroll-month-card{
   position:relative;isolation:isolate;display:flex;min-width:0;min-height:53px;box-sizing:border-box;
   border:1px solid rgba(255,255,255,.61);border-radius:16px;
-  background:linear-gradient(var(--glass-angle,145deg),rgba(249,253,255,.56),hsla(var(--glass-hue,211),78%,91%,.26) 56%,hsla(var(--glass-hue,211),75%,83%,.22));
-  box-shadow:inset 0 1px 1px rgba(255,255,255,.38),inset 0 -4px 12px rgba(87,139,205,.10),0 4px 12px rgba(51,87,141,.12);
+  background:linear-gradient(var(--glass-angle,145deg),hsla(var(--glass-hue,211),78%,92%,.72),hsla(var(--glass-hue,211),73%,82%,.48) 58%,hsla(var(--glass-hue,211),70%,73%,.43));
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.52),inset 0 -3px 9px rgba(87,139,205,.12),0 4px 12px rgba(51,87,141,.15);
   transition:box-shadow .22s ease,border-color .22s ease
 }
 #payroll-panel .payroll-month-card:is(:hover,:focus-within,:has(.profile-more[aria-expanded=true])){
-  border-color:rgba(83,139,210,.72);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),0 0 0 2px rgba(102,157,229,.15),0 6px 16px rgba(55,101,164,.19);
+  border-color:rgba(74,128,200,.85);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.70),0 0 0 2px rgba(92,149,222,.22),0 7px 18px rgba(55,101,164,.24);
 }
 #payroll-panel .payroll-month-card:is(:hover,:focus-within,:has(.profile-more[aria-expanded=true])) .payroll-month-name{color:#174e98}
 #payroll-panel .payroll-month-card:is(:hover,:focus-within,:has(.profile-more[aria-expanded=true])) .payroll-month-icon{background:rgba(95,151,224,.17);color:#245da4}
 #payroll-panel .payroll-month-glass{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:-1}
 #payroll-panel .payroll-month-glass::after{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(118deg,rgba(255,255,255,.24),rgba(255,255,255,.08) 35%,rgba(214,234,255,.03) 75%,transparent)
+  background:linear-gradient(118deg,rgba(255,255,255,.15),rgba(255,255,255,.04) 42%,transparent 78%)
 }
-/* Aurora: overlapping, feathered light fields, not solid circular objects.
-   Irregular gradient footprints stretch, skew and drift via compositor transforms.
-   All decorative layers pause outside hover or keyboard focus. */
+/* Diffused, rounded light pools. Each field fades fully to transparent,
+   with no drawn circle, hard outline or narrow streak. The glass clips the
+   large corner glows; near-uniform scale changes give organic breathing motion. */
 #payroll-panel .payroll-glow{
   position:absolute;display:block;pointer-events:none;
-  left:var(--glow-x,65%);top:var(--glow-y,50%);
-  width:var(--glow-w,145px);height:var(--glow-h,80px);
-  background:
-    radial-gradient(ellipse 49% 52% at 36% 42%,hsla(var(--glass-hue,211),78%,63%,.72) 0%,hsla(var(--glass-hue,211),78%,70%,.28) 38%,transparent 100%),
-    radial-gradient(ellipse 47% 49% at 62% 60%,hsla(var(--glass-hue,211),86%,75%,.58) 0%,hsla(var(--glass-hue,211),80%,77%,.20) 43%,transparent 100%);
-  opacity:var(--glow-opacity,.46);
-  animation:payrollAuroraDrift var(--glow-duration,5.5s) ease-in-out var(--glow-delay,0s) infinite;
-  animation-play-state:paused;transition:opacity .22s ease
+  left:var(--glow-x,90%);top:var(--glow-y,10%);
+  width:var(--glow-w,144px);height:var(--glow-h,136px);
+  background:radial-gradient(ellipse closest-side at 47% 45%,
+    hsla(var(--glass-hue,211),79%,58%,.62) 0%,
+    hsla(var(--glass-hue,211),80%,64%,.48) 24%,
+    hsla(var(--glass-hue,211),78%,71%,.26) 51%,
+    hsla(var(--glass-hue,211),78%,76%,.08) 78%,transparent 100%);
+  opacity:var(--glow-opacity,.62);
+  animation:payrollAuroraDrift var(--glow-duration,6s) ease-in-out var(--glow-delay,0s) infinite;
+  animation-play-state:paused;transition:opacity .25s ease
 }
 #payroll-panel .payroll-glow:nth-child(even){
-  background:
-    radial-gradient(ellipse 48% 45% at 37% 60%,hsla(var(--glass-hue,211),80%,73%,.62),hsla(var(--glass-hue,211),75%,76%,.18) 50%,transparent 100%),
-    radial-gradient(ellipse 45% 50% at 63% 40%,hsla(var(--glass-hue,211),83%,66%,.55),hsla(var(--glass-hue,211),80%,72%,.17) 50%,transparent 100%)
+  background:radial-gradient(ellipse closest-side at 52% 48%,
+    hsla(var(--glass-hue,211),84%,68%,.66) 0%,
+    hsla(var(--glass-hue,211),82%,72%,.44) 28%,
+    hsla(var(--glass-hue,211),78%,76%,.20) 57%,
+    hsla(var(--glass-hue,211),76%,80%,.06) 82%,transparent 100%)
 }
 #payroll-panel .payroll-month-card:is(:hover,:focus-within,:has(.profile-more[aria-expanded=true])) .payroll-glow{
-  animation-play-state:running;will-change:transform;opacity:var(--glow-active,.76)
+  animation-play-state:running;will-change:transform;opacity:var(--glow-active,.85)
 }
 @keyframes payrollAuroraDrift{
-  0%,100%{transform:translate3d(-50%,-50%,0) rotate(var(--glow-angle)) scale(1,.92) skewX(-8deg)}
-  25%{transform:translate3d(calc(-50% + var(--glow-dx)),calc(-50% + var(--glow-y1)),0) rotate(var(--glow-turn)) scale(1.32,.76) skewX(14deg)}
-  50%{transform:translate3d(calc(-50% + var(--glow-x2)),calc(-50% + var(--glow-dy)),0) rotate(var(--glow-angle)) scale(.78,1.27) skewX(-16deg)}
-  75%{transform:translate3d(calc(-50% + var(--glow-x3)),calc(-50% + var(--glow-y3)),0) rotate(var(--glow-back)) scale(1.16,1.06) skewX(6deg)}
+  0%,100%{transform:translate3d(-50%,-50%,0) rotate(var(--glow-angle)) scale(1,.97)}
+  25%{transform:translate3d(calc(-50% + var(--glow-dx)),calc(-50% + var(--glow-y1)),0) rotate(var(--glow-turn)) scale(1.13,.92)}
+  50%{transform:translate3d(calc(-50% + var(--glow-x2)),calc(-50% + var(--glow-dy)),0) rotate(var(--glow-angle)) scale(.91,1.17)}
+  75%{transform:translate3d(calc(-50% + var(--glow-x3)),calc(-50% + var(--glow-y3)),0) rotate(var(--glow-back)) scale(1.10,1.07)}
 }
 #payroll-panel .payroll-month-open{display:flex;flex:1;min-width:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;padding:7px 36px 7px 10px;border:0;border-radius:inherit;background:none;color:inherit;box-shadow:none;transform:none;text-align:left;cursor:pointer}
 #payroll-panel .payroll-month-open:is(:hover,:active,:focus-visible){background:none;box-shadow:none;transform:none}
