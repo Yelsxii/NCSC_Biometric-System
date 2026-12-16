@@ -263,6 +263,21 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.ok(await page.locator("#payroll-menu-download").isVisible());
     await page.keyboard.press("Escape");
     await page.locator("#payroll-action-menu").waitFor({state:"hidden"});
+    // A historical register with unresolved cells must open without showing false zero amounts.
+    const historicalPreview={month:"2026-12",source_period:"December 2026",review_count:1,unresolved_amounts:1,warnings:["1 source amount(s) require verification."],rows:[{name:"QA EMPLOYEE",employee_no:"QA-001",source_row:21,position:"QA Position",sg:11,step:1,basic:"30000.00",gross:"32000.00",deductions:null,net:"28250.00",first:"14125.00",second:"14125.00",earnings:["30000.00","0.00","0.00","0.00","0.00","2000.00"],deduction_items:[{label:"BIR Tax",column:17,amount:null}],refund:"0.00",issues:["BIR Tax (Q21): missing or invalid source amount. Verify the original workbook."]}]};
+    await page.route("**/api/payroll/history/2026-12.xlsx/preview",route=>route.fulfill({json:historicalPreview}));
+    await page.getByRole("button",{name:"Review payroll for December 2026",exact:true}).click();
+    await page.locator("#payroll-result").waitFor({state:"visible"});
+    assert.ok((await page.locator("#payroll-rows").textContent()).includes("For verification"));
+    assert.ok((await page.locator("#payroll-warnings").textContent()).includes("require verification"));
+    await page.locator("#payroll-rows .row-action").click();
+    await page.locator("#payroll-detail").waitFor({state:"visible"});
+    assert.ok((await page.locator("#payroll-detail-content").textContent()).includes("BIR Tax (Q21)"));
+    assert.ok((await page.locator("#payroll-detail-content").textContent()).includes("For verification"));
+    await page.locator("#payroll-detail-close").click();
+    await page.locator("#payroll-close-result").click();
+    await page.locator("#payroll-history").waitFor({state:"visible"});
+    await page.unroute("**/api/payroll/history/2026-12.xlsx/preview");
     await page.unroute("**/api/payroll/history");
     // The year control is a real filter, including counts and direct month choices.
     await page.route("**/api/payroll/history",route=>route.fulfill({json:{items:[{id:"2026-12.xlsx",month:"2026-12",special:false},{id:"2025-11.xlsx",month:"2025-11",special:false}]}}));
