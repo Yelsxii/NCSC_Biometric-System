@@ -148,9 +148,27 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.locator("#payroll-history-cards").getByText("No historical payroll workbooks available.").waitFor();
     assert.equal(await page.locator("#payroll-history-count").textContent(),"0 periods");
     assert.ok(await page.locator("#payroll-history-refresh").isVisible());
-    // Fictional historical records exercise the unified archive and safe action menus.
-    await page.route("**/api/payroll/history",route=>route.fulfill({json:{items:[{id:"2026-12.xlsx",month:"2026-12",special:false},{id:"2026-09-special.xlsx",month:"2026-09",special:true}]}}));
-    await page.locator("#payroll-history-refresh").click();
+    // Hold a fictional response to exercise the real request-driven refresh
+    // animation without relying on network speed or an artificial UI delay.
+    const payrollRefresh=page.getByRole("button",{name:"Refresh payroll history",exact:true});
+    assert.ok(await payrollRefresh.evaluate(el=>el.classList.contains("shared-refresh-trigger")&&el.getBoundingClientRect().width===el.getBoundingClientRect().height));
+    const payrollFixture={items:[{id:"2026-12.xlsx",month:"2026-12",special:false},{id:"2026-09-special.xlsx",month:"2026-09",special:true}]};
+    let releasePayrollRefresh;
+    const payrollRefreshGate=new Promise(resolve=>{releasePayrollRefresh=resolve;});
+    await page.route("**/api/payroll/history",async route=>{await payrollRefreshGate;await route.fulfill({json:payrollFixture});});
+    await payrollRefresh.click();
+    try{
+      await page.waitForFunction(()=>document.querySelector("#payroll-history-refresh").getAttribute("aria-busy")==="true");
+      assert.ok(await payrollRefresh.isDisabled());
+      assert.equal(await payrollRefresh.locator("svg").evaluate(el=>getComputedStyle(el).animationName),"wc-refresh-spin");
+      await page.emulateMedia({reducedMotion:"reduce"});
+      try{
+        assert.equal(await payrollRefresh.locator("svg").evaluate(el=>getComputedStyle(el).animationName),"none");
+      }finally{await page.emulateMedia({reducedMotion:null});}
+    }finally{releasePayrollRefresh();}
+    await page.locator("#payroll-history-refresh:enabled").waitFor();
+    assert.equal(await payrollRefresh.getAttribute("aria-busy"),null);
+    assert.equal(await payrollRefresh.locator("svg").evaluate(el=>getComputedStyle(el).animationName),"none");
     await page.getByRole("button",{name:"Review payroll for December 2026",exact:true}).waitFor();
     assert.equal(await page.locator(".payroll-history-table").count(),0);
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-card").count(),2);

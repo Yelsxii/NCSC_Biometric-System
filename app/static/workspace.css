@@ -1954,6 +1954,25 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
   transition:color .2s ease,background-color .2s ease;
 }
 .workspace :is(#employee-profile-panel,#leave-credit-register,#leave-list-panel,#work-calendar-panel,#payroll-panel) .profile-new-trigger:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:rgba(255,255,255,.72);color:#1555d6}
+/* Shared icon-only refresh control. Both modules already set aria-busy
+   during the real request and clear it in their finally handlers. */
+.workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger{
+  width:36px;height:36px;min-height:36px;justify-content:center;padding:0;flex:none
+}
+.workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger svg{
+  width:19px;height:19px;flex:none;transition:transform .28s ease
+}
+.workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger:not(:disabled):hover svg{transform:rotate(35deg)}
+.workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger[aria-busy=true] svg{animation:wc-refresh-spin .75s linear infinite}
+.workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger:disabled{cursor:wait;opacity:.65}
+.workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+@keyframes wc-refresh-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){
+  .workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger,
+  .workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger svg,
+  .workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger[aria-busy=true] svg,
+  .workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger:not(:disabled):hover svg{transition:none;animation:none;transform:none}
+}
 .workspace :is(#employee-profile-panel,#leave-list-panel,#payroll-panel) .profile-new-icon{position:relative;width:19px;height:19px;display:grid;place-items:center}
 .workspace :is(#employee-profile-panel,#leave-list-panel,#payroll-panel) .profile-new-icon svg{width:19px;height:19px}
 .workspace #employee-profile-panel #profile-new-dot{position:absolute;right:0;top:0;transform:translate(30%,-30%);width:8px;height:8px;border-radius:50%;background:#e51e42;box-shadow:0 0 0 2px #edf3fb;pointer-events:none}

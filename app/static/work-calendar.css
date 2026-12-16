@@ -77,12 +77,6 @@
 /* Arrangement list first; technical details are available on demand. */
 #work-calendar-panel .wc-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-width:0}
 #work-calendar-panel .wc-overview{font-size:11px;color:#60748f;font-weight:550}
-.workspace #work-calendar-panel .wc-refresh{width:36px;height:36px;min-height:36px;justify-content:center;padding:0;flex:none}
-#work-calendar-panel .wc-refresh svg{transition:transform .28s ease}
-#work-calendar-panel .wc-refresh:not(:disabled):hover svg{transform:rotate(35deg)}
-#work-calendar-panel .wc-refresh[aria-busy=true] svg{animation:wc-refresh-spin .75s linear infinite}
-@keyframes wc-refresh-spin{to{transform:rotate(360deg)}}
-#work-calendar-panel .wc-refresh:disabled{cursor:wait;opacity:.65}
 #work-calendar-panel .wc-notices{display:grid;gap:7px;flex:none;margin:0 0 12px;min-width:0}
 #work-calendar-panel .wc-notices details{padding:0;margin:0;border-radius:9px}
 #work-calendar-panel .wc-notices summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;width:auto;margin:0;padding:9px 12px;cursor:pointer;min-height:36px;box-sizing:border-box;border-radius:9px;transition:background-color .2s ease}
@@ -99,7 +93,7 @@
 #work-calendar-panel .wc-gap-content #wc-anomaly-list .wc-gap-date{display:inline-flex;align-items:center;background:#fff9;border:1px solid #e5d9bc;border-radius:7px;padding:5px 9px;font-size:11px;color:#73521c}
 #work-calendar-panel .wc-holiday-head{gap:8px}
 #work-calendar-panel .wc-holiday-head #wc-holiday-check{min-height:30px;height:30px;padding:0 10px;font-size:11px}
-@media(prefers-reduced-motion:reduce){#work-calendar-panel :is(.wc-refresh svg,.wc-chevron,.wc-notices summary){transition:none;animation:none}}
+@media(prefers-reduced-motion:reduce){#work-calendar-panel :is(.wc-chevron,.wc-notices summary){transition:none;animation:none}}
 @media(max-width:600px){#work-calendar-panel .wc-notice-main{gap:4px 7px}#work-calendar-panel .wc-heading{gap:5px}#work-calendar-panel .wc-actions{gap:6px}}
 
 @media(max-width:600px){:is(#work-calendar-dialog,#wc-filing-panel) .wc-grid{grid-template-columns:minmax(0,1fr)}}
