@@ -5,7 +5,7 @@
 .payroll-directory>.table-wrap{flex:1;min-height:0}
 .payroll-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .workspace #payroll-panel .payroll-filter-toolbar{justify-content:flex-end;align-items:center}
-/* Month archive: light quarter surfaces and blue-led pearlescent glass tiles. */
+/* Month archive: light quarter surfaces and reflective blue glass tiles. */
 #payroll-panel .payroll-archive{width:100%;min-width:0;flex:1;min-height:0;display:flex;flex-direction:column}
 #payroll-panel .payroll-filter-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
 .workspace #payroll-panel .payroll-filter-toolbar{flex-wrap:wrap;gap:10px}
@@ -64,7 +64,7 @@
   position:absolute;display:block;pointer-events:none;inset:0;
   transform-origin:var(--glow-x,50%) var(--glow-y,50%);
   opacity:var(--glow-opacity,.68);
-  animation:payrollAuroraDrift var(--glow-duration,11s) infinite;
+  animation:payrollAuroraDrift var(--glow-duration,18s) infinite;
   animation-play-state:paused;transition:opacity .35s ease
 }
 #payroll-panel .payroll-glow::before{
@@ -74,9 +74,9 @@
   background-image:
     radial-gradient(ellipse closest-side at center,
       hsl(var(--pool-hue,211) var(--pool-sat,76%) var(--pool-light,66%) / .76) 0%,
-      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 5%) / .58) 34%,
-      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 13%) / .26) 62%,
-      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 13%) / .06) 86%,transparent 100%),
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 5%) / .54) 30%,
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 13%) / .19) 65%,
+      hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 13%) / .04) 85%,transparent 100%),
     radial-gradient(ellipse closest-side at center,
       hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 3%) / .60) 0%,
       hsl(var(--pool-hue,211) var(--pool-sat,76%) calc(var(--pool-light,66%) + 9%) / .37) 36%,
@@ -98,12 +98,12 @@
 #payroll-panel .payroll-month-card:is(:hover,:focus-within,:has(.profile-more[aria-expanded=true])) .payroll-glow{
   animation-play-state:running;will-change:transform;opacity:var(--glow-active,.76)
 }
-/* Visible inward sweep on hover with a smooth return; only transforms move. */
+/* Slow, independent travel, with a gentler change of direction and shape. */
 @keyframes payrollAuroraDrift{
-  0%,100%{transform:translate3d(0,0,0) scale(1,.98);animation-timing-function:cubic-bezier(.32,.24,.68,.76)}
-  25%{transform:translate3d(var(--glow-x1),var(--glow-y1),0) rotate(var(--glow-turn,5deg)) scale(var(--glow-scale-a,1.10),1.04);animation-timing-function:cubic-bezier(.32,.24,.68,.76)}
-  50%{transform:translate3d(var(--glow-x2),var(--glow-y2),0) rotate(var(--glow-back,-5deg)) scale(1.03,var(--glow-scale-b,1.12));animation-timing-function:cubic-bezier(.32,.24,.68,.76)}
-  75%{transform:translate3d(var(--glow-x3),var(--glow-y3),0) scale(1.05,1.03);animation-timing-function:cubic-bezier(.32,.24,.68,.76)}
+  0%,100%{transform:translate3d(0,0,0) scale(1,.98);animation-timing-function:cubic-bezier(.35,.12,.65,.88)}
+  25%{transform:translate3d(var(--glow-x1),var(--glow-y1),0) rotate(var(--glow-turn,5deg)) scale(var(--glow-scale-a,1.10),.96);animation-timing-function:cubic-bezier(.35,.12,.65,.88)}
+  50%{transform:translate3d(var(--glow-x2),var(--glow-y2),0) rotate(var(--glow-back,-5deg)) scale(.96,var(--glow-scale-b,1.12));animation-timing-function:cubic-bezier(.35,.12,.65,.88)}
+  75%{transform:translate3d(var(--glow-x3),var(--glow-y3),0) scale(1.05,1.03);animation-timing-function:cubic-bezier(.35,.12,.65,.88)}
 }
 #payroll-panel .payroll-month-open{display:flex;flex:1;min-width:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;padding:7px 36px 7px 10px;border:0;border-radius:inherit;background:none;color:inherit;box-shadow:none;transform:none;text-align:left;cursor:pointer}
 #payroll-panel .payroll-month-open:is(:hover,:active,:focus-visible){background:none;box-shadow:none;transform:none}
