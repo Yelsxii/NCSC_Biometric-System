@@ -160,6 +160,35 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator("#payroll-jump-select option").count(),3);
     assert.equal(await page.locator("#payroll-year-select").inputValue(),"2026");
     assert.ok(await page.locator("#payroll-year-trigger").isVisible());
+    // Both payroll selectors use the same floating glass theme as other
+    // directory pickers, with text-only selection and no solid blue row.
+    for(const prefix of ["payroll-year","payroll-jump"]){
+      const trigger=page.locator("#"+prefix+"-trigger"),menu=page.locator("#"+prefix+"-menu");
+      await trigger.click();
+      await menu.waitFor({state:"visible"});
+      await page.waitForFunction(id=>document.getElementById(id).matches(":popover-open"),prefix+"-menu");
+      const appearance=await menu.evaluate(el=>{
+        const s=getComputedStyle(el),selected=getComputedStyle(el.querySelector('[aria-selected="true"]'));
+        const probe=document.createElement("span");el.append(probe);
+        probe.style.backgroundColor="var(--picker-surface)";
+        probe.style.color="var(--picker-selected)";
+        const expectedBackground=getComputedStyle(probe).backgroundColor,expectedSelected=getComputedStyle(probe).color;
+        probe.style.color="var(--picker-hover)";
+        const expectedHover=getComputedStyle(probe).color;probe.remove();
+        return {background:s.backgroundColor,expectedBackground,blur:s.backdropFilter,radius:s.borderTopLeftRadius,
+          selectedBackground:selected.backgroundColor,selectedGradient:selected.backgroundImage,
+          selectedColor:selected.color,expectedSelected,expectedHover,transition:s.transitionDuration};
+      });
+      assert.equal(appearance.background,appearance.expectedBackground);
+      assert.ok(appearance.blur.includes("blur(16px)"));
+      assert.equal(appearance.radius,"12px");
+      assert.equal(appearance.selectedBackground,"rgba(0, 0, 0, 0)");
+      assert.equal(appearance.selectedGradient,"none");
+      assert.ok([appearance.expectedSelected,appearance.expectedHover].includes(appearance.selectedColor));
+      assert.ok(appearance.transition.includes("0.34s"));
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(id=>!document.getElementById(id).matches(":popover-open"),prefix+"-menu");
+    }
     assert.equal(await page.locator("#payroll-carousel-prev").count(),0);
     await page.locator("#payroll-jump-trigger").click();
     await page.locator("#payroll-jump-menu").getByRole("option",{name:"September 2026",exact:true}).click();
