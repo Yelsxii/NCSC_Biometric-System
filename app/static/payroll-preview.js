@@ -102,42 +102,57 @@ function renderHistory(){
     card.style.setProperty("--glass-hue",String(209+(monthIndex%3)*2));
     card.style.setProperty("--glass-depth",String(75+(monthIndex%4)*2)+"%");
     const pct=value=>value.toFixed(1)+"%";
-    // Spread light across distinct regions rather than forcing every pool
-    // into a corner or towards the center. Mirror/rotate the arrangement
-    // and add seeded jitter so each workbook has a stable individual mesh.
-    const layouts=[
-      [[12,18],[80,68],[47,43],[82,12]],
-      [[76,16],[22,73],[48,54],[12,24]],
-      [[9,70],[79,27],[52,59],[67,91]],
-      [[89,79],[25,24],[54,49],[17,86]],
-      [[19,9],[84,56],[42,76],[59,23]],
-      [[91,24],[17,58],[61,67],[32,91]]
-    ];
-    const anchors=layouts[(monthIndex+Math.floor(random()*3))%layouts.length];
+    // Sample continuous coordinates, not a small set of templates.
+    // Mix outer and inner fields with a minimum spacing preference.
     const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-    const jitter=()=> (random()-.5)*12;
-    for(let i=0;i<4;i++){
-      const glow=node("span",null,"payroll-glow"),duration=12+random()*5;
-      const [ax,ay]=anchors[i];
-      const gx=clamp(ax+jitter(),5,95),gy=clamp(ay+jitter(),5,95);
-      const size=Math.round(i===2?66+random()*18:i===3?75+random()*20:79+random()*23);
-      const ratio=.90+random()*.20;
+    const between=(min,max)=>min+random()*(max-min);
+    const count=3+(monthIndex+Math.floor(monthIndex/3))%3;
+    const used=[];
+    function samplePoint(kind){
+      let best=null,bestDistance=-1;
+      for(let attempt=0;attempt<128;attempt++){
+        const gx=between(1,99),gy=between(1,99);
+        const edge=Math.min(gx,gy,100-gx,100-gy);
+        if(kind==="outer"&&edge>18)continue;
+        if(kind==="inner"&&(edge<20||edge>44))continue;
+        const distance=used.length?Math.min(...used.map(([x,y])=>Math.hypot(gx-x,gy-y))):100;
+        if(distance>bestDistance){best=[gx,gy];bestDistance=distance;}
+        if(distance>=24&&attempt>=2)break;
+      }
+      const point=best||(kind==="outer"?[between(2,14),between(15,85)]:[between(24,76),between(24,76)]);
+      used.push(point);return point;
+    }
+    for(let i=0;i<count;i++){
+      const kind=i===0?"outer":i===1?"inner":"any";
+      const [gx,gy]=samplePoint(kind);
+      const nearCenter=Math.hypot(gx-50,gy-50)<24;
+      const soft=nearCenter||i===1&&random()<.35;
+      const reflection=!soft&&i>=2&&random()<.32;
+      const glow=node("span",null,"payroll-glow"+(soft?" glow-soft":reflection?" glow-reflection":""));
+      const size=Math.round(soft?between(52,92):i===0?between(100,142):i===1?between(43,79):between(38,118));
+      const ratio=between(.82,1.18);
+      const opacity=soft?between(.35,.52):reflection?between(.55,.78):between(.55,.81);
       glow.style.setProperty("--glow-x",pct(gx));
       glow.style.setProperty("--glow-y",pct(gy));
       glow.style.setProperty("--glow-w",size+"px");
       glow.style.setProperty("--glow-h",Math.round(size*ratio)+"px");
-      const opacity=i===2?.40+random()*.12:i===3?.60+random()*.12:.63+random()*.11;
       glow.style.setProperty("--glow-opacity",opacity.toFixed(2));
-      glow.style.setProperty("--glow-active",Math.min(i===2?.62:.86,opacity+.10).toFixed(2));
-      glow.style.setProperty("--glow-duration",duration.toFixed(2)+"s");
-      // Independent, modest wandering around each starting region. No
-      // common destination; the light fields do not travel as a group.
-      const dx=(random()<.5?-1:1)*(13+random()*12),dy=(random()<.5?-1:1)*(12+random()*12);
-      const points=[[dx,dy*.32],[dx*.16,dy],[-dx*.60,-dy*.32]];
-      points.forEach(([offsetX,offsetY],index)=>{
-        glow.style.setProperty("--glow-x"+(index+1),pct(clamp(gx+offsetX,0,100)-gx));
-        glow.style.setProperty("--glow-y"+(index+1),pct(clamp(gy+offsetY,0,100)-gy));
-      });
+      glow.style.setProperty("--glow-active",Math.min(soft?.62:.90,opacity+.09).toFixed(2));
+      glow.style.setProperty("--glow-hue",String(Math.round(between(207,215))));
+      glow.style.setProperty("--glow-light",pct(between(59,73)));
+      glow.style.setProperty("--glow-core",pct(between(14,38)));
+      glow.style.setProperty("--glow-angle",between(-28,28).toFixed(1)+"deg");
+      glow.style.setProperty("--glow-scale-a",between(1.05,1.23).toFixed(2));
+      glow.style.setProperty("--glow-scale-b",between(1.06,1.25).toFixed(2));
+      glow.style.setProperty("--glow-duration",between(13,20).toFixed(2)+"s");
+      const amplitude=soft?between(7,13):between(14,27);
+      const angle=between(0,Math.PI*2),direction=random()<.5?-1:1;
+      for(let step=1;step<=3;step++){
+        const phase=angle+direction*step*Math.PI/2;
+        const dx=amplitude*Math.cos(phase),dy=amplitude*Math.sin(phase);
+        glow.style.setProperty("--glow-x"+step,pct(clamp(gx+dx,0,100)-gx));
+        glow.style.setProperty("--glow-y"+step,pct(clamp(gy+dy,0,100)-gy));
+      }
       glass.append(glow);
     }
     const open=node("button",null,"payroll-month-open");open.type="button";open.setAttribute("aria-label",(item.special?"Actions for special payroll ":"Review payroll for ")+period);

@@ -54,45 +54,40 @@
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   background:linear-gradient(118deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 32%,transparent 65%)
 }
-/* Scattered soft light fields: a mixture of cropped, inner and off-center
-   patches, with clear pale glass between them. Each drifts independently. */
+/* Individually seeded light fields, without repeated placement templates.
+   Static feathered gradients; animate transforms only. */
 #payroll-panel .payroll-glow{
   position:absolute;display:block;pointer-events:none;inset:0;
   transform-origin:var(--glow-x,50%) var(--glow-y,50%);
-  opacity:var(--glow-opacity,.60);
-  animation:payrollAuroraDrift var(--glow-duration,13s) ease-in-out infinite;
+  opacity:var(--glow-opacity,.62);
+  animation:payrollAuroraDrift var(--glow-duration,15s) ease-in-out infinite;
   animation-play-state:paused;transition:opacity .30s ease
 }
 #payroll-panel .payroll-glow::before{
   content:"";position:absolute;left:var(--glow-x,50%);top:var(--glow-y,50%);
-  width:var(--glow-w,86px);height:var(--glow-h,80px);
-  transform:translate(-50%,-50%);
+  width:var(--glow-w,90px);height:var(--glow-h,84px);
+  transform:translate(-50%,-50%) rotate(var(--glow-angle,0deg));
   background:radial-gradient(ellipse closest-side at 50% 50%,
-    rgba(88,148,224,.64) 0%,rgba(108,164,234,.51) 28%,
-    rgba(139,188,243,.26) 57%,rgba(165,204,248,.07) 83%,transparent 100%)
+    hsl(var(--glow-hue,211) 73% var(--glow-light,65%) / .72) 0%,
+    hsl(var(--glow-hue,211) 76% calc(var(--glow-light,65%) + 5%) / .56) var(--glow-core,26%),
+    hsl(var(--glow-hue,211) 78% calc(var(--glow-light,65%) + 12%) / .23) 62%,
+    hsl(var(--glow-hue,211) 80% 89% / .06) 86%,transparent 100%)
 }
-#payroll-panel .payroll-glow:nth-child(2)::before{
-  background:radial-gradient(ellipse closest-side at 50% 50%,
-    rgba(112,169,237,.66) 0%,rgba(129,182,244,.49) 30%,
-    rgba(156,201,248,.23) 61%,transparent 100%)
-}
-#payroll-panel .payroll-glow:nth-child(3)::before{
+#payroll-panel .payroll-glow.glow-soft::before{
   background:
-    radial-gradient(ellipse 50% 50% at 47% 44%,rgba(112,168,237,.44),rgba(137,185,244,.21) 45%,transparent 100%),
-    radial-gradient(ellipse 40% 44% at 58% 58%,rgba(150,195,245,.30),transparent 100%)
+    radial-gradient(ellipse 56% 52% at 43% 45%,hsl(var(--glow-hue,211) 70% 77% / .42),hsl(var(--glow-hue,211) 75% 85% / .12) 55%,transparent 100%),
+    radial-gradient(ellipse 44% 48% at 62% 59%,hsl(var(--glow-hue,211) 75% 81% / .28),transparent 100%)
 }
-#payroll-panel .payroll-glow:nth-child(4)::before{
-  background:radial-gradient(ellipse closest-side at 50% 50%,
-    rgba(255,255,255,.91) 0%,rgba(248,252,255,.60) 35%,
-    rgba(235,247,255,.20) 65%,transparent 100%)
+#payroll-panel .payroll-glow.glow-reflection::before{
+  background:radial-gradient(ellipse closest-side,rgba(255,255,255,.90),rgba(248,252,255,.55) 36%,rgba(235,247,255,.18) 68%,transparent 100%)
 }
 #payroll-panel .payroll-month-card:is(:hover,:focus-within,:has(.profile-more[aria-expanded=true])) .payroll-glow{
   animation-play-state:running;will-change:transform;opacity:var(--glow-active,.76)
 }
 @keyframes payrollAuroraDrift{
   0%,100%{transform:translate3d(0,0,0) scale(1,.98)}
-  25%{transform:translate3d(var(--glow-x1),var(--glow-y1),0) scale(1.12,.96)}
-  50%{transform:translate3d(var(--glow-x2),var(--glow-y2),0) scale(.95,1.13)}
+  25%{transform:translate3d(var(--glow-x1),var(--glow-y1),0) scale(var(--glow-scale-a,1.12),.96)}
+  50%{transform:translate3d(var(--glow-x2),var(--glow-y2),0) scale(.95,var(--glow-scale-b,1.13))}
   75%{transform:translate3d(var(--glow-x3),var(--glow-y3),0) scale(1.06,1.03)}
 }
 #payroll-panel .payroll-month-open{display:flex;flex:1;min-width:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;padding:7px 36px 7px 10px;border:0;border-radius:inherit;background:none;color:inherit;box-shadow:none;transform:none;text-align:left;cursor:pointer}
