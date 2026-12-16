@@ -240,6 +240,18 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     const compositions=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>({angle:card.style.getPropertyValue("--glass-angle"),clear:card.style.getPropertyValue("--glass-clear"),fields:[...card.querySelectorAll(".payroll-glow")].map(el=>[el.className,el.style.getPropertyValue("--glow-x"),el.style.getPropertyValue("--glow-y"),el.style.getPropertyValue("--glow-w"),el.style.getPropertyValue("--glow-h")])})));
     assert.equal(new Set(compositions.map(c=>JSON.stringify(c.fields))).size,12);
     assert.equal(new Set(compositions.map(c=>c.angle)).size,12);
+    const airyMeshes=await page.locator(".payroll-month-glass").evaluateAll(layers=>layers.map(layer=>[...layer.querySelectorAll(".payroll-glow")].map(el=>{
+      const n=k=>parseFloat(el.style.getPropertyValue(k));
+      const x=n("--glow-x"),y=n("--glow-y");
+      const edge=(a,b)=>Math.min(a,b,100-a,100-b);
+      return {region:el.dataset.glowRegion,opacity:n("--glow-opacity"),active:n("--glow-active"),edge:edge(x,y),path:[1,2,3].map(i=>edge(x+n("--glow-x"+i),y+n("--glow-y"+i)))};
+    })));
+    for(const mesh of airyMeshes){
+      assert.ok(mesh.filter(f=>f.region==="interior").length<=1);
+      assert.ok(mesh.filter(f=>f.region==="outer").length>=2);
+      assert.ok(mesh.every(f=>f.region==="interior"?f.opacity<=.42&&f.active<=.46&&f.edge>=28.9:f.edge<=25.1&&f.path.every(edge=>edge<=28.2)));
+    }
+
     assert.ok(new Set(compositions.map(c=>c.clear)).size>=8);
 
 
