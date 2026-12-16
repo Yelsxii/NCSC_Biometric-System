@@ -6,11 +6,7 @@
 .payroll-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .workspace #payroll-panel .payroll-filter-toolbar{justify-content:space-between;align-items:center}
 .workspace #payroll-panel .payroll-history-table{min-width:560px;table-layout:fixed}
-.payroll-col-period{width:40%}.payroll-col-type{width:24%}.payroll-col-status{width:auto}.payroll-col-action{width:120px}
-.workspace #payroll-panel .payroll-history-table .actions-column{width:120px;min-width:120px;max-width:120px}
-.payroll-history-actions{display:flex;align-items:center;justify-content:center;gap:5px}
-.workspace #payroll-panel .payroll-history-table .admin-aja-review-action{width:76px;min-width:76px}
-.workspace #payroll-panel .payroll-history-table a.row-action{text-decoration:none}
+.payroll-col-period{width:54%}.payroll-col-type{width:auto}.payroll-col-action{width:60px}
 .workspace #payroll-panel .payroll-table{min-width:1120px;table-layout:fixed;font-variant-numeric:tabular-nums}
 .payroll-col-employee{width:205px}.payroll-col-sg,.payroll-col-step{width:45px}.payroll-col-money{width:auto}.payroll-col-review{width:82px}
 .workspace #payroll-panel .payroll-table .actions-column{width:82px;min-width:82px;max-width:82px}
