@@ -4,7 +4,8 @@
 .payroll-directory{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
 .payroll-directory>.table-wrap{flex:1;min-height:0}
 .payroll-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.workspace #payroll-panel .payroll-filter-toolbar{justify-content:flex-start;align-items:center}
+.workspace #payroll-panel .payroll-filter-toolbar{justify-content:space-between;align-items:center}
+#payroll-panel .payroll-filter-toolbar>#payroll-import-open{margin-inline-start:auto;flex-shrink:0}
 /* Month archive: light quarter surfaces and reflective blue glass tiles. */
 #payroll-panel .payroll-archive{width:100%;min-width:0;flex:1;min-height:0;display:flex;flex-direction:column}
 #payroll-panel .payroll-filter-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-start;min-width:0}

@@ -208,7 +208,12 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator("#payroll-history-cards .payroll-orb").count(),0);
     assert.equal(await page.locator(".payroll-filter-actions #payroll-year-trigger").count(),1);
     const filterAlignment=await page.locator(".payroll-filter-toolbar").evaluate(toolbar=>({justify:getComputedStyle(toolbar).justifyContent,order:[...toolbar.querySelector(".payroll-filter-actions").children].map(el=>el.id)}));
-    assert.equal(filterAlignment.justify,"flex-start");
+    assert.equal(filterAlignment.justify,"space-between");
+    assert.equal(await page.locator(".payroll-filter-toolbar > #payroll-import-open").count(),1);
+    assert.equal(await page.locator("#payroll-panel .panel-header #payroll-import-open").count(),0);
+    const importAlignment=await page.locator(".payroll-filter-toolbar").evaluate(toolbar=>{const filters=toolbar.querySelector(".payroll-filter-actions").getBoundingClientRect(),button=toolbar.querySelector("#payroll-import-open").getBoundingClientRect(),bounds=toolbar.getBoundingClientRect(),style=getComputedStyle(toolbar);return {gap:button.left-filters.right,right:bounds.right-parseFloat(style.paddingRight)-parseFloat(style.borderRightWidth)-button.right,sameRow:Math.abs((filters.top+filters.bottom-button.top-button.bottom)/2)<2,wide:bounds.width>=600};});
+    assert.ok(Math.abs(importAlignment.right)<2);
+    if(importAlignment.wide)assert.ok(importAlignment.sameRow&&importAlignment.gap>=0);
     assert.deepEqual(filterAlignment.order,["payroll-year-field","payroll-archive-toolbar"]);
     assert.equal(await page.locator("#payroll-type-tabs, [data-payroll-type]").count(),0);
     assert.deepEqual(await page.locator(".payroll-month-type").allTextContents(),["Payroll workbook","Payroll workbook"]);
