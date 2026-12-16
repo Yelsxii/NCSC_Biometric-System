@@ -24,8 +24,7 @@ const net = require('node:net');
     K14_ATTENDANCE_SYNC_ENABLED:'false',
     K14_CONNECTOR_DB:join(tmp,'connector.sqlite3'),
     K14_HOST:'192.168.254.201',
-    K14_LAN_PROBE_ENABLED:'false',
-    PAYROLL_AUTHORIZED_USERS:''
+    K14_LAN_PROBE_ENABLED:'false'
   };
   const python = process.env.TEST_PYTHON ||
     join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
@@ -131,17 +130,16 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('.topbar #logout').count(),0);
     assert.equal(await page.locator('.sidebar-footer').count(),0);
     assert.match(await page.locator('#live-time').textContent(),/\d{1,2}:\d{2}:\d{2}/);
-    // Unlisted administrators see an explicit restriction, never confidential payroll data.
+    // Regional administrators can open payroll without a separate username allowlist.
     await page.locator('[data-page="payroll"]').click();
-    assert.match(await page.locator('#toast-message').textContent(),/Payroll access is restricted/);
-    assert.equal(await page.locator('[data-view="payroll"]').isVisible(),false);
-    const payrollDenied=await page.evaluate(async()=>{
+    await page.locator('[data-view="payroll"]').waitFor({state:"visible"});
+    const payrollAllowed=await page.evaluate(async()=>{
       const me=await (await fetch('/api/me')).json();
       const data=new FormData();data.append('month','2026-12');data.append('file',new Blob(['fictional']),'qa.xlsx');
       const res=await fetch('/api/payroll/preview',{method:'POST',headers:{'X-CSRF-Token':me.csrf},body:data});
       return {allowed:me.payroll_access,status:res.status};
     });
-    assert.deepEqual(payrollDenied,{allowed:false,status:403});
+    assert.deepEqual(payrollAllowed,{allowed:true,status:400}); // Invalid fictional workbook, not an authorization failure.
     // Work Calendar presents the actionable register, not duplicate KPI cards.
     await page.locator('[data-page="work-calendar"]').click();
     await page.locator('#wc-refresh:enabled').waitFor();

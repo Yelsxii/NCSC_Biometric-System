@@ -3,10 +3,10 @@
 This is a local, read-only staging preview, not a payroll approval or payment system.
 No actual payroll data, loan statements or payslips belong in Git, test fixtures or logs.
 
-Access is disabled by default. The system owner must authorize named existing admin
-accounts through the local .env setting PAYROLL_AUTHORIZED_USERS (comma-separated
-login usernames), then restart the service and sign in again. Do not grant access
-to every administrator or expose the service over insecure networks.
+Payroll access follows the existing Regional Admin role (`admin`). No separate
+username allowlist is required. Reviewers and employee portal accounts cannot
+access payroll. Assign the administrator role only to authorized personnel and
+never expose the service over insecure networks.
 
 Import a monthly XLSX/XLSM workbook with Payroll_ROI. Select the intended month.
 The original file is not changed, macros are not run, and no payroll record is posted.

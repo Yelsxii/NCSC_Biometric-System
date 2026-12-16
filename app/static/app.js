@@ -143,8 +143,8 @@ function showApp(){
   document.querySelector('[data-page="leave-management"]').hidden=!canWrite;
   document.querySelector('[data-page="work-calendar"]').hidden=!canWrite;
   const payrollNav=document.querySelector('[data-page="payroll"]');
-  payrollNav.hidden=!canWrite;
-  payrollNav.dataset.tooltip=session.payroll_access?"Payroll & Payslips":"Payroll & Payslips · Restricted access";
+  payrollNav.hidden=!canWrite||!session.payroll_access;
+  payrollNav.dataset.tooltip="Payroll & Payslips";
   document.querySelectorAll('#usb-form button,#roster-form button')
     .forEach(el=>el.disabled=!canWrite);
   $('open-attendance-import').disabled=!canWrite;
@@ -158,8 +158,8 @@ function navigate(page){
   if(window.NcscLeave?.busy()||adminTravelBulkBusy||window.NcscWorkCalendar?.busy())return;
   window.NcscLeave?.enter(page, true);
   if (!session || !titles[page] || (['activities','travel-orders','leave-management','work-calendar'].includes(page)&&session.role!=='admin')) return;
-  if(page==="payroll"&&!session.payroll_access){
-    toast("Payroll access is restricted. Ask the system administrator to authorize your account.",true);
+  if(page==="payroll"&&(session.role!=="admin"||!session.payroll_access)){
+    toast("Payroll access requires a Regional Admin account.",true);
     return;
   }
   if(page!=="payroll")window.NcscPayroll?.reset();

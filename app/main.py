@@ -147,12 +147,11 @@ def require_admin(user: dict = Depends(current_user)) -> dict:
 
 
 def payroll_access(user: dict) -> bool:
-    allowed = {name.strip().casefold() for name in os.environ.get("PAYROLL_AUTHORIZED_USERS", "").split(",") if name.strip()}
-    return user.get("role") == "admin" and str(user.get("username", "")).casefold() in allowed
+    return user.get("role") == "admin"
 
 def require_payroll(user: dict = Depends(current_user)) -> dict:
     if not payroll_access(user):
-        raise HTTPException(403, "Payroll access is restricted to authorized personnel.")
+        raise HTTPException(403, "Payroll access requires a Regional Admin account.")
     return user
 
 def require_csrf(request: Request) -> None:
