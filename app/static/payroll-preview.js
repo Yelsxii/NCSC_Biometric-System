@@ -102,33 +102,42 @@ function renderHistory(){
     card.style.setProperty("--glass-hue",String(209+(monthIndex%3)*2));
     card.style.setProperty("--glass-depth",String(75+(monthIndex%4)*2)+"%");
     const pct=value=>value.toFixed(1)+"%";
-    // Keep most of the visible light at the edges. The seeded arrangement
-    // varies per workbook but stays stable on refresh. Only three months out
-    // of a full year receive a very faint central haze.
-    const corners=[[5,7],[95,7],[95,93],[5,93]];
-    const startCorner=Math.floor(random()*4),direction=monthIndex%2===0?1:-1;
-    const hasCenter=monthIndex%4===0;
+    // Spread light across distinct regions rather than forcing every pool
+    // into a corner or towards the center. Mirror/rotate the arrangement
+    // and add seeded jitter so each workbook has a stable individual mesh.
+    const layouts=[
+      [[12,18],[80,68],[47,43],[82,12]],
+      [[76,16],[22,73],[48,54],[12,24]],
+      [[9,70],[79,27],[52,59],[67,91]],
+      [[89,79],[25,24],[54,49],[17,86]],
+      [[19,9],[84,56],[42,76],[59,23]],
+      [[91,24],[17,58],[61,67],[32,91]]
+    ];
+    const anchors=layouts[(monthIndex+Math.floor(random()*3))%layouts.length];
+    const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
     const jitter=()=> (random()-.5)*12;
-    for(let i=0;i<(hasCenter?4:3);i++){
-      const center=i===3,glow=node("span",null,"payroll-glow"+(center?" glow-center":"")),duration=center?15+random()*3:11+random()*4;
-      const corner=(startCorner+i)%4;
-      const [ax,ay]=corners[corner];
-      const gx=center?45+random()*10:ax+jitter(),gy=center?43+random()*14:ay+jitter();
-      const size=Math.round(center?64+random()*14:i===2?68+random()*20:86+random()*22);
-      const ratio=.94+random()*.12;
+    for(let i=0;i<4;i++){
+      const glow=node("span",null,"payroll-glow"),duration=12+random()*5;
+      const [ax,ay]=anchors[i];
+      const gx=clamp(ax+jitter(),5,95),gy=clamp(ay+jitter(),5,95);
+      const size=Math.round(i===2?66+random()*18:i===3?75+random()*20:79+random()*23);
+      const ratio=.90+random()*.20;
       glow.style.setProperty("--glow-x",pct(gx));
       glow.style.setProperty("--glow-y",pct(gy));
       glow.style.setProperty("--glow-w",size+"px");
       glow.style.setProperty("--glow-h",Math.round(size*ratio)+"px");
-      const opacity=center?.28+random()*.10:i===2?.60+random()*.12:.52+random()*.12;
+      const opacity=i===2?.40+random()*.12:i===3?.60+random()*.12:.63+random()*.11;
       glow.style.setProperty("--glow-opacity",opacity.toFixed(2));
-      glow.style.setProperty("--glow-active",Math.min(center?.42:.78,opacity+.10).toFixed(2));
+      glow.style.setProperty("--glow-active",Math.min(i===2?.62:.86,opacity+.10).toFixed(2));
       glow.style.setProperty("--glow-duration",duration.toFixed(2)+"s");
-      for(let step=1;step<=3;step++){
-        const [tx,ty]=center?[gx+jitter(),gy+jitter()]:corners[(corner+direction*step+4)%4].map(value=>value+jitter());
-        glow.style.setProperty("--glow-x"+step,pct(tx-gx));
-        glow.style.setProperty("--glow-y"+step,pct(ty-gy));
-      }
+      // Independent, modest wandering around each starting region. No
+      // common destination; the light fields do not travel as a group.
+      const dx=(random()<.5?-1:1)*(13+random()*12),dy=(random()<.5?-1:1)*(12+random()*12);
+      const points=[[dx,dy*.32],[dx*.16,dy],[-dx*.60,-dy*.32]];
+      points.forEach(([offsetX,offsetY],index)=>{
+        glow.style.setProperty("--glow-x"+(index+1),pct(clamp(gx+offsetX,0,100)-gx));
+        glow.style.setProperty("--glow-y"+(index+1),pct(clamp(gy+offsetY,0,100)-gy));
+      });
       glass.append(glow);
     }
     const open=node("button",null,"payroll-month-open");open.type="button";open.setAttribute("aria-label",(item.special?"Actions for special payroll ":"Review payroll for ")+period);
