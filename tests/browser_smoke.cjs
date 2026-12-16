@@ -168,10 +168,18 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator(".payroll-month-card").first().evaluate(el=>getComputedStyle(el).borderTopWidth),"0px");
     const positions=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>card.querySelector(".payroll-orb").style.getPropertyValue("--orb-x")));
     assert.notEqual(positions[0],positions[1]);
+    const glassSurfaces=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>getComputedStyle(card).backgroundImage));
+    assert.notEqual(glassSurfaces[0],glassSurfaces[1]);
+    assert.ok(await page.locator(".payroll-orb").evaluateAll(orbs=>orbs.every(el=>{const duration=parseFloat(getComputedStyle(el).animationDuration);return duration>=3.6&&duration<=6.2&&getComputedStyle(el).filter==="none";})));
     const orb=page.locator("#payroll-history-cards .payroll-orb").first();
     assert.equal(await orb.evaluate(el=>getComputedStyle(el).animationPlayState),"paused");
     await page.locator("#payroll-history-cards .payroll-month-card").first().hover();
     assert.equal(await orb.evaluate(el=>getComputedStyle(el).animationPlayState),"running");
+    await page.waitForFunction(()=>{const el=document.querySelector(".payroll-orb");return el.getAnimations().some(a=>a.playState==="running");});
+    const firstTransform=await orb.evaluate(el=>getComputedStyle(el).transform);
+    await page.waitForFunction(initial=>getComputedStyle(document.querySelector(".payroll-orb")).transform!==initial,firstTransform);
+    await page.mouse.move(0,0);
+    assert.equal(await orb.evaluate(el=>getComputedStyle(el).animationPlayState),"paused");
     await page.emulateMedia({reducedMotion:"reduce"});
     assert.equal(await orb.evaluate(el=>getComputedStyle(el).animationName),"none");
     await page.emulateMedia({reducedMotion:"no-preference"});

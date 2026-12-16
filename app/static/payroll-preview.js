@@ -86,16 +86,30 @@ function renderHistory(){
     // Deterministic variations keep every month visually distinct across refreshes.
     let seed=2166136261;for(const char of item.id){seed=Math.imul(seed^char.charCodeAt(0),16777619)>>>0;}
     const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    // Distinct month surfaces, all within the same light blue family.
+    const monthIndex=Number(item.month.slice(5,7))-1;
+    const hues=[206,218,200,213,223,204,215,197,220,209,202,216];
+    card.style.setProperty("--glass-hue",String(hues[monthIndex]??211));
+    card.style.setProperty("--glass-depth",String(70+(monthIndex%4)*2)+"%");
+    card.style.setProperty("--glass-angle",String(108+monthIndex*13)+"deg");
+    card.style.setProperty("--glass-light-x",(8+random()*35).toFixed(1)+"%");
+    card.style.setProperty("--glass-light-y",(5+random()*36).toFixed(1)+"%");
+    const px=value=>value.toFixed(1)+"px";
     for(let i=0;i<7;i++){
-      const orb=node("span",null,"payroll-orb"),duration=7+random()*6;
-      orb.style.setProperty("--orb-x",(48+random()*57).toFixed(1)+"%");
-      orb.style.setProperty("--orb-y",(-8+random()*120).toFixed(1)+"%");
-      orb.style.setProperty("--orb-size",Math.round(14+random()*30)+"px");
-      orb.style.setProperty("--orb-opacity",(.29+random()*.23).toFixed(2));
+      const orb=node("span",null,"payroll-orb"),duration=3.6+random()*2.6;
+      orb.style.setProperty("--orb-x",(34+random()*68).toFixed(1)+"%");
+      orb.style.setProperty("--orb-y",(-4+random()*110).toFixed(1)+"%");
+      orb.style.setProperty("--orb-size",Math.round(13+random()*30)+"px");
+      orb.style.setProperty("--orb-opacity",(.33+random()*.24).toFixed(2));
       orb.style.setProperty("--orb-duration",duration.toFixed(2)+"s");
       orb.style.setProperty("--orb-delay",(-random()*duration).toFixed(2)+"s");
-      orb.style.setProperty("--orb-dx",((random()<.5?-1:1)*(12+random()*23)).toFixed(1)+"px");
-      orb.style.setProperty("--orb-dy",((random()<.5?-1:1)*(9+random()*17)).toFixed(1)+"px");
+      const dx=(random()<.5?-1:1)*(18+random()*28),dy=(random()<.5?-1:1)*(12+random()*22);
+      orb.style.setProperty("--orb-dx",px(dx));
+      orb.style.setProperty("--orb-dy",px(dy));
+      orb.style.setProperty("--orb-y1",px(dy*.42));
+      orb.style.setProperty("--orb-x2",px(dx*.3));
+      orb.style.setProperty("--orb-x3",px(-dx*.72));
+      orb.style.setProperty("--orb-y3",px(dy*.35));
       glass.append(orb);
     }
     const open=node("button",null,"payroll-month-open");open.type="button";open.setAttribute("aria-label",(item.special?"Actions for special payroll ":"Review payroll for ")+period);
