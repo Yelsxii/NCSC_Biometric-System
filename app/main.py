@@ -32,6 +32,7 @@ from app.leave_print import build_leave_pdf
 from app.leave_adjustment_report import build_report as build_leave_adjustment_report
 from app.parser import MAX_BYTES, digest, parse_attlog
 from app.payroll_preview import MAX_PAYROLL_BYTES, preview_payroll
+from app.payroll_history import archive_items, archive_file
 from app.ingestion import insert_punches
 from app.k14_sync import run_sync, safe_error, start_background_sync, status_view, stop_background_sync
 from app.security import check_password
@@ -374,6 +375,39 @@ def punches(limit: int = 100, employee_code: str = "", offset: int = 0,
         rows = [dict(x) for x in con.execute(sql, [*args, limit, offset]).fetchall()]
     return {"items": rows, "total": total,
             "note": "Raw codes are not yet verified as clock-IN or clock-OUT."}
+
+
+@app.get("/api/payroll/history")
+def payroll_history(user: dict = Depends(require_payroll)):
+    return JSONResponse({"items": archive_items()}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/payroll/history/{source_id}/file")
+def payroll_history_file(source_id: str, user: dict = Depends(require_payroll)):
+    path = archive_file(source_id)
+    if path is None:
+        raise HTTPException(404, "Archived workbook not found.")
+    return FileResponse(path, filename=path.name, media_type="application/octet-stream",
+                        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+@app.get("/api/payroll/history/{source_id}/preview")
+def payroll_history_preview(source_id: str, user: dict = Depends(require_payroll)):
+    path = archive_file(source_id)
+    if path is None:
+        raise HTTPException(404, "Archived workbook not found.")
+    if "-special" in source_id:
+        raise HTTPException(400, "Special payroll requires separate review.")
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_PAYROLL_BYTES + 1)
+        result = preview_payroll(raw, source_id[:7])
+        return JSONResponse(result, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
+    except ValueError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=400, headers={"Cache-Control": "no-store"})
+    except Exception:
+        return JSONResponse({"detail": "Cannot safely read this archived workbook."}, status_code=400,
+                            headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/payroll/preview")

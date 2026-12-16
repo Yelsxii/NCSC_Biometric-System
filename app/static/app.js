@@ -1683,7 +1683,7 @@ function setAttendanceMonth(id,value){
   const text=attendanceMonthFull.format(new Date(Date.UTC(year,month-1,1)));
   const trigger=$(id+'-trigger');
   trigger.querySelector('.month-trigger-value').textContent=text;
-  trigger.setAttribute('aria-label','Reporting month: '+text);
+  trigger.setAttribute('aria-label',(id==='payroll-month'?'Payroll month: ':'Reporting month: ')+text);
 }
 function initializeAttendanceMonthPicker(){
   const dialog=$('attendance-month-picker'),grid=$('month-picker-grid'),yearGrid=$('month-year-grid'),yearTrigger=$('month-year-trigger');
