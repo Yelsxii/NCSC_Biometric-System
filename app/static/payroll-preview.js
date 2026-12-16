@@ -96,31 +96,34 @@ function renderHistory(){
     // Deterministic variations keep every month visually distinct across refreshes.
     let seed=2166136261;for(const char of item.id){seed=Math.imul(seed^char.charCodeAt(0),16777619)>>>0;}
     const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-    // December is the reference: airy pale glass, color scattered near
-    // edges and at most one quiet interior reflection. Distinct arrangements
-    // and per-workbook jitter keep the other months from looking duplicated.
+    // Airy glass with different spatial rhythms: same-side pairs, opposing
+    // sides, top/bottom bands and both diagonals. No shared diagonal wash.
+    // Base: light x/y, radial width/height, clear/mid stops, blue depth.
     // Fields: pigment, x, y, width, height, strength, angle.
     const monthIndex=Number(item.month.slice(5,7))-1;
     const compositions=[
-      {base:[30,44,80,77],fields:[["blue",88,18,155,120,.78,-32],["blue",12,64,108,126,.55,12],["rose",39,34,94,88,.24,18]]},
-      {base:[205,20,60,74],fields:[["blue",13,16,138,147,.72,26],["rose",72,81,124,106,.43,-15],["white",64,35,138,110,.46,35],["blue",90,48,100,120,.45,0]]},
-      {base:[100,37,72,80],fields:[["blue",18,70,150,126,.72,12],["blue",94,7,100,110,.57,-27],["rose",62,82,106,98,.31,27]]},
-      {base:[285,47,83,76],fields:[["blue",8,86,150,137,.80,-18],["blue",85,33,110,95,.59,32],["rose",43,7,115,100,.37,8],["white",49,55,120,110,.43,-15]]},
-      {base:[155,20,65,73],fields:[["blue",70,87,162,134,.80,22],["rose",14,16,105,118,.40,-24],["blue",91,43,93,90,.47,-12]]},
-      {base:[340,38,77,79],fields:[["blue",9,46,128,156,.73,0],["blue",68,12,116,96,.58,15],["rose",88,86,118,103,.33,-24],["soft",54,64,98,99,.35,18]]},
-      {base:[65,29,68,76],fields:[["blue",87,72,148,155,.75,-18],["rose",31,15,126,102,.40,21],["blue",12,55,133,120,.53,-15]]},
-      {base:[245,45,80,75],fields:[["blue",46,13,160,117,.75,14],["blue",7,83,101,92,.55,-22],["rose",90,54,98,117,.34,10],["white",58,66,125,108,.44,-24]]},
-      {base:[120,25,62,78],fields:[["blue",10,11,116,103,.60,28],["blue",84,72,153,133,.72,-20],["rose",17,82,114,94,.42,12]]},
-      {base:[310,40,76,74],fields:[["blue",91,87,155,132,.82,-25],["blue",22,24,119,142,.65,16],["rose",78,10,101,100,.35,-12],["white",42,60,115,105,.43,25]]},
-      {base:[180,48,85,80],fields:[["blue",34,88,160,125,.75,24],["blue",88,16,100,95,.55,12],["rose",18,39,116,106,.43,-23]]},
-      {base:[15,23,66,75],fields:[["blue",89,7,145,125,.73,-12],["blue",8,68,131,148,.71,18],["rose",61,91,103,94,.37,-27],["white",48,31,123,113,.66,10]]}
+      {base:[34,49,78,98,42,80,78],fields:[["blue",89,12,155,120,.78,-12],["blue",91,77,108,126,.55,9],["rose",16,61,94,88,.24,18]]},
+      {base:[49,79,91,88,24,60,77],fields:[["blue",12,13,138,147,.72,26],["rose",72,81,124,106,.39,-15],["white",64,45,138,110,.46,35],["blue",82,12,100,120,.45,0]]},
+      {base:[49,18,82,95,37,72,80],fields:[["blue",8,62,150,126,.72,12],["blue",94,61,100,110,.57,-27],["rose",62,82,106,98,.31,27]]},
+      {base:[50,26,94,79,47,83,78],fields:[["blue",16,89,150,137,.80,-18],["blue",84,89,110,95,.59,32],["rose",43,7,115,100,.37,8],["white",49,55,120,110,.43,-15]]},
+      {base:[78,52,80,90,20,65,76],fields:[["blue",9,86,162,134,.80,22],["rose",88,16,105,118,.40,-24],["blue",12,19,93,90,.47,-12]]},
+      {base:[29,45,96,86,38,77,79],fields:[["blue",62,6,128,156,.73,0],["blue",55,93,116,96,.58,15],["rose",88,86,118,103,.33,-24],["soft",49,52,98,99,.35,18]]},
+      {base:[30,72,84,98,29,68,76],fields:[["blue",89,43,148,155,.75,-18],["rose",31,15,126,102,.40,21],["blue",13,29,133,120,.53,-15]]},
+      {base:[75,65,93,82,45,80,77],fields:[["blue",25,7,160,117,.75,14],["blue",7,52,101,92,.55,-22],["rose",90,54,98,117,.34,10],["white",58,56,125,108,.44,-24]]},
+      {base:[39,35,81,92,25,62,78],fields:[["blue",81,12,116,103,.60,28],["blue",16,84,153,133,.72,-20],["rose",88,79,114,94,.42,12]]},
+      {base:[61,67,96,95,40,76,76],fields:[["blue",91,87,155,132,.82,-25],["blue",22,24,119,142,.65,16],["rose",78,10,101,100,.35,-12],["white",42,60,115,105,.43,25]]},
+      {base:[57,39,88,79,48,85,80],fields:[["blue",34,88,160,125,.75,24],["blue",37,12,100,95,.55,12],["rose",87,39,116,106,.43,-23]]},
+      {base:[56,38,83,97,23,66,77],fields:[["blue",89,7,145,125,.73,-12],["blue",8,68,131,148,.71,18],["rose",61,91,103,94,.37,-27],["white",48,31,123,113,.66,10]]}
     ];
     const design=compositions[monthIndex]||compositions[0];
-    const [angle,clear,mid,depth]=design.base;
+    const [lightX,lightY,rx,ry,clear,mid,depth]=design.base;
     const pct=value=>value.toFixed(1)+"%";
     const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
     const between=(min,max)=>min+random()*(max-min);
-    card.style.setProperty("--glass-angle",(angle+between(-5,5)).toFixed(1)+"deg");
+    card.style.setProperty("--glass-light-x",pct(lightX+between(-5,5)));
+    card.style.setProperty("--glass-light-y",pct(lightY+between(-5,5)));
+    card.style.setProperty("--glass-rx",pct(rx));
+    card.style.setProperty("--glass-ry",pct(ry));
     card.style.setProperty("--glass-hue",String(209+(monthIndex%3)*2));
     card.style.setProperty("--glass-clear",pct(clear));
     card.style.setProperty("--glass-mid",pct(mid));
@@ -159,10 +162,14 @@ function renderHistory(){
       glow.style.setProperty("--pool-sat",pct(rose?between(49,58):between(70,80)));
       glow.style.setProperty("--pool-light",pct(rose?between(72,78):between(60,72)));
       // Independent gradient tiles remain within their own transparent perimeter.
-      glow.style.setProperty("--lobe-x",pct(between(0,28)));
-      glow.style.setProperty("--lobe-y",pct(between(0,35)));
-      glow.style.setProperty("--lobe-b-x",pct(between(65,100)));
-      glow.style.setProperty("--lobe-b-y",pct(between(65,100)));
+      // Each organic pool can face horizontally, vertically or diagonally.
+      const lobeDirections=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
+      const [lx,ly]=lobeDirections[Math.floor(random()*lobeDirections.length)];
+      const anchor=(direction)=>direction===0?between(38,62):direction>0?between(0,28):between(72,100);
+      glow.style.setProperty("--lobe-x",pct(anchor(lx)));
+      glow.style.setProperty("--lobe-y",pct(anchor(ly)));
+      glow.style.setProperty("--lobe-b-x",pct(anchor(-lx)));
+      glow.style.setProperty("--lobe-b-y",pct(anchor(-ly)));
       glow.style.setProperty("--lobe-rx",pct(between(82,95)));
       glow.style.setProperty("--lobe-ry",pct(between(83,100)));
       glow.style.setProperty("--lobe-b-rx",pct(between(64,83)));

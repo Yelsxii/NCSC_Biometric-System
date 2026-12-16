@@ -237,9 +237,17 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.waitForFunction(()=>document.querySelectorAll("#payroll-history-cards .payroll-month-card").length===12);
     const yearMeshCounts=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>card.querySelectorAll(".payroll-glow").length));
     assert.deepEqual([...new Set(yearMeshCounts)].sort(),[3,4]);
-    const compositions=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>({angle:card.style.getPropertyValue("--glass-angle"),clear:card.style.getPropertyValue("--glass-clear"),fields:[...card.querySelectorAll(".payroll-glow")].map(el=>[el.className,el.style.getPropertyValue("--glow-x"),el.style.getPropertyValue("--glow-y"),el.style.getPropertyValue("--glow-w"),el.style.getPropertyValue("--glow-h")])})));
+    const compositions=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>({light:[card.style.getPropertyValue("--glass-light-x"),card.style.getPropertyValue("--glass-light-y")],clear:card.style.getPropertyValue("--glass-clear"),fields:[...card.querySelectorAll(".payroll-glow")].map(el=>[el.className,el.style.getPropertyValue("--glow-x"),el.style.getPropertyValue("--glow-y"),el.style.getPropertyValue("--glow-w"),el.style.getPropertyValue("--glow-h")])})));
     assert.equal(new Set(compositions.map(c=>JSON.stringify(c.fields))).size,12);
-    assert.equal(new Set(compositions.map(c=>c.angle)).size,12);
+    assert.equal(new Set(compositions.map(c=>JSON.stringify(c.light))).size,12);
+    assert.ok(await page.locator(".payroll-month-card").evaluateAll(cards=>cards.every(card=>getComputedStyle(card).backgroundImage.includes("radial-gradient")&&!getComputedStyle(card).backgroundImage.includes("linear-gradient"))));
+    const payrollMeshDirections=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>{
+      const blue=[...card.querySelectorAll(".payroll-glow:not(.glow-rose):not(.glow-reflection):not(.glow-soft)")];
+      const n=(el,key)=>parseFloat(el.style.getPropertyValue(key));
+      const dx=n(blue[1],"--glow-x")-n(blue[0],"--glow-x"),dy=n(blue[1],"--glow-y")-n(blue[0],"--glow-y");
+      return Math.abs(dx)>2*Math.abs(dy)?"horizontal":Math.abs(dy)>2*Math.abs(dx)?"vertical":dx*dy>0?"diagonal-down":"diagonal-up";
+    }));
+    assert.equal(new Set(payrollMeshDirections).size,4);
     const airyMeshes=await page.locator(".payroll-month-glass").evaluateAll(layers=>layers.map(layer=>[...layer.querySelectorAll(".payroll-glow")].map(el=>{
       const n=k=>parseFloat(el.style.getPropertyValue(k));
       const x=n("--glow-x"),y=n("--glow-y");
