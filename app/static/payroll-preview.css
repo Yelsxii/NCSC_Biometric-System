@@ -8,13 +8,13 @@
 /* Month archive: light quarter surfaces and reflective blue glass tiles. */
 #payroll-panel .payroll-archive{width:100%;min-width:0;flex:1;min-height:0;display:flex;flex-direction:column}
 #payroll-panel .payroll-filter-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
-#payroll-panel .payroll-archive-status{margin:0 0 5px;padding:0;flex-shrink:0}
+#payroll-panel .payroll-filter-group{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+#payroll-panel .payroll-filter-group .category-tabs{margin-bottom:0}
+#payroll-panel .payroll-year-field{width:90px;max-width:100%;position:relative}
 #payroll-panel .payroll-history-grid{container-type:size;flex:1;min-width:0;min-height:0;overflow:auto;padding:5px 6px 10px;scrollbar-width:thin;scrollbar-color:#b8c6dd80 transparent;overscroll-behavior:contain}
 #payroll-panel .payroll-year{margin:0 0 18px}
 #payroll-panel .payroll-year:last-child{margin-bottom:0}
-#payroll-panel .payroll-year-heading{display:flex;align-items:baseline;gap:10px;margin:0 0 12px;padding:0 2px}
-#payroll-panel .payroll-year-heading h3{margin:0;font:700 19px/1.3 "Segoe UI",Arial,sans-serif;color:#263f65}
-#payroll-panel .payroll-year-heading span{font-size:11.5px;color:#536c90}
+
 #payroll-panel .payroll-quarter-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:stretch}
 #payroll-panel .payroll-quarter{
   min-width:0;padding:14px;box-sizing:border-box;border:0;border-radius:21px;
@@ -32,12 +32,12 @@
   #payroll-panel .payroll-quarter-heading{min-height:32px;box-sizing:border-box}
 }
 #payroll-panel .payroll-jump-field{width:172px;max-width:100%;position:relative}
-#payroll-panel .payroll-jump-field :is(select,.profile-select-trigger){box-sizing:border-box;width:100%;min-height:33px;padding:5px 9px;border:1px solid #dce5f2;border-radius:8px;background:#f6f8fc;color:#334d73;font:600 11.5px/1.4 "Segoe UI",Arial,sans-serif;transition:background-color .18s ease,color .18s ease,border-color .18s ease}
-#payroll-panel .payroll-jump-field .profile-select-trigger:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+#payroll-panel :is(.payroll-jump-field,.payroll-year-field) :is(select,.profile-select-trigger){box-sizing:border-box;width:100%;min-height:33px;padding:5px 9px;border:1px solid #dce5f2;border-radius:8px;background:#f6f8fc;color:#334d73;font:600 11.5px/1.4 "Segoe UI",Arial,sans-serif;transition:background-color .18s ease,color .18s ease,border-color .18s ease}
+#payroll-panel :is(.payroll-jump-field,.payroll-year-field) .profile-select-trigger:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
 #payroll-panel .payroll-month-card{
   position:relative;isolation:isolate;display:flex;min-width:0;min-height:53px;box-sizing:border-box;
   border:1px solid rgba(255,255,255,.61);border-radius:16px;
-  background:linear-gradient(var(--glass-angle,145deg),rgba(249,253,255,.78) 0%,rgba(235,245,255,.64) 29%,rgba(194,219,248,.48) 66%,rgba(148,187,235,.39) 100%);
+  background:linear-gradient(var(--glass-angle,145deg),rgba(250,253,255,.82) 0%,rgba(233,244,255,.64) 34%,hsla(var(--glass-hue,211),75%,85%,.47) 68%,hsla(var(--glass-hue,211),68%,var(--glass-depth,76%),.42) 100%);
   box-shadow:inset 0 1px 2px rgba(255,255,255,.52),inset 0 -3px 9px rgba(87,139,205,.12),0 4px 12px rgba(51,87,141,.15);
   transition:box-shadow .22s ease,border-color .22s ease
 }
@@ -52,39 +52,42 @@
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   background:linear-gradient(118deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 32%,transparent 65%)
 }
-/* Medium-sized rounded light pools, with a visible soft core and feathered
-   perimeter. Pale glass remains exposed between the shapes. */
+/* Each full-card motion layer carries one rounded light pool. Translations
+   are relative to the card itself, so the glow can travel through the center
+   even on wider cards. Only transforms animate; gradients are static. */
 #payroll-panel .payroll-glow{
-  position:absolute;display:block;pointer-events:none;
-  left:var(--glow-x,90%);top:var(--glow-y,10%);
-  width:var(--glow-w,84px);height:var(--glow-h,80px);
-  background:radial-gradient(ellipse closest-side at 50% 50%,
-    rgba(89,150,226,.66) 0%,
-    rgba(104,163,234,.60) 32%,
-    rgba(119,176,239,.39) 59%,
-    rgba(144,194,246,.12) 82%,transparent 100%);
+  position:absolute;display:block;pointer-events:none;inset:0;
+  transform-origin:var(--glow-x,50%) var(--glow-y,50%);
   opacity:var(--glow-opacity,.62);
-  animation:payrollAuroraDrift var(--glow-duration,6s) ease-in-out var(--glow-delay,0s) infinite;
+  animation:payrollAuroraDrift var(--glow-duration,6s) linear var(--glow-delay,0s) infinite;
   animation-play-state:paused;transition:opacity .25s ease
 }
-#payroll-panel .payroll-glow:nth-child(2){
+#payroll-panel .payroll-glow::before{
+  content:"";position:absolute;left:var(--glow-x,50%);top:var(--glow-y,50%);
+  width:var(--glow-w,90px);height:var(--glow-h,86px);
+  transform:translate(-50%,-50%);
   background:radial-gradient(ellipse closest-side at 50% 50%,
-    rgba(115,173,238,.67) 0%,rgba(126,182,244,.58) 36%,
-    rgba(151,199,249,.28) 67%,transparent 100%)
+    rgba(83,145,224,.62) 0%,rgba(99,158,231,.56) 28%,
+    rgba(125,181,240,.34) 56%,rgba(153,199,246,.10) 80%,transparent 100%)
 }
-#payroll-panel .payroll-glow:nth-child(4){
+#payroll-panel .payroll-glow:nth-child(2)::before{
   background:radial-gradient(ellipse closest-side at 50% 50%,
-    rgba(255,255,255,.91) 0%,rgba(248,252,255,.72) 35%,
-    rgba(235,247,255,.34) 65%,transparent 100%)
+    rgba(117,172,238,.65) 0%,rgba(130,183,244,.53) 30%,
+    rgba(153,198,247,.28) 58%,rgba(176,214,250,.07) 82%,transparent 100%)
+}
+#payroll-panel .payroll-glow:nth-child(4)::before{
+  background:radial-gradient(ellipse closest-side at 50% 50%,
+    rgba(255,255,255,.95) 0%,rgba(248,252,255,.76) 32%,
+    rgba(235,247,255,.33) 64%,transparent 100%)
 }
 #payroll-panel .payroll-month-card:is(:hover,:focus-within,:has(.profile-more[aria-expanded=true])) .payroll-glow{
   animation-play-state:running;will-change:transform;opacity:var(--glow-active,.85)
 }
 @keyframes payrollAuroraDrift{
-  0%,100%{transform:translate3d(-50%,-50%,0) rotate(var(--glow-angle)) scale(1,.97)}
-  25%{transform:translate3d(calc(-50% + var(--glow-dx)),calc(-50% + var(--glow-y1)),0) rotate(var(--glow-turn)) scale(1.13,.92)}
-  50%{transform:translate3d(calc(-50% + var(--glow-x2)),calc(-50% + var(--glow-dy)),0) rotate(var(--glow-angle)) scale(.91,1.17)}
-  75%{transform:translate3d(calc(-50% + var(--glow-x3)),calc(-50% + var(--glow-y3)),0) rotate(var(--glow-back)) scale(1.10,1.07)}
+  0%,100%{transform:translate3d(0,0,0) rotate(0deg) scale(1,.98);animation-timing-function:ease-in-out}
+  25%{transform:translate3d(var(--glow-x1),var(--glow-y1),0) rotate(12deg) scale(1.13,.94);animation-timing-function:ease-in-out}
+  50%{transform:translate3d(var(--glow-x2),var(--glow-y2),0) rotate(-9deg) scale(.93,1.12);animation-timing-function:ease-in-out}
+  75%{transform:translate3d(var(--glow-x3),var(--glow-y3),0) rotate(7deg) scale(1.06,1.02);animation-timing-function:ease-in-out}
 }
 #payroll-panel .payroll-month-open{display:flex;flex:1;min-width:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;padding:7px 36px 7px 10px;border:0;border-radius:inherit;background:none;color:inherit;box-shadow:none;transform:none;text-align:left;cursor:pointer}
 #payroll-panel .payroll-month-open:is(:hover,:active,:focus-visible){background:none;box-shadow:none;transform:none}
@@ -101,7 +104,7 @@
 #payroll-panel .payroll-month-card:is(:hover,:focus-within) .profile-more::before{background:#3263bd}
 #payroll-panel .payroll-month-card .profile-more:is(:hover,:focus-visible,[aria-expanded=true])::before{background:#173b80}
 #payroll-panel .payroll-empty-card{display:grid;place-items:center;min-height:100px;color:#657997;font-size:12px;text-align:center}
-@media(prefers-reduced-motion:reduce){#payroll-panel .payroll-month-card{transition:none;transform:none!important}#payroll-panel .payroll-glow{animation:none!important;transition:none;transform:translate(-50%,-50%) rotate(var(--glow-angle))}}
+@media(prefers-reduced-motion:reduce){#payroll-panel .payroll-month-card{transition:none;transform:none!important}#payroll-panel .payroll-glow{animation:none!important;transition:none;transform:none}}
 
 .workspace #payroll-panel .payroll-table{min-width:1120px;table-layout:fixed;font-variant-numeric:tabular-nums}
 .payroll-col-employee{width:205px}.payroll-col-sg,.payroll-col-step{width:45px}.payroll-col-money{width:auto}.payroll-col-review{width:82px}
@@ -119,7 +122,7 @@
 #payroll-panel .payroll-warning{margin:0 0 8px}
 @media(max-width:740px){.workspace #payroll-panel .payroll-filter-toolbar{gap:8px}.payroll-header-actions{gap:5px}}
 
-@media(prefers-reduced-motion:reduce){#payroll-panel .payroll-jump-field :is(.profile-select-trigger,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button){transition:none!important}}
+@media(prefers-reduced-motion:reduce){#payroll-panel :is(.payroll-jump-field,.payroll-year-field) :is(.profile-select-trigger,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button){transition:none!important}}
 
 /* Desktop: two clearly separated quarter sections per row, three month tiles
    inside each. Short or narrow windows retain readable controls and can scroll. */
@@ -134,7 +137,6 @@
 }
 #payroll-panel .payroll-month-card[data-special=true] .payroll-month-type{font-weight:650;color:#315b96}
 @media(max-height:780px){
-  #payroll-panel .payroll-year-heading{margin-bottom:8px}
   #payroll-panel .payroll-quarter{padding:10px}
   #payroll-panel .payroll-quarter-grid{gap:13px}
   #payroll-panel .payroll-quarter-heading{margin-bottom:8px;padding-bottom:7px}
@@ -164,7 +166,6 @@
   }
 }
 @container (min-width:880px) and (max-height:410px){
-  #payroll-panel .payroll-year-heading{margin-bottom:8px}
   #payroll-panel .payroll-quarter{padding:10px}
   #payroll-panel .payroll-quarter-heading{margin-bottom:8px;padding-bottom:7px}
   #payroll-panel .payroll-quarter-grid{gap:12px}

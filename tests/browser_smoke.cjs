@@ -158,6 +158,8 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.ok(await page.locator("#payroll-archive-toolbar").isVisible());
     assert.equal(await page.locator("#payroll-history-cards .payroll-quarter").count(),2);
     assert.equal(await page.locator("#payroll-jump-select option").count(),3);
+    assert.equal(await page.locator("#payroll-year-select").inputValue(),"2026");
+    assert.ok(await page.locator("#payroll-year-trigger").isVisible());
     assert.equal(await page.locator("#payroll-carousel-prev").count(),0);
     await page.locator("#payroll-jump-trigger").click();
     await page.locator("#payroll-jump-menu").getByRole("option",{name:"September 2026 · Special"}).click();
@@ -165,16 +167,17 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.mouse.move(0,0);
     assert.equal(await page.locator("#payroll-history-cards .payroll-orb").count(),0);
     assert.equal(await page.locator("#payroll-history-cards .payroll-glow").count(),8);
-    assert.ok(await page.locator("#payroll-history-cards .payroll-glow").evaluateAll(glows=>glows.every(el=>{const w=parseFloat(el.style.getPropertyValue("--glow-w")),h=parseFloat(el.style.getPropertyValue("--glow-h"));return w>=64&&w<=100&&h/w>=.87&&h/w<=1.13&&getComputedStyle(el).borderRadius==="0px";})));
+    assert.ok(await page.locator("#payroll-history-cards .payroll-glow").evaluateAll(glows=>glows.every(el=>{const w=parseFloat(el.style.getPropertyValue("--glow-w")),h=parseFloat(el.style.getPropertyValue("--glow-h"));return w>=70&&w<=112&&h/w>=.89&&h/w<=1.10&&getComputedStyle(el).borderRadius==="0px";})));
     assert.equal(await page.locator(".payroll-month-card").first().evaluate(el=>getComputedStyle(el).borderTopWidth),"1px");
     const positions=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>card.querySelector(".payroll-glow").style.getPropertyValue("--glow-x")));
     assert.notEqual(positions[0],positions[1]);
+    assert.ok(await page.locator(".payroll-glow").evaluateAll(glows=>glows.every(el=>{const n=key=>parseFloat(el.style.getPropertyValue(key));const x=n("--glow-x")+n("--glow-x1"),y=n("--glow-y")+n("--glow-y1");return x>=39.9&&x<=60.1&&y>=37.9&&y<=62.1;})));
     assert.ok(await page.locator(".payroll-month-glass").evaluateAll(layers=>layers.every(layer=>getComputedStyle(layer).overflow==="hidden"&&[...layer.children].slice(0,2).every(el=>{const x=parseFloat(el.style.getPropertyValue("--glow-x")),y=parseFloat(el.style.getPropertyValue("--glow-y"));return (x<25||x>75)&&(y<25||y>75);} ))));
     const glassSurfaces=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>getComputedStyle(card).backgroundImage));
     assert.notEqual(glassSurfaces[0],glassSurfaces[1]);
-    const glowPalettes=await page.locator('.payroll-month-card').evaluateAll(cards=>cards.map(card=>[...card.querySelectorAll('.payroll-glow')].map(el=>getComputedStyle(el).backgroundImage)));
+    const glowPalettes=await page.locator('.payroll-month-card').evaluateAll(cards=>cards.map(card=>[...card.querySelectorAll('.payroll-glow')].map(el=>getComputedStyle(el,'::before').backgroundImage)));
     assert.deepEqual(glowPalettes[0],glowPalettes[1]);
-    assert.ok(await page.locator(".payroll-glow").evaluateAll(orbs=>orbs.every(el=>{const duration=parseFloat(getComputedStyle(el).animationDuration);return duration>=4.8&&duration<=7.2&&getComputedStyle(el).filter==="none";})));
+    assert.ok(await page.locator(".payroll-glow").evaluateAll(orbs=>orbs.every(el=>{const duration=parseFloat(getComputedStyle(el).animationDuration);return duration>=4.6&&duration<=7.0&&getComputedStyle(el).filter==="none";})));
     const orb=page.locator("#payroll-history-cards .payroll-glow").first();
     assert.equal(await orb.evaluate(el=>getComputedStyle(el).animationPlayState),"paused");
     const activeCard=page.locator("#payroll-history-cards .payroll-month-card").first();
@@ -208,6 +211,20 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.ok(await page.locator("#payroll-menu-download").isVisible());
     await page.keyboard.press("Escape");
     await page.locator("#payroll-action-menu").waitFor({state:"hidden"});
+    await page.unroute("**/api/payroll/history");
+    // The year control is a real filter, including counts and direct month choices.
+    await page.route("**/api/payroll/history",route=>route.fulfill({json:{items:[{id:"2026-12.xlsx",month:"2026-12",special:false},{id:"2025-11.xlsx",month:"2025-11",special:false}]}}));
+    await page.locator("#payroll-history-refresh").click();
+    await page.waitForFunction(()=>document.querySelector("#payroll-year-select").options.length===2);
+    await page.locator("#payroll-year-trigger").click();
+    await page.locator("#payroll-year-menu").getByRole("option",{name:"2025",exact:true}).click();
+    assert.equal(await page.locator("#payroll-all-count").textContent(),"1");
+    assert.equal(await page.locator("#payroll-history-cards .payroll-month-card").count(),1);
+    assert.ok(await page.getByRole("button",{name:"Review payroll for November 2025"}).isVisible());
+    assert.equal(await page.locator("#payroll-jump-select option").count(),2);
+    await page.locator("#payroll-year-trigger").click();
+    await page.locator("#payroll-year-menu").getByRole("option",{name:"2026",exact:true}).click();
+    assert.ok(await page.getByRole("button",{name:"Review payroll for December 2026"}).isVisible());
     await page.unroute("**/api/payroll/history");
     // A full fictional year remains accessible without pagination.
     await page.route("**/api/payroll/history",route=>route.fulfill({json:{items:Array.from({length:12},(_,i)=>{const month="2026-"+String(12-i).padStart(2,"0");return {id:month+".xlsx",month,special:false};})}}));

@@ -1,8 +1,10 @@
 (() => {
 "use strict";
 const q=id=>document.getElementById(id),form=q("payroll-preview-form"),importDialog=q("payroll-import-dialog");
-const menu=q("payroll-action-menu"),tabs=q("payroll-type-tabs"),carousel=q("payroll-history-cards"),jump=q("payroll-jump-select");
+const menu=q("payroll-action-menu"),tabs=q("payroll-type-tabs"),carousel=q("payroll-history-cards"),jump=q("payroll-jump-select"),yearSelect=q("payroll-year-select");
 const jumpControl=initializeDirectorySelect({selectId:"payroll-jump-select",prefix:"payroll-jump",labelId:"payroll-jump-label",fallback:"Go to month"});
+const yearControl=initializeDirectorySelect({selectId:"payroll-year-select",prefix:"payroll-year",labelId:"payroll-year-label",fallback:"Year"});
+let selectedYear="";
 let generation=0,pending=null,archiveGeneration=0,archivePending=null,activeFeedback=null,history=[],filter="all",menuTrigger=null,menuItem=null,indicatorFrame=0;
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
 const fmt=value=>Number(value).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
@@ -24,7 +26,13 @@ function queueIndicator(){if(!indicatorFrame)indicatorFrame=requestAnimationFram
 if(typeof ResizeObserver==="function"){const observer=new ResizeObserver(queueIndicator);observer.observe(tabs);for(const b of tabs.querySelectorAll("button"))observer.observe(b);}
 function clearFeedback(){activeFeedback?.reset();activeFeedback=null;q("payroll-preview-submit").disabled=false;q("payroll-preview-submit").removeAttribute("aria-busy");}
 function cancelPreview(){generation++;pending?.abort();pending=null;clearFeedback();}
-function closeJump(){jumpControl?.close();}
+function closeJump(){jumpControl?.close();yearControl?.close();}
+function refreshYears(){
+  const years=[...new Set(history.map(item=>item.month.slice(0,4)))].sort((a,b)=>b.localeCompare(a));
+  if(!years.includes(selectedYear))selectedYear=years[0]||"";
+  yearSelect.replaceChildren(...(years.length?years.map(year=>new Option(year,year)):[new Option("Year","")]));
+  yearSelect.value=selectedYear;yearControl?.refresh();q("payroll-year-field").hidden=!years.length;
+}
 function archiveCards(){return [...carousel.querySelectorAll(".payroll-month-card")];}
 function jumpToMonth(){
   const card=archiveCards().find(x=>x.dataset.sourceId===jump.value);if(!card)return;
@@ -44,7 +52,7 @@ function clearPreview(){for(const id of ["payroll-summary","payroll-warnings","p
 function clearImport(){form.reset();setAttendanceMonth("payroll-month",currentMonth());q("payroll-file-name").textContent="No file selected";q("payroll-import-error").hidden=true;q("payroll-import-error").textContent="";}
 function clearError(){q("payroll-error").hidden=true;q("payroll-error").replaceChildren();}
 function reset(){
-  cancelPreview();archiveGeneration++;archivePending?.abort();archivePending=null;closeMenu();closeJump();history=[];filter="all";
+  cancelPreview();archiveGeneration++;archivePending?.abort();archivePending=null;closeMenu();closeJump();history=[];filter="all";selectedYear="";refreshYears();
   if(importDialog.open)importDialog.close();if(q("payroll-guide").open)q("payroll-guide").close();
   clearPreview();clearImport();clearError();q("payroll-history-cards").replaceChildren();refreshJump([]);q("payroll-history-count").textContent="";q("payroll-history-note").textContent="";
   for(const key of ["all","monthly","special"])q("payroll-"+key+"-count").textContent="0";
@@ -58,18 +66,19 @@ function updateTabs(){
 function historyMessage(message){const empty=node("div",message,"payroll-empty-card");q("payroll-history-cards").replaceChildren(empty);refreshJump([]);}
 function renderHistory(){
   closeMenu();closeJump();updateTabs();const grid=carousel;grid.replaceChildren();grid.scrollTop=0;
-  const regular=history.filter(x=>!x.special),special=history.filter(x=>x.special);
-  for(const [key,count] of [["all",history.length],["monthly",regular.length],["special",special.length]])q("payroll-"+key+"-count").textContent=String(count);
-  const visible=filter==="monthly"?regular:filter==="special"?special:history;
+  refreshYears();const yearHistory=history.filter(x=>x.month.startsWith(selectedYear+"-"));
+  const regular=yearHistory.filter(x=>!x.special),special=yearHistory.filter(x=>x.special);
+  for(const [key,count] of [["all",yearHistory.length],["monthly",regular.length],["special",special.length]])q("payroll-"+key+"-count").textContent=String(count);
+  const visible=filter==="monthly"?regular:filter==="special"?special:yearHistory;
   const periods=new Set(visible.map(x=>x.month)).size;q("payroll-history-count").textContent=periods+" "+(periods===1?"period":"periods");
-  q("payroll-history-note").textContent=history.length?"Historical source workbooks":"No archived source workbooks";
+  q("payroll-history-note").textContent=history.length?selectedYear+" payroll archive":"No archived source workbooks";
   if(!visible.length)historyMessage(history.length?"No matching payroll workbooks.":"No historical payroll workbooks available.");
   const years=new Map(),quarters=new Map(),quarterNames=["January–March","April–June","July–September","October–December"];
   const ordered=[...visible].sort((a,b)=>b.month.localeCompare(a.month)||a.id.localeCompare(b.id));
   for(const item of ordered){
     const year=item.month.slice(0,4),quarter=Math.ceil(Number(item.month.slice(5,7))/3),key=year+"-"+quarter;
     if(!years.has(year)){
-      const section=node("section",null,"payroll-year"),heading=node("header",null,"payroll-year-heading"),groups=node("div",null,"payroll-quarter-grid");
+      const section=node("section",null,"payroll-year"),heading=node("header",null,"sr-only"),groups=node("div",null,"payroll-quarter-grid");
       const count=new Set(ordered.filter(x=>x.month.startsWith(year+"-")).map(x=>x.month)).size;
       section.dataset.complete=String(count===12&&ordered.filter(x=>x.month.startsWith(year+"-")).length===12);
       heading.append(node("h3",year),node("span",count+" "+(count===1?"period":"periods")));
@@ -87,39 +96,35 @@ function renderHistory(){
     // Deterministic variations keep every month visually distinct across refreshes.
     let seed=2166136261;for(const char of item.id){seed=Math.imul(seed^char.charCodeAt(0),16777619)>>>0;}
     const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-    // One consistent blue palette; vary only the light direction and arrangement.
+    // Closely related blue shades, varied brightness and reflection direction.
     const monthIndex=Number(item.month.slice(5,7))-1;
     card.style.setProperty("--glass-angle",String(115+monthIndex*11)+"deg");
-    const px=value=>value.toFixed(1)+"px";
-    // Four soft, closed light pools per month. The first two sit near
-    // opposite edges, so their faded silhouettes are partly cropped by the glass.
+    card.style.setProperty("--glass-hue",String(209+(monthIndex%3)*2));
+    card.style.setProperty("--glass-depth",String(75+(monthIndex%4)*2)+"%");
+    const pct=value=>value.toFixed(1)+"%";
+    // The first two pools begin at opposite corners, then travel through
+    // the middle and toward the opposite side. Each path is independently seeded.
     const corner=monthIndex%4,anchors=[[96,8],[8,92],[88,90],[12,8]];
     for(let i=0;i<4;i++){
-      const glow=node("span",null,"payroll-glow"),duration=4.8+random()*2.4;
-      const angle=-18+random()*36;
+      const glow=node("span",null,"payroll-glow"),duration=4.6+random()*2.4;
       const anchor=anchors[i===0?corner:corner^1];
-      const gx=i<2?anchor[0]+(random()-.5)*24:26+random()*54;
-      const gy=i<2?anchor[1]+(random()-.5)*24:18+random()*64;
-      const size=Math.round(64+random()*36),ratio=.88+random()*.24;
-      glow.style.setProperty("--glow-x",gx.toFixed(1)+"%");
-      glow.style.setProperty("--glow-y",gy.toFixed(1)+"%");
+      const gx=i<2?anchor[0]+(random()-.5)*18:25+random()*50;
+      const gy=i<2?anchor[1]+(random()-.5)*18:20+random()*60;
+      const size=Math.round(70+random()*42),ratio=.90+random()*.18;
+      glow.style.setProperty("--glow-x",pct(gx));
+      glow.style.setProperty("--glow-y",pct(gy));
       glow.style.setProperty("--glow-w",size+"px");
       glow.style.setProperty("--glow-h",Math.round(size*ratio)+"px");
-      const opacity=i===3?.66+random()*.14:.55+random()*.16;
+      const opacity=i===3?.64+random()*.14:.49+random()*.17;
       glow.style.setProperty("--glow-opacity",opacity.toFixed(2));
-      glow.style.setProperty("--glow-active",Math.min(.92,opacity+.25).toFixed(2));
+      glow.style.setProperty("--glow-active",Math.min(.88,opacity+.22).toFixed(2));
       glow.style.setProperty("--glow-duration",duration.toFixed(2)+"s");
-      glow.style.setProperty("--glow-delay",(-random()*duration).toFixed(2)+"s");
-      glow.style.setProperty("--glow-angle",angle.toFixed(1)+"deg");
-      glow.style.setProperty("--glow-turn",(angle+18).toFixed(1)+"deg");
-      glow.style.setProperty("--glow-back",(angle-15).toFixed(1)+"deg");
-      const dx=(random()<.5?-1:1)*(18+random()*23),dy=(random()<.5?-1:1)*(13+random()*19);
-      glow.style.setProperty("--glow-dx",px(dx));
-      glow.style.setProperty("--glow-dy",px(dy));
-      glow.style.setProperty("--glow-y1",px(dy*.42));
-      glow.style.setProperty("--glow-x2",px(dx*.3));
-      glow.style.setProperty("--glow-x3",px(-dx*.72));
-      glow.style.setProperty("--glow-y3",px(dy*.35));
+      glow.style.setProperty("--glow-delay",i<2?"0s":(-random()*duration).toFixed(2)+"s");
+      const points=[[40+random()*20,38+random()*24],[gx>50?12+random()*20:68+random()*20,gy>50?12+random()*22:66+random()*22],[35+random()*30,gy>50?66+random()*16:18+random()*16]];
+      points.forEach(([tx,ty],index)=>{
+        glow.style.setProperty("--glow-x"+(index+1),pct(tx-gx));
+        glow.style.setProperty("--glow-y"+(index+1),pct(ty-gy));
+      });
       glass.append(glow);
     }
     const open=node("button",null,"payroll-month-open");open.type="button";open.setAttribute("aria-label",(item.special?"Actions for special payroll ":"Review payroll for ")+period);
@@ -138,8 +143,9 @@ async function loadHistory(){
   const serial=++archiveGeneration,account=session;archivePending?.abort();const controller=new AbortController();archivePending=controller;
   const valid=()=>serial===archiveGeneration&&allowed()&&session===account;
   const refresh=q("payroll-history-refresh");refresh.disabled=true;refresh.setAttribute("aria-busy","true");
+  clearError();
   try{const data=await api("/api/payroll/history",{signal:controller.signal});if(!valid())return;history=data.items;renderHistory();}
-  catch(e){if(valid()&&e.name!=="AbortError"){if(!history.length)historyMessage("Historical payroll could not be loaded.");q("payroll-history-note").textContent="Refresh failed. "+e.message;}}
+  catch(e){if(valid()&&e.name!=="AbortError"){if(!history.length)historyMessage("Historical payroll could not be loaded.");q("payroll-history-note").textContent="Refresh failed. "+e.message;q("payroll-error").replaceChildren(notice("Refresh failed. "+e.message));q("payroll-error").hidden=false;}}
   finally{if(serial===archiveGeneration){archivePending=null;refresh.disabled=false;refresh.removeAttribute("aria-busy");}}
 }
 function details(row){
@@ -199,5 +205,6 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&menuTrigger){e.prev
 window.addEventListener("resize",()=>{closeMenu();closeJump();queueIndicator();});
 carousel.addEventListener("scroll",()=>closeMenu(),{passive:true});
 jump.addEventListener("change",jumpToMonth);
+yearSelect.addEventListener("change",()=>{if(!allowed())return;cancelPreview();clearError();selectedYear=yearSelect.value;renderHistory();});
 window.NcscPayroll={enter,reset};
 })();
