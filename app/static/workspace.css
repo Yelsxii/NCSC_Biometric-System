@@ -953,7 +953,7 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 
 
 /* Employees — scoped reuse of the approved attendance glass language. */
-.workspace .content-shell .page #employee-profile-panel{background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15;-webkit-backdrop-filter:none;backdrop-filter:none}
+.workspace .content-shell .page :is(#employee-profile-panel,#payroll-panel){background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15;-webkit-backdrop-filter:none;backdrop-filter:none}
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table th{
   /* Quiet slate-blue glass: separation through tint and soft depth,
      not a saturated gradient or hard dividing line. The opaque surface
@@ -966,10 +966,10 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
   box-shadow:0 2px 3px #304d7510;
 }
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table td{overflow-wrap:anywhere}
-.workspace :is(#employee-profile-panel,#leave-credit-register) .register-identity{
+.workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .register-identity{
   display:flex;align-items:center;gap:9px;min-width:0;
 }
-.workspace :is(#employee-profile-panel,#leave-credit-register) .register-identity .name-avatar{
+.workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .register-identity .name-avatar{
   /* A flat pastel badge, distinct from the surrounding glass table. */
   display:grid;place-items:center;flex:0 0 29px;width:29px;height:29px;
   border:0;border-radius:9px;background-color:#dbe8fa;background-image:none;
@@ -977,7 +977,7 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
   box-shadow:none;
   transition:background-color .28s cubic-bezier(.4,0,.2,1),color .28s cubic-bezier(.4,0,.2,1);
 }
-.workspace :is(#employee-profile-panel,#leave-credit-register) .employee-name-cell strong{
+.workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .employee-name-cell strong{
   font-size:12px;color:#263b60;font-weight:650;line-height:1.4;min-width:0;
   transition:color .22s ease,text-shadow .22s ease;
 }
@@ -988,18 +988,18 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
   background-color:#afcdf5;color:#154c99;
 }
 @media(max-width:740px){
-  .workspace :is(#employee-profile-panel,#leave-credit-register) .register-identity{gap:7px}
-  .workspace :is(#employee-profile-panel,#leave-credit-register) .register-identity .name-avatar{width:26px;height:26px;flex-basis:26px;font-size:9.5px}
+  .workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .register-identity{gap:7px}
+  .workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .register-identity .name-avatar{width:26px;height:26px;flex-basis:26px;font-size:9.5px}
 }
 @media(prefers-reduced-motion:reduce){
-  .workspace :is(#employee-profile-panel,#leave-credit-register) .register-identity .name-avatar,
-  .workspace :is(#employee-profile-panel,#leave-credit-register) .employee-name-cell strong{transition:none}
+  .workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .register-identity .name-avatar,
+  .workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .employee-name-cell strong{transition:none}
 }
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table .actions-column{
   position:sticky;right:0;z-index:4;text-align:center;
   box-shadow:0 2px 3px #304d7510,-3px 0 8px #263b600d;
 }
-.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register) .directory-action-cell{
+.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .directory-action-cell{
   position:sticky;right:0;z-index:2;text-align:center;background:#fff;
   box-shadow:-3px 0 8px #263b601c;padding:6px 8px;transition:background-color .22s cubic-bezier(.4,0,.2,1);
 }
@@ -1019,10 +1019,10 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
   transform:translateY(-1px);box-shadow:0 4px 10px #244b9a40;
 }
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .directory-action-cell .row-action:active{transform:translateY(0)}
-.workspace .content-shell .page #employee-profile-panel{background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15;backdrop-filter:none}
-.workspace #employee-profile-panel .registry-summary{padding:0 1px 12px;color:#536c90;font-size:11px;flex-shrink:0}
-.workspace :is(#employee-profile-panel,#leave-credit-register) .profile-toolbar{gap:10px 18px;margin:0 0 14px;align-items:flex-end;justify-content:flex-start;flex-wrap:wrap}
-.workspace :is(#employee-profile-panel,#leave-credit-register) .profile-toolbar label{font-size:11px;color:#657997;font-weight:550}
+.workspace .content-shell .page :is(#employee-profile-panel,#payroll-panel){background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15;backdrop-filter:none}
+.workspace :is(#employee-profile-panel,#payroll-panel) .registry-summary{padding:0 1px 12px;color:#536c90;font-size:11px;flex-shrink:0}
+.workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .profile-toolbar{gap:10px 18px;margin:0 0 14px;align-items:flex-end;justify-content:flex-start;flex-wrap:wrap}
+.workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .profile-toolbar label{font-size:11px;color:#657997;font-weight:550}
 .workspace :is(#employee-profile-panel,#leave-credit-register) .search-box{display:flex;flex-direction:column;gap:6px;flex:1 1 180px;width:auto;min-width:180px;max-width:none}
 .workspace #employee-profile-panel .employee-search-field{position:relative;display:flex;align-items:center;min-width:0}
 .workspace #employee-profile-panel .search-icon{position:absolute;left:12px;width:17px;height:17px;color:#6f86ae;pointer-events:none}
@@ -1037,40 +1037,40 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 .workspace #employee-profile-panel .profile-name{width:28%}.workspace #employee-profile-panel .profile-id{width:88px}.workspace #employee-profile-panel .profile-position{width:24%}.workspace #employee-profile-panel .profile-category{width:12%}.workspace #employee-profile-panel .profile-department{width:auto}.workspace #employee-profile-panel .profile-action{width:60px}
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table tbody tr:nth-child(even){background:#f7f9fc}
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table tbody tr:hover{background:#dbe7f7}
-.workspace :is(#employee-profile-panel,#leave-credit-register) .employee-name-cell small{font-size:10px;color:#657997;line-height:1.3}
-.workspace #employee-profile-panel .list-footer{border-color:transparent;color:#607a9e;font-size:10px}
+.workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .employee-name-cell small{font-size:10px;color:#657997;line-height:1.3}
+.workspace :is(#employee-profile-panel,#payroll-panel) .list-footer{border-color:transparent;color:#607a9e;font-size:10px}
 .workspace #employee-profile-panel .pagination button{background:#f1f5fc;border-color:#d3dfee;color:#31598e}
 
 /* Compact directory filters — original tab behavior, refined attendance palette. */
-.workspace #employee-profile-panel .panel-header{margin:0 0 15px;gap:12px;flex-wrap:wrap}
-.workspace #employee-profile-panel .panel-header h2{color:#20375f;font-size:15px;font-weight:700;letter-spacing:0}
-.workspace #employee-profile-panel .category-tabs{display:flex;align-items:center;justify-content:flex-start;gap:7px;padding:0;margin:0 0 3.5px 0;border:0;overflow:visible;flex:0 0 auto;max-width:100%;flex-wrap:wrap}
+.workspace :is(#employee-profile-panel,#payroll-panel) .panel-header{margin:0 0 15px;gap:12px;flex-wrap:wrap}
+.workspace :is(#employee-profile-panel,#payroll-panel) .panel-header h2{color:#20375f;font-size:15px;font-weight:700;letter-spacing:0}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tabs{display:flex;align-items:center;justify-content:flex-start;gap:7px;padding:0;margin:0 0 3.5px 0;border:0;overflow:visible;flex:0 0 auto;max-width:100%;flex-wrap:wrap}
 /* Flat capsule filters: crisp contrast without borders, shadows or depth. */
-.workspace #employee-profile-panel .category-tab{--filter-accent:#2458b4;--filter-count:#dce9ff;--filter-hover:#d3e3fb;height:31px;flex:none;gap:7px;padding:0 8px 0 12px;color:#344f76;font-size:11.5px;font-weight:650;border:0;border-radius:999px;background:#f5f8fd;box-shadow:none;transition:background-color .2s ease,color .2s ease}
-.workspace #employee-profile-panel .category-tab span{display:grid;place-items:center;font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--filter-count);color:var(--filter-accent);box-shadow:none;transition:background-color .2s ease,color .2s ease}
-.workspace #employee-profile-panel .category-tab[data-profile-category="COS"]{--filter-accent:#3554c1;--filter-count:#e0e5ff;--filter-hover:#d7e0ff}
-.workspace #employee-profile-panel .category-tab[data-profile-category="Permanent"]{--filter-accent:#0874a4;--filter-count:#d4f0ff;--filter-hover:#d0eaf9}
-.workspace #employee-profile-panel .category-tab[data-profile-category="GIP"]{--filter-accent:#7842b6;--filter-count:#efe1ff;--filter-hover:#e8dafa}
-.workspace #employee-profile-panel .category-tab[data-profile-category="OJT"]{--filter-accent:#a35113;--filter-count:#ffead7;--filter-hover:#fce4ce}
-.workspace #employee-profile-panel .category-tab:not(.active):is(:hover,:focus-visible){background:var(--filter-hover);color:var(--filter-accent);box-shadow:none}
-.workspace #employee-profile-panel .category-tab:not(.active):is(:hover,:focus-visible) span{background:var(--filter-accent);color:#fff}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab{--filter-accent:#2458b4;--filter-count:#dce9ff;--filter-hover:#d3e3fb;height:31px;flex:none;gap:7px;padding:0 8px 0 12px;color:#344f76;font-size:11.5px;font-weight:650;border:0;border-radius:999px;background:#f5f8fd;box-shadow:none;transition:background-color .2s ease,color .2s ease}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab span{display:grid;place-items:center;font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--filter-count);color:var(--filter-accent);box-shadow:none;transition:background-color .2s ease,color .2s ease}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab[data-profile-category="COS"]{--filter-accent:#3554c1;--filter-count:#e0e5ff;--filter-hover:#d7e0ff}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab[data-profile-category="Permanent"]{--filter-accent:#0874a4;--filter-count:#d4f0ff;--filter-hover:#d0eaf9}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab[data-profile-category="GIP"]{--filter-accent:#7842b6;--filter-count:#efe1ff;--filter-hover:#e8dafa}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab[data-profile-category="OJT"]{--filter-accent:#a35113;--filter-count:#ffead7;--filter-hover:#fce4ce}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab:not(.active):is(:hover,:focus-visible){background:var(--filter-hover);color:var(--filter-accent);box-shadow:none}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab:not(.active):is(:hover,:focus-visible) span{background:var(--filter-accent);color:#fff}
 /* Selected filters retain their own hover palette, with a slightly richer tint
    and a flat light count badge so selection stays distinguishable from hover. */
-.workspace #employee-profile-panel .category-tab.active{color:color-mix(in srgb,var(--filter-accent) 74%,#172b49);background:color-mix(in srgb,var(--filter-hover) 86%,var(--filter-accent));box-shadow:none;font-weight:650}
-.workspace #employee-profile-panel .category-tab.active:is(:hover,:focus-visible){background:color-mix(in srgb,var(--filter-hover) 78%,var(--filter-accent))}
-.workspace #employee-profile-panel .category-tab.active span{background:#f5f8fd;color:var(--filter-accent);box-shadow:none}
-.workspace #employee-profile-panel .category-tab:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab.active{color:color-mix(in srgb,var(--filter-accent) 74%,#172b49);background:color-mix(in srgb,var(--filter-hover) 86%,var(--filter-accent));box-shadow:none;font-weight:650}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab.active:is(:hover,:focus-visible){background:color-mix(in srgb,var(--filter-hover) 78%,var(--filter-accent))}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab.active span{background:#f5f8fd;color:var(--filter-accent);box-shadow:none}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
 .workspace #employee-profile-panel #open-profile{height:38px;min-height:38px;border-radius:9px;font-size:11px;font-weight:650;gap:7px;flex-shrink:0}
 .workspace #employee-profile-panel #open-profile svg{width:16px;height:16px;flex:none}
-@media(max-width:740px){.workspace :is(#employee-profile-panel,#leave-credit-register) .category-tabs{gap:5px;justify-content:flex-start;margin-left:0}.workspace :is(#employee-profile-panel,#leave-credit-register) .category-tab{padding:0 8px;font-size:11px}.workspace :is(#employee-profile-panel,#leave-credit-register) .profile-toolbar .search-box{flex:1 1 100%;width:100%;min-width:0;max-width:none} .workspace :is(#employee-profile-panel,#leave-credit-register) .profile-action{width:60px}}
-@media(prefers-reduced-motion:reduce){.workspace #employee-profile-panel .category-tab,.workspace #employee-profile-panel .category-tab span{transition:none}.workspace #employee-profile-panel .category-tab:is(:hover,:focus-visible,:active){transform:none}}
+@media(max-width:740px){.workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .category-tabs{gap:5px;justify-content:flex-start;margin-left:0}.workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .category-tab{padding:0 8px;font-size:11px}.workspace :is(#employee-profile-panel,#leave-credit-register,#payroll-panel) .profile-toolbar .search-box{flex:1 1 100%;width:100%;min-width:0;max-width:none} .workspace :is(#employee-profile-panel,#leave-credit-register) .profile-action{width:60px}}
+@media(prefers-reduced-motion:reduce){.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab,.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab span{transition:none}.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab:is(:hover,:focus-visible,:active){transform:none}}
 
 /* Keep the leftmost device-linked employee identifier compact and readable. */
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table .id-cell{font-weight:650;color:#334d73;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* Shared directory row emphasis: highlight every meaningful detail, not only the name. */
 .workspace :is(#attendance-register-panel,#employee-profile-panel,#aja-filings-panel,#leave-credit-register) :is(.attendance-directory,.profile-table) :is(.department-name,.department-code,.id-cell,.live-last-update.has-update){transition:color .22s ease,text-shadow .22s ease}
-.workspace :is(#attendance-register-panel,#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register) :is(.attendance-directory,.profile-table) tbody tr:hover :is(.department-name,.department-code,.id-cell,.live-last-update.has-update){color:#0755c5;text-shadow:0 0 7px rgba(25,102,231,.16)}
+.workspace :is(#attendance-register-panel,#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) :is(.attendance-directory,.profile-table) tbody tr:hover :is(.department-name,.department-code,.id-cell,.live-last-update.has-update){color:#0755c5;text-shadow:0 0 7px rgba(25,102,231,.16)}
 /* Preserve the semantic status colors rather than making every status blue. */
 .workspace #attendance-register-panel .attendance-directory .live-status{transition:background-color .22s ease,color .22s ease,text-shadow .22s ease}
 .workspace #attendance-register-panel .attendance-directory tbody tr:hover .live-status.live-in{background:#23694e;color:#fff}
@@ -1085,9 +1085,9 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 @media(prefers-reduced-motion:reduce){.workspace :is(#attendance-register-panel,#employee-profile-panel,#aja-filings-panel,#leave-credit-register) :is(.attendance-directory,.profile-table) :is(.department-name,.department-code,.id-cell,.live-last-update.has-update,.live-status){transition:none}}
 
 /* Directory scrolling replaces pagination; keep scrolling affordances consistent. */
-.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register) .table-wrap{scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
-.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register) .table-wrap::-webkit-scrollbar{display:block;width:6px;height:6px}
-.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register) .table-wrap::-webkit-scrollbar-thumb{background:#b8c6dd;border-radius:999px}
+.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .table-wrap{scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .table-wrap::-webkit-scrollbar{display:block;width:6px;height:6px}
+.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .table-wrap::-webkit-scrollbar-thumb{background:#b8c6dd;border-radius:999px}
 .workspace #attendance-register-panel .live-status.live-pending{background:#e9edf4;color:#43566f}
 
 /* Separate action roles within the existing NCSC blue palette.
@@ -1122,40 +1122,40 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 @media(prefers-reduced-motion:reduce){.workspace .record-create-action{transition:none}}
 
 /* Small translucent light circle behind count badges, without a raised button. */
-.workspace #employee-profile-panel .category-tab span{position:relative;isolation:isolate}
-.workspace #employee-profile-panel .category-tab span::before{content:"";position:absolute;inset:-3px;z-index:-1;border-radius:999px;background:radial-gradient(circle,#ffffffa8 20%,#ffffff00 73%);pointer-events:none;opacity:0;transition:opacity .2s ease}
-.workspace #employee-profile-panel .category-tab:not(.active):is(:hover,:focus-visible) span::before{opacity:1}
-@media(prefers-reduced-motion:reduce){.workspace #employee-profile-panel .category-tab span::before{transition:none}}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab span{position:relative;isolation:isolate}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab span::before{content:"";position:absolute;inset:-3px;z-index:-1;border-radius:999px;background:radial-gradient(circle,#ffffffa8 20%,#ffffff00 73%);pointer-events:none;opacity:0;transition:opacity .2s ease}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab:not(.active):is(:hover,:focus-visible) span::before{opacity:1}
+@media(prefers-reduced-motion:reduce){.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab span::before{transition:none}}
 .workspace #employee-profile-panel .profile-action,.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table .actions-column{width:60px;min-width:60px;max-width:60px}
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table .directory-action-cell,.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table .actions-column{padding-inline:4px}
 /* The directory action has the same three color states as View attendance.
    Retain the 20px visual circle inside its 24px click target. */
-.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register) .profile-more{position:relative;isolation:isolate;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;display:inline-grid;place-items:center;vertical-align:middle;border:0;border-radius:999px;background:transparent;color:#294d85;box-shadow:none;transform:none;transition:color .18s ease}
-.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register) .profile-more::before{content:"";position:absolute;inset:2px;z-index:-1;border-radius:50%;background:#e3ebf8;transition:background-color .18s ease;pointer-events:none}
-.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register) .profile-more svg{width:12px;height:12px;display:block}
+.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .profile-more{position:relative;isolation:isolate;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;display:inline-grid;place-items:center;vertical-align:middle;border:0;border-radius:999px;background:transparent;color:#294d85;box-shadow:none;transform:none;transition:color .18s ease}
+.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .profile-more::before{content:"";position:absolute;inset:2px;z-index:-1;border-radius:50%;background:#e3ebf8;transition:background-color .18s ease;pointer-events:none}
+.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .profile-more svg{width:12px;height:12px;display:block}
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table tbody tr:hover .profile-more{color:#fff}
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table tbody tr:hover .profile-more::before{background:#3263bd}
 /* The direct state must outrank row hover, including when the menu is open. */
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table tbody tr .directory-action-cell .profile-more:is(:hover,:focus-visible,:active,[aria-expanded=true]){color:#fff;background:transparent;box-shadow:none;transform:none}
 .workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#work-calendar-panel,#device-code-panel,#payroll-panel) .profile-table tbody tr .directory-action-cell .profile-more:is(:hover,:focus-visible,:active,[aria-expanded=true])::before{background:#173b80}
-.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register) .profile-more:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
-@media(prefers-reduced-motion:reduce){.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register) .profile-more,.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register) .profile-more::before{transition:none}}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu){position:fixed;inset:auto;margin:0;padding:4px;width:140px;max-width:calc(100vw - 16px);border:1px solid rgba(255,255,255,.25);border-radius:12px;background:rgba(255,255,255,.44);-webkit-backdrop-filter:blur(7px) saturate(115%);backdrop-filter:blur(7px) saturate(115%);box-shadow:0 8px 24px rgba(24,43,73,.12);opacity:0;transform:translateY(-4px) scale(.98);transition:opacity .18s ease,transform .18s ease,display .18s allow-discrete,overlay .18s allow-discrete}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu):popover-open{opacity:1;transform:none}
-@starting-style{:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu):popover-open{opacity:0;transform:translateY(-4px) scale(.98)}}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) button{display:flex;align-items:center;gap:7px;width:100%;min-height:28px;padding:5px 8px;border:0;border-radius:8px;background:transparent;color:#536781;font:600 11px/1.4 "Segoe UI",system-ui,sans-serif;text-align:left;transition:background-color .16s ease,color .16s ease}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) button[hidden]{display:none}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) button svg{width:13px;height:13px;flex:none}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) button:is(:hover,:focus-visible){background:transparent;color:#1555d6;outline:none}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) button:focus-visible{outline:2px solid #a4bde5;outline-offset:-2px}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) #profile-menu-delete{color:#a13b4e}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) #profile-menu-delete:is(:hover,:focus-visible){background:transparent;color:#d0183d}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) #profile-menu-delete.restore-action{color:#39745a}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) #profile-menu-delete.restore-action:is(:hover,:focus-visible){background:transparent;color:#087446}
-@media(prefers-reduced-motion:reduce){:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu),:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) button,.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register) .profile-more{transition:none}}
+.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .profile-more:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+@media(prefers-reduced-motion:reduce){.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .profile-more,.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .profile-more::before{transition:none}}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu){position:fixed;inset:auto;margin:0;padding:4px;width:140px;max-width:calc(100vw - 16px);border:1px solid rgba(255,255,255,.25);border-radius:12px;background:rgba(255,255,255,.44);-webkit-backdrop-filter:blur(7px) saturate(115%);backdrop-filter:blur(7px) saturate(115%);box-shadow:0 8px 24px rgba(24,43,73,.12);opacity:0;transform:translateY(-4px) scale(.98);transition:opacity .18s ease,transform .18s ease,display .18s allow-discrete,overlay .18s allow-discrete}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu):popover-open{opacity:1;transform:none}
+@starting-style{:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu):popover-open{opacity:0;transform:translateY(-4px) scale(.98)}}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) button{display:flex;align-items:center;gap:7px;width:100%;min-height:28px;padding:5px 8px;border:0;border-radius:8px;background:transparent;color:#536781;font:600 11px/1.4 "Segoe UI",system-ui,sans-serif;text-align:left;transition:background-color .16s ease,color .16s ease}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) button[hidden]{display:none}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) button svg{width:13px;height:13px;flex:none}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) button:is(:hover,:focus-visible){background:transparent;color:#1555d6;outline:none}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) button:focus-visible{outline:2px solid #a4bde5;outline-offset:-2px}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) #profile-menu-delete{color:#a13b4e}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) #profile-menu-delete:is(:hover,:focus-visible){background:transparent;color:#d0183d}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) #profile-menu-delete.restore-action{color:#39745a}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) #profile-menu-delete.restore-action:is(:hover,:focus-visible){background:transparent;color:#087446}
+@media(prefers-reduced-motion:reduce){:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu),:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) button,.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .profile-more{transition:none}}
 /* Keep action labels and icons stationary; use color-only hover feedback. */
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) button :is(svg,span){color:inherit;transition:color .16s ease}
-@media(prefers-reduced-motion:reduce){:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) button :is(svg,span){transition:none;transform:none!important}}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) button :is(svg,span){color:inherit;transition:color .16s ease}
+@media(prefers-reduced-motion:reduce){:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) button :is(svg,span){transition:none;transform:none!important}}
 
 
 @property --ncsc-fill-a{syntax:"<percentage>";inherits:false;initial-value:0%}
@@ -1165,19 +1165,19 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 @property --ncsc-fill-e{syntax:"<percentage>";inherits:false;initial-value:0%}
 @property --ncsc-fill-f{syntax:"<percentage>";inherits:false;initial-value:0%}
 /* Organic, staggered color droplets. Fixed irregular centers; no linear or bottom-up fill. */
-.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit){--liquid-base:var(--record-create-bg);--liquid-fill:#223ba8;position:relative;isolation:isolate;overflow:hidden;background:var(--liquid-base);color:#fff;box-shadow:none;transform:none;transition:none}
-.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit)::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background-image:radial-gradient(circle at 8% 23%,var(--liquid-fill) max(0%,calc(var(--ncsc-fill-a) - .35%)),transparent var(--ncsc-fill-a)),
+.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit,#payroll-import-open){--liquid-base:var(--record-create-bg);--liquid-fill:#223ba8;position:relative;isolation:isolate;overflow:hidden;background:var(--liquid-base);color:#fff;box-shadow:none;transform:none;transition:none}
+.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit,#payroll-import-open)::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background-image:radial-gradient(circle at 8% 23%,var(--liquid-fill) max(0%,calc(var(--ncsc-fill-a) - .35%)),transparent var(--ncsc-fill-a)),
     radial-gradient(circle at 26% 81%,var(--liquid-fill) max(0%,calc(var(--ncsc-fill-b) - .35%)),transparent var(--ncsc-fill-b)),
     radial-gradient(circle at 47% 12%,var(--liquid-fill) max(0%,calc(var(--ncsc-fill-c) - .35%)),transparent var(--ncsc-fill-c)),
     radial-gradient(circle at 59% 63%,var(--liquid-fill) max(0%,calc(var(--ncsc-fill-d) - .35%)),transparent var(--ncsc-fill-d)),
     radial-gradient(circle at 79% 37%,var(--liquid-fill) max(0%,calc(var(--ncsc-fill-e) - .35%)),transparent var(--ncsc-fill-e)),
     radial-gradient(circle at 96% 86%,var(--liquid-fill) max(0%,calc(var(--ncsc-fill-f) - .35%)),transparent var(--ncsc-fill-f));background-repeat:no-repeat;opacity:0;transition:--ncsc-fill-a 0s linear .42s,--ncsc-fill-b 0s linear .42s,--ncsc-fill-c 0s linear .42s,--ncsc-fill-d 0s linear .42s,--ncsc-fill-e 0s linear .42s,--ncsc-fill-f 0s linear .42s,opacity .4s ease-out}
-.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit):not(:disabled):is(:hover,:focus-visible){background:var(--liquid-base);color:#fff;box-shadow:none;transform:none}
-.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit):not(:disabled):is(:hover,:focus-visible)::before{--ncsc-fill-a:56%;--ncsc-fill-b:53%;--ncsc-fill-c:64%;--ncsc-fill-d:105%;--ncsc-fill-e:58%;--ncsc-fill-f:53%;opacity:1;transition:--ncsc-fill-a .80s cubic-bezier(.42,0,.24,1),--ncsc-fill-b .72s cubic-bezier(.42,0,.24,1),--ncsc-fill-c .87s cubic-bezier(.42,0,.24,1),--ncsc-fill-d .89s cubic-bezier(.42,0,.24,1),--ncsc-fill-e .76s cubic-bezier(.42,0,.24,1),--ncsc-fill-f .82s cubic-bezier(.42,0,.24,1),opacity 0s;transition-delay:.10s,0s,.19s,.24s,.05s,.16s,0s}
-.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit) svg,.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit):not(:disabled):is(:hover,:focus-visible) svg{transform:none;animation:none;transition:none}
-.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit):not(:disabled):active{background:var(--liquid-fill);transform:none;box-shadow:none}
-.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
-@media(prefers-reduced-motion:reduce){.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit)::before{transition:none}}
+.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit,#payroll-import-open):not(:disabled):is(:hover,:focus-visible){background:var(--liquid-base);color:#fff;box-shadow:none;transform:none}
+.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit,#payroll-import-open):not(:disabled):is(:hover,:focus-visible)::before{--ncsc-fill-a:56%;--ncsc-fill-b:53%;--ncsc-fill-c:64%;--ncsc-fill-d:105%;--ncsc-fill-e:58%;--ncsc-fill-f:53%;opacity:1;transition:--ncsc-fill-a .80s cubic-bezier(.42,0,.24,1),--ncsc-fill-b .72s cubic-bezier(.42,0,.24,1),--ncsc-fill-c .87s cubic-bezier(.42,0,.24,1),--ncsc-fill-d .89s cubic-bezier(.42,0,.24,1),--ncsc-fill-e .76s cubic-bezier(.42,0,.24,1),--ncsc-fill-f .82s cubic-bezier(.42,0,.24,1),opacity 0s;transition-delay:.10s,0s,.19s,.24s,.05s,.16s,0s}
+.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit,#payroll-import-open) svg,.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit,#payroll-import-open):not(:disabled):is(:hover,:focus-visible) svg{transform:none;animation:none;transition:none}
+.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit,#payroll-import-open):not(:disabled):active{background:var(--liquid-fill);transform:none;box-shadow:none}
+.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit,#payroll-import-open):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.workspace :is(#attendance-register-panel,#employee-profile-panel,[data-view=staff],#aja-filings-panel,#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#leave-list-panel,#work-calendar-panel,#wc-filing-panel,#payroll-panel) .button.record-create-action:is(#open-attendance-import,#open-profile,#open-user-import,#aja-new-filing,#aja-submit,#travel-submit,#leave-submit,#leave-new,#wc-new,#wc-save,#payroll-preview-submit,#payroll-import-open)::before{transition:none}}
 
 
 /* Compact profile editor; same interaction palette as attendance and action menus. */
@@ -1540,7 +1540,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace :is(#aja-filings-panel,#leave-list-panel) .admin-aja-filter-field{display:flex;flex-direction:column;gap:6px;position:relative;flex:0 1 200px;width:200px;max-width:100%;min-width:0}
 .workspace :is(#aja-filings-panel,#leave-list-panel) :is(:is(#admin-aja-status-filter,#employee-aja-status-filter,#leave-filter),:is(#admin-aja-filter-trigger,#employee-aja-filter-trigger,#leave-filter-trigger)){width:100%;height:38px;min-height:38px;padding:0 12px;box-sizing:border-box;border:1px solid #c4d3ec;border-radius:9px;background:#f8faff;color:#203b67;font:650 11.5px "Segoe UI",system-ui,sans-serif;box-shadow:none;transition:background-color .22s ease,border-color .22s ease,color .22s ease}
 .workspace :is(#aja-filings-panel,#leave-list-panel) :is(:is(#admin-aja-status-filter,#employee-aja-status-filter,#leave-filter),:is(#admin-aja-filter-trigger,#employee-aja-filter-trigger,#leave-filter-trigger)):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table{min-width:930px}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table{min-width:930px}
 .workspace #aja-filings-panel .admin-aja-number{width:42px}
 .workspace #aja-filings-panel .admin-aja-number-cell{text-align:center;font-variant-numeric:tabular-nums}
 .workspace #aja-filings-panel .admin-aja-employee{width:21%}
@@ -1550,16 +1550,16 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #aja-filings-panel .admin-aja-destination{width:10%}
 .workspace #aja-filings-panel .admin-aja-status{width:150px}
 .workspace #aja-filings-panel .admin-aja-actions{width:90px}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table .actions-column{width:90px;min-width:90px;max-width:90px}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-review-action{min-width:66px}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table tbody tr:hover .admin-aja-review-action:not(:disabled){background:#3263bd}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table tbody tr .admin-aja-review-action:not(:disabled):is(:hover,:focus-visible,:active){background:#17356e}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-review-action:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-review-action:disabled{opacity:.65;cursor:wait}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table .actions-column{width:90px;min-width:90px;max-width:90px}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-review-action{min-width:66px}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table tbody tr:hover .admin-aja-review-action:not(:disabled){background:#3263bd}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table tbody tr .admin-aja-review-action:not(:disabled):is(:hover,:focus-visible,:active){background:#17356e}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-review-action:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-review-action:disabled{opacity:.65;cursor:wait}
 .workspace #aja-filings-panel .admin-aja-reference-cell{font-size:10.5px;white-space:normal;overflow-wrap:anywhere}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-employee-cell strong{display:block;color:#263b60;font-size:12px;font-weight:650;transition:color .22s ease,text-shadow .22s ease}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-employee-cell small{display:block;color:#657997;font-size:10px;margin-top:3px}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table tr:hover .admin-aja-employee-cell strong{color:#0755c5;text-shadow:0 0 7px #1966e729}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-employee-cell strong{display:block;color:#263b60;font-size:12px;font-weight:650;transition:color .22s ease,text-shadow .22s ease}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-employee-cell small{display:block;color:#657997;font-size:10px;margin-top:3px}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table tr:hover .admin-aja-employee-cell strong{color:#0755c5;text-shadow:0 0 7px #1966e729}
 /* Shared AJA status pills: use the same solid-fill row-hover interaction as employment chips. */
 .workspace :is(#aja-filings-panel,#leave-list-panel) :is(.admin-aja-status-chip,.aja-filing-status){--aja-pill-bg:var(--filing-status-bg);--aja-pill-ink:var(--filing-status-ink);--aja-pill-active:var(--filing-status-active);display:inline-block;vertical-align:middle;box-sizing:border-box;min-height:23px;max-width:100%;padding:4px 10px;border:0;border-radius:999px;font-size:10px;font-weight:700;line-height:15px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;background-color:var(--aja-pill-bg);color:var(--aja-pill-ink);box-shadow:none;transition:background-color .22s ease,color .22s ease,text-shadow .22s ease}
 .workspace :is(#aja-filings-panel,#leave-list-panel) :is(.admin-aja-table,.aja-filings-table) tr:hover :is(.admin-aja-status-chip,.aja-filing-status){background-color:var(--aja-pill-active);color:#fff;text-shadow:0 0 4px #ffffff38;box-shadow:none}
@@ -1595,7 +1595,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 /* Preserve readable AJA columns when the viewport becomes narrow; the existing table wrapper scrolls horizontally. */
 .workspace :is(#aja-filings-panel,#leave-list-panel) :is(.admin-aja-table,.aja-filings-table) th{white-space:nowrap}
 @media(max-width:1100px){
-  .workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table{min-width:930px}
+  .workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table{min-width:930px}
   .workspace #aja-filings-panel .admin-aja-employee{width:180px}
   .workspace #aja-filings-panel .admin-aja-reference{width:145px}
   .workspace #aja-filings-panel .admin-aja-filed{width:100px}
@@ -1629,16 +1629,16 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 
 /* HR inbox: unread is independent of the official status chip. */
 /* Inbox rows: distinct blue fill and left accent without extra markers or shifting columns. */
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table tbody tr.admin-aja-unread:not(:hover),.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table tbody tr.admin-aja-unread:not(:hover) .directory-action-cell{background:#d2e2fa}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table tbody tr.admin-aja-unread:hover,.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table tbody tr.admin-aja-unread:hover .directory-action-cell{background:#c3d8f6}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table tbody tr.admin-aja-unread>td:first-child{box-shadow:inset 3px 0 #3268bd}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table .admin-aja-unread .admin-aja-reference-cell,.workspace :is(#aja-filings-panel,#leave-list-panel) .admin-aja-unread .admin-aja-employee-cell strong{font-weight:700}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table tbody tr.admin-aja-unread:not(:hover),.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table tbody tr.admin-aja-unread:not(:hover) .directory-action-cell{background:#d2e2fa}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table tbody tr.admin-aja-unread:hover,.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table tbody tr.admin-aja-unread:hover .directory-action-cell{background:#c3d8f6}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table tbody tr.admin-aja-unread>td:first-child{box-shadow:inset 3px 0 #3268bd}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table .admin-aja-unread .admin-aja-reference-cell,.workspace :is(#aja-filings-panel,#leave-list-panel) .admin-aja-unread .admin-aja-employee-cell strong{font-weight:700}
 
 /* HR action hierarchy: same footprint, distinct decision and read-only treatments. */
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table .directory-action-cell .admin-aja-review-action{width:66px;min-width:66px;box-sizing:border-box}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table .directory-action-cell .admin-aja-review-action[data-action-kind=view]{background:#dce7f7;color:#315b96;border:0;box-shadow:none}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table tbody tr:hover .directory-action-cell .admin-aja-review-action[data-action-kind=view]:not(:disabled){background:#cbdcf4;color:#244b9a}
-.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table tbody tr .directory-action-cell .admin-aja-review-action[data-action-kind=view]:not(:disabled):is(:hover,:focus-visible,:active){background:#b9d0ef;color:#173b80;box-shadow:none}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table .directory-action-cell .admin-aja-review-action{width:66px;min-width:66px;box-sizing:border-box}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table .directory-action-cell .admin-aja-review-action[data-action-kind=view]{background:#dce7f7;color:#315b96;border:0;box-shadow:none}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table tbody tr:hover .directory-action-cell .admin-aja-review-action[data-action-kind=view]:not(:disabled){background:#cbdcf4;color:#244b9a}
+.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table tbody tr .directory-action-cell .admin-aja-review-action[data-action-kind=view]:not(:disabled):is(:hover,:focus-visible,:active){background:#b9d0ef;color:#173b80;box-shadow:none}
 
 /* Compact calendar surfaces in the shared NCSC blue palette. */
 :is(.workspace,#leave-credit-dialog,#leave-report-dialog) :is(#attendance-month-picker,#travel-reference-month-picker),:is(.workspace,#leave-credit-dialog,#leave-report-dialog) .aja-date-picker{border-radius:12px;border:1px solid #dce5f2;background:#fff;color:#244b9a;box-shadow:0 9px 25px #18243c1c;padding:9px}
@@ -1713,15 +1713,15 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace .travel-history-panel .list-footer{flex:none;padding:10px 1px 0;color:#607a9e;font-size:10px}
 .workspace [data-page="travel-orders"][hidden]{display:none!important}
 .workspace :is(#aja-filings-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel) .hr-archive-footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.workspace :is(#aja-filings-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel) .aja-history-heading{display:flex;align-items:center;gap:7px}
+.workspace :is(#aja-filings-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel,#payroll-panel) .aja-history-heading{display:flex;align-items:center;gap:7px}
 .workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel) .aja-archive-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:30px;padding:0 9px;border:1px solid #d1deef;border-radius:8px;background:#f5f8fd;color:#365985;font-size:10.5px;font-weight:650;cursor:pointer;transition:background-color .22s,border-color .22s,color .22s}
 .workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel) .aja-archive-button svg{width:14px;height:14px}
 .workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel) .aja-archive-button:hover{background:#dce8fa;border-color:#b7cbe8;color:#244b9a}
-.workspace :is(#aja-filings-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel) .hr-archive-back{display:grid;place-items:center;width:31px;height:31px;padding:0;border:0;background:transparent;color:#345781;border-radius:9px;cursor:pointer;transition:background .2s,color .2s}
-.workspace :is(#aja-filings-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel) .hr-archive-back svg{width:19px;height:19px}
-.workspace :is(#aja-filings-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel) .hr-archive-back:hover{background:#dbe7f7;color:#244b9a}
+.workspace :is(#aja-filings-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel,#payroll-panel) .hr-archive-back{display:grid;place-items:center;width:31px;height:31px;padding:0;border:0;background:transparent;color:#345781;border-radius:9px;cursor:pointer;transition:background .2s,color .2s}
+.workspace :is(#aja-filings-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel,#payroll-panel) .hr-archive-back svg{width:19px;height:19px}
+.workspace :is(#aja-filings-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel,#payroll-panel) .hr-archive-back:hover{background:#dbe7f7;color:#244b9a}
 .workspace :is(#aja-filings-panel,#admin-travel-panel,#employee-profile-panel,#leave-list-panel) :is(.hr-archive-back,#admin-aja-archive-toggle,#admin-travel-archive-toggle,#profile-archive-toggle)[hidden]{display:none!important}
-.workspace :is(#aja-filings-panel,#leave-list-panel) .admin-aja-actions,.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel) .admin-aja-table .actions-column{width:90px;min-width:90px;max-width:90px}
+.workspace :is(#aja-filings-panel,#leave-list-panel) .admin-aja-actions,.workspace :is(#aja-filings-panel,#leave-list-panel,#admin-travel-panel,#payroll-panel) .admin-aja-table .actions-column{width:90px;min-width:90px;max-width:90px}
 @media(prefers-reduced-motion:reduce){.travel-review-dialog[open]{animation:none}.travel-review-dialog button,.hr-archive-row,.hr-archive-back{transition:none!important}}
 @media(max-width:480px){.travel-review-dialog .travel-draft-footer{flex-wrap:wrap}}
 
@@ -1848,7 +1848,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel,#leave-allocating-field,#wc-filing-panel) input.aja-selection-check.aja-selection-ineligible:disabled{opacity:.38;cursor:not-allowed}
 
 /* Employee directory category filters: neutral inactive counts and one sliding capsule. */
-.workspace #employee-profile-panel .category-tabs{
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tabs{
   position:relative;isolation:isolate;
   box-sizing:border-box;max-width:100%;
   gap:3px;padding:4px;
@@ -1856,7 +1856,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
   background:rgba(203,217,236,.48);
   box-shadow:none;
 }
-.workspace #employee-profile-panel .category-tabs::before{
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tabs::before{
   content:"";position:absolute;left:0;top:0;z-index:0;pointer-events:none;
   width:var(--profile-indicator-w,0px);height:var(--profile-indicator-h,0px);
   transform:translate3d(var(--profile-indicator-x,0px),var(--profile-indicator-y,0px),0);
@@ -1864,40 +1864,40 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
   background:color-mix(in srgb,var(--profile-indicator-tint,#d3e3fb) 86%,var(--profile-indicator-accent,#2458b4));
   opacity:0;
 }
-.workspace #employee-profile-panel .category-tabs.indicator-ready::before{opacity:1}
-.workspace #employee-profile-panel .category-tabs.indicator-animate::before{
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tabs.indicator-ready::before{opacity:1}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tabs.indicator-animate::before{
   transition:transform .36s cubic-bezier(.22,.8,.25,1),width .36s cubic-bezier(.22,.8,.25,1),height .36s cubic-bezier(.22,.8,.25,1),background-color .28s ease;
 }
-.workspace #employee-profile-panel .category-tab{
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab{
   position:relative;z-index:1;
   transition:background-color .22s ease,color .22s ease;
 }
-.workspace #employee-profile-panel .category-tab:not(.active),
-.workspace #employee-profile-panel .category-tab:not(.active):is(:hover,:focus-visible){
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab:not(.active),
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab:not(.active):is(:hover,:focus-visible){
   background:transparent;color:#52647f;box-shadow:none;
 }
-.workspace #employee-profile-panel .category-tab:not(.active):is(:hover,:focus-visible){color:#344760}
-.workspace #employee-profile-panel .category-tab:not(.active) span,
-.workspace #employee-profile-panel .category-tab:not(.active):is(:hover,:focus-visible) span{
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab:not(.active):is(:hover,:focus-visible){color:#344760}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab:not(.active) span,
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab:not(.active):is(:hover,:focus-visible) span{
   background:#f1f3f6;color:#52647f;box-shadow:none;
 }
-.workspace #employee-profile-panel .category-tab span::before{content:none}
-.workspace #employee-profile-panel .category-tabs.indicator-ready .category-tab,
-.workspace #employee-profile-panel .category-tabs.indicator-ready .category-tab.active:is(:hover,:focus-visible){
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tab span::before{content:none}
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tabs.indicator-ready .category-tab,
+.workspace :is(#employee-profile-panel,#payroll-panel) .category-tabs.indicator-ready .category-tab.active:is(:hover,:focus-visible){
   background:transparent;
 }
 @media(prefers-reduced-motion:reduce){
-  .workspace #employee-profile-panel .category-tabs.indicator-animate::before,
-  .workspace #employee-profile-panel .category-tab,
-  .workspace #employee-profile-panel .category-tab span{transition:none}
+  .workspace :is(#employee-profile-panel,#payroll-panel) .category-tabs.indicator-animate::before,
+  .workspace :is(#employee-profile-panel,#payroll-panel) .category-tab,
+  .workspace :is(#employee-profile-panel,#payroll-panel) .category-tab span{transition:none}
 }
 
 /* Archive moves a record out of the active list; restore returns it.
    Use semantic colors on actions only, not on archive navigation links. */
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) #aja-menu-archive{color:#866025}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) #aja-menu-archive:is(:hover,:focus-visible){background:transparent;color:#a65308}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) #aja-menu-archive[data-action=restore]{color:#39745a}
-:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu) #aja-menu-archive[data-action=restore]:is(:hover,:focus-visible){color:#087446}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) #aja-menu-archive{color:#866025}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) #aja-menu-archive:is(:hover,:focus-visible){background:transparent;color:#a65308}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) #aja-menu-archive[data-action=restore]{color:#39745a}
+:is(#profile-action-menu,#admin-aja-action-menu,#leave-action-menu,#payroll-action-menu) #aja-menu-archive[data-action=restore]:is(:hover,:focus-visible){color:#087446}
 :is(#admin-aja-preview-dialog,#leave-review-dialog) .hr-modal-archive-button{background:#f4e8d2;color:#866025}
 :is(#admin-aja-preview-dialog,#leave-review-dialog) .hr-modal-archive-button:not(:disabled):is(:hover,:focus-visible){background:#f3e0c0;color:#a65308;box-shadow:0 3px 8px #a6530814}
 :is(#admin-aja-preview-dialog,#leave-review-dialog) .hr-modal-archive-button[data-action=restore]{background:#e1eee7;color:#39745a}
@@ -1944,7 +1944,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 }
 
 /* Device-first onboarding inbox. No additional directory row or filter. */
-.workspace #employee-profile-panel .panel-header{justify-content:space-between}
+.workspace :is(#employee-profile-panel,#payroll-panel) .panel-header{justify-content:space-between}
 .workspace #employee-profile-panel #profile-new-trigger[hidden],
 .workspace #employee-profile-panel #profile-new-dot[hidden]{display:none!important}
 .workspace :is(#employee-profile-panel,#leave-credit-register,#leave-list-panel,#work-calendar-panel,#payroll-panel) .profile-new-trigger{
@@ -1954,8 +1954,8 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
   transition:color .2s ease,background-color .2s ease;
 }
 .workspace :is(#employee-profile-panel,#leave-credit-register,#leave-list-panel,#work-calendar-panel,#payroll-panel) .profile-new-trigger:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:rgba(255,255,255,.72);color:#1555d6}
-.workspace :is(#employee-profile-panel,#leave-list-panel) .profile-new-icon{position:relative;width:19px;height:19px;display:grid;place-items:center}
-.workspace :is(#employee-profile-panel,#leave-list-panel) .profile-new-icon svg{width:19px;height:19px}
+.workspace :is(#employee-profile-panel,#leave-list-panel,#payroll-panel) .profile-new-icon{position:relative;width:19px;height:19px;display:grid;place-items:center}
+.workspace :is(#employee-profile-panel,#leave-list-panel,#payroll-panel) .profile-new-icon svg{width:19px;height:19px}
 .workspace #employee-profile-panel #profile-new-dot{position:absolute;right:0;top:0;transform:translate(30%,-30%);width:8px;height:8px;border-radius:50%;background:#e51e42;box-shadow:0 0 0 2px #edf3fb;pointer-events:none}
 .workspace #employee-profile-panel .profile-new-section{
   position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(310px,calc(100vw - 16px));overflow:auto;
@@ -2040,17 +2040,17 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 }
 /* One action-column treatment for every AJA, travel and leave history.
    Keep the subtle separator and opaque sticky cells on horizontal scroll. */
-.workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel) .profile-table th.actions-column{
+.workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel,#payroll-panel) .profile-table th.actions-column{
   position:sticky;top:0;right:0;z-index:4;text-align:center;
   box-shadow:0 2px 3px #304d7510,-3px 0 8px #263b600d;
 }
-.workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel) .profile-table td.directory-action-cell{
+.workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel,#payroll-panel) .profile-table td.directory-action-cell{
   position:sticky;right:0;z-index:2;text-align:center;padding-inline:4px;
   background:#fff;box-shadow:-3px 0 8px #263b601c;
   transition:background-color .22s cubic-bezier(.4,0,.2,1);
 }
-.workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel) .profile-table tbody tr:nth-child(even) td.directory-action-cell{background:#f7f9fc}
-.workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel) .profile-table tbody tr:hover td.directory-action-cell{background:#dbe7f7}
+.workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel,#payroll-panel) .profile-table tbody tr:nth-child(even) td.directory-action-cell{background:#f7f9fc}
+.workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel,#payroll-panel) .profile-table tbody tr:hover td.directory-action-cell{background:#dbe7f7}
 .workspace :is(#aja-filings-panel,#admin-travel-panel,#leave-list-panel) .profile-table tbody tr.admin-aja-unread:not(:hover) td.directory-action-cell{background:#d2e2fa}
 .workspace :is(#aja-filings-panel,#admin-travel-panel,#leave-list-panel) .profile-table tbody tr.admin-aja-unread:hover td.directory-action-cell{background:#c3d8f6}
 /* Keep the same mobile proportions across employee histories. */
@@ -2061,7 +2061,7 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
   .workspace #aja-filings-panel .aja-filings-table .aja-col-destination{width:auto}
 }
 @media(prefers-reduced-motion:reduce){
-  .workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel) .profile-table td.directory-action-cell{transition:none}
+  .workspace :is(#aja-filings-panel,#employee-travel-panel,#admin-travel-panel,#leave-list-panel,#payroll-panel) .profile-table td.directory-action-cell{transition:none}
 }
 
 #leave-defer-dialog[data-action=defer]{--confirm-accent:#e6bb5c;--confirm-hover:#d9a947;--confirm-soft:#f3e8d6;--defer-ink:#66450f}

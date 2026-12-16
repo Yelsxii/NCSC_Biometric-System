@@ -361,8 +361,7 @@ async function openEmployee(code){
 // responsive wrapping, or the directory being shown again.
 let profileTabIndicatorObserver=null;
 let profileTabIndicatorFrame=0;
-function positionProfileTabIndicator(){
-  const tabs=document.querySelector('#employee-profile-panel .category-tabs');
+function positionProfileTabIndicator(tabs=document.querySelector('#employee-profile-panel .category-tabs')){
   const active=tabs?.querySelector('.category-tab.active');
   if(!tabs||!active||!tabs.getClientRects().length||!active.offsetWidth){
     if(tabs)tabs.classList.remove('indicator-ready','indicator-animate');
@@ -528,6 +527,11 @@ function closeProfileMenu(restoreFocus=false){
   }
   profileMenuTrigger=null;profileMenuRow=null;
 }
+function positionDirectoryActionMenu(trigger,menu){
+  const rect=trigger.getBoundingClientRect(),w=menu.offsetWidth,h=menu.offsetHeight;
+  menu.style.left=Math.max(8,Math.min(window.innerWidth-w-8,rect.right-w))+'px';
+  menu.style.top=Math.max(8,rect.bottom+h+8<=window.innerHeight?rect.bottom+6:rect.top-h-6)+'px';
+}
 function openProfileMenu(trigger){
   if(session?.role!=='admin'||profileArchiveBusy)return;
   if(profileMenuTrigger===trigger){closeProfileMenu(true);return;}
@@ -541,9 +545,7 @@ function openProfileMenu(trigger){
   remove.querySelector('span').textContent=profileArchived?'Restore':'Delete';
   remove.classList.toggle('restore-action',profileArchived);
   menu.showPopover();
-  const rect=trigger.getBoundingClientRect(),w=menu.offsetWidth,h=menu.offsetHeight;
-  menu.style.left=Math.max(8,Math.min(window.innerWidth-w-8,rect.right-w))+'px';
-  menu.style.top=Math.max(8,rect.bottom+h+8<=window.innerHeight?rect.bottom+6:rect.top-h-6)+'px';
+  positionDirectoryActionMenu(trigger,menu);
   trigger.setAttribute('aria-expanded','true');
   (profileArchived?remove:edit).focus({preventScroll:true});
 }

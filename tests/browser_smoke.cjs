@@ -135,16 +135,32 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.locator('[data-view="payroll"]').waitFor({state:"visible"});
     assert.equal(await page.locator("#payroll-panel .payroll-archive-card").count(),0);
     assert.equal(await page.locator("#payroll-history #payroll-history-count").count(),1);
-    assert.equal(await page.locator("#payroll-panel .payroll-import-card #payroll-guide-open").count(),1);
+    assert.equal(await page.locator("#payroll-panel .panel-header #payroll-guide-open").count(),1);
+    await page.locator("#payroll-import-open").click();
+    await page.locator("#payroll-import-dialog").waitFor({state:"visible"});
     await page.locator("#payroll-month-trigger").click();
     await page.locator("#attendance-month-picker").waitFor({state:"visible"});
     await page.keyboard.press("Escape");
+    await page.locator("#payroll-clear").click();
     await page.locator("#payroll-guide-open").click();
     await page.locator("#payroll-guide").waitFor({state:"visible"});
     await page.locator("#payroll-guide-back").click();
     await page.locator("#payroll-history-rows").getByText("No historical payroll workbooks available.").waitFor();
     assert.equal(await page.locator("#payroll-history-count").textContent(),"0 periods");
     assert.ok(await page.locator("#payroll-history-refresh").isVisible());
+    // Fictional historical records exercise shared category selection and action menus.
+    await page.route("**/api/payroll/history",route=>route.fulfill({json:{items:[{id:"2026-12.xlsx",month:"2026-12",special:false},{id:"2026-09-special.xlsx",month:"2026-09",special:true}]}}));
+    await page.locator("#payroll-history-refresh").click();
+    await page.locator("#payroll-history-rows").getByText("December 2026").waitFor();
+    await page.locator("[data-payroll-type=special]").click();
+    assert.equal(await page.locator("#payroll-history-rows tr").count(),1);
+    assert.equal(await page.locator("[data-payroll-type=special]").getAttribute("aria-pressed"),"true");
+    await page.locator("[data-payroll-type=all]").click();
+    await page.getByRole("button",{name:"Actions for December 2026"}).click();
+    await page.locator("#payroll-action-menu").waitFor({state:"visible"});
+    await page.keyboard.press("Escape");
+    await page.locator("#payroll-action-menu").waitFor({state:"hidden"});
+    await page.unroute("**/api/payroll/history");
     const payrollAllowed=await page.evaluate(async()=>{
       const me=await (await fetch('/api/me')).json();
       const data=new FormData();data.append('month','2026-12');data.append('file',new Blob(['fictional']),'qa.xlsx');
