@@ -6,7 +6,7 @@ function clearFeedback(){activeFeedback?.reset();activeFeedback=null;q("payroll-
 function reset(){
   generation++; pending?.abort(); pending=null;clearFeedback();
   archiveGeneration++;archivePending?.abort();archivePending=null;
-  q("payroll-history-rows").replaceChildren();q("payroll-history-count").textContent="—";q("payroll-history-note").textContent="";
+  q("payroll-history-rows").replaceChildren();q("payroll-history-count").textContent="";q("payroll-history-note").textContent="";
   form.reset();q("payroll-file-name").textContent="Choose workbook"; q("payroll-result").hidden=true; if(q("payroll-detail").open)q("payroll-detail").close();if(q("payroll-guide").open)q("payroll-guide").close();
   q("payroll-error").hidden=true; q("payroll-error").textContent="";
   for(const id of ["payroll-summary","payroll-warnings","payroll-rows","payroll-detail-content"])q(id).replaceChildren();
@@ -37,7 +37,7 @@ function render(data){
   for(const row of data.rows){
     const tr=node("tr"),employee=node("td");employee.append(node("strong",row.name),node("small",row.employee_no));tr.append(employee);
     for(const val of [row.sg??"—",row.step??"—",...["basic","gross","deductions","net","first","second"].map(k=>fmt(row[k]))])tr.append(node("td",String(val)));
-    const action=node("td"),button=node("button",row.issues.length?"Review":"View","button outline");button.type="button";button.addEventListener("click",()=>details(row));action.append(button);tr.append(action);tbody.append(tr);
+    const action=node("td",null,"directory-action-cell"),button=node("button",row.issues.length?"Review":"View","button row-action");button.type="button";button.addEventListener("click",()=>details(row));action.append(button);tr.append(action);tbody.append(tr);
   }
   q("payroll-result").hidden=false;
 }
@@ -71,24 +71,25 @@ function historyMessage(message){const tr=node("tr"),td=node("td",message,"table
 async function loadHistory(){
   const serial=++archiveGeneration,account=session;archivePending?.abort();const controller=new AbortController();archivePending=controller;
   const valid=()=>serial===archiveGeneration&&currentPage==="payroll"&&session===account&&session?.payroll_access;
-  const refresh=q("payroll-history-refresh");refresh.disabled=true;
+  const refresh=q("payroll-history-refresh");refresh.disabled=true;refresh.setAttribute("aria-busy","true");
   try{
     const data=await api("/api/payroll/history",{signal:controller.signal});
     if(!valid())return;
     const tbody=q("payroll-history-rows");tbody.replaceChildren();
-    q("payroll-history-count").textContent=String(new Set(data.items.map(x=>x.month)).size);
-    q("payroll-history-note").textContent=data.items.length?data.items.length+" archived workbook(s) · source records, not verified payslips":"Place authorized historical workbooks in the local payroll archive to populate this register.";
+    const periods=new Set(data.items.map(x=>x.month)).size;
+    q("payroll-history-count").textContent=periods+" "+(periods===1?"period":"periods");
+    q("payroll-history-note").textContent=data.items.length?"Archived originals are retained without changes.":"Place authorized historical workbooks in the local payroll archive to populate this register.";
     if(!data.items.length)historyMessage("No historical payroll workbooks available.");
     for(const item of data.items){
       const tr=node("tr"),period=attendanceMonthFull.format(new Date(item.month+"-01T00:00:00Z"));
-      tr.append(node("td",period),node("td",item.special?"Special payroll workbook":"Archived payroll workbook"));
-      const status=node("td"),tag=node("span",item.special?"Separate review":"Source available","tag tag-neutral");status.append(tag);tr.append(status);
-      const td=node("td"),actions=node("div",null,"payroll-history-actions");
-      if(!item.special){const view=node("button","Review","button primary");view.type="button";view.addEventListener("click",()=>reviewHistory(item));actions.append(view);}
+      tr.append(node("td",period),node("td",item.special?"Special payroll":"Monthly payroll"));
+      const status=node("td"),tag=node("span",item.special?"Separate review":"Source available","tag tag-neutral");tag.dataset.special=String(item.special);status.append(tag);tr.append(status);
+      const td=node("td",null,"directory-action-cell"),actions=node("div",null,"payroll-history-actions");
+      if(!item.special){const view=node("button","Review","button row-action");view.type="button";view.addEventListener("click",()=>reviewHistory(item));actions.append(view);}
       const download=node("a","Download","button outline");download.href="/api/payroll/history/"+encodeURIComponent(item.id)+"/file";download.setAttribute("download","");actions.append(download);td.append(actions);tr.append(td);tbody.append(tr);
     }
   }catch(e){if(valid()&&e.name!=="AbortError"){historyMessage("Historical payroll could not be loaded.");q("payroll-history-note").textContent=e.message;}}
-  finally{if(serial===archiveGeneration){archivePending=null;refresh.disabled=false;}}
+  finally{if(serial===archiveGeneration){archivePending=null;refresh.disabled=false;refresh.removeAttribute("aria-busy");}}
 }
 async function reviewHistory(item){
   clearFeedback();pending?.abort();const serial=++generation,controller=new AbortController();pending=controller;const account=session;

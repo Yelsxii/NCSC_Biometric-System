@@ -133,6 +133,9 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     // Regional administrators can open payroll without a separate username allowlist.
     await page.locator('[data-page="payroll"]').click();
     await page.locator('[data-view="payroll"]').waitFor({state:"visible"});
+    assert.equal(await page.locator("#payroll-panel .payroll-archive-card").count(),0);
+    assert.equal(await page.locator("#payroll-history #payroll-history-count").count(),1);
+    assert.equal(await page.locator("#payroll-panel .payroll-import-card #payroll-guide-open").count(),1);
     await page.locator("#payroll-month-trigger").click();
     await page.locator("#attendance-month-picker").waitFor({state:"visible"});
     await page.keyboard.press("Escape");
@@ -140,6 +143,8 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     await page.locator("#payroll-guide").waitFor({state:"visible"});
     await page.locator("#payroll-guide-back").click();
     await page.locator("#payroll-history-rows").getByText("No historical payroll workbooks available.").waitFor();
+    assert.equal(await page.locator("#payroll-history-count").textContent(),"0 periods");
+    assert.ok(await page.locator("#payroll-history-refresh").isVisible());
     const payrollAllowed=await page.evaluate(async()=>{
       const me=await (await fetch('/api/me')).json();
       const data=new FormData();data.append('month','2026-12');data.append('file',new Blob(['fictional']),'qa.xlsx');

@@ -3,20 +3,18 @@
 .payroll-panel [hidden]{display:none!important}
 .workspace .sidebar .nav-item[data-page="payroll"][hidden]{display:none!important}
 .payroll-header-actions,.payroll-import-actions,.payroll-history-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.payroll-top{display:grid;grid-template-columns:minmax(0,2fr) minmax(180px,1fr);gap:14px;margin:4px 0 18px;align-items:stretch}
+.payroll-top{display:block;margin:0 0 14px}
 .payroll-top .wc-surface{min-width:0}
-.payroll-import{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:14px 0 10px}
+.payroll-import{display:grid;grid-template-columns:minmax(155px,190px) minmax(190px,340px) auto;justify-content:start;align-items:end;gap:10px;margin:10px 0 5px}
 .payroll-file-control{display:grid;gap:6px;flex:1;min-width:145px}
 .payroll-file-control label{font-size:inherit}
 .payroll-file-trigger{min-height:38px;max-width:100%;justify-content:flex-start}
 .payroll-file-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .payroll-file-trigger svg{flex:none}
-.payroll-import-actions{position:relative;justify-content:flex-end;margin-left:auto}
+.payroll-import-actions{position:relative;justify-content:flex-start;flex-wrap:nowrap;margin:0}
 .payroll-note{margin:8px 0 0}
-.payroll-history-count{display:grid;gap:5px;margin:15px 0;color:#244b9a}
-.payroll-history-count strong{font-size:1.65rem;font-variant-numeric:tabular-nums}
-.payroll-history-count span,.payroll-muted{font-size:.82rem;color:#536c90}
-.payroll-history-head,.payroll-result-head{margin-top:12px}
+.payroll-muted{font-size:.82rem;color:#536c90}
+.payroll-history-head,.payroll-result-head{margin-top:8px}
 .payroll-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
 .payroll-summary .live-kpi{cursor:default;min-width:0;text-align:left}
 .payroll-warning{padding:9px 12px;background:#fff8ed;color:#876221;border:1px solid #eed8b5;border-radius:8px;font-size:.8rem;margin:7px 0}
@@ -32,8 +30,8 @@
 .payroll-guide-steps{display:grid;gap:13px;margin:0;padding-left:24px}
 .payroll-guide-steps li::marker{color:#244b9a;font-weight:700}
 .payroll-guide-steps p{margin:5px 0 0;color:#536c90;line-height:1.6}
-@media(max-width:950px){.payroll-top{grid-template-columns:1fr}.payroll-import-actions{margin-left:0}}
-@media(max-width:600px){.payroll-summary{grid-template-columns:1fr}.payroll-import{align-items:stretch;flex-direction:column}.payroll-import-actions{justify-content:flex-end}.payroll-file-control{min-width:0}}
+@media(max-width:1000px){.payroll-import{grid-template-columns:minmax(150px,190px) minmax(0,340px)}.payroll-import-actions{grid-column:1/-1}}
+@media(max-width:600px){.payroll-summary{grid-template-columns:1fr}.payroll-import{grid-template-columns:minmax(0,1fr);align-items:stretch}.payroll-import-actions{justify-content:flex-end}.payroll-file-control{min-width:0}}
 
 /* Scoped sizing only; shared components retain their original visual treatment. */
 .workspace #payroll-panel .payroll-summary .live-kpi{grid-template-columns:minmax(0,1fr);justify-content:stretch;padding:12px 14px}
@@ -46,3 +44,28 @@
 .workspace #payroll-panel .payroll-table .actions-column{width:80px;min-width:80px;max-width:none}
 .workspace #payroll-panel .payroll-file-trigger{width:100%;min-width:0;min-height:38px}
 .workspace #payroll-panel a.button{text-decoration:none}
+
+/* Compact toolbar: group related actions and keep the count as ordinary metadata. */
+.workspace #payroll-panel .payroll-import-card{padding:12px 14px}
+.workspace #payroll-panel .payroll-import-card .wc-section-head{align-items:center;flex-wrap:wrap}
+.workspace #payroll-panel .payroll-import .button{height:38px;min-height:38px}
+.workspace #payroll-panel .payroll-file-trigger{justify-content:flex-start;border-color:#c4d3e9;background:#f0f4fc;color:#334d73}
+.workspace #payroll-panel .payroll-file-trigger:is(:hover,:focus-visible){background:#e6eefc;border-color:#a7bce1;color:#244b9a}
+.workspace #payroll-panel .payroll-import-actions .button.outline,.workspace #payroll-panel .payroll-header-actions .button,.workspace #payroll-panel .payroll-history-toolbar .button,.workspace #payroll-panel .payroll-history-actions .button.outline{color:#334d73;border-color:#c4d3e9;background:#f7faff}
+.workspace #payroll-panel :is(.payroll-header-actions,.payroll-history-toolbar,.payroll-history-actions,.payroll-import-actions) .button.outline:is(:hover,:focus-visible){color:#244b9a;background:#e6eefc;border-color:#a7bce1}
+.workspace #payroll-panel .payroll-history-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;flex-wrap:wrap}
+.payroll-history-heading,.payroll-history-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.payroll-period-count{font-size:11px;color:#536c90;font-weight:550;white-space:nowrap}
+.workspace #payroll-panel .payroll-history-table{min-width:550px;table-layout:auto}
+.workspace #payroll-panel .payroll-history-table th,.workspace #payroll-panel .payroll-history-table td{padding:7px 10px}
+.workspace #payroll-panel .payroll-history-table td{height:40px}
+.workspace #payroll-panel .payroll-history-table th:first-child{width:27%}
+.workspace #payroll-panel .payroll-history-table th:nth-child(2){width:29%}
+.workspace #payroll-panel .payroll-history-table .actions-column{width:166px;min-width:166px;white-space:nowrap}
+.workspace #payroll-panel .payroll-history-actions{display:grid;grid-template-columns:70px 82px;gap:6px;justify-content:end;align-items:center}
+.workspace #payroll-panel .payroll-history-actions .button{height:30px;min-height:30px;padding:0 8px;font-size:11px}
+.workspace #payroll-panel .payroll-history-actions .button.outline{grid-column:2}
+.workspace #payroll-panel .payroll-history-table .tag{font-size:10px;color:#526780;background:#e9eff7;padding:4px 7px}
+.workspace #payroll-panel .payroll-history-table .tag[data-special=true]{color:#805b21;background:#fbf2df}
+.workspace #payroll-panel .payroll-history-section .table-wrap{scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+@media(max-width:600px){.workspace #payroll-panel .payroll-import .register-month-control .month-trigger{width:100%}.workspace #payroll-panel .payroll-history-head{align-items:flex-start}}
