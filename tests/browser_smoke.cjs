@@ -155,8 +155,15 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator(".payroll-history-table").count(),0);
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-card").count(),2);
     assert.equal(await page.locator("#payroll-history-cards .payroll-month-open").count(),2);
+    assert.ok(await page.locator("#payroll-carousel-toolbar").isVisible());
+    assert.equal(await page.locator("#payroll-jump-select option").count(),3);
+    assert.equal(await page.locator("#payroll-carousel-prev").isDisabled(),true);
+    await page.locator("#payroll-jump-trigger").click();
+    await page.locator("#payroll-jump-menu").getByRole("option",{name:"September 2026 · Special"}).click();
+    assert.equal(await page.locator("#payroll-jump-select").inputValue(),"2026-09-special.xlsx");
     await page.mouse.move(0,0);
     assert.equal(await page.locator("#payroll-history-cards .payroll-orb").count(),14);
+    assert.ok(await page.locator("#payroll-history-cards .payroll-orb").evaluateAll(orbs=>orbs.every(el=>parseFloat(el.style.getPropertyValue("--orb-size"))<=68)));
     assert.equal(await page.locator(".payroll-month-card").first().evaluate(el=>getComputedStyle(el).borderTopWidth),"0px");
     const positions=await page.locator(".payroll-month-card").evaluateAll(cards=>cards.map(card=>card.querySelector(".payroll-orb").style.getPropertyValue("--orb-x")));
     assert.notEqual(positions[0],positions[1]);

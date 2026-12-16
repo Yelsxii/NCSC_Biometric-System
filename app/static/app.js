@@ -2164,17 +2164,17 @@ async function loadAdminAja(quiet=false){
   finally{if(request===adminAjaRequest)adminAjaLoading=false;}
 }
 function closeAdminAjaFilter(){adminAjaFilterControl?.close();}
-function initializeAdminAjaFilter(){
-  const select=$('admin-aja-status-filter'),field=select.closest('.profile-select-field');
+function initializeDirectorySelect({selectId,prefix,labelId,fallback='All filings'}){
+  const select=$(selectId),field=select.closest('.profile-select-field');
   const trigger=document.createElement('button'),menu=document.createElement('div');
   if(typeof menu.showPopover!=='function')return;
-  trigger.type='button';trigger.id='admin-aja-filter-trigger';trigger.className='profile-select-trigger';
+  trigger.type='button';trigger.id=prefix+'-trigger';trigger.className='profile-select-trigger';
   trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');
-  trigger.setAttribute('aria-labelledby','admin-aja-filter-label admin-aja-filter-value');
-  trigger.setAttribute('aria-controls','admin-aja-filter-menu');
-  trigger.innerHTML='<span id="admin-aja-filter-value"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-  menu.id='admin-aja-filter-menu';menu.className='profile-select-menu';menu.setAttribute('popover','manual');
-  menu.setAttribute('role','listbox');menu.setAttribute('aria-labelledby','admin-aja-filter-label');
+  trigger.setAttribute('aria-labelledby',labelId+' '+prefix+'-value');
+  trigger.setAttribute('aria-controls',prefix+'-menu');
+  trigger.innerHTML='<span id="'+prefix+'-value"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  menu.id=prefix+'-menu';menu.className='profile-select-menu';menu.setAttribute('popover','manual');
+  menu.setAttribute('role','listbox');menu.setAttribute('aria-labelledby',labelId);
   let options=[],optionSignature='';
   function refreshOptions(){
     const source=[...select.options];
@@ -2195,7 +2195,7 @@ function initializeAdminAjaFilter(){
   function isOpen(){return menu.matches(':popover-open');}
   function refresh(){
     refreshOptions();
-    const value=select.selectedOptions[0]?.textContent||'All filings';
+    const value=select.selectedOptions[0]?.textContent||fallback;
     setTextIfChanged(trigger.querySelector('span'),value);
     options.forEach((button,i)=>{setTextIfChanged(button,select.options[i].textContent);setAttrIfChanged(button,'aria-selected',String(button.dataset.value===select.value));});
   }
@@ -2215,9 +2215,10 @@ function initializeAdminAjaFilter(){
   menu.addEventListener('toggle',()=>trigger.setAttribute('aria-expanded',String(isOpen())));
   select.addEventListener('change',refresh);
   field.append(trigger,menu);field.classList.add('enhanced');select.tabIndex=-1;
-  $('admin-aja-filter-label').htmlFor=trigger.id;
-  adminAjaFilterControl={refresh,close,isOpen};refresh();
+  $(labelId).htmlFor=trigger.id;
+  refresh();return {refresh,close,isOpen};
 }
+function initializeAdminAjaFilter(){adminAjaFilterControl=initializeDirectorySelect({selectId:'admin-aja-status-filter',prefix:'admin-aja-filter',labelId:'admin-aja-filter-label'});}
 function clearAdminAjaPreview(){
   adminAjaPreviewRequest?.abort();adminAjaPreviewRequest=null;
   const dialog=$('admin-aja-preview-dialog');dialog.classList.remove('is-loading');dialog.removeAttribute('aria-busy');$('admin-aja-loading').hidden=true;
