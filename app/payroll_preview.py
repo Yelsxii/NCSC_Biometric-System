@@ -254,7 +254,20 @@ def _inspect(wb, formulas, raw, month, *, archive_review=False, archive_dir=None
         differences += int(len(issues) > before_math)
         def serialize(value):
             return str(value) if value is not None else None
+        # Preserve source headings, addresses and blank cells for the workbook view.
+        # Use the already parsed values, never the calculated reconciliation totals.
+        source_values = [*earnings, vals["gross"], *deductions, vals["deductions"],
+                         refund_amount, vals["net"], vals["first"], vals["second"], vals["due"]]
+        workbook_items = []
+        for c, value in enumerate(source_values, start=basic):
+            blank = a[c] in (None, "") and fcells[c].data_type != "f"
+            workbook_items.append({
+                "cell": address(c), "label": str(rows[h][c]).strip(),
+                "amount": None if blank else serialize(value),
+                "blank": blank, "placeholder": placeholders.get(c),
+            })
         result.append({
+            "workbook_items": workbook_items,
             "source_row": r, "employee_no": code, "name": a[name].strip(), "position": a[pos].strip(),
             "sg": grade, "step": st, "basic": serialize(earnings[0]),
             "sg_cell": address(sg) if sg is not None else None, "step_cell": address(step),

@@ -82,6 +82,36 @@ class ReconciliationTests(unittest.TestCase):
             self.assertEqual(item["amount"], "100.00")
             self.assertEqual(item["template_label"], None if expected else "GSIS Loan (EML)")
 
+    def test_workbook_values_keep_source_cells_separate_from_checks(self):
+        raw = edited({"K16": 0, "Q16": "-", "R16": 2700, "V16": 100,
+                      "AH16": 14977.49, "AI16": 14977.50})
+        row = preview_payroll(raw, "2026-10", archive_review=True)["rows"][0]
+        cells = {v["cell"]: v for v in row["workbook_items"]}
+        self.assertEqual(len(cells), 27)
+        self.assertEqual(cells["K16"]["amount"], "0.00")
+        self.assertFalse(cells["K16"]["blank"])
+        for addr in ("L16", "W16", "AF16"):
+            self.assertTrue(cells[addr]["blank"])
+            self.assertIsNone(cells[addr]["amount"])
+        self.assertEqual(cells["Q16"]["placeholder"], "-")
+        self.assertIsNone(cells["Q16"]["amount"])
+        self.assertEqual(cells["V16"]["label"], "GSIS (Policy)")
+        self.assertEqual(cells["V16"]["amount"], "100.00")
+        self.assertEqual(cells["AH16"]["amount"], "14977.49")
+        self.assertEqual(cells["AI16"]["amount"], "14977.50")
+        self.assertEqual(cells["AJ16"]["amount"], "29955.00")
+        self.assertEqual(row["cutoff_check"]["combined"], "29954.99")
+        self.assertEqual(row["cutoff_check"]["status"], "difference")
+
+    def test_uncached_or_invalid_workbook_value_never_becomes_blank(self):
+        for value in ("=1+2", "N/A"):
+            row = preview_payroll(edited({"K16": value}), "2026-10", archive_review=True)["rows"][0]
+            item = row["workbook_items"][1]
+            self.assertEqual(item["cell"], "K16")
+            self.assertFalse(item["blank"])
+            self.assertIsNone(item["amount"])
+            self.assertTrue(row["issues"])
+
     def test_balanced_dash_preserves_source(self):
         for dash in ("-", "–", "—"):
             raw = review_workbook(dash=dash)

@@ -180,21 +180,92 @@
   }
 }
 
-/* Inline employee view. The directory header, avatars, totals and tables
-   inherit the workspace styles already shared with attendance and leave. */
+/* The employee statement stays inside the existing register workspace. */
 #payroll-detail .payroll-detail-period{font-size:12px;font-weight:600;color:#476287}
-#payroll-detail-content{flex:1;min-height:0;min-width:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent;overscroll-behavior:contain;container-type:inline-size;padding:1px 5px 12px 1px}
-.workspace #payroll-panel .payroll-person .name-avatar{width:40px;height:40px;flex-basis:40px;font-size:13px;border-radius:12px}
-.workspace #payroll-panel .payroll-person strong{display:block;font-size:14px}
-.workspace #payroll-panel .payroll-person small{font-size:11.5px;line-height:1.5;overflow-wrap:anywhere}
-#payroll-detail .payroll-person{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-#payroll-detail .payroll-name{min-width:0;overflow-wrap:anywhere}
-#payroll-detail .salary-review{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;margin:10px 0;color:#28456c;font-size:12px;line-height:1.45}
-#payroll-detail .salary-outcome{color:#486483}
-#payroll-detail .salary-review details{margin-inline-start:auto}
-#payroll-detail .salary-review details[open]{flex:1 0 100%;min-width:0}
-#payroll-detail summary{cursor:pointer;font-weight:600;color:#244b9a;padding:3px 0}
+#payroll-detail-content{
+  flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#b8c6dd transparent;container-type:inline-size;
+  padding:2px 5px 14px 1px;color:#233c61;font-size:12px;
+  font-variant-numeric:tabular-nums;--pay-rule:1px solid #a5bdd552;
+}
+#payroll-detail .payroll-person{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 18px}
+.workspace #payroll-panel .payroll-person .register-identity{gap:13px;flex:1}
+.workspace #payroll-panel .payroll-person .name-avatar{
+  width:46px;height:46px;flex-basis:46px;border-radius:14px;font-size:14px;
+  background:linear-gradient(145deg,#d2e5ff,#e2efff);color:#265190;
+}
+#payroll-detail .payroll-name{min-width:0;overflow-wrap:anywhere;display:grid;gap:3px}
+.workspace #payroll-panel .payroll-person strong{font-size:15px;letter-spacing:-.015em}
+#payroll-detail .pay-position{font-size:12px;color:#465f80;line-height:1.4;font-weight:500}
+.workspace #payroll-panel .payroll-person .pay-meta{
+  display:flex;flex-wrap:wrap;gap:4px 0;font-size:11px;color:#526a8a;line-height:1.35;
+}
+#payroll-detail .pay-meta span+span{border-inline-start:1px solid #b7cbe2;margin-inline-start:10px;padding-inline-start:10px}
+#payroll-detail .pay-switch{
+  display:flex;align-items:stretch;padding:4px;gap:2px;background:#dbe7f5b8;
+  box-shadow:inset 0 0 0 1px #bdcee462;border-radius:11px;max-width:100%;
+}
+#payroll-detail .pay-switch button{
+  flex:1 1 auto;min-width:0;padding:8px 13px;white-space:nowrap;
+  font:inherit;font-weight:600;font-size:11.5px;line-height:1.4;cursor:pointer;
+  border:0;background:transparent;border-radius:8px;color:#4a6385;
+  transition:color .16s,background-color .16s,box-shadow .16s;
+}
+#payroll-detail .pay-switch button:hover{color:#174d9d;background:#ffffff70}
+#payroll-detail .pay-switch button[aria-pressed=true]{
+  color:#194b99;background:#fff;box-shadow:0 2px 5px #183b7220,0 0 0 1px #cdddef70;
+}
+#payroll-detail .pay-switch button:focus-visible{outline:2px solid #2563bb;outline-offset:1px}
+
+/* A single band keeps take-home pay and both workbook cutoffs together. */
+#payroll-detail .pay-strip{
+  display:grid;grid-template-columns:1.2fr 1fr 1fr;align-items:center;position:relative;isolation:isolate;
+  gap:0;overflow:hidden;color:white;padding:22px 0;border-radius:16px;
+  background:linear-gradient(112deg,#193768 0%,#21498b 55%,#2f63a8 100%);
+  box-shadow:0 5px 12px #1c457416,inset 0 1px #ffffff20;
+}
+#payroll-detail .pay-strip::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:repeating-radial-gradient(ellipse 58% 235% at 89% 212%,transparent 0 12px,#ffffff0b 13px,transparent 14px 21px);
+  mask-image:linear-gradient(90deg,transparent 12%,#000 100%);
+}
+#payroll-detail .pay-strip>div{display:grid;gap:6px;min-width:0;padding-inline:clamp(18px,3cqi,36px)}
+#payroll-detail .pay-strip>div+div{border-inline-start:1px solid #ffffff38}
+#payroll-detail .pay-strip span{font-size:12px;font-weight:500;color:#dfecff;line-height:1.4}
+#payroll-detail .pay-strip strong{color:#fff;overflow-wrap:anywhere;font-size:clamp(17px,2cqi,22px);line-height:1.16;font-weight:600;letter-spacing:-.025em}
+#payroll-detail .pay-strip>div:first-child strong{font-size:clamp(24px,2.9cqi,32px);font-weight:700}
+#payroll-detail .pay-groups{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px;
+  border-radius:15px;background:#ffffff85;border:1px solid #ccdbeb;background-clip:padding-box;
+}
+#payroll-detail .pay-group{min-width:0;padding:18px clamp(16px,2.1cqi,28px)}
+#payroll-detail .pay-group+.pay-group{border-inline-start:var(--pay-rule)}
+#payroll-detail .pay-group h3{
+  display:flex;align-items:center;gap:9px;margin:0;padding:0 0 14px;
+  border-bottom:var(--pay-rule);font-size:14px;line-height:1.4;color:#233a5f;
+}
+#payroll-detail .pay-sign{display:grid;place-items:center;width:25px;height:25px;font-weight:600;border-radius:8px;background:#d8f0e9;color:#146d50;font-size:17px}
+#payroll-detail .pay-withheld .pay-sign{background:#f9e4e8;color:#a44157}
+#payroll-detail .pay-group h3 strong{margin-inline-start:auto;text-align:right;font-size:16px;letter-spacing:-.015em;overflow-wrap:anywhere}
+#payroll-detail .pay-group dl{margin:4px 0 0}
+#payroll-detail .pay-group dl>div,#payroll-detail .pay-refund{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:10px 0;font-size:12.5px;line-height:1.45}
+#payroll-detail .pay-group dl>div+div{border-top:1px solid #d7e2ee87}
+#payroll-detail .pay-group dt{color:#405979;overflow-wrap:anywhere}
+#payroll-detail .pay-group dd{font-weight:600;text-align:right;color:#243e64;margin:0;overflow-wrap:anywhere}
+#payroll-detail .pay-group dl>div:last-child{padding-bottom:2px}
+#payroll-detail .pay-refund{margin-top:12px;border-top:var(--pay-rule)}
+#payroll-detail :is(.pay-source,.salary-review) h3{margin:0 0 12px;font-size:13px;font-weight:650;color:#25436c}
+.workspace #payroll-panel .pay-source-table{min-width:0;width:100%}
+.workspace #payroll-panel .pay-source-table :is(th,td):first-child{width:16%}
+.workspace #payroll-panel .pay-source-table :is(th,td):last-child{width:32%;text-align:right}
+.workspace #payroll-panel .pay-source-table td{height:36px;padding-block:6px}
+#payroll-detail .pay-empty{color:#5c7292}
+
+#payroll-detail .salary-review{line-height:1.5;padding:18px 20px;border-radius:14px;background:#ffffff85;border:1px solid #ccdbeb}
+#payroll-detail .salary-review>strong{font-size:14px}
+#payroll-detail .salary-outcome{display:inline-block;color:#486483;margin-inline-start:14px}
 #payroll-detail .salary-review p{margin:5px 0;overflow-wrap:anywhere}
+#payroll-detail .salary-review h3{margin:16px 0 6px;padding-top:14px;border-top:var(--pay-rule)}
 #payroll-detail .salary-review ol{padding:0;list-style:none;margin:8px 0}
 #payroll-detail .salary-review li{padding:6px 0;overflow-wrap:anywhere}
 #payroll-detail .salary-review li span{display:block}
@@ -202,31 +273,22 @@
 #payroll-detail .salary-form label{display:grid;min-width:0;gap:4px;font-size:11px}
 #payroll-detail .salary-form input{min-width:0;width:100%;box-sizing:border-box;font:inherit}
 #payroll-detail .salary-form button{justify-self:start}
-#payroll-detail .payroll-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 18px}
-.workspace #payroll-panel .payroll-totals .live-kpi{grid-template-columns:minmax(0,1fr);padding-inline:16px;cursor:default;height:auto}
-.workspace #payroll-panel .payroll-totals strong{font-size:clamp(16px,2.3cqi,21px);line-height:1.2;overflow-wrap:anywhere}
-.workspace #payroll-panel .payroll-totals .kpi-in strong{color:var(--status-color)}
-#payroll-detail .payroll-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
-#payroll-detail :is(.payroll-earnings,.payroll-deductions){display:grid;gap:13px;min-width:0}
-.workspace #payroll-panel .payroll-lines{min-width:0;width:100%;font-variant-numeric:tabular-nums}
-.workspace #payroll-panel .payroll-lines th{position:static}
-.workspace #payroll-panel .payroll-lines td{height:34px;padding-block:6px}
-.workspace #payroll-panel .payroll-lines :is(th,td):last-child{width:42%;text-align:right}
-.workspace #payroll-panel .payroll-lines .payroll-blank{color:#5c7292}
-#payroll-detail .payroll-unused{font-size:11.5px}
-#payroll-detail .payroll-unused[open] summary{margin-bottom:8px}
-@container (max-width:760px){
+@container (max-width:800px){
+  #payroll-detail .payroll-person{flex-direction:column;align-items:stretch}
+  #payroll-detail .pay-switch button{padding-inline:6px;white-space:normal}
   #payroll-detail .salary-form{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
-  #payroll-detail .salary-form label:last-of-type{grid-column:1/-1}
-  #payroll-detail .salary-form button{grid-column:1/-1}
-  #payroll-detail .payroll-breakdown{grid-template-columns:minmax(0,1fr)}
+  #payroll-detail .salary-form :is(label:last-of-type,button){grid-column:1/-1}
 }
-@container (max-width:550px){
-  #payroll-detail .payroll-totals{grid-template-columns:minmax(0,1fr);gap:6px}
-  .workspace #payroll-panel .payroll-totals .live-kpi{min-height:44px;padding-inline:10px}
-  .workspace #payroll-panel .payroll-totals .kpi-text{flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
-  #payroll-detail .salary-review details{flex-basis:100%}
+@container (max-width:660px){
+  #payroll-detail .pay-groups{grid-template-columns:minmax(0,1fr)}
+  #payroll-detail .pay-group+.pay-group{border-inline-start:none;border-top:var(--pay-rule)}
+  #payroll-detail .pay-strip{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px;padding:16px 0}
+  #payroll-detail .pay-strip>div:first-child{grid-column:1/-1;padding-bottom:13px;border-bottom:1px solid #ffffff38}
+  #payroll-detail .pay-strip>div:nth-child(2){border:0}
+  #payroll-detail .pay-strip>div{padding-inline:14px;gap:4px}
+  #payroll-detail .pay-strip strong{font-size:clamp(13px,4.5cqi,18px)}
   #payroll-detail .salary-form{grid-template-columns:repeat(2,minmax(0,1fr))}
   #payroll-detail .salary-form label:first-child{grid-column:1/-1}
 }
+@media(prefers-reduced-motion:reduce){#payroll-detail .pay-switch button{transition:none}}
 #toast #payroll-warnings{display:block;max-height:30vh;overflow:auto;scrollbar-width:thin}
