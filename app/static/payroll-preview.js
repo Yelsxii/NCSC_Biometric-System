@@ -367,10 +367,10 @@ function employeeIdentity(row,full=false){
   copy.append(node("strong",row.name));
   if(full){
     const meta=node("small",null,"pay-meta");
-    for(const text of ["Employee no. "+row.employee_no,row.position,"SG "+(row.sg??"—"),"Step "+(row.step??"—")]){
+    for(const text of [row.position,"SG "+(row.sg??"—"),"Step "+(row.step??"—")]){
       if(text)meta.append(node("span",text));
     }
-    copy.append(meta);
+    copy.append(meta,node("small","Employee no. "+row.employee_no,"pay-employee-no"));
   }
   identity.append(avatar,copy);
   return identity;
@@ -386,14 +386,56 @@ function payGroup(label,total,items){
   const heading=node("h3",label);
   heading.append(node("strong",fmt(total)));
   group.append(heading);
+  if(items.length)group.append(payLines(items));
+  return group;
+}
+
+function payLines(items){
   const lines=node("dl");
   for(const item of items){
     const entry=node("div");
     entry.append(node("dt",item.label),node("dd",item.placeholder||fmt(item.amount)));
     lines.append(entry);
   }
-  if(items.length)group.append(lines);
-  return group;
+  return lines;
+}
+
+function salaryShare(row){
+  // Display proportions only if the saved amounts form a complete gross-pay split.
+  const cents=value=>{
+    if(value==null||String(value).trim()==="")return null;
+    const amount=Math.round(Number(value)*100);
+    return Number.isSafeInteger(amount)&&amount>=0?amount:null;
+  };
+  const [gross,net,deductions]=[row.gross,row.net,row.deductions].map(cents);
+  if(gross==null||net==null||deductions==null||gross<=0||net+deductions!==gross)return null;
+  const percent=net/gross*100,rounded=Math.round(percent*10)/10;
+  const share=node("div",null,"pay-share"),bar=node("div",null,"pay-share-bar");
+  const fill=node("span");
+  fill.style.setProperty("width",percent+"%");
+  bar.setAttribute("aria-hidden","true");
+  bar.append(fill);
+  const labels=node("div",null,"pay-share-labels");
+  labels.append(node("span","Net salary · "+rounded.toFixed(1)+"%"),
+    node("span","Deductions · "+(100-rounded).toFixed(1)+"%"));
+  share.append(bar,labels);
+  return share;
+}
+
+function netPanel(row,payouts){
+  const panel=node("section",null,"pay-net-panel");
+  const summary=node("div",null,"pay-net-summary");
+  const amount=node("strong",fmt(row.net),"pay-net-amount");
+  if(row.net!=null&&String(row.net).trim()!==""&&Number.isFinite(Number(row.net))&&Number(row.net)>=0){
+    amount.className+=" pay-net-positive";
+  }
+  summary.append(node("h3","Monthly net salary"),amount);
+  const share=salaryShare(row);
+  if(share)summary.append(share);
+  const payments=node("div",null,"pay-distribution pay-group");
+  payments.append(node("h3","Payment distribution"),payLines(payouts));
+  panel.append(summary,payments);
+  return panel;
 }
 
 function breakdown(row){
@@ -408,8 +450,10 @@ function breakdown(row){
   if(hasValue(row.refund))payouts.push({label:"Refund",amount:row.refund});
   // A different amount due needs review. Avoid repeating net salary on matched rows.
   if(row.due!==undefined&&row.due!==row.net)payouts.push({label:"Net amount due",amount:row.due});
-  grid.append(payGroup("Gross pay",row.gross,earnings),payGroup("Deductions",row.deductions,deductions),
-    payGroup("Net salary",row.net,payouts));
+  const breakdown=node("section",null,"pay-breakdown");
+  breakdown.append(node("h3","Salary breakdown","pay-section-title"),
+    payGroup("Gross pay",row.gross,earnings),payGroup("Deductions",row.deductions,deductions));
+  grid.append(breakdown,netPanel(row,payouts));
   return grid;
 }
 
