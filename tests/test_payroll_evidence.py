@@ -1,0 +1,173 @@
+"""Fictional records only. Exercise both workbook and independent evidence paths."""
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from openpyxl import load_workbook
+from app.payroll_evidence import parse_slip, receipt
+from app.payroll_preview import preview_payroll
+try:
+    from .test_payroll_preview import workbook, review_workbook
+except ImportError:
+    from test_payroll_preview import workbook, review_workbook
+
+
+def edited(changes, tabs=()):
+    wb = load_workbook(io.BytesIO(workbook()))
+    for addr, value in changes.items():
+        wb.active[addr] = value
+    for code, period in tabs:
+        sheet = wb.create_sheet()
+        for addr, value in {"E11": "PAY PERIOD:", "G11": period, "G8": code,
+                            "I16": 31705, "I21": 33705, "I38": 3750, "I41": 29955,
+                            "I42": 14977.5, "I43": 14977.5}.items():
+            sheet[addr] = value
+    stream = io.BytesIO()
+    wb.save(stream)
+    wb.close()
+    return stream.getvalue()
+
+
+SLIP = """EMPLOYEE NO: QA-001
+PAY PERIOD: DECEMBER 1-31, 2026
+Basic Salary: ₱31,705.00
+GROSS COMPENSATIONS: ₱33,705.00
+TOTAL DEDUCTIONS ₱3,750.00
+NET SALARY
+Fictional salary ₱29,955.00
+1st Half Pay: 14,977.50
+2nd Half Pay: 14,977.50
+"""
+
+
+class ReconciliationTests(unittest.TestCase):
+    def test_archive_label_does_not_change_import_checks(self):
+        raw = edited({"V16":100, "R16":2600})
+        strict = preview_payroll(raw, "2026-10")
+        self.assertEqual(strict["review_count"], 1)
+        self.assertIsNone(strict["rows"][0]["deduction_items"][5]["template_label"])
+        archive = preview_payroll(raw, "2026-10", archive_review=True)
+        self.assertEqual(archive["review_count"], 0)
+        self.assertEqual(archive["rows"][0]["deductions"], "3750.00")
+        self.assertTrue(archive["rows"][0]["deduction_items"][5]["classification_pending"])
+
+    def test_gfal_columns_remain_separate(self):
+        raw = edited({"W16":100, "X16":200, "R16":2400})
+        row = preview_payroll(raw, "2026-10", archive_review=True)["rows"][0]
+        self.assertIn("W16", row["review_details"][0])
+        self.assertEqual([d["amount"] for d in row["deduction_items"][6:8]], ["100.00", "200.00"])
+
+    def test_loan_cell_does_not_hide_math_or_total_errors(self):
+        raw = edited({"V16":100,"AH17":10})
+        d = preview_payroll(raw, "2026-10", archive_review=True)
+        self.assertEqual(d["calculation_differences"], 2)
+        self.assertEqual(d["review_count"], 1)
+        self.assertIn("Deductions differs", d["rows"][0]["issues"][0])
+        self.assertTrue(d["warnings"])
+
+    def test_conflicting_payslip_line_keeps_source_label(self):
+        raw = edited({"V16":100, "R16":2600}, [("QA-001","October 1-31, 2026")])
+        for title, value, expected in [("GSIS Loan (EML)",100,0),("GSIS Loan (EML)",99,1),("Policy",100,1)]:
+            wb = load_workbook(io.BytesIO(raw))
+            sheet = wb.worksheets[-1]
+            sheet["E30"], sheet["I30"] = title, value
+            stream = io.BytesIO()
+            wb.save(stream)
+            wb.close()
+            d = preview_payroll(stream.getvalue(), "2026-10", archive_review=True)
+            self.assertEqual(d["review_count"], expected)
+            item = d["rows"][0]["deduction_items"][5]
+            self.assertEqual(item["amount"], "100.00")
+            self.assertEqual(item["template_label"], None if expected else "GSIS Loan (EML)")
+
+    def test_balanced_dash_preserves_source(self):
+        for dash in ("-", "–", "—"):
+            raw = review_workbook(dash=dash)
+            d = preview_payroll(raw, "2026-12", archive_review=True)
+            row = d["rows"][-1]
+            self.assertEqual(row["deduction_items"][0]["placeholder"], dash)
+            self.assertIsNone(row["deduction_items"][0]["amount"])
+            self.assertEqual(row["deduction_items"][1]["amount"], "2800.00")
+            self.assertEqual(row["deductions"], "3750.00")
+            self.assertFalse(row["issues"])
+            with self.assertRaises(ValueError):
+                preview_payroll(raw, "2026-12")
+
+    def test_dash_with_gap_or_incomplete_stays_for_review(self):
+        for raw in (review_workbook(other_tax_offset=0), review_workbook(missing_other=True),
+                    review_workbook(dash="N/A"), review_workbook(dash="--"), edited({"J16": "-"})):
+            d = preview_payroll(raw, "2026-10", archive_review=True)
+            self.assertGreater(d["unresolved_amounts"], 0)
+            self.assertTrue(any("hold" in w for w in d["warnings"]))
+
+    def test_blank_zero_and_dash_are_distinct(self):
+        d = preview_payroll(edited({"Q16":"-", "R16":2800, "S16":0}), "2026-10", archive_review=True)
+        tax, _, zero, blank = d["rows"][0]["deduction_items"][:4]
+        self.assertEqual(tax["placeholder"], "-")
+        self.assertTrue(blank["blank"])
+        self.assertFalse(zero["blank"])
+        self.assertEqual(zero["amount"], "0.00")
+
+    def test_uneven_valid_cutoffs_are_not_recomputed(self):
+        d = preview_payroll(edited({"AH16":14977.51, "AI16":14977.49, "AH17":14977.51, "AI17":14977.49}),
+                            "2026-10", archive_review=True)
+        row = d["rows"][0]
+        self.assertEqual((row["first"], row["second"]), ("14977.51", "14977.49"))
+        self.assertEqual(row["cutoff_check"]["status"], "match")
+        self.assertEqual(row["cutoff_check"]["combined"], row["net"])
+        self.assertFalse(row["issues"])
+        self.assertFalse(d["warnings"])
+
+    def test_cent_gap_is_detected_even_if_due_matches_net(self):
+        row = preview_payroll(edited({"AH16":14977.49}), "2026-10", archive_review=True)["rows"][0]
+        self.assertEqual(row["cutoff_check"]["difference"], "-0.01")
+        self.assertTrue(any("AH16 + AI16" in issue for issue in row["issues"]))
+
+    def test_unknown_cutoff_never_passes(self):
+        row = preview_payroll(edited({"AI16":"-"}), "2026-10", archive_review=True)["rows"][0]
+        self.assertEqual(row["cutoff_check"]["status"], "unknown")
+        self.assertIsNone(row["cutoff_check"]["combined"])
+
+    def test_prior_heading_only_demoted_with_matching_full_period(self):
+        good = ("QA-001", "December 1-31, 2026")
+        data = preview_payroll(edited({}, [good]), "2026-12", archive_review=True)
+        self.assertEqual(data["period_evidence"]["count"], 1)
+        self.assertIn("OCTOBER", data["source_period"])
+        self.assertFalse(data["warnings"])
+        self.assertIn("D4", data["notes"][0])
+        strict = preview_payroll(edited({}, [good]), "2026-12")
+        self.assertTrue(strict["warnings"])
+        for tabs in [[], [good, good], [("other", good[1])], [(good[0], "December 1-15, 2026")],
+                     [(good[0], "November 1-30, 2026")]]:
+            d = preview_payroll(edited({}, tabs), "2026-12", archive_review=True)
+            self.assertTrue(any("D4" in w for w in d["warnings"]))
+        for header in ("For the Period: January 1-31, 2027", None, "For the Period: unknown"):
+            self.assertTrue(preview_payroll(edited({"D4": header}, [good]), "2026-12", archive_review=True)["warnings"])
+
+    def test_receipt_bound_to_period_employee_and_totals(self):
+        slip = parse_slip(SLIP)
+        with tempfile.TemporaryDirectory() as loc:
+            path = Path(loc)/"2026-12.payslips.json"
+            def check():
+                return preview_payroll(workbook(), "2026-12", archive_review=True, archive_dir=loc)
+            for value in ({"month":"2026-11"}, {"employee_no":"QA-002"}, {"net":"29954.99"}):
+                path.write_text(json.dumps(receipt([{**slip, **value}])))
+                self.assertTrue(check()["warnings"])
+            path.write_text(json.dumps(receipt([{**slip, "first":"14977.49"}])))
+            result = check()
+            self.assertFalse(result["warnings"])
+            self.assertEqual(result["period_evidence"]["cutoff_gaps"], 1)
+            self.assertEqual(result["rows"][0]["first"], "14977.50")
+            (Path(loc)/"2026-12-payslips").mkdir()
+            self.assertTrue(check()["warnings"])
+
+    def test_mixed_duplicate_or_malformed_slips_rejected(self):
+        slip = parse_slip(SLIP)
+        with self.assertRaises(ValueError):
+            receipt([slip, slip])
+        with self.assertRaises(ValueError):
+            receipt([slip, {**slip, "month": "2025-12", "employee_no":"QA-002"}])
+        with self.assertRaises(ValueError):
+            parse_slip(SLIP.replace("TOTAL DEDUCTIONS", "unrecognized"))

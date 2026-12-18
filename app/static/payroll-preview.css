@@ -175,3 +175,37 @@
     #payroll-panel .payroll-month-card{height:100px;min-height:100px}
   }
 }
+
+/* Employee details only. Leave the archive and payroll cards unchanged. */
+#payroll-detail .salary-review{padding:13px 15px;border:1px solid #ceddec;border-radius:12px;background:#f6f9fd;color:#1b385c;line-height:1.45;margin:12px 0}
+.salary-review .salary-cells{float:right;color:#536882;font-size:.9em}
+.salary-review p{margin:4px 0;font-size:.95em}
+.salary-review .salary-legacy,.salary-review li span{color:#52667d}
+.salary-review details{margin-top:10px;border-top:1px solid #dbe5ef;padding-top:9px}
+.salary-review summary{font-weight:600;cursor:pointer;color:#204b89}
+.salary-review ol{padding:0;list-style:none;margin:8px 0}
+.salary-review li{padding:6px 0;overflow-wrap:anywhere}
+.salary-review li span{display:block}
+.salary-review .salary-form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin:12px 0}
+.salary-form label{display:grid;gap:4px;font-size:.94em;min-width:0}
+.salary-form input{min-width:0;width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #b1c4d9;border-radius:7px;background:#fff;color:#193657}
+.salary-form label:last-of-type,.salary-form button{grid-column:1/-1}
+.salary-form button{justify-self:end}
+@media(max-width:500px){.salary-review .salary-form{grid-template-columns:1fr 1fr}.salary-form label:first-child{grid-column:1/-1}}
+
+/* Register notes stay outside the scrolling employee list. */
+#payroll-verification{flex:none;min-width:0;border-top:1px solid #cad9ea;margin-top:7px;font-size:12px;color:#385373}
+#payroll-verification summary{display:flex;align-items:center;gap:8px;min-height:34px;list-style:none;cursor:pointer;color:#244c86;font-weight:600}
+#payroll-verification summary::-webkit-details-marker{display:none}
+#payroll-verification summary:before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);margin:0 4px}
+#payroll-verification[open] summary:before{transform:rotate(45deg) translateY(-2px)}
+#payroll-verification summary:hover{text-decoration:underline}
+#payroll-verification :is(summary,button):focus-visible{outline:2px solid #4674bc;outline-offset:-2px}
+#payroll-verification-state{margin-left:auto;text-align:right;font-size:11px;color:#536c90;font-weight:500}
+#payroll-verification-state[data-alert="true"]{color:#8a4108;font-weight:700}
+#payroll-verification #payroll-warnings{line-height:1.5;scrollbar-width:thin;overflow-wrap:anywhere}
+#payroll-verification p{margin:0 0 6px}
+#payroll-verification .payroll-source-link{background:none;border:0;color:#24508e;font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:3px 0 6px;margin-right:15px}
+#payroll-detail .payroll-loan-note{display:block;max-width:38ch;font-size:11px;color:#486386;margin:4px 0;line-height:1.45}
+#payroll-detail .payroll-breakdown dt{overflow-wrap:anywhere}
+@media(max-width:540px){#payroll-verification summary{flex-wrap:wrap;gap:5px;padding:6px 0}#payroll-verification-state{margin-left:18px}}

@@ -40,6 +40,16 @@ CREATE TABLE IF NOT EXISTS users (
  role TEXT NOT NULL CHECK(role IN ('admin','reviewer')),
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS payroll_salary_changes (
+ employee_key TEXT NOT NULL,
+ effective TEXT NOT NULL,
+ sg INTEGER NOT NULL CHECK(sg BETWEEN 1 AND 33),
+ step INTEGER NOT NULL CHECK(step BETWEEN 1 AND 8 AND (sg<33 OR step<=2)),
+ reference TEXT NOT NULL CHECK(length(trim(reference)) BETWEEN 1 AND 150),
+ recorded_by INTEGER NOT NULL REFERENCES users(id),
+ recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(employee_key,effective)
+);
 CREATE TABLE IF NOT EXISTS import_batches (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  file_sha256 TEXT NOT NULL UNIQUE,
@@ -606,7 +616,8 @@ def initialize() -> None:
                  "leave-credits" if "leave_credit_entries" not in tables else
                  "mandatory-leave" if "leave_forced_certifications" not in tables or "leave_forced_reviews" not in tables else
                  "filing-void" if "filing_void_requests" not in tables else
-                 "holiday-sync" if "holiday_sync_dates" not in tables else None)
+                 "holiday-sync" if "holiday_sync_dates" not in tables else
+                 "payroll-salary" if "payroll_salary_changes" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:

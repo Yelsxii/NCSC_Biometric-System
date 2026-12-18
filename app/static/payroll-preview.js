@@ -46,7 +46,7 @@ function refreshJump(items){
   closeJump();jump.replaceChildren(new Option("Go to month",""),...items.map(item=>new Option(monthLabel(item.month),item.id)));
   jump.value="";jumpControl?.refresh();q("payroll-archive-toolbar").hidden=!items.length;
 }
-function clearPreview(){for(const id of ["payroll-summary","payroll-warnings","payroll-rows","payroll-detail-content"])q(id).replaceChildren();if(q("payroll-detail").open)q("payroll-detail").close();q("payroll-result").hidden=true;q("payroll-history").hidden=false;}
+function clearPreview(){q("payroll-verification").open=false;for(const id of ["payroll-summary","payroll-verification-state","payroll-warnings","payroll-rows","payroll-detail-content"])q(id).replaceChildren();if(q("payroll-detail").open)q("payroll-detail").close();q("payroll-result").hidden=true;q("payroll-history").hidden=false;}
 function clearImport(){form.reset();setAttendanceMonth("payroll-month",currentMonth());q("payroll-file-name").textContent="No file selected";q("payroll-import-error").hidden=true;q("payroll-import-error").textContent="";}
 function clearError(){q("payroll-error").hidden=true;q("payroll-error").replaceChildren();}
 function reset(){
@@ -199,27 +199,151 @@ async function loadHistory(){
   catch(e){if(valid()&&e.name!=="AbortError"){if(!history.length)historyMessage("Historical payroll could not be loaded.");q("payroll-history-note").textContent="Refresh failed. "+e.message;q("payroll-error").replaceChildren(notice("Refresh failed. "+e.message));q("payroll-error").hidden=false;}}
   finally{if(serial===archiveGeneration)archivePending=null;}
 }
-function details(row){
+function salaryPanel(row,data){
+  const check=row.salary_check, section=node("section",null,"salary-review");
+  const source="SG "+(row.sg??"—")+" · Step "+(row.step??"—");
+  section.append(node("strong",source),node("span",
+    [row.sg_cell,row.step_cell].filter(Boolean).join(" / "),"salary-cells"));
+  const rate=check.expected==null?"Rate unavailable":fmt(check.expected);
+  const label=check.year===2026?"DBM NBC 601":"EO 64";
+  const outcome={match:"Basic pay matches",difference:"Check basic pay",incomplete:"Incomplete row",
+    unavailable:"Schedule unavailable",invalid:"Check grade and step"}[check.status];
+  section.append(node("p",label+" · "+check.year+" · "+rate+" · "+outcome));
+  for(const item of row.legacy_sg){
+    section.append(node("p","Legacy reference "+item.cell+" · "+(item.sg==null?"Check original cell":"SG "+item.sg),"salary-legacy"));
+  }
+  const panel=node("details"), summary=node("summary"), timeline=node("ol"), message=node("p");
+  message.setAttribute("role","status");
+  function refresh(){
+    const items=row.salary_history||[];
+    summary.textContent="Salary history ("+items.length+")";
+    timeline.replaceChildren();
+    for(const item of items){
+      const li=node("li"), future=item.effective.slice(0,7)>data.month;
+      li.append(node("strong",item.effective+" · SG "+item.sg+" · Step "+item.step),
+        node("span",item.reference+(future?" · After this period":"")));
+      timeline.append(li);
+    }
+  }
+  refresh();
+  const edit=node("form",null,"salary-form");
+  edit.autocomplete="off";
+  function field(title,type,attrs={}){
+    const label=node("label",title), input=node("input");
+    input.type=type;input.required=true;
+    Object.assign(input,attrs);
+    label.append(input);edit.append(label);return input;
+  }
+  const date=field("Effective date","date",{min:"2024-01-01",max:"2027-12-31"});
+  const grade=field("SG","number",{min:1,max:33}), step=field("Step","number",{min:1,max:8});
+  const reference=field("Approval reference","text",{maxLength:150,placeholder:"Document number or reference"});
+  const submit=node("button","Save salary record","button");
+  submit.type="submit";edit.append(submit);
+  edit.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!allowed()||submit.disabled)return;
+    if(!reference.value.trim()){message.textContent="Enter the approval reference.";return;}
+    const change={employee_no:row.employee_no,effective:date.value,sg:Number(grade.value),step:Number(step.value),
+      reference:reference.value.trim(),month:data.month,workbook_sg:row.sg,workbook_step:row.step};
+    if(!window.confirm("Save SG "+change.sg+", Step "+change.step+" for "+row.name+" ("+row.employee_no+") effective "+change.effective+"? This adds a permanent history entry."))return;
+    const account=session,serial=generation;
+    submit.disabled=true;message.textContent="Saving…";
+    try{
+      const saved=await api("/api/payroll/salary-history",{method:"POST",body:JSON.stringify(change)});
+      if(session!==account||!allowed()||generation!==serial)return;
+      row.salary_history=saved.records;
+      if(row.history_issue){row.issues.pop();row.review_details.pop();}
+      row.history_issue=saved.history_issue;
+      if(row.history_issue){row.issues.push(row.history_issue);row.review_details.push(row.history_issue);}
+      data.review_count=data.rows.filter(r=>r.issues.length).length;
+      render(data,true);
+      const holder=q("payroll-detail-content");
+      if(holder.contains(section)&&q("payroll-detail").open){
+        details(row,data,true);
+      }
+    }catch(e){message.textContent=e.message;}
+    finally{submit.disabled=false;}
+  });
+  panel.append(summary,timeline,node("p","Enter only approved changes for this employee number. Saved entries leave workbook amounts unchanged."),edit,message);
+  section.append(panel);return section;
+}
+function details(row,data,saved=false){
   const holder=q("payroll-detail-content");holder.replaceChildren();
   holder.append(node("p",row.name+" · "+row.employee_no),node("p","Source row "+row.source_row+" · "+row.position,"registry-summary"));
   const grid=node("dl",null,"payroll-breakdown");
-  const items=[["Basic salary",row.basic],["LWOP (source sign)",row.earnings[1]],["Adjusted salary (source)",row.earnings[2]],["RA",row.earnings[3]],["TA",row.earnings[4]],["PERA",row.earnings[5]],...row.deduction_items.map(x=>[x.label+" (column "+x.column+")",x.amount]),["Refund",row.refund],["Net salary",row.net],["First cutoff",row.first],["Second cutoff",row.second]];
-  for(const [label,amount] of items)grid.append(node("dt",label),node("dd",fmt(amount)));
-  holder.append(grid);for(const issue of row.issues)holder.append(notice(issue));q("payroll-detail").showModal();
+  const items=[["Basic salary",row.basic],["LWOP (source sign)",row.earnings[1]],["Adjusted salary (source)",row.earnings[2]],["RA",row.earnings[3]],["TA",row.earnings[4]],["PERA",row.earnings[5]],...row.deduction_items.map(x=>[(x.template_label||x.label)+" ("+(x.cell??("column "+x.column))+")",x.amount,x.placeholder??(x.blank?"Blank":null),x]),["Total deductions",row.deductions],["Refund",row.refund],["Net salary",row.net],
+    [row.cutoff_check?"First cutoff ("+row.cutoff_check.first_cell+")":"First cutoff",row.first],
+    [row.cutoff_check?"Second cutoff ("+row.cutoff_check.second_cell+")":"Second cutoff",row.second]];
+  if(row.cutoff_check)items.push(["Combined cutoffs",row.cutoff_check.combined]);
+  for(const [label,amount,source,item] of items){
+    const term=node("dt",label);
+    if(item?.template_label){
+      const info="Register: "+item.label+". "+(item.classification_pending?
+        "The historical template uses EML. Confirm the loan type against the GSIS record before issuing.":
+        "Historical payslip label shown.");
+      term.append(node("small",info,"payroll-loan-note"));
+    }
+    grid.append(term,node("dd",source??fmt(amount)));
+  }
+  for(const note of row.notes||[])holder.append(node("p",note,"registry-summary"));
+  for(const issue of row.review_details??row.issues)holder.append(notice(issue));
+  if(row.salary_check){
+    const section=salaryPanel(row,data);
+    holder.append(section);
+    if(saved){
+      section.querySelector("details").open=true;
+      section.querySelector('[role="status"]').textContent="Salary record saved.";
+    }
+  }
+  holder.append(grid);holder.scrollTop=0;
+  if(!q("payroll-detail").open)q("payroll-detail").showModal();
 }
 function notice(message){const el=node("div",null,"import-message payroll-warning");el.append(node("span","i","notice-icon"),node("span",message));return el;}
-function render(data){
-  q("payroll-result-title").textContent=monthLabel(data.month)+" payroll";
-  q("payroll-summary").textContent=data.rows.length+" employee(s) · "+data.review_count+" requiring review";
-  const warnings=q("payroll-warnings");warnings.replaceChildren(node("p","Source period: "+(data.source_period||"Not found"),"registry-summary"));
+function registerSummary(data,background){
+  const count=data.rows.length, verified=data.rows.filter(row=>row.cutoff_check?.status==="match").length;
+  const stats=[count+(count===1?" employee":" employees")];
+  if(data.rows.some(row=>row.cutoff_check)){
+    stats.push(verified+"/"+count+" cutoff totals match net pay");
+  }
+  if(data.review_count)stats.push(data.review_count+" requiring review");
+  else if(!data.unresolved_amounts&&data.calculation_differences===0&&verified===count){
+    stats.push("0 calculation discrepancies");
+  }
+  q("payroll-summary").textContent=stats.join(" · ");
+  const section=q("payroll-verification"), state=q("payroll-verification-state"), warnings=q("payroll-warnings");
+  if(!background){section.open=false;warnings.scrollTop=0;}
+  const pending=data.rows.filter(row=>row.deduction_items.some(item=>item.classification_pending));
+  const flags=[];
+  if(data.unresolved_amounts)flags.push("Payslips on hold");
+  else if(data.warnings.length)flags.push(data.warnings.length+(data.warnings.length===1?" register warning":" register warnings"));
+  if(pending.length)flags.push(pending.length+(pending.length===1?" loan label to confirm":" loan labels to confirm"));
+  state.dataset.alert=String(Boolean(data.warnings.length||data.unresolved_amounts));
+  state.textContent=flags.join(" · ");
+  warnings.replaceChildren();
   for(const issue of data.warnings)warnings.append(notice(issue));
+  const prefix=data.period_heading_count>1?"First period reference: ":"Original register heading: ";
+  warnings.append(node("p",prefix+(data.source_period||"Not found")));
+  for(const note of data.notes||[])warnings.append(node("p",note));
+  for(const row of pending){
+    const open=node("button","Check GSIS label · Row "+row.source_row,"payroll-source-link");
+    open.type="button";
+    open.addEventListener("click",()=>details(row,data));
+    warnings.append(open);
+  }
+}
+function render(data,background=false){
+  q("payroll-result-title").textContent=monthLabel(data.month)+" payroll";
+  registerSummary(data,background);
   const tbody=q("payroll-rows");tbody.replaceChildren();
   for(const row of data.rows){
     const tr=node("tr"),employee=node("td",null,"employee-name-cell"),identity=node("div",null,"register-identity"),avatar=node("span",registerInitials(row.name),"name-avatar"),copy=node("span");avatar.setAttribute("aria-hidden","true");copy.append(node("strong",row.name),node("small",row.employee_no));identity.append(avatar,copy);employee.append(identity);tr.append(employee);
-    for(const val of [row.sg??"—",row.step??"—",...["basic","gross","deductions","net","first","second"].map(k=>fmt(row[k]))])tr.append(node("td",String(val)));
-    const action=node("td",null,"directory-action-cell"),button=node("button",row.issues.length?"Review":"View","button row-action admin-aja-review-action");button.type="button";button.dataset.actionKind=row.issues.length?"review":"view";button.addEventListener("click",()=>details(row));action.append(button);tr.append(action);tbody.append(tr);
+    const sg=node("td",String(row.sg??"—"));
+    if(row.sg_cell)sg.title="Workbook SG · "+row.sg_cell;
+    tr.append(sg);
+    for(const val of [row.step??"—",...["basic","gross","deductions","net","first","second"].map(k=>fmt(row[k]))])tr.append(node("td",String(val)));
+    const action=node("td",null,"directory-action-cell"),button=node("button",row.issues.length?"Review":"View","button row-action admin-aja-review-action");button.type="button";button.dataset.actionKind=row.issues.length?"review":"view";button.addEventListener("click",()=>details(row,data));action.append(button);tr.append(action);tbody.append(tr);
   }
-  closeMenu();q("payroll-history").hidden=true;q("payroll-result").hidden=false;q("payroll-close-result").focus({preventScroll:true});
+  closeMenu();q("payroll-history").hidden=true;q("payroll-result").hidden=false;if(!background)q("payroll-close-result").focus({preventScroll:true});
 }
 form.addEventListener("submit",async event=>{
   event.preventDefault();if(!allowed())return;const payload=new FormData(form);
