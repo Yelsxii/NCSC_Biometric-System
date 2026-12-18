@@ -123,13 +123,19 @@
 #payroll-panel .payroll-empty-card{display:grid;place-items:center;min-height:100px;color:#657997;font-size:12px;text-align:center}
 @media(prefers-reduced-motion:reduce){#payroll-panel .payroll-month-card{transition:none;transform:none!important}#payroll-panel .payroll-glow{animation:none!important;transition:none;transform:none}}
 
-.workspace #payroll-panel .payroll-table{min-width:1120px;table-layout:fixed;font-variant-numeric:tabular-nums}
-.payroll-col-employee{width:205px}.payroll-col-sg,.payroll-col-step{width:45px}.payroll-col-money{width:auto}.payroll-col-review{width:82px}
+/* Let full names set a lower bound on the column. The existing table wrapper
+   provides horizontal scrolling and keeps the shared action column pinned. */
+.workspace #payroll-panel .payroll-table{min-width:1060px;table-layout:auto;font-variant-numeric:tabular-nums}
+.payroll-col-employee{width:29%}
+.payroll-col-sg,.payroll-col-step{width:46px}
+.payroll-col-review{width:82px}
 .workspace #payroll-panel .payroll-table .actions-column{width:82px;min-width:82px;max-width:82px}
-.workspace #payroll-panel .payroll-table td:nth-child(n+4):nth-child(-n+9){white-space:nowrap;text-align:right}
-.payroll-detail-dialog,.payroll-guide-dialog{width:min(620px,calc(100vw - 24px))}
-.payroll-breakdown{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 18px;font-size:inherit}
-.payroll-breakdown dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.workspace #payroll-panel .payroll-table :is(td,th){white-space:nowrap;overflow-wrap:normal}
+.workspace #payroll-panel .payroll-table :is(td,th):is(:nth-child(2),:nth-child(3)){text-align:center}
+.workspace #payroll-panel .payroll-table :is(td,th):nth-child(n+4):nth-child(-n+9){text-align:right}
+.workspace #payroll-panel .payroll-table .register-identity{min-width:max-content}
+.workspace #payroll-panel .payroll-table .payroll-name{flex:none;white-space:nowrap}
+.payroll-guide-dialog{width:min(620px,calc(100vw - 24px))}
 .payroll-guide-steps{display:grid;gap:13px;margin:0;padding-left:24px}
 .payroll-guide-steps p{margin:5px 0 0;line-height:1.6}
 #payroll-import-dialog .register-month-control{margin-bottom:12px}
@@ -174,22 +180,53 @@
   }
 }
 
-/* Employee details only. Leave the archive and payroll cards unchanged. */
-#payroll-detail .salary-review{padding:13px 15px;border:1px solid #ceddec;border-radius:12px;background:#f6f9fd;color:#1b385c;line-height:1.45;margin:12px 0}
-.salary-review .salary-cells{float:right;color:#536882;font-size:.9em}
-.salary-review p{margin:4px 0;font-size:.95em}
-.salary-review .salary-legacy,.salary-review li span{color:#52667d}
-.salary-review details{margin-top:10px;border-top:1px solid #dbe5ef;padding-top:9px}
-.salary-review summary{font-weight:600;cursor:pointer;color:#204b89}
-.salary-review ol{padding:0;list-style:none;margin:8px 0}
-.salary-review li{padding:6px 0;overflow-wrap:anywhere}
-.salary-review li span{display:block}
-.salary-review .salary-form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin:12px 0}
-.salary-form label{display:grid;gap:4px;font-size:.94em;min-width:0}
-.salary-form input{min-width:0;width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #b1c4d9;border-radius:7px;background:#fff;color:#193657}
-.salary-form label:last-of-type,.salary-form button{grid-column:1/-1}
-.salary-form button{justify-self:end}
-@media(max-width:500px){.salary-review .salary-form{grid-template-columns:1fr 1fr}.salary-form label:first-child{grid-column:1/-1}}
-
-#payroll-detail .payroll-breakdown dt{overflow-wrap:anywhere}
+/* Inline employee view. The directory header, avatars, totals and tables
+   inherit the workspace styles already shared with attendance and leave. */
+#payroll-detail .payroll-detail-period{font-size:12px;font-weight:600;color:#476287}
+#payroll-detail-content{flex:1;min-height:0;min-width:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent;overscroll-behavior:contain;container-type:inline-size;padding:1px 5px 12px 1px}
+.workspace #payroll-panel .payroll-person .name-avatar{width:40px;height:40px;flex-basis:40px;font-size:13px;border-radius:12px}
+.workspace #payroll-panel .payroll-person strong{display:block;font-size:14px}
+.workspace #payroll-panel .payroll-person small{font-size:11.5px;line-height:1.5;overflow-wrap:anywhere}
+#payroll-detail .payroll-person{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#payroll-detail .payroll-name{min-width:0;overflow-wrap:anywhere}
+#payroll-detail .salary-review{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;margin:10px 0;color:#28456c;font-size:12px;line-height:1.45}
+#payroll-detail .salary-outcome{color:#486483}
+#payroll-detail .salary-review details{margin-inline-start:auto}
+#payroll-detail .salary-review details[open]{flex:1 0 100%;min-width:0}
+#payroll-detail summary{cursor:pointer;font-weight:600;color:#244b9a;padding:3px 0}
+#payroll-detail .salary-review p{margin:5px 0;overflow-wrap:anywhere}
+#payroll-detail .salary-review ol{padding:0;list-style:none;margin:8px 0}
+#payroll-detail .salary-review li{padding:6px 0;overflow-wrap:anywhere}
+#payroll-detail .salary-review li span{display:block}
+#payroll-detail .salary-form{display:grid;grid-template-columns:1.6fr .75fr .75fr 2fr auto;align-items:end;gap:10px;margin:12px 0}
+#payroll-detail .salary-form label{display:grid;min-width:0;gap:4px;font-size:11px}
+#payroll-detail .salary-form input{min-width:0;width:100%;box-sizing:border-box;font:inherit}
+#payroll-detail .salary-form button{justify-self:start}
+#payroll-detail .payroll-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 18px}
+.workspace #payroll-panel .payroll-totals .live-kpi{grid-template-columns:minmax(0,1fr);padding-inline:16px;cursor:default;height:auto}
+.workspace #payroll-panel .payroll-totals strong{font-size:clamp(16px,2.3cqi,21px);line-height:1.2;overflow-wrap:anywhere}
+.workspace #payroll-panel .payroll-totals .kpi-in strong{color:var(--status-color)}
+#payroll-detail .payroll-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+#payroll-detail :is(.payroll-earnings,.payroll-deductions){display:grid;gap:13px;min-width:0}
+.workspace #payroll-panel .payroll-lines{min-width:0;width:100%;font-variant-numeric:tabular-nums}
+.workspace #payroll-panel .payroll-lines th{position:static}
+.workspace #payroll-panel .payroll-lines td{height:34px;padding-block:6px}
+.workspace #payroll-panel .payroll-lines :is(th,td):last-child{width:42%;text-align:right}
+.workspace #payroll-panel .payroll-lines .payroll-blank{color:#5c7292}
+#payroll-detail .payroll-unused{font-size:11.5px}
+#payroll-detail .payroll-unused[open] summary{margin-bottom:8px}
+@container (max-width:760px){
+  #payroll-detail .salary-form{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
+  #payroll-detail .salary-form label:last-of-type{grid-column:1/-1}
+  #payroll-detail .salary-form button{grid-column:1/-1}
+  #payroll-detail .payroll-breakdown{grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:550px){
+  #payroll-detail .payroll-totals{grid-template-columns:minmax(0,1fr);gap:6px}
+  .workspace #payroll-panel .payroll-totals .live-kpi{min-height:44px;padding-inline:10px}
+  .workspace #payroll-panel .payroll-totals .kpi-text{flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+  #payroll-detail .salary-review details{flex-basis:100%}
+  #payroll-detail .salary-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #payroll-detail .salary-form label:first-child{grid-column:1/-1}
+}
 #toast #payroll-warnings{display:block;max-height:30vh;overflow:auto;scrollbar-width:thin}

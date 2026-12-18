@@ -50,8 +50,48 @@ function refreshJump(items){
   closeJump();jump.replaceChildren(new Option("Go to month",""),...items.map(item=>new Option(monthLabel(item.month),item.id)));
   jump.value="";jumpControl?.refresh();q("payroll-archive-toolbar").hidden=!items.length;
 }
-// Keep the same dismiss button, live region and timeout as the rest of the app.
-// Native modal dialogs make elements outside them inert, including the shared toast.
+// Use the same inline panel and Back control as the monthly register.
+const result=q("payroll-result"), registerScroll=result.querySelector(".payroll-table-wrap");
+const detailPage=node("section",null,"payroll-directory");
+detailPage.id="payroll-detail";
+detailPage.hidden=true;
+detailPage.setAttribute("aria-labelledby","payroll-detail-title");
+const header=result.querySelector(".panel-header").cloneNode(true);
+const back=header.querySelector("button"), title=header.querySelector("h2");
+back.id="payroll-detail-close";
+back.setAttribute("aria-label","Back to monthly payroll");
+back.title="Back to monthly payroll";
+title.id="payroll-detail-title";
+title.textContent="Employee reconciliation";
+const period=node("span",null,"payroll-detail-period");
+header.append(period);
+const body=node("div",null,"payroll-detail-body");
+body.id="payroll-detail-content";
+detailPage.append(header,body);
+q("payroll-detail").replaceWith(detailPage);
+let selected=null;
+function backToRegister(){
+  if(!selected)return;
+  const {index,top,left}=selected;
+  selected=null;
+  clearPayrollToast();
+  detailPage.hidden=true;
+  body.replaceChildren();
+  result.hidden=false;
+  registerScroll.scrollTop=top;
+  registerScroll.scrollLeft=left;
+  const trigger=q("payroll-rows").rows[index]?.querySelector("button");
+  (trigger||q("payroll-close-result")).focus({preventScroll:true});
+}
+back.addEventListener("click",backToRegister);
+detailPage.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&!event.defaultPrevented&&!event.target.closest("form")){
+    event.preventDefault();
+    backToRegister();
+  }
+});
+
+// Only the import form is modal. Employee details use the normal workspace toast.
 const popup=q("toast"), popupHome=popup.parentNode;
 let payrollMessage=null;
 function clearPayrollToast(){
@@ -73,16 +113,16 @@ function warn(message,dialog){
   content.id="payroll-warnings";
   q("toast-message").replaceChildren(content);
 }
-for(const dialog of [importDialog,q("payroll-detail")]){
-  dialog.addEventListener("close",()=>{
-    if(!dialog.open && popup.parentNode===dialog)clearPayrollToast();
-  });
-}
+importDialog.addEventListener("close",()=>{
+  if(!importDialog.open&&popup.parentNode===importDialog)clearPayrollToast();
+});
 function clearPreview(){
   clearPayrollToast();
-  for(const id of ["payroll-rows","payroll-detail-content"])q(id).replaceChildren();
-  if(q("payroll-detail").open)q("payroll-detail").close();
-  q("payroll-result").hidden=true;q("payroll-history").hidden=false;
+  selected=null;
+  detailPage.hidden=true;
+  body.replaceChildren();
+  q("payroll-rows").replaceChildren();
+  result.hidden=true;q("payroll-history").hidden=false;
 }
 function clearImport(){
   form.reset();setAttendanceMonth("payroll-month",currentMonth());
@@ -246,17 +286,18 @@ async function loadHistory(){
 function salaryPanel(row,data){
   const check=row.salary_check, section=node("section",null,"salary-review");
   const source="SG "+(row.sg??"—")+" · Step "+(row.step??"—");
-  section.append(node("strong",source),node("span",
-    [row.sg_cell,row.step_cell].filter(Boolean).join(" / "),"salary-cells"));
+  const cells=[row.sg_cell,row.step_cell].filter(Boolean).join(" / ");
   const rate=check.expected==null?"Rate unavailable":fmt(check.expected);
   const label=check.year===2026?"DBM NBC 601":"EO 64";
   const outcome={match:"Basic pay matches",difference:"Check basic pay",incomplete:"Incomplete row",
     unavailable:"Schedule unavailable",invalid:"Check grade and step"}[check.status];
-  section.append(node("p",label+" · "+check.year+" · "+rate+" · "+outcome));
-  for(const item of row.legacy_sg){
-    section.append(node("p","Legacy reference "+item.cell+" · "+(item.sg==null?"Check original cell":"SG "+item.sg),"salary-legacy"));
-  }
   const panel=node("details"), summary=node("summary"), timeline=node("ol"), message=node("p");
+  summary.className="salary-toggle";
+  section.append(node("strong",source),node("span",outcome,"salary-outcome"),panel);
+  panel.append(summary,node("p",[label+" · "+check.year,rate,cells,"Source row "+row.source_row].filter(Boolean).join(" · ")));
+  for(const item of row.legacy_sg){
+    panel.append(node("p","Legacy reference "+item.cell+" · "+(item.sg==null?"Check original cell":"SG "+item.sg),"salary-legacy"));
+  }
   message.setAttribute("role","status");
   function refresh(){
     const items=row.salary_history||[];
@@ -281,12 +322,12 @@ function salaryPanel(row,data){
   const date=field("Effective date","date",{min:"2024-01-01",max:"2027-12-31"});
   const grade=field("SG","number",{min:1,max:33}), step=field("Step","number",{min:1,max:8});
   const reference=field("Approval reference","text",{maxLength:150,placeholder:"Document number or reference"});
-  const submit=node("button","Save salary record","button");
+  const submit=node("button","Save salary record","button primary record-create-action");
   submit.type="submit";edit.append(submit);
   edit.addEventListener("submit",async event=>{
     event.preventDefault();
     if(!allowed()||submit.disabled)return;
-    if(!reference.value.trim()){warn("Enter the approval reference.",q("payroll-detail"));return;}
+    if(!reference.value.trim()){warn("Enter the approval reference.");return;}
     const change={employee_no:row.employee_no,effective:date.value,sg:Number(grade.value),step:Number(step.value),
       reference:reference.value.trim(),month:data.month,workbook_sg:row.sg,workbook_step:row.step};
     if(!window.confirm("Save SG "+change.sg+", Step "+change.step+" for "+row.name+" ("+row.employee_no+") effective "+change.effective+"? This adds a permanent history entry."))return;
@@ -302,18 +343,18 @@ function salaryPanel(row,data){
       data.review_count=data.rows.filter(r=>r.issues.length).length;
       render(data,true);
       const holder=q("payroll-detail-content");
-      if(holder.contains(section)&&q("payroll-detail").open){
+      if(holder.contains(section)&&selected?.row===row){
         details(row,data,true);
       }
     }catch(e){
       if(session===account&&generation===serial&&q("payroll-detail-content").contains(section)){
-        warn(e.message,q("payroll-detail"));
+        warn(e.message);
       }
     }
     finally{submit.disabled=false;}
   });
-  panel.append(summary,timeline,node("p","Enter only approved changes for this employee number. Saved entries leave workbook amounts unchanged."),edit,message);
-  section.append(panel);return section;
+  panel.append(timeline,node("p","Enter only approved changes for this employee number. Saved entries leave workbook amounts unchanged."),edit,message);
+  return section;
 }
 function deductionCell(item,row){
   if(item.cell)return item.cell;
@@ -324,34 +365,108 @@ function deductionCell(item,row){
   }
   return name&&row.source_row?name+row.source_row:"column "+item.column;
 }
-function details(row,data,saved=false){
-  const holder=q("payroll-detail-content");holder.replaceChildren();
-  holder.append(node("p",row.name+" · "+row.employee_no),node("p","Source row "+row.source_row+" · "+row.position,"registry-summary"));
-  const grid=node("dl",null,"payroll-breakdown");
-  const items=[["Basic salary",row.basic],["LWOP (source sign)",row.earnings[1]],["Adjusted salary (source)",row.earnings[2]],["RA",row.earnings[3]],["TA",row.earnings[4]],["PERA",row.earnings[5]],...row.deduction_items.map(x=>[(x.template_label||x.label)+" ("+deductionCell(x,row)+")",x.amount,x.placeholder??(x.blank?"Blank":null)]),["Total deductions",row.deductions],["Refund",row.refund],["Net salary",row.net],
-    [row.cutoff_check?"First cutoff ("+row.cutoff_check.first_cell+")":"First cutoff",row.first],
-    [row.cutoff_check?"Second cutoff ("+row.cutoff_check.second_cell+")":"Second cutoff",row.second]];
-  if(row.cutoff_check)items.push(["Combined cutoffs",row.cutoff_check.combined]);
-  for(const [label,amount,source] of items){
-    grid.append(node("dt",label),node("dd",source??fmt(amount)));
+function employeeIdentity(row,full=false){
+  const identity=node("div",null,"register-identity");
+  const avatar=node("span",registerInitials(row.name),"name-avatar");
+  avatar.setAttribute("aria-hidden","true");
+  const copy=node("span",null,"payroll-name");
+  copy.append(node("strong",row.name));
+  if(full){
+    copy.append(node("small","Employee no. "+row.employee_no+" · "+row.position));
   }
+  identity.append(avatar,copy);
+  return identity;
+}
+
+function payrollTotals(row){
+  const strip=node("div",null,"payroll-totals");
+  for(const [label,value,style] of [["Gross pay",row.gross,"kpi-out"],["Total deductions",row.deductions,"kpi-missing"],["Net salary",row.net,"kpi-in"]]){
+    const card=node("div",null,"live-kpi "+style);
+    const flow=node("span",null,"kpi-glass-flow");
+    flow.setAttribute("aria-hidden","true");
+    const copy=node("span",null,"kpi-text");
+    copy.append(node("small",label),node("strong",fmt(value)));
+    card.append(flow,copy);
+    strip.append(card);
+  }
+  return strip;
+}
+
+function amountTable(label,items){
+  const table=node("table",null,"records-table profile-table payroll-lines");
+  table.setAttribute("aria-label",label);
+  const head=table.createTHead().insertRow();
+  for(const title of [label,"Amount"]){
+    const th=node("th",title);th.scope="col";head.append(th);
+  }
+  const rows=table.createTBody();
+  for(const [name,value,display] of items){
+    const tr=rows.insertRow();
+    tr.append(node("td",name),node("td",display??fmt(value),display==="Blank"?"payroll-blank":null));
+  }
+  return table;
+}
+
+function breakdown(row){
+  const layout=node("div",null,"payroll-breakdown");
+  const left=node("div",null,"payroll-earnings"), right=node("div",null,"payroll-deductions");
+  const cutoffs=row.cutoff_check;
+  const earnings=["Basic salary","LWOP (source sign)","Adjusted salary (source)","RA","TA","PERA"]
+    .map((label,i)=>[label,i===0?row.basic:row.earnings[i]]);
+  const payments=[
+    [cutoffs?"First cutoff ("+cutoffs.first_cell+")":"First cutoff",row.first],
+    [cutoffs?"Second cutoff ("+cutoffs.second_cell+")":"Second cutoff",row.second]
+  ];
+  if(cutoffs)payments.push(["Combined cutoffs",cutoffs.combined]);
+  left.append(amountTable("Earnings",earnings),amountTable("Payment breakdown",[["Refund",row.refund],...payments]));
+  const active=[], blank=[];
+  for(const item of row.deduction_items){
+    const label=(item.template_label||item.label)+" ("+deductionCell(item,row)+")";
+    const line=[label,item.amount,item.placeholder??(item.blank?"Blank":null)];
+    (item.blank?blank:active).push(line);
+  }
+  if(active.length)right.append(amountTable("Deductions",active));
+  if(blank.length){
+    const unused=node("details",null,"payroll-unused");
+    unused.append(node("summary","Blank deduction fields ("+blank.length+")"),amountTable("Blank deductions",blank));
+    right.append(unused);
+  }
+
+  layout.append(left,right);
+  return layout;
+}
+
+function details(row,data,saved=false){
+  if(!allowed())return;
+  const previousScroll=saved?body.scrollTop:0;
+  if(!saved){
+    selected={row,index:data.rows.indexOf(row),top:registerScroll.scrollTop,left:registerScroll.scrollLeft};
+  }
+  clearPayrollToast();
+  const identity=node("div",null,"employee-name-cell payroll-person");
+  identity.append(employeeIdentity(row,true));
+  period.textContent=monthLabel(data.month);
+  body.replaceChildren(identity);
   if(row.salary_check){
     const section=salaryPanel(row,data);
-    holder.append(section);
+    body.append(section);
     if(saved){
       section.querySelector("details").open=true;
       section.querySelector('[role="status"]').textContent="Salary record saved.";
     }
+  }else{
+    identity.append(node("span","SG "+(row.sg??"—")+" · Step "+(row.step??"—")+" · Source row "+row.source_row));
   }
-  holder.append(grid);holder.scrollTop=0;
-  const dialog=q("payroll-detail");
-  clearPayrollToast();
-  if(!dialog.open)dialog.showModal();
-  const issues=row.review_details??row.issues;
+  body.append(payrollTotals(row),breakdown(row));
+  result.hidden=true;
+  detailPage.hidden=false;
+  body.scrollTop=previousScroll;
+  const target=saved?body.querySelector("summary"):back;
+  target?.focus({preventScroll:true});
+  const alerts=[...(row.review_details??row.issues)];
   const loan=row.deduction_items.find(item=>item.classification_pending);
-  const alerts=[...issues];
   if(loan&&!saved)alerts.push(loan.cell+" is labelled Policy in the register and EML on the template. Confirm the loan type before issuing.");
-  if(alerts.length)warn(alerts.join(" "),dialog);
+  if(alerts.length)warn(alerts.join(" "));
 }
 function registerWarning(data){
   if(data.unresolved_amounts){
@@ -369,15 +484,18 @@ function render(data,background=false){
   q("payroll-result-title").textContent=monthLabel(data.month)+" payroll";
   const tbody=q("payroll-rows");tbody.replaceChildren();
   for(const row of data.rows){
-    const tr=node("tr"),employee=node("td",null,"employee-name-cell"),identity=node("div",null,"register-identity"),avatar=node("span",registerInitials(row.name),"name-avatar"),copy=node("span");avatar.setAttribute("aria-hidden","true");copy.append(node("strong",row.name),node("small",row.employee_no));identity.append(avatar,copy);employee.append(identity);tr.append(employee);
+    const tr=node("tr"),employee=node("td",null,"employee-name-cell");
+    employee.append(employeeIdentity(row));
+    tr.append(employee);
     const sg=node("td",String(row.sg??"—"));
     if(row.sg_cell)sg.title="Workbook SG · "+row.sg_cell;
     tr.append(sg);
     for(const val of [row.step??"—",...["basic","gross","deductions","net","first","second"].map(k=>fmt(row[k]))])tr.append(node("td",String(val)));
     const action=node("td",null,"directory-action-cell"),button=node("button",row.issues.length?"Review":"View","button row-action admin-aja-review-action");button.type="button";button.dataset.actionKind=row.issues.length?"review":"view";button.addEventListener("click",()=>details(row,data));action.append(button);tr.append(action);tbody.append(tr);
   }
-  closeMenu();q("payroll-history").hidden=true;q("payroll-result").hidden=false;
+  closeMenu();q("payroll-history").hidden=true;result.hidden=Boolean(selected);
   if(!background){
+    registerScroll.scrollTop=0;registerScroll.scrollLeft=0;
     clearPayrollToast();
     q("payroll-close-result").focus({preventScroll:true});
     warn(registerWarning(data));
@@ -405,7 +523,6 @@ for(const id of ["payroll-import-close","payroll-clear"])q(id).addEventListener(
 importDialog.addEventListener("close",()=>{if(pending&&activeFeedback)cancelPreview();});
 q("payroll-file-trigger").addEventListener("click",()=>q("payroll-file").click());
 q("payroll-file").addEventListener("change",()=>{q("payroll-file-name").textContent=q("payroll-file").files[0]?.name||"No file selected";clearPayrollToast();});
-for(const id of ["payroll-detail-close","payroll-detail-back"])q(id).addEventListener("click",()=>q("payroll-detail").close());
 q("payroll-guide-open").addEventListener("click",()=>{if(allowed()){closeMenu();q("payroll-guide").showModal();}});
 for(const id of ["payroll-guide-close","payroll-guide-back"])q(id).addEventListener("click",()=>q("payroll-guide").close());
 q("payroll-close-result").addEventListener("click",()=>{cancelPreview();clearPreview();q("payroll-import-open").focus({preventScroll:true});});
