@@ -99,18 +99,16 @@ the original heading visible. Cutoff discrepancies on source payslips are
 shown separately from the register reconciliation. Recheck any corrected PDFs
 by placing the complete set in the local folder. Keep evidence outside Git.
 
-## Register and employee notes
+## Payroll notifications
 
-The summary shows employee and cutoff counts. The calculation indicator refers
-only to register arithmetic. For historical V/W/X layouts, View shows the
-template labels for positive V (EML) and X (GFAL), with each original label
-and cell beside its amount. The preview compares these with E30/I30 and
-E31/I31 when corresponding monthly tabs exist. Without tabs these labels are
-template conventions only. A Policy to EML label needs confirmation against
-the GSIS record before issuance. No classification is saved or approved.
+The register opens directly to the employee table. Payroll warnings use the
+shared bottom-right notification, with unresolved amounts taking priority.
+Open Review to see an employee's specific reason again. A confirmed period
+with an older heading or a reconciled placeholder alone stays silent.
+Original payslip cutoff differences remain separate from register errors.
 
-A conflicting tab, a nonzero W entry or a calculation problem still requires
-review. New imports retain their original checks. Open Verification details
-below the table for the register heading, period evidence, source payslip
-differences, and links to pending loan labels. A hold remains visible with
-the section closed. Employee details retain their source and review notes.
+In the historical V/W/X layout the preview uses EML for V and GFAL for X.
+The source labels and amounts stay in the preview data. If the register says
+Policy, opening that employee shows a reminder to confirm the classification
+against the GSIS record before issuing. A conflicting tab, nonzero W entry
+or calculation issue still requires review. Imports retain their checks.
