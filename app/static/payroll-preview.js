@@ -283,34 +283,37 @@ async function loadHistory(){
   }
   finally{if(serial===archiveGeneration)archivePending=null;}
 }
-function salaryPanel(row,data){
-  const check=row.salary_check, section=node("section",null,"salary-review");
-  const source="SG "+(row.sg??"—")+" · Step "+(row.step??"—");
-  const cells=[row.sg_cell,row.step_cell].filter(Boolean).join(" / ");
-  const rate=check.expected==null?"Rate unavailable":fmt(check.expected);
-  const label=check.year===2026?"DBM NBC 601":"EO 64";
-  const outcome={match:"Basic pay matches",difference:"Check basic pay",incomplete:"Incomplete row",
-    unavailable:"Schedule unavailable",invalid:"Check grade and step"}[check.status];
-  const panel=node("div"), summary=node("h3"), timeline=node("ol"), message=node("p");
-  section.append(node("strong",source),node("span",outcome,"salary-outcome"),panel);
-  panel.append(node("p",[label+" · "+check.year,rate,cells,"Source row "+row.source_row].filter(Boolean).join(" · ")));
-  for(const item of row.legacy_sg){
-    panel.append(node("p","Legacy reference "+item.cell+" · "+(item.sg==null?"Check original cell":"SG "+item.sg),"salary-legacy"));
-  }
-  message.setAttribute("role","status");
-  function refresh(){
-    const items=row.salary_history||[];
-    summary.textContent="Salary history ("+items.length+")";
-    timeline.replaceChildren();
+function salaryPanel(row,data,identity){
+  const section=node("section",null,"salary-review");
+  const items=row.salary_history||[];
+  if(items.length){
+    const timeline=node("ol");
     for(const item of items){
       const li=node("li"), future=item.effective.slice(0,7)>data.month;
       li.append(node("strong",item.effective+" · SG "+item.sg+" · Step "+item.step),
         node("span",item.reference+(future?" · After this period":"")));
       timeline.append(li);
     }
+    section.append(node("h3","Salary history"),timeline);
   }
-  refresh();
+  const message=node("span");
+  message.setAttribute("role","status");
+  const toggle=node("button","Record salary change","button outline");
+  toggle.type="button";
+  toggle.setAttribute("aria-expanded","false");
   const edit=node("form",null,"salary-form");
+  edit.id="payroll-salary-form";
+  edit.hidden=true;
+  toggle.setAttribute("aria-controls",edit.id);
+  toggle.addEventListener("click",()=>{
+    edit.hidden=!edit.hidden;
+    toggle.setAttribute("aria-expanded",String(!edit.hidden));
+    toggle.textContent=edit.hidden?"Record salary change":"Cancel";
+    message.textContent="";
+    if(edit.hidden)edit.reset();
+    else date.focus();
+  });
+  identity.append(message,toggle);
   edit.autocomplete="off";
   function field(title,type,attrs={}){
     const label=node("label",title), input=node("input");
@@ -331,7 +334,7 @@ function salaryPanel(row,data){
       reference:reference.value.trim(),month:data.month,workbook_sg:row.sg,workbook_step:row.step};
     if(!window.confirm("Save SG "+change.sg+", Step "+change.step+" for "+row.name+" ("+row.employee_no+") effective "+change.effective+"? This adds a permanent history entry."))return;
     const account=session,serial=generation;
-    submit.disabled=true;message.textContent="Saving…";
+    submit.disabled=toggle.disabled=true;message.textContent="Saving…";
     try{
       const saved=await api("/api/payroll/salary-history",{method:"POST",body:JSON.stringify(change)});
       if(session!==account||!allowed()||generation!==serial)return;
@@ -347,22 +350,14 @@ function salaryPanel(row,data){
       }
     }catch(e){
       if(session===account&&generation===serial&&q("payroll-detail-content").contains(section)){
+        message.textContent="";
         warn(e.message);
       }
     }
-    finally{submit.disabled=false;}
+    finally{submit.disabled=toggle.disabled=false;}
   });
-  panel.append(summary,timeline,node("h3","Record an approved change"),edit,message);
+  section.append(edit);
   return section;
-}
-function deductionCell(item,row){
-  if(item.cell)return item.cell;
-  // Earlier previews supply a numeric column and the worksheet row separately.
-  let name="";
-  for(let col=item.column;Number.isInteger(col)&&col>0;col=Math.floor((col-1)/26)){
-    name=String.fromCharCode(65+(col-1)%26)+name;
-  }
-  return name&&row.source_row?name+row.source_row:"column "+item.column;
 }
 function employeeIdentity(row,full=false){
   const identity=node("div",null,"register-identity");
@@ -371,10 +366,9 @@ function employeeIdentity(row,full=false){
   const copy=node("span",null,"payroll-name");
   copy.append(node("strong",row.name));
   if(full){
-    copy.append(node("span",row.position,"pay-position"));
     const meta=node("small",null,"pay-meta");
-    for(const text of ["Employee no. "+row.employee_no,"SG "+(row.sg??"—"),"Step "+(row.step??"—")]){
-      meta.append(node("span",text));
+    for(const text of ["Employee no. "+row.employee_no,row.position,"SG "+(row.sg??"—"),"Step "+(row.step??"—")]){
+      if(text)meta.append(node("span",text));
     }
     copy.append(meta);
   }
@@ -382,66 +376,20 @@ function employeeIdentity(row,full=false){
   return identity;
 }
 
-function sourceValue(item){
-  if(item.placeholder)return item.placeholder;
-  if(item.blank)return "Blank";
-  return fmt(item.amount);
-}
-
-function workbookValues(row){
-  const section=node("section",null,"pay-source");
-  section.append(node("h3","Payroll_ROI · Row "+row.source_row));
-  const table=node("table",null,"records-table profile-table pay-source-table");
-  table.setAttribute("aria-label","Payroll workbook amounts");
-  const heading=table.createTHead().insertRow();
-  for(const text of ["Cell","Workbook field","Value"]){
-    const th=node("th",text);
-    th.scope="col";
-    heading.append(th);
-  }
-  const rows=table.createTBody();
-  for(const item of row.workbook_items){
-    const tr=rows.insertRow();
-    tr.append(node("td",item.cell,"id-cell"),node("td",item.label),
-      node("td",sourceValue(item),item.blank?"pay-empty":null));
-  }
-  section.append(table);
-  return section;
-}
-
-function payStrip(row){
-  const strip=node("div",null,"pay-strip");
-  const cuts=row.cutoff_check;
-  for(const [label,value,cell] of [
-    ["Net salary",row.net],["First cutoff",row.first,cuts?.first_cell],
-    ["Second cutoff",row.second,cuts?.second_cell]
-  ]){
-    const block=node("div");
-    if(cell)block.title=cell;
-    block.append(node("span",label),node("strong",fmt(value)));
-    strip.append(block);
-  }
-  return strip;
-}
-
 function hasValue(value){
-  // Suppress only actual zeroes. Never turn an unavailable amount into zero.
+  // Only omit known zeroes. An unresolved amount still needs to be visible.
   return value==null||value===""||Number(value)!==0;
 }
 
-function payGroup(label,total,items,kind){
-  const group=node("section",null,"pay-group pay-"+kind);
-  const heading=node("h3"), icon=node("span",kind==="income"?"+":"−","pay-sign");
-  icon.setAttribute("aria-hidden","true");
-  heading.append(icon,node("span",label),node("strong",fmt(total)));
+function payGroup(label,total,items){
+  const group=node("section",null,"pay-group");
+  const heading=node("h3",label);
+  heading.append(node("strong",fmt(total)));
   group.append(heading);
   const lines=node("dl");
   for(const item of items){
     const entry=node("div");
-    if(item.cell)entry.title=item.cell;
-    const unresolved=item.amount==null&&!item.placeholder;
-    const cell=unresolved&&item.cell?" ("+item.cell+")":"";
-    entry.append(node("dt",item.label+cell),node("dd",sourceValue(item)));
+    entry.append(node("dt",item.label),node("dd",item.placeholder||fmt(item.amount)));
     lines.append(entry);
   }
   if(items.length)group.append(lines);
@@ -449,76 +397,58 @@ function payGroup(label,total,items,kind){
 }
 
 function breakdown(row){
-  const panel=node("div",null,"pay-overview");
   const grid=node("div",null,"pay-groups");
   const earnings=["Basic salary","LWOP","Adjusted salary","RA","TA","PERA"]
-    .map((label,index)=>({label,amount:index===0?row.basic:row.earnings[index],cell:row.workbook_items?.[index]?.cell}))
+    .map((label,index)=>({label,amount:index===0?row.basic:row.earnings[index]}))
     .filter(item=>hasValue(item.amount));
   const deductions=row.deduction_items
     .filter(item=>!item.blank&&(item.placeholder||hasValue(item.amount)))
-    .map(item=>({...item,label:item.template_label||item.label,cell:deductionCell(item,row)}));
-  const income=payGroup("Earnings",row.gross,earnings,"income");
-  if(hasValue(row.refund)){
-    const refund=node("div",null,"pay-refund");
-    refund.append(node("span","Refund"),node("strong",fmt(row.refund)));
-    income.append(refund);
-  }
-  grid.append(income,payGroup("Deductions",row.deductions,deductions,"withheld"));
-  panel.append(payStrip(row),grid);
-  return panel;
+    .map(item=>({...item,label:item.classification_pending?item.label:(item.template_label||item.label)}));
+  const payouts=[{label:"First cutoff",amount:row.first},{label:"Second cutoff",amount:row.second}];
+  if(hasValue(row.refund))payouts.push({label:"Refund",amount:row.refund});
+  // A different amount due needs review. Avoid repeating net salary on matched rows.
+  if(row.due!==undefined&&row.due!==row.net)payouts.push({label:"Net amount due",amount:row.due});
+  grid.append(payGroup("Gross pay",row.gross,earnings),payGroup("Deductions",row.deductions,deductions),
+    payGroup("Net salary",row.net,payouts));
+  return grid;
+}
+
+// Keep the original diagnostic text in the API. Use field names in the review toast.
+function reviewMessage(message){
+  return message
+    .replace(/^Cutoffs [A-Z]+\d+ \+ [A-Z]+\d+/,"Combined cutoffs")
+    .replace(/^Check [A-Z]+\d+ against the selected period/,"Check the workbook heading against the selected period")
+    .replace(/^Multiple period references \([^)]+\)/,"Multiple period references")
+    .replace(/^Check [A-Z]+\d+ separately\. The historical GFAL line uses [A-Z]+\d+\./,"Verify the first GFAL amount separately. The historical payslip uses the second GFAL amount.")
+    .replace(/^Check [A-Z]+\d+(?= against the payslip|\. No unique payslip)/,"Check the GSIS deduction")
+    .replace(/^[A-Z]+\d+ differs from the/,"Basic pay differs from the")
+    .replace(/ at [A-Z]+\d+\./g,".")
+    .replace(/ \([A-Z]+\d+\)/g,"");
 }
 
 function details(row,data,saved=false){
   if(!allowed())return;
-  const previousScroll=saved?body.scrollTop:0;
   if(!saved){
-    selected={row,index:data.rows.indexOf(row),top:registerScroll.scrollTop,left:registerScroll.scrollLeft,view:"pay"};
+    selected={row,index:data.rows.indexOf(row),top:registerScroll.scrollTop,left:registerScroll.scrollLeft};
   }
   clearPayrollToast();
   const identity=node("div",null,"employee-name-cell payroll-person");
   identity.append(employeeIdentity(row,true));
   period.textContent=monthLabel(data.month);
-  const nav=node("div",null,"pay-switch");
-  nav.setAttribute("role","group");
-  nav.setAttribute("aria-label","Employee payroll view");
-  identity.append(nav);
-  body.replaceChildren(identity);
-
-  const views=[];
-  function show(key){
-    selected.view=key;
-    for(const view of views){
-      const active=view.key===key;
-      view.button.setAttribute("aria-pressed",String(active));
-      view.panel.hidden=!active;
-    }
-  }
-  function add(key,label,panel){
-    panel.id="payroll-view-"+key;
-    const button=node("button",label);
-    button.type="button";
-    button.setAttribute("aria-controls",panel.id);
-    button.addEventListener("click",()=>show(key));
-    views.push({key,button,panel});
-    nav.append(button);
-    body.append(panel);
-  }
-  add("pay","Pay breakdown",breakdown(row));
-  if(row.workbook_items?.length)add("source","Workbook values",workbookValues(row));
+  body.replaceChildren(identity,breakdown(row));
   if(row.salary_check){
-    const history=salaryPanel(row,data);
-    if(saved)history.querySelector('[role="status"]').textContent="Salary record saved.";
-    add("history","Salary history",history);
+    body.append(salaryPanel(row,data,identity));
+    if(saved)identity.querySelector('[role="status"]').textContent="Salary record saved.";
   }
-  show(selected.view);
   result.hidden=true;
   detailPage.hidden=false;
-  body.scrollTop=previousScroll;
-  const target=saved?views.find(view=>view.key===selected.view).button:back;
+  body.scrollTop=0;
+  const target=saved?identity.querySelector("button"):back;
   target.focus({preventScroll:true});
-  const alerts=[...(row.review_details??row.issues)];
-  const loan=row.deduction_items.find(item=>item.classification_pending);
-  if(loan&&!saved)alerts.push(loan.cell+" is labelled Policy in the register and EML on the template. Confirm the loan type before issuing.");
+  const alerts=(row.review_details??row.issues).map(reviewMessage);
+  if(!saved&&row.deduction_items.some(item=>item.classification_pending)){
+    alerts.push("The register says GSIS Policy and the payslip says EML. Confirm the loan type before issuing.");
+  }
   if(alerts.length)warn(alerts.join(" "));
 }
 function registerWarning(data){
@@ -527,7 +457,7 @@ function registerWarning(data){
     const reason=data.warnings?.[0]||n+(n===1?" source amount requires":" source amounts require")+" verification.";
     return reason.includes("on hold")?reason:"Payslips on hold. "+reason;
   }
-  if(data.warnings?.length)return data.warnings.join(" ");
+  if(data.warnings?.length)return data.warnings.map(reviewMessage).join(" ");
   if(data.review_count)return data.review_count+(data.review_count===1?" employee needs":" employees need")+" review. Select Review for details.";
   const gaps=data.period_evidence?.cutoff_gaps;
   if(gaps)return "Check the cutoffs on "+gaps+(gaps===1?" original payslip":" original payslips")+" before reissuing. The register uses both cutoff columns.";
@@ -541,7 +471,6 @@ function render(data,background=false){
     employee.append(employeeIdentity(row));
     tr.append(employee);
     const sg=node("td",String(row.sg??"—"));
-    if(row.sg_cell)sg.title="Workbook SG · "+row.sg_cell;
     tr.append(sg);
     for(const val of [row.step??"—",...["basic","gross","deductions","net","first","second"].map(k=>fmt(row[k]))])tr.append(node("td",String(val)));
     const action=node("td",null,"directory-action-cell"),button=node("button",row.issues.length?"Review":"View","button row-action admin-aja-review-action");button.type="button";button.dataset.actionKind=row.issues.length?"review":"view";button.addEventListener("click",()=>details(row,data));action.append(button);tr.append(action);tbody.append(tr);
