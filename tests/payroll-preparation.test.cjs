@@ -79,11 +79,9 @@ test("Review is a same-page step before rendering; close preview returns to prep
   assert.doesNotMatch(preparation.textContent,/Validation|Salary matches schedule|Payroll totals balanced/);
   assert.ok(preparation.querySelector(".payroll-earnings-heading"));
   assert.ok(preparation.querySelector(".payroll-deduction-heading"));
-  const rate=preparation.querySelector(".payroll-rate-trigger");
-  const rateDetail=preparation.querySelector(".payroll-rate-detail");
-  assert.equal(rateDetail.hidden,true);
-  rate.click();assert.equal(rateDetail.hidden,false);
-  rate.click();assert.equal(rateDetail.hidden,true);
+  assert.match(preparation.querySelector(".payroll-rate-status").textContent,/Matches schedule/);
+  assert.equal(preparation.querySelector(".payroll-rate-detail"),null);
+  assert.doesNotMatch(preparation.textContent,/Scheduled:|Imported:/);
   assert.match(preparation.textContent,/Net pay 88.9%.*Deductions 11.1%/);
   assert.match(preparation.textContent,/BIR Tax.*-/);
   assert.doesNotMatch(preparation.textContent,/Unused loan/);
@@ -101,6 +99,8 @@ test("Review is a same-page step before rendering; close preview returns to prep
   preparation.querySelector("#payroll-prepare-preview").click();
   assert.equal(calls.slips,1);
   assert.equal(detailPage.open,true);
+  assert.equal(ctx.zoomMode,"manual");
+  assert.equal(ctx.zoomScale,.75);
   assert.equal(detailPage.textContent.includes("Record salary change"),false);
   ctx.backToRegister();
   assert.equal(detailPage.open,false);
@@ -155,7 +155,18 @@ test("Optional approved salary record does not rewrite workbook values",async ()
   assert.match(form.textContent,/correct and re-import the Accounting workbook/);
   const inputs=form.all().filter(el=>el.tag==="input");
   assert.equal(inputs.length,2);
-  ["15","1"].forEach((value,i)=>inputs[i].value=value);
+  const submit=form.querySelector("#payroll-salary-save");
+  assert.equal(submit.disabled,true);
+  await form.events.submit({preventDefault(){}});
+  assert.equal(calls.posts.length,0);
+  inputs[0].value="15";inputs[0].events.input();
+  assert.equal(submit.disabled,false);
+  inputs[0].value="11";inputs[0].events.input();
+  assert.equal(submit.disabled,true);
+  inputs[0].value="33";inputs[1].value="3";inputs[1].events.input();
+  assert.equal(submit.disabled,true);
+  inputs[0].value="15";inputs[1].value="1";inputs[1].events.input();
+  assert.equal(submit.disabled,false);
   const save=form.events.submit({preventDefault(){}});
   assert.equal(calls.posts.length,1);
   assert.equal(calls.posts[0].body.workbook_sg,11);
@@ -224,4 +235,18 @@ test("Progress tracks the exact balanced net amount, without a marker for zero n
   ctx.openPreparation(row,data);
   assert.equal(fill().attrs.style,"--payroll-net-share:100%");
   assert.equal(fill().attrs["data-empty"],undefined);
+});
+
+test("Adjustment starts from the recorded grade when it differs from the workbook",()=>{
+  const {row,data,ctx,preparation}=setup();
+  row.salary_history=[{effective:"2027-01-01",sg:19,step:1,reference:"Future"},
+    {effective:"2026-11-01",sg:14,step:2,reference:"Approved"}];
+  ctx.openPreparation(row,data);
+  preparation.querySelector("#payroll-salary-change").click();
+  const form=preparation.querySelector("#payroll-salary-form");
+  const [grade,step]=form.all().filter(e=>e.tag==="input");
+  assert.equal(grade.value,"14");assert.equal(step.value,"2");
+  assert.equal(form.querySelector("#payroll-salary-save").disabled,true);
+  step.value="3";step.events.input();
+  assert.equal(form.querySelector("#payroll-salary-save").disabled,false);
 });

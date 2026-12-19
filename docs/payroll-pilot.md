@@ -85,7 +85,10 @@ review. Confirm conflicting period headings against the authorized register.
 Open View or Review in the monthly register. Select Adjust
 when an authorized grade or step changes. Existing records are available under
 Salary records. Check the payroll employee number,
-enter the approved grade and step, and save. The effective date defaults to the
+enter the approved grade and step, and save. Save is available only when a valid
+grade or step differs from the current record (or imported grade and step if there
+is no applicable recorded salary). Unchanged adjustments are rejected without
+creating history. The effective date defaults to the
 first day of the selected payroll month; the source is recorded as payroll review.
 Only use this dialog for approved full-month changes; partial-month changes require
 manual review of the authorized source. Each entry is permanent and records the admin ID and UTC timestamp.

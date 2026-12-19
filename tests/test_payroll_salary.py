@@ -108,6 +108,21 @@ class SalaryHistoryTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/payroll/salary-history", json=payload,
                                          headers={"X-CSRF-Token": "test"}).status_code, 409)
 
+    def test_unchanged_adjustment_creates_no_record(self):
+        payload = {key: value for key, value in self.payload.items()
+                   if key not in ("effective", "reference")}
+        post = lambda values: self.client.post("/api/payroll/salary-history", json=values,
+                                               headers={"X-CSRF-Token":"test"})
+        self.assertEqual(post(payload).status_code, 409)
+        with closing(connect()) as con:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM payroll_salary_changes").fetchone()[0], 0)
+        self.assertEqual(post({**payload, "step":2}).status_code, 201)
+        # Recorded grade/step, rather than a stale workbook, is now the baseline.
+        self.assertEqual(post({**payload, "month":"2027-01", "step":2}).status_code, 409)
+        self.assertEqual(post({**payload, "month":"2027-01", "step":1}).status_code, 201)
+        with closing(connect()) as con:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM payroll_salary_changes").fetchone()[0], 2)
+
     def test_read_only_preview_preserves_employee_and_amounts(self):
         self.assertEqual(self.save().status_code, 201)
         initialize()

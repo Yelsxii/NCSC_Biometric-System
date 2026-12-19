@@ -91,12 +91,14 @@ const holdMessage=node("p",null,"payroll-print-hold");
 holdMessage.hidden=true;holdMessage.setAttribute("role","status");
 settings.append(holdMessage);
 const standardWidth=210/25.4*96,standardHeight=297/25.4*96;
-let selected=null,slipReady=false,exporting=false,zoomMode="fit",zoomScale=1,paperWidth=standardWidth,paperHeight=standardHeight;
+let selected=null,slipReady=false,exporting=false,zoomMode="manual",zoomScale=.75,paperWidth=standardWidth,paperHeight=standardHeight;
 let slipSequence=0,slipController=null,slipPdf=null;
 function updateSlipZoom(){
   if(!selected||!detailPage.open)return;
   if(zoomMode==="fit"){
-    zoomScale=Math.max(.15,Math.min(1,(stage.clientWidth-32)/paperWidth,(stage.clientHeight-74)/paperHeight));
+    const style=getComputedStyle(stage),px=v=>parseFloat(v)||0;
+    const width=stage.clientWidth-px(style.paddingLeft)-px(style.paddingRight),height=stage.clientHeight-px(style.paddingTop)-px(style.paddingBottom);
+    if(width>0&&height>0)zoomScale=Math.max(.12,Math.min(1,width/paperWidth,height/paperHeight));
   }
   canvas.style.width=paperWidth*zoomScale+"px";
   canvas.style.height=paperHeight*zoomScale+"px";
@@ -104,12 +106,12 @@ function updateSlipZoom(){
   frame.style.height=paperHeight*zoomScale+"px";
   zoomValue.textContent=Math.round(zoomScale*100)+"%";
   zoomFit.setAttribute("aria-pressed",String(zoomMode==="fit"));
-  zoomOut.disabled=zoomScale<=.15;
+  zoomOut.disabled=zoomScale<=.12;
   zoomIn.disabled=zoomScale>=2;
 }
 function zoomSlip(direction){
   zoomMode=direction?"manual":"fit";
-  if(direction)zoomScale=Math.max(.15,Math.min(2,Math.round((zoomScale+direction*.15)*100)/100));
+  if(direction)zoomScale=Math.max(.12,Math.min(2,Math.round((zoomScale+direction*.15)*100)/100));
   updateSlipZoom();
 }
 zoomOut.addEventListener("click",()=>zoomSlip(-1));
@@ -184,7 +186,7 @@ async function requestSlip(){
   }catch(e){if(valid()&&e.name!=="AbortError")slipFailure(e,current,serial);}
   finally{if(serial===slipSequence)slipController=null;}
 }
-paperSelect.addEventListener("change",()=>{zoomMode="fit";void requestSlip();});
+paperSelect.addEventListener("change",()=>{void requestSlip();});
 frame.addEventListener("load",async ()=>{
   const current=selected,doc=frame.contentDocument,serial=slipSequence;
   if(!current||doc?.body?.dataset.slip!==String(serial))return;
@@ -410,6 +412,8 @@ async function loadHistory(){
 function salaryPanel(row,data){
   const section=node("section",null,"salary-review");
   const items=row.salary_history||[];
+  const effective=data.month+"-01";
+  const baseline=items.find(item=>item.effective<=effective)||row;
   const actions=node("div",null,"payroll-salary-actions");
   const message=node("span",null,"payroll-salary-status");
   message.setAttribute("role","status");
@@ -432,7 +436,8 @@ function salaryPanel(row,data){
   let historyToggle=null, records=null;
   toggle.addEventListener("click",()=>{
     if(!allowed()||preparing?.saving||dialog.open)return;
-    grade.value=String(row.sg??"");step.value=String(row.step??"");
+    grade.value=String(baseline.sg??"");step.value=String(baseline.step??"");
+    syncSaveState();
     error.hidden=true;error.textContent="";message.textContent="";
     dialog.showModal();grade.focus();
   });
@@ -474,13 +479,25 @@ function salaryPanel(row,data){
   }
   const grade=field("Salary grade","number",{min:1,max:33,step:1}), step=field("Step","number",{min:1,max:8,step:1});
   const cancel=node("button","Cancel","button outline");cancel.type="button";cancel.addEventListener("click",dismiss);
-  const submit=node("button","Save adjustment","button primary record-create-action");submit.type="submit";
+  const submit=node("button","Save adjustment","button primary");submit.type="submit";submit.id="payroll-salary-save";submit.disabled=true;
+  function canSave(){
+    const sg=Number(grade.value),st=Number(step.value);
+    return Number.isInteger(sg)&&sg>=1&&sg<=33&&Number.isInteger(st)&&st>=1&&st<=(sg===33?2:8)&&
+      (sg!==baseline.sg||st!==baseline.step);
+  }
+  function syncSaveState(){
+    step.max=Number(grade.value)===33?2:8;
+    submit.disabled=Boolean(preparing?.saving)||!canSave();
+  }
+  for(const input of [grade,step])for(const event of ["input","change"])input.addEventListener(event,()=>{error.hidden=true;error.textContent="";syncSaveState();});
   const footer=node("div",null,"app-dialog-footer");footer.append(cancel,submit);
-  body.append(fields,node("p","Effective "+data.month+"-01 (start of selected payroll month). For approved full-month changes only; correct and re-import the Accounting workbook before issuing the revised payslip.","payroll-salary-hint"),error);
+  body.append(fields);
+  if(baseline!==row&&(baseline.sg!==row.sg||baseline.step!==row.step))body.append(node("p","Based on the recorded salary grade and step.","payroll-salary-hint"));
+  body.append(node("p","Effective "+effective+" (start of selected payroll month). For approved full-month changes only; correct and re-import the Accounting workbook before issuing the revised payslip.","payroll-salary-hint"),error);
   edit.append(body,footer);dialog.append(head,edit);
   edit.addEventListener("submit",async event=>{
     event.preventDefault();
-    if(!dialog.open||!allowed()||submit.disabled||preparing?.row!==row||preparing?.data!==data)return;
+    if(!dialog.open||!allowed()||submit.disabled||!canSave()||preparing?.row!==row||preparing?.data!==data)return;
     const change={employee_no:row.employee_no,sg:Number(grade.value),step:Number(step.value),
       month:data.month,workbook_sg:row.sg,workbook_step:row.step};
     error.hidden=true;error.textContent="";
@@ -508,7 +525,7 @@ function salaryPanel(row,data){
         error.textContent=e.message;error.hidden=false;
       }
     }
-    finally{current.saving=false;submit.textContent="Save adjustment";submit.disabled=toggle.disabled=close.disabled=cancel.disabled=grade.disabled=step.disabled=false;if(historyToggle)historyToggle.disabled=false;if(preparing===current)syncPreparationActions();}
+    finally{current.saving=false;submit.textContent="Save adjustment";toggle.disabled=close.disabled=cancel.disabled=grade.disabled=step.disabled=false;if(historyToggle)historyToggle.disabled=false;syncSaveState();if(preparing===current)syncPreparationActions();}
   });
   section.append(dialog);if(records)section.append(records);
   return section;
@@ -629,14 +646,7 @@ function renderPreparation(saved=false){
     const metric=node("div",null,"payroll-prep-metric");
     const dd=node("dd");
     if(label==="Rate check"){
-      const trigger=node("button",value,"payroll-rate-trigger "+cls);
-      trigger.type="button";trigger.setAttribute("aria-expanded","false");trigger.setAttribute("aria-controls","payroll-rate-detail");
-      const detail=node("div",null,"payroll-rate-detail");detail.id="payroll-rate-detail";detail.hidden=true;
-      for(const [name,value] of [["Scheduled",salary.expected],["Imported",row.basic]]){
-        const line=node("div");line.append(node("span",name),node("strong",fmt(value)));detail.append(line);
-      }
-      trigger.addEventListener("click",()=>{detail.hidden=!detail.hidden;trigger.setAttribute("aria-expanded",String(!detail.hidden));});
-      dd.append(trigger,detail);
+      dd.append(node("span",value,"payroll-rate-status "+cls));
     }else dd.append(node("span",value,cls));
     metric.append(node("dt",label),dd);metrics.append(metric);
   }
@@ -763,7 +773,7 @@ function renderPreparation(saved=false){
 function details(row,data){
   if(!allowed()||preparing?.row!==row||preparing?.data!==data||preparing.saving)return;
   selected={row,data,index:preparing.index,top:preparing.top,left:preparing.left};
-  zoomMode="fit";paperSelect.value="a4";
+  zoomMode="manual";zoomScale=.75;paperSelect.value="a4";
   selected.hold="";
   clearPayrollToast();
   title.textContent=row.name;

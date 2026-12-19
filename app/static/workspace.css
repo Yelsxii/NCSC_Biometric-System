@@ -1253,21 +1253,21 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 #profile-dialog .profile-form-grid input[aria-invalid=true],#profile-dialog .profile-form-grid select[aria-invalid=true],#profile-dialog .profile-select-trigger[aria-invalid=true]{border-color:#d36b83;background:#fff5f7}
 #profile-dialog .profile-form-grid input[aria-invalid=true]:focus,#profile-dialog .profile-form-grid select[aria-invalid=true]:focus,#profile-dialog .profile-select-trigger[aria-invalid=true]:focus-visible{border-color:#c44d69;box-shadow:0 0 0 2px #c44d6918;outline:0}
 #profile-dialog .form-error{color:#b32638;background:#fbe2e7;font-size:11px;line-height:1.5}
-#profile-dialog .app-dialog-footer{display:flex;justify-content:flex-end;padding:9px 16px;gap:9px;background:#f8faff;border-top:1px solid #e8edf6;flex-shrink:0}
-:is(#profile-dialog,#wc-holiday-details) .app-dialog-footer .button{height:33px;min-height:33px;padding:0 14px;border:0;border-radius:8px;font-size:11px;font-weight:650;text-decoration:none;box-shadow:none;transition:background-color .22s ease,color .22s ease,transform .22s ease,box-shadow .22s ease}
-:is(#profile-dialog,#wc-holiday-details) .app-dialog-footer .button.outline{background:#eaf0fa;color:#31588e}
-:is(#profile-dialog,#wc-holiday-details) .app-dialog-footer .button.outline:is(:hover,:focus-visible):not(:disabled){background:#dbe7fa;color:#244b9a;transform:translateY(-1px)}
-#profile-dialog #save-profile{background:#244b9a;color:#fff}
-#profile-dialog #save-profile:is(:hover,:focus-visible):not(:disabled){background:#173b83;transform:translateY(-1px);box-shadow:0 3px 8px #244b9a22}
+:is(#profile-dialog,#payroll-salary-dialog) .app-dialog-footer{display:flex;justify-content:flex-end;padding:9px 16px;gap:9px;background:#f8faff;border-top:1px solid #e8edf6;flex-shrink:0}
+:is(#profile-dialog,#wc-holiday-details,#payroll-salary-dialog) .app-dialog-footer .button{height:33px;min-height:33px;padding:0 14px;border:0;border-radius:8px;font-size:11px;font-weight:650;text-decoration:none;box-shadow:none;transition:background-color .22s ease,color .22s ease,transform .22s ease,box-shadow .22s ease}
+:is(#profile-dialog,#wc-holiday-details,#payroll-salary-dialog) .app-dialog-footer .button.outline{background:#eaf0fa;color:#31588e}
+:is(#profile-dialog,#wc-holiday-details,#payroll-salary-dialog) .app-dialog-footer .button.outline:is(:hover,:focus-visible):not(:disabled){background:#dbe7fa;color:#244b9a;transform:translateY(-1px)}
+:is(#profile-dialog #save-profile,#payroll-salary-dialog #payroll-salary-save){background:#244b9a;color:#fff}
+:is(#profile-dialog #save-profile,#payroll-salary-dialog #payroll-salary-save):is(:hover,:focus-visible):not(:disabled){background:#173b83;transform:translateY(-1px);box-shadow:0 3px 8px #244b9a22}
 #profile-dialog[data-profile-mode="register"] #save-profile{background:var(--app-blue)}
 #profile-dialog[data-profile-mode="register"] #save-profile:is(:hover,:focus-visible):not(:disabled){background:#223ba8}
-:is(#profile-dialog,#wc-holiday-details) .app-dialog-footer .button:not(:disabled):active{transform:scale(.98)}
-:is(#profile-dialog,#wc-holiday-details) .app-dialog-footer .button:focus-visible{outline:2px solid #7095d1;outline-offset:2px}
-#profile-dialog #save-profile:disabled{background:#e1e8f3;color:#8293b0;opacity:1;cursor:not-allowed;box-shadow:none;transform:none}
+:is(#profile-dialog,#wc-holiday-details,#payroll-salary-dialog) .app-dialog-footer .button:not(:disabled):active{transform:scale(.98)}
+:is(#profile-dialog,#wc-holiday-details,#payroll-salary-dialog) .app-dialog-footer .button:focus-visible{outline:2px solid #7095d1;outline-offset:2px}
+:is(#profile-dialog #save-profile,#payroll-salary-dialog #payroll-salary-save):disabled{background:#e1e8f3;color:#8293b0;opacity:1;cursor:not-allowed;box-shadow:none;transform:none}
 @media(max-width:480px){#profile-dialog .app-dialog-head,#profile-dialog .app-dialog-body,#profile-dialog .app-dialog-footer{padding-inline:13px}#profile-dialog .profile-form-grid{gap:8px 9px}}
 @media(max-height:500px){#profile-dialog .profile-hero-art{width:65px;height:44px}#profile-dialog>form{max-height:calc(100dvh - 90px)}}
 @media(max-width:350px){#profile-dialog .profile-form-grid{grid-template-columns:minmax(0,1fr)}#profile-dialog .profile-spacer{display:none}}
-@media(prefers-reduced-motion:reduce){#profile-dialog :is(.profile-close,.app-dialog-footer .button,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button){transition:none;transform:none!important}}
+@media(prefers-reduced-motion:reduce){:is(#profile-dialog,#payroll-salary-dialog) :is(.profile-close,.app-dialog-footer .button,.profile-select-trigger svg,.profile-select-menu,.profile-select-menu button){transition:none;transform:none!important}}
 
 /* Employee archive confirmation and reversible five-second notification. */
 :is(#profile-archive-dialog,#leave-cancel-dialog,#leave-defer-dialog,#filing-void-request-dialog){--confirm-accent:var(--filing-danger);--confirm-hover:var(--filing-danger-hover);--confirm-soft:#fff3f5;--confirm-content-inset:13px;width:min(330px,calc(100vw - 24px));height:fit-content;max-height:calc(100dvh - 24px);border:1px solid #fff;border-radius:16px;background:#fff;box-shadow:0 18px 64px #17254e25;overflow:hidden}

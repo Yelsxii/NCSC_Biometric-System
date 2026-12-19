@@ -84,6 +84,21 @@ def salary_router(require_payroll, require_csrf):
         if monthly_rate(int(effective[:4]), change.sg, change.step) is None:
             raise HTTPException(422, "No salary schedule for this effective date.")
         with closing(connect()) as con, con:
+            # Serialize the comparison and insertion. An unchanged adjustment
+            # must never leave a history row, even if the client skips its guard.
+            con.execute("BEGIN IMMEDIATE")
+            records = history(con, change.employee_no)
+            baseline = next((item for item in records if item["effective"] <= effective), None)
+            if baseline is not None:
+                previous = (baseline["sg"], baseline["step"])
+            elif change.effective is None or change.reference is None:
+                previous = (change.workbook_sg, change.workbook_step)
+            else:
+                # A dated, documented initial history entry may describe the
+                # approved salary already reflected in the workbook.
+                previous = None
+            if previous == (change.sg, change.step):
+                raise HTTPException(409, "Salary grade and step are unchanged. No adjustment was recorded.")
             cursor = con.execute("""
                 INSERT INTO payroll_salary_changes(employee_key, effective, sg, step, reference, recorded_by)
                 VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(employee_key,effective) DO NOTHING
