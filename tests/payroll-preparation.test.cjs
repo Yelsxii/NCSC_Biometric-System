@@ -276,3 +276,24 @@ test("A workbook-period mismatch stays actionable in a compact collapsed warning
   assert.match(checks.textContent,/Check the workbook heading against the selected period/);
   assert.ok(checks.querySelector("#payroll-correct-source"));
 });
+
+test("Each employee review starts at the aligned scroll origin; zero rows remain readable",()=>{
+  const {row,data,ctx,preparation}=setup();
+  row.deduction_items.push({label:"QA Loan",amount:"0.00"});
+  preparation.scrollTop=190;preparation.scrollLeft=7;
+  ctx.openPreparation(row,data);
+  const left=preparation.querySelector(".payroll-prep-left"),pay=preparation.querySelector(".payroll-prep-paycard");
+  assert.equal(preparation.scrollTop,0);
+  assert.equal(preparation.scrollLeft,0);
+  assert.equal(left.scrollTop,0);
+  assert.equal(pay.scrollTop,0);
+  assert.match(preparation.querySelector(".payroll-ledger-zero").textContent,/QA Loan/);
+  assert.ok(preparation.querySelector(".payroll-ledger-label"));
+  left.scrollTop=190;
+  ctx.backToEmployeeList();
+  ctx.openPreparation(row,data);
+  assert.equal(preparation.querySelector(".payroll-prep-left").scrollTop,0);
+  const css=fs.readFileSync(path.join(__dirname,"../app/static/payroll-preview.css"),"utf8");
+  assert.doesNotMatch(css,/payroll-prep-paycard[^\n]*position:sticky/);
+  assert.match(css,/payroll-prep-left\{[^}]*overflow-y:auto/);
+});

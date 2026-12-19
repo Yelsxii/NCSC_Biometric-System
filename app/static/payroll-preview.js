@@ -620,6 +620,10 @@ function openPreparation(row,data){
   if(!allowed()||activeSource?.data!==data||preparing?.saving)return;
   preparing={row,data,index:data.rows.indexOf(row),top:registerScroll.scrollTop,left:registerScroll.scrollLeft,saving:false};
   clearPayrollToast();renderPreparation();
+  // Each employee starts at the top, including after reviewing a long ledger.
+  for(const pane of [preparation,preparation.querySelector(".payroll-prep-left"),preparation.querySelector(".payroll-prep-paycard")]){
+    if(pane){pane.scrollTop=0;pane.scrollLeft=0;}
+  }
   preparation.focus({preventScroll:true});
   const alerts=preparationAlerts(row,data);
   if(alerts.length)warn(reviewMessage(alerts[0]));
@@ -745,7 +749,8 @@ function renderPreparation(saved=false){
     const rows=entries.map(item=>{
       const [label,value,zero,extra]=isDeduction?[item.label,prepAmount(item),item.amount!=null&&Number(item.amount)===0,item]:
         [item[0],item[1],Number(String(item[1]).replace(/[^0-9.-]/g,""))===0,null];
-      const line=node("div",null,"payroll-ledger-row");line.append(node("span",label),node("strong",value));
+      const line=node("div",null,"payroll-ledger-row"+(zero?" payroll-ledger-zero":""));line.append(node("span",label,"payroll-ledger-label"),node("strong",value));
+      if(extra?.cell)line.setAttribute("title",label+" · Source cell "+extra.cell);
       if(extra?.new_column)line.append(node("em","New","payroll-new-deduction"));
       body.append(line);return {line,zero};
     });
@@ -765,7 +770,8 @@ function renderPreparation(saved=false){
   });
   const employee=node("div",null,"payroll-prep-employee");employee.append(head,salaryGroup);
   preparation.replaceChildren();
-  const left=node("div",null,"payroll-prep-left");left.append(employee,lines);
+  const left=node("div",null,"payroll-prep-left");left.setAttribute("role","region");left.setAttribute("aria-label","Employee information and payroll breakdown");left.tabIndex=0;left.append(employee,lines);
+  pay.setAttribute("aria-label","Payroll review");
   // The review stays beside the entire employee and payroll breakdown surface.
   groups.append(left,pay);
   preparation.append(groups);

@@ -1085,9 +1085,9 @@ dialog.app-dialog[open]::backdrop,#dtr-preview-dialog[open]::backdrop{
 @media(prefers-reduced-motion:reduce){.workspace :is(#attendance-register-panel,#employee-profile-panel,#aja-filings-panel,#leave-credit-register) :is(.attendance-directory,.profile-table) :is(.department-name,.department-code,.id-cell,.live-last-update.has-update,.live-status){transition:none}}
 
 /* Directory scrolling replaces pagination; keep scrolling affordances consistent. */
-.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .table-wrap,.workspace #payroll-panel .payroll-preparation{scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
-.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .table-wrap::-webkit-scrollbar,.workspace #payroll-panel .payroll-preparation::-webkit-scrollbar{display:block;width:6px;height:6px}
-.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .table-wrap::-webkit-scrollbar-thumb,.workspace #payroll-panel .payroll-preparation::-webkit-scrollbar-thumb{background:#b8c6dd;border-radius:999px}
+.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .table-wrap,.workspace #payroll-panel :is(.payroll-preparation,.payroll-prep-left,.payroll-prep-paycard){scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .table-wrap::-webkit-scrollbar,.workspace #payroll-panel :is(.payroll-preparation,.payroll-prep-left,.payroll-prep-paycard)::-webkit-scrollbar{display:block;width:6px;height:6px}
+.workspace :is(#employee-profile-panel,#aja-filings-panel,#admin-travel-panel,#employee-travel-panel,#leave-list-panel,#leave-credit-register,#payroll-panel) .table-wrap::-webkit-scrollbar-thumb,.workspace #payroll-panel :is(.payroll-preparation,.payroll-prep-left,.payroll-prep-paycard)::-webkit-scrollbar-thumb{background:#b8c6dd;border-radius:999px}
 .workspace #attendance-register-panel .live-status.live-pending{background:#e9edf4;color:#43566f}
 
 /* Separate action roles within the existing NCSC blue palette.

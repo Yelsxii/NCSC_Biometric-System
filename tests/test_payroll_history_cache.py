@@ -36,6 +36,19 @@ class ArchiveCacheTests(unittest.TestCase):
             self.assertEqual(parse.call_count, 2)
             self.assertEqual(changed["rows"][0]["net"], "29455.00")
 
+    def test_repeated_imports_never_replace_archived_workbook(self):
+        path = self.root / (self.month + ".xlsx")
+        path.write_bytes(self.raw)
+        qa = workbook_with_new_deduction()
+        with patch.dict(os.environ, PAYROLL_ARCHIVE_DIR=str(self.root)):
+            for _ in range(2):
+                result = archive.import_preview(qa, self.month)
+                self.assertFalse(result["stored"])
+                self.assertEqual(result["rows"][0]["net"], "29455.00")
+            self.assertEqual(path.read_bytes(), self.raw)
+            self.assertEqual(list(self.root.iterdir()), [path])
+            self.assertEqual(self.preview()["rows"][0]["net"], "29955.00")
+
     def test_evidence_content_change_invalidates_even_with_same_mtime_and_size(self):
         evidence = self.root / (self.month + ".payslips.json")
         evidence.write_text('{"version":0}', encoding="utf-8")
