@@ -1635,7 +1635,7 @@ with connect() as con:
       const exportButton=document.querySelector('#dtr-form-preview').getBoundingClientRect();
       const nameLine=document.querySelector('.sheet-name-line').getBoundingClientRect();
       const offset=document.querySelector('#offset-assessment-open').getBoundingClientRect();
-      return {offsetTop:offset.top,offsetLeft:offset.left,exportTop:exportButton.top,exportRight:exportButton.right,departmentLeft:department.left,departmentRight:department.right,categoryRight:category.right,exportLeft:exportButton.left,exportBottom:exportButton.bottom,monthBottom:month.bottom,nameLineBottom:nameLine.bottom,nameLeft:name.left,monthLeft:month.left,backLeft:back.left,backRight:back.right,
+      return {offsetTop:offset.top,offsetLeft:offset.left,offsetRight:offset.right,exportTop:exportButton.top,exportLeft:exportButton.left,exportRight:exportButton.right,nameFontSize:getComputedStyle(document.querySelector('#detail-name')).fontSize,departmentLeft:department.left,departmentRight:department.right,categoryRight:category.right,exportLeft:exportButton.left,exportBottom:exportButton.bottom,monthBottom:month.bottom,nameLineBottom:nameLine.bottom,nameLeft:name.left,monthLeft:month.left,backLeft:back.left,backRight:back.right,
         categoryLeft:category.left,nameRight:name.right,categoryTop:category.top,nameTop:name.top,
         categoryRadius:getComputedStyle(document.querySelector('#detail-category .tag')).borderTopLeftRadius,
         monthHeight:month.height,backHeight:back.height,backBottom:back.bottom,
@@ -1655,7 +1655,8 @@ with connect() as con:
     assert.equal(await page.locator('.sheet-classification > #detail-category').count(),1);
     assert.equal(await page.locator('.sheet-classification > #detail-department').count(),1);
     assert.equal(await page.locator('.sheet-classification').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
-    assert.ok(headerAlignment.exportRight<=headerAlignment.offsetLeft && Math.abs(headerAlignment.exportTop-headerAlignment.offsetTop)<=2,'Export and overtime actions sit next to each other');
+    assert.ok(headerAlignment.offsetRight<=headerAlignment.exportLeft && Math.abs(headerAlignment.exportTop-headerAlignment.offsetTop)<=2,'Export DTR is rightmost beside overtime and offset');
+    assert.equal(headerAlignment.nameFontSize,'19px','Employee name keeps the shared typography');
     assert.ok(Math.abs(headerAlignment.exportBottom-headerAlignment.monthBottom)<=2,'Export aligns with the reporting month');
     assert.ok(headerAlignment.monthTop-headerAlignment.nameLineBottom<=20,'Month sits below the grouped employee identity');
     const departmentIndependent=await page.evaluate(()=>{
