@@ -94,6 +94,20 @@ class SalaryHistoryTests(unittest.TestCase):
         self.assertIn("during", history_check(rec, "2027-04", 16, 1))
         self.assertIn("2027-04-05", history_check(rec, "2027-05", 15, 1))
 
+    def test_month_defaults_without_manual_reference(self):
+        payload = {key: value for key, value in self.payload.items()
+                   if key not in ("effective", "reference")}
+        payload.update(sg=16)
+        response = self.client.post("/api/payroll/salary-history", json=payload,
+                                    headers={"X-CSRF-Token": "test"})
+        self.assertEqual(response.status_code, 201)
+        record = response.json()["records"][0]
+        self.assertEqual(record["effective"], "2026-12-01")
+        self.assertEqual(record["reference"], "Payroll review (2026-12)")
+        self.assertIn("Check the workbook", response.json()["history_issue"])
+        self.assertEqual(self.client.post("/api/payroll/salary-history", json=payload,
+                                         headers={"X-CSRF-Token": "test"}).status_code, 409)
+
     def test_read_only_preview_preserves_employee_and_amounts(self):
         self.assertEqual(self.save().status_code, 201)
         initialize()

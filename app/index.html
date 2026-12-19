@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#142650">
   <title>NCSC | Attendance Records</title>
   <link rel="stylesheet" href="/static/app.css">
-  <link rel="stylesheet" href="/static/workspace.css?v=employees-271-shared-refresh">
+  <link rel="stylesheet" href="/static/workspace.css?v=employees-272-shared-scroll">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-48">
-  <link rel="stylesheet" href="/static/dtr-preview.css?v=80-payroll-import-close">
-  <link rel="stylesheet" href="/static/leave-management.css?v=202-calendar-shared-picker">
+  <link rel="stylesheet" href="/static/dtr-preview.css?v=81-payroll-adjust-close">
+  <link rel="stylesheet" href="/static/leave-management.css?v=203-shared-adjust">
   <link rel="stylesheet" href="/static/picker-theme.css?v=24-payroll-shared-picker">
   <script src="/static/dtr-preview.js?v=26-rehabilitation" defer></script>
   <script src="/static/aja-archive-selection.js?v=7-travel-hr" defer></script>
@@ -23,8 +23,8 @@
   <script src="/static/work-calendar.js?v=19-responsive-filing" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=285-calendar-picker-host" defer></script>
-  <link rel="stylesheet" href="/static/payroll-preview.css?v=39-compact">
-  <script src="/static/payroll-preview.js?v=37-compact" defer></script>
+  <link rel="stylesheet" href="/static/payroll-preview.css?v=40-payroll-details">
+  <script src="/static/payroll-preview.js?v=38-payroll-details" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -285,7 +285,7 @@
   <div id="payroll-action-menu" popover="manual" role="group" aria-label="Payroll actions"><button type="button" id="payroll-menu-review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span>Review payroll</span></button><button type="button" id="payroll-menu-download"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg><span>Download</span></button></div>
   <dialog id="payroll-detail" class="app-dialog payroll-detail-dialog" aria-labelledby="payroll-detail-title"><div class="app-dialog-head"><div class="dialog-heading"><h2 id="payroll-detail-title">Employee reconciliation</h2></div><button type="button" class="preview-close" id="payroll-detail-close" aria-label="Close employee details"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="app-dialog-body" id="payroll-detail-content"></div><div class="app-dialog-footer"><button type="button" class="button outline" id="payroll-detail-back">Back</button></div></dialog>
   <dialog id="payroll-guide" class="app-dialog payroll-guide-dialog" aria-labelledby="payroll-guide-title"><div class="app-dialog-head"><div class="dialog-heading"><h2 id="payroll-guide-title">Payroll turnover guide</h2><p>Monthly payslip preparation</p></div><button type="button" class="preview-close" id="payroll-guide-close" aria-label="Close turnover guide"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="app-dialog-body">
-    <ol class="payroll-guide-steps"><li><strong>Receive the monthly workbook</strong><p>Obtain the Excel payroll file from the assigned Accounting personnel. Retain the original in the designated Drive folder.</p></li><li><strong>Prepare the payroll register</strong><p>In the manual workflow, open the Excel file in Google Sheets. Add Salary Grade after Step (column H) only if the SG column is missing. The SG after Step is the register grade. Open View or Review, then Salary history, to record an approved change and its effective date.</p></li><li><strong>Review employee records</strong><p>Check employee sheets, dates, earnings, deductions and both cutoff amounts. The system can preview the master register directly, without manually copying sheets.</p></li><li><strong>Prepare the individual payslips</strong><p>Until verified payslip generation is available in the system, follow the existing Google Sheets workflow to copy and update the individual employee sheets.</p></li><li><strong>Print and file</strong><p>Print two (2) copies after the authorized review. Give one to the employee and retain one signed at the back for filing.</p></li></ol>
+    <ol class="payroll-guide-steps"><li><strong>Receive the monthly workbook</strong><p>Obtain the Excel payroll file from the assigned Accounting personnel. Retain the original in the designated Drive folder.</p></li><li><strong>Prepare the payroll register</strong><p>In the manual workflow, open the Excel file in Google Sheets. Add Salary Grade after Step (column H) only if the SG column is missing. The SG after Step is the register grade. Open View or Review, then Adjust, to record an approved full-month salary change.</p></li><li><strong>Review employee records</strong><p>Check employee sheets, dates, earnings, deductions and both cutoff amounts. The system can preview the master register directly, without manually copying sheets.</p></li><li><strong>Prepare the individual payslips</strong><p>Until verified payslip generation is available in the system, follow the existing Google Sheets workflow to copy and update the individual employee sheets.</p></li><li><strong>Print and file</strong><p>Print two (2) copies after the authorized review. Give one to the employee and retain one signed at the back for filing.</p></li></ol>
     <div class="import-message"><span class="notice-icon">i</span><span>Official payslips must follow the existing procedure until automated generation is verified.</span></div>
   </div><div class="app-dialog-footer"><button type="button" class="button outline" id="payroll-guide-back">Close</button></div></dialog>
 </div></section>

@@ -40,14 +40,14 @@ Use fictional data in automated tests. Never upload actual salary workbooks to C
 Following the turnover guide, retain the original monthly workbook from
 Accounting, add SG directly after Step if missing, and verify the authorized
 current period and salary information. Import the prepared workbook. Select
-Prepare (or Review if flagged) in the employee table to see salary-rate checks,
+View (or Review if flagged) in the employee table to see salary-rate checks,
 earnings, deductions and both cutoff amounts in the register page. Correct the
 approved source outside the system and re-import it if necessary; no amount is
-automatically edited or recalculated. Select Preview payslip to open the shared
+automatically edited or recalculated. Select View payslip to open the shared
 print/download modal with A4 or Folio. A held document may be previewed, but
 printing and downloading remain disabled until the backend checks pass.
 The preparation page keeps the pay period beside the employee, allows entry to
-approved salary history through the grade or step, and displays long deduction
+approved salary history through the Adjust button, and displays long deduction
 lists alongside earnings with an optional hide-zero view. Hidden zero amounts
 remain in the source record and in the payslip's required fields.
 Print two copies only after authorized review, one for the employee and one
@@ -82,11 +82,13 @@ a future schedule. A rate match does not establish an appointment or confirm
 the source period. Partial pay, exceptions and mid-month changes need manual
 review. Confirm conflicting period headings against the authorized register.
 
-Open Prepare or Review in the monthly register. Select Record salary change
+Open View or Review in the monthly register. Select Adjust
 when an authorized grade or step changes. Existing records are available under
 Salary records. Check the payroll employee number,
-enter the approved effective date, grade, step and document reference, and
-confirm. Each entry is permanent and records the admin ID and UTC timestamp.
+enter the approved grade and step, and save. The effective date defaults to the
+first day of the selected payroll month; the source is recorded as payroll review.
+Only use this dialog for approved full-month changes; partial-month changes require
+manual review of the authorized source. Each entry is permanent and records the admin ID and UTC timestamp.
 The key is the payroll employee number with outer spaces and case ignored.
 Do not reuse an employee number. Duplicate dates are rejected. The latest
 entry effective by the start of the month is compared to that month's workbook.
@@ -147,7 +149,7 @@ by placing the complete set in the local folder. Keep evidence outside Git.
 
 The register opens directly to the employee table. Payroll warnings use the
 shared bottom-right notification, with unresolved amounts taking priority.
-Open Prepare or Review to check the employee's source information and get the
+Open View or Review to check the employee's source information and get the
 specific reason for any hold. A confirmed period
 with an older heading or a reconciled placeholder alone stays silent.
 Original payslip cutoff differences remain separate from register errors.

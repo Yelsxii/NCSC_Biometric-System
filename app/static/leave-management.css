@@ -1359,10 +1359,10 @@
 
 
 /* Compact exception editor inside the Sick Leave credit summary. */
-#leave-review-dialog .leave-adjust-trigger{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;min-height:25px;padding:4px 8px;border:0;border-radius:7px;background:rgba(125,164,218,.16);color:#315b98;font:600 11px/1.15 "Segoe UI",sans-serif;cursor:pointer;transition:background .18s,color .18s,transform .18s}
-#leave-review-dialog .leave-adjust-trigger svg{width:13px;height:13px;flex:none}
-#leave-review-dialog .leave-adjust-trigger:not(:disabled):is(:hover,:focus-visible),#leave-review-dialog .leave-adjust-trigger[data-expanded=true]{background:rgba(112,153,216,.25);color:#244b86}
-#leave-review-dialog .leave-adjust-trigger:not(:disabled):hover{transform:translateY(-1px)}
+:is(#leave-review-dialog,#payroll-panel) .leave-adjust-trigger{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;min-height:25px;padding:4px 8px;border:0;border-radius:7px;background:rgba(125,164,218,.16);color:#315b98;font:600 11px/1.15 "Segoe UI",sans-serif;cursor:pointer;transition:background .18s,color .18s,transform .18s}
+:is(#leave-review-dialog,#payroll-panel) .leave-adjust-trigger svg{width:13px;height:13px;flex:none}
+:is(#leave-review-dialog,#payroll-panel) .leave-adjust-trigger:not(:disabled):is(:hover,:focus-visible),:is(#leave-review-dialog,#payroll-panel) .leave-adjust-trigger[data-expanded=true]{background:rgba(112,153,216,.25);color:#244b86}
+:is(#leave-review-dialog,#payroll-panel) .leave-adjust-trigger:not(:disabled):hover{transform:translateY(-1px)}
 #leave-review-dialog .leave-adjust-panel{display:grid;gap:7px;min-width:0;margin-top:5px;padding-top:8px;border-top:1px solid rgba(146,164,189,.24);animation:leave-adjust-reveal .18s ease-out}
 @keyframes leave-adjust-reveal{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
 #leave-review-dialog .leave-adjust-top,#leave-review-dialog .leave-adjust-unused{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:11px;color:#52688a}
@@ -1375,7 +1375,7 @@
 #leave-review-dialog .leave-adjust-date{min-width:0;min-height:43px;display:grid;align-content:center;gap:3px;padding:6px;border:1px solid rgba(159,177,200,.24);border-radius:8px;background:rgba(228,234,243,.44);color:#718199;text-align:left;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
 #leave-review-dialog .leave-adjust-date[aria-pressed=true]{background:rgba(149,182,232,.23);border-color:rgba(112,153,216,.42);color:#284f85}
 #leave-review-dialog .leave-adjust-date:not(:disabled):hover{background:rgba(149,182,232,.34)}
-#leave-review-dialog .leave-adjust-date:focus-visible,#leave-review-dialog .leave-adjust-trigger:focus-visible{outline:2px solid #6385bd;outline-offset:1px}
+#leave-review-dialog .leave-adjust-date:focus-visible,:is(#leave-review-dialog,#payroll-panel) .leave-adjust-trigger:focus-visible{outline:2px solid #6385bd;outline-offset:1px}
 #leave-review-dialog .leave-adjust-date-top{display:flex;justify-content:space-between;align-items:center;gap:2px;font-size:10px;line-height:1.1}
 #leave-review-dialog .leave-adjust-date>strong{font-size:11px;line-height:1.2;font-weight:650;color:inherit;white-space:nowrap}
 #leave-review-dialog .leave-adjust-tick{width:12px;height:12px;display:grid;place-items:center;border:1px solid #a7b6ca;border-radius:50%;font-size:9px;line-height:1;color:transparent}
