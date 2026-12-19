@@ -209,7 +209,7 @@
   height:auto;min-height:38px;line-height:1.4;padding-block:7px;overflow-wrap:anywhere;
 }
 /* Compact salary verification and a single payment summary; no decorative cards. */
-#payroll-panel .payroll-preparation{flex:1;min-height:0;min-width:0;width:100%;max-width:1210px;box-sizing:border-box;margin-inline:auto;overflow:auto;scrollbar-width:thin;padding:5px 12px 18px;outline:none;container-type:inline-size}
+#payroll-panel .payroll-preparation{flex:1;min-height:0;min-width:0;width:100%;box-sizing:border-box;overflow:auto;scrollbar-width:thin;padding:8px 18px 22px;outline:none;container-type:inline-size;color:#192e4c}
 #payroll-panel .payroll-preparation[hidden],#payroll-panel .payroll-table-wrap[hidden]{display:none!important}
 #payroll-panel .payroll-prep-head{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid #ccd9e9;padding:9px 0 18px;margin-bottom:20px}
 #payroll-panel .payroll-prep-head .register-identity{min-width:0;align-items:center}
@@ -259,3 +259,62 @@
 @container(max-width:850px){#payroll-panel .payroll-prep-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}#payroll-panel .salary-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container(max-width:650px){#payroll-panel .payroll-prep-grid{grid-template-columns:minmax(0,1fr);gap:20px}#payroll-panel .payroll-prep-head{flex-wrap:wrap}#payroll-panel .payroll-prep-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#payroll-panel .payroll-prep-paycard{padding:16px}}
 #toast #payroll-warnings{display:block;max-height:30vh;overflow:auto;scrollbar-width:thin}
+/* Preparation follows the shared workspace palette and fills the available width. */
+#payroll-panel .payroll-prep-grid{grid-template-columns:minmax(0,2.12fr) minmax(245px,1fr);gap:18px;align-items:start}
+#payroll-panel .payroll-prep-left{min-width:0;display:grid;gap:15px}
+#payroll-panel .payroll-prep-employee,#payroll-panel .payroll-prep-lines,#payroll-panel .payroll-prep-paycard{background:#f4f8fc;border:1px solid #ccdbe9;border-radius:11px;min-width:0;overflow:hidden}
+#payroll-panel .payroll-prep-employee{padding:17px}
+#payroll-panel .payroll-prep-head{margin:0 0 14px;padding:0 0 15px;align-items:center}
+#payroll-panel .payroll-prep-period{display:grid;gap:4px;border-left:1px solid #d2dfeb;padding-left:17px;flex:none}
+#payroll-panel .payroll-prep-period span,#payroll-panel .payroll-prep-metric dt{font-size:11px;color:#60758a}
+#payroll-panel .payroll-prep-period strong{font-size:12px;color:#192e4c}
+#payroll-panel .payroll-prep-salary{padding:0;margin:0;border:0}
+#payroll-panel .payroll-prep-salary h3,#payroll-panel .payroll-prep-paycard h3,#payroll-panel .payroll-ledger-title h3,#payroll-panel .payroll-ledger-heading h3{color:#192e4c;font-size:14px;margin:0}
+#payroll-panel .payroll-prep-metrics{grid-template-columns:.7fr .6fr 1.2fr 1.15fr;gap:8px;margin-top:12px}
+#payroll-panel .payroll-prep-metric{padding:3px 9px 3px 0}
+#payroll-panel .payroll-prep-metric dd,#payroll-panel .payroll-prep-metric dd span{color:#192e4c;font-size:13px;font-weight:700}
+#payroll-panel .payroll-prep-metric dd .payroll-prep-match{color:#247c62}
+#payroll-panel .payroll-salary-inline,#payroll-panel .payroll-salary-edit-trigger,#payroll-panel .payroll-zero-toggle{border:0;background:none;color:#3655b1;cursor:pointer;padding:0;font:600 11px/1.5 "Segoe UI",Arial,sans-serif}
+#payroll-panel .payroll-salary-inline{font-size:14px;color:#192e4c}
+#payroll-panel :is(.payroll-salary-inline,.payroll-salary-edit-trigger,.payroll-zero-toggle):hover{text-decoration:underline}
+#payroll-panel :is(.payroll-salary-inline,.payroll-salary-edit-trigger,.payroll-zero-toggle):focus-visible{outline:2px solid #7295ce;outline-offset:3px}
+#payroll-panel .salary-review{margin-top:11px;gap:9px}
+#payroll-panel .salary-form{grid-template-columns:repeat(2,minmax(0,1fr));animation:payrollFormReveal .2s ease-out}
+@keyframes payrollFormReveal{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+#payroll-panel .payroll-prep-lines{display:block}
+#payroll-panel .payroll-ledger-title{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 17px}
+#payroll-panel .payroll-prep-ledger{display:grid;grid-template-columns:42% 58%;border-top:1px solid #ccdbe9}
+#payroll-panel .payroll-ledger-column{min-width:0}
+#payroll-panel .payroll-ledger-column+section{border-left:1px solid #ccdbe9}
+#payroll-panel .payroll-ledger-heading{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;background:#dce8f4;border-bottom:1px solid #ccdbe9;padding:14px}
+#payroll-panel .payroll-ledger-heading strong{display:block;margin-top:7px;color:#192e4c;font-size:20px;line-height:1.25;font-variant-numeric:tabular-nums}
+#payroll-panel .payroll-ledger-count{font-size:10px;color:#60758a;white-space:nowrap}
+#payroll-panel .payroll-ledger-body{padding:4px 14px}
+#payroll-panel .payroll-ledger-row{display:flex;align-items:baseline;gap:8px;padding:8px 0;border-bottom:1px solid #dce5ef;color:#435970;font-size:11px;line-height:1.45}
+#payroll-panel .payroll-ledger-row:last-child{border:0}
+#payroll-panel .payroll-ledger-row span{flex:1;min-width:0;overflow-wrap:anywhere}
+#payroll-panel .payroll-ledger-row strong{order:3;margin-left:auto;color:#192e4c;font-size:11px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+#payroll-panel .payroll-new-deduction{order:2;font:600 10px "Segoe UI",Arial,sans-serif;color:#8b5b20;background:#fbf0db;border-radius:7px;padding:2px 5px}
+#payroll-panel .payroll-new-confirm{display:flex;align-items:flex-start;gap:8px;border-top:1px solid #ccdbe9;background:#eef4fa;padding:13px 15px;color:#344e6a;font-size:11px;line-height:1.5}
+#payroll-panel .payroll-new-confirm input{flex:none;margin:2px 0 0;accent-color:#3655d5}
+#payroll-panel .payroll-prep-paycard{display:grid;gap:0;padding:17px;position:sticky;top:8px}
+#payroll-panel .payroll-prep-paycard>h3{padding-bottom:14px;border-bottom:1px solid #d2dfeb}
+#payroll-panel .payroll-net-total{padding:15px 0 9px;border:0;gap:5px}
+#payroll-panel .payroll-net-total span{color:#60758a;font-size:11px}
+#payroll-panel .payroll-net-total strong{color:#247c62;font-size:clamp(22px,2.5vw,30px)}
+#payroll-panel .payroll-prep-paycard .payroll-prep-group{padding:10px 0;border-top:1px solid #d2dfeb}
+#payroll-panel .payroll-prep-paycard .payroll-prep-group h3{border:0;padding:0;margin:0 0 8px}
+#payroll-panel .payroll-prep-paycard .payroll-prep-values{font-size:11px}
+#payroll-panel .payroll-prep-paycard .payroll-prep-values :is(dt,dd){padding:6px 0;color:#192e4c}
+#payroll-panel .payroll-prep-paycard .payroll-prep-values dt{color:#435970}
+#payroll-panel .payroll-prep-validation{padding:11px 0;border-top:1px solid #d2dfeb}
+#payroll-panel .payroll-prep-validation p{margin:8px 0 0;font-size:11px;color:#247c62}
+#payroll-panel #payroll-prepare-preview{width:100%;justify-content:center;min-height:40px}
+@container(max-width:830px){#payroll-panel .payroll-prep-grid{grid-template-columns:minmax(0,1fr)}#payroll-panel .payroll-prep-paycard{position:static}}
+@container(max-width:560px){#payroll-panel .payroll-preparation{padding:8px 10px 18px}#payroll-panel .payroll-prep-head{flex-wrap:wrap}#payroll-panel .payroll-prep-period{border:0;padding:0}#payroll-panel .payroll-prep-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#payroll-panel .payroll-prep-ledger{grid-template-columns:minmax(0,1fr)}#payroll-panel .payroll-ledger-column+section{border-left:0;border-top:1px solid #ccdbe9}}
+@media(prefers-reduced-motion:reduce){#payroll-panel .salary-form{animation:none}}
+#payroll-panel .payroll-rate-trigger{border:0;background:none;padding:0;color:#247c62;font:650 12px "Segoe UI",Arial,sans-serif;cursor:pointer;text-align:left}
+#payroll-panel .payroll-rate-trigger:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+#payroll-panel .payroll-rate-detail{display:grid;gap:4px;margin-top:9px;font-size:10px;line-height:1.4}
+#payroll-panel .payroll-rate-detail span{color:#435970;font-size:10px;font-weight:500}
+#payroll-panel .payroll-rate-detail[hidden]{display:none!important}

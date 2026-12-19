@@ -27,7 +27,46 @@ def workbook(*, wrong_net=False, missing_sg=False, duplicate=False, uncached=Fal
     if invalid_total:ws.cell(last,headers.index("Net Salary")+4,"N/A")
     stream=io.BytesIO();wb.save(stream);wb.close();return stream.getvalue()
 
+def workbook_with_new_deduction(*, duplicate_heading=False, wrong_total=False):
+    wb = load_workbook(io.BytesIO(workbook()))
+    ws = wb.active
+    headers = {cell.value: cell.column for cell in ws[15] if cell.value is not None}
+    insertion = headers["GSIS (Policy)"]
+    ws.insert_cols(insertion, 2 if duplicate_heading else 1)
+    ws.cell(15, insertion, "Cooperative Loan")
+    ws.cell(16, insertion, 500)
+    if duplicate_heading:
+        ws.cell(15, insertion+1, "Cooperative Loan")
+        ws.cell(16, insertion+1, 0)
+    headers = {cell.value: cell.column for cell in ws[15] if cell.value is not None}
+    for label, amount in (("TOTAL DEDUCTIONS", 3750 if wrong_total else 4250),
+                          ("Net Salary", 29455), ("FIRST CUT OFF", 14727.50),
+                          ("SECOND CUT OFF", 14727.50), ("NET AMOUNT DUE", 29455)):
+        ws.cell(16, headers[label], amount)
+        ws.cell(17, headers[label], amount)
+    output = io.BytesIO()
+    wb.save(output)
+    wb.close()
+    return output.getvalue()
+
 class PayrollPreviewTests(unittest.TestCase):
+    def test_new_deduction_between_existing_columns_preserves_source_and_math(self):
+        result = preview_payroll(workbook_with_new_deduction(), "2026-10")
+        row = result["rows"][0]
+        new = next(item for item in row["deduction_items"] if item["new_column"])
+        self.assertEqual(new["label"], "Cooperative Loan")
+        self.assertEqual(new["amount"], "500.00")
+        self.assertEqual(new["cell"], row["new_deduction_columns"][0]["cell"])
+        self.assertEqual(row["deductions"], "4250.00")
+        self.assertEqual(row["net"], "29455.00")
+        self.assertFalse(row["issues"])
+        self.assertFalse(result["calculation_differences"])
+
+    def test_new_deduction_requires_distinct_heading_and_balanced_total(self):
+        with self.assertRaisesRegex(ValueError, "Duplicate new deduction"):
+            preview_payroll(workbook_with_new_deduction(duplicate_heading=True), "2026-10")
+        row = preview_payroll(workbook_with_new_deduction(wrong_total=True), "2026-10")["rows"][0]
+        self.assertIn("Deductions differs from workbook arithmetic.", row["issues"])
     def test_reconciled_preview(self):
         result=preview_payroll(workbook(),"2026-10")
         self.assertEqual(result["review_count"],0)

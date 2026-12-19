@@ -169,7 +169,8 @@ async function requestSlip(){
   try{
     if(!source||source.data!==current.data||!current.data.sha256)throw new Error("Reopen the monthly payroll register.");
     const payload=new FormData();
-    for(const [key,value] of Object.entries({employee_no:current.row.employee_no,month:current.data.month,sha256:current.data.sha256,paper:paperSelect.value}))payload.append(key,value);
+    for(const [key,value] of Object.entries({employee_no:current.row.employee_no,month:current.data.month,sha256:current.data.sha256,paper:paperSelect.value,
+      new_deductions_confirmed:Boolean(current.row.new_deductions_confirmed)}))payload.append(key,value);
     if(source.id)payload.append("source_id",source.id);
     else payload.append("file",source.file);
     const preview=await api("/api/payroll/slip",{method:"POST",body:payload,signal:controller.signal});
@@ -412,7 +413,7 @@ function salaryPanel(row,data){
   const actions=node("div",null,"payroll-salary-actions");
   const message=node("span",null,"payroll-salary-status");
   message.setAttribute("role","status");
-  const toggle=node("button","Record salary change","button outline");
+  const toggle=node("button","Adjust salary","payroll-salary-edit-trigger");
   toggle.type="button";toggle.id="payroll-salary-change";
   toggle.setAttribute("aria-expanded","false");
   const edit=node("form",null,"salary-form");
@@ -423,7 +424,7 @@ function salaryPanel(row,data){
   toggle.addEventListener("click",()=>{
     edit.hidden=!edit.hidden;
     toggle.setAttribute("aria-expanded",String(!edit.hidden));
-    toggle.textContent=edit.hidden?"Record salary change":"Cancel salary change";
+    toggle.textContent=edit.hidden?"Adjust salary":"Cancel adjustment";
     message.textContent="";
     if(edit.hidden)edit.reset();
     else{
@@ -562,7 +563,7 @@ function prepAmount(item){
 }
 function prepGroup(title,entries){
   const section=node("section",null,"payroll-prep-group");
-  section.append(node("h3",title));
+  if(title)section.append(node("h3",title));
   const list=node("dl",null,"payroll-prep-values");
   for(const [label,value,cls] of entries){
     list.append(node("dt",label),node("dd",value,cls));
@@ -603,50 +604,115 @@ function renderPreparation(saved=false){
   const alerts=preparationAlerts(row,data);
   const held=alerts.length>0||["basic","gross","deductions","net","first","second"].some(k=>row[k]==null);
   registerScroll.hidden=true;preparation.hidden=false;
-  q("payroll-result-title").textContent="Payroll preparation · "+monthLabel(data.month);
+  q("payroll-result-title").textContent="Payroll preparation";
   registerBack.setAttribute("aria-label","Back to employee payroll register");
   const head=node("div",null,"payroll-prep-head");
   const identity=employeeIdentity(row,true);
-  const preview=node("button","Preview payslip","button primary record-create-action");
-  preview.type="button";preview.id="payroll-prepare-preview";
-  preview.addEventListener("click",()=>details(row,data));
-  head.append(identity,preview);
+  const period=node("div",null,"payroll-prep-period");
+  period.append(node("span","Pay period"),node("strong",monthLabel(data.month)));
+  head.append(identity,period);
 
   const salary=row.salary_check;
-  const salaryEntries=[["Salary grade",String(row.sg??"For verification")],["Step",String(row.step??"For verification")],
+  const salaryEntries=[["Salary grade",String(row.sg??"For verification"),"edit"],["Step",String(row.step??"For verification"),"edit"],
     ["Basic salary",fmt(row.basic)]];
-  if(salary?.expected!=null)salaryEntries.push([salary.year+" scheduled rate",fmt(salary.expected)]);
-  if(salary)salaryEntries.push(["Rate check",salary.status==="match"?"Matches schedule":"For verification",salary.status==="match"?"payroll-prep-match":"payroll-prep-review"]);
+  if(salary)salaryEntries.push(["Rate check",salary.status==="match"?"✓ Matches schedule":"For verification",salary.status==="match"?"payroll-prep-match":"payroll-prep-review"]);
   const salaryGroup=node("section",null,"payroll-prep-salary");
-  salaryGroup.append(node("h3","Salary verification"));
   const metrics=node("dl",null,"payroll-prep-metrics");
   for(const [label,value,cls] of salaryEntries){
     const metric=node("div",null,"payroll-prep-metric");
-    metric.append(node("dt",label),node("dd",value,cls));metrics.append(metric);
+    const dd=node("dd");
+    if(cls==="edit"){
+      const trigger=node("button",value+" ✎","payroll-salary-inline");
+      trigger.type="button";trigger.setAttribute("aria-label","Adjust "+label.toLowerCase()+", currently "+value);
+      trigger.addEventListener("click",()=>salaryGroup.querySelector("#payroll-salary-change").click());
+      dd.append(trigger);
+    }else if(label==="Rate check"){
+      const trigger=node("button",value,"payroll-rate-trigger "+cls);
+      trigger.type="button";trigger.setAttribute("aria-expanded","false");
+      const detail=node("div",null,"payroll-rate-detail");detail.hidden=true;
+      detail.append(node("span","Scheduled: "+fmt(salary.expected)),node("span","Imported: "+fmt(row.basic)));
+      trigger.addEventListener("click",()=>{detail.hidden=!detail.hidden;trigger.setAttribute("aria-expanded",String(!detail.hidden));});
+      dd.append(trigger,detail);
+    }else dd.append(node("span",value,cls));
+    metric.append(node("dt",label),dd);metrics.append(metric);
   }
-  salaryGroup.append(metrics);
+  salaryGroup.append(node("h3","Salary information"),metrics);
   const salaryControls=salaryPanel(row,data);
   if(saved){
     salaryControls.querySelector("[role=status]").textContent="Salary record saved.";
   }
   salaryGroup.append(salaryControls);
-  const deductions=(row.deduction_items||[]).filter(item=>!item.blank).map(item=>[item.label,prepAmount(item)]);
+  const deductions=(row.deduction_items||[]).filter(item=>!item.blank);
   const earningsLabels=["Basic salary","LWOP","Adjusted salary","RA","TA","PERA"];
   const earnings=(row.workbook_items||[]).slice(0,6).flatMap((item,i)=>item.blank?[]:[[earningsLabels[i],prepAmount(item)]]);
   if(!earnings.length)earnings.push(["Basic salary",fmt(row.basic)]);
   const pay=node("section",null,"payroll-prep-paycard");
+  pay.append(node("h3","Payroll review"));
   const total=node("div",null,"payroll-net-total");
   total.append(node("span","Monthly net salary"),node("strong",fmt(row.net),"payroll-prep-match"));
   pay.append(total);
-  const totals=[["Gross pay",fmt(row.gross)],["Total deductions",fmt(row.deductions)]];
+  const totals=[["Gross pay",fmt(row.gross)],["Deductions","−"+fmt(row.deductions)]];
   if(row.refund==null||Number(row.refund)!==0)totals.push(["Refund",fmt(row.refund)]);
   if(row.due==null||row.due!==row.net)totals.push(["Net amount due",fmt(row.due)]);
-  pay.append(prepGroup("Payment breakdown",totals),prepGroup("Payment distribution",[["First cutoff",fmt(row.first)],["Second cutoff",fmt(row.second)]]));
+  pay.append(prepGroup("",totals),prepGroup("Payment distribution",[["First cutoff",fmt(row.first)],["Second cutoff",fmt(row.second)]]));
+  const validation=node("div",null,"payroll-prep-validation");
+  validation.append(node("h3","Validation"),node("p",salary?.status==="match"?"✓ Salary matches schedule":"○ Verify salary rate"),
+    node("p",held?"○ Review workbook checks":"✓ Payroll totals balanced"));
+  const newStatus=(row.new_deduction_columns||[]).length?
+    node("p",row.new_deductions_confirmed?"✓ New deductions checked":"○ Check new deductions against workbook"):null;
+  if(newStatus)validation.append(newStatus);
+  pay.append(validation);
+  const preview=node("button","Preview payslip","button primary record-create-action");
+  preview.type="button";preview.id="payroll-prepare-preview";
+  preview.addEventListener("click",()=>details(row,data));
+  pay.append(preview);
   const groups=node("div",null,"payroll-prep-grid");
   const lines=node("div",null,"payroll-prep-lines");
-  lines.append(prepGroup("Earnings",earnings),prepGroup("Deductions",deductions.length?deductions:[["Deductions","No populated fields"]]));
-  groups.append(lines,pay);
-  preparation.replaceChildren(head);
+  const ledgerHead=node("div",null,"payroll-ledger-title");
+  ledgerHead.append(node("h3","Payroll breakdown"));
+  const zeroToggle=node("button","Hide zero amounts","payroll-zero-toggle");
+  zeroToggle.type="button";zeroToggle.setAttribute("aria-pressed","false");ledgerHead.append(zeroToggle);
+  const ledger=node("div",null,"payroll-prep-ledger");
+  function ledgerColumn(title,entries,amount,isDeduction){
+    const column=node("section",null,"payroll-ledger-column");
+    const heading=node("div",null,"payroll-ledger-heading");
+    const headingText=node("div");headingText.append(node("h3",title),node("strong",fmt(amount)));
+    heading.append(headingText,node("span",entries.length+" items","payroll-ledger-count"));
+    const body=node("div",null,"payroll-ledger-body");
+    const rows=entries.map(item=>{
+      const [label,value,zero,extra]=isDeduction?[item.label,prepAmount(item),item.amount!=null&&Number(item.amount)===0,item]:
+        [item[0],item[1],Number(String(item[1]).replace(/[^0-9.-]/g,""))===0,null];
+      const line=node("div",null,"payroll-ledger-row");line.append(node("span",label),node("strong",value));
+      if(extra?.new_column)line.append(node("em","New","payroll-new-deduction"));
+      body.append(line);return {line,zero};
+    });
+    column.append(heading,body);return {column,rows,count:heading.querySelector(".payroll-ledger-count")};
+  }
+  const earned=ledgerColumn("Earnings",earnings,row.gross,false);
+  const deducted=ledgerColumn("Deductions",deductions.length?deductions:[{label:"No populated fields",amount:null}],row.deductions,true);
+  ledger.append(earned.column,deducted.column);lines.append(ledgerHead,ledger);
+  let hiddenZeros=false;
+  zeroToggle.addEventListener("click",()=>{
+    const hidden=hiddenZeros=!hiddenZeros;
+    zeroToggle.setAttribute("aria-pressed",String(hidden));zeroToggle.textContent=hidden?"Show zero amounts":"Hide zero amounts";
+    for(const group of [earned,deducted]){
+      for(const {line,zero} of group.rows)line.hidden=hidden&&zero;
+      group.count.textContent=group.rows.filter(x=>!x.line.hidden).length+" items";
+    }
+  });
+  const newColumns=row.new_deduction_columns||[];
+  if(newColumns.length){
+    const confirm=node("label",null,"payroll-new-confirm");
+    const checkbox=node("input");checkbox.type="checkbox";checkbox.checked=Boolean(row.new_deductions_confirmed);
+    checkbox.addEventListener("change",()=>{
+      row.new_deductions_confirmed=checkbox.checked;
+      newStatus.textContent=checkbox.checked?"✓ New deductions checked":"○ Check new deductions against workbook";
+    });
+    confirm.append(checkbox,node("span","I checked the new deduction column"+(newColumns.length===1?"":"s")+" ("+newColumns.map(x=>x.label+" · "+x.cell).join(", ")+") against Accounting's workbook."));
+    lines.append(confirm);
+  }
+  const employee=node("div",null,"payroll-prep-employee");employee.append(head,salaryGroup);
+  preparation.replaceChildren();
   if(held){
     const review=node("section",null,"payroll-prep-review-panel");
     review.append(node("h3","For verification"));
@@ -660,7 +726,10 @@ function renderPreparation(saved=false){
     review.append(list,node("p","Correct the approved source workbook if needed, then import it again. Preview is available; printing and downloading remain on hold."),correct);
     preparation.append(review);
   }
-  preparation.append(salaryGroup,groups);
+  const left=node("div",null,"payroll-prep-left");left.append(employee,lines);
+  // The review stays beside the entire employee and payroll breakdown surface.
+  groups.append(left,pay);
+  preparation.append(groups);
   syncPreparationActions();
 }
 
@@ -738,7 +807,7 @@ if(guideSteps){
   guideSteps.replaceChildren(...[
     ["Receive the monthly workbook","Receive the authorized Excel payroll workbook from Accounting and retain the original in the designated Drive folder."],
     ["Prepare the source register","In Payroll_ROI, add SG after Step (column H) only if missing. Verify the current SG, Step, position and approved basic pay; update approved source values when necessary."],
-    ["Import and verify payroll","Select the month and import the workbook. Open Prepare or Review to check employee information, salary, earnings, deductions and both cutoffs. Re-import the corrected source if needed."],
+    ["Import and verify payroll","Select the month and import the workbook. Open Prepare or Review to check salary, earnings, deductions and both cutoffs. New deduction columns are shown by their workbook heading and require source confirmation before printing or downloading. Re-import a corrected source if needed."],
     ["Preview the payslip","Open Preview payslip after review. The system uses the saved register values instead of copying employee sheets into Google Sheets. Record salary change only for an approved grade or step change. Correct and re-import the authorized workbook before generating a revised payslip."],
     ["Print and file","After authorized review, print two copies: one for the employee and one signed at the back for filing."]
   ].map(([title,description])=>{const li=node("li");li.append(node("strong",title),node("p",description));return li;}));

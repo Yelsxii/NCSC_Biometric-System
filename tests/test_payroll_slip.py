@@ -15,9 +15,9 @@ from pypdf import PdfReader
 from app.payroll_slip import PAPERS, money_words, pay_period, render_slip, payroll_slip_router
 from app.payroll_preview import preview_payroll
 try:
-    from .test_payroll_preview import workbook
+    from .test_payroll_preview import workbook, workbook_with_new_deduction
 except ImportError:
-    from test_payroll_preview import workbook
+    from test_payroll_preview import workbook, workbook_with_new_deduction
 
 
 def setUpModule():
@@ -116,8 +116,39 @@ class PayrollSlipTests(unittest.TestCase):
         self.assertEqual(money_words("1.01"), "One Philippine peso and one centavo")
         self.assertEqual(money_words(None), "For verification")
 
+    def test_new_column_is_previewable_but_print_needs_confirmation(self):
+        data = preview_payroll(workbook_with_new_deduction(), "2026-10")
+        row = data["rows"][0]
+        pending = render_slip(row, data, "folio")
+        self.assertIn("new deduction columns", pending["hold"])
+        self.assertIsNone(pending["pdf"])
+        self.assertIn("Cooperative Loan", "".join(ET.fromstring(pending["svg"]).itertext()))
+        confirmed = render_slip(row, data, "folio", new_deductions_confirmed=True)
+        self.assertEqual(confirmed["hold"], "")
+        self.assertIn("Cooperative Loan", PdfReader(io.BytesIO(base64.b64decode(confirmed["pdf"]))).pages[0].extract_text())
+
 
 class PayrollSlipRouteTests(unittest.TestCase):
+    def test_new_deduction_route_requires_explicit_confirmation(self):
+        app = FastAPI()
+        def admin(request: Request):
+            return {"role": "admin"}
+        def csrf(request: Request):
+            return None
+        app.include_router(payroll_slip_router(admin, csrf, lambda data: data))
+        client = TestClient(app)
+        raw = workbook_with_new_deduction()
+        fields = {"month": "2026-10", "employee_no": "QA-001", "paper": "folio",
+                  "sha256": hashlib.sha256(raw).hexdigest()}
+        def request(extra=None):
+            return client.post("/api/payroll/slip", data={**fields, **(extra or {})},
+                               files={"file": ("payroll.xlsx", raw)})
+        pending = request()
+        self.assertEqual(pending.status_code, 200, pending.text)
+        self.assertIsNone(pending.json()["pdf"])
+        result = request({"new_deductions_confirmed": "true"}).json()
+        self.assertEqual(result["hold"], "")
+        self.assertTrue(result["pdf"])
     def test_authorization_and_source_integrity(self):
         app = FastAPI()
         def auth(request: Request):

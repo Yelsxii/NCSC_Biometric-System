@@ -93,8 +93,35 @@ def _inspect(wb, formulas, raw, month, *, archive_review=False, archive_dir=None
     if labels[basic+1:gross] != ["lwop","totalsalariesandwageafterdeduction","ra","ta","pera"]:
         raise ValueError("Unsupported earnings layout; special payroll requires separate review.")
     expected = [{"birtax"},{"gsisrlip"},{"gsisloanmpl"},{"gsiscpl","gsisclp"},{"gsismpllite"},{"gsispolicy","gsiseml"},{"gsisgfal"},{"gsisgfal"},{"philhealth"},{"pagibig"},{"pagibigmp2"},{"pagibigloanmpl"},{"pagibigloancalamity"},{"pagibigloanhousing"}]
-    if len(labels[gross+1:ded]) != len(expected) or any(v not in e for v,e in zip(labels[gross+1:ded],expected)):
+    # The established register columns must remain in order. Accounting may add
+    # deduction columns between them; keep each new heading and its source cell.
+    # Never treat an empty header as a new deduction or shift the totals silently.
+    deduction_columns = list(range(gross+1, ded))
+    known_columns = {}
+    new_columns = []
+    new_labels = set()
+    next_known = 0
+    for c in deduction_columns:
+        heading = rows[h][c]
+        if not isinstance(heading, str) or not heading.strip() or len(heading.strip()) > 100 or re.search(r"[\x00-\x1f]", heading):
+            raise ValueError("Invalid deduction heading; verify the source workbook.")
+        label = labels[c]
+        if not label or label in {"grossamountearned", "totaldeductions", "refund", "netsalary",
+                                  "firstcutoff", "secondcutoff", "netamountdue"}:
+            raise ValueError("Unsupported deduction layout; verify the source workbook.")
+        if next_known < len(expected) and label in expected[next_known]:
+            known_columns[next_known] = c
+            next_known += 1
+        elif any(label in group for group in expected):
+            raise ValueError("Unsupported deduction order or duplicate column; verify the source workbook.")
+        else:
+            if label in new_labels:
+                raise ValueError("Duplicate new deduction heading; give each new column a distinct name in the approved workbook.")
+            new_labels.add(label)
+            new_columns.append(c)
+    if next_known != len(expected):
         raise ValueError("Unsupported deduction layout; verify the source workbook.")
+    new_column_set = set(new_columns)
     if [refund,net,first,second,due] != list(range(ded+1,ded+6)):
         raise ValueError("Unsupported payroll totals or cutoff layout.")
     year, mon = map(int, month.split("-"))
@@ -191,16 +218,19 @@ def _inspect(wb, formulas, raw, month, *, archive_review=False, archive_dir=None
             issues.append("LWOP / adjusted salary treatment requires verification.")
         if refund_amount:
             issues.append("Refund requires verification.")
-        loan_labels = ("Policy" if labels[gross+6] == "gsispolicy" else "EML", "GFAL #1", "GFAL #2")
-        active = [f"{label} ({address(gross+1+i)})" for i, label in enumerate(loan_labels, 5) if deductions[i]]
+        policy_col, gfal_one_col, gfal_two_col = (known_columns[i] for i in (5, 6, 7))
+        loan_labels = ("Policy" if labels[policy_col] == "gsispolicy" else "EML", "GFAL #1", "GFAL #2")
+        active = [f"{label} ({address(c)})" for label, c in zip(loan_labels,
+                  (policy_col, gfal_one_col, gfal_two_col)) if deductions[c-gross-1]]
         loan_display = {}
-        if active and archive_review and gross == 15 and tabs is not None:
+        if (active and archive_review and gross == 15 and tabs is not None
+                and all(known_columns[i] == gross+1+i for i in (5, 6, 7))):
             # Only the historical V/W/X layout uses this template. Keep source labels
             # intact and keep the two GFAL amounts independent.
             lines = slip_loans.get(identity(code))
             for i, title, line in ((5, "GSIS Loan (EML)", 30), (7, "GSIS Loan (GFAL)", 31)):
-                c = gross + 1 + i
-                value = deductions[i]
+                c = known_columns[i]
+                value = deductions[c-gross-1]
                 if value is None or value <= ZERO:
                     continue
                 cell = address(c)
@@ -213,8 +243,8 @@ def _inspect(wb, formulas, raw, month, *, archive_review=False, archive_dir=None
                     issues.append(f"Check {cell}. No unique payslip was found for this employee.")
                     continue
                 loan_display[c] = title
-            if deductions[6]:
-                issues.append(f"Check {address(gross+7)} separately. The historical GFAL line uses {address(gross+8)}.")
+            if deductions[gfal_one_col-gross-1]:
+                issues.append(f"Check {address(gfal_one_col)} separately. The historical GFAL line uses {address(gfal_two_col)}.")
         elif active:
             details[len(issues)] = "Confirm GSIS classification for " + " and ".join(active) + "."
             issues.append("Verify Policy/EML and duplicated GFAL classifications.")
@@ -277,10 +307,15 @@ def _inspect(wb, formulas, raw, month, *, archive_review=False, archive_dir=None
             "cutoff_check": {"first_cell": address(first), "second_cell": address(second),
                              "combined": serialize(combined), "difference": serialize(cutoff_delta),
                              "status": "unknown" if cutoff_delta is None else ("match" if cutoff_delta == ZERO else "difference")},
+            "new_deduction_columns": [
+                {"column": c+1, "cell": address(c), "label": str(rows[h][c]).strip()}
+                for c in new_columns
+            ],
             "deduction_items": [
                 {"column": c+1, "cell": address(c), "label": str(rows[h][c]).strip(), "amount": serialize(value),
                  "template_label": loan_display.get(c),
-                 "classification_pending": c == gross+6 and c in loan_display and labels[c] == "gsispolicy",
+                 "classification_pending": c == policy_col and c in loan_display and labels[c] == "gsispolicy",
+                 "new_column": c in new_column_set,
                  "placeholder": placeholders.get(c),
                  "blank": a[c] in (None, "") and fcells[c].data_type != "f"}
                 for c, value in enumerate(deductions, gross+1)

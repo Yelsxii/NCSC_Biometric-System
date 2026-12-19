@@ -159,11 +159,13 @@ def deductions(row):
     return result
 
 
-def hold_reason(row, data):
+def hold_reason(row, data, new_deductions_confirmed=False):
     if data.get("unresolved_amounts") or data.get("warnings"):
         return "Check the payroll register before printing or downloading."
     if row.get("issues") or any(item.get("classification_pending") for item in row["deduction_items"]):
         return "Resolve the employee's review items before printing or downloading."
+    if row.get("new_deduction_columns") and not new_deductions_confirmed:
+        return "Confirm the new deduction columns against Accounting's workbook before printing or downloading."
     if any(cents(row.get(key)) is None for key in ("basic", "gross", "deductions", "net", "first", "second")):
         return "Verify the saved payroll amounts before printing or downloading."
     return ""
@@ -394,9 +396,9 @@ def slip_layout(row, month, paper):
     return layout, bottom <= layout.height-28.35
 
 
-def render_slip(row, data, paper):
+def render_slip(row, data, paper, *, new_deductions_confirmed=False):
     layout, fits = slip_layout(row, data["month"], paper)
-    hold = hold_reason(row, data)
+    hold = hold_reason(row, data, new_deductions_confirmed)
     if not fits:
         hold = "This payslip exceeds the selected paper size. Select Folio or review the source layout."
         # Extend only the review surface so no amount is clipped.
@@ -416,6 +418,7 @@ def payroll_slip_router(require_payroll, require_csrf, attach_history):
         request: Request, month: str = Form(...), employee_no: str = Form(..., min_length=1, max_length=100),
         sha256: str = Form(..., pattern=r"^[0-9a-f]{64}$"), paper: Literal["a4", "folio"] = Form("a4"),
         source_id: str | None = Form(None), file: UploadFile | None = File(None),
+        new_deductions_confirmed: bool = Form(False),
         user: dict = Depends(require_payroll),
     ):
         require_csrf(request)
@@ -442,7 +445,7 @@ def payroll_slip_router(require_payroll, require_csrf, attach_history):
                 row = next((r for r in data["rows"] if r["employee_no"] == employee_no), None)
                 if row is None:
                     raise HTTPException(404, "Employee not found in the selected payroll workbook.")
-                return render_slip(row, data, paper)
+                return render_slip(row, data, paper, new_deductions_confirmed=new_deductions_confirmed)
             result = await run_in_threadpool(build)
             return JSONResponse(result, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
         except HTTPException:

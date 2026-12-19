@@ -19,6 +19,15 @@ columns (including duplicate GFAL columns, preserved separately), refund, net,
 cutoffs and register totals using decimal arithmetic. LWOP, adjusted salary, refunds
 and ambiguous loan labels require review. The workbook's arithmetic is not statutory
 verification. Neither a zero deduction nor a payslip preview proves a loan is paid.
+New deduction columns can appear between established deduction columns. The importer
+preserves their exact headings, cell addresses and values, and checks them against
+the workbook total; the original columns must still occur in their established
+order. Duplicate new headings, missing headings, invalid amounts or inconsistent
+totals are rejected or held for correction. Preparation marks each new column and
+asks the reviewer to check it against Accounting's authorized workbook. The slip
+can be previewed before confirmation; printing and PDF download require explicit
+confirmation for that employee and source. Confirmation is per review, not a
+deduction balance, payment status, automatic loan classification or stored mapping.
 Employee-directory matching, statutory validation, loan
 ledger, persistent period snapshots and HR acceptance remain later phases.
 Vector PDF preview and export are available; authorized source review is still
@@ -37,6 +46,10 @@ approved source outside the system and re-import it if necessary; no amount is
 automatically edited or recalculated. Select Preview payslip to open the shared
 print/download modal with A4 or Folio. A held document may be previewed, but
 printing and downloading remain disabled until the backend checks pass.
+The preparation page keeps the pay period beside the employee, allows entry to
+approved salary history through the grade or step, and displays long deduction
+lists alongside earnings with an optional hide-zero view. Hidden zero amounts
+remain in the source record and in the payslip's required fields.
 Print two copies only after authorized review, one for the employee and one
 signed at the back for filing. Recording salary history is optional and is
 separate from the workbook and document preview.

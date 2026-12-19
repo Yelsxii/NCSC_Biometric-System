@@ -73,11 +73,17 @@ test("Review is a same-page step before rendering; close preview returns to prep
   assert.equal(registerScroll.hidden,true);
   assert.equal(preparation.hidden,false);
   assert.equal(detailPage.open,undefined);
-  assert.match(preparation.textContent,/Salary verification.*31,705.00.*Matches schedule/);
-  assert.match(preparation.textContent,/Payment breakdown.*14,977.50/);
+  assert.equal(ctx.q("payroll-result-title").textContent,"Payroll preparation");
+  assert.match(preparation.textContent,/Pay period.*Salary information.*31,705.00.*Matches schedule/);
+  assert.match(preparation.textContent,/Payroll review.*Payment distribution.*14,977.50/);
   assert.match(preparation.textContent,/BIR Tax.*-/);
   assert.doesNotMatch(preparation.textContent,/Unused loan/);
   assert.ok(preparation.querySelector("#payroll-salary-change"));
+  assert.equal(preparation.querySelector("#payroll-salary-form").hidden,true);
+  const inline=preparation.querySelector(".payroll-salary-inline");
+  inline.click();
+  assert.equal(preparation.querySelector("#payroll-salary-form").hidden,false);
+  inline.click();
   assert.equal(preparation.querySelector("#payroll-salary-form").hidden,true);
   assert.equal(preparation.querySelector("#payroll-salary-records-open"),null);
   preparation.querySelector("#payroll-prepare-preview").click();
@@ -92,6 +98,22 @@ test("Review is a same-page step before rendering; close preview returns to prep
   assert.equal(preparation.hidden,true);
   assert.equal(registerScroll.hidden,false);
   assert.equal(registerScroll.scrollTop,45);
+});
+
+test("New workbook deduction is flagged for source confirmation and zero entries may be hidden",()=>{
+  const {row,data,ctx,preparation}=setup();
+  row.new_deduction_columns=[{label:"Cooperative Loan",cell:"AD16"}];
+  row.deduction_items.push({label:"Cooperative Loan",amount:"500.00",cell:"AD16",new_column:true});
+  ctx.openPreparation(row,data);
+  assert.match(preparation.textContent,/Cooperative Loan.*500.00.*New/);
+  assert.match(preparation.textContent,/checked the new deduction column.*AD16/);
+  const checkbox=preparation.querySelector(".payroll-new-confirm").querySelector("input");
+  assert.equal(row.new_deductions_confirmed,undefined);
+  checkbox.checked=true;checkbox.events.change();
+  assert.equal(row.new_deductions_confirmed,true);
+  preparation.querySelector(".payroll-zero-toggle").click();
+  assert.equal(preparation.querySelector(".payroll-zero-toggle").textContent,"Show zero amounts");
+  assert.match(preparation.textContent,/GSIS \(Policy\)/);
 });
 
 test("Review identifies source corrections and keeps holds visible in preparation",()=>{
