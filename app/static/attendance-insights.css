@@ -35,93 +35,104 @@
 .biometric-advanced>summary{cursor:pointer;font-weight:650;color:#34577e;font-size:13px}
 .biometric-advanced[open]>summary{margin-bottom:14px}
 .biometric-advanced #device-code-panel{margin:0 0 12px}
-/* Stable employee identity: keep name, category and department in their shared layout. */
+/* Attendance detail header: identity is always full-width and independent of OJT data. */
 .workspace .attendance-sheet .sheet-header{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;
-  align-items:center;gap:8px 20px;padding:0 0 8px;border-bottom:1px solid #e5edf5
+  display:block;width:100%;min-width:0;padding:0 0 8px;margin:0;
+  border:0;border-bottom:1px solid #e5edf5
 }
-.workspace .attendance-sheet .sheet-identity{min-width:0;grid-column:1;grid-row:1}
-.workspace .attendance-sheet .sheet-filters{display:flex;align-items:center;padding:0;margin:0;border:0}
+.workspace .attendance-sheet .sheet-identity{
+  display:block;width:100%;min-width:0;max-width:none;flex:none;
+  grid-column:auto;grid-row:auto
+}
+/* Keep the shared name / category / department typography and placement untouched. */
 .workspace .attendance-sheet .sheet-controls{
-  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
-  gap:8px 12px;padding:8px 0 10px;margin:0;border:0
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;gap:8px 14px;padding:8px 0 10px;margin:0;border:0
 }
+.workspace .attendance-sheet .sheet-filters{
+  display:flex;align-items:center;justify-content:flex-start;
+  min-width:0;padding:0;margin:0;border:0
+}
+.workspace .attendance-sheet .sheet-filters .month-inline{margin:0;flex:0 0 auto}
 .workspace .attendance-sheet .sheet-personnel{
-  display:flex;justify-content:flex-end;align-items:center;gap:8px;
-  flex:0 0 auto;flex-wrap:wrap;margin-left:auto
+  grid-column:3;grid-row:1;display:flex;justify-content:flex-end;
+  align-items:center;gap:8px;flex-wrap:nowrap;min-width:max-content;
+  margin:0;text-align:right
 }
 .workspace .attendance-sheet .sheet-personnel .button{
-  height:38px;min-height:38px;padding:0 11px;font-size:11px;white-space:nowrap
+  height:36px;min-height:36px;padding:0 11px;font-size:11px;white-space:nowrap
 }
 .workspace .attendance-sheet #offset-assessment-open{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   color:#31588e;background:#e6eef9;border-color:transparent
 }
-.workspace .attendance-sheet #offset-assessment-open:is(:hover,:focus-visible){background:#d7e6fa;color:#244b9a}
-.workspace .attendance-sheet .sheet-toolbar{padding:8px 0 9px}
+.workspace .attendance-sheet #offset-assessment-open:is(:hover,:focus-visible){
+  background:#d7e6fa;color:#244b9a
+}
+/* OJT summary sits between the month picker and actions, never beside the employee name. */
 .internship-progress[hidden],#profile-internship[hidden],.records-assistant[hidden],.records-assistant-toggle[hidden],#offset-results[hidden],#offset-admin[hidden],#assistant-remote-wrap[hidden]{display:none!important}
 .workspace .attendance-sheet .internship-progress{
-  grid-column:2;grid-row:1;justify-self:end;align-self:center;
-  min-width:0;width:350px;max-width:100%;box-sizing:border-box;text-align:left
+  grid-column:2;grid-row:1;justify-self:center;align-self:center;
+  display:flex;align-items:center;gap:12px;width:min(100%,510px);min-width:0;
+  box-sizing:border-box;padding:6px 9px;border:1px solid #d9e5f2;
+  border-radius:9px;background:#f1f6fc;box-shadow:none;text-align:left
 }
 .internship-progress[data-state="unconfigured"],.internship-progress[data-state="loading"],.internship-progress[data-state="error"]{
-  width:auto;padding:0;background:none;border:0;box-shadow:none
+  width:auto;justify-self:center;padding:0;background:none;border:0;box-shadow:none
 }
-.internship-progress[data-state="unconfigured"] .button{min-height:32px;padding:5px 10px;font-size:11px;white-space:nowrap}
-.intern-status{display:inline-block;color:#60768d;font-size:11px;padding:5px 0}
-.internship-progress[data-state="configured"]{
-  padding:8px 10px;border:1px solid #d9e5f2;border-radius:10px;
-  background:#f7faff;box-shadow:none
-}
-.intern-header{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;
-  margin:0 0 8px;color:#254875;font-size:12px;line-height:1.25
-}
-.intern-header>strong{font-size:12px;font-weight:700;color:#254875;white-space:nowrap}
-.intern-header .intern-edit{
-  display:inline-flex;align-items:center;justify-content:center;flex:none;
-  width:25px;height:25px;min-height:25px;padding:0;margin-left:auto;
-  border:1px solid #d4e1f0;border-radius:7px;background:#e9f1fb;color:#315b98;
-  cursor:pointer;transition:background .18s,color .18s,transform .18s
-}
-.intern-header .intern-edit svg{width:14px;height:14px;flex:none}
-.intern-header .intern-edit:is(:hover,:focus-visible){background:#dce9f8;color:#244b86}
-.intern-header .intern-edit:hover{transform:translateY(-1px)}
-.intern-header .intern-edit:focus-visible{outline:2px solid #6385bd;outline-offset:1px}
+.internship-progress[data-state="unconfigured"] .button{min-height:30px;padding:4px 10px;font-size:11px;white-space:nowrap}
+.intern-status{display:inline-block;color:#60768d;font-size:10px;padding:4px 0}
 .intern-values{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
-  align-items:start;gap:8px;margin:0
+  align-items:center;gap:12px;flex:1;min-width:0;margin:0
 }
-.intern-values>div{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
-.intern-values small{display:block;color:#64788f;font-size:10px;line-height:1.2}
+.intern-values>div{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
+.intern-values small{display:block;color:#64788f;font-size:9px;line-height:1.1;white-space:nowrap}
 .intern-values strong{
-  display:block;color:#20375f;font-size:13px;line-height:1.2;
+  display:block;color:#20375f;font-size:12px;line-height:1.15;
   font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums
 }
 .intern-values .insight-positive{color:#098760!important}
 .intern-values .insight-blue{color:#285fb2!important}
 .intern-values .insight-danger{color:#b22e54!important}
-.intern-values .intern-unit{font-size:10px;font-weight:600;color:inherit}
+.intern-values .intern-unit{font-size:9px;font-weight:600;color:inherit}
 .intern-estimate{
-  display:flex;align-items:baseline;gap:5px;margin:7px 0 0;padding:6px 0 0;
-  border-top:1px solid #dfe8f2;color:#62768e;font-size:10px;line-height:1.2
+  display:flex;flex-direction:column;justify-content:center;gap:2px;
+  flex:0 0 auto;margin:0;padding:0 0 0 10px;border:0;
+  border-left:1px solid #d9e4f0;color:#6b7e93;font-size:9px;line-height:1.15;white-space:nowrap
 }
-.intern-estimate strong{color:#31588e;font-weight:700}
-@media(max-width:1024px){
-  .workspace .attendance-sheet .sheet-header{grid-template-columns:minmax(0,1fr);gap:6px 10px}
-  .workspace .attendance-sheet .sheet-identity{grid-column:1;grid-row:1}
+.intern-estimate strong{color:#31588e;font-size:10px;font-weight:700}
+.intern-header{display:contents}
+.intern-header>strong{display:none}
+.intern-header .intern-edit{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:25px;height:25px;min-height:25px;padding:0;margin:0;
+  border:1px solid #d4e1f0;border-radius:7px;background:#e9f1fb;color:#315b98;
+  cursor:pointer;transition:background .18s,color .18s
+}
+.intern-header .intern-edit svg{width:13px;height:13px;flex:none}
+.intern-header .intern-edit:is(:hover,:focus-visible){background:#dce9f8;color:#244b86}
+.intern-header .intern-edit:focus-visible{outline:2px solid #6385bd;outline-offset:1px}
+.workspace .attendance-sheet .sheet-toolbar{padding:8px 0 9px}
+@media(max-width:1050px){
+  .workspace .attendance-sheet .sheet-controls{grid-template-columns:minmax(0,1fr) auto}
+  .workspace .attendance-sheet .sheet-filters{grid-column:1;grid-row:1}
+  .workspace .attendance-sheet .sheet-personnel{grid-column:2;grid-row:1}
   .workspace .attendance-sheet .internship-progress{
-    grid-column:1;grid-row:2;justify-self:start;width:min(100%,350px);max-width:100%
+    grid-column:1/-1;grid-row:2;justify-self:start;width:min(100%,510px)
   }
 }
 @media(max-width:560px){
-  .biometric-format,.insight-fields{grid-template-columns:1fr}
-  .workspace .attendance-sheet .sheet-controls{align-items:flex-start}
-  .workspace .attendance-sheet .sheet-personnel{flex:1 0 100%;justify-content:flex-end}
-  .records-assistant{right:10px;bottom:72px}
-  .records-assistant-toggle{right:12px;bottom:15px}
-  .biometric-guide,.biometric-panel{padding:13px}
-  .assistant-context .insight-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace .attendance-sheet .sheet-controls{grid-template-columns:minmax(0,1fr);gap:8px}
+  .workspace .attendance-sheet .sheet-filters{grid-column:1;grid-row:1}
+  .workspace .attendance-sheet .sheet-personnel{
+    grid-column:1;grid-row:2;justify-self:end;min-width:0;max-width:100%;flex-wrap:nowrap
+  }
+  .workspace .attendance-sheet .internship-progress{
+    grid-column:1;grid-row:3;width:100%;max-width:100%;justify-self:stretch;gap:8px
+  }
+  .intern-values{gap:6px}
+  .intern-estimate{padding-left:7px}
 }
 .insight-dialog{width:min(960px,calc(100vw - 28px));max-height:calc(100dvh - 36px)}
 .insight-dialog .app-dialog-body{max-height:calc(100dvh - 160px);overflow:auto;scrollbar-width:thin;scrollbar-color:#b5c7df transparent}
