@@ -84,7 +84,7 @@
 .workspace .attendance-sheet .internship-progress{
   display:flex;flex:0 0 auto;flex-wrap:wrap;align-items:center;
   gap:12px;width:max-content;min-width:0;max-width:100%;margin:0 0 0 auto;
-  box-sizing:border-box;padding:6px 10px;border:1px solid #d9e5f2;
+  box-sizing:border-box;padding:0 10px 0 0;border:1px solid #d9e5f2;
   border-radius:9px;background:#f1f6fc;box-shadow:none;text-align:left
 }
 .workspace .attendance-sheet .internship-progress:is([data-state="unconfigured"],[data-state="loading"],[data-state="error"]){
@@ -94,12 +94,13 @@
 .intern-status{display:inline-block;color:#60768d;font-size:10px;padding:4px 0}
 .intern-values{
   display:grid;grid-template-columns:repeat(3,max-content);
-  align-items:center;gap:14px;flex:0 1 auto;min-width:0;margin:0;
-  /* One shared hour-metrics surface; paint its padding without reflow. */
-  border-radius:5px;background:#e0ecfd;box-shadow:0 0 0 4px #e0ecfd
+  align-items:center;align-self:stretch;gap:14px;flex:0 0 auto;min-width:0;max-width:100%;margin:0;
+  /* A full-height colored segment, flush to the top, bottom and left edges. */
+  padding:6px 12px 6px 10px;border-radius:8px 7px 7px 8px;
+  box-sizing:border-box;background:#c8ddfc;box-shadow:none
 }
 .intern-values>div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
-.intern-values small{display:block;color:#586d85;font-size:10.5px;line-height:1.2;white-space:nowrap}
+.intern-values small{display:block;color:#405b7a;font-size:10.5px;line-height:1.2;white-space:nowrap}
 .intern-values strong{
   display:block;color:#20375f;font-size:14px;line-height:1.2;
   font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums
@@ -107,11 +108,13 @@
 .insight-positive{color:#098760!important}
 .insight-blue{color:#285fb2!important}
 .insight-danger{color:#b22e54!important}
+.intern-values .insight-positive{color:#086c4d!important}
+.intern-values .insight-blue{color:#20518f!important}
 .intern-values .intern-unit{display:inline;font:inherit;color:inherit}
 .intern-estimate{
   display:flex;flex-direction:column;justify-content:center;gap:2px;
-  flex:0 0 auto;margin:0;padding:0 0 0 10px;border:0;
-  border-left:1px solid #d9e4f0;color:#586d85;font-size:10.5px;line-height:1.2;white-space:nowrap
+  flex:0 0 auto;margin:0;padding:4px 0;border:0;
+  color:#586d85;font-size:10.5px;line-height:1.2;white-space:nowrap
 }
 .intern-estimate strong{color:#31588e;font-size:12px;font-weight:700}
 .intern-header{display:contents}
@@ -133,7 +136,8 @@
   }
   .workspace .attendance-sheet .internship-progress{gap:7px}
   .intern-values{gap:8px}
-  .intern-estimate{padding-left:7px}
+  .intern-estimate{padding:4px 0}
+  .intern-values{padding-inline:8px}
 }
 .insight-dialog{width:min(960px,calc(100vw - 28px));max-height:calc(100dvh - 36px)}
 .insight-dialog .app-dialog-body{max-height:calc(100dvh - 160px);overflow:auto;scrollbar-width:thin;scrollbar-color:#b5c7df transparent}
