@@ -35,14 +35,14 @@ test('unset targets show only Set training hours, not a blank card',async()=>{
   const reviewer=setup('reviewer');await reviewer.update({applicable:true,configured:false});
   assert.doesNotMatch(reviewer.node('internship-progress').innerHTML,/<button/);
 });
-test('configured target displays three metrics, credited difference, current progress and refreshes after edit',async()=>{
+test('configured target displays compact hours without progress animation and refreshes after edit',async()=>{
   const a=setup(), data={applicable:true,configured:true,required_minutes:30000,rendered_minutes:7500,credited_minutes:7200,remaining_minutes:22800,percentage:24,held_dates:[],estimated_completion:null};
   await a.update(data);
   const host=a.node('internship-progress');
-  assert.equal(host.dataset.state,'configured');assert.match(host.innerHTML,/Required hours/);assert.match(host.innerHTML,/Rendered/);assert.match(host.innerHTML,/Remaining/);
-  assert.match(host.innerHTML,/Credited: 120h 00m/);assert.match(host.innerHTML,/aria-valuenow="24"/);assert.match(host.innerHTML,/380<small/);
+  assert.equal(host.dataset.state,'configured');assert.match(host.innerHTML,/Required/);assert.match(host.innerHTML,/Rendered/);assert.match(host.innerHTML,/Remaining/);
+  assert.match(host.innerHTML,/380<small/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
   a.node('profile-dialog').listeners.close();await a.update({...data,required_minutes:24000,remaining_minutes:16800,percentage:30});
-  assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow/);assert.match(host.innerHTML,/280<small/);
+  assert.match(host.innerHTML,/280<small/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
   a.node('back-to-register').listeners.click();assert.equal(host.hidden,true);
   await a.update(data,'Permanent');assert.equal(host.hidden,true);
 });
