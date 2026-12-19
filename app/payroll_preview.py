@@ -12,7 +12,7 @@ from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 
 from app.payroll_rates import salary_check
-from app.payroll_evidence import archive_tabs, corroboration, period_key, identity
+from app.payroll_evidence import archive_tabs, corroboration, period_key, identity, signature
 
 MAX_PAYROLL_BYTES = 8 * 1024 * 1024
 CENT = Decimal("0.01")
@@ -309,6 +309,18 @@ def _inspect(wb, formulas, raw, month, *, archive_review=False, archive_dir=None
             differences += 1
             warnings.append(f"Register {key} total differs from employee row totals.")
     proof = corroboration(tabs, month, result, archive_dir) if archive_review else None
+    # Reproduce the documented historical template only when the entire payslip
+    # set matches this month and register, and the specific EML line matches.
+    # This is a display mapping, not verification of the GSIS billing category.
+    if archive_review and proof and tabs and signature(month, tabs) == signature(month, result):
+        for row in result:
+            for item in row["deduction_items"]:
+                if item["classification_pending"] and item["template_label"] == "GSIS Loan (EML)":
+                    item["classification_pending"] = False
+                    item["template_label_verified"] = True
+                    row["notes"].append(
+                        "The historical payslip uses the EML label for this source Policy amount. "
+                        "The original register label is retained; GSIS billing classification is not independently verified.")
     if period_warning:
         if proof and period_key(source_period) and period_key(source_period) < month:
             notes.append(f"Period matches {proof['count']} {proof['source']} ({period}). "
