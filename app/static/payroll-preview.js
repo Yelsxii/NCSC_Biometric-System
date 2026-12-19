@@ -413,7 +413,7 @@ function salaryPanel(row,data){
   const actions=node("div",null,"payroll-salary-actions");
   const message=node("span",null,"payroll-salary-status");
   message.setAttribute("role","status");
-  const toggle=node("button","Adjust salary","payroll-salary-edit-trigger");
+  const toggle=node("button","Adjust salary","button outline payroll-salary-edit-trigger");
   toggle.type="button";toggle.id="payroll-salary-change";
   toggle.setAttribute("aria-expanded","false");
   const edit=node("form",null,"salary-form");
@@ -613,20 +613,15 @@ function renderPreparation(saved=false){
   head.append(identity,period);
 
   const salary=row.salary_check;
-  const salaryEntries=[["Salary grade",String(row.sg??"For verification"),"edit"],["Step",String(row.step??"For verification"),"edit"],
-    ["Basic salary",fmt(row.basic)]];
+  const salaryEntries=[["Salary grade / Step",`${row.sg??"—"} / ${row.step??"—"}`,"payroll-grade-value"],
+    ["Basic salary",fmt(row.basic),"payroll-basic-value"]];
   if(salary)salaryEntries.push(["Rate check",salary.status==="match"?"✓ Matches schedule":"For verification",salary.status==="match"?"payroll-prep-match":"payroll-prep-review"]);
   const salaryGroup=node("section",null,"payroll-prep-salary");
   const metrics=node("dl",null,"payroll-prep-metrics");
   for(const [label,value,cls] of salaryEntries){
     const metric=node("div",null,"payroll-prep-metric");
     const dd=node("dd");
-    if(cls==="edit"){
-      const trigger=node("button",value+" ✎","payroll-salary-inline");
-      trigger.type="button";trigger.setAttribute("aria-label","Adjust "+label.toLowerCase()+", currently "+value);
-      trigger.addEventListener("click",()=>salaryGroup.querySelector("#payroll-salary-change").click());
-      dd.append(trigger);
-    }else if(label==="Rate check"){
+    if(label==="Rate check"){
       const trigger=node("button",value,"payroll-rate-trigger "+cls);
       trigger.type="button";trigger.setAttribute("aria-expanded","false");
       const detail=node("div",null,"payroll-rate-detail");detail.hidden=true;
@@ -651,13 +646,34 @@ function renderPreparation(saved=false){
   const total=node("div",null,"payroll-net-total");
   total.append(node("span","Monthly net salary"),node("strong",fmt(row.net),"payroll-prep-match"));
   pay.append(total);
-  const totals=[["Gross pay",fmt(row.gross)],["Deductions","−"+fmt(row.deductions)]];
+  const totals=[["Gross pay",fmt(row.gross)],["Total deductions",row.deductions==null?fmt(null):"−"+fmt(row.deductions)]];
   if(row.refund==null||Number(row.refund)!==0)totals.push(["Refund",fmt(row.refund)]);
   if(row.due==null||row.due!==row.net)totals.push(["Net amount due",fmt(row.due)]);
-  pay.append(prepGroup("",totals),prepGroup("Payment distribution",[["First cutoff",fmt(row.first)],["Second cutoff",fmt(row.second)]]));
+  pay.append(prepGroup("",totals));
+  // Display the proportion only for a complete, nonnegative and balanced split.
+  // These figures are derived for presentation; they never change workbook pay.
+  const gross=Number(row.gross), net=Number(row.net), deductedTotal=Number(row.deductions);
+  if([row.gross,row.net,row.deductions].every(value=>value!=null&&value!==""&&Number.isFinite(Number(value)))&&
+      gross>0&&net>=0&&deductedTotal>=0&&Math.round(gross*100)===Math.round(net*100)+Math.round(deductedTotal*100)){
+    const share=net/gross*100;
+    const split=node("div",null,"payroll-pay-split");
+    const bar=node("div",null,"payroll-pay-bar"), fill=node("span");
+    bar.setAttribute("aria-hidden","true");fill.setAttribute("style","width:"+share+"%");bar.append(fill);
+    const labels=node("div",null,"payroll-pay-share");
+    labels.append(node("span","Net pay "+share.toFixed(1)+"%"),node("span","Deductions "+(100-share).toFixed(1)+"%"));
+    split.append(bar,labels);pay.append(split);
+  }
+  const distribution=node("section",null,"payroll-cutoff-section");
+  distribution.append(node("h3","Payment distribution"));
+  const cutoffs=node("div",null,"payroll-cutoff-grid");
+  for(const [label,value] of [["First cutoff",row.first],["Second cutoff",row.second]]){
+    const cutoff=node("div",null,"payroll-cutoff");
+    cutoff.append(node("span",label),node("strong",fmt(value)));cutoffs.append(cutoff);
+  }
+  distribution.append(cutoffs);pay.append(distribution);
   const validation=node("div",null,"payroll-prep-validation");
-  validation.append(node("h3","Validation"),node("p",salary?.status==="match"?"✓ Salary matches schedule":"○ Verify salary rate"),
-    node("p",held?"○ Review workbook checks":"✓ Payroll totals balanced"));
+  validation.append(node("h3","Validation"),node("p",salary?.status==="match"?"✓ Salary matches schedule":"○ Verify salary rate",salary?.status==="match"?"payroll-prep-match":"payroll-prep-review"),
+    node("p",held?"○ Review workbook checks":"✓ Payroll totals balanced",held?"payroll-prep-review":"payroll-prep-match"));
   const newStatus=(row.new_deduction_columns||[]).length?
     node("p",row.new_deductions_confirmed?"✓ New deductions checked":"○ Check new deductions against workbook"):null;
   if(newStatus)validation.append(newStatus);
