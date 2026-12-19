@@ -122,8 +122,11 @@ class ReconciliationTests(unittest.TestCase):
             self.assertEqual(row["deduction_items"][1]["amount"], "2800.00")
             self.assertEqual(row["deductions"], "3750.00")
             self.assertFalse(row["issues"])
-            with self.assertRaises(ValueError):
-                preview_payroll(raw, "2026-12")
+            fresh = preview_payroll(raw, "2026-12")
+            self.assertEqual(fresh["rows"][-1]["deduction_items"], row["deduction_items"])
+            self.assertEqual(fresh["unresolved_amounts"], 0)
+            self.assertFalse(fresh["rows"][-1]["issues"])
+            self.assertFalse(fresh["stored"])
 
     def test_dash_with_gap_or_incomplete_stays_for_review(self):
         for raw in (review_workbook(other_tax_offset=0), review_workbook(missing_other=True),
