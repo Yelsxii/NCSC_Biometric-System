@@ -409,34 +409,55 @@ async function loadHistory(){
 function salaryPanel(row,data){
   const section=node("section",null,"salary-review");
   const items=row.salary_history||[];
-  if(items.length){
-    const timeline=node("ol");
-    for(const item of items){
-      const li=node("li"), future=item.effective.slice(0,7)>data.month;
-      li.append(node("strong",item.effective+" · SG "+item.sg+" · Step "+item.step),
-        node("span",item.reference+(future?" · After this period":"")));
-      timeline.append(li);
-    }
-    section.append(timeline);
-  }
-  const message=node("span");
+  const actions=node("div",null,"payroll-salary-actions");
+  const message=node("span",null,"payroll-salary-status");
   message.setAttribute("role","status");
   const toggle=node("button","Record salary change","button outline");
-  toggle.type="button";
+  toggle.type="button";toggle.id="payroll-salary-change";
   toggle.setAttribute("aria-expanded","false");
   const edit=node("form",null,"salary-form");
   edit.id="payroll-salary-form";
   edit.hidden=true;
   toggle.setAttribute("aria-controls",edit.id);
+  let historyToggle=null, records=null;
   toggle.addEventListener("click",()=>{
     edit.hidden=!edit.hidden;
     toggle.setAttribute("aria-expanded",String(!edit.hidden));
-    toggle.textContent=edit.hidden?"Record salary change":"Cancel";
+    toggle.textContent=edit.hidden?"Record salary change":"Cancel salary change";
     message.textContent="";
     if(edit.hidden)edit.reset();
-    else date.focus();
+    else{
+      date.value="";grade.value=String(row.sg??"");step.value=String(row.step??"");reference.value="";
+      if(records){records.hidden=true;historyToggle.setAttribute("aria-expanded","false");}
+      date.focus();
+    }
   });
-  section.append(message,toggle);
+  actions.append(toggle);
+  if(items.length){
+    historyToggle=node("button","Salary records","button outline");
+    historyToggle.type="button";historyToggle.id="payroll-salary-records-open";
+    records=node("div",null,"payroll-salary-records");
+    records.id="payroll-salary-records";records.hidden=true;
+    historyToggle.setAttribute("aria-expanded","false");
+    historyToggle.setAttribute("aria-controls",records.id);
+    const table=node("table",null,"records-table");
+    const heading=node("thead"),headerRow=node("tr");
+    for(const headingText of ["Effective date","SG","Step","Approval reference"])headerRow.append(node("th",headingText));
+    heading.append(headerRow);
+    const body=node("tbody");
+    for(const item of items){
+      const tr=node("tr"),future=item.effective.slice(0,7)>data.month;
+      for(const value of [item.effective+(future?" · Future":""),String(item.sg),String(item.step),item.reference])tr.append(node("td",value));
+      body.append(tr);
+    }
+    table.append(heading,body);records.append(table);
+    historyToggle.addEventListener("click",()=>{
+      records.hidden=!records.hidden;historyToggle.setAttribute("aria-expanded",String(!records.hidden));
+      if(!records.hidden&&!edit.hidden)toggle.click();
+    });
+    actions.append(historyToggle);
+  }
+  section.append(actions,message);
   edit.autocomplete="off";
   function field(title,type,attrs={}){
     const label=node("label",title), input=node("input");
@@ -445,10 +466,10 @@ function salaryPanel(row,data){
     label.append(input);edit.append(label);return input;
   }
   const date=field("Effective date","date",{min:"2024-01-01",max:"2027-12-31"});
-  const grade=field("SG","number",{min:1,max:33}), step=field("Step","number",{min:1,max:8});
+  const grade=field("Approved salary grade","number",{min:1,max:33,step:1}), step=field("Approved step","number",{min:1,max:8,step:1});
   const reference=field("Approval reference","text",{maxLength:150,placeholder:"Document number or reference"});
   const submit=node("button","Save salary record","button primary record-create-action");
-  submit.type="submit";edit.append(submit);
+  submit.type="submit";edit.append(node("p","Record the approved change, then correct and re-import the Accounting workbook before generating the revised payslip.","payroll-salary-hint"),submit);
   edit.addEventListener("submit",async event=>{
     event.preventDefault();
     if(!allowed()||submit.disabled||preparing?.row!==row||preparing?.data!==data)return;
@@ -458,7 +479,7 @@ function salaryPanel(row,data){
     if(!window.confirm("Save SG "+change.sg+", Step "+change.step+" for "+row.name+" ("+row.employee_no+") effective "+change.effective+"? This adds a permanent history entry."))return;
     const account=session,serial=generation,current=preparing;
     current.saving=true;syncPreparationActions();
-    submit.disabled=toggle.disabled=true;message.textContent="Saving…";
+    submit.disabled=toggle.disabled=true;if(historyToggle)historyToggle.disabled=true;message.textContent="Saving…";
     try{
       const saved=await api("/api/payroll/salary-history",{method:"POST",body:JSON.stringify(change)});
       if(session!==account||!allowed()||generation!==serial)return;
@@ -481,9 +502,9 @@ function salaryPanel(row,data){
         warn(e.message);
       }
     }
-    finally{current.saving=false;submit.disabled=toggle.disabled=false;if(preparing===current)syncPreparationActions();}
+    finally{current.saving=false;submit.disabled=toggle.disabled=false;if(historyToggle)historyToggle.disabled=false;if(preparing===current)syncPreparationActions();}
   });
-  section.append(edit);
+  section.append(edit);if(records)section.append(records);
   return section;
 }
 function employeeIdentity(row,full=false){
@@ -596,21 +617,35 @@ function renderPreparation(saved=false){
     ["Basic salary",fmt(row.basic)]];
   if(salary?.expected!=null)salaryEntries.push([salary.year+" scheduled rate",fmt(salary.expected)]);
   if(salary)salaryEntries.push(["Rate check",salary.status==="match"?"Matches schedule":"For verification",salary.status==="match"?"payroll-prep-match":"payroll-prep-review"]);
-  const salaryGroup=prepGroup("Salary verification",salaryEntries);
+  const salaryGroup=node("section",null,"payroll-prep-salary");
+  salaryGroup.append(node("h3","Salary verification"));
+  const metrics=node("dl",null,"payroll-prep-metrics");
+  for(const [label,value,cls] of salaryEntries){
+    const metric=node("div",null,"payroll-prep-metric");
+    metric.append(node("dt",label),node("dd",value,cls));metrics.append(metric);
+  }
+  salaryGroup.append(metrics);
+  const salaryControls=salaryPanel(row,data);
+  if(saved){
+    salaryControls.querySelector("[role=status]").textContent="Salary record saved.";
+  }
+  salaryGroup.append(salaryControls);
   const deductions=(row.deduction_items||[]).filter(item=>!item.blank).map(item=>[item.label,prepAmount(item)]);
   const earningsLabels=["Basic salary","LWOP","Adjusted salary","RA","TA","PERA"];
   const earnings=(row.workbook_items||[]).slice(0,6).flatMap((item,i)=>item.blank?[]:[[earningsLabels[i],prepAmount(item)]]);
   if(!earnings.length)earnings.push(["Basic salary",fmt(row.basic)]);
-  const totals=[["Gross pay",fmt(row.gross)],["Total deductions",fmt(row.deductions)],
-    ["Net salary",fmt(row.net),"payroll-prep-match"],["First cutoff",fmt(row.first)],["Second cutoff",fmt(row.second)]];
+  const pay=node("section",null,"payroll-prep-paycard");
+  const total=node("div",null,"payroll-net-total");
+  total.append(node("span","Monthly net salary"),node("strong",fmt(row.net),"payroll-prep-match"));
+  pay.append(total);
+  const totals=[["Gross pay",fmt(row.gross)],["Total deductions",fmt(row.deductions)]];
   if(row.refund==null||Number(row.refund)!==0)totals.push(["Refund",fmt(row.refund)]);
   if(row.due==null||row.due!==row.net)totals.push(["Net amount due",fmt(row.due)]);
+  pay.append(prepGroup("Payment breakdown",totals),prepGroup("Payment distribution",[["First cutoff",fmt(row.first)],["Second cutoff",fmt(row.second)]]));
   const groups=node("div",null,"payroll-prep-grid");
-  const salaryHistory=node("details",null,"payroll-prep-history");
-  salaryHistory.append(node("summary","Salary history"+(row.salary_history?.length?" ("+row.salary_history.length+")":"")),salaryPanel(row,data));
-  if(saved){salaryHistory.open=true;salaryHistory.querySelector("[role=status]").textContent="Salary record saved.";}
-  salaryGroup.append(salaryHistory);
-  groups.append(salaryGroup,prepGroup("Payment breakdown",totals),prepGroup("Earnings",earnings),prepGroup("Deductions",deductions.length?deductions:[["Deductions","No populated fields"]]));
+  const lines=node("div",null,"payroll-prep-lines");
+  lines.append(prepGroup("Earnings",earnings),prepGroup("Deductions",deductions.length?deductions:[["Deductions","No populated fields"]]));
+  groups.append(lines,pay);
   preparation.replaceChildren(head);
   if(held){
     const review=node("section",null,"payroll-prep-review-panel");
@@ -625,7 +660,7 @@ function renderPreparation(saved=false){
     review.append(list,node("p","Correct the approved source workbook if needed, then import it again. Preview is available; printing and downloading remain on hold."),correct);
     preparation.append(review);
   }
-  preparation.append(groups);
+  preparation.append(salaryGroup,groups);
   syncPreparationActions();
 }
 
@@ -704,7 +739,7 @@ if(guideSteps){
     ["Receive the monthly workbook","Receive the authorized Excel payroll workbook from Accounting and retain the original in the designated Drive folder."],
     ["Prepare the source register","In Payroll_ROI, add SG after Step (column H) only if missing. Verify the current SG, Step, position and approved basic pay; update approved source values when necessary."],
     ["Import and verify payroll","Select the month and import the workbook. Open Prepare or Review to check employee information, salary, earnings, deductions and both cutoffs. Re-import the corrected source if needed."],
-    ["Preview the payslip","Open Preview payslip after review. The system uses the saved register values instead of copying employee sheets into Google Sheets. Salary history is optional and does not alter the workbook."],
+    ["Preview the payslip","Open Preview payslip after review. The system uses the saved register values instead of copying employee sheets into Google Sheets. Record salary change only for an approved grade or step change. Correct and re-import the authorized workbook before generating a revised payslip."],
     ["Print and file","After authorized review, print two copies: one for the employee and one signed at the back for filing."]
   ].map(([title,description])=>{const li=node("li");li.append(node("strong",title),node("p",description));return li;}));
   const note=guide.querySelector(".import-message");if(note){const span=note.querySelector("span:last-child");if(span)span.textContent="The system does not approve or alter payroll amounts. Verify the authorized source before issuing payslips.";}

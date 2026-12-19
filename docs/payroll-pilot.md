@@ -69,15 +69,18 @@ a future schedule. A rate match does not establish an appointment or confirm
 the source period. Partial pay, exceptions and mid-month changes need manual
 review. Confirm conflicting period headings against the authorized register.
 
-Open Prepare or Review in the monthly register, then expand the optional Salary
-history section. Check the payroll employee number,
+Open Prepare or Review in the monthly register. Select Record salary change
+when an authorized grade or step changes. Existing records are available under
+Salary records. Check the payroll employee number,
 enter the approved effective date, grade, step and document reference, and
 confirm. Each entry is permanent and records the admin ID and UTC timestamp.
 The key is the payroll employee number with outer spaces and case ignored.
 Do not reuse an employee number. Duplicate dates are rejected. The latest
 entry effective by the start of the month is compared to that month's workbook.
 Later changes in that month require review. Future entries are labeled separately.
-No automatic backfill, workbook edit, pay adjustment, proration or posting occurs.
+Correct and re-import Accounting's authorized workbook when the recorded change
+does not match the source. Printing and downloading stay on hold until the checks
+pass. No automatic backfill, workbook edit, pay adjustment, proration or posting occurs.
 The local SQLite file and its backups now contain private salary history.
 
 

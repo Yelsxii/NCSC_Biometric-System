@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/workspace.css?v=employees-271-shared-refresh">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-48">
-  <link rel="stylesheet" href="/static/dtr-preview.css?v=79-calendar-close">
+  <link rel="stylesheet" href="/static/dtr-preview.css?v=80-payroll-import-close">
   <link rel="stylesheet" href="/static/leave-management.css?v=202-calendar-shared-picker">
   <link rel="stylesheet" href="/static/picker-theme.css?v=24-payroll-shared-picker">
   <script src="/static/dtr-preview.js?v=26-rehabilitation" defer></script>
@@ -23,8 +23,8 @@
   <script src="/static/work-calendar.js?v=19-responsive-filing" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=285-calendar-picker-host" defer></script>
-  <link rel="stylesheet" href="/static/payroll-preview.css?v=36-register-notes">
-  <script src="/static/payroll-preview.js?v=34-register-notes" defer></script>
+  <link rel="stylesheet" href="/static/payroll-preview.css?v=37-preparation">
+  <script src="/static/payroll-preview.js?v=35-preparation" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -269,8 +269,18 @@
     </details>
   </section>
   <dialog id="payroll-import-dialog" class="file-dialog app-dialog" aria-labelledby="payroll-import-heading">
-    <div class="file-dialog-head"><div class="file-dialog-icon" aria-hidden="true"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3M7 8l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></div><div><h2 id="payroll-import-heading">Import payroll</h2><p>Use the original monthly workbook from Accounting.</p></div><button type="button" class="modal-x" id="payroll-import-close" aria-label="Close payroll import">×</button></div>
-    <form id="payroll-preview-form" autocomplete="off"><div class="file-dialog-body"><div class="register-month-control"><label id="payroll-month-label" for="payroll-month-trigger">Payroll month</label><input id="payroll-month" type="month" name="month" hidden tabindex="-1" aria-hidden="true"><button type="button" class="month-trigger" id="payroll-month-trigger" data-month-target="payroll-month" aria-haspopup="dialog" aria-controls="attendance-month-picker" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg><span class="month-trigger-value">Select month</span><svg class="month-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></div><button type="button" class="file-dropzone" id="payroll-file-trigger"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M8 8l4-4 4 4M5 18h14M5 18v3h14v-3"/></svg><strong>Choose a payroll workbook</strong><span>Original .xlsx or .xlsm file</span><span id="payroll-file-name" class="selected-file">No file selected</span></button><input class="sr-only" type="file" id="payroll-file" name="file" accept=".xlsx,.xlsm" required tabindex="-1"><div class="import-message"><span class="notice-icon">i</span><span>Preview only. Verify taxes, contributions and loan balances before issuing payslips.</span></div><p id="payroll-import-error" class="upload-result import-warning" role="alert" hidden></p></div><div class="file-dialog-actions"><button type="button" class="button outline" id="payroll-clear">Cancel</button><button type="submit" class="button primary" id="payroll-preview-submit">Review payroll</button></div></form>
+    <div class="app-dialog-head">
+      <div class="dialog-heading"><h2 id="payroll-import-heading">Import payroll</h2></div>
+      <button type="button" id="payroll-import-close" class="preview-close" aria-label="Close payroll import" title="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <form id="payroll-preview-form" autocomplete="off">
+      <div class="app-dialog-body payroll-import-body">
+        <div class="register-month-control"><label id="payroll-month-label" for="payroll-month-trigger">Payroll month</label><input id="payroll-month" type="month" name="month" hidden tabindex="-1" aria-hidden="true"><button type="button" class="month-trigger" id="payroll-month-trigger" data-month-target="payroll-month" aria-haspopup="dialog" aria-controls="attendance-month-picker" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg><span class="month-trigger-value">Select month</span><svg class="month-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></div>
+        <div class="payroll-import-field"><label for="payroll-file-trigger">Payroll workbook</label><button type="button" class="file-dropzone payroll-file-choice" id="payroll-file-trigger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M8 8l4-4 4 4M4 16v4h16v-4"/></svg><span class="payroll-file-copy"><strong>Choose workbook</strong><span>Excel (.xlsx or .xlsm)</span><span id="payroll-file-name" class="selected-file">No file selected</span></span></button><input class="sr-only" type="file" id="payroll-file" name="file" accept=".xlsx,.xlsm" required tabindex="-1"></div>
+        <p id="payroll-import-error" class="upload-result import-warning" role="alert" hidden></p>
+      </div>
+      <div class="app-dialog-footer"><button type="button" class="button outline" id="payroll-clear">Cancel</button><button type="submit" class="button primary record-create-action" id="payroll-preview-submit">Review payroll</button></div>
+    </form>
   </dialog>
   <div id="payroll-action-menu" popover="manual" role="group" aria-label="Payroll actions"><button type="button" id="payroll-menu-review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span>Review payroll</span></button><button type="button" id="payroll-menu-download"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg><span>Download</span></button></div>
   <dialog id="payroll-detail" class="app-dialog payroll-detail-dialog" aria-labelledby="payroll-detail-title"><div class="app-dialog-head"><div class="dialog-heading"><h2 id="payroll-detail-title">Employee reconciliation</h2></div><button type="button" class="preview-close" id="payroll-detail-close" aria-label="Close employee details"><svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="app-dialog-body" id="payroll-detail-content"></div><div class="app-dialog-footer"><button type="button" class="button outline" id="payroll-detail-back">Back</button></div></dialog>

@@ -77,7 +77,9 @@ test("Review is a same-page step before rendering; close preview returns to prep
   assert.match(preparation.textContent,/Payment breakdown.*14,977.50/);
   assert.match(preparation.textContent,/BIR Tax.*-/);
   assert.doesNotMatch(preparation.textContent,/Unused loan/);
-  assert.equal(preparation.querySelector(".payroll-prep-history").open,undefined);
+  assert.ok(preparation.querySelector("#payroll-salary-change"));
+  assert.equal(preparation.querySelector("#payroll-salary-form").hidden,true);
+  assert.equal(preparation.querySelector("#payroll-salary-records-open"),null);
   preparation.querySelector("#payroll-prepare-preview").click();
   assert.equal(calls.slips,1);
   assert.equal(detailPage.open,true);
@@ -109,6 +111,10 @@ test("Optional approved salary record does not rewrite workbook values",async ()
   ctx.openPreparation(row,data);
   const history=preparation.querySelector(".salary-review");
   const form=history.querySelector("form");
+  assert.equal(form.hidden,true);
+  preparation.querySelector("#payroll-salary-change").click();
+  assert.equal(form.hidden,false);
+  assert.match(form.textContent,/correct and re-import the Accounting workbook/);
   const inputs=form.all().filter(el=>el.tag==="input");
   ["2026-12-01","15","1","QA approval"].forEach((value,i)=>inputs[i].value=value);
   const save=form.events.submit({preventDefault(){}});
@@ -125,7 +131,21 @@ test("Optional approved salary record does not rewrite workbook values",async ()
   assert.equal(row.net,"29955.00");
   assert.equal(row.history_issue,issue);
   assert.match(preparation.textContent,/Salary record saved/);
+  assert.ok(preparation.querySelector("#payroll-salary-records-open"));
+  preparation.querySelector("#payroll-salary-records-open").click();
+  assert.equal(preparation.querySelector("#payroll-salary-records").hidden,false);
   assert.match(preparation.textContent,/Check workbook grade/);
   assert.equal(preparation.querySelector("#payroll-prepare-preview").disabled,false);
   assert.equal(calls.slips,0);
+});
+
+test("Import uses the shared dialog header and close control",()=>{
+  const html=fs.readFileSync(path.join(__dirname,"../app/index.html"),"utf8");
+  const section=html.match(/<dialog\b[^>]*id="payroll-import-dialog"[\s\S]*?<\/dialog>/)?.[0];
+  assert.ok(section);
+  assert.match(section,/app-dialog-head/);
+  assert.match(section,/preview-close/);
+  assert.match(section,/app-dialog-footer/);
+  const css=fs.readFileSync(path.join(__dirname,"../app/static/dtr-preview.css"),"utf8");
+  assert.match(css,/#payroll-import-dialog/);
 });
