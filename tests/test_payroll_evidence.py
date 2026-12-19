@@ -1,9 +1,13 @@
 """Fictional records only. Exercise both workbook and independent evidence paths."""
+import hashlib
 import io
 import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+from app.payroll_history import import_preview
+from app.payroll_slip import hold_reason
 
 from openpyxl import load_workbook
 from app.payroll_evidence import parse_slip, receipt
@@ -195,6 +199,57 @@ class ReconciliationTests(unittest.TestCase):
             self.assertEqual(result["rows"][0]["first"], "14977.50")
             (Path(loc)/"2026-12-payslips").mkdir()
             self.assertTrue(check()["warnings"])
+
+    def test_reimport_same_register_uses_existing_verified_template(self):
+        raw = edited({"V16":100, "X16":200, "R16":2400})
+        wb = load_workbook(io.BytesIO(edited({"V16":100, "X16":200, "R16":2400},
+                                            [("QA-001", "December 1-31, 2026")])))
+        sheet = wb.worksheets[-1]
+        sheet["E30"], sheet["I30"] = "GSIS Loan (EML)", 100
+        sheet["E31"], sheet["I31"] = "GSIS Loan (GFAL)", 200
+        stream = io.BytesIO()
+        wb.save(stream)
+        wb.close()
+        with tempfile.TemporaryDirectory() as loc, patch.dict("os.environ", PAYROLL_ARCHIVE_DIR=loc):
+            reference = Path(loc)/"2026-12.xlsx"
+            reference.write_bytes(stream.getvalue())
+            result = import_preview(raw, "2026-12")
+            row = result["rows"][0]
+            policy = row["deduction_items"][5]
+            self.assertFalse(result["warnings"])
+            self.assertFalse(row["issues"])
+            self.assertFalse(policy["classification_pending"])
+            self.assertTrue(policy["template_label_verified"])
+            self.assertEqual((policy["label"], policy["amount"], policy["template_label"]),
+                             ("GSIS (Policy)", "100.00", "GSIS Loan (EML)"))
+            self.assertFalse(hold_reason(row, result))
+            self.assertFalse(result["stored"])
+            self.assertEqual(result["sha256"], hashlib.sha256(raw).hexdigest())
+            # A changed breakdown with the same gross, deductions and net is not
+            # the reconciled register. Both loan and period checks stay active.
+            changed = import_preview(edited({"V16":110,"X16":200,"R16":2390}), "2026-12")
+            self.assertTrue(changed["warnings"])
+            self.assertTrue(changed["rows"][0]["issues"])
+            self.assertTrue(hold_reason(changed["rows"][0], changed))
+            self.assertTrue(import_preview(raw, "2026-11")["warnings"])
+            (Path(loc)/"2026-12.xlsm").write_bytes(raw)
+            self.assertTrue(import_preview(raw, "2026-12")["warnings"])
+            with self.assertRaises(ValueError):
+                import_preview(edited({"Q16":"N/A"}), "2026-12")
+
+    def test_verified_tab_label_requires_complete_matching_period(self):
+        for name, label, value in (("QA-001","GSIS Loan (EML)",100),
+                                   ("QA-001","GSIS Loan (EML)",99),
+                                   ("QA-OTHER","GSIS Loan (EML)",100)):
+            wb = load_workbook(io.BytesIO(edited({"V16":100,"R16":2600},
+                                                [(name,"December 1-31, 2026")])))
+            wb.worksheets[-1]["E30"], wb.worksheets[-1]["I30"] = label, value
+            stream = io.BytesIO()
+            wb.save(stream)
+            wb.close()
+            result = preview_payroll(stream.getvalue(), "2026-12", archive_review=True)
+            item = result["rows"][0]["deduction_items"][5]
+            self.assertEqual(item.get("template_label_verified", False), name == "QA-001" and value == 100)
 
     def test_mixed_duplicate_or_malformed_slips_rejected(self):
         slip = parse_slip(SLIP)
