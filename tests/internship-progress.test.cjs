@@ -19,11 +19,13 @@ function setup(role='admin'){
   vm.runInNewContext(source,context);
   return {node,context,update:(value,type='OJT')=>{data=value;return context.window.NcscInsights.updateInternship({employee_code:context.selectedEmployee,employment_type:type});}};
 }
-test('summary is within the right side of the header; export stays above offset',()=>{
+test('training summary stays compact above lower month and export/offset controls',()=>{
   const header=html.slice(html.indexOf('<div class="sheet-header">'),html.indexOf('<div class="sheet-toolbar">'));
   assert.ok(header.indexOf('id="internship-progress"')>header.indexOf('class="sheet-identity"'));
-  assert.ok(header.indexOf('id="internship-progress"')<header.indexOf('class="sheet-personnel"'));
-  assert.ok(header.indexOf('id="dtr-form-preview"')<header.indexOf('id="offset-assessment-open"'));
+  assert.ok(!header.includes('id="dtr-form-preview"'));
+  const controls=html.slice(html.indexOf('<div class="sheet-controls">'),html.indexOf('<div class="sheet-toolbar">'));
+  assert.ok(controls.indexOf('id="detail-month-trigger"')<controls.indexOf('id="dtr-form-preview"'));
+  assert.ok(controls.indexOf('id="dtr-form-preview"')<controls.indexOf('id="offset-assessment-open"'));
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -40,7 +42,7 @@ test('configured target displays three metrics, credited difference, current pro
   assert.equal(host.dataset.state,'configured');assert.match(host.innerHTML,/Required hours/);assert.match(host.innerHTML,/Rendered/);assert.match(host.innerHTML,/Remaining/);
   assert.match(host.innerHTML,/Credited: 120h 00m/);assert.match(host.innerHTML,/aria-valuenow="24"/);assert.match(host.innerHTML,/380<small/);
   a.node('profile-dialog').listeners.close();await a.update({...data,required_minutes:24000,remaining_minutes:16800,percentage:30});
-  assert.match(host.innerHTML,/aria-valuenow="30"/);assert.match(host.innerHTML,/280<small/);
+  assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow/);assert.match(host.innerHTML,/280<small/);
   a.node('back-to-register').listeners.click();assert.equal(host.hidden,true);
   await a.update(data,'Permanent');assert.equal(host.hidden,true);
 });
