@@ -20,10 +20,26 @@ cutoffs and register totals using decimal arithmetic. LWOP, adjusted salary, ref
 and ambiguous loan labels require review. The workbook's arithmetic is not statutory
 verification. Neither a zero deduction nor a payslip preview proves a loan is paid.
 Employee-directory matching, statutory validation, loan
-ledger, persistent period snapshots, PDF generation, authorization tests and HR
-acceptance remain later phases. Do not use this preview to issue payslips.
+ledger, persistent period snapshots and HR acceptance remain later phases.
+Vector PDF preview and export are available; authorized source review is still
+required before issuing payslips.
 
 Use fictional data in automated tests. Never upload actual salary workbooks to CI.
+
+## Monthly preparation and payslip preview
+
+Following the turnover guide, retain the original monthly workbook from
+Accounting, add SG directly after Step if missing, and verify the authorized
+current period and salary information. Import the prepared workbook. Select
+Prepare (or Review if flagged) in the employee table to see salary-rate checks,
+earnings, deductions and both cutoff amounts in the register page. Correct the
+approved source outside the system and re-import it if necessary; no amount is
+automatically edited or recalculated. Select Preview payslip to open the shared
+print/download modal with A4 or Folio. A held document may be previewed, but
+printing and downloading remain disabled until the backend checks pass.
+Print two copies only after authorized review, one for the employee and one
+signed at the back for filing. Recording salary history is optional and is
+separate from the workbook and document preview.
 
 ## Historical source archive
 
@@ -53,7 +69,8 @@ a future schedule. A rate match does not establish an appointment or confirm
 the source period. Partial pay, exceptions and mid-month changes need manual
 review. Confirm conflicting period headings against the authorized register.
 
-Open View or Review, then Salary history. Check the payroll employee number,
+Open Prepare or Review in the monthly register, then expand the optional Salary
+history section. Check the payroll employee number,
 enter the approved effective date, grade, step and document reference, and
 confirm. Each entry is permanent and records the admin ID and UTC timestamp.
 The key is the payroll employee number with outer spaces and case ignored.
@@ -74,8 +91,8 @@ The reader never infers tax liability or changes a saved amount. New imports
 still require numeric values.
 
 The register's First Cut Off and Second Cut Off headers identify the two
-amounts (AH and AI in the standard SG layout). The preview shows each cell
-address, sums the original values to the cent, and compares the sum with net
+amounts (AH and AI in the standard SG layout). The verifier sums the original values to the cent, identifies affected source
+cells when corrections are required, and compares the sum with net
 salary and net amount due. The split can be uneven. Original PDFs and
 spreadsheet formulas are never rewritten.
 
@@ -103,7 +120,8 @@ by placing the complete set in the local folder. Keep evidence outside Git.
 
 The register opens directly to the employee table. Payroll warnings use the
 shared bottom-right notification, with unresolved amounts taking priority.
-Open Review to see an employee's specific reason again. A confirmed period
+Open Prepare or Review to check the employee's source information and get the
+specific reason for any hold. A confirmed period
 with an older heading or a reconciled placeholder alone stays silent.
 Original payslip cutoff differences remain separate from register errors.
 

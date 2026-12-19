@@ -1,0 +1,131 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const vm=require("node:vm");
+const source=fs.readFileSync(path.join(__dirname,"../app/static/payroll-preview.js"),"utf8");
+
+class Element {
+  constructor(tag,text,cls){this.tag=tag;this.text=text??"";this.className=cls??"";this.children=[];this.events={};this.attrs={};this.hidden=false;this.disabled=false;}
+  append(...children){this.children.push(...children);}
+  replaceChildren(...children){this.children=children;}
+  setAttribute(name,value){this.attrs[name]=String(value);}
+  addEventListener(name,callback){this.events[name]=callback;}
+  focus(){this.focused=true;}
+  reset(){}
+  click(){if(!this.disabled)return this.events.click?.();}
+  showModal(){this.open=true;}
+  close(){this.open=false;}
+  get textContent(){return this.text+this.children.map(c=>c.textContent).join(" ");}
+  set textContent(value){this.text=value;this.children=[];}
+  all(){return [this,...this.children.flatMap(c=>c.all())];}
+  querySelector(selector){
+    if(selector.includes(" ")){const [ancestor,child]=selector.split(" ");return this.querySelector(ancestor)?.querySelector(child);}
+    return this.all().find(el=>selector.startsWith("#")?el.id===selector.slice(1):
+      selector.startsWith(".")?el.className.split(" ").includes(selector.slice(1)):
+      selector==="[role=status]"?el.attrs.role==="status":el.tag===selector)||null;
+  }
+  contains(el){return this.all().includes(el);}
+}
+
+function setup({issue="",classification=false}={}){
+  const row={name:"QA Employee",employee_no:"QA-001",position:"Sample position",sg:11,step:1,basic:"31705.00",
+    gross:"33705.00",deductions:"3750.00",net:"29955.00",first:"14977.50",second:"14977.50",due:"29955.00",refund:"0.00",
+    salary_check:{year:2026,status:"match",expected:"31705.00"},salary_history:[],
+    issues:issue?[issue]:[],review_details:issue?[issue]:[],history_issue:null,
+    workbook_items:[
+      {amount:"31705.00"},{amount:null,blank:true},{amount:null,blank:true},{amount:null,blank:true},{amount:null,blank:true},{amount:"2000.00"}
+    ],deduction_items:[{label:"BIR Tax",amount:"-",placeholder:"-"},
+      {label:"GSIS (Policy)",amount:"100.00",classification_pending:classification},
+      {label:"Unused loan",blank:true,amount:null}]
+  };
+  const data={month:"2026-12",rows:[row],warnings:[],review_count:row.issues.length,unresolved_amounts:0};
+  const preparation=new Element("section"), registerScroll=new Element("table"), registerBack=new Element("button");
+  preparation.hidden=true;registerScroll.scrollTop=45;registerScroll.scrollLeft=9;
+  const elements={"payroll-result-title":new Element("h2"),"payroll-close-result":registerBack,
+    "payroll-rows":{rows:[new Element("tr")]}};elements["payroll-rows"].rows[0].append(new Element("button"));
+  const detailPage=new Element("dialog"),importDialog=new Element("dialog"),title=new Element("h2");
+  const calls={slips:0,posts:[],warnings:[],importMonth:null};
+  let release;
+  const pending=new Promise(resolve=>{release=resolve;});
+  const ctx={node:(tag,text,cls)=>new Element(tag,text,cls),q:id=>preparation.querySelector("#"+id)||elements[id],
+    preparing:null,activeSource:{data},registerBack,preparation,registerScroll,detailPage,importDialog,title,
+    selected:null,zoomMode:"fit",paperSelect:{},period:new Element("span"),stage:{},back:new Element("button"),result:{},
+    allowed:()=>true,clearPayrollToast:()=>{},emptySlip:()=>{},warn:m=>calls.warnings.push(m),
+    fmt:v=>v==null?"For verification":"₱"+Number(v).toLocaleString("en-PH",{minimumFractionDigits:2}),
+    monthLabel:m=>m,registerInitials:()=>"QA",requestSlip:()=>{calls.slips++;},clearImport:()=>{},
+    setAttendanceMonth:(_,m)=>{calls.importMonth=m;},session:{},generation:1,render:()=>{},
+    window:{confirm:()=>true},api:async (url,opts)=>{calls.posts.push({url,body:JSON.parse(opts.body)});return pending;}
+  };
+  vm.createContext(ctx);
+  const from=source.indexOf("function salaryPanel("),to=source.indexOf("function registerWarning(");
+  const backFrom=source.indexOf("function backToRegister("),backTo=source.indexOf('back.addEventListener("click",backToRegister)',backFrom);
+  vm.runInContext(source.slice(from,to)+source.slice(backFrom,backTo),ctx);
+  return {row,data,ctx,calls,preparation,registerScroll,detailPage,importDialog,release,registerBack};
+}
+
+test("Review is a same-page step before rendering; close preview returns to preparation",()=>{
+  const {row,data,ctx,calls,preparation,registerScroll,detailPage}=setup();
+  ctx.details(row,data);
+  assert.equal(calls.slips,0);
+  ctx.openPreparation(row,data);
+  assert.equal(registerScroll.hidden,true);
+  assert.equal(preparation.hidden,false);
+  assert.equal(detailPage.open,undefined);
+  assert.match(preparation.textContent,/Salary verification.*31,705.00.*Matches schedule/);
+  assert.match(preparation.textContent,/Payment breakdown.*14,977.50/);
+  assert.match(preparation.textContent,/BIR Tax.*-/);
+  assert.doesNotMatch(preparation.textContent,/Unused loan/);
+  assert.equal(preparation.querySelector(".payroll-prep-history").open,undefined);
+  preparation.querySelector("#payroll-prepare-preview").click();
+  assert.equal(calls.slips,1);
+  assert.equal(detailPage.open,true);
+  assert.equal(detailPage.textContent.includes("Record salary change"),false);
+  ctx.backToRegister();
+  assert.equal(detailPage.open,false);
+  assert.equal(registerScroll.hidden,true);
+  assert.equal(preparation.querySelector("#payroll-prepare-preview").focused,true);
+  ctx.backToEmployeeList();
+  assert.equal(preparation.hidden,true);
+  assert.equal(registerScroll.hidden,false);
+  assert.equal(registerScroll.scrollTop,45);
+});
+
+test("Review identifies source corrections and keeps holds visible in preparation",()=>{
+  const {row,data,ctx,calls,preparation,importDialog}=setup({issue:"Check I17 against approved salary",classification:true});
+  ctx.openPreparation(row,data);
+  assert.match(preparation.textContent,/Check I17 against approved salary/);
+  assert.match(preparation.textContent,/GSIS Policy.*EML/);
+  assert.match(preparation.textContent,/printing and downloading remain on hold/);
+  preparation.querySelector("#payroll-correct-source").click();
+  assert.equal(importDialog.open,true);
+  assert.equal(calls.importMonth,data.month);
+  assert.equal(calls.slips,0);
+});
+
+test("Optional approved salary record does not rewrite workbook values",async ()=>{
+  const {row,data,ctx,calls,preparation,release,registerBack}=setup();
+  ctx.openPreparation(row,data);
+  const history=preparation.querySelector(".salary-review");
+  const form=history.querySelector("form");
+  const inputs=form.all().filter(el=>el.tag==="input");
+  ["2026-12-01","15","1","QA approval"].forEach((value,i)=>inputs[i].value=value);
+  const save=form.events.submit({preventDefault(){}});
+  assert.equal(calls.posts.length,1);
+  assert.equal(calls.posts[0].body.workbook_sg,11);
+  assert.equal(calls.posts[0].body.sg,15);
+  assert.equal(preparation.querySelector("#payroll-prepare-preview").disabled,true);
+  assert.equal(registerBack.disabled,true);
+  const issue="Check workbook grade";
+  release({records:[{effective:"2026-12-01",sg:15,step:1,reference:"QA approval"}],history_issue:issue});
+  await save;
+  assert.equal(row.sg,11);
+  assert.equal(row.basic,"31705.00");
+  assert.equal(row.net,"29955.00");
+  assert.equal(row.history_issue,issue);
+  assert.match(preparation.textContent,/Salary record saved/);
+  assert.match(preparation.textContent,/Check workbook grade/);
+  assert.equal(preparation.querySelector("#payroll-prepare-preview").disabled,false);
+  assert.equal(calls.slips,0);
+});
