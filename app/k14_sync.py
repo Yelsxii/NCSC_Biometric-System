@@ -27,6 +27,7 @@ import re
 import sqlite3
 import sys
 import threading
+import time
 import uuid
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -37,7 +38,10 @@ from app.device_access import LEGACY_ALLOWED_IDS, authorized_ids
 from app.registry import staff_row
 
 ALLOWED_IDS = LEGACY_ALLOWED_IDS  # Bootstrap only; running reads use the registry.
-DEFAULT_INTERVAL_SECONDS = 60
+DEFAULT_INTERVAL_SECONDS = 5
+DEFAULT_ROSTER_INTERVAL_SECONDS = 15
+DEFAULT_DEVICE_POLL_SECONDS = 15
+FULL_RECHECK_SECONDS = 30
 REQUIRED_COLUMNS = (
     "device_ip",
     "employee_id",
@@ -57,8 +61,10 @@ CODE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
 _LOCK = threading.Lock()
 _WORKER_LOCK = threading.Lock()
+_ROSTER_LOCK = threading.Lock()
 _STOP = threading.Event()
 _THREAD: threading.Thread | None = None
+_ROSTER_THREAD: threading.Thread | None = None
 
 # Only application-authored messages may reach the UI or the sync history.
 _SAFE_ERRORS = frozenset({
@@ -97,12 +103,26 @@ def enabled() -> bool:
     return os.getenv("K14_ATTENDANCE_SYNC_ENABLED", "false").lower() == "true"
 
 
-def sync_interval() -> int:
+def _interval(key: str, default: int, minimum: int) -> int:
     try:
-        value = int(os.getenv("K14_SYNC_INTERVAL_SECONDS", str(DEFAULT_INTERVAL_SECONDS)))
+        value = int(os.getenv(key, str(default)))
     except ValueError:
-        return DEFAULT_INTERVAL_SECONDS
-    return value if 60 <= value <= 86400 else DEFAULT_INTERVAL_SECONDS
+        return default
+    return value if minimum <= value <= 86400 else default
+
+
+def sync_interval() -> int:
+    # The website reads local SQLite only. The physical device has a separate,
+    # deliberately slower cadence to avoid concurrent full-log reads.
+    return _interval("K14_SYNC_INTERVAL_SECONDS", DEFAULT_INTERVAL_SECONDS, 5)
+
+
+def device_poll_interval() -> int:
+    return _interval("K14_POLLER_INTERVAL_SECONDS", DEFAULT_DEVICE_POLL_SECONDS, 15)
+
+
+def roster_interval() -> int:
+    return _interval("K14_ROSTER_INTERVAL_SECONDS", DEFAULT_ROSTER_INTERVAL_SECONDS, 15)
 
 
 def connector_path() -> Path:
@@ -259,6 +279,15 @@ def direct_roster_enabled() -> bool:
 
 
 def sync_direct_roster() -> int:
+    if not _ROSTER_LOCK.acquire(blocking=False):
+        return 0  # Never initiate an overlapping in-process device read.
+    try:
+        return _read_direct_roster()
+    finally:
+        _ROSTER_LOCK.release()
+
+
+def _read_direct_roster() -> int:
     """Read names/IDs via the existing isolated pyzk environment, never enroll or
     modify the terminal. New directory entries do not grant attendance access.
     """
@@ -523,7 +552,19 @@ def _remember_error(started: str, message: str, actor_id: int | None, records_re
 
 
 def run_sync(actor_id: int | None = None, *, manual: bool = False) -> dict:
-    """Import locally, on an explicit admin/CLI request or an enabled timer."""
+    """Import locally; a direct roster read never holds the attendance lock."""
+    result = _run_attendance_sync(actor_id, manual=manual)
+    from app.bionet_attendance import active
+    if manual and active() and direct_roster_enabled():
+        try:
+            result["roster_discovered"] = sync_direct_roster()
+        except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError):
+            result["roster_discovery_warning"] = "Roster source unavailable; vendor attendance preserved."
+    return result
+
+
+def _run_attendance_sync(actor_id: int | None = None, *, manual: bool = False) -> dict:
+    """Import from the configured local SQLite source, never from the device."""
     with _LOCK:
         started = _stamp()
         try:
@@ -536,13 +577,10 @@ def run_sync(actor_id: int | None = None, *, manual: bool = False) -> dict:
                 # directory discovery is independent of vendor work-code validation.
                 discovered = 0
                 warning = False
-                if roster_discovery_enabled():
+                if roster_discovery_enabled() and not direct_roster_enabled():
                     try:
-                        if direct_roster_enabled():
-                            discovered = sync_direct_roster()
-                        else:
-                            from app.bionet_roster import discover_roster
-                            discovered = discover_roster()
+                        from app.bionet_roster import discover_roster
+                        discovered = discover_roster()
                     except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError):
                         warning = True
                         logging.getLogger(__name__).warning("Roster discovery unavailable; existing names and attendance preserved.")
@@ -629,30 +667,97 @@ def autostart_allowed() -> bool:
     return True
 
 
+class _SourceWatcher:
+    """Read-only SQLite change detection on one connection, including WAL commits.
+
+    The version is meaningful only on that same connection. On replacement or
+    failure reopen it; periodic full reconciliation also covers any missed events.
+    """
+    def __init__(self):
+        self.context = self.connection = self.identity = None
+        self.generation = 0
+
+    def close(self):
+        if self.context is not None:
+            self.context.__exit__(None, None, None)
+        self.context = self.connection = self.identity = None
+
+    def token(self):
+        from app.bionet_attendance import active
+        from app.bionet_roster import open_source, source_path
+        try:
+            vendor = active()
+            path = source_path(os.getenv("BIONET_ROSTER_DB", "")) if vendor else connector_path().resolve()
+            stat = path.stat()
+            identity = (vendor, path, stat.st_dev, stat.st_ino)
+            if identity != self.identity:
+                self.close()
+                context = closing(open_source(str(path))) if vendor else _open_connector(path)
+                connection = context.__enter__()
+                self.context, self.connection, self.identity = context, connection, identity
+                self.generation += 1
+            version = self.connection.execute("PRAGMA data_version").fetchone()[0]
+            with closing(connect()) as local:
+                approved = authorized_ids(local)
+            return self.generation, version, approved, roster_discovery_enabled(), direct_roster_enabled()
+        except (ValueError, sqlite3.Error, OSError, RuntimeError):
+            self.close()
+            return None
+
+
 def _loop() -> None:
+    watcher = _SourceWatcher()
+    last_token, last_full = None, float("-inf")
+    try:
+        while not _STOP.is_set():
+            try:
+                token = watcher.token()
+                now = time.monotonic()
+                # Avoid scanning thousands of unchanged historical rows every
+                # five seconds. Recheck periodically even without a change.
+                if token is None or token != last_token or now - last_full >= FULL_RECHECK_SECONDS:
+                    result = run_sync(None)
+                    succeeded = bool(result and result.get("outcome") == "success")
+                    last_token = token if succeeded else None
+                    last_full = time.monotonic() if succeeded else float("-inf")
+            except (sqlite3.Error, OSError, ValueError, RuntimeError):
+                last_token, last_full = None, float("-inf")
+                logging.getLogger(__name__).error("Connector import could not run; it will retry on the next cycle.")
+            _STOP.wait(sync_interval())
+    finally:
+        watcher.close()
+
+
+def _direct_roster_loop() -> None:
+    # The K14 SDK can time out for 30 seconds. Never let that network read
+    # delay the fast, read-only Time.Net attendance import worker.
     while not _STOP.is_set():
         try:
-            run_sync(None)
-        except (sqlite3.Error, OSError, ValueError, RuntimeError):
-            # Even if the website database cannot save the error, retry next cycle.
-            logging.getLogger(__name__).error("Connector import could not run; it will retry on the next cycle.")
-        _STOP.wait(sync_interval())
+            sync_direct_roster()
+        except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError, RuntimeError):
+            logging.getLogger(__name__).warning("Roster discovery unavailable; existing names and attendance preserved.")
+        _STOP.wait(roster_interval())
 
 
 def start_background_sync() -> None:
-    global _THREAD
+    global _THREAD, _ROSTER_THREAD
     if not autostart_allowed():
         return
+    from app.bionet_attendance import active
     with _WORKER_LOCK:
         if _THREAD is not None and _THREAD.is_alive():
             return
         _STOP.clear()
         _THREAD = threading.Thread(target=_loop, name="k14-attendance-sync", daemon=True)
         _THREAD.start()
+        if active() and direct_roster_enabled() and not (_ROSTER_THREAD is not None and _ROSTER_THREAD.is_alive()):
+            _ROSTER_THREAD = threading.Thread(target=_direct_roster_loop, name="k14-roster-sync", daemon=True)
+            _ROSTER_THREAD.start()
 
 
 def stop_background_sync() -> None:
     with _WORKER_LOCK:
         _STOP.set()
-        if _THREAD is not None:
-            _THREAD.join(timeout=5)
+        for worker in (_THREAD, _ROSTER_THREAD):
+            if worker is not None:
+                worker.join(timeout=5)

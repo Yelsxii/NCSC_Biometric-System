@@ -72,7 +72,7 @@ def test_network_failure_retries_and_single_read_failure_is_nonzero(admin, monke
     monkeypatch.setattr(k14_poller,'read_attendance',flaky)
     monkeypatch.setattr(k14_poller.time,'sleep',sleep)
     assert k14_poller.main(arguments(tmp_path,'--loop')) == 0
-    assert len(calls) == 2 and waits == [60,60]
+    assert len(calls) == 2 and waits == [15,15]
     assert 'private-detail' not in capsys.readouterr().out
     monkeypatch.setattr(k14_poller,'read_attendance',lambda *a: (_ for _ in ()).throw(TimeoutError()))
     assert k14_poller.main(arguments(tmp_path)) == 1
@@ -103,7 +103,8 @@ def test_cli_launcher_uses_existing_sdk_python_and_current_registry(admin, monke
     captured = []
     monkeypatch.setenv('K14_POLLER_PYTHON',sys.executable)
     monkeypatch.setenv('K14_CONNECTOR_DB',str(tmp_path/'connector.sqlite3'))
-    monkeypatch.setenv('K14_SYNC_INTERVAL_SECONDS','60')
+    monkeypatch.setenv('K14_SYNC_INTERVAL_SECONDS','5')
+    monkeypatch.setenv('K14_POLLER_INTERVAL_SECONDS','60')
     monkeypatch.setattr(sys,'argv',['app.cli','poll-k14'])
     monkeypatch.setattr('app.cli.subprocess.call',lambda args, **kwargs: captured.append(args) or 0)
     with pytest.raises(SystemExit) as error:main()

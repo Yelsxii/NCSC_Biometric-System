@@ -22,10 +22,10 @@ HOST = "192.168.254.201"
 
 
 @pytest.mark.parametrize("configured,expected", [
-    (None, 60), ("60", 60), ("300", 300), ("invalid", 60),
-    ("0", 60), ("59", 60), ("86401", 60),
+    (None, 5), ("5", 5), ("60", 60), ("300", 300), ("invalid", 5),
+    ("0", 5), ("4", 5), ("59", 59), ("86401", 5),
 ])
-def test_sync_interval_defaults_to_sixty_and_honors_valid_overrides(monkeypatch, configured, expected):
+def test_sync_interval_defaults_to_five_and_honors_valid_overrides(monkeypatch, configured, expected):
     from app.k14_sync import sync_interval
     if configured is None:
         monkeypatch.delenv("K14_SYNC_INTERVAL_SECONDS", raising=False)
@@ -243,7 +243,7 @@ def test_source_outage_keeps_attendance_and_recovers(admin, monkeypatch, tmp_pat
         assert [tuple(row) for row in con.execute("SELECT * FROM punches")] == before
 
 
-def test_background_timer_retries_missing_source_every_sixty_seconds(admin, monkeypatch, tmp_path):
+def test_background_timer_retries_missing_source_every_five_seconds(admin, monkeypatch, tmp_path):
     from app import k14_sync
     path = tmp_path / "attendance.sqlite3"
     _enable(monkeypatch, path)
@@ -261,10 +261,10 @@ def test_background_timer_retries_missing_source_every_sixty_seconds(admin, monk
     stop = ThreeCycles()
     monkeypatch.setattr(k14_sync, "_STOP", stop)
     k14_sync._loop()
-    assert stop.delays == [60, 60, 60]
+    assert stop.delays == [5, 5, 5]
     with closing(connect()) as con:
         runs = [tuple(row) for row in con.execute("SELECT outcome,records_inserted FROM k14_sync_runs ORDER BY id")]
-        assert runs == [("error", 0), ("success", 1), ("success", 0)]
+        assert runs == [("error", 0), ("success", 1)]
         assert con.execute("SELECT COUNT(*) FROM punches").fetchone()[0] == 1
 
 
@@ -275,7 +275,7 @@ def test_worker_retries_even_when_error_cannot_be_saved(monkeypatch, caplog):
         def is_set(self):
             return len(calls) == 2
         def wait(self, delay):
-            assert delay == 60
+            assert delay == 5
     def flaky_sync(actor):
         calls.append(actor)
         if len(calls) == 1:
@@ -568,3 +568,48 @@ def test_direct_bionet_import_is_idempotent_and_persists_evidence(admin,monkeypa
     assert d["aja_periods"]==[{"out":{"time":"09:00:00","origin":"biometric"},"in":{"time":"10:00:00","origin":"biometric"},"review":False}]
     items=client.get("/api/activities/monitor?month=2026-11&category=AJA").json()["items"]
     assert [(x["work_code"],x["direction"]) for x in items]==[("2","IN"),("1","OUT")]
+
+def test_watcher_detects_wal_punches_and_authorization(admin, monkeypatch, tmp_path):
+    from app import k14_sync
+    path = tmp_path / "attendance.sqlite3"
+    _connector(path, [])
+    _enable(monkeypatch, path)
+    watcher = k14_sync._SourceWatcher()
+    try:
+        with closing(sqlite3.connect(path)) as writer:
+            writer.execute("PRAGMA journal_mode=WAL")
+            first = watcher.token()
+            assert first is not None
+            assert watcher.token() == first
+            writer.execute("INSERT INTO attendance_raw VALUES(?,?,?,?,?,?)",
+                           (HOST, "7", "2026-11-02 07:21:07", "1", "0", "2026-11-23 03:23:42"))
+            writer.commit()
+            second = watcher.token()
+            assert second is not None and second != first
+            assert watcher.token() == second
+            with closing(connect()) as con, con:
+                con.execute("INSERT INTO k14_authorizations(employee_code,sync_authorized) VALUES('999',1)")
+            assert watcher.token() != second
+    finally:
+        watcher.close()
+
+
+def test_refresh_revision_tracks_punches_and_device_roster(admin, monkeypatch, tmp_path):
+    client, headers = admin
+    path = tmp_path / "attendance.sqlite3"
+    _connector(path, [(HOST, "7", "2026-11-02 07:21:07", "1", "0", "2026-11-23 03:23:42")])
+    _enable(monkeypatch, path)
+    def revision():
+        response = client.get("/api/attendance/refresh-state")
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        return response.json()["revision"]
+    before = revision()
+    assert client.post("/api/device/sync", headers=headers).json()["records_inserted"] == 1
+    after = revision()
+    assert after != before
+    assert client.post("/api/device/sync", headers=headers).json()["records_inserted"] == 0
+    assert revision() == after
+    with closing(connect()) as con, con:
+        con.execute("INSERT INTO employees(employee_code,display_name,name_source) VALUES('999','QA Device Employee','device_discovered')")
+    assert revision() != after

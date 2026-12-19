@@ -47,7 +47,7 @@ async function app(t) {
       return selector===':popover-open'?false:matches.call(this,selector);
     };
   }
-  const state = {data:statusData(),statusFetch:null,postFetch:null,registerFetch:null,detailFetch:null};
+  const state = {data:statusData(),statusFetch:null,postFetch:null,registerFetch:null,detailFetch:null,revision:"1"};
   Object.assign(window,{Headers,FormData,AbortController,
     setInterval(){return 1;},clearInterval(){},
     setTimeout:(fn,delay)=>{timers.set(++nextTimer,{fn,delay});return nextTimer;},
@@ -60,6 +60,7 @@ async function app(t) {
         return state.postFetch ? state.postFetch(options) : response({records_inserted:0});
       if(path==='/api/me')return response({username:'synthetic-admin',role:'admin',csrf:'test'});
       if(path==='/api/work-codes')return response({items:[]});
+      if(path==='/api/attendance/refresh-state')return response({revision:state.revision});
       if(path.startsWith('/api/employee-register?'))return state.registerFetch?state.registerFetch():response({items:[]});
       if(path.startsWith('/api/dtr/monitor?'))return state.detailFetch?state.detailFetch():response(detailData());
       throw new Error('Unexpected request: '+path);
@@ -252,7 +253,7 @@ test('monthly attendance updates quietly and retains the table scroll position',
   await ui.run("openEmployee('1')");
   ui.elements.get('daily-table-wrap').scrollTop=230;
   ui.state.detailFetch=()=>response(detailData('08:01:09'));
-  assert.equal(await ui.tick(60000),true);
+  assert.equal(await ui.tick(5000),true);
   assert.match(ui.elements.get('daily-rows').innerHTML,/08:01/);
   assert.equal(ui.elements.get('daily-table-wrap').scrollTop,230);
   assert.equal(ui.calls.filter(x=>(x.method||'GET')!=='GET').length,0);
@@ -265,11 +266,11 @@ test('attendance refresh pauses for an open editor and while the tab is hidden',
   const before=ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length;
   ui.elements.get('day-review-dialog').setAttribute('open','');
   ui.elements.get('clock-am-in').value='08:03:25';
-  await ui.tick(60000);
+  await ui.tick(5000);
   assert.equal(ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length,before);
   assert.equal(ui.elements.get('clock-am-in').value,'08:03:25');
   await ui.visible(false);
-  assert.equal(await ui.tick(60000),false);
+  assert.equal(await ui.tick(5000),false);
   ui.elements.get('day-review-dialog').removeAttribute('open');
   await ui.visible(true);
   assert.equal(ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length,before+1);
@@ -280,13 +281,15 @@ test('late monthly responses cannot replace another month or a closed employee v
   await ui.run("openEmployee('1')");
   let finish;
   ui.state.detailFetch=()=>new Promise(resolve=>{finish=resolve;});
-  await ui.tick(60000);
+  await ui.tick(5000);
   ui.elements.get('detail-month').value='2026-12';
   ui.elements.get('daily-rows').innerHTML='<tr><td>New month display</td></tr>';
   finish(response(detailData('09:00:00')));await settle();
   assert.equal(ui.elements.get('daily-rows').innerHTML,'<tr><td>New month display</td></tr>');
   await ui.run("navigate('staff')");
-  assert.equal(await ui.tick(60000),false);
+  const before=ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length;
+  await ui.tick(5000);
+  assert.equal(ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length,before);
 });
 
 test('attendance refresh retains evidence through temporary errors and retries',async t=>{
@@ -294,9 +297,23 @@ test('attendance refresh retains evidence through temporary errors and retries',
   await ui.run("openEmployee('1')");
   const before=ui.elements.get('daily-rows').innerHTML;
   ui.state.detailFetch=()=>{throw new Error('Temporary connection failure');};
-  await ui.tick(60000);
+  await ui.tick(5000);
   assert.equal(ui.elements.get('daily-rows').innerHTML,before);
   ui.state.detailFetch=()=>response(detailData('08:02:10'));
-  await ui.tick(60000);
+  await ui.tick(5000);
   assert.match(ui.elements.get('daily-rows').innerHTML,/08:02/);
+});
+
+test('unchanged attendance revision avoids rebuilding the DTR; new punches refresh it',async t=>{
+  const ui=await app(t);
+  await ui.run("openEmployee('1')");
+  await ui.tick(5000);
+  const before=ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length;
+  await ui.tick(5000);
+  assert.equal(ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length,before);
+  ui.state.revision='2';
+  ui.state.detailFetch=()=>response(detailData('08:05:05'));
+  await ui.tick(5000);
+  assert.equal(ui.calls.filter(x=>x.path.startsWith('/api/dtr/monitor?')).length,before+1);
+  assert.match(ui.elements.get('daily-rows').innerHTML,/08:05/);
 });

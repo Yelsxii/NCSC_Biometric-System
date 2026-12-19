@@ -65,7 +65,7 @@ The working poller stores punches in `%LOCALAPPDATA%\NCSC-K14-Pilot\attendance.s
 
 Update the K14 values in the **existing** private `.env`; retain the existing database path, secret, and other settings. `K14_ATTENDANCE_SYNC_ENABLED=false` leaves the timer off but permits authenticated administrator reads. Set it true only for an authorized automatic file-import process. The starter respects `.env` and existing process environment variables.
 
-The import interval now defaults to **60 seconds**. Update an existing `K14_SYNC_INTERVAL_SECONDS=300` to `60` and restart; an explicit old value overrides the new default. Restart the separate poller with `--interval 60` too. Cursor terminal steps: [Live display and 60-second sync](docs/k14-live-refresh.md). UI status checks every 5 seconds do not contact the device or trigger an import.
+Local source change checks now default to **5 seconds**, with a full reconciliation at least every 30 seconds under normal conditions. Edit an existing `K14_SYNC_INTERVAL_SECONDS=300` (or `60`) to `5` and restart. Attendance and Employee Profiles also check for changes every 5 seconds without rebuilding unchanged pages. Time.Net remains the authoritative attendance source in bionet mode; its device collection interval is separate. See [Near-real-time sync](docs/k14-live-refresh.md).
 
 Development start:
 

@@ -919,6 +919,25 @@ async def import_manual_dtr(request: Request, file: UploadFile = File(...), mapp
     except (BadSignature, SignatureExpired, ValueError) as exc:
         raise HTTPException(400, "Preview the current file and employee matches before importing.") from exc
 
+@app.get("/api/attendance/refresh-state")
+def attendance_refresh_state(user: dict = Depends(current_user)):
+    """Small authenticated revision check; unchanged pages need no DTR rebuild."""
+    with closing(connect()) as con:
+        con.execute("BEGIN")
+        markers = [tuple(con.execute(sql).fetchone()) for sql in (
+            "SELECT COALESCE(MAX(id),0), COUNT(*) FROM punches",
+            "SELECT COUNT(*), COALESCE(MAX(updated_at),'') FROM employees",
+            "SELECT COUNT(*), COALESCE(MAX(updated_at),'') FROM employee_profiles",
+            "SELECT COUNT(*), COALESCE(MAX(archived_at),'') FROM employee_directory_archive",
+            "SELECT COALESCE(MAX(id),0), COUNT(*) FROM k14_sync_events",
+            "SELECT COUNT(*), COALESCE(SUM(conflict),0) FROM bionet_attendance_evidence",
+            "SELECT COUNT(*), COALESCE(MAX(voided_at),'') FROM punch_voids",
+            "SELECT COUNT(*), COALESCE(SUM(sync_authorized),0), COALESCE(MAX(updated_at),'') FROM k14_authorizations",
+        )]
+    return JSONResponse({"revision": digest(json.dumps(markers).encode("utf-8"))},
+                        headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/employee-register")
 def employee_register(month: str, q: str = "", live: bool = False, user: dict = Depends(current_user)):
     """Directory-first list for one chosen calendar month, including unscanned staff.

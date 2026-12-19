@@ -240,6 +240,7 @@ async function loadRegister({quiet=false}={}){
     lastEmployeeRows=result.items;registerReady=true;
     registerLiveAsOf=result.live_as_of||'';
     $('live-refresh-note').hidden=true;renderRegister();
+    return true;
   }catch(error){
     if(!valid()||controller.signal.aborted)return;
     $('live-refresh-note').textContent=registerLiveAsOf?'Refresh failed · Showing last available status':'Attendance refresh failed';$('live-refresh-note').hidden=false;
@@ -512,6 +513,7 @@ async function loadProfiles({quiet=false}={}){
     let directoryNumber=0;
     profileRows=unique.map(row=>({...row,directory_id:archived||row.profile_complete?++directoryNumber:null}));
     profileSummary=first.summary;renderProfiles();
+    return true;
   }catch(error){
     if(!valid())return;
     if(!profileRows)$('profile-rows').innerHTML='<tr><td colspan="6" class="table-empty">Unable to load employees.</td></tr>';
@@ -1252,6 +1254,7 @@ async function loadDetail({quiet=false}={}){
         '<td class="day-action"><button type="button" class="button outline edit-day" data-edit-day="'+esc(day.date)+'" aria-label="'+(session.role==='admin'?'Edit':'View')+' attendance for '+esc(day.date)+'">'+editIcon()+(session.role==='admin'?'Edit':'View')+'</button></td></tr>';
     }).join(''));
     if(changed)$('daily-table-wrap').scrollTop=scroll;
+    return true;
   }catch(error){
     if(serial!==detailRequest || code!==selectedEmployee || currentPage!=='employees' || !session)return;
     if(!quiet){$('daily-rows').innerHTML='<tr><td colspan="13" class="table-empty">Unable to load attendance.</td></tr>';toast(error.message,true);}
@@ -1451,20 +1454,35 @@ async function saveCalendar(event){
   finally{feedback.reset();$('save-calendar').disabled=false;}
 }
 function stopAttendanceRefresh(){attendanceRefreshEpoch++;clearTimeout(attendanceRefreshTimer);attendanceRefreshTimer=null;}
+const ATTENDANCE_REFRESH_MS=5000, ATTENDANCE_FULL_REFRESH_MS=30000;
 function startAttendanceRefresh(){
   stopAttendanceRefresh();
   const epoch=attendanceRefreshEpoch;
+  const active=()=>epoch===attendanceRefreshEpoch&&['employees','profiles'].includes(currentPage)&&session&&!document.hidden;
+  const canRefresh=()=>active()&&!document.querySelector('dialog[open]')&&(currentPage!=='profiles'||(!profileMenuTrigger&&!profileArchiveBusy));
+  const viewKey=()=>currentPage==='profiles'?'profiles:'+profileArchived:('employees:'+String(selectedEmployee||'')+':'+($(selectedEmployee?'detail-month':'register-month').value||currentMonth()));
+  let lastRevision=null,lastFull=0,lastView=null;
   const tick=async()=>{
-    if(epoch!==attendanceRefreshEpoch || !['employees','profiles'].includes(currentPage) || !session || document.hidden)return;
-    if(!document.querySelector('dialog[open]')){
-      if(currentPage==='profiles'){
-        if(!profileMenuTrigger&&!profileArchiveBusy)await loadProfiles({quiet:true});
-      }else if(selectedEmployee)await loadDetail({quiet:true});else await loadRegister({quiet:true});
+    if(!active())return;
+    try{
+      if(canRefresh()){
+        const view=viewKey();
+        let revision=null;
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),10000);
+        try{revision=(await api('/api/attendance/refresh-state',{cache:'no-store',signal:controller.signal})).revision||null;}
+        catch(error){/* A failed lightweight check must not prevent normal refresh. */}
+        finally{clearTimeout(timeout);}
+        if(canRefresh()&&view===viewKey()&&(!revision||revision!==lastRevision||view!==lastView||Date.now()-lastFull>=ATTENDANCE_FULL_REFRESH_MS)){
+          const success=currentPage==='profiles'?await loadProfiles({quiet:true}):selectedEmployee?await loadDetail({quiet:true}):await loadRegister({quiet:true});
+          if(success&&canRefresh()&&view===viewKey()){lastRevision=revision;lastFull=Date.now();lastView=view;}
+        }
+      }
+    }finally{
+      if(active())attendanceRefreshTimer=setTimeout(tick,ATTENDANCE_REFRESH_MS);
     }
-    if(epoch===attendanceRefreshEpoch && ['employees','profiles'].includes(currentPage) && session && !document.hidden)
-      attendanceRefreshTimer=setTimeout(tick,60000);
   };
-  if(['employees','profiles'].includes(currentPage) && session && !document.hidden)attendanceRefreshTimer=setTimeout(tick,60000);
+  if(active())attendanceRefreshTimer=setTimeout(tick,ATTENDANCE_REFRESH_MS);
 }
 function deviceRefreshAllowed(){
   return Boolean(session && currentPage==='staff' && !document.hidden);

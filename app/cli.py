@@ -129,7 +129,7 @@ def main() -> None:
             raise SystemExit("ZKBio roster sync failed; check the configured source and column names.")
         return
     if command == ["poll-k14"]:
-        from app.k14_sync import connector_path, sync_interval
+        from app.k14_sync import connector_path, device_poll_interval
         from app.db import database_path
         from app.lan import settings
         initialize()
@@ -140,7 +140,7 @@ def main() -> None:
             raise SystemExit("Set K14_POLLER_PYTHON to the existing Python executable with pyzk installed.")
         cfg = settings()
         args = [str(python), "-m", "app.k14_poller", "--host", cfg.host, "--port", str(cfg.port),
-                "--loop", "--interval", str(sync_interval()), "--db", str(connector_path().resolve()),
+                "--loop", "--interval", str(device_poll_interval()), "--db", str(connector_path().resolve()),
                 "--registry-db", str(database_path().resolve())]
         if os.getenv("K14_USE_UDP", "false").lower() == "true":
             args.append("--udp")
