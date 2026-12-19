@@ -22,10 +22,10 @@ HOST = "192.168.254.201"
 
 
 @pytest.mark.parametrize("configured,expected", [
-    (None, 5), ("5", 5), ("60", 60), ("300", 300), ("invalid", 5),
-    ("0", 5), ("4", 5), ("59", 59), ("86401", 5),
+    (None, 1), ("1", 1), ("5", 5), ("60", 60), ("300", 300), ("invalid", 1),
+    ("0", 1), ("4", 4), ("59", 59), ("86401", 1),
 ])
-def test_sync_interval_defaults_to_five_and_honors_valid_overrides(monkeypatch, configured, expected):
+def test_sync_interval_defaults_to_one_and_honors_valid_overrides(monkeypatch, configured, expected):
     from app.k14_sync import sync_interval
     if configured is None:
         monkeypatch.delenv("K14_SYNC_INTERVAL_SECONDS", raising=False)
@@ -243,7 +243,7 @@ def test_source_outage_keeps_attendance_and_recovers(admin, monkeypatch, tmp_pat
         assert [tuple(row) for row in con.execute("SELECT * FROM punches")] == before
 
 
-def test_background_timer_retries_missing_source_every_five_seconds(admin, monkeypatch, tmp_path):
+def test_background_timer_retries_missing_source_every_one_second(admin, monkeypatch, tmp_path):
     from app import k14_sync
     path = tmp_path / "attendance.sqlite3"
     _enable(monkeypatch, path)
@@ -261,7 +261,7 @@ def test_background_timer_retries_missing_source_every_five_seconds(admin, monke
     stop = ThreeCycles()
     monkeypatch.setattr(k14_sync, "_STOP", stop)
     k14_sync._loop()
-    assert stop.delays == [5, 5, 5]
+    assert stop.delays == [1, 1, 1]
     with closing(connect()) as con:
         runs = [tuple(row) for row in con.execute("SELECT outcome,records_inserted FROM k14_sync_runs ORDER BY id")]
         assert runs == [("error", 0), ("success", 1)]
@@ -275,7 +275,7 @@ def test_worker_retries_even_when_error_cannot_be_saved(monkeypatch, caplog):
         def is_set(self):
             return len(calls) == 2
         def wait(self, delay):
-            assert delay == 5
+            assert delay == 1
     def flaky_sync(actor):
         calls.append(actor)
         if len(calls) == 1:

@@ -142,7 +142,7 @@ def main(argv=None) -> int:
     parser.add_argument("--port", type=int, default=4370)
     parser.add_argument("--udp", action="store_true")
     parser.add_argument("--loop", action="store_true")
-    parser.add_argument("--interval", type=int, default=15)
+    parser.add_argument("--interval", type=int, default=5)
     parser.add_argument("--db", type=Path, required=True)
     parser.add_argument("--registry-db", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -152,8 +152,8 @@ def main(argv=None) -> int:
             raise ValueError()
     except ValueError:
         parser.error("--host must be a private non-loopback IPv4 address")
-    if not 1 <= args.port <= 65535 or not 15 <= args.interval <= 86400:
-        parser.error("Use a valid port and an interval from 15 to 86400 seconds")
+    if not 1 <= args.port <= 65535 or not 5 <= args.interval <= 86400:
+        parser.error("Use a valid port and an interval from 5 to 86400 seconds")
     path = args.db.expanduser().resolve()
     registry = args.registry_db.expanduser().resolve()
     if path == registry or (path.exists() and registry.exists() and path.samefile(registry)):

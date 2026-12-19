@@ -18,12 +18,14 @@
   <script src="/static/picker-position.js?v=1-downward-first" defer></script>
   <script src="/static/action-feedback.js?v=4-inline-decline" defer></script>
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
-  <script src="/static/app.js?v=employees-159-fast-biometric-sync" defer></script>
+  <script src="/static/app.js?v=employees-160-insights" defer></script>
   <link rel="stylesheet" href="/static/work-calendar.css?v=27-shared-refresh">
   <script src="/static/work-calendar.js?v=19-responsive-filing" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=285-calendar-picker-host" defer></script>
   <link rel="stylesheet" href="/static/payroll-preview.css?v=50-payroll-shared-highlight">
+  <link rel="stylesheet" href="/static/attendance-insights.css?v=1">
+  <script src="/static/attendance-insights.js?v=1" defer></script>
   <script src="/static/payroll-preview.js?v=48-payroll-fast-preview" defer></script>
 </head>
 <body>
@@ -83,7 +85,7 @@
         <div class="nav-title document-nav-title">ADMINISTRATION</div>
         <button class="nav-item" type="button" data-page="leave-management" aria-label="Leave Management" data-tooltip="Leave Management" hidden><i class="nav-edge-highlight" aria-hidden="true"></i><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2.5" width="8" height="4" rx="1.5"/><path d="M16 4.5h2a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2h2"/><path d="m8.5 13.5 2.5 2.5 4.5-4.5"/></svg><span>Leave Management</span></button>
         <button class="nav-item" type="button" data-page="payroll" aria-label="Payroll &amp; Payslips" data-tooltip="Payroll &amp; Payslips" hidden><i class="nav-edge-highlight" aria-hidden="true"></i><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></svg><span>Payroll &amp; Payslips</span></button>
-        <button class="nav-item" type="button" data-page="staff" aria-label="Users &amp; Work Codes" data-tooltip="Users &amp; Work Codes"><i class="nav-edge-highlight" aria-hidden="true"></i><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3"/><rect x="8" y="6" width="8" height="4" rx="1"/><path d="M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1m3 0h.1"/></svg><span>Users &amp; Work Codes</span></button>
+        <button class="nav-item" type="button" data-page="staff" aria-label="Biometric Management" data-tooltip="Biometric Management"><i class="nav-edge-highlight" aria-hidden="true"></i><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3"/><rect x="8" y="6" width="8" height="4" rx="1"/><path d="M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1m3 0h.1"/></svg><span>Biometric Management</span></button>
       </nav>
       <div class="sidebar-bottom"><button id="logout-sidebar" class="sidebar-signout" type="button" aria-label="Sign out" data-tooltip="Sign out"><svg class="signout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="signout-frame" d="M3.5 21V3h13v5m0 8v5h-13"/><g class="signout-door"><path d="M3.5 3 12 5v14l-8.5 2Z" fill="currentColor" fill-opacity=".10"/><circle cx="9.3" cy="12" r=".65" fill="currentColor" stroke="none"/></g><path class="signout-arrow" d="m18 9 3 3-3 3m-5-3h8"/></svg><span>Sign out</span></button></div>
     </aside>
@@ -177,9 +179,11 @@
                   <div class="sheet-filters"><div class="month-inline"><span class="sr-only" id="detail-month-label">Reporting month</span><input id="detail-month" type="month" hidden tabindex="-1" aria-hidden="true"><button type="button" class="month-trigger" id="detail-month-trigger" data-month-target="detail-month" aria-haspopup="dialog" aria-controls="attendance-month-picker" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg><span class="month-trigger-value">Select month</span><svg class="month-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></div></div>
                 </div>
                 <div class="sheet-personnel">
+                  <button id="offset-assessment-open" class="button outline" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Overtime &amp; offset</button>
                   <button id="dtr-form-preview" class="button primary" type="button" title="Open printable DTR and save as PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>Export DTR</span></button>
                 </div>
               </div>
+              <section id="internship-progress" class="internship-progress" aria-label="Internship progress" hidden></section>
               <div class="sheet-toolbar">
                 <div class="attendance-legend" aria-label="Attendance colors"><span class="legend-missing">No entry / incomplete</span><span class="legend-entry">Entry</span><span class="legend-holiday">Holiday</span><span class="legend-aja" title="IN marks the period with documented AJA; AM OUT is highlighted at departure or during cross-noon coverage. Regular PM OUT stays unchanged.">AJA coverage</span><span class="legend-travel">Travel Order</span><span class="legend-leave">Leave</span></div>
               </div>
@@ -290,6 +294,27 @@
   </div><div class="app-dialog-footer"><button type="button" class="button outline" id="payroll-guide-back">Close</button></div></dialog>
 </div></section>
         <section class="page hidden" data-view="staff">
+          <div class="biometric-layout">
+            <section class="panel biometric-guide">
+              <div class="biometric-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 18 0M6 16v-4a6 6 0 0 1 12 0v6M9 20v-8a3 3 0 0 1 6 0v9M12 12v5"/></svg><div><h2>Employee registration</h2><p class="table-note">Follow these steps when enrolling a new employee on the K14.</p></div></div>
+              <ol class="biometric-steps">
+                <li><div><h3>Open User Management</h3><p>On the biometric device, use an authorized administrator account and select the new user option.</p></div></li>
+                <li><div><h3>Enter employee information</h3><p>Use a unique, unused biometric ID. Record the exact ID, including any leading zeroes; it is not the official employee number.</p>
+                  <dl class="biometric-format"><div><dt>User ID</dt><dd>Assigned biometric ID <small>Example: 025</small></dd></div><div><dt>Name</dt><dd>First initial + surname, without a space <small>Juan Gomez → JGOMEZ</small></dd></div></dl>
+                  <p>For compound surnames, preserve the recognizable surname and confirm the legal name in the profile. Do not reuse an existing or excluded ID.</p></div></li>
+                <li><div><h3>Enroll fingerprint</h3><p>Follow the device's enrollment prompts, save the registration, and confirm that the fingerprint is accepted.</p></div></li>
+                <li><div><h3>Verify registration</h3><p>Wait for the new employee to appear in New registrations. Complete the legal name, employment details, and attendance authorization. The device alias is only a suggestion.</p></div></li>
+              </ol>
+            </section>
+            <div class="biometric-side">
+              <section class="panel biometric-panel"><div class="biometric-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 7 0 0 1 14 0v3m3-13v8m-4-4h8"/></svg><div><h2>New registrations</h2><p class="table-note">Discovered employees awaiting profile completion.</p></div></div><div id="biometric-pending" class="biometric-pending" role="list"><p class="table-note">Checking directory…</p></div><p id="biometric-pending-count" class="table-note" hidden></p></section>
+              <section class="panel biometric-panel"><div class="biometric-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M20 7A9 9 0 0 0 4 9m16-7v5h-5M4 17a9 9 0 0 0 16-2M4 22v-5h5"/></svg><h2>Synchronization</h2></div>
+                <dl class="biometric-status"><div><dt>Attendance source</dt><dd id="bio-source">Checking…</dd></div><div><dt>Attendance import</dt><dd id="bio-attendance">Checking…</dd></div><div><dt>Employee discovery</dt><dd id="bio-roster">Checking…</dd></div><div><dt>Last attendance sync</dt><dd id="bio-last">—</dd></div><div><dt>Last device roster read</dt><dd id="bio-roster-last">—</dd></div></dl>
+                <p class="table-note" id="bio-status-note" role="status"></p><button class="button outline biometric-refresh" type="button" id="bio-refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 7A9 9 0 0 0 4 9m16-7v5h-5M4 17a9 9 0 0 0 16-2M4 22v-5h5"/></svg>Refresh status</button>
+              </section>
+            </div>
+          </div>
+          <details class="panel biometric-advanced" id="biometric-advanced"><summary>Advanced settings</summary>
           <div class="panel records-panel list-panel" id="device-code-panel">
             <div class="panel-header"><h2>Work-code classification</h2></div><p class="table-note mapping-note">Classify recorded device work codes. IN/OUT applies only to AJA or Travel Order. Mappings do not change the biometric device.</p>
             <div class="table-wrap"><table class="records-table profile-table"><thead><tr><th>Device</th><th>Numeric code</th><th>Classification</th><th>IN / OUT</th><th>Label</th><th>Recorded events</th><th class="actions-column">Action</th></tr></thead><tbody id="code-rows"><tr><td colspan="7">Loading device codesâ€¦</td></tr></tbody></table></div>
@@ -320,6 +345,7 @@
               <span class="hidden" id="lan-badge">Not connected</span>
               <div class="device-roster-fallback"><span>Manual roster recovery (only if synchronization cannot supply user names)</span><button type="button" class="button outline" id="open-user-import" aria-haspopup="dialog">Import roster file</button></div>
             </div>
+          </details>
           </details>
         </section>
       </main><dialog id="leave-review-dialog" class="leave-document-dialog" aria-labelledby="leave-review-title">
@@ -503,6 +529,17 @@
           <div class="profile-select-field"><label id="profile-department-label" for="profile-department">Department / unit <span class="required-mark">*</span></label><select id="profile-department" required><option value="">Select department</option><option>Operations Division (OPS)</option><option>Administrative and Finance Section (AFS)</option><option>Office of the Regional Director (ORD)</option></select></div>
           <div class="profile-select-field profile-position-field"><label id="profile-position-label" for="profile-position">Position</label><div class="profile-position-control"><input id="profile-position" maxlength="140" autocomplete="off" spellcheck="false" placeholder="Select or enter position"><button type="button" class="profile-position-toggle" aria-label="Show position suggestions" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><template id="profile-position-options"><option value="PDO I"><option value="PDO II"><option value="PDO III"><option value="PDO IV"><option value="Project Development Officer V"><option value="PDO I (COS)"><option value="PDO I (COS-RA 11982)"><option value="PDO II (COS-RA 11982)"><option value="PDO III (COS-RA 11982)"><option value="Administrative Officer IV"><option value="Administrative Officer V - Head (AFS)"><option value="ADAS I"><option value="Administrative Assistant III (Secretary III)"><option value="Admin Aide IV (COS)"><option value="Admin Aide IV (Driver II)"><option value="Accountant II"><option value="Regional Director (Director IV)"><option value="GIP Intern"><option value="OJT"></template></div>
         </div>
+        <section id="profile-internship" hidden>
+          <h3 class="form-section-title">Internship monitoring</h3>
+          <div class="profile-form-grid">
+            <label>Required training hours<input id="intern-hours" type="number" min="0.01" max="10000" step="0.01" placeholder="e.g. 500"></label>
+            <label>Internship start date<input id="intern-start" type="date"></label>
+            <label>Target completion date<input id="intern-target" type="date"></label>
+            <label>Daily regular credit limit (hours)<input id="intern-daily" type="number" min="1" max="24" step="0.01" value="8"></label>
+          </div>
+          <label class="insight-check"><input type="checkbox" id="intern-ot"> Credit overtime and completed off-day attendance towards the training target</label>
+          <p class="table-note">Leave hours and start date blank if no training target applies. Credit is based on resolved DTR evidence.</p>
+        </section>
         <p id="profile-error" class="form-error hidden" role="alert"></p>
       </div>
       <div class="app-dialog-footer"><button id="cancel-profile" type="button" class="button outline">Cancel</button><button id="save-profile" type="submit" class="button primary">Register employee</button></div>
@@ -684,4 +721,39 @@
           <button type="button" id="leave-report-zoom-fit" title="Fit page to preview" aria-label="Fit page to preview" aria-pressed="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><rect x="9" y="7" width="6" height="10" rx="1"/></svg><span>Fit Page</span></button>
         </div></div>
 <aside class="preview-controls admin-aja-review-panel" aria-labelledby="leave-report-details"><div class="admin-aja-review-heading"><h3 id="leave-report-details">Report details</h3></div><div class="admin-aja-review-summary"><div class="admin-aja-review-field"><span>Reporting period</span><strong id="leave-report-period">—</strong></div><div class="admin-aja-review-field"><span>Pages</span><strong id="leave-report-page-count">—</strong></div></div><div class="preview-actions leave-report-export-actions"><button type="button" id="leave-report-print" class="button primary" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>Print</button><button type="button" id="leave-report-download" class="preview-download" title="Download PDF" aria-label="Download Leave Adjustment Report as PDF" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>Download PDF</button></div><p id="leave-report-preview-error" class="admin-aja-review-error" role="alert" hidden></p><button type="button" id="leave-report-retry" class="button outline" hidden>Retry preview</button></aside></div></dialog>
+  <dialog id="offset-dialog" class="app-dialog insight-dialog" aria-labelledby="offset-heading">
+    <div class="app-dialog-head"><div><h2 id="offset-heading">Overtime &amp; offset assessment</h2><p id="offset-person" class="table-note"></p></div><button type="button" class="modal-x" data-insight-close="offset-dialog" aria-label="Close assessment">×</button></div>
+    <div class="app-dialog-body insight-scroll">
+      <form id="offset-form" class="insight-form">
+        <div class="insight-fields"><label>Period start<input id="offset-start" type="date" required></label><label>Period end<input id="offset-end" type="date" required></label><label>Proposed offset date<input id="offset-date" type="date" required></label><label>Requested offset hours<input id="offset-hours" type="number" min="0.01" max="24" step="0.01" value="8" required></label></div>
+        <div class="insight-rule"><strong>Assessment criteria</strong><p class="table-note">Editable sample criteria, not an approved entitlement. Scheduled logout is taken from the work calendar.</p><div class="insight-fields"><label>Minimum rendered hours<input id="offset-min-rendered" type="number" min="0.01" max="24" step="0.01" value="10" required></label><label>Minimum after scheduled logout (hours)<input id="offset-min-after" type="number" min="0.01" max="24" step="0.01" value="2" required></label></div></div>
+        <button class="button primary" type="submit" id="offset-check">Assess overtime</button>
+      </form>
+      <p id="offset-error" role="alert" class="form-error" hidden></p>
+      <section id="offset-results" hidden>
+        <div class="offset-summary" id="offset-summary"></div>
+        <h3 class="form-section-title">Qualifying overtime records</h3>
+        <div class="table-wrap insight-table"><table class="records-table"><thead><tr><th>Date</th><th>AM In / Out</th><th>PM In / Out</th><th>Rendered</th><th>DTR OT</th><th>After logout</th></tr></thead><tbody id="offset-records"></tbody></table></div>
+        <p class="table-note" id="offset-held"></p>
+        <div id="offset-admin" hidden class="offset-approval"><h3 class="form-section-title">HR record</h3><label>Written approval or offset reference<input id="offset-reference" maxlength="180" placeholder="Approved document / reference"></label><div class="insight-actions"><button id="offset-approve" type="button" class="button outline">Record approved credits</button><button id="offset-reserve" type="button" class="button primary">Reserve offset</button></div><p class="table-note">Reserve only approved, unused credits. This does not change attendance, payroll or leave records.</p></div>
+        <h3 class="form-section-title">Offset history</h3><div class="table-wrap insight-table"><table class="records-table"><thead><tr><th>Offset date</th><th>Hours</th><th>Status</th><th>Reference</th><th>Action</th></tr></thead><tbody id="offset-history"></tbody></table></div>
+        <div class="insight-report"><h3 class="form-section-title">Assessment report</h3><div class="insight-fields"><label>Prepared by<input id="offset-prepared" maxlength="140" placeholder="Name / designation"></label><label>Reviewed by<input id="offset-reviewed" maxlength="140" placeholder="Name / designation"></label></div><div class="insight-actions"><button id="offset-preview" class="button primary" type="button">Preview report</button><button id="offset-pdf" class="button outline" type="button">Download PDF</button><button id="offset-docx" class="button outline" type="button">Download Word</button></div></div>
+      </section>
+    </div>
+    <div class="app-dialog-footer"><button class="button outline" data-insight-close="offset-dialog" type="button">Close</button></div>
+  </dialog>
+  <dialog id="offset-report-dialog" class="app-dialog insight-report-dialog" aria-labelledby="offset-report-heading">
+    <div class="app-dialog-head"><h2 id="offset-report-heading">Overtime and Offset Assessment Report</h2><button type="button" class="modal-x" data-insight-close="offset-report-dialog" aria-label="Close report">×</button></div>
+    <iframe id="offset-report-frame" title="Assessment report preview"></iframe>
+    <div class="app-dialog-footer"><button class="button outline" type="button" data-insight-close="offset-report-dialog">Close</button><button class="button primary" type="button" id="offset-preview-download">Download PDF</button></div>
+  </dialog>
+  <button id="records-assistant-toggle" class="records-assistant-toggle" type="button" hidden aria-label="Open NCSC Assistant" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3ZM20 2v4m-2-2h4"/></svg></button>
+  <aside id="records-assistant" class="records-assistant panel" hidden aria-label="NCSC Assistant">
+    <div class="assistant-heading"><div><h2>NCSC Assistant</h2><p class="table-note">Read-only records assistant</p></div><button class="modal-x" id="assistant-close" type="button" aria-label="Close assistant">×</button></div>
+    <div class="assistant-context"><label>Employee<select id="assistant-employee"><option value="">All employees / select employee</option></select></label><div class="insight-fields"><label>From<input id="assistant-start" type="date"></label><label>To<input id="assistant-end" type="date"></label></div><div class="insight-fields"><label>Offset date (optional)<input id="assistant-offset-date" type="date"></label><label>Offset hours<input id="assistant-offset-hours" type="number" min="0.01" max="24" step="0.01" value="8"></label></div>
+      <label id="assistant-remote-wrap" class="insight-check" hidden><input type="checkbox" id="assistant-remote"> Use OpenAI to interpret this question (do not enter confidential details)</label>
+    </div>
+    <div id="assistant-messages" class="assistant-messages" aria-live="polite"><p class="assistant-reply">Ask me about attendance, internship hours, offset eligibility, recorded leave, or archived payroll.</p></div>
+    <form id="assistant-form" class="assistant-compose"><label class="sr-only" for="assistant-question">Ask a question</label><textarea id="assistant-question" rows="2" maxlength="600" placeholder="Ask about employee records…" required></textarea><button id="assistant-send" type="submit" class="button primary" aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m3 11 18-8-8 18-3-8-7-2Z"/></svg></button></form>
+  </aside>
 </body></html>

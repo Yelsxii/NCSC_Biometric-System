@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.db import connect
 from app.device_access import ID_PATTERN
 from app.registry import clean
+from app.attendance_insights import InternshipInput, internship_settings, save_internship, INTERN_TYPES
 
 EMPLOYMENT_TYPES = ("COS", "Permanent", "GIP", "OJT")
 
@@ -26,6 +27,7 @@ class ProfileFields(BaseModel):
     position: str = Field(default="", max_length=140)
     sync_authorized: bool = True
     device_enrollment_confirmed: Literal[True]
+    internship: InternshipInput | None = None
 
     @field_validator("first_name", "middle_name", "last_name", "suffix", "department", "position", mode="before")
     @classmethod
@@ -38,6 +40,8 @@ class ProfileFields(BaseModel):
 
     @model_validator(mode="after")
     def name_length(self):
+        if self.internship and self.employment_type not in INTERN_TYPES:
+            raise ValueError("Internship hours are only available for OJT or GIP profiles.")
         if len(self.display_name) > 140:
             raise ValueError("The complete name must be at most 140 characters.")
         return self
@@ -118,6 +122,8 @@ def get_profile(code: str) -> dict:
     if row is None:
         raise HTTPException(404, "Employee record not found.")
     result = dict(row)
+    with closing(connect()) as con:
+        result["internship"] = internship_settings(con, code)
     result["profile_complete"] = row["version"] is not None
     result["sync_authorized"] = bool(result["sync_authorized"])
     if not result["profile_complete"]:
@@ -221,8 +227,10 @@ def save_profile(code: str, payload: ProfileFields, actor: int, creating: bool) 
             "ON CONFLICT(employee_code) DO UPDATE SET sync_authorized=excluded.sync_authorized,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP",
             (code, int(payload.sync_authorized), actor),
         )
+        if 'internship' in payload.model_fields_set:
+            save_internship(con, code, payload.internship, actor)
         details = {"employee_code": code, "before": None if previous is None else dict(previous),
-                   "after": {**payload.model_dump(exclude={"device_enrollment_confirmed"}), "position": position, "display_name": payload.display_name}}
+                   "after": {**payload.model_dump(mode="json", exclude={"device_enrollment_confirmed"}), "position": position, "display_name": payload.display_name}}
         con.execute("INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?,?,?,0,?)",
                     (actor, "registered" if creating else "updated", "employee_profile", json.dumps(details, ensure_ascii=False)))
     return get_profile(code)

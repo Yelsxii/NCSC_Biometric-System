@@ -65,7 +65,7 @@ The working poller stores punches in `%LOCALAPPDATA%\NCSC-K14-Pilot\attendance.s
 
 Update the K14 values in the **existing** private `.env`; retain the existing database path, secret, and other settings. `K14_ATTENDANCE_SYNC_ENABLED=false` leaves the timer off but permits authenticated administrator reads. Set it true only for an authorized automatic file-import process. The starter respects `.env` and existing process environment variables.
 
-Local source change checks now default to **5 seconds**, with a full reconciliation at least every 30 seconds under normal conditions. Edit an existing `K14_SYNC_INTERVAL_SECONDS=300` (or `60`) to `5` and restart. Attendance and Employee Profiles also check for changes every 5 seconds without rebuilding unchanged pages. Time.Net remains the authoritative attendance source in bionet mode; its device collection interval is separate. See [Near-real-time sync](docs/k14-live-refresh.md).
+Local source change checks now default to **1 second**, with a full reconciliation at least every 30 seconds under normal conditions. Edit an existing `K14_SYNC_INTERVAL_SECONDS=300` (or `60`) to `1` and restart. Attendance and Employee Profiles also check for changes every second without rebuilding unchanged pages. Time.Net remains the authoritative attendance source in bionet mode; its device collection interval is separate. See [Near-real-time sync](docs/k14-live-refresh.md).
 
 Development start:
 
@@ -107,3 +107,5 @@ node --test tests/device_live_refresh.cjs
 ```
 
 **Privacy:** This repository is public. Do not commit `.env`, employee `user.dat`, `template.fp10`, attendance `_attlog.dat`, SQLite databases or actual office HR files.
+
+For internship monitoring, offset assessment and reporting, and the optional records assistant, see [Attendance insights](docs/attendance-insights.md).

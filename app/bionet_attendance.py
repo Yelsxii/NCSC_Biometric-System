@@ -26,15 +26,18 @@ def active():
     return os.getenv("NCSC_ATTENDANCE_SOURCE","connector").strip().lower()=="bionet"
 
 
+def _verify_codes(con):
+    definitions = {}
+    for row in con.execute("SELECT wc_code,wc_name FROM att_workcode"):
+        definitions.setdefault(str(row[0]),set()).add("".join(c for c in str(row[1]).upper() if c.isalnum()))
+    for code in ("1","2","3"):
+        expected = "".join(c for c in OFFICE_CODE_ROLES[code][0] if c.isalnum())
+        if definitions.get(code)!={expected}:
+            raise ValueError("ZKBio work-code definitions do not match the verified office mapping.")
+
 def source_records():
     with closing(open_source(os.environ.get("BIONET_ROSTER_DB",""))) as con:
-        definitions = {}
-        for row in con.execute("SELECT wc_code,wc_name FROM att_workcode"):
-            definitions.setdefault(str(row[0]),set()).add("".join(c for c in str(row[1]).upper() if c.isalnum()))
-        for code in ("1","2","3"):
-            expected = "".join(c for c in OFFICE_CODE_ROLES[code][0] if c.isalnum())
-            if definitions.get(code)!={expected}:
-                raise ValueError("ZKBio work-code definitions do not match the verified office mapping.")
+        _verify_codes(con)
         records = con.execute(
             """SELECT e.emp_pin,p.punch_time,p.terminal_id,p.workstate,p.punch_type,p.workcode
                FROM att_punches p JOIN hr_employee e ON e.id=p.employee_id
@@ -47,7 +50,10 @@ def source_records():
 
 def availability():
     try:
-        source_records()
+        with closing(open_source(os.environ.get("BIONET_ROSTER_DB",""))) as con:
+            _verify_codes(con)
+            con.execute("""SELECT e.emp_pin,p.punch_time,p.terminal_id,p.workstate,p.punch_type,p.workcode
+                           FROM att_punches p JOIN hr_employee e ON e.id=p.employee_id LIMIT 1""").fetchone()
         return {"connector_available":True,"connector_message":"ZKBio Time.Net (read-only)"}
     except (ValueError, OSError, sqlite3.Error):
         return {"connector_available":False,"connector_message":"Check the ZKBio database and office work-code definitions."}

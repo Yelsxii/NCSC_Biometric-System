@@ -405,6 +405,38 @@ CREATE TABLE IF NOT EXISTS aja_filing_deletions (
  original_fingerprint TEXT NOT NULL,
  deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS internship_programs (
+ employee_code TEXT PRIMARY KEY REFERENCES employees(employee_code),
+ required_minutes INTEGER NOT NULL CHECK(required_minutes>0),
+ start_date TEXT NOT NULL, target_date TEXT,
+ daily_limit_minutes INTEGER NOT NULL CHECK(daily_limit_minutes BETWEEN 60 AND 1440),
+ include_overtime INTEGER NOT NULL DEFAULT 0 CHECK(include_overtime IN (0,1)),
+ updated_by INTEGER NOT NULL REFERENCES users(id), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS offset_credits (
+ employee_code TEXT NOT NULL REFERENCES employees(employee_code), earned_date TEXT NOT NULL,
+ minutes INTEGER NOT NULL CHECK(minutes>0), evidence TEXT NOT NULL, policy_json TEXT NOT NULL,
+ reference TEXT NOT NULL, approved_by INTEGER NOT NULL REFERENCES users(id),
+ approved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(employee_code,earned_date)
+);
+CREATE TABLE IF NOT EXISTS offset_transactions (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, employee_code TEXT NOT NULL REFERENCES employees(employee_code),
+ offset_date TEXT NOT NULL, minutes INTEGER NOT NULL CHECK(minutes>0),
+ state TEXT NOT NULL CHECK(state IN ('reserved','used','released')), reference TEXT NOT NULL,
+ decision_reference TEXT NOT NULL DEFAULT '', created_by INTEGER NOT NULL REFERENCES users(id),
+ updated_by INTEGER REFERENCES users(id), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_offset_open_date ON offset_transactions(employee_code,offset_date) WHERE state IN ('reserved','used');
+CREATE TABLE IF NOT EXISTS offset_allocations (
+ transaction_id INTEGER NOT NULL REFERENCES offset_transactions(id), employee_code TEXT NOT NULL,
+ earned_date TEXT NOT NULL, minutes INTEGER NOT NULL CHECK(minutes>0),
+ PRIMARY KEY(transaction_id,earned_date), FOREIGN KEY(employee_code,earned_date) REFERENCES offset_credits(employee_code,earned_date)
+);
+CREATE TABLE IF NOT EXISTS attendance_refresh_revision (
+ id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO attendance_refresh_revision(id,version) VALUES(1,0);
 CREATE TABLE IF NOT EXISTS employee_profiles (
  employee_code TEXT PRIMARY KEY REFERENCES employees(employee_code),
  first_name TEXT NOT NULL,
@@ -617,7 +649,8 @@ def initialize() -> None:
                  "mandatory-leave" if "leave_forced_certifications" not in tables or "leave_forced_reviews" not in tables else
                  "filing-void" if "filing_void_requests" not in tables else
                  "holiday-sync" if "holiday_sync_dates" not in tables else
-                 "payroll-salary" if "payroll_salary_changes" not in tables else None)
+                 "payroll-salary" if "payroll_salary_changes" not in tables else
+                 "attendance-insights" if "internship_programs" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
@@ -656,6 +689,22 @@ def initialize() -> None:
             [(code,) for code in sorted(LEGACY_ALLOWED_IDS)],
         )
         register_scan_metadata(con)
+        install_attendance_revision_triggers(con)
+
+
+def install_attendance_revision_triggers(con):
+    # A 1-second browser check reads one row, not the whole punches table.
+    tables = ("punches","employees","employee_profiles","employee_directory_archive",
+              "k14_sync_events","bionet_attendance_evidence","punch_voids","k14_authorizations",
+              "attendance_day_reviews","attendance_calendar","manual_dtr_entries","work_codes",
+              "work_arrangements","internship_programs")
+    for table in tables:
+        fields=[r[1] for r in con.execute(f"PRAGMA table_info({table})")]
+        for action in ("INSERT","UPDATE","DELETE"):
+            # Ignore actual no-op updates, including old source reconciliation.
+            when = " WHEN " + " OR ".join(f'OLD."{field}" IS NOT NEW."{field}"' for field in fields) if action == "UPDATE" else ""
+            con.execute(f"CREATE TRIGGER IF NOT EXISTS refresh_{table}_{action.lower()} AFTER {action} ON {table}{when} "
+                        "BEGIN UPDATE attendance_refresh_revision SET version=version+1 WHERE id=1; END")
 
 
 def migrate_leave_deferred(con: sqlite3.Connection) -> None:

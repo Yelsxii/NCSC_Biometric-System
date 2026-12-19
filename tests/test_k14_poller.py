@@ -72,7 +72,7 @@ def test_network_failure_retries_and_single_read_failure_is_nonzero(admin, monke
     monkeypatch.setattr(k14_poller,'read_attendance',flaky)
     monkeypatch.setattr(k14_poller.time,'sleep',sleep)
     assert k14_poller.main(arguments(tmp_path,'--loop')) == 0
-    assert len(calls) == 2 and waits == [15,15]
+    assert len(calls) == 2 and waits == [5,5]
     assert 'private-detail' not in capsys.readouterr().out
     monkeypatch.setattr(k14_poller,'read_attendance',lambda *a: (_ for _ in ()).throw(TimeoutError()))
     assert k14_poller.main(arguments(tmp_path)) == 1

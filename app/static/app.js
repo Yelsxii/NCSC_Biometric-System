@@ -74,7 +74,7 @@ const titles = {
   'leave-management':'Leave Management',
   'work-calendar':'Work Calendar',
   'payroll':'Payroll & Payslips',
-  staff:'Users & Work Codes'
+  staff:'Biometric Management'
 };
 let activityRequest = 0;
 const currentMonth = () => {
@@ -115,6 +115,7 @@ async function api(path,options={}) {
   return data;
 }
 function showLogin(){
+  window.NcscInsights?.reset();
   window.NcscPayroll?.reset();
   window.NcscWorkCalendar?.reset();
   window.NcscLeave?.reset();
@@ -137,6 +138,7 @@ function showLogin(){
 function showApp(){
   $('login-view').classList.add('hidden');
   $('workspace').classList.remove('hidden');
+  window.NcscInsights?.enable();
   const canWrite=session.role==='admin';
   document.querySelector('[data-page="activities"]').hidden=!canWrite;
   document.querySelector('[data-page="travel-orders"]').hidden=!canWrite;
@@ -170,6 +172,7 @@ function navigate(page){
   stopDeviceRefresh();
   stopAttendanceRefresh();
   currentPage=page;
+  window.NcscInsights?.navigation();
   liveFilter='all';
   $('back-to-register').classList.add('hidden');
   document.querySelectorAll('[data-view]').forEach(node=>node.classList.toggle('hidden',node.dataset.view!==page));
@@ -924,9 +927,21 @@ function validateProfileForm(){
   if(first){closeProfileSelects();focusProfileField(first);return false;}
   return true;
 }
+function internshipProfileFields(){
+  const enabled=['OJT','GIP'].includes($('profile-type').value);
+  $('profile-internship').hidden=!enabled;
+  if(!enabled)return null;
+  const hours=$('intern-hours').value,start=$('intern-start').value,target=$('intern-target').value,daily=$('intern-daily').value;
+  if(!hours&&!start&&!target)return null;
+  return {required_minutes:Math.round(Number(hours)*60),start_date:start,target_date:target||null,daily_limit_minutes:Math.round(Number(daily)*60),include_overtime:$('intern-ot').checked};
+}
+function validInternshipFields(){
+  const value=internshipProfileFields();
+  return !value||(value.required_minutes>=1&&value.required_minutes<=600000&&Boolean(value.start_date)&&(!value.target_date||value.target_date>=value.start_date)&&value.daily_limit_minutes>=60&&value.daily_limit_minutes<=1440);
+}
 function profileState(){
   const state=profileValidationFields.map(id=>id==='profile-middle'?(normalizeProfileMiddleInitial($(id).value)||$(id).value.trim()):$(id).value.trim().replace(/\s+/g,' '));
-  return JSON.stringify([...state,profileSyncAuthorized]);
+  return JSON.stringify([...state,profileSyncAuthorized,internshipProfileFields()]);
 }
 function profileNameLength(){
   return ['profile-first','profile-middle','profile-last','profile-suffix']
@@ -934,7 +949,7 @@ function profileNameLength(){
 }
 function refreshProfileSave(){
   const changed=!profileEditing||profileState()!==profileBaseline;
-  const valid=profileValidationFields.every(id=>!profileFieldMessage(id))&&profileNameLength()<=140;
+  const valid=profileValidationFields.every(id=>!profileFieldMessage(id))&&profileNameLength()<=140&&validInternshipFields();
   $('save-profile').disabled=profileSaving||!changed||!valid;
 }
 function setProfileSaving(busy){
@@ -960,6 +975,9 @@ function initializeProfileValidation(){
       update();
     });
   }
+  for(const id of ['intern-hours','intern-start','intern-target','intern-daily','intern-ot']){
+    $(id).addEventListener('input',refreshProfileSave);$(id).addEventListener('change',refreshProfileSave);
+  }
   resetProfileValidation();
 }
 async function openProfile(code=null){
@@ -977,6 +995,12 @@ async function openProfile(code=null){
       const data=await api('/api/employee-profiles/'+encodeURIComponent(code));
       if(token!==profileFormToken || session!==owner || currentPage!==originPage || session?.role!=='admin')return;
       profileEditing=data.profile_complete?code:null;profileVersion=data.version;
+      const internship=data.internship;
+      if(internship){
+        $('intern-hours').value=String(internship.required_minutes/60);$('intern-start').value=internship.start_date;
+        $('intern-target').value=internship.target_date||'';$('intern-daily').value=String(internship.daily_limit_minutes/60);
+        $('intern-ot').checked=internship.include_overtime;
+      }
       profileLockedCode=code;$('profile-id').value=code;$('profile-id').readOnly=true;$('profile-id-display').textContent=code;
       for(const [field,key] of [['first','first_name'],['middle','middle_name'],['last','last_name'],['suffix','suffix'],['type','employment_type'],['department','department'],['position','position']])
         $('profile-'+field).value=data[key]||'';
@@ -1022,6 +1046,7 @@ async function saveProfile(event){
     payload[key]=$('profile-'+field).value.trim();
   payload.middle_name=profileMiddleValue();
   payload.sync_authorized=profileSyncAuthorized;
+  if(['OJT','GIP'].includes(payload.employment_type))payload.internship=internshipProfileFields();
   if([payload.first_name,payload.middle_name,payload.last_name,payload.suffix].filter(Boolean).join(' ').length>140){
     setProfileFieldError('profile-last','The complete name must be at most 140 characters.');focusProfileField('profile-last');return;
   }
@@ -1044,7 +1069,7 @@ async function saveProfile(event){
       const previous=profileReturn;
       await loadRegister();
       if(previous.employee){await openEmployee(previous.employee);setAttendanceMonth('detail-month',previous.month);await loadDetail();}
-    }else await navigate('profiles');
+    }else if(profileReturn?.page==='staff'){await loadDevice();}else await navigate('profiles');
   }catch(error){
     if(session===account){$('profile-error').textContent=error.message;$('profile-error').classList.remove('hidden');}
   }finally{feedback.reset();setProfileSaving(false);}
@@ -1213,6 +1238,7 @@ async function loadDetail({quiet=false}={}){
     if(serial!==detailRequest || code!==selectedEmployee || month!==$('detail-month').value || currentPage!=='employees' || !session)return;
     if(quiet && document.querySelectorAll('dialog[open]').length)return;
     activeDtr=data;
+    window.NcscInsights?.updateInternship(data);
     selectedName=profileDirectoryName(data);
     setTextIfChanged($('detail-name'),selectedName);
     setAttrIfChanged($('detail-name'),'title',data.name_source==='device'?'Name synchronized from K14 device; HR profile is separate':'Employee attendance');
@@ -1454,7 +1480,7 @@ async function saveCalendar(event){
   finally{feedback.reset();$('save-calendar').disabled=false;}
 }
 function stopAttendanceRefresh(){attendanceRefreshEpoch++;clearTimeout(attendanceRefreshTimer);attendanceRefreshTimer=null;}
-const ATTENDANCE_REFRESH_MS=5000, ATTENDANCE_FULL_REFRESH_MS=30000;
+const ATTENDANCE_REFRESH_MS=1000, ATTENDANCE_FULL_REFRESH_MS=30000;
 function startAttendanceRefresh(){
   stopAttendanceRefresh();
   const epoch=attendanceRefreshEpoch;
@@ -1528,6 +1554,7 @@ function renderDeviceStatus(data){
       sync.connector_available?'':sync.connector_message].filter(Boolean).filter((value,index,items)=>items.indexOf(value)===index).join(' ');
     $('probe-lan').disabled=session.role!=='admin'||!data.probe_enabled;
     $('sync-connector').disabled=session.role!=='admin'||connectorReadPending;
+    window.NcscInsights?.renderBiometric(data);
 }
 async function refreshDeviceStatus({quiet=false,fresh=false}={}){
   // Keep one status request in flight. A manual read waits, then fetches fresh.
@@ -1547,9 +1574,11 @@ async function refreshDeviceStatus({quiet=false,fresh=false}={}){
       if(!stillCurrent())return;
       renderDeviceStatus(data);
       deviceRefreshMessage('Status updates automatically every 5 seconds.');
+      window.NcscInsights?.deviceError(false);
     }catch(error){
       if(!stillCurrent())return;
       deviceRefreshMessage('Live status temporarily unavailable. Retrying automatically.');
+      window.NcscInsights?.deviceError(true);
       if(!quiet)toast(error.name==='AbortError'?'Status request timed out. Retrying automatically.':error.message,true);
     }
   })();

@@ -40,6 +40,10 @@ from app.security import check_password
 from app.reports import preview_k14_report
 from app.registry import parse_staff, clean
 from app.lan import status as lan_status, tcp_probe
+from app.attendance_insights import (AssessmentInput, OffsetAction, OffsetDecision, assessment,
+    internship_progress, record_action, decide_offset)
+from app.offset_report import pdf_report, docx_report
+from app.records_assistant import AssistantInput, answer as assistant_answer, people as assistant_people, remote_enabled
 from app.profiles import RegistrationInput, ProfileUpdateInput, get_profile, list_profiles, save_profile, set_directory_archived
 from app.attendance import DayReviewInput, CalendarInput, decorate_days, save_day_review, save_calendar
 from app.activity_mapping import activity_pairs, dtr_aja_periods
@@ -921,21 +925,70 @@ async def import_manual_dtr(request: Request, file: UploadFile = File(...), mapp
 
 @app.get("/api/attendance/refresh-state")
 def attendance_refresh_state(user: dict = Depends(current_user)):
-    """Small authenticated revision check; unchanged pages need no DTR rebuild."""
+    """Constant-size authenticated revision; no full-table scans at 1 Hz."""
     with closing(connect()) as con:
-        con.execute("BEGIN")
-        markers = [tuple(con.execute(sql).fetchone()) for sql in (
-            "SELECT COALESCE(MAX(id),0), COUNT(*) FROM punches",
-            "SELECT COUNT(*), COALESCE(MAX(updated_at),'') FROM employees",
-            "SELECT COUNT(*), COALESCE(MAX(updated_at),'') FROM employee_profiles",
-            "SELECT COUNT(*), COALESCE(MAX(archived_at),'') FROM employee_directory_archive",
-            "SELECT COALESCE(MAX(id),0), COUNT(*) FROM k14_sync_events",
-            "SELECT COUNT(*), COALESCE(SUM(conflict),0) FROM bionet_attendance_evidence",
-            "SELECT COUNT(*), COALESCE(MAX(voided_at),'') FROM punch_voids",
-            "SELECT COUNT(*), COALESCE(SUM(sync_authorized),0), COALESCE(MAX(updated_at),'') FROM k14_authorizations",
-        )]
-    return JSONResponse({"revision": digest(json.dumps(markers).encode("utf-8"))},
-                        headers={"Cache-Control": "no-store"})
+        version = con.execute("SELECT version FROM attendance_refresh_revision WHERE id=1").fetchone()[0]
+    return JSONResponse({"revision": str(version)}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/attendance/internship/{employee_code}")
+def get_internship_progress(employee_code: str, user: dict = Depends(current_user)):
+    return internship_progress(employee_code)
+
+
+@app.get("/api/attendance/assessment/employees")
+def assessment_employees(user: dict = Depends(current_user)):
+    return {"items": assistant_people(), "openai_enabled": user["role"] == "admin" and remote_enabled()}
+
+
+@app.post("/api/attendance/offset/assessment")
+def offset_assessment(payload: AssessmentInput, request: Request, user: dict = Depends(current_user)):
+    require_csrf(request)
+    return assessment(payload)
+
+
+@app.post("/api/attendance/offset/{action}")
+def offset_record(action: Literal["approve", "reserve"], payload: OffsetAction, request: Request,
+                  user: dict = Depends(require_admin)):
+    require_csrf(request)
+    return record_action(payload, user["id"], action)
+
+
+@app.post("/api/attendance/offset/transactions/{transaction_id}")
+def offset_decision(transaction_id: int, payload: OffsetDecision, request: Request, user: dict = Depends(require_admin)):
+    require_csrf(request)
+    return decide_offset(transaction_id, payload, user["id"])
+
+
+class OffsetReportInput(BaseModel):
+    assessment: AssessmentInput
+    assessment_token: str = Field(min_length=64,max_length=64)
+    prepared_by: str = Field(default="",max_length=140)
+    reviewed_by: str = Field(default="",max_length=140)
+
+
+@app.post("/api/attendance/offset/report/{format}")
+def offset_report(format: Literal["pdf","docx"], payload: OffsetReportInput, request: Request,
+                  user: dict = Depends(current_user)):
+    require_csrf(request)
+    data = assessment(payload.assessment)
+    if data["assessment_token"] != payload.assessment_token:
+        raise HTTPException(409, "Assessment changed. Refresh before generating the report.")
+    prepared, reviewed = payload.prepared_by.strip(), payload.reviewed_by.strip()
+    if format == "pdf":
+        content = pdf_report(data,prepared,reviewed)
+        media = "application/pdf"
+    else:
+        content = docx_report(data,prepared,reviewed)
+        media = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    name = "Overtime-and-Offset-Assessment." + format
+    return Response(content,media_type=media,headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.post("/api/records-assistant")
+def records_assistant(payload: AssistantInput, request: Request, user: dict = Depends(current_user)):
+    require_csrf(request)
+    return assistant_answer(payload,user)
 
 
 @app.get("/api/employee-register")
@@ -1019,7 +1072,19 @@ def _device_payload(user: dict) -> dict:
 
 @app.get("/api/device/status")
 def device_status(user: dict = Depends(current_user)):
-    return _device_payload(user)
+    result = _device_payload(user)
+    with closing(connect()) as con:
+        pending = [dict(row) for row in con.execute("""SELECT e.employee_code,e.display_name
+          FROM employees e LEFT JOIN employee_profiles p ON p.employee_code=e.employee_code
+          WHERE p.employee_code IS NULL AND e.name_source IN ('device_discovered','device','bionet')
+            AND NOT EXISTS (SELECT 1 FROM employee_directory_archive a WHERE a.employee_code=e.employee_code)
+          ORDER BY e.updated_at DESC,e.employee_code LIMIT 50""")]
+        count = con.execute("""SELECT COUNT(*) FROM employees e LEFT JOIN employee_profiles p ON p.employee_code=e.employee_code
+          WHERE p.employee_code IS NULL AND e.name_source IN ('device_discovered','device','bionet')
+            AND NOT EXISTS (SELECT 1 FROM employee_directory_archive a WHERE a.employee_code=e.employee_code)""").fetchone()[0]
+    result["pending_registrations"] = pending
+    result["pending_registration_count"] = count
+    return result
 
 
 @app.post("/api/device/sync")

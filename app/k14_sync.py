@@ -38,9 +38,9 @@ from app.device_access import LEGACY_ALLOWED_IDS, authorized_ids
 from app.registry import staff_row
 
 ALLOWED_IDS = LEGACY_ALLOWED_IDS  # Bootstrap only; running reads use the registry.
-DEFAULT_INTERVAL_SECONDS = 5
-DEFAULT_ROSTER_INTERVAL_SECONDS = 15
-DEFAULT_DEVICE_POLL_SECONDS = 15
+DEFAULT_INTERVAL_SECONDS = 1
+DEFAULT_ROSTER_INTERVAL_SECONDS = 5
+DEFAULT_DEVICE_POLL_SECONDS = 5
 FULL_RECHECK_SECONDS = 30
 REQUIRED_COLUMNS = (
     "device_ip",
@@ -65,6 +65,7 @@ _ROSTER_LOCK = threading.Lock()
 _STOP = threading.Event()
 _THREAD: threading.Thread | None = None
 _ROSTER_THREAD: threading.Thread | None = None
+_ROSTER_STATUS = {"last_success_at": None, "last_error": False}
 
 # Only application-authored messages may reach the UI or the sync history.
 _SAFE_ERRORS = frozenset({
@@ -114,15 +115,15 @@ def _interval(key: str, default: int, minimum: int) -> int:
 def sync_interval() -> int:
     # The website reads local SQLite only. The physical device has a separate,
     # deliberately slower cadence to avoid concurrent full-log reads.
-    return _interval("K14_SYNC_INTERVAL_SECONDS", DEFAULT_INTERVAL_SECONDS, 5)
+    return _interval("K14_SYNC_INTERVAL_SECONDS", DEFAULT_INTERVAL_SECONDS, 1)
 
 
 def device_poll_interval() -> int:
-    return _interval("K14_POLLER_INTERVAL_SECONDS", DEFAULT_DEVICE_POLL_SECONDS, 15)
+    return _interval("K14_POLLER_INTERVAL_SECONDS", DEFAULT_DEVICE_POLL_SECONDS, 5)
 
 
 def roster_interval() -> int:
-    return _interval("K14_ROSTER_INTERVAL_SECONDS", DEFAULT_ROSTER_INTERVAL_SECONDS, 15)
+    return _interval("K14_ROSTER_INTERVAL_SECONDS", DEFAULT_ROSTER_INTERVAL_SECONDS, 5)
 
 
 def connector_path() -> Path:
@@ -282,7 +283,13 @@ def sync_direct_roster() -> int:
     if not _ROSTER_LOCK.acquire(blocking=False):
         return 0  # Never initiate an overlapping in-process device read.
     try:
-        return _read_direct_roster()
+        changed = _read_direct_roster()
+        if direct_roster_enabled():
+            _ROSTER_STATUS.update(last_success_at=_stamp(), last_error=False)
+        return changed
+    except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError, RuntimeError):
+        _ROSTER_STATUS["last_error"] = True
+        raise
     finally:
         _ROSTER_LOCK.release()
 
@@ -568,7 +575,10 @@ def _run_attendance_sync(actor_id: int | None = None, *, manual: bool = False) -
     with _LOCK:
         started = _stamp()
         try:
-            initialize()
+            with closing(connect()) as con:
+                ready=con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='attendance_refresh_revision'").fetchone()
+            if not ready:
+                initialize()
             if not manual and not enabled():
                 raise ValueError("Automatic connector imports are turned off.")
             from app.bionet_attendance import active, import_records
@@ -605,8 +615,8 @@ def _run_attendance_sync(actor_id: int | None = None, *, manual: bool = False) -
 
 
 def status_view(include_errors: bool) -> dict:
-    initialize()
-    with connect() as con:
+    # Startup initializes the schema. Diagnostics should only read it.
+    with closing(connect()) as con:
         success = con.execute(
             """SELECT finished_at,records_inserted,records_already_present,records_skipped
                FROM k14_sync_runs WHERE outcome='success' ORDER BY id DESC LIMIT 1"""
@@ -641,6 +651,10 @@ def status_view(include_errors: bool) -> dict:
         "enabled": enabled(),
         "source_mode": "bionet" if active() else "connector",
         "interval_seconds": sync_interval(),
+        "roster_enabled": roster_discovery_enabled(),
+        "roster_interval_seconds": roster_interval() if direct_roster_enabled() else sync_interval(),
+        "roster_last_success_at": _ROSTER_STATUS["last_success_at"],
+        "roster_error": _ROSTER_STATUS["last_error"],
         "in_progress": _LOCK.locked(),
         **availability,
         "total_imported": total,
