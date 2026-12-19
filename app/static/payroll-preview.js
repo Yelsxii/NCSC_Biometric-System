@@ -409,7 +409,7 @@ async function loadHistory(){
   }
   finally{if(serial===archiveGeneration)archivePending=null;}
 }
-function salaryPanel(row,data){
+function salaryPanel(row,data,metrics){
   const section=node("section",null,"salary-review");
   const items=row.salary_history||[];
   const effective=data.month+"-01";
@@ -447,7 +447,7 @@ function salaryPanel(row,data){
   dialog.addEventListener("close",()=>{if(preparation.contains(section))toggle.focus({preventScroll:true});});
   actions.append(toggle);
   if(items.length){
-    historyToggle=node("button","Salary records","button outline");
+    historyToggle=node("button","Salary records","leave-adjust-trigger");
     historyToggle.type="button";historyToggle.id="payroll-salary-records-open";
     records=node("div",null,"payroll-salary-records");
     records.id="payroll-salary-records";records.hidden=true;
@@ -469,7 +469,9 @@ function salaryPanel(row,data){
     });
     actions.append(historyToggle);
   }
-  section.append(actions,message);
+  const salaryHeader=node("div",null,"payroll-salary-heading");
+  salaryHeader.append(node("h3","Salary information"),actions);
+  section.append(salaryHeader,metrics,message);
   edit.autocomplete="off";
   function field(title,type,attrs={}){
     const label=node("label",title), input=node("input");
@@ -650,8 +652,7 @@ function renderPreparation(saved=false){
     }else dd.append(node("span",value,cls));
     metric.append(node("dt",label),dd);metrics.append(metric);
   }
-  salaryGroup.append(node("h3","Salary information"),metrics);
-  const salaryControls=salaryPanel(row,data);
+  const salaryControls=salaryPanel(row,data,metrics);
   if(saved){
     salaryControls.querySelector("[role=status]").textContent="Salary record saved.";
   }
@@ -713,8 +714,11 @@ function renderPreparation(saved=false){
   function ledgerColumn(title,entries,amount,isDeduction){
     const column=node("section",null,"payroll-ledger-column");
     const heading=node("div",null,"payroll-ledger-heading "+(isDeduction?"payroll-deduction-heading":"payroll-earnings-heading"));
+    // Same translucent surface/light layers as the monthly archive cards.
+    const glass=node("div",null,"payroll-month-glass");glass.setAttribute("aria-hidden","true");
+    glass.append(node("span",null,"payroll-glow payroll-ledger-pool"),node("span",null,"payroll-glow glow-reflection payroll-ledger-reflection"));
     const headingText=node("div");headingText.append(node("h3",title),node("strong",fmt(amount)));
-    heading.append(headingText,node("span",entries.length+" items","payroll-ledger-count"));
+    heading.append(glass,headingText,node("span",entries.length+" items","payroll-ledger-count"));
     const body=node("div",null,"payroll-ledger-body");
     const rows=entries.map(item=>{
       const [label,value,zero,extra]=isDeduction?[item.label,prepAmount(item),item.amount!=null&&Number(item.amount)===0,item]:

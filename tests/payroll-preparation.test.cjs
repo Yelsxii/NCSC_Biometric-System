@@ -85,7 +85,8 @@ test("Review is a same-page step before rendering; close preview returns to prep
   assert.match(preparation.textContent,/Net pay 88.9%.*Deductions 11.1%/);
   assert.match(preparation.textContent,/BIR Tax.*-/);
   assert.doesNotMatch(preparation.textContent,/Unused loan/);
-  assert.ok(preparation.querySelector("#payroll-salary-change"));
+  assert.ok(preparation.querySelector(".payroll-salary-heading").querySelector("#payroll-salary-change"));
+  assert.match(preparation.querySelector(".payroll-salary-heading").textContent,/Salary information.*Adjust/);
   assert.equal(preparation.querySelector("#payroll-prepare-preview").textContent,"View payslip");
   assert.ok(!preparation.querySelector("#payroll-salary-dialog").open);
   assert.equal(preparation.querySelector(".payroll-salary-inline"),null);
@@ -216,7 +217,9 @@ test("Salary adjustment uses shared controls and animated net progress",()=>{
   assert.match(preparation.querySelector(".payroll-net-total").className,/live-kpi/);
   assert.match(css,/animation:payrollNetFill 1\.8s/);
   assert.match(css,/payroll-pay-bar>span:not\(\[data-empty=true\]\)::after/);
-  assert.match(css,/payroll-ledger-heading\{[^}]*background:linear-gradient/);
+  assert.match(css,/:is\(\.payroll-month-card,\.payroll-ledger-heading\)\{[\s\S]*?border:1px solid rgba\(255,255,255,\.61\)/);
+  assert.ok(preparation.querySelector(".payroll-earnings-heading").querySelector(".payroll-month-glass"));
+  assert.ok(preparation.querySelector(".payroll-deduction-heading").querySelector(".payroll-month-glass"));
   assert.match(css,/payroll-earnings-heading\{/);
   assert.match(css,/payroll-deduction-heading\{/);
   assert.match(css,/prefers-reduced-motion:reduce.*payroll-pay-bar/);
