@@ -1,0 +1,191 @@
+/* Shared workspace palette, surfaces, controls and scrolling. */
+#workspace [data-view="staff"]{overflow:auto;scrollbar-width:thin;scrollbar-color:#b5c7df transparent;padding-bottom:14px}
+.biometric-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;align-items:start}
+.biometric-guide,.biometric-panel{padding:18px 20px;min-width:0}
+.biometric-side{display:grid;gap:14px;min-width:0}
+.biometric-heading{display:flex;gap:11px;align-items:center;margin-bottom:12px}
+.biometric-heading>svg{width:24px;height:24px;flex:none;color:#3265a3}
+.biometric-heading h2,.assistant-heading h2{font-size:15px;margin:0;color:#1b3658}
+.biometric-heading .table-note{margin:4px 0 0}
+.biometric-steps{list-style:none;counter-reset:registration;margin:0;padding:0}
+.biometric-steps li{counter-increment:registration;display:flex;gap:12px;padding:13px 0;border-top:1px solid #cbd9e8}
+.biometric-steps li:before{content:counter(registration);flex:none;width:30px;height:30px;display:grid;place-items:center;background:#e1edfc;color:#285b9a;border-radius:8px;font-weight:700}
+.biometric-steps h3{margin:0 0 5px;font-size:13px;color:#213e61}
+.biometric-steps p{font-size:12px;line-height:1.55;margin:0;color:#526981}
+.biometric-format{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:12px;margin:10px 0;background:#e5eef9;border-radius:9px;padding:12px}
+.biometric-format dt,.biometric-status dt{font-size:11px;color:#5c7189}
+.biometric-format dd,.biometric-status dd{margin:4px 0 0;font-size:12px;color:#1f426c;font-weight:650}
+.biometric-format small,.biometric-person small{display:block;color:#657b91;font-weight:400;margin-top:4px}
+.biometric-pending{max-height:254px;overflow:auto;scrollbar-width:thin;scrollbar-color:#b5c7df transparent}
+.biometric-person{display:flex;justify-content:space-between;align-items:center;padding:10px 1px;gap:10px;border-top:1px solid #d0deeb}
+.biometric-person .register-identity{min-width:0}
+.biometric-person .register-identity>div{min-width:0}
+.biometric-person strong{font-size:12px;overflow-wrap:anywhere}
+.biometric-person .button{font-size:11px;min-height:30px;padding:5px 10px;flex:none}
+.biometric-empty{padding:20px 0;color:#61778c;text-align:center;font-size:12px}
+.biometric-badge{color:#8e6420;background:#fcf1d9;border-radius:14px;padding:4px 8px;font-size:10px}
+.biometric-status{margin:0;display:grid}
+.biometric-status>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #d2deeb}
+.biometric-status dd{text-align:right;margin:0}
+.biometric-status dd[data-tone=good]{color:#137f65}
+.biometric-status dd[data-tone=warn]{color:#966b2b}
+.biometric-refresh{width:100%;margin-top:10px}
+.biometric-refresh svg,.records-assistant-toggle svg,.assistant-compose svg,#offset-assessment-open svg{height:17px;width:17px}
+.biometric-advanced{margin-top:14px;padding:13px 18px}
+.biometric-advanced>summary{cursor:pointer;font-weight:650;color:#34577e;font-size:13px}
+.biometric-advanced[open]>summary{margin-bottom:14px}
+.biometric-advanced #device-code-panel{margin:0 0 12px}
+/* Keep the identity anchored at the top-left; OJT hours may wrap to their
+   own right-aligned row ABOVE the divider rather than squeeze the name. */
+.workspace .attendance-sheet .sheet-header{
+  display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-start;
+  justify-content:space-between;gap:6px 14px;width:100%;min-width:0;
+  flex-shrink:0;padding:0 0 8px;margin:0;border:0;border-bottom:1px solid #e5edf5
+}
+.workspace .attendance-sheet .sheet-identity{
+  display:block;flex:0 1 auto;width:max-content;min-width:0;max-width:100%;
+  margin:0
+}
+/* Shared name, category and department typography is unchanged. */
+.workspace .attendance-sheet .sheet-controls{
+  display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;
+  justify-content:space-between;gap:8px 14px;flex-shrink:0;min-width:0;
+  --detail-control-height:38px;padding:8px 0 10px;margin:0;border:0
+}
+.workspace .attendance-sheet .sheet-filters{
+  display:flex;align-items:center;justify-content:flex-start;
+  min-width:0;padding:0;margin:0;border:0
+}
+.workspace .attendance-sheet .sheet-filters .month-inline{
+  display:flex;align-items:center;justify-content:center;gap:0;
+  padding:0;margin:0;flex:0 0 auto
+}
+.workspace .attendance-sheet .sheet-personnel{
+  display:flex;flex-direction:row;flex-wrap:nowrap;
+  align-items:center;justify-content:flex-end;gap:8px;
+  flex:0 0 auto;width:max-content;min-width:0;max-width:100%;
+  margin:0 0 0 auto;text-align:right
+}
+/* Apply the same physical button height to all three controls. The Offset
+   button's appearance/hover comes from the shared profile-new-trigger. */
+.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview){
+  box-sizing:border-box;display:inline-flex;align-items:center;align-self:center;
+  flex:0 0 auto;height:var(--detail-control-height);min-height:var(--detail-control-height);
+  max-height:var(--detail-control-height);margin:0;white-space:nowrap
+}
+.workspace #employee-detail .sheet-controls :is(.sheet-filters,.sheet-personnel){
+  align-self:center;margin-block:0;padding-block:0
+}
+.workspace #employee-detail .sheet-personnel #offset-assessment-open{justify-content:center}
+.workspace #employee-detail .sheet-personnel #dtr-form-preview{
+  justify-content:center;gap:6px;padding:0 11px;font-size:11px
+}
+.internship-progress[hidden],#profile-internship[hidden],.records-assistant[hidden],.records-assistant-toggle[hidden],#offset-results[hidden],#offset-admin[hidden],#assistant-remote-wrap[hidden]{display:none!important}
+.workspace .attendance-sheet .internship-progress{
+  display:flex;flex:0 0 auto;flex-wrap:wrap;align-items:center;
+  gap:12px;width:max-content;min-width:0;max-width:100%;margin:0 0 0 auto;
+  box-sizing:border-box;padding:0 10px 0 0;border:1px solid #d9e5f2;
+  border-radius:9px;background:#f1f6fc;box-shadow:none;text-align:left
+}
+.workspace .attendance-sheet .internship-progress:is([data-state="unconfigured"],[data-state="loading"],[data-state="error"]){
+  padding:0;background:none;border:0;box-shadow:none
+}
+.internship-progress[data-state="unconfigured"] .button{min-height:30px;padding:4px 10px;font-size:11px;white-space:nowrap}
+.intern-status{display:inline-block;color:#60768d;font-size:10px;padding:4px 0}
+.intern-values{
+  display:grid;grid-template-columns:repeat(3,max-content);
+  align-items:center;align-self:stretch;gap:14px;flex:0 0 auto;min-width:0;max-width:100%;margin:0;
+  /* A full-height colored segment, flush to the top, bottom and left edges. */
+  padding:6px 12px 6px 10px;border-radius:8px 7px 7px 8px;
+  box-sizing:border-box;background:#c8ddfc;box-shadow:none
+}
+.intern-values>div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.intern-values small{display:block;color:#405b7a;font-size:10.5px;line-height:1.2;white-space:nowrap}
+.intern-values strong{
+  display:block;color:#20375f;font-size:14px;line-height:1.2;
+  font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums
+}
+.insight-positive{color:#098760!important}
+.insight-blue{color:#285fb2!important}
+.insight-danger{color:#b22e54!important}
+.intern-values .insight-positive{color:#086c4d!important}
+.intern-values .insight-blue{color:#20518f!important}
+.intern-values .intern-unit{display:inline;font:inherit;color:inherit}
+.intern-estimate{
+  display:flex;flex-direction:column;justify-content:center;gap:2px;
+  flex:0 0 auto;margin:0;padding:4px 0;border:0;
+  color:#586d85;font-size:10.5px;line-height:1.2;white-space:nowrap
+}
+.intern-estimate strong{color:#31588e;font-size:12px;font-weight:700}
+.intern-header{display:contents}
+.intern-header>strong{display:none}
+.intern-header .intern-edit{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:25px;height:25px;min-height:25px;padding:0;margin:0;
+  border:1px solid #b9cdeb;border-radius:7px;background:#dce8fa;color:#244b86;
+  cursor:pointer;transition:background .18s,color .18s,border-color .18s
+}
+.intern-header .intern-edit svg{width:13px;height:13px;flex:none}
+.intern-header .intern-edit:is(:hover,:focus-visible){background:#c6dbfa;border-color:#8eafe0;color:#174b9d}
+.intern-header .intern-edit:focus-visible{outline:2px solid #6385bd;outline-offset:1px}
+.workspace .attendance-sheet .sheet-toolbar{padding:8px 0 9px}
+@media(max-width:560px){
+  .workspace .attendance-sheet .sheet-personnel{gap:5px}
+  .workspace #employee-detail .sheet-personnel :is(#offset-assessment-open,#dtr-form-preview){
+    padding-inline:7px;gap:4px;font-size:10px
+  }
+  .workspace .attendance-sheet .internship-progress{gap:7px}
+  .intern-values{gap:8px}
+  .intern-estimate{padding:4px 0}
+  .intern-values{padding-inline:8px}
+}
+.insight-dialog{width:min(960px,calc(100vw - 28px));max-height:calc(100dvh - 36px)}
+.insight-dialog .app-dialog-body{max-height:calc(100dvh - 160px);overflow:auto;scrollbar-width:thin;scrollbar-color:#b5c7df transparent}
+.insight-dialog .app-dialog-head,.insight-report-dialog .app-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:15px}
+.insight-form{display:grid;gap:13px}
+.insight-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.insight-fields label,.offset-approval label,.assistant-context label{display:grid;gap:5px;color:#50657d;font-size:12px;font-weight:600;min-width:0}
+.insight-fields input,.offset-approval input,.assistant-context input,.assistant-context select,.assistant-compose textarea{width:100%;min-width:0;border:1px solid #cbd9e8;border-radius:8px;background:#f8fbff;color:#263f5d;padding:8px 10px;font:inherit}
+.insight-fields input:focus,.assistant-compose textarea:focus,.assistant-context select:focus,.offset-approval input:focus{outline:2px solid #7da8e1;outline-offset:1px}
+.insight-rule{background:#e7eef9;border-radius:9px;padding:12px;color:#254975}
+.insight-form>#offset-check{justify-self:end}
+.offset-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;background:#e6f0fb;border-radius:11px;padding:14px;margin-top:14px}
+.offset-summary small{display:block;color:#526c87;font-size:10px;margin-bottom:4px}
+.offset-summary strong{display:block;font-size:18px;font-variant-numeric:tabular-nums;color:#203d60}
+.insight-table{max-height:300px;overflow:auto;scrollbar-width:thin;scrollbar-color:#b5c7df transparent}
+.insight-table .records-table{min-width:570px}
+.insight-table td{font-size:11px}
+.offset-logout{display:block;font-size:10px;color:#61778c}
+.offset-state{font-size:10px;font-weight:650;background:#dfebfa;color:#315c99;padding:4px 7px;border-radius:12px;text-transform:capitalize}
+.offset-state[data-state=used]{background:#ddf3e9;color:#198064}
+.offset-state[data-state=released]{background:#f2e6e9;color:#a04f61}
+.offset-approval,.insight-report{border-top:1px solid #cbd9e8;margin-top:15px;padding-top:8px}
+.insight-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.insight-report-dialog{width:min(1000px,calc(100vw - 28px));height:min(90dvh,900px);max-height:calc(100dvh - 24px)}
+.insight-report-dialog iframe{width:100%;flex:1;min-height:55dvh;border:0;background:#e4ecf5}
+.insight-check{display:flex!important;align-items:center;gap:8px;margin:10px 0;font-size:11px;color:#516982;font-weight:500}
+.insight-check input{width:16px!important;height:16px;flex:none;accent-color:#375cc9}
+.records-assistant-toggle{position:fixed;z-index:85;bottom:25px;right:25px;width:46px;height:46px;border:1px solid #779ee8;border-radius:50%;color:#fff;background:linear-gradient(145deg,#4879dc,#284ab3);box-shadow:0 9px 24px #254d8140;display:grid;place-items:center;cursor:pointer;transition:transform .22s}
+.records-assistant-toggle:hover{transform:translateY(-3px)}
+.records-assistant-toggle svg{width:24px;height:24px}
+.records-assistant{position:fixed;bottom:82px;right:25px;width:min(405px,calc(100vw - 30px));height:min(680px,calc(100dvh - 107px));z-index:86;padding:15px;display:flex;flex-direction:column;gap:10px;background:linear-gradient(135deg,#f6faff,#e7effa);border:1px solid #c2d4eb;border-radius:15px;box-shadow:0 14px 42px #1d3c6c33;animation:assistant-enter .22s ease-out}
+@keyframes assistant-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.assistant-heading{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #d2deed;padding-bottom:8px}
+.assistant-heading p{margin:3px 0 0}
+.assistant-context{display:grid;gap:8px;flex:none}
+.assistant-context label{font-size:10px}
+.assistant-context input,.assistant-context select{padding:6px 7px}
+.assistant-messages{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#b5c7df transparent}
+.assistant-messages article,.assistant-messages>p{border:1px solid #d4e1f1;border-radius:10px;padding:10px;font-size:12px;line-height:1.55;margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.assistant-messages article p{margin:0}
+.assistant-messages article small{display:block;color:#5f748d;font-size:10px;margin-top:7px}
+.assistant-messages article .button{margin-top:8px;font-size:11px}
+.assistant-question{align-self:flex-end;background:#dceaff;color:#254c7b;max-width:90%}
+.assistant-reply{background:#f7fbff;color:#263d58}
+.assistant-loading{color:#6c819a;font-size:11px}
+.assistant-compose{display:flex;gap:8px;align-items:center}
+.assistant-compose textarea{resize:vertical;min-height:48px;max-height:90px;font-size:12px}
+.assistant-compose button{flex:none;min-width:38px;padding:8px;height:38px}
+@media(max-width:850px){.biometric-layout{grid-template-columns:1fr}.offset-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.biometric-format,.insight-fields{grid-template-columns:1fr}.intern-header{flex-wrap:wrap}.records-assistant{right:10px;bottom:72px}.records-assistant-toggle{right:12px;bottom:15px}.biometric-guide,.biometric-panel{padding:13px}.assistant-context .insight-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.intern-edit,.records-assistant{animation:none;transition:none}}

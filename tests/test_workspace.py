@@ -75,3 +75,20 @@ def test_reviewer_cannot_preview_uploads_or_create_activities(admin):
     assert client.post("/api/activities", json={
         "employee_code": "DEMO001", "category": "AJA", "reference": "Fictional example activity", "start_at": "2026-11-20T08:00", "end_at": "2026-11-20T17:00"
     }, headers=headers).status_code == 403
+def test_approved_login_is_unchanged_by_workspace_redesign():
+    import hashlib
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    html = (root / 'app/index.html').read_text()
+    login = html[html.index('  <main id="login-view"'):html.index('  <div id="workspace"')]
+    # Snapshot the current employee-portal-enabled login. Workspace edits must
+    # still leave these files unchanged. The separate browser smoke verifies
+    # the desktop/mobile logo, form and authenticated navigation behavior.
+    assert '<a href="/employee"' in login
+    assert 'id="login-username"' in login and 'id="login-password"' in login
+    assert hashlib.sha256(login.encode()).hexdigest() == '7bffd702e6ddb9a6e193be5e39f6f4db5dcb7e79194e2e023a98dfe3589b6054'
+    css = (root / 'app/static/app.css').read_bytes()
+    # Git blob ID protects the exact current shared stylesheet without
+    # conflating subsequent workspace-only stylesheet edits with login edits.
+    css = css.replace(b'\r\n', b'\n')
+    assert hashlib.sha1(b'blob ' + str(len(css)).encode() + b'\x00' + css).hexdigest() == 'b68478b8e899dd84c5671841b072669f2b5e008c'

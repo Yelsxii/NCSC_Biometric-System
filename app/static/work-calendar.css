@@ -1,0 +1,626 @@
+/* Work calendar follows the shared HR glass panels and form controls. */
+.workspace #work-calendar-panel{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+#work-calendar-panel .panel-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#work-calendar-panel .wc-actions{display:flex;align-items:center;gap:8px}
+#work-calendar-panel .wc-anomaly{border:1px solid #e5d9bc;background:#fffbef80;border-radius:10px;padding:12px 14px;margin-bottom:12px;color:#73521c;font-size:12px}
+#work-calendar-panel .wc-anomaly p{margin:5px 0 9px;line-height:1.5}
+#work-calendar-panel #wc-anomaly-list{display:flex;flex-wrap:wrap;gap:6px}
+#work-calendar-panel .table-wrap{flex:1;min-height:0;overflow:auto}
+#work-calendar-panel table{min-width:850px}
+#work-calendar-panel td{overflow-wrap:anywhere}
+.wc-status{display:inline-flex;white-space:nowrap;border-radius:20px;padding:4px 9px;background:#e4eaf3;color:#52688a;font-size:11px;font-weight:650}
+.wc-status[data-state=Active]{background:#dce8fa;color:#244b82}
+.wc-status[data-state=Scheduled]{background:#edf0f6;color:#52688a}
+:is(#work-calendar-dialog,#wc-filing-panel){width:min(650px,calc(100vw - 24px));max-height:calc(100dvh - 28px);padding:0;border:1px solid #dce5f2;border-radius:16px;background:#f7faff;color:#243e68;box-shadow:0 18px 60px #14265044}
+:is(#work-calendar-dialog,#wc-filing-panel)::backdrop{background:#20375f65;backdrop-filter:blur(3px)}
+:is(#work-calendar-dialog,#wc-filing-panel) form{display:flex;flex-direction:column;max-height:calc(100dvh - 30px);margin:0}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-head,:is(#work-calendar-dialog,#wc-filing-panel) .wc-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 20px;flex:none}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-head{border-bottom:1px solid #dce5f2}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-head h2{font-size:16px;margin:0}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-footer{border-top:1px solid #dce5f2;justify-content:flex-end}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-body{overflow:auto;padding:16px 20px;min-height:0}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-wide{grid-column:1/-1}
+:is(#work-calendar-dialog,#wc-filing-panel) label,:is(#work-calendar-dialog,#wc-filing-panel) legend{font-size:12px;font-weight:650;color:#52688a;display:block;min-width:0}
+:is(#work-calendar-dialog,#wc-filing-panel) :is(input:not([type=checkbox]),select,textarea){box-sizing:border-box;width:100%;margin-top:5px;border:1px solid #dce5f2;border-radius:8px;background:#f2f6fb;color:#243e68;padding:8px 10px;font:600 12px "Segoe UI",sans-serif;min-height:36px}
+:is(#work-calendar-dialog,#wc-filing-panel) :is(input,select,textarea):focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+:is(#work-calendar-dialog,#wc-filing-panel) textarea{resize:vertical;min-height:64px}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-checks{display:flex;gap:7px 12px;flex-wrap:wrap;margin-top:6px}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-checks label,:is(#work-calendar-dialog,#wc-filing-panel) .wc-toggle{display:flex;align-items:center;gap:6px}
+:is(#work-calendar-dialog,#wc-filing-panel) input[type=checkbox]{accent-color:#3155c4}
+:is(#work-calendar-dialog,#wc-filing-panel) #wc-employees{max-height:155px;overflow:auto;border:1px solid #dce5f2;border-radius:8px;padding:6px 10px;margin-top:8px}
+:is(#work-calendar-dialog,#wc-filing-panel) #wc-employees label{display:flex;align-items:center;gap:8px;padding:5px 0;overflow-wrap:anywhere}
+:is(#work-calendar-dialog,#wc-filing-panel) #wc-preview{margin:0;padding:10px 12px;background:#e8eff9;border-radius:8px;font-size:12px;color:#385780;line-height:1.5}
+:is(#work-calendar-dialog,#wc-filing-panel) #work-calendar-error{color:#a32840;font-size:12px;margin:8px 0 0}
+:is(#work-calendar-dialog,#wc-filing-panel) [hidden],#work-calendar-panel [hidden]{display:none!important}
+
+/* Keep sync information compact and leave the arrangements table available. */
+#work-calendar-panel .wc-holidays{flex:none;min-width:0;border:1px solid #dce5f2;border-radius:10px;background:#f8faffb8;padding:10px 13px;margin-bottom:12px;color:#385780;font-size:12px}
+#work-calendar-panel .wc-holiday-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#work-calendar-panel .wc-holiday-head>div{min-width:0;flex:1}
+#work-calendar-panel .wc-holidays p{margin:4px 0;line-height:1.45;overflow-wrap:anywhere}
+#work-calendar-panel .wc-holidays summary{cursor:pointer;font-weight:600;margin-top:7px;width:fit-content}
+#work-calendar-panel .wc-holiday-content{max-height:220px;overflow:auto;padding-right:4px;margin-top:8px}
+#work-calendar-panel .wc-holiday-sources,#work-calendar-panel .wc-holiday-source-row,#work-calendar-panel .wc-holiday-actions{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}
+#work-calendar-panel .wc-holiday-sources a,#work-calendar-panel .wc-holiday-source-row a,#work-calendar-panel .wc-holiday-active a{color:#3155a0;text-decoration:underline;text-underline-offset:2px}
+#work-calendar-panel .wc-holiday-content h4{margin:10px 0 5px;font-size:12px}
+#work-calendar-panel .wc-holiday-item{border-top:1px solid #dce5f2;padding:9px 0;overflow-wrap:anywhere}
+#work-calendar-panel .wc-holiday-item strong{font-size:12px}
+#work-calendar-panel .wc-holiday-actions{justify-content:flex-end}
+#work-calendar-panel .wc-holiday-active{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:5px 0;border-bottom:1px solid #e5ebf3}
+#work-calendar-panel .wc-holiday-confirm{margin-top:6px;background:#e8eff9;border-radius:8px;padding:8px}
+
+.workspace .content-shell .page :is(#work-calendar-panel,#device-code-panel){background:#eaf1fa;border-color:#f7faffaa;box-shadow:inset 0 1px 0 #ffffffb0,0 5px 18px #45689b15;-webkit-backdrop-filter:none;backdrop-filter:none}
+.workspace #device-code-panel{min-height:0}
+.workspace #device-code-panel .table-wrap{overflow:auto}
+.workspace :is(#device-code-panel,#work-calendar-panel) .profile-table th.actions-column{position:sticky;right:0;text-align:center;z-index:4}
+.workspace :is(#device-code-panel,#work-calendar-panel) .profile-table td.directory-action-cell{position:sticky;right:0;text-align:center;background:#fff;z-index:2}
+.workspace :is(#device-code-panel,#work-calendar-panel) .profile-table tr:hover td.directory-action-cell{background:#dbe7f7}
+.workspace #device-code-panel .profile-table td:first-child{font-weight:650;color:#263b60}
+.workspace [data-view="staff"] .device-roster-fallback{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #dce5f2;font-size:11px;color:#536987}
+#work-calendar-panel .wc-holidays,#work-calendar-panel .wc-anomaly{border-radius:11px}
+#work-calendar-panel .wc-holiday-head strong,#work-calendar-panel .wc-anomaly strong{font-size:12px;font-weight:650}
+#work-calendar-panel .wc-anomaly p{margin-bottom:8px}
+#work-calendar-panel #wc-anomaly-list .button{min-height:29px;height:29px;padding:0 10px;border-radius:8px;font-size:11px}
+#work-calendar-panel .wc-status{font-weight:650;line-height:1.3}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-head{align-items:center;padding:12px 18px}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-body{padding:15px 18px}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-footer{padding:10px 18px}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-footer #wc-cancel{margin-right:auto}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-footer .button{min-height:34px;border-radius:8px}
+:is(#work-calendar-dialog,#wc-filing-panel) input[type=checkbox]{width:13px;height:13px;flex:0 0 13px;margin:0}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-grid label{line-height:1.4}
+@media(max-width:720px){
+ #work-calendar-panel .wc-holiday-head{align-items:flex-start}
+}
+
+/* Arrangement list first; technical details are available on demand. */
+#work-calendar-panel .wc-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-width:0}
+#work-calendar-panel .wc-overview{font-size:11px;color:#60748f;font-weight:550}
+#work-calendar-panel .wc-notices{display:grid;gap:7px;flex:none;margin:0 0 12px;min-width:0}
+#work-calendar-panel .wc-notices details{padding:0;margin:0;border-radius:9px}
+#work-calendar-panel .wc-notices summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;width:auto;margin:0;padding:9px 12px;cursor:pointer;min-height:36px;box-sizing:border-box;border-radius:9px;transition:background-color .2s ease}
+#work-calendar-panel .wc-notices summary::-webkit-details-marker{display:none}
+#work-calendar-panel .wc-notices summary:hover{background:#ffffff65}
+#work-calendar-panel .wc-notices summary:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+#work-calendar-panel .wc-notice-main{display:flex;align-items:center;gap:7px 10px;flex-wrap:wrap;min-width:0;font-size:11px;font-weight:500}
+#work-calendar-panel .wc-notice-main strong{font-size:11.5px;white-space:nowrap}
+#work-calendar-panel .wc-notice-main>svg,#work-calendar-panel .wc-chevron{width:17px;height:17px;flex:none}
+#work-calendar-panel .wc-chevron{transition:transform .2s ease}
+#work-calendar-panel details[open]>.wc-chevron,#work-calendar-panel details[open]>summary .wc-chevron{transform:rotate(90deg)}
+#work-calendar-panel .wc-holiday-content,#work-calendar-panel .wc-gap-content{padding:8px 12px 11px;margin:0;border-top:1px solid #dce5f2}
+#work-calendar-panel .wc-gap-content p{margin:0 0 8px}
+#work-calendar-panel .wc-gap-content #wc-anomaly-list .wc-gap-date{display:inline-flex;align-items:center;background:#fff9;border:1px solid #e5d9bc;border-radius:7px;padding:5px 9px;font-size:11px;color:#73521c}
+#work-calendar-panel .wc-holiday-head{gap:8px}
+#work-calendar-panel .wc-holiday-head #wc-holiday-check{min-height:30px;height:30px;padding:0 10px;font-size:11px}
+@media(prefers-reduced-motion:reduce){#work-calendar-panel :is(.wc-chevron,.wc-notices summary){transition:none;animation:none}}
+@media(max-width:600px){#work-calendar-panel .wc-notice-main{gap:4px 7px}#work-calendar-panel .wc-heading{gap:5px}#work-calendar-panel .wc-actions{gap:6px}}
+
+@media(max-width:600px){:is(#work-calendar-dialog,#wc-filing-panel) .wc-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){#work-calendar-panel .wc-notice-main strong{white-space:normal}}
+
+/* Work Calendar dashboard: compact arrangement register and contextual cards. */
+.workspace #work-calendar-panel{overflow:auto;gap:0}
+#work-calendar-panel .panel-header{margin-bottom:17px}
+#work-calendar-panel .wc-heading{display:block}
+#work-calendar-panel .wc-heading h2{font-size:15px;color:#263b60;margin:0}
+#work-calendar-panel .wc-heading p{margin:4px 0 0;color:#61758f;font-size:11.5px}
+#work-calendar-panel .wc-dashboard{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(260px,1fr);gap:17px;align-items:start;min-width:0;flex:1}
+:is(#work-calendar-panel,#payroll-panel) .wc-surface{min-width:0;background:linear-gradient(145deg,#ffffff88,#f7fbff46);border:1px solid #ffffffb8;border-radius:13px;box-shadow:0 4px 14px #31578b0e,inset 0 1px 0 #fff9;padding:15px}
+#work-calendar-panel .wc-register{display:flex;flex-direction:column;min-height:330px;align-self:stretch}
+:is(#work-calendar-panel,#payroll-panel) .wc-section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:13px;min-width:0}
+:is(#work-calendar-panel,#payroll-panel) h3,:is(#work-calendar-dialog,#wc-filing-panel) h3{font-size:13px;font-weight:700;color:#263b60;margin:0}
+:is(#work-calendar-panel,#payroll-panel) .wc-section-head p{font-size:11px;color:#657992;margin:4px 0 0;line-height:1.35}
+#work-calendar-panel .wc-overview{white-space:nowrap}
+#work-calendar-panel .wc-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 15px}
+#work-calendar-panel .wc-metric{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;background:#fff7;box-shadow:inset 0 1px 0 #fff9;min-width:0}
+#work-calendar-panel .wc-metric>div{display:flex;flex-direction:column;gap:4px}
+#work-calendar-panel .wc-metric>div>span{font-size:11px;color:#526781;font-weight:600}
+#work-calendar-panel .wc-metric strong{font-size:24px;line-height:1;font-variant-numeric:tabular-nums;color:#244b82}
+:is(#work-calendar-panel,:is(#work-calendar-dialog,#wc-filing-panel)) .wc-icon-tile{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:9px;background:radial-gradient(circle at 22% 24%,#fff9,transparent 64%),linear-gradient(135deg,#d5e5f8,#e7eff9);color:#527eb9;box-shadow:inset 0 1px 0 #fff8,0 2px 5px #31578b10}
+:is(#work-calendar-panel,:is(#work-calendar-dialog,#wc-filing-panel)) .wc-icon-tile svg{width:21px;height:21px}
+#work-calendar-panel .wc-icon-amber{color:#96702e;background:linear-gradient(135deg,#eee4cc,#faf4e5)}
+#work-calendar-panel .wc-side{display:grid;gap:14px;min-width:0}
+:is(#work-calendar-panel,:is(#work-calendar-dialog,#wc-filing-panel)) .wc-card-identity{display:flex;align-items:center;gap:10px;min-width:0}
+#work-calendar-panel .wc-card-identity>div{min-width:0}
+.workspace #work-calendar-panel .wc-mini-icon{width:29px;height:29px;min-height:29px;padding:0;justify-content:center;flex:none}
+#work-calendar-panel .wc-mini-icon svg{width:18px;height:18px}
+#work-calendar-panel .wc-holiday-highlight{margin:4px 0 10px}
+#work-calendar-panel .wc-state{display:inline-flex;border-radius:7px;padding:5px 8px;font-size:11px;font-weight:650;color:#526781;background:#e7eef8}
+#work-calendar-panel .wc-state[data-state=updated]{background:#dcefe5;color:#32664e}
+#work-calendar-panel .wc-state:is([data-state=review],[data-state=attention]){background:#f5ebd5;color:#805c22}
+#work-calendar-panel .wc-holiday-highlight p{font-size:11px;color:#667990;margin:7px 0 0;line-height:1.45}
+#work-calendar-panel .wc-next-holiday{display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;background:#e6eef9}
+#work-calendar-panel .wc-date-tile{font-size:11px;font-weight:700;color:#28578e;max-width:92px;line-height:1.3}
+#work-calendar-panel .wc-next-holiday>div{min-width:0;display:grid;gap:4px}
+#work-calendar-panel .wc-next-holiday small{font-size:10px;color:#60748f}
+#work-calendar-panel .wc-next-holiday strong{font-size:12px;color:#263b60;overflow-wrap:anywhere}
+#work-calendar-panel .wc-card-bottom{display:flex;justify-content:flex-end;margin-top:10px}
+#work-calendar-panel .wc-detail-link{display:inline-flex;gap:5px;align-items:center;border:0;background:none;color:#315ba0;font:650 11px "Segoe UI",sans-serif;padding:5px 0;cursor:pointer;transition:color .22s}
+#work-calendar-panel .wc-detail-link:hover{color:#123e82}
+#work-calendar-panel .wc-detail-link svg{width:14px;height:14px;transition:transform .25s ease}
+#work-calendar-panel .wc-detail-link[aria-expanded=true] svg{transform:rotate(90deg)}
+#work-calendar-panel .wc-source-details{border-top:1px solid #dce5f2;margin-top:8px;padding-top:8px;animation:wc-enter .24s ease-out}
+#work-calendar-panel .wc-holiday-content{max-height:330px;overflow:auto;border:0;padding:0 3px 0 0;color:#526781;font-size:11px}
+#work-calendar-panel .wc-holiday-content p{margin:6px 0;line-height:1.5}
+#work-calendar-panel .wc-review-count{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;color:#315b80;background:#e3edf7;border-radius:8px;padding:4px 9px}
+#work-calendar-panel .wc-review-count[data-state=review]{color:#805c22;background:#f5ebd5}
+#work-calendar-panel .wc-review-copy{font-size:12px;color:#435a7b;line-height:1.45;margin:0 0 10px}
+#work-calendar-panel .wc-gap-content{padding:0;border:0}
+#work-calendar-panel .wc-gap-content #wc-anomaly-list{display:flex;flex-wrap:wrap;gap:6px}
+#work-calendar-panel .wc-gap-content #wc-anomaly-list .wc-gap-date,#work-calendar-panel .wc-more-dates{display:inline-flex;align-items:center;border:1px solid #cbdcf3;background:#e3edfc;color:#315b94;border-radius:7px;padding:6px 8px;font-size:11px;font-weight:650;line-height:1.2}
+#work-calendar-panel .wc-more-dates{cursor:pointer;transition:background .2s,color .2s}
+#work-calendar-panel .wc-more-dates:hover{background:#cedff7;color:#244b82}
+#work-calendar-panel .wc-gap-content .wc-review-note{margin:11px 0 0;font-size:11px;color:#6b6049;line-height:1.5}
+#work-calendar-panel .wc-register .table-wrap{flex:1;overflow:auto;min-height:165px;border-radius:8px}
+#work-calendar-panel .wc-register table{min-width:535px;table-layout:fixed}
+#work-calendar-panel .wc-register th:nth-child(1){width:29%}
+#work-calendar-panel .wc-register th:nth-child(2){width:31%}
+#work-calendar-panel .wc-register th:nth-child(3){width:15%}
+#work-calendar-panel .wc-register th:nth-child(4){width:14%}
+#work-calendar-panel .wc-register th:nth-child(5){width:11%}
+#work-calendar-panel .wc-register td{padding:10px 8px;vertical-align:middle}
+#work-calendar-panel .wc-arrangement-name,#work-calendar-panel .wc-period-date{display:block;color:#263b60;font-size:11.5px;font-weight:650;line-height:1.45}
+#work-calendar-panel .wc-reference{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#657992;font-size:10.5px;margin-top:3px}
+#work-calendar-panel .wc-period-end{display:block;font-size:10.5px;color:#61758f;line-height:1.45;margin-top:3px}
+#work-calendar-panel .wc-status[data-state=Active]{background:#dcefe5;color:#32664e}
+#work-calendar-panel .wc-status[data-state=Scheduled]{background:#dce8fa;color:#244b82}
+#work-calendar-panel .wc-empty{padding:40px 12px!important;white-space:normal!important}
+#work-calendar-panel .wc-empty strong{color:#526781;font-size:13px}
+#work-calendar-panel .wc-empty p{max-width:270px;margin:7px auto 0;color:#73849c;font-size:11px;line-height:1.5;font-weight:400}
+#work-calendar-panel .wc-register-footer{margin-top:9px}
+@keyframes wc-enter{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+:is(#work-calendar-dialog,#wc-filing-panel){width:min(840px,calc(100vw - 24px));background:#f7faff;border-radius:15px}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-head{padding:13px 19px;background:#fff}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-body{padding:15px 19px;background:#edf3fa;scrollbar-width:thin;scrollbar-color:#c1cfe3 transparent}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(185px,1fr);gap:13px;align-items:start}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-main{display:grid;gap:10px;min-width:0}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-section,:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-summary{background:#fff9;border:1px solid #fff;border-radius:11px;padding:13px;min-width:0}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-section h3{margin-bottom:12px}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-grid{gap:10px 12px}
+:is(#work-calendar-dialog,#wc-filing-panel) label{font-size:11px;font-weight:650}
+:is(#work-calendar-dialog,#wc-filing-panel) :is(input:not([type=checkbox]),select,textarea){margin-top:4px;border-radius:7px;background:#f6f8fc;min-height:34px;padding:6px 9px;font-size:12px;transition:border-color .18s,background .18s,box-shadow .18s}
+:is(#work-calendar-dialog,#wc-filing-panel) :is(input:not([type=checkbox]),select,textarea):focus{border-color:#6284ca;outline:none;box-shadow:0 0 0 2px #244b9a12}
+:is(#work-calendar-dialog,#wc-filing-panel) select{cursor:pointer;text-overflow:ellipsis}
+:is(#work-calendar-dialog,#wc-filing-panel) input[type=checkbox]{accent-color:#3155c4;cursor:pointer}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-summary{position:sticky;top:0}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-summary dl{display:grid;gap:4px;margin:15px 0}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-summary dt{font-size:10.5px;color:#647b99}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-summary dd{font-size:12px;font-weight:650;color:#263b60;line-height:1.5;margin:0 0 8px;overflow-wrap:anywhere}
+:is(#work-calendar-dialog,#wc-filing-panel) #wc-preview{background:#e4edf9;color:#385780;font-size:11px}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-footer{background:#f8faff;padding:10px 19px}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-footer .button{border:0;box-shadow:none;transition:background .22s,color .22s,transform .22s}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-footer .button.outline{background:#eaf0fa;color:#31588e}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-footer .button:not(:disabled):active{transform:scale(.98)}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-footer .button.outline:hover{background:#dbe7fa;color:#244b9a}
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-section :is(#wc-suspension-fields,#wc-clock-fields,#wc-weekday-fields,#wc-schedule-fields,#wc-employee-fields):not([hidden]){animation:wc-enter .22s ease-out}
+@media(max-width:1120px){#work-calendar-panel .wc-dashboard{grid-template-columns:minmax(0,1fr)}#work-calendar-panel .wc-side{grid-template-columns:repeat(2,minmax(0,1fr))}#work-calendar-panel .wc-register{min-height:290px}}
+@media(max-width:680px){#work-calendar-panel .wc-side,:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-layout{grid-template-columns:minmax(0,1fr)}:is(#work-calendar-dialog,#wc-filing-panel) .wc-form-summary{position:static}:is(#work-calendar-panel,#payroll-panel) .wc-surface{padding:12px}#work-calendar-panel .wc-metric{padding:9px}}
+@media(max-width:430px){:is(#work-calendar-dialog,#wc-filing-panel) .wc-grid{grid-template-columns:minmax(0,1fr)}#work-calendar-panel .wc-metric{gap:7px}#work-calendar-panel .wc-metric strong{font-size:21px}}
+@media(prefers-reduced-motion:reduce){#work-calendar-panel :is(.wc-source-details,.wc-detail-link svg,.wc-more-dates),:is(#work-calendar-dialog,#wc-filing-panel) :is(.wc-form-section *, .wc-footer .button){animation:none!important;transition:none!important}}
+
+/* Calendar dates remain visible independently of source-check diagnostics. */
+.workspace #work-calendar-panel .wc-register .profile-table{width:100%;min-width:550px;table-layout:fixed}
+.workspace #work-calendar-panel .wc-register .profile-table th{box-sizing:border-box;white-space:normal;overflow-wrap:normal}
+.workspace #work-calendar-panel .wc-register .profile-table th:nth-child(1){width:27%}
+.workspace #work-calendar-panel .wc-register .profile-table th:nth-child(2){width:30%}
+.workspace #work-calendar-panel .wc-register .profile-table th:nth-child(3){width:16%}
+.workspace #work-calendar-panel .wc-register .profile-table th:nth-child(4){width:16%}
+.workspace #work-calendar-panel .wc-register .profile-table th:nth-child(5){width:11%;min-width:0;max-width:none}
+.workspace #work-calendar-panel .wc-register .profile-table :is(th.actions-column,td.directory-action-cell){position:static;box-shadow:none;text-align:center}
+#work-calendar-panel .wc-office-holidays{display:grid;gap:7px;min-width:0}
+#work-calendar-panel .wc-office-holiday-row{display:flex;align-items:center;gap:11px;padding:7px 0;border-bottom:1px solid #dce5f288}
+#work-calendar-panel .wc-office-holiday-row:last-child{border-bottom:0}
+#work-calendar-panel .wc-office-date{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:0 0 43px;height:43px;background:linear-gradient(145deg,#e7effc,#dce8fa);color:#315b94;border-radius:8px;box-shadow:inset 0 1px 0 #fff9}
+#work-calendar-panel .wc-office-date small{font-size:9px;text-transform:uppercase;font-weight:650;line-height:1}
+#work-calendar-panel .wc-office-date strong{font-size:19px;line-height:1;font-variant-numeric:tabular-nums}
+#work-calendar-panel .wc-office-holiday-copy{display:grid;gap:4px;min-width:0}
+#work-calendar-panel .wc-office-holiday-copy>strong{font-size:12px;color:#263b60;line-height:1.3;overflow-wrap:anywhere}
+#work-calendar-panel .wc-office-holiday-copy>small{font-size:10.5px;color:#657992;line-height:1.4}
+#work-calendar-panel .wc-holiday-empty{color:#657992;font-size:11px;line-height:1.5}
+#work-calendar-panel .wc-upcoming-card .wc-card-bottom{margin-top:5px}
+#work-calendar-panel .wc-upcoming-card .wc-card-bottom:has(button[hidden]){display:none}
+#work-calendar-panel .wc-office-holiday-row{animation:wc-enter .22s ease-out}
+@media(prefers-reduced-motion:reduce){#work-calendar-panel .wc-office-holiday-row{animation:none}}
+
+/* Work Calendar uses one vertical page scroller. Do not trap wheel input in
+   nested cards or the arrangement table's horizontal scrollport. */
+.workspace #main-content:has(> [data-view="work-calendar"]:not(.hidden)){
+  overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent;overscroll-behavior-y:contain;
+}
+.workspace [data-view="work-calendar"]{height:auto;min-height:100%;flex:0 0 auto}
+.workspace [data-view="work-calendar"] #work-calendar-panel{flex:1 0 auto;min-height:0;overflow:visible}
+.workspace #work-calendar-panel .wc-dashboard{flex:1 0 auto}
+.workspace #work-calendar-panel .wc-register .table-wrap{flex:1 0 auto;overflow-x:auto;overflow-y:visible;overscroll-behavior:auto;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+.workspace #work-calendar-panel .wc-holiday-content{max-height:none;overflow:visible}
+.workspace #main-content:has(> [data-view="work-calendar"]:not(.hidden))::-webkit-scrollbar,
+.workspace #work-calendar-panel .wc-register .table-wrap::-webkit-scrollbar,
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-body::-webkit-scrollbar,
+:is(#work-calendar-dialog,#wc-filing-panel) #wc-employees::-webkit-scrollbar{display:block;width:6px;height:6px}
+.workspace #main-content:has(> [data-view="work-calendar"]:not(.hidden))::-webkit-scrollbar-thumb,
+.workspace #work-calendar-panel .wc-register .table-wrap::-webkit-scrollbar-thumb,
+:is(#work-calendar-dialog,#wc-filing-panel) .wc-body::-webkit-scrollbar-thumb,
+:is(#work-calendar-dialog,#wc-filing-panel) #wc-employees::-webkit-scrollbar-thumb{background:#b8c6dd;border-radius:999px}
+:is(#work-calendar-dialog,#wc-filing-panel) :is(.wc-body,#wc-employees){scrollbar-width:thin;scrollbar-color:#b8c6dd transparent;overscroll-behavior-y:auto}
+
+/* A useful second panel instead of stretching an empty arrangements table. */
+#work-calendar-panel .wc-main-stack{display:grid;gap:14px;min-width:0;align-content:start}
+#work-calendar-panel .wc-main-stack .wc-register{min-height:0;align-self:start}
+#work-calendar-panel .wc-main-stack .wc-register .table-wrap{min-height:0;flex:0 0 auto}
+#work-calendar-panel .wc-main-stack .wc-empty{padding:24px 12px!important}
+#work-calendar-panel .wc-month-card{min-width:0}
+#work-calendar-panel .wc-month-head{margin-bottom:9px}
+.workspace #work-calendar-panel .wc-today{min-height:29px;padding:0 10px;font-size:11px}
+#work-calendar-panel .wc-month-nav{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:9px}
+#work-calendar-panel .wc-month-nav strong{font-size:14px;color:#263b60;font-weight:700}
+#work-calendar-panel .wc-month-week,#work-calendar-panel .wc-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#work-calendar-panel .wc-month-week{margin-bottom:5px}
+#work-calendar-panel .wc-month-week span{font-size:10px;font-weight:650;text-align:center;color:#657992;padding:3px 0}
+#work-calendar-panel .wc-month-day{min-width:0;min-height:38px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;border:1px solid transparent;background:#ffffff70;border-radius:7px;color:#304a70;font-size:12px;font-weight:600;cursor:pointer;transition:background .22s,border-color .22s,color .22s,transform .22s}
+#work-calendar-panel .wc-month-day[data-weekend=true]{color:#77859c;background:#e7edf580}
+#work-calendar-panel .wc-month-day[data-holiday=true]{background:#e1efe7;color:#32664e}
+#work-calendar-panel .wc-month-day[aria-current=date]{border-color:#6d95cf}
+#work-calendar-panel .wc-month-day[aria-pressed=true]{background:#dce8fa;border-color:#7e9fd0;color:#244b82}
+#work-calendar-panel .wc-month-day:hover{background:#dce8fa;transform:translateY(-1px)}
+#work-calendar-panel .wc-month-day:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+#work-calendar-panel .wc-day-markers{display:flex;gap:3px;min-height:5px}
+#work-calendar-panel :is(.wc-day-markers,.wc-month-legend,.wc-day-event) i{display:inline-block;width:6px;height:6px;border-radius:50%;flex:none;background:#527eb9}
+#work-calendar-panel i[data-kind=holiday]{background:#4b8967}
+#work-calendar-panel i[data-kind=arrangement]{background:#527eb9}
+#work-calendar-panel i[data-kind=gap]{background:#b28a38}
+#work-calendar-panel .wc-month-legend{display:flex;gap:7px 13px;flex-wrap:wrap;margin:10px 0;color:#60748f;font-size:10px}
+#work-calendar-panel .wc-month-legend span{display:flex;align-items:center;gap:5px}
+#work-calendar-panel .wc-day-detail{border-top:1px solid #dce5f2;padding-top:10px;color:#263b60;min-width:0}
+#work-calendar-panel .wc-day-detail>strong{font-size:12px}
+#work-calendar-panel .wc-day-detail p{font-size:11px;color:#657992;margin:5px 0 0}
+#work-calendar-panel .wc-day-event{display:flex;align-items:flex-start;gap:8px;margin-top:8px}
+#work-calendar-panel .wc-day-event i{margin-top:5px}
+#work-calendar-panel .wc-day-event>div{display:grid;gap:3px;min-width:0}
+#work-calendar-panel .wc-day-event strong{font-size:11px;color:#334d73}
+#work-calendar-panel .wc-day-event small{font-size:10.5px;color:#657992;overflow-wrap:anywhere}
+@media(max-width:430px){#work-calendar-panel .wc-month-week,#work-calendar-panel .wc-month-grid{gap:3px}#work-calendar-panel .wc-month-day{min-height:32px}}
+@media(prefers-reduced-motion:reduce){#work-calendar-panel .wc-month-day{transition:none;transform:none}}
+
+/* Card-first calendar dashboard. Keep vertical scrolling on the page. */
+#work-calendar-panel .wc-dashboard{align-items:start}
+#work-calendar-panel .wc-main-stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+#work-calendar-panel .wc-main-stack .wc-register{align-self:stretch;flex:0 0 auto}
+#work-calendar-panel .wc-month-card{flex:0 0 auto;display:flex;flex-direction:column}
+#work-calendar-panel .wc-month-grid{flex:0 0 auto;grid-auto-rows:36px}
+#work-calendar-panel .wc-side{display:flex;flex-direction:column;gap:14px}
+#work-calendar-panel .wc-side .wc-holiday-card{flex:0 0 auto}
+#work-calendar-panel .wc-register .wc-section-head{margin-bottom:10px}
+#work-calendar-panel .wc-arrangement-cards{display:grid;gap:8px}
+#work-calendar-panel .wc-arrangement-empty{display:flex;align-items:center;justify-content:center;min-height:37px;border:1px dashed #d2deee;border-radius:8px;background:#fff5;color:#627794;padding:7px 10px;text-align:center}
+#work-calendar-panel .wc-arrangement-empty strong{font-size:11px;font-weight:550}
+#work-calendar-panel .wc-order-card{background:#ffffff80;border:1px solid #dce5f2;border-radius:10px;padding:11px 13px;min-width:0;animation:wc-enter .22s ease-out}
+#work-calendar-panel .wc-order-head,#work-calendar-panel .wc-order-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#work-calendar-panel .wc-order-head>strong{font-size:13px;color:#263b60}
+#work-calendar-panel .wc-order-period{display:grid;gap:4px;margin:9px 0;color:#315b94}
+#work-calendar-panel .wc-order-period>strong{font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+#work-calendar-panel .wc-order-period>small,#work-calendar-panel .wc-order-meta{font-size:11px;color:#657992}
+#work-calendar-panel .wc-end-action{border:1px solid #e5c9cf;background:#fff5f6;border-radius:7px;padding:5px 8px;color:#9f4058;font-size:11px;font-weight:650;cursor:pointer;transition:background .2s,color .2s}
+#work-calendar-panel .wc-end-action:hover{background:#f5dce3}
+#work-calendar-panel .wc-order-reference{border-top:1px solid #e4eaf3;margin-top:9px;padding-top:7px;color:#526781;font-size:11px}
+#work-calendar-panel .wc-order-reference summary,#work-calendar-panel .wc-source-extra summary{cursor:pointer;color:#315b94;font-weight:600}
+#work-calendar-panel .wc-order-reference p{margin:6px 0 0;overflow-wrap:anywhere;line-height:1.45}
+#work-calendar-panel .wc-secondary-link{white-space:nowrap;flex:none}
+#work-calendar-panel .wc-expand-link{align-self:flex-end;margin-top:6px}
+#work-calendar-panel .wc-gap-content .wc-expand-link{display:flex;margin-left:auto}
+#work-calendar-panel .wc-upcoming-card .wc-card-bottom,#work-calendar-panel .wc-holiday-card .wc-card-bottom{margin-top:8px}
+#work-calendar-panel .wc-card-bottom .wc-detail-link,#work-calendar-panel .wc-expand-link{padding:5px 9px;background:#e5edf9;border-radius:7px;transition:background .22s,color .22s}
+#work-calendar-panel .wc-card-bottom .wc-detail-link:hover,#work-calendar-panel .wc-expand-link:hover{background:#d4e3f9}
+#work-calendar-panel .wc-sync-meta{display:grid;gap:8px;margin:10px 0 0}
+#work-calendar-panel .wc-sync-meta>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#work-calendar-panel .wc-sync-meta dt{font-size:11px;color:#657992}
+#work-calendar-panel .wc-sync-meta dd{font-size:11px;font-weight:650;color:#334d73;margin:0}
+#work-calendar-panel .wc-source-extra{border-top:1px solid #dce5f2;margin-top:9px;padding-top:8px}
+#work-calendar-panel .wc-review-note{font-size:11px}
+@media(max-width:1120px){#work-calendar-panel .wc-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#work-calendar-panel .wc-month-grid{grid-auto-rows:36px}}
+@media(max-width:680px){#work-calendar-panel .wc-side{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#work-calendar-panel :is(.wc-order-card,.wc-end-action,.wc-expand-link){animation:none;transition:none}}
+
+/* Compact dashboard density; header actions never occupy a separate footer row. */
+#work-calendar-panel .wc-main-stack,#work-calendar-panel .wc-side{gap:10px;align-content:start}
+#work-calendar-panel .wc-register,#work-calendar-panel .wc-month-card,#work-calendar-panel .wc-side>.wc-surface{padding:11px 13px;box-sizing:border-box;min-height:0}
+:is(#work-calendar-panel,#payroll-panel) .wc-section-head{margin-bottom:8px;gap:6px;align-items:flex-start}
+#work-calendar-panel .wc-header-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;flex:0 0 auto}
+#work-calendar-panel .wc-header-link{display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;flex-shrink:0;margin:0;padding:4px 6px;min-height:24px;font-size:10.5px;border-radius:6px;color:#315b94;transition:background .2s,color .2s}
+#work-calendar-panel .wc-header-link:hover{background:#dce8fa;color:#244b82}
+#work-calendar-panel .wc-card-identity{gap:8px;min-width:0}
+#work-calendar-panel .wc-side .wc-icon-tile{width:31px;height:31px;flex:0 0 31px;border-radius:8px}
+#work-calendar-panel .wc-side .wc-icon-tile svg{width:17px;height:17px}
+:is(#work-calendar-panel,#payroll-panel) .wc-section-head p{margin-top:2px;font-size:10.5px;line-height:1.3}
+#work-calendar-panel .wc-review-count{font-size:16px;line-height:1.2;padding:4px 7px}
+#work-calendar-panel .wc-review-copy{margin:0 0 6px;font-size:11px}
+#work-calendar-panel .wc-gap-content .wc-review-note{margin-top:7px;font-size:10.5px;line-height:1.4}
+#work-calendar-panel .wc-office-holidays{gap:1px}
+#work-calendar-panel .wc-office-holiday-row{padding:5px 0;gap:9px;min-height:0}
+#work-calendar-panel .wc-office-date{height:34px;flex-basis:34px;border-radius:7px}
+#work-calendar-panel .wc-office-date strong{font-size:16px}
+#work-calendar-panel .wc-office-date small{font-size:8px}
+#work-calendar-panel .wc-office-holiday-copy{gap:2px}
+#work-calendar-panel .wc-office-holiday-copy>strong{font-size:11.5px}
+#work-calendar-panel .wc-office-holiday-copy>small{font-size:10px}
+#work-calendar-panel .wc-holiday-highlight{margin:0}
+#work-calendar-panel .wc-sync-meta{gap:4px;margin:7px 0 0}
+#work-calendar-panel .wc-state{padding:4px 7px;font-size:10.5px}
+#work-calendar-panel .wc-month-nav{margin-bottom:5px}
+#work-calendar-panel .wc-month-grid{grid-auto-rows:36px;gap:4px}
+#work-calendar-panel .wc-month-day{height:100%;min-height:0;padding:3px 0;gap:3px}
+#work-calendar-panel .wc-month-week{margin-bottom:3px}
+#work-calendar-panel .wc-month-legend{margin:8px 0}
+#work-calendar-panel .wc-day-detail{padding-top:7px}
+#work-calendar-panel .wc-arrangement-empty{min-height:29px;padding:5px 8px}
+@media(max-width:680px){:is(#work-calendar-panel,#payroll-panel) .wc-section-head{flex-wrap:wrap}#work-calendar-panel .wc-header-actions{margin-left:auto}}
+@media(max-width:430px){#work-calendar-panel .wc-month-grid{grid-auto-rows:32px;gap:3px}}
+@media(prefers-reduced-motion:reduce){#work-calendar-panel .wc-header-link{transition:none}}
+/* Explicitly honor hidden on moved header controls. */
+#work-calendar-panel .wc-header-link[hidden]{display:none}
+
+/* Holiday review uses the shared modal shell, independent of dashboard height. */
+#wc-holiday-details{width:min(480px,calc(100vw - 28px));border-radius:13px}
+#wc-holiday-details .app-dialog-head{position:relative;align-items:center;padding:13px 52px 12px 16px;gap:8px}
+#wc-holiday-details .app-dialog-head h2{font-size:15px}
+#wc-holiday-details .app-dialog-head p{font-size:11px;margin-top:3px}
+#wc-holiday-details .preview-close{position:absolute;top:10px;right:12px}
+#wc-holiday-details .app-dialog-body{display:grid;gap:10px;padding:12px 16px;background:#edf3fa;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+#wc-holiday-details .app-dialog-body::-webkit-scrollbar{display:block;width:6px}
+#wc-holiday-details .app-dialog-body::-webkit-scrollbar-thumb{background:#b8c6dd;border-radius:999px}
+#wc-holiday-details :is(.wc-source-status,.wc-review-section,.wc-source-provenance){background:#ffffffa0;border:1px solid #fff;border-radius:9px;padding:10px 12px;min-width:0}
+#wc-holiday-details .wc-holiday-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#wc-holiday-details :is(h3,.wc-holiday-head>strong){font-size:12px;font-weight:650;color:#263b60;margin:0}
+#wc-holiday-details .wc-state{font-size:10.5px;font-weight:650;border-radius:6px;padding:4px 7px;background:#e7eef8;color:#526781}
+#wc-holiday-details .wc-state[data-state=updated]{background:#dcefe5;color:#32664e}
+#wc-holiday-details .wc-state:is([data-state=review],[data-state=attention]){background:#f5ebd5;color:#805c22}
+#wc-holiday-details p{font-size:11px;color:#526781;line-height:1.5;margin:7px 0;overflow-wrap:anywhere}
+#wc-holiday-details .wc-holiday-sources,#wc-holiday-details .wc-holiday-source-row{display:flex;gap:5px 12px;flex-wrap:wrap;font-size:11px}
+#wc-holiday-details a{color:#315b94;text-decoration:underline;text-underline-offset:2px}
+#wc-holiday-details .wc-review-empty{margin-bottom:0;color:#657992}
+#wc-holiday-details .wc-holiday-item{border-top:1px solid #dce5f2;margin-top:9px;padding-top:9px;font-size:11px}
+#wc-holiday-details .wc-holiday-item>strong{font-size:12px;color:#263b60}
+#wc-holiday-details #wc-holiday-pending>h4{display:none}
+#wc-holiday-details .wc-holiday-active{font-size:11px;margin-top:7px}
+#wc-holiday-details .wc-holiday-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:8px}
+#wc-holiday-details .wc-holiday-confirm{padding:8px;background:#e5edf9;border-radius:8px;margin-top:7px}
+#wc-holiday-details .app-dialog-footer{padding:9px 16px;justify-content:space-between;background:#f8faff}
+#wc-holiday-details #wc-holiday-check{display:inline-flex;align-items:center;gap:6px}
+#wc-holiday-details [hidden]{display:none}
+
+/* Source check is a secondary toolbar action; regular data refresh stays by Today. */
+.workspace #work-calendar-panel .wc-actions{flex-wrap:wrap;justify-content:flex-end}
+.workspace #work-calendar-panel .wc-sync-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:123px;height:33px;min-height:33px;padding:0 11px;border:1px solid #dce6f4;border-radius:8px;background:#ffffffa0;color:#315b94;white-space:nowrap;transition:background .24s ease,color .24s ease,border-color .24s ease}
+.workspace #work-calendar-panel .wc-sync-action:not(:disabled):hover{background:#e0eafa;border-color:#c4d7f1;color:#244b82}
+.workspace #work-calendar-panel .wc-sync-icon{width:16px;height:16px;flex:none;transform-origin:center;transform-box:fill-box}
+.workspace #work-calendar-panel .wc-sync-action[aria-busy=true]{cursor:wait;opacity:1;background:#e0eafa;color:#315b94}
+.workspace #work-calendar-panel .wc-sync-action[aria-busy=true] .wc-sync-icon{animation:wc-refresh-spin 1s linear infinite}
+.workspace #work-calendar-panel .wc-sync-action:disabled:not([aria-busy=true]){opacity:.55;cursor:default}
+.workspace #work-calendar-panel .wc-month-head .wc-refresh{width:29px;height:29px;min-height:29px}
+.workspace #work-calendar-panel .wc-month-head .wc-refresh svg{width:16px;height:16px}
+#wc-holiday-details .app-dialog-footer{justify-content:flex-start}
+@media(prefers-reduced-motion:reduce){.workspace #work-calendar-panel .wc-sync-action,.workspace #work-calendar-panel .wc-sync-action[aria-busy=true] .wc-sync-icon{transition:none;animation:none}}
+
+/* New work arrangement is a workspace filing view, not a modal. */
+.workspace [data-view="work-calendar"] #work-calendar-panel[hidden],.workspace #wc-filing-panel[hidden],#wc-filing-panel [hidden],#work-calendar-dialog [hidden]{display:none!important}
+.workspace #wc-filing-panel{width:100%;max-height:none;min-width:0;padding:14px 16px;flex:1 0 auto;border:1px solid #ffffffa0;border-radius:12px;background:#eaf1fa;box-shadow:none;overflow:visible;box-sizing:border-box}
+.workspace #wc-filing-panel>form{max-height:none;min-height:0;overflow:visible;display:flex;flex-direction:column}
+.workspace #wc-filing-panel .wc-head{background:transparent;padding:0 0 13px;border:0;justify-content:flex-start}
+.wc-filing-heading{display:flex;align-items:center;gap:9px;min-width:0}
+.workspace #wc-filing-panel .wc-filing-heading h2{font-size:15px;color:#20375f;font-weight:700}
+.workspace #wc-filing-panel .wc-body{padding:0;background:transparent;overflow:visible;flex:1 0 auto}
+.workspace #wc-filing-panel .wc-form-layout{grid-template-columns:minmax(0,1.65fr) minmax(250px,1fr);gap:13px;align-items:start}
+.workspace #wc-filing-panel .wc-form-main{gap:11px}
+.workspace #wc-filing-panel :is(.wc-form-section,.wc-form-summary){padding:15px 16px;border-radius:12px;background:linear-gradient(145deg,#ffffffb8,#f7fbff72);border:1px solid #fff;box-shadow:0 3px 12px #31578b0c}
+.workspace #wc-filing-panel .wc-form-summary{position:static}
+.workspace #wc-filing-panel .wc-form-section h3{font-size:13px;color:#20375f}
+.workspace #wc-filing-panel .wc-grid{gap:10px 14px}
+.workspace #wc-filing-panel :is(input:not([type=checkbox]),select,textarea){min-height:33px;border-radius:7px;background:#f6f8fc;border:1px solid #dce5f2}
+.workspace #wc-filing-panel .wc-footer{background:transparent;border:0;padding:13px 0 0;justify-content:space-between}
+.workspace #wc-filing-panel .wc-footer .button{height:34px;min-height:34px;padding:0 14px;border-radius:8px;font-size:11px;font-weight:650}
+.workspace #wc-filing-panel .wc-footer .record-create-action{box-shadow:none}
+#wc-filing-panel .wc-summary-people{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:0 0 12px}
+#wc-summary-people-list{display:contents}
+#wc-filing-panel .wc-person-chip,#wc-filing-panel .wc-summary-more{max-width:100%;min-width:0;background:#e3edfc;border:1px solid #cbdcf3;border-radius:7px;padding:5px 7px;color:#315b94;font-size:11px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#wc-filing-panel .wc-summary-more{cursor:pointer;transition:background .2s}
+#wc-filing-panel .wc-summary-more:hover{background:#cedff7}
+/* The filing page appears in place, without vertical movement. */
+@keyframes wc-filing-fade{from{opacity:0}to{opacity:1}}
+#wc-filing-panel:not([hidden]){animation:wc-filing-fade .18s ease-out}
+#wc-holiday-details .app-dialog-head{padding-right:58px}
+#wc-holiday-details .preview-close{top:9px;right:12px}
+@media(max-width:740px){.workspace #wc-filing-panel .wc-form-layout{grid-template-columns:minmax(0,1fr)}.workspace #wc-filing-panel{padding:12px}}
+@media(prefers-reduced-motion:reduce){#wc-filing-panel:not([hidden]){animation:none}#wc-filing-panel .wc-summary-more{transition:none}}
+
+/* Filing controls share the actual Leave Management picker implementation. */
+.workspace #wc-filing-back[hidden]{display:none!important}
+.workspace #wc-filing-back{transition:background .2s,color .2s,border-color .2s}
+.workspace #wc-filing-panel .wc-head{padding-bottom:10px}
+.workspace #wc-filing-panel .wc-form-layout{grid-template-columns:minmax(0,1.55fr) minmax(265px,1fr);align-items:start;gap:12px}
+.workspace #wc-filing-panel .wc-form-section,.workspace #wc-filing-panel .wc-form-summary{padding:12px 15px}
+.workspace #wc-filing-panel .wc-form-section h3{margin-bottom:9px}
+.workspace #wc-filing-panel .wc-grid{gap:8px 12px}
+.workspace #wc-filing-panel .wc-form-divider{border-top:1px solid #dce5f2;padding-top:10px;margin-top:2px}
+.workspace #wc-filing-panel .wc-form-divider h3{margin:0}
+.workspace #wc-filing-panel :is(.profile-select-field,.leave-date-field){position:relative;min-width:0}
+.workspace #wc-filing-panel :is(.profile-select-trigger,.travel-date-control){box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;height:33px;min-height:33px;margin-top:4px;padding:5px 9px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;font:600 12px "Segoe UI",system-ui,sans-serif;box-shadow:none;cursor:pointer;text-align:left;transition:background .18s,border-color .18s,color .18s}
+.workspace #wc-filing-panel :is(.profile-select-trigger,.travel-date-control)>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace #wc-filing-panel :is(.profile-select-trigger,.travel-date-control) svg{width:14px;height:14px;flex:none;color:#31599b}
+.workspace #wc-filing-panel :is(.profile-select-trigger,.travel-date-control):is(:hover,:focus-visible,[aria-expanded=true]){background:#f8faff;border-color:#a5bce2;color:#244b9a}
+.workspace #wc-filing-panel .wc-toggle{min-height:23px;align-items:center;margin:0}
+.workspace #wc-filing-panel textarea{min-height:50px}
+.workspace #wc-filing-panel .wc-form-summary{display:grid;gap:12px}
+.workspace #wc-filing-panel .wc-summary-hero{display:grid;gap:4px;border-radius:10px;background:linear-gradient(135deg,#e1ebfb,#edf4ff);padding:12px 13px}
+#wc-filing-panel .wc-summary-label{font-size:11px;color:#657997;font-weight:600;line-height:1.3}
+#wc-filing-panel #wc-summary-kind{color:#244b9a;font-size:17px;font-weight:700;line-height:1.35}
+#wc-filing-panel .wc-summary-mode{font-size:11px;color:#52688a}
+#wc-filing-panel .wc-summary-period-box{border:1px solid #dce5f2;border-radius:10px;padding:11px 12px;background:#fff8}
+#wc-filing-panel .wc-summary-period-head{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:12px;flex-wrap:wrap}
+#wc-filing-panel .wc-summary-duration{font-size:11px;font-weight:650;color:#315b94;background:#e3edfc;padding:4px 7px;border-radius:6px}
+#wc-filing-panel .wc-summary-route{display:grid;grid-template-columns:minmax(0,1fr) minmax(12px,.4fr) minmax(0,1fr);align-items:center;gap:8px}
+#wc-filing-panel .wc-summary-route>div{display:grid;gap:4px;min-width:0}
+#wc-filing-panel .wc-summary-route>div:last-child{text-align:right}
+#wc-filing-panel .wc-summary-route small{font-size:10.5px;color:#657997}
+#wc-filing-panel .wc-summary-route strong{font-size:14px;color:#243e68;line-height:1.35;overflow-wrap:anywhere}
+#wc-filing-panel .wc-summary-connector{border-top:2px dotted #a7bcdd;position:relative}
+#wc-filing-panel .wc-summary-connector::after{content:"";position:absolute;right:0;top:-4px;width:6px;height:6px;border-top:1.6px solid #7295ce;border-right:1.6px solid #7295ce;transform:rotate(45deg)}
+#wc-filing-panel .wc-summary-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#wc-filing-panel .wc-summary-meta>div{display:grid;gap:5px;min-width:0}
+#wc-filing-panel .wc-summary-meta strong{font-size:12px;color:#243e68;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wc-filing-panel .wc-summary-people{margin:0}
+#wc-filing-panel #wc-preview{padding:9px 11px;line-height:1.45}
+@media(max-width:740px){.workspace #wc-filing-panel .wc-form-layout{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.workspace #wc-filing-panel :is(.profile-select-trigger,.travel-date-control),.workspace #wc-filing-back{transition:none}}
+
+/* Keep the arrangement form concise; employee selection is a separate right-side card. */
+.workspace #wc-filing-panel .wc-head{display:none}
+.workspace #wc-filing-panel .wc-form-layout{grid-template-columns:minmax(0,1.35fr) minmax(285px,1fr);gap:13px;align-items:start}
+.workspace #wc-filing-panel .wc-form-side{display:grid;gap:11px;min-width:0}
+.workspace #wc-filing-panel .wc-period-fields{display:grid;gap:7px;min-width:0}
+.workspace #wc-filing-panel .wc-period-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.workspace #wc-filing-panel .wc-period-heading>span{font-size:12px;font-weight:650;color:#263b60}
+.workspace #wc-filing-panel .wc-period-heading .wc-toggle{display:inline-flex;align-items:center;gap:7px;min-height:20px;margin:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;font-size:11px}
+.workspace #wc-filing-panel .wc-period-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.workspace #wc-filing-panel .wc-period-fields.is-open-ended .wc-period-inputs{grid-template-columns:minmax(0,1fr)}
+.workspace #wc-filing-panel .wc-weekday-field{min-width:0;margin:0;padding:0;border:0}
+.workspace #wc-filing-panel .wc-weekday-field legend{padding:0;margin:0 0 5px}
+.workspace #wc-filing-panel .wc-weekday-picker{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:0}
+.workspace #wc-filing-panel .wc-weekday-picker label{display:flex;position:relative;justify-content:center;align-items:center;min-width:0;gap:4px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;min-height:30px;font-size:11px;font-weight:600;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+.workspace #wc-filing-panel .wc-weekday-picker label:has(input:checked){background:#e4edfc;border-color:#b9cdec;color:#244b9a}
+.workspace #wc-filing-panel .wc-weekday-picker label:hover{border-color:#93add3}
+.workspace #wc-filing-panel .wc-weekday-picker input.wc-weekday-input{position:absolute;inset:auto;clip-path:inset(50%);width:1px;height:1px;min-width:0;min-height:0;margin:0;padding:0;border:0;opacity:0;animation:none;pointer-events:none}
+.workspace #wc-filing-panel .wc-weekday-picker input.wc-weekday-input::before,.workspace #wc-filing-panel .wc-weekday-picker input.wc-weekday-input::after{content:none}
+.workspace #wc-filing-panel .wc-weekday-picker label>span{pointer-events:none;line-height:1.2}
+.workspace #wc-filing-panel .wc-weekday-picker label{background:#f7f9fc;border-color:#dce5f2;color:#637792;font-weight:600}
+.workspace #wc-filing-panel .wc-weekday-picker label:has(input:checked){background:#e0ebfc;border-color:#a9c0e6;color:#244b9a;font-weight:650}
+.workspace #wc-filing-panel .wc-weekday-picker label:has(input:not(:checked)):hover{background:#edf3fb;border-color:#a9c0e6;color:#315b94}
+.workspace #wc-filing-panel .wc-weekday-picker label:has(input:focus-visible){outline:2px solid #7295ce;outline-offset:1px}
+.workspace #wc-filing-panel .wc-coverage-card{min-width:0}
+.workspace #wc-filing-panel .wc-employee-selection{display:grid;gap:7px;border-top:1px solid #dce5f2;margin-top:10px;padding-top:10px}
+.workspace #wc-filing-panel .wc-coverage-help{font-size:10.5px;color:#657997;margin:0;line-height:1.45}
+.workspace #wc-filing-panel .wc-employee-list-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px}
+.workspace #wc-filing-panel #wc-scope-count{font-size:10.5px;font-weight:650;color:#315b94}
+.workspace #wc-filing-panel #wc-employee-search{margin:0;min-height:31px;height:31px}
+.workspace #wc-filing-panel #wc-employees{max-height:180px;margin:0;padding:3px 7px;background:#f6f8fc;border-color:#dce5f2}
+.workspace #wc-filing-panel #wc-employees label{display:flex;align-items:flex-start;gap:8px;padding:7px 4px;border-bottom:1px solid #e4ebf5;cursor:pointer;transition:background .18s;border-radius:5px}
+.workspace #wc-filing-panel #wc-employees label:last-child{border-bottom:0}
+.workspace #wc-filing-panel #wc-employees label:hover{background:#eaf1fc}
+.workspace #wc-filing-panel #wc-employees label:has(input:checked){background:#e4edfc}
+.workspace #wc-filing-panel #wc-employees input.aja-selection-check{margin-top:2px;flex:none}
+.workspace #wc-filing-panel .wc-employee-copy{display:grid;gap:2px;min-width:0;flex:1}
+.workspace #wc-filing-panel .wc-employee-name{font-size:11px;line-height:1.3;color:#263b60;overflow-wrap:anywhere}
+.workspace #wc-filing-panel .wc-employee-copy small{font-size:10px;line-height:1.3;color:#657997;font-weight:400;overflow-wrap:anywhere}
+#wc-filing-panel .wc-summary-weekdays{display:grid;gap:5px}
+#wc-filing-panel #wc-summary-weekday-list{display:flex;flex-wrap:wrap;gap:4px}
+#wc-filing-panel #wc-summary-weekday-list span{background:#e3edfc;color:#315b94;border-radius:6px;padding:4px 7px;font-size:10.5px;font-weight:650}
+.workspace #wc-filing-panel .wc-form-section :is(#wc-employee-fields,#wc-weekday-fields):not([hidden]){animation:wc-enter .22s ease-out}
+@media(max-width:850px){.workspace #wc-filing-panel .wc-form-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:440px){.workspace #wc-filing-panel .wc-weekday-picker{grid-template-columns:repeat(4,minmax(0,1fr))}.workspace #wc-filing-panel .wc-period-inputs{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.workspace #wc-filing-panel :is(.wc-weekday-picker label,#wc-employees label,#wc-employee-fields,#wc-weekday-fields){animation:none!important;transition:none!important}}
+
+/* Filing actions are a single right-aligned group; end-confirmation modal is unchanged. */
+.workspace #wc-filing-panel .wc-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 0 0;margin:0;flex-wrap:wrap}
+.workspace #wc-filing-panel .wc-footer #wc-cancel{margin:0;flex:0 0 auto;background:#f7f9fe;color:#52688a;border:1px solid #dce5f2;box-shadow:none}
+.workspace #wc-filing-panel .wc-footer #wc-cancel:not(:disabled):is(:hover,:focus-visible){background:#dbe7fa;border-color:#bdcfee;color:#244b9a}
+.workspace #wc-filing-panel .wc-footer #wc-save{margin:0;flex:0 0 auto}
+.workspace #wc-filing-panel .wc-footer :is(#wc-cancel,#wc-save){box-sizing:border-box;height:34px;min-height:34px;white-space:nowrap;align-self:center}
+.workspace #wc-filing-panel .wc-footer :is(#wc-cancel,#wc-save):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+.workspace #wc-filing-panel .wc-form-main,.workspace #wc-filing-panel .wc-form-side{align-content:start;gap:11px}
+.workspace #wc-filing-panel .wc-form-main .wc-coverage-card{margin:0}
+.workspace #wc-filing-panel .wc-form-summary{margin:0;align-content:start}
+
+/* Keep actions at the panel bottom without stretching individual cards. */
+.workspace #wc-filing-panel:not([hidden]){display:flex;flex-direction:column}
+.workspace #wc-filing-panel>form{flex:1 0 auto;min-width:0}
+.workspace #wc-filing-panel .wc-body{display:flex;flex-direction:column;min-width:0}
+.workspace #wc-filing-panel .wc-form-layout{flex:1 0 auto;min-width:0}
+.workspace #wc-filing-panel .wc-footer{margin-top:auto}
+.workspace #wc-filing-panel .wc-period-fields.is-open-ended.is-suspension .wc-period-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.workspace #wc-filing-panel .wc-period-inputs>#wc-suspension-fields{grid-column:1;min-width:0;animation:none}
+.workspace #wc-filing-panel .wc-period-fields.is-open-ended #wc-suspension-fields{grid-column:2}
+.workspace #wc-filing-panel #wc-end-date-field:not([hidden]){animation:wc-filing-fade .18s ease-out}
+/* The outer form fills the workspace; cards retain their natural content height. */
+.workspace #wc-filing-panel .wc-form-layout{align-items:start;align-content:start}
+.workspace #wc-filing-panel :is(.wc-form-main,.wc-form-side){align-content:start;align-self:start}
+.workspace #wc-filing-panel .wc-form-summary{flex:0 0 auto;display:grid;grid-auto-rows:auto;align-content:start;gap:12px}
+.workspace #wc-filing-panel .wc-form-summary #wc-preview{margin:0;padding:9px 11px;line-height:1.45}
+.workspace #wc-filing-panel .wc-reference-card textarea{resize:vertical}
+@media(max-width:440px){
+ .workspace #wc-filing-panel .wc-period-fields.is-open-ended.is-suspension .wc-period-inputs{grid-template-columns:minmax(0,1fr)}
+ .workspace #wc-filing-panel .wc-period-fields.is-open-ended #wc-suspension-fields{grid-column:1}
+}
+@media(prefers-reduced-motion:reduce){.workspace #wc-filing-panel #wc-end-date-field{animation:none}}
+
+/* Keep filtered rows hidden even when shared checkbox styles set display:flex. */
+.workspace #wc-filing-panel #wc-employees[hidden],.workspace #wc-filing-panel #wc-employees>label[hidden]{display:none!important}
+.workspace #wc-filing-panel #wc-employee-empty{padding:6px 2px}
+
+/* Filing occupies the visible workspace. Only the form body scrolls when needed;
+   the action row remains inside the panel, as in the other filing views. */
+.workspace [data-view="work-calendar"]:has(> #wc-filing-panel:not([hidden])){height:100%;min-height:0;flex:1 1 auto}
+.workspace #wc-filing-panel:not([hidden]){flex:1 1 0;min-height:0;overflow:hidden}
+.workspace #wc-filing-panel>form{flex:1 1 0;min-height:0;overflow:hidden}
+.workspace #wc-filing-panel .wc-body{flex:1 1 0;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+.workspace #wc-filing-panel .wc-form-layout{flex:0 0 auto}
+.workspace #wc-filing-panel .wc-footer{flex:0 0 auto;margin-top:0;padding-top:10px}
+.workspace #wc-filing-panel .wc-reference-card textarea{height:clamp(48px,7vh,70px);min-height:48px}
+.workspace #wc-filing-panel .wc-reference-card{transform-origin:top left}
+@media(min-width:851px) and (max-height:850px){
+ .workspace #wc-filing-panel{padding:12px 14px}
+ .workspace #wc-filing-panel .wc-form-section,.workspace #wc-filing-panel .wc-form-summary{padding:10px 13px}
+ .workspace #wc-filing-panel :is(.wc-form-main,.wc-form-side){gap:8px}
+ .workspace #wc-filing-panel .wc-form-section h3{margin-bottom:8px}
+ .workspace #wc-filing-panel .wc-grid{gap:7px 12px}
+ .workspace #wc-filing-panel .wc-form-summary{gap:10px}
+ .workspace #wc-filing-panel .wc-reference-card textarea{height:48px;min-height:48px}
+}
+
+/* Equal card edges only when the reference belongs to the left column.
+   Keep the summary's content grouped naturally, including its final note. */
+@media(min-width:851px){
+ .workspace #wc-filing-panel .wc-layout-all{align-items:stretch}
+ .workspace #wc-filing-panel .wc-layout-all>.wc-form-main,
+ .workspace #wc-filing-panel .wc-layout-all>.wc-form-side{align-self:stretch}
+ .workspace #wc-filing-panel .wc-layout-all>.wc-form-side{grid-template-rows:minmax(min-content,1fr)}
+ .workspace #wc-filing-panel .wc-layout-all .wc-form-summary{align-self:stretch;align-content:start;gap:12px}
+}
+@media(min-width:851px) and (max-height:850px){
+ .workspace #wc-filing-panel .wc-layout-all .wc-form-section{padding:9px 13px}
+ .workspace #wc-filing-panel .wc-layout-all .wc-form-section h3{margin-bottom:6px}
+ .workspace #wc-filing-panel .wc-layout-all .wc-grid{gap:6px 12px}
+ .workspace #wc-filing-panel .wc-layout-all .wc-period-fields{gap:5px}
+ .workspace #wc-filing-panel .wc-layout-all .wc-form-summary{gap:10px}
+}
+@media(min-width:851px) and (max-height:740px){
+ .workspace #wc-filing-panel .wc-layout-all :is(.profile-select-trigger,.travel-date-control){height:30px;min-height:30px;margin-top:3px}
+ .workspace #wc-filing-panel .wc-layout-all .wc-reference-card input{min-height:30px;margin-top:3px}
+ .workspace #wc-filing-panel .wc-layout-all .wc-reference-card textarea{height:44px;min-height:44px}
+ .workspace #wc-filing-panel .wc-layout-all .wc-form-section{padding:8px 12px}
+}
+
+/* Selected coverage: use the spare right-column height for editable remarks,
+   rather than stretching the summary or adding empty space between its items. */
+@media(min-width:851px){
+ .workspace #wc-filing-panel .wc-layout-selected{align-items:stretch}
+ .workspace #wc-filing-panel .wc-layout-selected>.wc-form-main,
+ .workspace #wc-filing-panel .wc-layout-selected>.wc-form-side{align-self:stretch}
+ .workspace #wc-filing-panel .wc-layout-selected>.wc-form-side{display:flex;flex-direction:column;align-content:start}
+ .workspace #wc-filing-panel .wc-layout-selected .wc-form-summary{flex:0 0 auto;align-content:start}
+ .workspace #wc-filing-panel .wc-layout-selected .wc-reference-card{flex:1 0 auto;display:flex;flex-direction:column;min-width:0}
+ .workspace #wc-filing-panel .wc-layout-selected .wc-reference-card>.wc-grid{flex:1 0 auto;display:flex;flex-direction:column;min-height:0}
+ .workspace #wc-filing-panel .wc-layout-selected .wc-reference-card label:has(textarea){flex:1 0 auto;display:flex;flex-direction:column;min-height:0}
+ .workspace #wc-filing-panel .wc-layout-selected .wc-reference-card textarea{flex:1 1 auto;height:48px;min-height:48px;resize:vertical}
+}
+
+/* Work Calendar date popover fades in place. Other shared pickers keep their
+   existing motion and geometry. */
+.workspace #wc-filing-panel #leave-date-picker{
+  transform:none;
+  transition:opacity .18s ease-out,display .18s allow-discrete,overlay .18s allow-discrete;
+}
+.workspace #wc-filing-panel #leave-date-picker:popover-open{transform:none}
+@starting-style{
+  .workspace #wc-filing-panel #leave-date-picker:popover-open{opacity:0;transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .workspace #wc-filing-panel #leave-date-picker{transition:none;transform:none}
+}

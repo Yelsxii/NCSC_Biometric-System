@@ -19,3 +19,7 @@ exports/
 *.csv
 !tests/fixtures/k14_sample.xls
 node_modules/
+
+# Confidential payroll sources must never be committed.
+*.xlsm
+*.xlsb

@@ -1,0 +1,136 @@
+"""Local domain regression tests: fictional data, real SQLite, no hardware/API."""
+import datetime as dt
+import io
+import os
+import tempfile
+import unittest
+from contextlib import closing
+from unittest.mock import patch
+
+from fastapi import HTTPException
+from app.db import connect, initialize
+from app.attendance_insights import (
+    AssessmentInput, InternshipInput, OffsetAction, OffsetDecision, assessment,
+    decide_offset, internship_progress, qualifying_record, read_days, record_action,
+    revision, save_internship,
+)
+from app.offset_report import pdf_report, docx_report
+from app.profiles import RegistrationInput, ProfileUpdateInput, save_profile, get_profile, suggest_device_alias
+from app.records_assistant import AssistantInput, answer
+
+
+def day(date, times=("07:27:00","12:00:00","12:30:00","21:19:00"), total=772, ot=292, conflicts=False):
+    return {"date":date,"display_slots":{key:{"happened_at":date+" "+stamp} for key,stamp in zip(("am_in","am_out","pm_in","pm_out"),times)},
+            "monitoring":{"complete":True,"total_seconds":total*60,"overtime_seconds":ot*60},
+            "is_future":False,"is_weekend":False,"calendar":{"holiday_name":""},"work_plan":{"scheduled":[(480,720),(780,1020)],"required_minutes":480},
+            "has_attendance_entries":True,"source_conflicts":["conflict"] if conflicts else [],"remark_issues":[]}
+
+
+class InsightsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.env=patch.dict(os.environ,{"DATABASE_PATH":self.tmp.name+"/test.db","NCSC_ASSISTANT_OPENAI_ENABLED":"false"})
+        self.env.start();initialize()
+        self.clock=patch("app.attendance_insights.today",return_value=dt.date(2026,12,19));self.clock.start()
+        self.assistant_clock=patch("app.records_assistant.today",return_value=dt.date(2026,12,19));self.assistant_clock.start()
+        with closing(connect()) as con,con:
+            self.actor=con.execute("INSERT INTO users(username,password_hash,role) VALUES('qa','fake','admin')").lastrowid
+        self.fields=dict(first_name="Juan",middle_name="A.",last_name="Example",employment_type="OJT",
+                         department="Operations Division (OPS)",position="OJT",device_enrollment_confirmed=True)
+        save_profile("025", RegistrationInput(employee_code="025", **self.fields,
+            internship=InternshipInput(required_minutes=30000,start_date="2026-10-22")),self.actor,True)
+        self.rows=[day("2026-10-22"),day("2026-10-23",("08:26:00","12:00:00","12:30:00","21:29:00"),723,243),
+                   day("2026-10-24",conflicts=True)]
+        self.reader=patch("app.attendance_insights.read_days",side_effect=lambda code,first,last:iter([d for d in self.rows if first.isoformat()<=d["date"]<=last.isoformat()]))
+        self.reader.start()
+        self.policy=AssessmentInput(employee_code="025",start_date="2026-10-22",end_date="2026-10-24",offset_date="2026-12-19",requested_minutes=480)
+    def tearDown(self):
+        self.reader.stop();self.clock.stop();self.assistant_clock.stop();self.env.stop();self.tmp.cleanup()
+    def action(self, data, kind):
+        return record_action(OffsetAction(assessment=self.policy,assessment_token=data["assessment_token"],reference="HR-APPROVAL-QA"),self.actor,kind)
+    def test_reference_report_and_ledger(self):
+        data=assessment(self.policy)
+        self.assertEqual(data["recorded_minutes"],528)
+        self.assertEqual(data["remaining_assessment_minutes"],48)
+        self.assertEqual(data["held_dates"],["2026-10-24"])
+        self.assertEqual(data["available_minutes"],0)
+        with self.assertRaises(HTTPException): self.action(data,"reserve")
+        data=self.action(data,"approve");self.assertEqual(data["available_minutes"],528)
+        repeated=self.action(data,"approve");self.assertEqual(repeated["available_minutes"],528)
+        data=self.action(repeated,"reserve")
+        self.assertEqual(data["reserved_minutes"],480);self.assertEqual(data["available_minutes"],48)
+        with self.assertRaises(HTTPException):self.action(data,"reserve")
+        tx=data["history"][0]["id"]
+        decide_offset(tx,OffsetDecision(decision="used",reference="HR USED QA"),self.actor)
+        data=assessment(self.policy)
+        self.assertEqual(data["used_minutes"],480);self.assertEqual(data["reserved_minutes"],0)
+        with self.assertRaises(HTTPException):decide_offset(tx,OffsetDecision(decision="released",reference="QA release"),self.actor)
+        with closing(connect()) as con:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM punches").fetchone()[0],0)
+    def test_release_reuses_only_unused_credit(self):
+        data=self.action(self.action(assessment(self.policy),"approve"),"reserve")
+        decide_offset(data["history"][0]["id"],OffsetDecision(decision="released",reference="Cancelled QA"),self.actor)
+        self.assertEqual(assessment(self.policy)["available_minutes"],528)
+        result=self.action(assessment(self.policy),"reserve")
+        self.assertEqual(result["available_minutes"],48)
+        self.assertEqual([t["state"] for t in result["history"]],["reserved","released"])
+    def test_stale_evidence_and_token_are_held(self):
+        first=assessment(self.policy)
+        approved=self.action(first,"approve")
+        self.assertEqual(approved["available_minutes"],528)
+        self.rows[0]["display_slots"]["pm_out"]["happened_at"]="2026-10-22 21:15:00"
+        current=assessment(self.policy)
+        self.assertEqual(current["stale_minutes"],259)
+        self.assertEqual(current["available_minutes"],269)
+        with self.assertRaises(HTTPException):self.action(approved,"reserve")
+        revised=self.action(current,"approve")
+        self.assertEqual(revised["available_minutes"],524)
+    def test_criteria_and_schedule_are_not_hardcoded(self):
+        row=day("2026-10-22")
+        row["work_plan"]["scheduled"]=[(540,720),(780,1080)]
+        self.assertEqual(qualifying_record(row,self.policy)["after_minutes"],199)
+        higher=self.policy.model_copy(update={"min_after_minutes":240})
+        self.assertFalse(qualifying_record(row,higher)["qualified"])
+        self.assertIsNone(qualifying_record(day("2026-10-22",conflicts=True),self.policy))
+    def test_internship_limit_and_profile_save(self):
+        progress=internship_progress("025")
+        self.assertEqual(progress["rendered_minutes"],1495)
+        self.assertEqual(progress["credited_minutes"],960)
+        self.assertEqual(progress["remaining_minutes"],29040)
+        self.assertEqual(progress["held_dates"],["2026-10-24"])
+        self.assertEqual(get_profile("025")["internship"]["required_minutes"],30000)
+        with closing(connect()) as con,con:
+            save_internship(con,"025",InternshipInput(required_minutes=30000,start_date="2026-10-22",include_overtime=True),self.actor)
+        self.assertEqual(internship_progress("025")["credited_minutes"],1495)
+        self.assertEqual(suggest_device_alias("JGOMEZ")["first_initial"],"J")
+        self.assertEqual(suggest_device_alias("JGOMEZ")["last_name"],"GOMEZ")
+    def test_document_export_and_read_only_assistant(self):
+        data=assessment(self.policy)
+        from pypdf import PdfReader
+        from docx import Document
+        pdf=PdfReader(io.BytesIO(pdf_report(data,"QA","HR")))
+        text=" ".join(page.extract_text() for page in pdf.pages)
+        self.assertIn("OVERTIME AND OFFSET ASSESSMENT REPORT",text)
+        self.assertIn("8h 48m",text)
+        self.assertIn("0h 48m",text)
+        doc=Document(io.BytesIO(docx_report(data,"QA","HR")))
+        self.assertTrue(any("OVERTIME AND OFFSET ASSESSMENT REPORT" in p.text for p in doc.paragraphs))
+        self.assertTrue(any("8h 48m" in c.text for t in doc.tables for r in t.rows for c in r.cells))
+        payload=AssistantInput(question="May sapat bang overtime para sa offset?",employee_code="025",start_date="2026-10-22",end_date="2026-10-24",offset_date="2026-12-19")
+        response=answer(payload,{"id":self.actor,"role":"admin"})
+        self.assertIn("8h 48m",response["answer"])
+        self.assertIn("0h 48m",response["answer"])
+        self.assertIn("HR approval",response["answer"])
+        request=payload.model_copy(update={"question":"net payroll"})
+        with self.assertRaises(HTTPException):answer(request,{"role":"reviewer"})
+        self.assertEqual(assessment(self.policy)["approved_minutes"],0)
+    def test_single_row_revision(self):
+        with closing(connect()) as con,con:
+            before=revision(con)
+            con.execute("UPDATE employees SET display_name=display_name WHERE employee_code='025'")
+            self.assertEqual(revision(con),before)
+            con.execute("UPDATE employees SET display_name='Juan B. Example' WHERE employee_code='025'")
+            self.assertGreater(revision(con),before)
+
+
+if __name__=="__main__":unittest.main()
