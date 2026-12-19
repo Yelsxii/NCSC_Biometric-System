@@ -20,21 +20,30 @@ function setup(role='admin'){
   vm.runInNewContext(source,context);
   return {node,context,update:(value,type='OJT')=>{data=value;return context.window.NcscInsights.updateInternship({employee_code:context.selectedEmployee,employment_type:type});}};
 }
-test('employee identity stays full-width; month, compact OJT metrics and rightmost export share controls row',()=>{
+test('OJT strip is above the divider without changing identity typography; controls stay horizontal',()=>{
   const header=html.slice(html.indexOf('<div class="sheet-header">'),html.indexOf('<div class="sheet-controls">'));
   assert.ok(header.includes('<h2 id="detail-name">'));
-  assert.ok(!header.includes('id="internship-progress"'));
+  assert.ok(header.indexOf('class="sheet-identity"')<header.indexOf('id="internship-progress"'));
+  assert.ok(header.includes('id="internship-progress"'));
   const controls=html.slice(html.indexOf('<div class="sheet-controls">'),html.indexOf('<div class="sheet-toolbar">'));
-  assert.ok(controls.indexOf('id="detail-month-trigger"')<controls.indexOf('id="internship-progress"'));
-  assert.ok(controls.indexOf('id="internship-progress"')<controls.indexOf('id="offset-assessment-open"'));
+  assert.ok(!controls.includes('id="internship-progress"'));
+  assert.ok(controls.indexOf('id="detail-month-trigger"')<controls.indexOf('id="offset-assessment-open"'));
   assert.ok(controls.indexOf('id="offset-assessment-open"')<controls.indexOf('id="dtr-form-preview"'));
-  assert.ok(styles.includes('grid-template-columns:auto minmax(0,1fr) auto'));
-  assert.ok(styles.includes('background:#f1f6fc'));
-  const card=styles.slice(styles.indexOf('.workspace .attendance-sheet .internship-progress{'),styles.indexOf('@media(max-width:1050px)'));
-  assert.ok(!card.includes('linear-gradient'));
-  assert.ok(styles.includes('.sheet-identity{'));
-  assert.ok(styles.includes('flex-wrap:nowrap;min-width:max-content'));
-  assert.ok(styles.includes('@media(max-width:1050px)'));
+  const rule=selector=>styles.slice(styles.indexOf(selector+'{')).split('}')[0];
+  const headerStyle=rule('.workspace .attendance-sheet .sheet-header');
+  const identityStyle=rule('.workspace .attendance-sheet .sheet-identity');
+  const actionsStyle=rule('.workspace .attendance-sheet .sheet-personnel');
+  const card=rule('.workspace .attendance-sheet .internship-progress');
+  assert.match(headerStyle,/flex-wrap:wrap;align-items:flex-start/);
+  assert.match(identityStyle,/width:max-content;min-width:0;max-width:100%/);
+  assert.doesNotMatch(identityStyle,/font-size|font-weight|align-items:center/);
+  assert.match(actionsStyle,/flex-direction:row;flex-wrap:nowrap/);
+  assert.match(card,/margin:0 0 0 auto/);
+  assert.match(card,/background:#f1f6fc/);
+  assert.doesNotMatch(card,/linear-gradient/);
+  assert.match(rule('.intern-values .intern-unit'),/display:inline/);
+  assert.match(html,/attendance-insights\.css\?v=5-stable-attendance-controls/);
+  assert.match(html,/attendance-insights\.js\?v=5-stable-attendance-controls/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});

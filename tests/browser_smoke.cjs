@@ -1656,7 +1656,38 @@ with connect() as con:
     assert.equal(await page.locator('.sheet-classification > #detail-department').count(),1);
     assert.equal(await page.locator('.sheet-classification').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
     assert.ok(headerAlignment.offsetRight<=headerAlignment.exportLeft && Math.abs(headerAlignment.exportTop-headerAlignment.offsetTop)<=2,'Export DTR is rightmost beside overtime and offset');
-    assert.equal(headerAlignment.nameFontSize,'19px','Employee name keeps the shared typography');
+    // The compact OJT strip must not change the identity's position or typography.
+    // Use the real header and styles with fictional hour totals only.
+    const internshipLayout=await page.evaluate(()=>{
+      const host=document.querySelector('#internship-progress');
+      const old={hidden:host.hidden,html:host.innerHTML,state:host.getAttribute('data-state')};
+      const rect=selector=>{
+        const el=document.querySelector(selector),r=el.getBoundingClientRect();
+        return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,font:getComputedStyle(el).fontSize};
+      };
+      const identity=()=>['#detail-name','#detail-category','#detail-department'].map(rect);
+      const before=identity();
+      try{
+        host.dataset.state='configured';
+        host.innerHTML='<div class="intern-values"><div><small>Required</small><strong>520<small class="intern-unit">h</small></strong></div><div><small>Rendered</small><strong class="insight-positive">157h 20m</strong></div><div><small>Remaining</small><strong class="insight-blue">376<small class="intern-unit">h</small></strong></div></div><div class="intern-estimate"><span>Est. completion</span><strong>Mar 2, 2027</strong></div><div class="intern-header"><button class="intern-edit" type="button" aria-label="Adjust training hours">⚙</button></div>';
+        host.hidden=false;
+        return {before,after:identity(),card:rect('#internship-progress'),header:rect('.sheet-header'),
+          controls:rect('.sheet-controls'),month:rect('#detail-month-trigger'),
+          offset:rect('#offset-assessment-open'),exportButton:rect('#dtr-form-preview'),
+          direction:getComputedStyle(document.querySelector('.sheet-personnel')).flexDirection,
+          unitDisplay:getComputedStyle(host.querySelector('.intern-unit')).display};
+      }finally{
+        host.hidden=old.hidden;host.innerHTML=old.html;
+        if(old.state===null)host.removeAttribute('data-state');else host.setAttribute('data-state',old.state);
+      }
+    });
+    assert.deepEqual(internshipLayout.after,internshipLayout.before,'Showing OJT hours must not shift or resize the name, category or department');
+    assert.ok(Math.abs(internshipLayout.card.right-internshipLayout.header.right)<=2,'OJT hours are flush right in the header');
+    assert.ok(internshipLayout.card.bottom<=internshipLayout.header.bottom && internshipLayout.card.bottom<=internshipLayout.controls.top,'OJT hours stay above the divider and controls');
+    assert.equal(internshipLayout.direction,'row','The shared column direction must be overridden');
+    assert.equal(internshipLayout.unitDisplay,'inline','Hour units remain beside their number');
+    assert.ok(Math.abs(internshipLayout.offset.top-internshipLayout.exportButton.top)<=2 && internshipLayout.offset.right<=internshipLayout.exportButton.left,'Actions remain side by side when OJT hours are shown');
+    assert.ok(Math.abs(internshipLayout.month.bottom-internshipLayout.exportButton.bottom)<=2,'Month and both actions stay aligned');
     assert.ok(Math.abs(headerAlignment.exportBottom-headerAlignment.monthBottom)<=2,'Export aligns with the reporting month');
     assert.ok(headerAlignment.monthTop-headerAlignment.nameLineBottom<=20,'Month sits below the grouped employee identity');
     const departmentIndependent=await page.evaluate(()=>{
