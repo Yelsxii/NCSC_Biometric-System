@@ -76,6 +76,14 @@ test("Review is a same-page step before rendering; close preview returns to prep
   assert.equal(ctx.q("payroll-result-title").textContent,"Payroll details");
   assert.match(preparation.textContent,/Pay period.*Salary information.*31,705.00.*Matches schedule/);
   assert.match(preparation.textContent,/Payroll review.*Payment distribution.*14,977.50/);
+  assert.doesNotMatch(preparation.textContent,/Validation|Salary matches schedule|Payroll totals balanced/);
+  assert.ok(preparation.querySelector(".payroll-earnings-heading"));
+  assert.ok(preparation.querySelector(".payroll-deduction-heading"));
+  const rate=preparation.querySelector(".payroll-rate-trigger");
+  const rateDetail=preparation.querySelector(".payroll-rate-detail");
+  assert.equal(rateDetail.hidden,true);
+  rate.click();assert.equal(rateDetail.hidden,false);
+  rate.click();assert.equal(rateDetail.hidden,true);
   assert.match(preparation.textContent,/Net pay 88.9%.*Deductions 11.1%/);
   assert.match(preparation.textContent,/BIR Tax.*-/);
   assert.doesNotMatch(preparation.textContent,/Unused loan/);
@@ -112,9 +120,12 @@ test("New workbook deduction is flagged for source confirmation and zero entries
   assert.match(preparation.textContent,/Cooperative Loan.*500.00.*New/);
   assert.match(preparation.textContent,/checked the new deduction column.*AD16/);
   const checkbox=preparation.querySelector(".payroll-new-confirm").querySelector("input");
+  const reminder=preparation.querySelector(".payroll-deduction-reminder");
+  assert.equal(reminder.hidden,false);
   assert.equal(row.new_deductions_confirmed,undefined);
   checkbox.checked=true;checkbox.events.change();
   assert.equal(row.new_deductions_confirmed,true);
+  assert.equal(reminder.hidden,true);
   preparation.querySelector(".payroll-zero-toggle").click();
   assert.equal(preparation.querySelector(".payroll-zero-toggle").textContent,"Show zero amounts");
   assert.match(preparation.textContent,/GSIS \(Policy\)/);
@@ -194,7 +205,9 @@ test("Salary adjustment uses shared controls and animated net progress",()=>{
   assert.match(preparation.querySelector(".payroll-net-total").className,/live-kpi/);
   assert.match(css,/animation:payrollNetFill 1\.8s/);
   assert.match(css,/payroll-pay-bar>span:not\(\[data-empty=true\]\)::after/);
-  assert.match(css,/payroll-ledger-heading\{[^}]*background:transparent/);
+  assert.match(css,/payroll-ledger-heading\{[^}]*background:linear-gradient/);
+  assert.match(css,/payroll-earnings-heading\{/);
+  assert.match(css,/payroll-deduction-heading\{/);
   assert.match(css,/prefers-reduced-motion:reduce.*payroll-pay-bar/);
 });
 

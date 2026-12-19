@@ -630,9 +630,11 @@ function renderPreparation(saved=false){
     const dd=node("dd");
     if(label==="Rate check"){
       const trigger=node("button",value,"payroll-rate-trigger "+cls);
-      trigger.type="button";trigger.setAttribute("aria-expanded","false");
-      const detail=node("div",null,"payroll-rate-detail");detail.hidden=true;
-      detail.append(node("span","Scheduled: "+fmt(salary.expected)),node("span","Imported: "+fmt(row.basic)));
+      trigger.type="button";trigger.setAttribute("aria-expanded","false");trigger.setAttribute("aria-controls","payroll-rate-detail");
+      const detail=node("div",null,"payroll-rate-detail");detail.id="payroll-rate-detail";detail.hidden=true;
+      for(const [name,value] of [["Scheduled",salary.expected],["Imported",row.basic]]){
+        const line=node("div");line.append(node("span",name),node("strong",fmt(value)));detail.append(line);
+      }
       trigger.addEventListener("click",()=>{detail.hidden=!detail.hidden;trigger.setAttribute("aria-expanded",String(!detail.hidden));});
       dd.append(trigger,detail);
     }else dd.append(node("span",value,cls));
@@ -682,13 +684,11 @@ function renderPreparation(saved=false){
     cutoff.append(node("span",label),node("strong",fmt(value)));cutoffs.append(cutoff);
   }
   distribution.append(cutoffs);pay.append(distribution);
-  const validation=node("div",null,"payroll-prep-validation");
-  validation.append(node("h3","Validation"),node("p",salary?.status==="match"?"✓ Salary matches schedule":"○ Verify salary rate",salary?.status==="match"?"payroll-prep-match":"payroll-prep-review"),
-    node("p",held?"○ Review workbook checks":"✓ Payroll totals balanced",held?"payroll-prep-review":"payroll-prep-match"));
+  // Passed checks need no repeated status section. Holds remain in the
+  // verification panel; only unconfirmed new deductions need a reminder here.
   const newStatus=(row.new_deduction_columns||[]).length?
-    node("p",row.new_deductions_confirmed?"✓ New deductions checked":"○ Check new deductions against workbook"):null;
-  if(newStatus)validation.append(newStatus);
-  pay.append(validation);
+    node("p","Check new deductions against Accounting's workbook.","payroll-deduction-reminder"):null;
+  if(newStatus){newStatus.hidden=Boolean(row.new_deductions_confirmed);newStatus.setAttribute("role","status");pay.append(newStatus);}
   const preview=node("button","View payslip","button primary record-create-action");
   preview.type="button";preview.id="payroll-prepare-preview";
   preview.addEventListener("click",()=>details(row,data));
@@ -702,7 +702,7 @@ function renderPreparation(saved=false){
   const ledger=node("div",null,"payroll-prep-ledger");
   function ledgerColumn(title,entries,amount,isDeduction){
     const column=node("section",null,"payroll-ledger-column");
-    const heading=node("div",null,"payroll-ledger-heading");
+    const heading=node("div",null,"payroll-ledger-heading "+(isDeduction?"payroll-deduction-heading":"payroll-earnings-heading"));
     const headingText=node("div");headingText.append(node("h3",title),node("strong",fmt(amount)));
     heading.append(headingText,node("span",entries.length+" items","payroll-ledger-count"));
     const body=node("div",null,"payroll-ledger-body");
@@ -733,7 +733,7 @@ function renderPreparation(saved=false){
     const checkbox=node("input");checkbox.type="checkbox";checkbox.checked=Boolean(row.new_deductions_confirmed);
     checkbox.addEventListener("change",()=>{
       row.new_deductions_confirmed=checkbox.checked;
-      newStatus.textContent=checkbox.checked?"✓ New deductions checked":"○ Check new deductions against workbook";
+      if(newStatus)newStatus.hidden=checkbox.checked;
     });
     confirm.append(checkbox,node("span","I checked the new deduction column"+(newColumns.length===1?"":"s")+" ("+newColumns.map(x=>x.label+" · "+x.cell).join(", ")+") against Accounting's workbook."));
     lines.append(confirm);
