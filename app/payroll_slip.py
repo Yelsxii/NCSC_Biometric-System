@@ -326,16 +326,30 @@ def slip_layout(row, month, paper):
         layout.rect(left, top, right-left, height, NAVY)
         layout.text(middle, top+13.35, text, bold=True, align="center", color=WHITE)
 
+    # The workbook PDF has 77.25 pt amount cells, with 0.75 pt gray
+    # outlines. Use the same vector geometry for preview and download.
+    cell_width, cell_ascent, cell_height = 77.25, 12.94, 15.75
+
+    def amount_box(top, height):
+        layout.rect(split_x, top, cell_width, height, stroke=GRAY, thickness=.75)
+
     def values(items, first):
         y = first
+        boundaries = []
         for label, amount in items:
             labels = wrap(label, split_x-label_x-3, 9.75)
             for i, text in enumerate(labels):
                 layout.text(label_x, y+i*11, text)
             amt_size = 9.75 if text_width(amount, 9.75) <= amount_x-split_x-3 else 8
             layout.text(amount_x, y, amount, amt_size, align="right")
-            y += 15.75 + max(0, len(labels)-1)*11
-        return y - 15.75 if items else first-15.75
+            y += cell_height + max(0, len(labels)-1)*11
+            boundaries.append(y-cell_ascent)
+        if boundaries:
+            top = first-cell_ascent
+            amount_box(top, boundaries[-1]-top)
+            for boundary in boundaries[:-1]:
+                layout.line(split_x, boundary, split_x+cell_width, boundary, GRAY)
+        return y - cell_height
 
     band("EARNINGS", 224.81+extra)
     start_earn = 262.16+extra
@@ -343,7 +357,7 @@ def slip_layout(row, month, paper):
     gross_y = last_earn+23.25
     layout.text(label_x, gross_y, "GROSS COMPENSATIONS:", bold=True)
     layout.text(amount_x, gross_y, money(row["gross"]), bold=True, align="right")
-    layout.line(split_x, start_earn-13.35, split_x, gross_y+4, GRAY)
+    amount_box(gross_y-cell_ascent, cell_height)
     ded_top = gross_y+9.94
     band("DEDUCTIONS", ded_top, 15)
     start_ded = ded_top+30.56
@@ -351,8 +365,7 @@ def slip_layout(row, month, paper):
     ded_y = last_ded+24.75
     layout.text(label_x, ded_y, "TOTAL DEDUCTIONS", bold=True)
     layout.text(amount_x, ded_y, money(row["deductions"]), bold=True, align="right")
-    if last_ded >= start_ded:
-        layout.line(split_x, start_ded-13.35, split_x, ded_y+4, GRAY)
+    amount_box(ded_y-cell_ascent, cell_height)
     net_top = ded_y+8.4
     band("NET SALARY", net_top)
     net_y = net_top+31.9

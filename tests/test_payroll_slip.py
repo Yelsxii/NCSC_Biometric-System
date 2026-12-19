@@ -73,6 +73,28 @@ class PayrollSlipTests(unittest.TestCase):
                 self.assertIn("29,955.00", "".join(svg.itertext()))
         self.assertEqual(original, self.data)
 
+    def test_workbook_amount_cells_are_vector_boxes(self):
+        for paper in PAPERS:
+            with self.subTest(paper=paper):
+                preview = render_slip(self.row, self.data, paper)
+                svg = ET.fromstring(preview["svg"])
+                ns = {"s": "http://www.w3.org/2000/svg"}
+                boxes = [r for r in svg.findall("s:rect", ns) if r.get("stroke") == "#b7b7b7"]
+                # Four earnings cells (including blanks), four deduction cells,
+                # and two separate total cells; unchanged net/cutoffs below.
+                self.assertEqual(len(boxes), 4)
+                self.assertEqual([float(r.get("height")) for r in boxes], [63, 15.75, 63, 15.75])
+                self.assertTrue(all(float(r.get("width")) == 77.25 and r.get("stroke-width") == "0.75" for r in boxes))
+                separators = [r for r in svg.findall("s:line", ns) if r.get("stroke") == "#b7b7b7"]
+                self.assertEqual(len(separators), 6)
+                self.assertTrue(all(r.get("y1") == r.get("y2") for r in separators))
+                self.assertGreater(float(boxes[1].get("y")), float(boxes[0].get("y")) + 63)
+                self.assertGreater(float(boxes[3].get("y")), float(boxes[2].get("y")) + 63)
+                page = PdfReader(io.BytesIO(base64.b64decode(preview["pdf"]))).pages[0]
+                rects = [operands for operands, operator in page.get_contents().operations
+                         if operator == b"re" and float(operands[2]) == 77.25]
+                self.assertEqual([float(r[3]) for r in rects], [63, 15.75, 63, 15.75])
+
     def test_review_preserves_source_labels_placeholders_and_values(self):
         row = copy.deepcopy(self.row)
         row["name"] = "QA <Test & Sample>"
