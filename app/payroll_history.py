@@ -1,6 +1,12 @@
 """Read-only archive of explicitly installed, local historical payroll workbooks."""
 import os
 import re
+import hashlib
+import copy
+from collections import OrderedDict
+from concurrent.futures import Future
+from threading import Lock
+from time import monotonic
 from pathlib import Path
 
 from app.db import database_path
@@ -38,6 +44,109 @@ def archive_items():
     return items
 
 
+# Cache only the validated workbook/evidence result in server memory. Salary
+# history is attached by the caller on every request, never cached here.
+_CACHE_LIMIT = 4
+_CACHE_TTL = 300
+_cache = OrderedDict()
+_inflight = {}
+_cache_lock = Lock()
+
+
+def _evidence_fingerprint(month, archive_dir):
+    """Hash the actual optional evidence, not just filenames or timestamps."""
+    root = Path(archive_dir)
+    try:
+        directory = root / (month + "-payslips")
+        if directory.exists() or directory.is_symlink():
+            if directory.is_symlink() or not directory.is_dir() or directory.resolve().parent != root.resolve():
+                return None
+            files = sorted(p for p in directory.iterdir() if p.suffix.lower() == ".pdf")
+            if len(files) > 100:
+                return None
+            digest = hashlib.sha256(b"pdfs")
+            total = 0
+            for path in files:
+                if path.is_symlink() or not path.is_file() or path.resolve().parent != directory.resolve():
+                    return None
+                with path.open("rb") as stream:
+                    raw = stream.read(4 * 1024 * 1024 + 1)
+                total += len(raw)
+                if len(raw) > 4 * 1024 * 1024 or total > 64 * 1024 * 1024:
+                    return None
+                digest.update(path.name.encode("utf-8"))
+                digest.update(b"\0")
+                digest.update(hashlib.sha256(raw).digest())
+            return digest.hexdigest()
+        path = root / (month + ".payslips.json")
+        if path.exists() or path.is_symlink():
+            if path.is_symlink() or not path.is_file() or path.resolve().parent != root.resolve():
+                return None
+            with path.open("rb") as stream:
+                raw = stream.read(2049)
+            return ("receipt", hashlib.sha256(raw).hexdigest()) if len(raw) <= 2048 else None
+        return ("no external evidence",)
+    except (OSError, RuntimeError, UnicodeError):
+        return None
+
+
+def preview_archive(raw, month, archive_dir):
+    """Reuse an exact validated archive snapshot; fail closed on unsafe evidence."""
+    if not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", month) or len(raw) > MAX_PAYROLL_BYTES:
+        return preview_payroll(raw, month, archive_review=True, archive_dir=archive_dir)
+    fingerprint = _evidence_fingerprint(month, archive_dir)
+    if fingerprint is None:
+        return preview_payroll(raw, month, archive_review=True, archive_dir=archive_dir)
+    key = (str(Path(archive_dir).resolve()), month, hashlib.sha256(raw).hexdigest(), fingerprint)
+    with _cache_lock:
+        now = monotonic()
+        for expired in [entry for entry, (until, _) in _cache.items() if until <= now]:
+            del _cache[expired]
+        hit = _cache.get(key)
+        if hit is not None:
+            _cache.move_to_end(key)
+            return copy.deepcopy(hit[1])
+        # Concurrent archive warm-up, register opening, and payslip requests
+        # for the same source share the same validation job.
+        waiting = _inflight.get(key)
+        owner = waiting is None
+        if owner:
+            waiting = _inflight[key] = Future()
+    if not owner:
+        return copy.deepcopy(waiting.result())
+    try:
+        result = preview_payroll(raw, month, archive_review=True, archive_dir=archive_dir)
+        if _evidence_fingerprint(month, archive_dir) != fingerprint:
+            raise ValueError("Payroll evidence changed while opening. Reopen the monthly register.")
+        with _cache_lock:
+            _cache[key] = (monotonic() + _CACHE_TTL, result)
+            _cache.move_to_end(key)
+            while len(_cache) > _CACHE_LIMIT:
+                _cache.popitem(last=False)
+        waiting.set_result(result)
+        return copy.deepcopy(result)
+    except Exception as exc:
+        waiting.set_exception(exc)
+        raise
+    finally:
+        with _cache_lock:
+            _inflight.pop(key, None)
+
+
+def warm_archive(source_id):
+    """Best-effort warm-up of one regular month after the archive list loads."""
+    try:
+        path = archive_file(source_id)
+        if path is None or "-special" in source_id:
+            return
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_PAYROLL_BYTES + 1)
+        preview_archive(raw, source_id[:7], path.parent)
+    except Exception:
+        # Report unreadable files through the normal authorized preview route.
+        pass
+
+
 def _register_snapshot(data):
     """Match every source cell used by preparation, not just aggregate totals."""
     return (
@@ -63,7 +172,7 @@ def import_preview(raw, month):
         path = paths[0]
         with path.open("rb") as stream:
             reference_raw = stream.read(MAX_PAYROLL_BYTES + 1)
-        reference = preview_payroll(reference_raw, month, archive_review=True, archive_dir=root)
+        reference = preview_archive(reference_raw, month, root)
         if (reference["period_evidence"] and not reference["warnings"]
                 and not reference["unresolved_amounts"] and not reference["calculation_differences"]
                 and _register_snapshot(fresh) == _register_snapshot(reference)):

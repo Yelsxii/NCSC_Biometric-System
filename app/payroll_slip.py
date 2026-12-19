@@ -25,8 +25,8 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from starlette.concurrency import run_in_threadpool
 
-from app.payroll_history import archive_file, import_preview
-from app.payroll_preview import MAX_PAYROLL_BYTES, preview_payroll, norm
+from app.payroll_history import archive_file, import_preview, preview_archive
+from app.payroll_preview import MAX_PAYROLL_BYTES, norm
 
 PAPERS = {"a4": (210 / 25.4 * 72, 297 / 25.4 * 72), "folio": (8.5 * 72, 13 * 72)}
 SEAL = Path(__file__).parent / "static" / "images" / "payroll-slip-seal.webp"
@@ -440,8 +440,7 @@ def payroll_slip_router(require_payroll, require_csrf, attach_history):
             if hashlib.sha256(raw).hexdigest() != sha256:
                 raise HTTPException(409, "Payroll workbook changed. Reopen the monthly register.")
             def build():
-                data = attach_history(preview_payroll(raw, month, archive_review=True,
-                    archive_dir=path.parent) if source_id else import_preview(raw, month))
+                data = attach_history(preview_archive(raw, month, path.parent) if source_id else import_preview(raw, month))
                 row = next((r for r in data["rows"] if r["employee_no"] == employee_no), None)
                 if row is None:
                     raise HTTPException(404, "Employee not found in the selected payroll workbook.")

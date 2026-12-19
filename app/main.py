@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Literal
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from fastapi.responses import FileResponse, JSONResponse, Response
 from app.employee_portal import router as employee_portal_router, filing_metadata, render_saved_pdf, pending_plans, open_plan, plan_metadata, render_plan_preview, travel_order_metadata
@@ -31,8 +31,8 @@ from app.leave_management import LeaveReview, LeaveArchiveInput, list_leaves, ge
 from app.leave_print import build_leave_pdf
 from app.leave_adjustment_report import build_report as build_leave_adjustment_report
 from app.parser import MAX_BYTES, digest, parse_attlog
-from app.payroll_preview import MAX_PAYROLL_BYTES, preview_payroll
-from app.payroll_history import archive_items, archive_file, import_preview
+from app.payroll_preview import MAX_PAYROLL_BYTES
+from app.payroll_history import archive_items, archive_file, import_preview, preview_archive, warm_archive
 from app.payroll_salary import salary_router, attach_history
 from app.ingestion import insert_punches
 from app.k14_sync import run_sync, safe_error, start_background_sync, status_view, stop_background_sync
@@ -382,8 +382,12 @@ app.include_router(salary_router(require_payroll, require_csrf))
 
 
 @app.get("/api/payroll/history")
-def payroll_history(user: dict = Depends(require_payroll)):
-    return JSONResponse({"items": archive_items()}, headers={"Cache-Control": "no-store"})
+def payroll_history(background_tasks: BackgroundTasks, user: dict = Depends(require_payroll)):
+    items = archive_items()
+    newest = next((item["id"] for item in items if not item["special"]), None)
+    if newest:
+        background_tasks.add_task(warm_archive, newest)
+    return JSONResponse({"items": items}, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/payroll/history/{source_id}/file")
@@ -405,7 +409,7 @@ def payroll_history_preview(source_id: str, user: dict = Depends(require_payroll
     try:
         with path.open("rb") as stream:
             raw = stream.read(MAX_PAYROLL_BYTES + 1)
-        result = attach_history(preview_payroll(raw, source_id[:7], archive_review=True, archive_dir=path.parent))
+        result = attach_history(preview_archive(raw, source_id[:7], path.parent))
         return JSONResponse(result, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
     except ValueError as exc:
         return JSONResponse({"detail": str(exc)}, status_code=400, headers={"Cache-Control": "no-store"})

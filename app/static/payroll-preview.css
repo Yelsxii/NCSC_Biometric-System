@@ -318,7 +318,7 @@
 #payroll-panel .payroll-prep-ledger{grid-template-columns:minmax(0,42fr) minmax(0,58fr)}
 #payroll-panel .payroll-ledger-heading{margin:8px 8px 3px;padding:10px 11px;gap:6px;align-items:flex-start;border-radius:12px;--glass-light-x:45%;--glass-light-y:35%;--glass-rx:90%;--glass-ry:112%;--glass-clear:23%;--glass-mid:73%;--glass-depth:78%}
 #payroll-panel .payroll-earnings-heading{--glass-hue:166;--pool-hue:166;--ledger-ink:#186b5a}
-#payroll-panel .payroll-deduction-heading{--glass-hue:226;--pool-hue:226;--ledger-ink:#495595}
+#payroll-panel .payroll-deduction-heading{--glass-hue:348;--pool-hue:348;--ledger-ink:#9f3655}
 #payroll-panel .payroll-ledger-heading .payroll-ledger-pool{--glow-x:96%;--glow-y:18%;--glow-w:210px;--glow-h:100px;--glow-opacity:.70;--pool-sat:70%;--pool-light:68%;--glow-angle:-11deg}
 #payroll-panel .payroll-ledger-heading .payroll-ledger-reflection{--glow-x:40%;--glow-y:12%;--glow-w:150px;--glow-h:100px;--glow-opacity:.52}
 #payroll-panel .payroll-ledger-heading .payroll-ledger-count{color:var(--ledger-ink);padding:3px 6px;background:#ffffff80;border-radius:999px;font-weight:600}
@@ -360,3 +360,9 @@
 #payroll-panel .payroll-deduction-reminder[hidden]{display:none!important}
 #payroll-panel .payroll-prep-metric dd .payroll-rate-status{display:inline-block;max-width:100%;border-radius:999px;background:#def3ea;padding:4px 8px;color:#20765e;font-size:11px;font-weight:650;line-height:1.35}
 #payroll-panel .payroll-prep-metric dd .payroll-rate-status.payroll-prep-review{background:#fbefdb;color:#935b35}
+
+#payroll-panel .payroll-month-open[aria-busy=true] .payroll-month-icon::after{content:"";position:absolute;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:payrollMonthBusy .7s linear infinite}
+#payroll-panel .payroll-month-open[aria-busy=true] .payroll-month-icon{position:relative}
+#payroll-panel .payroll-month-open[aria-busy=true] .payroll-month-icon svg{visibility:hidden}
+@keyframes payrollMonthBusy{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#payroll-panel .payroll-month-open[aria-busy=true] .payroll-month-icon::after{animation:none}}

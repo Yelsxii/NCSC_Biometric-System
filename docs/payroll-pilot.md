@@ -66,6 +66,14 @@ Historical standard previews may display structurally valid registers with unres
 Source files and payroll records must stay outside Git; the archive is not a ledger,
 validated payroll or automatic Drive synchronization. The original files are not edited.
 
+Opening the archive warms the newest regular register in the background, after
+the list response. Validated register previews are reused in server memory for
+up to five minutes (at most four cached months); the actual workbook and
+supporting evidence contents must still match. Salary history and confirmation
+of new deductions are checked separately on every review or document request.
+The browser responses remain no-store. A cold register may still take longer
+while all source and evidence checks run.
+
 
 ## Salary verification and history
 
@@ -165,3 +173,20 @@ the classification hold. This is not independent confirmation of the GSIS
 billing category; the original label remains available in the register.
 Without line-level evidence, a Policy/EML classification hold remains. A
 conflicting tab, nonzero W entry or calculation issue still requires review.
+
+## Test a new deduction without changing real payroll
+
+From the repository root on Windows, generate the fictional QA workbook in
+the temporary directory:
+
+```powershell
+.\.venv\Scripts\python.exe -c "from pathlib import Path; import tempfile; from tests.test_payroll_preview import workbook_with_new_deduction; p=Path(tempfile.gettempdir())/'QA-Dynamic-Deduction.xlsx'; p.write_bytes(workbook_with_new_deduction()); print(p)"
+```
+
+Import it for October 2026 (do not copy it into the official payroll archive).
+Open QA EMPLOYEE (QA-001). Cooperative Loan should appear as a New deduction
+of 500.00; gross 33,705.00, deductions 4,250.00, net 29,455.00, and both
+cutoffs 14,727.50. View the Folio payslip before and after choosing the new
+deduction confirmation. The first preview must be held from printing/downloading,
+and the second must include the loan and be available for export. This is a
+fictional test only; do not submit an official payslip from it.

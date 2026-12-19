@@ -830,11 +830,13 @@ form.addEventListener("submit",async event=>{
 });
 async function reviewHistory(item,button){
   cancelPreview();clearPayrollToast();closeMenu();const serial=++generation,controller=new AbortController();pending=controller;const account=session;
+  const caption=button.querySelector(".payroll-month-type"),previousCaption=caption?.textContent;
+  if(caption)caption.textContent="Opening payroll…";
   button.disabled=true;button.setAttribute("aria-busy","true");
   try{const data=await api("/api/payroll/history/"+encodeURIComponent(item.id)+"/preview",{signal:controller.signal});
     if(serial===generation&&allowed()&&session===account){activeSource={data,id:item.id};render(data);}
   }catch(e){if(serial===generation&&e.name!=="AbortError"){warn(monthLabel(item.month)+": "+e.message);}}
-  finally{button.disabled=false;button.removeAttribute("aria-busy");if(serial===generation)pending=null;}
+  finally{if(caption)caption.textContent=previousCaption;button.disabled=false;button.removeAttribute("aria-busy");if(serial===generation)pending=null;}
 }
 q("payroll-import-open").addEventListener("click",()=>{if(!allowed())return;cancelPreview();clearPayrollToast();clearImport();closeMenu();importDialog.showModal();});
 for(const id of ["payroll-import-close","payroll-clear"])q(id).addEventListener("click",()=>importDialog.close());
