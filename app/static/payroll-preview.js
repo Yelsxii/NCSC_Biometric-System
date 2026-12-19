@@ -650,8 +650,10 @@ function renderPreparation(saved=false){
   if(!earnings.length)earnings.push(["Basic salary",fmt(row.basic)]);
   const pay=node("section",null,"payroll-prep-paycard");
   pay.append(node("h3","Payroll review"));
-  const total=node("div",null,"payroll-net-total");
-  total.append(node("span","Monthly net salary"),node("strong",fmt(row.net),"payroll-prep-match"));
+  const total=node("div",null,"live-kpi kpi-in payroll-net-total");
+  const netText=node("div",null,"kpi-text");
+  netText.append(node("small","Monthly net salary"),node("strong",fmt(row.net)));
+  total.append(netText);
   pay.append(total);
   const totals=[["Gross pay",fmt(row.gross)],["Total deductions",row.deductions==null?fmt(null):"−"+fmt(row.deductions)]];
   if(row.refund==null||Number(row.refund)!==0)totals.push(["Refund",fmt(row.refund)]);
@@ -665,7 +667,9 @@ function renderPreparation(saved=false){
     const share=net/gross*100;
     const split=node("div",null,"payroll-pay-split");
     const bar=node("div",null,"payroll-pay-bar"), fill=node("span");
-    bar.setAttribute("aria-hidden","true");fill.setAttribute("style","width:"+share+"%");bar.append(fill);
+    bar.setAttribute("aria-hidden","true");fill.setAttribute("style","--payroll-net-share:"+share+"%");
+    if(share===0)fill.setAttribute("data-empty","true");
+    bar.append(fill);
     const labels=node("div",null,"payroll-pay-share");
     labels.append(node("span","Net pay "+share.toFixed(1)+"%"),node("span","Deductions "+(100-share).toFixed(1)+"%"));
     split.append(bar,labels);pay.append(split);

@@ -191,6 +191,24 @@ test("Salary adjustment uses shared controls and animated net progress",()=>{
   assert.ok(dialog.querySelector(".app-dialog-footer"));
   assert.ok(preparation.querySelector(".leave-adjust-trigger"));
   const css=fs.readFileSync(path.join(__dirname,"../app/static/payroll-preview.css"),"utf8");
-  assert.match(css,/animation:payrollNetFill/);
+  assert.match(preparation.querySelector(".payroll-net-total").className,/live-kpi/);
+  assert.match(css,/animation:payrollNetFill 1\.8s/);
+  assert.match(css,/payroll-pay-bar>span:not\(\[data-empty=true\]\)::after/);
+  assert.match(css,/payroll-ledger-heading\{[^}]*background:transparent/);
   assert.match(css,/prefers-reduced-motion:reduce.*payroll-pay-bar/);
+});
+
+test("Progress tracks the exact balanced net amount, without a marker for zero net",()=>{
+  const {row,data,ctx,preparation}=setup();
+  ctx.openPreparation(row,data);
+  const fill=()=>preparation.querySelector(".payroll-pay-bar").querySelector("span");
+  assert.equal(fill().attrs.style,"--payroll-net-share:"+(Number(row.net)/Number(row.gross)*100)+"%");
+  row.net="0.00";row.deductions=row.gross;
+  ctx.openPreparation(row,data);
+  assert.equal(fill().attrs.style,"--payroll-net-share:0%");
+  assert.equal(fill().attrs["data-empty"],"true");
+  row.net=row.gross;row.deductions="0.00";
+  ctx.openPreparation(row,data);
+  assert.equal(fill().attrs.style,"--payroll-net-share:100%");
+  assert.equal(fill().attrs["data-empty"],undefined);
 });
