@@ -70,6 +70,8 @@ def attach_history(result):
 
 def salary_router(require_payroll, require_csrf):
     router = APIRouter()
+    from app.payroll_slip import payroll_slip_router
+    router.include_router(payroll_slip_router(require_payroll, require_csrf, attach_history))
 
     @router.post("/api/payroll/salary-history")
     def record_change(change: SalaryChange, request: Request, user: dict = Depends(require_payroll)):

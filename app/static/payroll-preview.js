@@ -9,6 +9,7 @@ const menu=q("payroll-action-menu"),carousel=q("payroll-history-cards"),jump=q("
 const jumpControl=initializeDirectorySelect({selectId:"payroll-jump-select",prefix:"payroll-jump",labelId:"payroll-jump-label",fallback:"Go to month"});
 const yearControl=initializeDirectorySelect({selectId:"payroll-year-select",prefix:"payroll-year",labelId:"payroll-year-label",fallback:"Year"});
 let selectedYear="";
+let activeSource=null;
 let generation=0,pending=null,archiveGeneration=0,archivePending=null,activeFeedback=null,history=[],menuTrigger=null,menuItem=null;
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
 const fmt=value=>value==null?"For verification":Number(value).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
@@ -74,19 +75,19 @@ back.setAttribute("aria-label","Close payroll slip preview");
 frame.title="Printable payroll slip";
 downloadButton.setAttribute("aria-label","Download payroll slip as PDF");
 const fields=detailPage.querySelector(".preview-fields"),settings=detailPage.querySelector(".preview-controls");
-function setting(label,value){
-  const field=node("div",null,"preview-category-field");
-  field.append(node("span",label),node("output",value,"preview-category-value"));
-  return field;
-}
-fields.replaceChildren(setting("Paper Size","A4 · Portrait"),setting("Template margins","20 mm left/right · 10 mm top/bottom"),
-  node("p","Print at actual size (100%). Select A4, margins None, background graphics on, and headers/footers off.","payroll-print-guide"));
+const paperSelect=q("payroll-slip-preview-paper");
+fields.replaceChildren(paperSelect.closest("label"));
+paperSelect.value="a4";
+const loading=node("div",null,"admin-aja-loading");loading.id="payroll-slip-loading";
+loading.append(node("span"),document.createTextNode("Preparing document…"));
+loading.setAttribute("role","status");loading.hidden=true;stage.prepend(loading);
 const holdMessage=node("p",null,"payroll-print-hold");
 holdMessage.hidden=true;holdMessage.setAttribute("role","status");
 const body=node("div",null,"payroll-slip-admin");body.id="payroll-detail-content";
 settings.append(holdMessage,body);
-const paperWidth=210/25.4*96,standardHeight=297/25.4*96;
-let selected=null,slipReady=false,exporting=false,zoomMode="fit",zoomScale=1,paperHeight=standardHeight;
+const standardWidth=210/25.4*96,standardHeight=297/25.4*96;
+let selected=null,slipReady=false,exporting=false,zoomMode="fit",zoomScale=1,paperWidth=standardWidth,paperHeight=standardHeight;
+let slipSequence=0,slipController=null,slipPdf=null;
 function updateSlipZoom(){
   if(!selected||!detailPage.open)return;
   if(zoomMode==="fit"){
@@ -94,9 +95,8 @@ function updateSlipZoom(){
   }
   canvas.style.width=paperWidth*zoomScale+"px";
   canvas.style.height=paperHeight*zoomScale+"px";
-  frame.style.width=paperWidth+"px";
-  frame.style.height=paperHeight+"px";
-  frame.style.transform="scale("+zoomScale+")";
+  frame.style.width=paperWidth*zoomScale+"px";
+  frame.style.height=paperHeight*zoomScale+"px";
   zoomValue.textContent=Math.round(zoomScale*100)+"%";
   zoomFit.setAttribute("aria-pressed",String(zoomMode==="fit"));
   zoomOut.disabled=zoomScale<=.15;
@@ -116,11 +116,14 @@ function syncSlipActions(){
   const hold=selected?.hold||"";
   holdMessage.textContent=hold;
   holdMessage.hidden=!hold;
-  printButton.disabled=!selected||!slipReady||Boolean(hold)||exporting;
+  printButton.disabled=!selected||!slipReady||!slipPdf||Boolean(hold)||exporting;
   downloadButton.disabled=printButton.disabled;
 }
+function cancelSlip(){
+  slipSequence++;slipController?.abort();slipController=null;slipReady=false;slipPdf=null;
+}
 function emptySlip(){
-  slipReady=false;exporting=false;paperHeight=standardHeight;body.replaceChildren();
+  cancelSlip();exporting=false;paperWidth=standardWidth;paperHeight=standardHeight;loading.hidden=true;body.replaceChildren();
   title.textContent="Payroll slip";period.textContent="";
   frame.removeAttribute("srcdoc");frame.hidden=true;canvas.hidden=true;q("payroll-slip-zoom-controls").hidden=true;
   downloadButton.removeAttribute("aria-busy");syncSlipActions();
@@ -140,74 +143,66 @@ function backToRegister(){
 back.addEventListener("click",backToRegister);
 detailPage.addEventListener("cancel",event=>{event.preventDefault();backToRegister();});
 detailPage.addEventListener("close",()=>{if(!detailPage.open&&selected)backToRegister();});
+function slipFailure(error,current,serial){
+  if(current!==selected||serial!==slipSequence||!allowed())return;
+  loading.hidden=true;slipReady=false;slipPdf=null;frame.hidden=true;canvas.hidden=true;
+  current.hold="Could not prepare the payroll slip.";
+  syncSlipActions();warn(current.hold+" "+error.message,detailPage);
+}
+async function requestSlip(){
+  if(!selected||!allowed()||!detailPage.open)return;
+  const current=selected,source=activeSource;
+  cancelSlip();const serial=slipSequence,controller=new AbortController();slipController=controller;
+  const valid=()=>current===selected&&serial===slipSequence&&allowed()&&detailPage.open;
+  current.hold="";frame.hidden=true;canvas.hidden=true;loading.hidden=false;
+  q("payroll-slip-zoom-controls").hidden=true;
+  syncSlipActions();
+  try{
+    if(!source||source.data!==current.data||!current.data.sha256)throw new Error("Reopen the monthly payroll register.");
+    const payload=new FormData();
+    for(const [key,value] of Object.entries({employee_no:current.row.employee_no,month:current.data.month,sha256:current.data.sha256,paper:paperSelect.value}))payload.append(key,value);
+    if(source.id)payload.append("source_id",source.id);
+    else payload.append("file",source.file);
+    const preview=await api("/api/payroll/slip",{method:"POST",body:payload,signal:controller.signal});
+    if(!valid())return;
+    if(![preview.width,preview.height,preview.paper_width,preview.paper_height].every(v=>Number.isFinite(v)&&v>0&&v<10000)||typeof preview.svg!=="string")throw new Error("Invalid document dimensions.");
+    current.hold=preview.hold||"";
+    slipPdf=preview.pdf||null;
+    paperWidth=preview.width*96/72;paperHeight=preview.height*96/72;
+    frame.srcdoc=slipFrameDocument(preview,serial,paperSelect.value);
+    updateSlipZoom();syncSlipActions();
+  }catch(e){if(valid()&&e.name!=="AbortError")slipFailure(e,current,serial);}
+  finally{if(serial===slipSequence)slipController=null;}
+}
+paperSelect.addEventListener("change",()=>{zoomMode="fit";void requestSlip();});
 frame.addEventListener("load",async ()=>{
-  const current=selected,doc=frame.contentDocument;
-  if(!current||!doc?.querySelector(".pay-paper"))return;
+  const current=selected,doc=frame.contentDocument,serial=slipSequence;
+  if(!current||doc?.body?.dataset.slip!==String(serial))return;
   try{
     await doc.fonts?.ready;
-    const seal=doc.querySelector(".slip-letterhead img");
-    await seal.decode();
-    if(!seal.naturalWidth)throw new Error("Seal unavailable.");
-    if(current!==selected||doc!==frame.contentDocument||!allowed())return;
-    frame.hidden=false;canvas.hidden=false;q("payroll-slip-zoom-controls").hidden=false;
-    const paper=doc.querySelector(".pay-paper"),slip=doc.querySelector(".pay-slip");
-    paperHeight=Math.max(standardHeight,paper.getBoundingClientRect().height);
-    if(slip.getBoundingClientRect().bottom>standardHeight-10/25.4*96+1){
-      current.hold="This payslip exceeds the original A4 print area. Review the source layout.";
-    }
+    const seal=new Image();seal.src="/static/images/payroll-slip-seal.webp?v=2";await seal.decode();
+    if(current!==selected||serial!==slipSequence||doc!==frame.contentDocument||!allowed()||!detailPage.open)return;
+    loading.hidden=true;frame.hidden=false;canvas.hidden=false;
+    q("payroll-slip-zoom-controls").hidden=false;
     slipReady=true;updateSlipZoom();syncSlipActions();
-  }catch(e){
-    if(current===selected&&allowed()){
-      current.hold="The original payslip seal or document could not be loaded.";
-      syncSlipActions();warn(current.hold,detailPage);
-    }
-  }
+  }catch(e){slipFailure(e,current,serial);}
 });
 printButton.addEventListener("click",()=>{
   if(printButton.disabled||!allowed()||!detailPage.open)return;
   frame.contentWindow.focus();frame.contentWindow.print();
 });
-function loadSlipPdf(){
-  const win=frame.contentWindow,doc=frame.contentDocument;
-  if(typeof win.html2pdf==="function")return Promise.resolve(win.html2pdf);
-  return new Promise((resolve,reject)=>{
-    const script=doc.createElement("script");
-    script.src="/static/vendor/html2pdf.bundle.min.js";
-    script.onload=()=>typeof win.html2pdf==="function"?resolve(win.html2pdf):reject(new Error("PDF renderer unavailable."));
-    script.onerror=()=>reject(new Error("PDF renderer unavailable."));
-    doc.head.append(script);
-  });
-}
-downloadButton.addEventListener("click",async ()=>{
+downloadButton.addEventListener("click",()=>{
   if(downloadButton.disabled||!allowed()||!detailPage.open)return;
-  const current=selected,doc=frame.contentDocument;
+  const current=selected;
   exporting=true;downloadButton.setAttribute("aria-busy","true");syncSlipActions();
   try{
-    const renderPdf=await loadSlipPdf();
-    if(current!==selected||doc!==frame.contentDocument||!allowed())return;
-    const options={margin:0,html2canvas:{scale:2,backgroundColor:"#fff",useCORS:true,logging:false},
-      jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},image:{type:"png"}};
-    const worker=renderPdf().set(options).from(doc.querySelector(".pay-paper")).toContainer();
-    const clone=await worker.get("container"),overlay=clone.parentElement;
-    let source;
-    try{source=await worker.toCanvas().get("canvas");}
-    finally{if(overlay?.isConnected)overlay.remove();}
-    if(current!==selected||doc!==frame.contentDocument||!allowed())return;
-    // Match A4 exactly and avoid rounding into an extra blank page.
-    const page=doc.createElement("canvas");
-    page.width=1680;page.height=2375;
-    const ctx=page.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,page.width,page.height);
-    ctx.drawImage(source,0,0,page.width,page.height);
-    const pdf=await renderPdf().set(options).from(page,"canvas").toPdf().get("pdf");
-    if(current!==selected||doc!==frame.contentDocument||!allowed())return;
-    if(pdf.internal.getNumberOfPages()!==1)throw new Error("The PDF did not fit the original A4 page.");
+    const bytes=Uint8Array.from(atob(slipPdf),char=>char.charCodeAt(0));
+    const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
     const safeName=String(current.row.name).replace(/[^a-z0-9 ,._-]/gi,"").trim()||"Employee";
-    pdf.save("Payroll slip - "+safeName+" - "+current.data.month+".pdf");
-  }catch(e){
-    if(current===selected&&allowed())warn("PDF download failed. "+e.message,detailPage);
-  }finally{
-    if(current===selected){exporting=false;downloadButton.removeAttribute("aria-busy");syncSlipActions();}
-  }
+    const a=node("a");a.href=url;a.download="Payroll slip - "+safeName+" - "+current.data.month+".pdf";
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(e){warn("PDF download failed. "+e.message,detailPage);}
+  finally{exporting=false;downloadButton.removeAttribute("aria-busy");syncSlipActions();}
 });
 
 // Payroll alerts stay in the shared bottom-right toast.
@@ -236,7 +231,7 @@ importDialog.addEventListener("close",()=>{
   if(!importDialog.open&&popup.parentNode===importDialog)clearPayrollToast();
 });
 function clearPreview(){
-  clearPayrollToast();
+  activeSource=null;clearPayrollToast();
   selected=null;
   emptySlip();
   if(detailPage.open)detailPage.close();
@@ -495,142 +490,15 @@ function employeeIdentity(row,full=false){
   return identity;
 }
 
-function hasValue(value){
-  return value==null||value===""||Number(value)!==0;
-}
-function slipEscape(value){
-  return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
-function slipCents(value){
-  if(value==null||String(value).trim()==="")return null;
-  const cents=Math.round(Number(value)*100);
-  return Number.isSafeInteger(cents)?cents:null;
-}
-function slipMoney(value,blank=false,placeholder=null,currency=true){
-  if(placeholder)return String(placeholder);
-  if(blank)return "";
-  if(slipCents(value)==null)return "For verification";
-  return currency?fmt(value):Number(value).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
-}
-function slipMoneyWords(value){
-  const cents=slipCents(value);
-  if(cents==null)return "For verification";
-  const small=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"];
-  const tens=["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"];
-  function words(n){
-    if(n<20)return small[n];
-    if(n<100)return tens[Math.floor(n/10)]+(n%10?"-"+words(n%10):"");
-    if(n<1000)return words(Math.floor(n/100))+" hundred"+(n%100?" "+words(n%100):"");
-    for(const [size,label] of [[1e12,"trillion"],[1e9,"billion"],[1e6,"million"],[1000,"thousand"]]){
-      if(n>=size)return words(Math.floor(n/size))+" "+label+(n%size?" "+words(n%size):"");
-    }
-  }
-  const absolute=Math.abs(cents),pesos=Math.floor(absolute/100),coins=absolute%100;
-  const text=(cents<0?"minus ":"")+words(pesos)+" Philippine "+(pesos===1?"peso":"pesos")+
-    (coins?" and "+words(coins)+" "+(coins===1?"centavo":"centavos"):"");
-  return text[0].toUpperCase()+text.slice(1);
-}
-function slipPeriod(month){
-  const [year,mon]=month.split("-").map(Number);
-  const days=new Date(Date.UTC(year,mon,0)).getUTCDate();
-  const label=new Intl.DateTimeFormat("en-US",{month:"long",timeZone:"UTC"}).format(new Date(Date.UTC(year,mon-1,1)));
-  return label+" 1-"+days+", "+year;
-}
-function slipKey(label){return String(label||"").toLowerCase().replace(/[^a-z0-9]/g,"");}
-function slipEarnings(row){
-  const fields=[["Basic Salary:",0],["LWOP",1],["Adjusted salary",2],["P.E.R.A.:",5],["Representation Allowance:",3],["Travel Allowance:",4]];
-  return fields.flatMap(([label,i])=>{
-    const value=i===0?row.basic:row.earnings[i],item=row.workbook_items?.[i];
-    if((i===1||i===2)&&!hasValue(value))return [];
-    return [[label,slipMoney(value,i!==0&&Boolean(item?.blank),item?.placeholder)]];
-  });
-}
-function slipDeductions(row){
-  const labels={birtax:"BIR Tax:",gsisrlip:"GSIS-RLIP",gsisloanmpl:"GSIS Loan (MPL)",gsiscpl:"GSIS Loan (CPL)",
-    gsisloancpl:"GSIS Loan (CPL)",gsismpllite:"GSIS MPL LITE",philhealth:"PhilHealth",pagibig:"PagIBIG",
-    pagibigmp2:"PagIBIG MP2",pagibigloanmpl:"PagIBIG Loan (MPL)",pagibigloancalamity:"PagIBIG Loan (Calamity)"};
-  const required=new Set(["birtax","gsisrlip","philhealth","pagibig"]);
-  const result=[];
-  for(const item of row.deduction_items){
-    const key=slipKey(item.label);
-    if(!required.has(key)&&(item.blank||(!item.placeholder&&!hasValue(item.amount))))continue;
-    // Keep Policy vs EML explicit until the source classification is confirmed.
-    const label=item.classification_pending?item.label:(item.template_label||labels[key]||item.label);
-    result.push([label,slipMoney(item.amount,Boolean(item.blank),item.placeholder)]);
-  }
-  return result;
-}
-function slipHold(row,data){
-  if(data.unresolved_amounts||data.warnings?.length)return "Check the payroll register before printing or downloading.";
-  if(row.issues?.length||row.deduction_items.some(item=>item.classification_pending))return "Resolve the employee's review items before printing or downloading.";
-  if([row.basic,row.gross,row.deductions,row.net,row.first,row.second].some(value=>slipCents(value)==null))return "Verify the saved payroll amounts before printing or downloading.";
-  return "";
-}
-function slipDocument(row,data){
-  const e=slipEscape;
-  const line=([label,value],cls="")=>`<tr class="${cls}"><td>${e(label)}</td><td class="money">${e(value)}</td></tr>`;
-  const info=[["NAME OF EMPLOYEE:",row.name],["EMPLOYEE NO:",row.employee_no],["POSITION:",row.position],
-    ["PAY PERIOD:",slipPeriod(data.month)],["Salary Grade:",row.sg??"For verification"],["Step:",row.step??"For verification"]];
-  const earnings=slipEarnings(row),deductions=slipDeductions(row);
-  const extra=[];
-  if(hasValue(row.refund))extra.push(["Refund",slipMoney(row.refund)]);
-  if(row.due!==undefined&&row.due!==row.net)extra.push(["Net amount due",slipMoney(row.due)]);
+function slipFrameDocument(preview,serial,paper){
+  const size=paper==="folio"?"8.5in 13in":"A4 portrait";
+  // No canvas or screenshot: the same point-based geometry is used in the PDF.
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Payroll slip</title><style>
-  @page{size:A4 portrait;margin:0}
-  html,body{margin:0;padding:0;background:#fff;color:#000}
-  *{box-sizing:border-box}
-  .pay-paper{position:relative;width:210mm;min-height:297mm;padding:16.6mm 20mm 10mm 43.3mm;background:#fff;
-    font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif;font-size:9.75pt;line-height:1.17;
-    -webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .pay-slip{width:114mm;border:1.5pt solid #000;min-width:0;break-inside:avoid}
-  .slip-letterhead{min-height:27.8mm;display:grid;grid-template-columns:25% 75%;align-items:center;
-    background:#2f5496;color:#fff;text-align:center;font-weight:700;padding:2pt 2pt 1pt}
-  .slip-letterhead img{width:65.25pt;height:65.25pt;object-fit:contain;justify-self:center}
-  .slip-header-text{min-width:0;display:flex;flex-direction:column;gap:2pt}
-  .slip-republic{font-size:10.72pt;margin-bottom:3pt}
-  .slip-agency{font-size:9.75pt;line-height:1.22}
-  .slip-address{font-size:9.75pt;margin-top:2pt;line-height:1.2}
-  .slip-title{font-size:12.67pt;line-height:1.15;margin:0}
-  table{border-collapse:collapse;width:100%;table-layout:fixed}
-  td{padding:1pt 2pt;vertical-align:middle;overflow-wrap:anywhere}
-  .slip-info{margin-top:9.75pt}
-  .slip-info td:first-child{width:33.3%}
-  .slip-info td:nth-child(2){font-weight:700}
-  .slip-info tr{height:15pt}
-  .slip-info tr:nth-child(2),.slip-info tr:last-child{height:12.75pt}
-  .slip-band{margin:0;background:#1d3795;color:#fff;font-size:9.75pt;line-height:15.75pt;text-align:center;font-weight:700}
-  .slip-values{margin-top:8.25pt}
-  .slip-values td:first-child{width:74.7%}
-  .slip-values tr{height:15.75pt}
-  .slip-values .money{border-left:.75pt solid #b7b7b7;text-align:right;white-space:normal;padding-right:5.5pt;
-    font-variant-numeric:tabular-nums}
-  .slip-values .total{font-weight:700}
-  .slip-values .total td{padding-top:7.5pt;padding-bottom:7.5pt}
-  .slip-deductions{margin-top:3pt}
-  .slip-net{display:grid;grid-template-columns:74.7% 25.3%;align-items:center;min-height:18pt;padding:1pt 2pt}
-  .slip-words{font-size:6.82pt;text-align:center;padding:0 2pt}
-  .slip-net-amount{font-size:13.65pt;text-align:right;line-height:1.15;padding-right:3.5pt;overflow-wrap:anywhere}
-  .slip-cutoffs{font-size:10.72pt;margin:0}
-  .slip-cutoffs tr{height:15pt}
-  .slip-cutoffs td:last-child{border-left:0}
-  .slip-adjustments{margin-top:0}
-  @media print{html,body{width:210mm}.pay-paper{min-height:296.8mm}}
-  </style></head><body><main class="pay-paper"><article class="pay-slip" aria-label="Payroll slip">
-  <header class="slip-letterhead"><img src="/static/images/payroll-slip-seal.webp" alt="NCSC seal">
-  <div class="slip-header-text"><div class="slip-republic">Republic of the Philippines</div>
-  <div class="slip-agency">NATIONAL COMMISSION OF SENIOR CITIZENS<br>REGION I</div>
-  <div class="slip-address">2nd Floor Shania Tower, City of San Fernando, La Union</div>
-  <h1 class="slip-title">PAYROLL SLIP</h1></div></header>
-  <table class="slip-info" aria-label="Employee information"><tbody>${info.map(([label,value])=>`<tr><td>${e(label)}</td><td>${e(value)}</td></tr>`).join("")}</tbody></table>
-  <h2 class="slip-band">EARNINGS</h2><table class="slip-values" aria-label="Earnings"><tbody>
-  ${earnings.map(item=>line(item)).join("")}${line(["GROSS COMPENSATIONS:",slipMoney(row.gross)],"total")}</tbody></table>
-  <h2 class="slip-band">DEDUCTIONS</h2><table class="slip-values slip-deductions" aria-label="Deductions"><tbody>
-  ${deductions.map(item=>line(item)).join("")}${line(["TOTAL DEDUCTIONS",slipMoney(row.deductions)],"total")}</tbody></table>
-  <h2 class="slip-band">NET SALARY</h2><div class="slip-net"><span class="slip-words">${e(slipMoneyWords(row.net))}</span><strong class="slip-net-amount">${e(slipMoney(row.net))}</strong></div>
-  ${extra.length?`<table class="slip-values slip-adjustments" aria-label="Other payment amounts"><tbody>${extra.map(item=>line(item)).join("")}</tbody></table>`:""}
-  <table class="slip-values slip-cutoffs" aria-label="Payment distribution"><tbody>
-  ${line(["1st Half Pay:",slipMoney(row.first,false,null,false)])}${line(["2nd Half Pay:",slipMoney(row.second,false,null,false)])}</tbody></table>
-  </article></main></body></html>`;
+    @page{size:${size};margin:0}
+    html,body{margin:0;padding:0;background:#fff;width:100%;height:100%;overflow:hidden}
+    svg{display:block;width:100%;height:100%;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+    @media print{html,body,svg{width:${preview.paper_width}pt;height:${preview.paper_height-.05}pt}}
+    </style></head><body data-slip="${serial}">${preview.svg}</body></html>`;
 }
 
 // Keep the original diagnostic text in the API. Use field names in the review toast.
@@ -650,11 +518,11 @@ function details(row,data,saved=false){
   if(!allowed())return;
   if(!saved){
     selected={row,data,index:data.rows.indexOf(row),top:registerScroll.scrollTop,left:registerScroll.scrollLeft};
-    zoomMode="fit";
+    zoomMode="fit";paperSelect.value="a4";
   }
   if(!selected)return;
   // Continue to use the register's saved values, even after a salary history entry.
-  selected.hold=slipHold(row,data);
+  selected.hold="";
   clearPayrollToast();
   title.textContent=row.name;
   period.textContent=monthLabel(data.month);
@@ -664,12 +532,9 @@ function details(row,data,saved=false){
     body.append(actions,salaryPanel(row,data,actions));
     if(saved)actions.querySelector('[role="status"]').textContent="Salary record saved.";
   }
-  slipReady=false;
-  frame.hidden=false;canvas.hidden=false;q("payroll-slip-zoom-controls").hidden=false;
-  frame.srcdoc=slipDocument(row,data);
   if(!detailPage.open)detailPage.showModal();
   stage.scrollTop=0;stage.scrollLeft=0;
-  updateSlipZoom();syncSlipActions();
+  void requestSlip();
   const target=saved?body.querySelector("button"):title;
   (target||back).focus({preventScroll:true});
   const alerts=(row.review_details??row.issues).map(reviewMessage);
@@ -715,7 +580,7 @@ form.addEventListener("submit",async event=>{
   cancelPreview();const serial=++generation,controller=new AbortController();pending=controller;clearPayrollToast();
   const button=q("payroll-preview-submit");button.disabled=true;button.setAttribute("aria-busy","true");const feedback=beginActionFeedback(button,"Checking payroll…","Review ready");activeFeedback=feedback;
   try{const data=await api("/api/payroll/preview",{method:"POST",body:payload,signal:controller.signal});
-    if(serial!==generation||!allowed())return;await feedback.success();if(serial!==generation||!allowed())return;pending=null;importDialog.close();render(data);
+    if(serial!==generation||!allowed())return;await feedback.success();if(serial!==generation||!allowed())return;pending=null;importDialog.close();activeSource={data,file:payload.get("file")};render(data);
   }catch(e){if(serial===generation&&e.name!=="AbortError"){warn(e.message,importDialog);}}
   finally{feedback.reset();if(activeFeedback===feedback)activeFeedback=null;if(serial===generation){pending=null;clearFeedback();}}
 });
@@ -723,7 +588,7 @@ async function reviewHistory(item,button){
   cancelPreview();clearPayrollToast();closeMenu();const serial=++generation,controller=new AbortController();pending=controller;const account=session;
   button.disabled=true;button.setAttribute("aria-busy","true");
   try{const data=await api("/api/payroll/history/"+encodeURIComponent(item.id)+"/preview",{signal:controller.signal});
-    if(serial===generation&&allowed()&&session===account)render(data);
+    if(serial===generation&&allowed()&&session===account){activeSource={data,id:item.id};render(data);}
   }catch(e){if(serial===generation&&e.name!=="AbortError"){warn(monthLabel(item.month)+": "+e.message);}}
   finally{button.disabled=false;button.removeAttribute("aria-busy");if(serial===generation)pending=null;}
 }

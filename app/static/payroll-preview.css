@@ -190,7 +190,9 @@
   background:#fff;transform-origin:top left;
 }
 #payroll-slip-preview-frame[hidden],#payroll-slip-paper-canvas[hidden]{display:none}
-#payroll-detail .payroll-print-guide,#payroll-detail .payroll-print-hold{
+#payroll-slip-loading[hidden]{display:none!important}
+#payroll-slip-loading{min-height:100%}
+#payroll-detail .payroll-print-hold{
   margin:0;color:#526b8c;font-size:11px;line-height:1.5;
 }
 #payroll-detail .payroll-print-hold{color:#8b4550}
