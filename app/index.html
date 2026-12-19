@@ -18,13 +18,13 @@
   <script src="/static/picker-position.js?v=1-downward-first" defer></script>
   <script src="/static/action-feedback.js?v=4-inline-decline" defer></script>
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
-  <script src="/static/app.js?v=employees-157-shared-select" defer></script>
+  <script src="/static/app.js?v=employees-158-month-picker-label" defer></script>
   <link rel="stylesheet" href="/static/work-calendar.css?v=27-shared-refresh">
   <script src="/static/work-calendar.js?v=19-responsive-filing" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=285-calendar-picker-host" defer></script>
   <link rel="stylesheet" href="/static/payroll-preview.css?v=50-payroll-shared-highlight">
-  <script src="/static/payroll-preview.js?v=46-payroll-no-tooltip" defer></script>
+  <script src="/static/payroll-preview.js?v=47-payroll-plain-confirmation" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -96,7 +96,7 @@
 
       <dialog id="attendance-month-picker" class="attendance-month-picker" aria-labelledby="month-picker-title">
         <div class="month-picker-heading"><span id="month-picker-title">Reporting month</span></div>
-        <div class="month-picker-year"><button type="button" id="month-year-prev" aria-label="Previous year">â€¹</button><button type="button" id="month-year-trigger" aria-expanded="false" aria-controls="month-year-grid" aria-label="Choose year" title="Double-click to choose year"><span id="month-year-value"></span></button><button type="button" id="month-year-next" aria-label="Next year">â€º</button></div>
+        <div class="month-picker-year"><button type="button" id="month-year-prev" aria-label="Previous year">&#8249;</button><button type="button" id="month-year-trigger" aria-expanded="false" aria-controls="month-year-grid" aria-label="Choose year" title="Double-click to choose year"><span id="month-year-value"></span></button><button type="button" id="month-year-next" aria-label="Next year">&#8250;</button></div>
         <div class="month-picker-grid" id="month-picker-grid" role="group" aria-label="Choose month"></div>
         <div class="month-picker-grid" id="month-year-grid" role="group" aria-label="Choose year" hidden></div>
       </dialog>

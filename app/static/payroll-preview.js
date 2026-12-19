@@ -708,7 +708,7 @@ function renderPreparation(saved=false){
     const visual=node("span",null,"admin-aja-check-visual");visual.setAttribute("aria-hidden","true");
     visual.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m5 10 3.2 3.2L15 6.4" pathLength="1"/></svg>';
     checkbox.addEventListener("change",()=>{row.new_deductions_confirmed=checkbox.checked;});
-    confirm.append(checkbox,visual,node("span","I checked the new deduction column"+(newColumns.length===1?"":"s")+" ("+newColumns.map(x=>x.label+" · "+x.cell).join(", ")+") against Accounting's workbook."));
+    confirm.append(checkbox,visual,node("span","I have verified the new deductions against Accounting's workbook."));
     pay.append(confirm);
   }
   // Preserve actionable hold reasons without taking over the entire page.

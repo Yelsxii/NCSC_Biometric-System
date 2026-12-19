@@ -120,7 +120,7 @@ class PayrollSlipTests(unittest.TestCase):
         data = preview_payroll(workbook_with_new_deduction(), "2026-10")
         row = data["rows"][0]
         pending = render_slip(row, data, "folio")
-        self.assertIn("new deduction columns", pending["hold"])
+        self.assertIn("new deductions", pending["hold"])
         self.assertIsNone(pending["pdf"])
         self.assertIn("Cooperative Loan", "".join(ET.fromstring(pending["svg"]).itertext()))
         confirmed = render_slip(row, data, "folio", new_deductions_confirmed=True)

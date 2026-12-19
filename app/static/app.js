@@ -1739,6 +1739,7 @@ function initializeAttendanceMonthPicker(){
   }
   document.querySelectorAll('[data-month-target]').forEach(b=>b.addEventListener('click',()=>{
     target=b.dataset.monthTarget;anchor=b;year=Number(($(target).value||currentMonth()).slice(0,4));
+    $('month-picker-title').textContent=target==='payroll-month'?'Payroll month':'Reporting month';
     yearMode=false;render();anchor.setAttribute('aria-expanded','true');dialog.showModal();position();
     focusGrid(grid);
   }));

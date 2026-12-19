@@ -165,7 +165,7 @@ def hold_reason(row, data, new_deductions_confirmed=False):
     if row.get("issues") or any(item.get("classification_pending") for item in row["deduction_items"]):
         return "Resolve the employee's review items before printing or downloading."
     if row.get("new_deduction_columns") and not new_deductions_confirmed:
-        return "Confirm the new deduction columns against Accounting's workbook before printing or downloading."
+        return "Confirm the new deductions against Accounting's workbook before printing or downloading."
     if any(cents(row.get(key)) is None for key in ("basic", "gross", "deductions", "net", "first", "second")):
         return "Verify the saved payroll amounts before printing or downloading."
     return ""

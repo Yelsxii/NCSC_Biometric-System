@@ -122,7 +122,8 @@ test("New workbook deduction is flagged for source confirmation and zero entries
   const ledgerRows=preparation.all().filter(el=>el.className.split(" ").includes("payroll-ledger-row"));
   assert.ok(ledgerRows.some(el=>el.textContent.includes("Cooperative Loan")));
   assert.ok(ledgerRows.every(el=>!("title" in el.attrs)));
-  assert.match(preparation.textContent,/checked the new deduction column.*AD16/);
+  assert.match(preparation.textContent,/I have verified the new deductions against Accounting's workbook\./);
+  assert.doesNotMatch(preparation.textContent,/AD16/);
   const confirm=preparation.querySelector(".payroll-prep-paycard").querySelector(".payroll-new-confirm");
   const pay=preparation.querySelector(".payroll-prep-paycard");
   assert.ok(pay.children.indexOf(confirm)>pay.children.indexOf(pay.querySelector(".payroll-cutoff-section")));
@@ -299,4 +300,12 @@ test("Each employee review starts at the aligned scroll origin; zero rows remain
   const css=fs.readFileSync(path.join(__dirname,"../app/static/payroll-preview.css"),"utf8");
   assert.doesNotMatch(css,/payroll-prep-paycard[^\n]*position:sticky/);
   assert.match(css,/payroll-prep-left\{[^}]*overflow-y:auto/);
+});
+
+test("Shared month picker uses encoding-safe year navigation labels",()=>{
+  const html=fs.readFileSync(path.join(__dirname,"../app/index.html"),"utf8");
+  const app=fs.readFileSync(path.join(__dirname,"../app/static/app.js"),"utf8");
+  assert.match(html,/id="month-year-prev" aria-label="Previous year">&#8249;<\/button>/);
+  assert.match(html,/id="month-year-next" aria-label="Next year">&#8250;<\/button>/);
+  assert.ok(app.includes("target==='payroll-month'?'Payroll month':'Reporting month'"));
 });
