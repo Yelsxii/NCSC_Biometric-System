@@ -45,13 +45,19 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(rule('.intern-values .intern-unit'),/display:inline/);
   assert.match(rule('.intern-values small'),/font-size:10\.5px/);
   assert.match(rule('.intern-values strong'),/font-size:14px/);
+  const emphasis=rule('.intern-values>div:has(>strong.insight-blue)');
+  assert.match(emphasis,/background:#e0ecfd;box-shadow:0 0 0 4px #e0ecfd/);
+  assert.doesNotMatch(emphasis,/font-size|padding:|margin:|width:|height:/);
+  const adjust=rule('.intern-header .intern-edit');
+  assert.match(adjust,/width:25px;height:25px/);
+  assert.match(adjust,/background:#dce8fa;color:#244b86/);
   assert.match(rule('.intern-estimate strong'),/font-size:12px/);
   assert.match(controls,/id="offset-assessment-open" class="profile-new-trigger"[^>]*>[\s\S]*?<span>Offset<\/span>/);
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-275-shared-offset/);
-  assert.match(html,/attendance-insights\.css\?v=6-attendance-polish/);
-  assert.match(html,/attendance-insights\.js\?v=6-attendance-polish/);
+  assert.match(html,/attendance-insights\.css\?v=7-internship-emphasis/);
+  assert.match(html,/attendance-insights\.js\?v=7-internship-emphasis/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});

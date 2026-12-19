@@ -97,6 +97,11 @@
   align-items:center;gap:14px;flex:0 1 auto;min-width:0;margin:0
 }
 .intern-values>div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+/* Emphasize the remaining target without changing typography, grid width
+   or alignment. The outer shadow paints a padded chip without reflow. */
+.intern-values>div:has(>strong.insight-blue){
+  border-radius:4px;background:#e0ecfd;box-shadow:0 0 0 4px #e0ecfd
+}
 .intern-values small{display:block;color:#586d85;font-size:10.5px;line-height:1.2;white-space:nowrap}
 .intern-values strong{
   display:block;color:#20375f;font-size:14px;line-height:1.2;
@@ -117,11 +122,11 @@
 .intern-header .intern-edit{
   display:inline-flex;align-items:center;justify-content:center;flex:none;
   width:25px;height:25px;min-height:25px;padding:0;margin:0;
-  border:1px solid #d4e1f0;border-radius:7px;background:#e9f1fb;color:#315b98;
-  cursor:pointer;transition:background .18s,color .18s
+  border:1px solid #b9cdeb;border-radius:7px;background:#dce8fa;color:#244b86;
+  cursor:pointer;transition:background .18s,color .18s,border-color .18s
 }
 .intern-header .intern-edit svg{width:13px;height:13px;flex:none}
-.intern-header .intern-edit:is(:hover,:focus-visible){background:#dce9f8;color:#244b86}
+.intern-header .intern-edit:is(:hover,:focus-visible){background:#c6dbfa;border-color:#8eafe0;color:#174b9d}
 .intern-header .intern-edit:focus-visible{outline:2px solid #6385bd;outline-offset:1px}
 .workspace .attendance-sheet .sheet-toolbar{padding:8px 0 9px}
 @media(max-width:560px){
