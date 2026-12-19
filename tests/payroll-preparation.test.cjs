@@ -120,13 +120,21 @@ test("New workbook deduction is flagged for source confirmation and zero entries
   ctx.openPreparation(row,data);
   assert.match(preparation.textContent,/Cooperative Loan.*500.00.*New/);
   assert.match(preparation.textContent,/checked the new deduction column.*AD16/);
-  const checkbox=preparation.querySelector(".payroll-new-confirm").querySelector("input");
-  const reminder=preparation.querySelector(".payroll-deduction-reminder");
-  assert.equal(reminder.hidden,false);
+  const confirm=preparation.querySelector(".payroll-prep-paycard").querySelector(".payroll-new-confirm");
+  const pay=preparation.querySelector(".payroll-prep-paycard");
+  assert.ok(pay.children.indexOf(confirm)>pay.children.indexOf(pay.querySelector(".payroll-cutoff-section")));
+  assert.ok(pay.children.indexOf(confirm)<pay.children.indexOf(pay.querySelector("#payroll-prepare-preview")));
+  assert.ok(confirm.querySelector(".admin-aja-check-visual"));
+  assert.match(confirm.className,/admin-aja-verification/);
+  assert.equal(preparation.querySelector(".payroll-prep-lines").querySelector(".payroll-new-confirm"),null);
+  const checkbox=confirm.querySelector("input");
+  assert.equal(checkbox.checked,false);
   assert.equal(row.new_deductions_confirmed,undefined);
   checkbox.checked=true;checkbox.events.change();
   assert.equal(row.new_deductions_confirmed,true);
-  assert.equal(reminder.hidden,true);
+  checkbox.checked=false;checkbox.events.change();
+  assert.equal(row.new_deductions_confirmed,false);
+  checkbox.checked=true;checkbox.events.change();
   preparation.querySelector(".payroll-zero-toggle").click();
   assert.equal(preparation.querySelector(".payroll-zero-toggle").textContent,"Show zero amounts");
   assert.match(preparation.textContent,/GSIS \(Policy\)/);
@@ -136,6 +144,10 @@ test("Review identifies source corrections and keeps holds visible in preparatio
   const {row,data,ctx,calls,preparation,importDialog}=setup({issue:"Check I17 against approved salary",classification:true});
   ctx.openPreparation(row,data);
   assert.match(preparation.textContent,/Check I17 against approved salary/);
+  const checks=preparation.querySelector(".payroll-prep-paycard").querySelector(".payroll-source-checks");
+  assert.equal(checks.tag,"details");
+  assert.ok(!checks.open);
+  assert.equal(preparation.querySelector(".payroll-prep-review-panel"),null);
   assert.match(preparation.textContent,/GSIS Policy.*EML/);
   assert.match(preparation.textContent,/printing and downloading remain on hold/);
   preparation.querySelector("#payroll-correct-source").click();
@@ -252,4 +264,15 @@ test("Adjustment starts from the recorded grade when it differs from the workboo
   assert.equal(form.querySelector("#payroll-salary-save").disabled,true);
   step.value="3";step.events.input();
   assert.equal(form.querySelector("#payroll-salary-save").disabled,false);
+});
+
+test("A workbook-period mismatch stays actionable in a compact collapsed warning",()=>{
+  const {row,data,ctx,preparation}=setup();
+  data.warnings=["Check D4 against the selected period (December 1-31, 2026)."];
+  ctx.openPreparation(row,data);
+  const checks=preparation.querySelector(".payroll-source-checks");
+  assert.equal(checks.querySelector("summary").textContent,"Pay period mismatch · Export on hold");
+  assert.doesNotMatch(checks.textContent,/Check D4/);
+  assert.match(checks.textContent,/Check the workbook heading against the selected period/);
+  assert.ok(checks.querySelector("#payroll-correct-source"));
 });

@@ -695,11 +695,33 @@ function renderPreparation(saved=false){
     cutoff.append(node("span",label),node("strong",fmt(value)));cutoffs.append(cutoff);
   }
   distribution.append(cutoffs);pay.append(distribution);
-  // Passed checks need no repeated status section. Holds remain in the
-  // verification panel; only unconfirmed new deductions need a reminder here.
-  const newStatus=(row.new_deduction_columns||[]).length?
-    node("p","Check new deductions against Accounting's workbook.","payroll-deduction-reminder"):null;
-  if(newStatus){newStatus.hidden=Boolean(row.new_deductions_confirmed);newStatus.setAttribute("role","status");pay.append(newStatus);}
+  // Keep the actual confirmation immediately below the payment breakdown.
+  // The PDF route continues to enforce this acknowledgement independently.
+  const newColumns=row.new_deduction_columns||[];
+  if(newColumns.length){
+    const confirm=node("label",null,"admin-aja-verification payroll-new-confirm");
+    const checkbox=node("input");checkbox.type="checkbox";checkbox.checked=Boolean(row.new_deductions_confirmed);
+    const visual=node("span",null,"admin-aja-check-visual");visual.setAttribute("aria-hidden","true");
+    visual.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m5 10 3.2 3.2L15 6.4" pathLength="1"/></svg>';
+    checkbox.addEventListener("change",()=>{row.new_deductions_confirmed=checkbox.checked;});
+    confirm.append(checkbox,visual,node("span","I checked the new deduction column"+(newColumns.length===1?"":"s")+" ("+newColumns.map(x=>x.label+" · "+x.cell).join(", ")+") against Accounting's workbook."));
+    pay.append(confirm);
+  }
+  // Preserve actionable hold reasons without taking over the entire page.
+  if(held){
+    const review=node("details",null,"payroll-source-checks");
+    const periodMismatch=alerts.some(alert=>/against the selected period/.test(alert));
+    review.append(node("summary",periodMismatch?"Pay period mismatch · Export on hold":"Source needs review · Export on hold"));
+    const list=node("ul");
+    for(const alert of alerts.length?alerts:["Verify the saved workbook amounts."])list.append(node("li",reviewMessage(alert)));
+    const correct=node("button","Import corrected workbook","button outline");correct.type="button";correct.id="payroll-correct-source";
+    correct.addEventListener("click",()=>{
+      if(preparing?.saving||!allowed())return;
+      clearPayrollToast();clearImport();setAttendanceMonth("payroll-month",data.month);importDialog.showModal();
+    });
+    review.append(list,node("p","Preview is available; printing and downloading remain on hold."),correct);
+    pay.append(review);
+  }
   const preview=node("button","View payslip","button primary record-create-action");
   preview.type="button";preview.id="payroll-prepare-preview";
   preview.addEventListener("click",()=>details(row,data));
@@ -741,32 +763,8 @@ function renderPreparation(saved=false){
       group.count.textContent=group.rows.filter(x=>!x.line.hidden).length+" items";
     }
   });
-  const newColumns=row.new_deduction_columns||[];
-  if(newColumns.length){
-    const confirm=node("label",null,"payroll-new-confirm");
-    const checkbox=node("input");checkbox.type="checkbox";checkbox.checked=Boolean(row.new_deductions_confirmed);
-    checkbox.addEventListener("change",()=>{
-      row.new_deductions_confirmed=checkbox.checked;
-      if(newStatus)newStatus.hidden=checkbox.checked;
-    });
-    confirm.append(checkbox,node("span","I checked the new deduction column"+(newColumns.length===1?"":"s")+" ("+newColumns.map(x=>x.label+" · "+x.cell).join(", ")+") against Accounting's workbook."));
-    lines.append(confirm);
-  }
   const employee=node("div",null,"payroll-prep-employee");employee.append(head,salaryGroup);
   preparation.replaceChildren();
-  if(held){
-    const review=node("section",null,"payroll-prep-review-panel");
-    review.append(node("h3","For verification"));
-    const list=node("ul");
-    for(const alert of alerts.length?alerts:["Verify the saved workbook amounts."])list.append(node("li",alert));
-    const correct=node("button","Import corrected workbook","button outline");correct.type="button";correct.id="payroll-correct-source";
-    correct.addEventListener("click",()=>{
-      if(preparing?.saving||!allowed())return;
-      clearPayrollToast();clearImport();setAttendanceMonth("payroll-month",data.month);importDialog.showModal();
-    });
-    review.append(list,node("p","Correct the approved source workbook if needed, then import it again. Preview is available; printing and downloading remain on hold."),correct);
-    preparation.append(review);
-  }
   const left=node("div",null,"payroll-prep-left");left.append(employee,lines);
   // The review stays beside the entire employee and payroll breakdown surface.
   groups.append(left,pay);
