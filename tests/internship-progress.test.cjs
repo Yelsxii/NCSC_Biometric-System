@@ -20,21 +20,21 @@ function setup(role='admin'){
   vm.runInNewContext(source,context);
   return {node,context,update:(value,type='OJT')=>{data=value;return context.window.NcscInsights.updateInternship({employee_code:context.selectedEmployee,employment_type:type});}};
 }
-test('employee identity stays fixed; month aligns left and Export DTR stays rightmost',()=>{
+test('employee identity stays full-width; month, compact OJT metrics and rightmost export share controls row',()=>{
   const header=html.slice(html.indexOf('<div class="sheet-header">'),html.indexOf('<div class="sheet-controls">'));
-  assert.ok(header.indexOf('class="sheet-identity"')<header.indexOf('id="internship-progress"'));
   assert.ok(header.includes('<h2 id="detail-name">'));
-  assert.ok(!header.includes('id="dtr-form-preview"'));
+  assert.ok(!header.includes('id="internship-progress"'));
   const controls=html.slice(html.indexOf('<div class="sheet-controls">'),html.indexOf('<div class="sheet-toolbar">'));
-  assert.ok(controls.indexOf('id="detail-month-trigger"')<controls.indexOf('id="offset-assessment-open"'));
+  assert.ok(controls.indexOf('id="detail-month-trigger"')<controls.indexOf('id="internship-progress"'));
+  assert.ok(controls.indexOf('id="internship-progress"')<controls.indexOf('id="offset-assessment-open"'));
   assert.ok(controls.indexOf('id="offset-assessment-open"')<controls.indexOf('id="dtr-form-preview"'));
-  assert.ok(styles.includes('grid-template-columns:minmax(0,1fr) auto'));
-  assert.ok(styles.includes('background:#f7faff'));
-  const card=styles.slice(styles.indexOf('.internship-progress[data-state="configured"]'),styles.indexOf('@media(max-width:1024px)'));
+  assert.ok(styles.includes('grid-template-columns:auto minmax(0,1fr) auto'));
+  assert.ok(styles.includes('background:#f1f6fc'));
+  const card=styles.slice(styles.indexOf('.workspace .attendance-sheet .internship-progress{'),styles.indexOf('@media(max-width:1050px)'));
   assert.ok(!card.includes('linear-gradient'));
-  assert.ok(!styles.includes('.sheet-identity h2'));
-  assert.ok(styles.includes('justify-content:flex-end;align-items:center;gap:8px;'));
-  assert.ok(styles.includes('@media(max-width:1024px)'));
+  assert.ok(styles.includes('.sheet-identity{'));
+  assert.ok(styles.includes('flex-wrap:nowrap;min-width:max-content'));
+  assert.ok(styles.includes('@media(max-width:1050px)'));
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -49,7 +49,7 @@ test('configured target displays compact hours without progress animation and re
   await a.update(data);
   const host=a.node('internship-progress');
   assert.equal(host.dataset.state,'configured');assert.match(host.innerHTML,/Required/);assert.match(host.innerHTML,/Rendered/);assert.match(host.innerHTML,/Remaining/);
-  assert.match(host.innerHTML,/380<small/);assert.match(host.innerHTML,/Mar 2, 2027/);assert.doesNotMatch(host.innerHTML,/Credited:|pending review/);assert.match(host.innerHTML,/aria-label="Adjust training hours"/);assert.doesNotMatch(host.innerHTML,/>Adjust<\/button>/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
+  assert.match(host.innerHTML,/380<small/);assert.match(host.innerHTML,/Mar 2, 2027/);assert.doesNotMatch(host.innerHTML,/Credited:|pending review|Internship hours/);assert.match(host.innerHTML,/Est. completion/);assert.match(host.innerHTML,/aria-label="Adjust training hours"/);assert.doesNotMatch(host.innerHTML,/>Adjust<\/button>/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
   a.node('profile-dialog').listeners.close();await a.update({...data,required_minutes:24000,remaining_minutes:16800,percentage:30});
   assert.match(host.innerHTML,/280<small/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
   a.node('back-to-register').listeners.click();assert.equal(host.hidden,true);
