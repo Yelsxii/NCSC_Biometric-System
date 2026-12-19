@@ -750,7 +750,6 @@ function renderPreparation(saved=false){
       const [label,value,zero,extra]=isDeduction?[item.label,prepAmount(item),item.amount!=null&&Number(item.amount)===0,item]:
         [item[0],item[1],Number(String(item[1]).replace(/[^0-9.-]/g,""))===0,null];
       const line=node("div",null,"payroll-ledger-row"+(zero?" payroll-ledger-zero":""));line.append(node("span",label,"payroll-ledger-label"),node("strong",value));
-      if(extra?.cell)line.setAttribute("title",label+" · Source cell "+extra.cell);
       if(extra?.new_column)line.append(node("em","New","payroll-new-deduction"));
       body.append(line);return {line,zero};
     });

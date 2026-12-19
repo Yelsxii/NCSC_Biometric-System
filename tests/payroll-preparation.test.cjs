@@ -119,6 +119,9 @@ test("New workbook deduction is flagged for source confirmation and zero entries
   row.deduction_items.push({label:"Cooperative Loan",amount:"500.00",cell:"AD16",new_column:true});
   ctx.openPreparation(row,data);
   assert.match(preparation.textContent,/Cooperative Loan.*500.00.*New/);
+  const ledgerRows=preparation.all().filter(el=>el.className.split(" ").includes("payroll-ledger-row"));
+  assert.ok(ledgerRows.some(el=>el.textContent.includes("Cooperative Loan")));
+  assert.ok(ledgerRows.every(el=>!("title" in el.attrs)));
   assert.match(preparation.textContent,/checked the new deduction column.*AD16/);
   const confirm=preparation.querySelector(".payroll-prep-paycard").querySelector(".payroll-new-confirm");
   const pay=preparation.querySelector(".payroll-prep-paycard");

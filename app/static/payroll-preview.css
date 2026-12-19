@@ -319,11 +319,11 @@
 #payroll-panel .payroll-ledger-heading h3{font-size:12px;line-height:1.3;color:var(--ledger-ink)}
 #payroll-panel .payroll-ledger-heading strong{margin-top:4px;font-size:22px;line-height:1.2;letter-spacing:-.025em;color:var(--ledger-ink)}
 #payroll-panel .payroll-ledger-body{padding:10px 14px 8px}
-#payroll-panel .payroll-ledger-row{padding:5px 5px;line-height:1.5;font-size:12px;min-height:0;background-color:transparent;transition:background-color .24s cubic-bezier(.4,0,.2,1)}
+#payroll-panel .payroll-ledger-row{padding:5px 5px;line-height:1.5;font-size:12px;min-height:0;background-color:transparent;transition:background-color .22s cubic-bezier(.4,0,.2,1)}
 #payroll-panel .payroll-ledger-row .payroll-ledger-label{color:#2b4565;font-weight:600}
-#payroll-panel .payroll-ledger-row :is(.payroll-ledger-label,strong){transition:color .24s ease}
-#payroll-panel .payroll-ledger-row:hover{background-color:#e2edfc}
-#payroll-panel .payroll-ledger-row:not(.payroll-ledger-zero):hover :is(.payroll-ledger-label,strong){color:#245ba3}
+#payroll-panel .payroll-ledger-row :is(.payroll-ledger-label,strong){transition:color .22s ease}
+#payroll-panel .payroll-ledger-row:hover{background-color:#dbe7f7}
+#payroll-panel .payroll-ledger-row:not(.payroll-ledger-zero):hover :is(.payroll-ledger-label,strong){color:#0755c5}
 @media(prefers-reduced-motion:reduce){#payroll-panel .payroll-ledger-row,#payroll-panel .payroll-ledger-row :is(.payroll-ledger-label,strong){transition:none}}
 #payroll-panel .payroll-ledger-row.payroll-ledger-zero .payroll-ledger-label,#payroll-panel .payroll-ledger-row.payroll-ledger-zero strong{color:#687c93;font-weight:500}
 #payroll-panel .payroll-ledger-row strong{font-size:12px}
