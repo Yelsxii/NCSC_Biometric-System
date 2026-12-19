@@ -144,11 +144,35 @@ class PayrollReviewDetailsTests(unittest.TestCase):
 
     def test_dash_is_never_inferred_from_total(self):
         raw = review_workbook(dash=" \u2014 ", other_tax_offset=0)
-        with self.assertRaisesRegex(ValueError, "Invalid numeric"):
-            preview_payroll(raw, "2026-12")
-        tax = preview_payroll(raw, "2026-12", archive_review=True)["rows"][-1]
-        self.assertIn("differ from the saved total", tax["review_details"][0])
+        for archive_review in (False, True):
+            with self.subTest(archive_review=archive_review):
+                result = preview_payroll(raw, "2026-12", archive_review=archive_review)
+                tax = result["rows"][-1]
+                self.assertIn("differ from the saved total", tax["review_details"][0])
+                self.assertIsNone(tax["deduction_items"][0]["amount"])
+                self.assertEqual(result["unresolved_amounts"], 1)
+                self.assertTrue(any("hold" in message for message in result["warnings"]))
+                self.assertFalse(result["stored"])
+
+    def test_fresh_import_preserves_reconciled_dash(self):
+        result = preview_payroll(review_workbook(), "2026-12")
+        tax = result["rows"][-1]
+        self.assertEqual(result["unresolved_amounts"], 0)
+        self.assertEqual(tax["deduction_items"][0]["placeholder"], "-")
         self.assertIsNone(tax["deduction_items"][0]["amount"])
+        self.assertFalse(tax["issues"])
+        self.assertEqual(tax["net"], "29955.00")
+        self.assertFalse(result["stored"])
+        self.assertTrue(any("D4" in message for message in result["warnings"]))
+        self.assertTrue(result["rows"][3]["issues"])  # No historical loan-label evidence.
+        self.assertIsNone(result["period_evidence"])
+
+    def test_fresh_import_other_invalid_amounts_remain_strict(self):
+        for raw in (review_workbook(dash="N/A"), review_workbook(dash="--"),
+                    review_workbook(missing_other=True)):
+            with self.subTest():
+                with self.assertRaisesRegex(ValueError, "Invalid numeric"):
+                    preview_payroll(raw, "2026-12")
 
     def test_incomplete_deductions_skip_comparison(self):
         result = preview_payroll(review_workbook(missing_other=True), "2026-12", archive_review=True)
