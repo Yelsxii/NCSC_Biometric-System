@@ -89,8 +89,12 @@ is available and those items match the saved deduction total. Otherwise the
 register is held for verification. Blank cells and numeric zeroes display
 separately. The reader never infers tax liability or changes a saved amount.
 Other nonnumeric values and missing formula caches retain strict validation
-in fresh imports. Fresh imports do not inherit historical period evidence or
-loan-label assumptions.
+in fresh imports. A fresh import may reuse prior reconciliation from the one
+local archived standard workbook for the selected month only when every
+employee and source worksheet amount, label, salary grade, step, and cutoff
+matches and the historical period is corroborated. A changed register, ambiguous
+archive, or missing evidence cannot inherit the prior loan mapping. The uploaded
+file's digest remains the source for PDF generation.
 
 To rehearse an existing month, use Import payroll with a separate working copy
 and select that month. The import is a read-only preview: the archived workbook
@@ -133,7 +137,10 @@ with an older heading or a reconciled placeholder alone stays silent.
 Original payslip cutoff differences remain separate from register errors.
 
 In the historical V/W/X layout the preview uses EML for V and GFAL for X.
-The source labels and amounts stay in the preview data. If the register says
-Policy, opening that employee shows a reminder to confirm the classification
-against the GSIS record before issuing. A conflicting tab, nonzero W entry
-or calculation issue still requires review. Imports retain their checks.
+The source labels and amounts stay in the preview data. When the complete
+matching payslip set corroborates the selected period and the EML line matches
+the source Policy amount, reproducing that historical template does not repeat
+the classification hold. This is not independent confirmation of the GSIS
+billing category; the original label remains available in the register.
+Without line-level evidence, a Policy/EML classification hold remains. A
+conflicting tab, nonzero W entry or calculation issue still requires review.
