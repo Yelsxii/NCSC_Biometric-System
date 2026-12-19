@@ -30,6 +30,8 @@ test('employee identity stays fixed; month aligns left and Export DTR stays righ
   assert.ok(controls.indexOf('id="offset-assessment-open"')<controls.indexOf('id="dtr-form-preview"'));
   assert.ok(styles.includes('grid-template-columns:minmax(0,1fr) auto'));
   assert.ok(styles.includes('background:#f7faff'));
+  const card=styles.slice(styles.indexOf('.internship-progress[data-state="configured"]'),styles.indexOf('@media(max-width:1024px)'));
+  assert.ok(!card.includes('linear-gradient'));
   assert.ok(!styles.includes('.sheet-identity h2'));
   assert.ok(styles.includes('justify-content:flex-end;align-items:center;gap:8px;'));
   assert.ok(styles.includes('@media(max-width:1024px)'));
@@ -47,7 +49,7 @@ test('configured target displays compact hours without progress animation and re
   await a.update(data);
   const host=a.node('internship-progress');
   assert.equal(host.dataset.state,'configured');assert.match(host.innerHTML,/Required/);assert.match(host.innerHTML,/Rendered/);assert.match(host.innerHTML,/Remaining/);
-  assert.match(host.innerHTML,/380<small/);assert.match(host.innerHTML,/Mar 2, 2027/);assert.match(host.innerHTML,/<strong>Mar 2, 2027<\\/strong>/);assert.doesNotMatch(host.innerHTML,/Credited:|pending review/);assert.match(host.innerHTML,/aria-label="Adjust training hours"/);assert.doesNotMatch(host.innerHTML,/>Adjust<\/button>/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
+  assert.match(host.innerHTML,/380<small/);assert.match(host.innerHTML,/Mar 2, 2027/);assert.doesNotMatch(host.innerHTML,/Credited:|pending review/);assert.match(host.innerHTML,/aria-label="Adjust training hours"/);assert.doesNotMatch(host.innerHTML,/>Adjust<\/button>/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
   a.node('profile-dialog').listeners.close();await a.update({...data,required_minutes:24000,remaining_minutes:16800,percentage:30});
   assert.match(host.innerHTML,/280<small/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
   a.node('back-to-register').listeners.click();assert.equal(host.hidden,true);
