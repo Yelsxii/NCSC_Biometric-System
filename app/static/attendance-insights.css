@@ -35,47 +35,67 @@
 .biometric-advanced>summary{cursor:pointer;font-weight:650;color:#34577e;font-size:13px}
 .biometric-advanced[open]>summary{margin-bottom:14px}
 .biometric-advanced #device-code-panel{margin:0 0 12px}
-/* Balanced attendance header: employee and compact training summary above,
-   reporting month and DTR actions stay together on the lower control row. */
+/* One quiet divider, one compact header and one aligned row of controls. */
 .workspace .attendance-sheet .sheet-header{
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,auto);
-  align-items:center;gap:8px 20px
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:6px 16px;padding:0 0 8px;border-bottom:1px solid #e5edf5
 }
-.workspace .attendance-sheet .sheet-identity{min-width:0;grid-column:1;grid-row:1}
+.workspace .attendance-sheet .sheet-identity{flex:1 1 270px;min-width:0}
 .workspace .attendance-sheet .sheet-filters{display:flex;align-items:center;padding:0;margin:0;border:0}
 .workspace .attendance-sheet .sheet-controls{
-  display:flex;align-items:center;justify-content:space-between;gap:14px;
-  padding:10px 0 11px;margin-top:8px;border-top:1px solid #edf1f7
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;flex-shrink:0;gap:8px 12px;
+  padding:8px 0 0;margin:0;border:0
 }
-.workspace .attendance-sheet .sheet-personnel{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}
-.workspace .attendance-sheet .sheet-personnel .button{min-height:34px;padding:6px 11px;font-size:11px;white-space:nowrap}
-.workspace .attendance-sheet #offset-assessment-open{min-height:34px;padding:6px 11px;font-size:11px;white-space:nowrap}
+.workspace .attendance-sheet .sheet-toolbar{padding:8px 0 9px}
+.workspace .attendance-sheet .sheet-personnel{
+  display:flex;flex-direction:row;justify-content:flex-end;align-items:center;
+  gap:8px;flex-wrap:wrap;max-width:100%;margin:0 0 0 auto
+}
+.workspace .attendance-sheet .sheet-personnel .button{height:38px;min-height:38px;padding:0 11px;font-size:11px;white-space:nowrap}
+.workspace .attendance-sheet #offset-assessment-open{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  color:#31588e;background:#e6eef9;border-color:transparent
+}
+.workspace .attendance-sheet #offset-assessment-open:is(:hover,:focus-visible){background:#d7e6fa;color:#244b9a}
 .internship-progress[hidden],#profile-internship[hidden],.records-assistant[hidden],.records-assistant-toggle[hidden],#offset-results[hidden],#offset-admin[hidden],#assistant-remote-wrap[hidden]{display:none!important}
 .workspace .attendance-sheet .internship-progress{
-  grid-column:2;grid-row:1;justify-self:end;align-self:center;
-  min-width:0;width:auto;max-width:440px;text-align:right
+  flex:0 1 auto;min-width:0;max-width:100%;box-sizing:border-box;text-align:left;margin-left:auto
 }
 .internship-progress[data-state="unconfigured"],.internship-progress[data-state="loading"],.internship-progress[data-state="error"]{
   padding:0;background:none;border:0;box-shadow:none
 }
 .internship-progress[data-state="unconfigured"] .button{min-height:32px;padding:5px 10px;font-size:11px;white-space:nowrap}
 .intern-status{display:inline-block;color:#60768d;font-size:11px;padding:5px 0}
-.internship-progress[data-state="configured"]{padding:0;background:none;border:0;box-shadow:none}
-.intern-header{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-bottom:4px;color:#254875;font-size:11px}
-.intern-header .button{min-height:23px;padding:2px 7px;font-size:10px}
-.intern-values{display:flex;justify-content:flex-end;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0}
-.intern-values>div{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
-.intern-values>div+div{border-left:1px solid #d8e1ec;padding-left:12px}
-.intern-values small{display:inline;color:#718198;font-size:10px}
-.intern-values strong{display:inline;color:#263f60;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
-.intern-values .insight-positive{color:#098760!important}.intern-values .insight-blue{color:#285fb2!important}
-.intern-values .intern-unit{display:inline;font-size:10px;font-weight:500}
-.intern-estimate{font-size:10px;color:#687b91;margin-top:3px}
+.internship-progress[data-state="configured"]{
+  padding:6px 10px;border:0;border-radius:10px;
+  background:linear-gradient(125deg,rgba(250,253,255,.9),rgba(213,230,249,.72));
+  box-shadow:inset 0 1px 1px #ffffffdd,0 2px 7px #284a7510
+}
+.intern-header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px;color:#254875;font-size:11px;line-height:1.25}
+.intern-header>strong{white-space:nowrap}
+.intern-header .intern-edit{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:24px;height:24px;min-height:24px;padding:0;margin-left:auto;
+  border:0;border-radius:7px;background:rgba(125,164,218,.16);color:#315b98;
+  cursor:pointer;transition:background .18s,color .18s,transform .18s
+}
+.intern-header .intern-edit svg{width:14px;height:14px;flex:none}
+.intern-header .intern-edit:is(:hover,:focus-visible){background:rgba(112,153,216,.25);color:#244b86}
+.intern-header .intern-edit:hover{transform:translateY(-1px)}
+.intern-header .intern-edit:focus-visible{outline:2px solid #6385bd;outline-offset:1px}
+.intern-values{display:flex;align-items:baseline;gap:8px 14px;flex-wrap:wrap;margin:0}
+.intern-values>div{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+.intern-values small{color:#526b8c;font-size:10px}
+.intern-values strong{color:#20375f;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.insight-positive{color:#098760!important}.insight-blue{color:#285fb2!important}.insight-danger{color:#b22e54!important}
+.intern-values .intern-unit{font-size:10px;font-weight:600;color:inherit}
+.intern-estimate{font-size:10px;color:#526b8c;margin-left:auto;line-height:1.3}
+.intern-estimate strong{color:#31588e;font-weight:650}
+.intern-note{font-size:10px;color:#526b8c;margin-top:4px;line-height:1.35}
 @media(max-width:760px){
-  .workspace .attendance-sheet .sheet-header{grid-template-columns:minmax(0,1fr)}
-  .workspace .attendance-sheet .internship-progress{grid-column:1;grid-row:2;justify-self:start;text-align:left;max-width:100%}
-  .intern-header,.intern-values{justify-content:flex-start}
-  .workspace .attendance-sheet .sheet-controls{align-items:flex-start;flex-direction:column}
+  .workspace .attendance-sheet .sheet-header{gap:6px 10px}
+  .workspace .attendance-sheet .sheet-identity{flex-basis:100%}
+  .workspace .attendance-sheet .internship-progress{margin-left:0}
   .workspace .attendance-sheet .sheet-personnel{justify-content:flex-start}
 }
 .insight-dialog{width:min(960px,calc(100vw - 28px));max-height:calc(100dvh - 36px)}
@@ -89,7 +109,8 @@
 .insight-rule{background:#e7eef9;border-radius:9px;padding:12px;color:#254975}
 .insight-form>#offset-check{justify-self:end}
 .offset-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;background:#e6f0fb;border-radius:11px;padding:14px;margin-top:14px}
-.offset-summary strong{font-size:18px}
+.offset-summary small{display:block;color:#526c87;font-size:10px;margin-bottom:4px}
+.offset-summary strong{display:block;font-size:18px;font-variant-numeric:tabular-nums;color:#203d60}
 .insight-table{max-height:300px;overflow:auto;scrollbar-width:thin;scrollbar-color:#b5c7df transparent}
 .insight-table .records-table{min-width:570px}
 .insight-table td{font-size:11px}
@@ -125,5 +146,5 @@
 .assistant-compose textarea{resize:vertical;min-height:48px;max-height:90px;font-size:12px}
 .assistant-compose button{flex:none;min-width:38px;padding:8px;height:38px}
 @media(max-width:850px){.biometric-layout{grid-template-columns:1fr}.offset-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.biometric-format,.insight-fields{grid-template-columns:1fr}.intern-header,.intern-footer{flex-wrap:wrap}.records-assistant{right:10px;bottom:72px}.records-assistant-toggle{right:12px;bottom:15px}.biometric-guide,.biometric-panel{padding:13px}.assistant-context .insight-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){.intern-track>span,.records-assistant{animation:none;transition:none}}
+@media(max-width:560px){.biometric-format,.insight-fields{grid-template-columns:1fr}.intern-header{flex-wrap:wrap}.records-assistant{right:10px;bottom:72px}.records-assistant-toggle{right:12px;bottom:15px}.biometric-guide,.biometric-panel{padding:13px}.assistant-context .insight-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.intern-edit,.records-assistant{animation:none;transition:none}}

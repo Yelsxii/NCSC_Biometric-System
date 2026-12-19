@@ -1634,7 +1634,8 @@ with connect() as con:
       const department=document.querySelector('#detail-department').getBoundingClientRect();
       const exportButton=document.querySelector('#dtr-form-preview').getBoundingClientRect();
       const nameLine=document.querySelector('.sheet-name-line').getBoundingClientRect();
-      return {departmentLeft:department.left,departmentRight:department.right,categoryRight:category.right,exportLeft:exportButton.left,exportBottom:exportButton.bottom,monthBottom:month.bottom,nameLineBottom:nameLine.bottom,nameLeft:name.left,monthLeft:month.left,backLeft:back.left,backRight:back.right,
+      const offset=document.querySelector('#offset-assessment-open').getBoundingClientRect();
+      return {offsetTop:offset.top,offsetLeft:offset.left,exportTop:exportButton.top,exportRight:exportButton.right,departmentLeft:department.left,departmentRight:department.right,categoryRight:category.right,exportLeft:exportButton.left,exportBottom:exportButton.bottom,monthBottom:month.bottom,nameLineBottom:nameLine.bottom,nameLeft:name.left,monthLeft:month.left,backLeft:back.left,backRight:back.right,
         categoryLeft:category.left,nameRight:name.right,categoryTop:category.top,nameTop:name.top,
         categoryRadius:getComputedStyle(document.querySelector('#detail-category .tag')).borderTopLeftRadius,
         monthHeight:month.height,backHeight:back.height,backBottom:back.bottom,
@@ -1654,9 +1655,9 @@ with connect() as con:
     assert.equal(await page.locator('.sheet-classification > #detail-category').count(),1);
     assert.equal(await page.locator('.sheet-classification > #detail-department').count(),1);
     assert.equal(await page.locator('.sheet-classification').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
-    assert.ok(headerAlignment.departmentRight<=headerAlignment.exportLeft,'Department remains in the left identity group');
+    assert.ok(headerAlignment.exportRight<=headerAlignment.offsetLeft && Math.abs(headerAlignment.exportTop-headerAlignment.offsetTop)<=2,'Export and overtime actions sit next to each other');
     assert.ok(Math.abs(headerAlignment.exportBottom-headerAlignment.monthBottom)<=2,'Export aligns with the reporting month');
-    assert.ok(headerAlignment.monthTop-headerAlignment.nameLineBottom<=8,'Month sits below the grouped employee identity');
+    assert.ok(headerAlignment.monthTop-headerAlignment.nameLineBottom<=20,'Month sits below the grouped employee identity');
     const departmentIndependent=await page.evaluate(()=>{
       const dept=document.querySelector('#detail-department');
       const month=document.querySelector('#detail-month-trigger');
@@ -1668,7 +1669,7 @@ with connect() as con:
       dept.textContent=original;
       return {before,after};
     });
-    assert.ok(departmentIndependent.before<=8 && Math.abs(departmentIndependent.after-departmentIndependent.before)<=1,'Month keeps consistent spacing below the identity when department wraps');
+    assert.ok(departmentIndependent.before<=20 && Math.abs(departmentIndependent.after-departmentIndependent.before)<=1,'Month keeps consistent spacing below the identity when department wraps');
     assert.equal(headerAlignment.backBorder,'0px');
     assert.equal(headerAlignment.backBackground,'rgb(220, 231, 246)');
     assert.ok(headerAlignment.nameLabelRemoved,'Redundant employee-name label removed');
@@ -1706,9 +1707,8 @@ with connect() as con:
         personnelLeft:personnel.left,identityBottom:identity.bottom,personnelBottom:personnel.bottom,
         monthTop:month.top,nameLineBottom:nameLine.bottom,panelRight:panel.right,viewport:innerWidth};
     });
-    assert.ok(Math.abs(compactHeader.identityTop-compactHeader.personnelTop)<=2,'Identity and export remain in the same header grid at split width');
-    assert.ok(compactHeader.identityRight<=compactHeader.personnelLeft+2,'Employee identity and export cannot overlap');
-    assert.ok(compactHeader.monthTop-compactHeader.nameLineBottom<=8,'Month follows the identity directly even at split width');
+    assert.ok(compactHeader.personnelTop>=compactHeader.identityBottom-1,'Actions remain below the identity at split width');
+    assert.ok(compactHeader.monthTop>=compactHeader.nameLineBottom-1 && compactHeader.monthTop-compactHeader.nameLineBottom<=20,'Month follows the identity without a large gap at split width');
     assert.ok(compactHeader.panelRight<=compactHeader.viewport+1,'Panel must remain inside the window');
     await page.setViewportSize({width:390,height:800});
     const rail = await page.locator('#daily-table-wrap').evaluate(el=>{

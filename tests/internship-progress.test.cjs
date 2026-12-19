@@ -20,7 +20,7 @@ function setup(role='admin'){
   return {node,context,update:(value,type='OJT')=>{data=value;return context.window.NcscInsights.updateInternship({employee_code:context.selectedEmployee,employment_type:type});}};
 }
 test('training summary stays compact above lower month and export/offset controls',()=>{
-  const header=html.slice(html.indexOf('<div class="sheet-header">'),html.indexOf('<div class="sheet-toolbar">'));
+  const header=html.slice(html.indexOf('<div class="sheet-header">'),html.indexOf('<div class="sheet-controls">'));
   assert.ok(header.indexOf('id="internship-progress"')>header.indexOf('class="sheet-identity"'));
   assert.ok(!header.includes('id="dtr-form-preview"'));
   const controls=html.slice(html.indexOf('<div class="sheet-controls">'),html.indexOf('<div class="sheet-toolbar">'));
@@ -36,11 +36,11 @@ test('unset targets show only Set training hours, not a blank card',async()=>{
   assert.doesNotMatch(reviewer.node('internship-progress').innerHTML,/<button/);
 });
 test('configured target displays compact hours without progress animation and refreshes after edit',async()=>{
-  const a=setup(), data={applicable:true,configured:true,required_minutes:30000,rendered_minutes:7500,credited_minutes:7200,remaining_minutes:22800,percentage:24,held_dates:[],estimated_completion:null};
+  const a=setup(), data={applicable:true,configured:true,required_minutes:30000,rendered_minutes:7500,credited_minutes:7200,remaining_minutes:22800,percentage:24,held_dates:[],estimated_completion:'2027-03-02'};
   await a.update(data);
   const host=a.node('internship-progress');
   assert.equal(host.dataset.state,'configured');assert.match(host.innerHTML,/Required/);assert.match(host.innerHTML,/Rendered/);assert.match(host.innerHTML,/Remaining/);
-  assert.match(host.innerHTML,/380<small/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
+  assert.match(host.innerHTML,/380<small/);assert.match(host.innerHTML,/Mar 2, 2027/);assert.match(host.innerHTML,/Credited: 120h 00m/);assert.match(host.innerHTML,/aria-label="Adjust training hours"/);assert.doesNotMatch(host.innerHTML,/>Adjust<\/button>/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
   a.node('profile-dialog').listeners.close();await a.update({...data,required_minutes:24000,remaining_minutes:16800,percentage:30});
   assert.match(host.innerHTML,/280<small/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
   a.node('back-to-register').listeners.click();assert.equal(host.hidden,true);
