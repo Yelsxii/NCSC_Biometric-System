@@ -98,6 +98,15 @@ def preview_archive(raw, month, archive_dir):
     if fingerprint is None:
         return preview_payroll(raw, month, archive_review=True, archive_dir=archive_dir)
     key = (str(Path(archive_dir).resolve()), month, hashlib.sha256(raw).hexdigest(), fingerprint)
+    def build():
+        result = preview_payroll(raw, month, archive_review=True, archive_dir=archive_dir)
+        if _evidence_fingerprint(month, archive_dir) != fingerprint:
+            raise ValueError("Payroll evidence changed while opening. Reopen the monthly register.")
+        return result
+    return _cached_snapshot(key, build)
+
+
+def _cached_snapshot(key, build):
     with _cache_lock:
         now = monotonic()
         for expired in [entry for entry, (until, _) in _cache.items() if until <= now]:
@@ -115,9 +124,7 @@ def preview_archive(raw, month, archive_dir):
     if not owner:
         return copy.deepcopy(waiting.result())
     try:
-        result = preview_payroll(raw, month, archive_review=True, archive_dir=archive_dir)
-        if _evidence_fingerprint(month, archive_dir) != fingerprint:
-            raise ValueError("Payroll evidence changed while opening. Reopen the monthly register.")
+        result = build()
         with _cache_lock:
             _cache[key] = (monotonic() + _CACHE_TTL, result)
             _cache.move_to_end(key)
@@ -158,9 +165,15 @@ def _register_snapshot(data):
 
 
 def import_preview(raw, month):
-    """Fresh validation first; reuse matching, corroborated local history read-only."""
+    """Validate the exact workbook; reuse matching, corroborated local history read-only."""
     root = archive_root()
-    fresh = preview_payroll(raw, month)
+    if len(raw) > MAX_PAYROLL_BYTES or not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", month):
+        return preview_payroll(raw, month)
+    # Strict uploads contain no external evidence. Cache only their parsed
+    # values by content digest; never cache the separately attached salary
+    # history or any reference workbook/evidence reconciliation.
+    key = ("strict upload", month, hashlib.sha256(raw).hexdigest())
+    fresh = _cached_snapshot(key, lambda: preview_payroll(raw, month))
     if fresh["unresolved_amounts"] or fresh["calculation_differences"]:
         return fresh
     # Do not guess which register is authoritative if there are multiple copies.

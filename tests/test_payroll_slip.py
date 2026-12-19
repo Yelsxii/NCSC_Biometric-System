@@ -6,6 +6,7 @@ import io
 import os
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from fastapi import FastAPI, HTTPException, Request
@@ -146,6 +147,19 @@ class PayrollSlipRouteTests(unittest.TestCase):
         pending = request()
         self.assertEqual(pending.status_code, 200, pending.text)
         self.assertIsNone(pending.json()["pdf"])
+        self.assertEqual(request({"preview_only": "true"}).status_code, 409)
+        # Both vector sizes are available without rasterizing/generating a PDF.
+        with patch("app.payroll_slip.Layout.pdf", side_effect=AssertionError("preview must not create PDF")):
+            preview_response = request({"preview_only": "true", "new_deductions_confirmed": "true"})
+        self.assertEqual(preview_response.status_code, 200, preview_response.text)
+        self.assertEqual(preview_response.headers["Cache-Control"], "no-store")
+        previews = preview_response.json()["previews"]
+        self.assertEqual(set(previews), {"a4", "folio"})
+        for paper, preview in previews.items():
+            self.assertEqual(preview["hold"], "")
+            self.assertIsNone(preview["pdf"])
+            self.assertEqual((preview["paper_width"], preview["paper_height"]), PAPERS[paper])
+            self.assertIn("Cooperative Loan", "".join(ET.fromstring(preview["svg"]).itertext()))
         result = request({"new_deductions_confirmed": "true"}).json()
         self.assertEqual(result["hold"], "")
         self.assertTrue(result["pdf"])

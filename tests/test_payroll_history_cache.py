@@ -49,6 +49,20 @@ class ArchiveCacheTests(unittest.TestCase):
             self.assertEqual(list(self.root.iterdir()), [path])
             self.assertEqual(self.preview()["rows"][0]["net"], "29955.00")
 
+    def test_import_cache_uses_exact_digest_month_and_independent_snapshots(self):
+        from app import payroll_history as module
+        with patch.dict(os.environ, PAYROLL_ARCHIVE_DIR=str(self.root)), patch.object(module, "_cache", module.OrderedDict()), patch.object(module, "preview_payroll", wraps=preview_payroll) as parse:
+            first = module.import_preview(self.raw, self.month)
+            first["rows"][0]["new_deductions_confirmed"] = True
+            second = module.import_preview(self.raw, self.month)
+            self.assertEqual(parse.call_count, 1)
+            self.assertNotIn("new_deductions_confirmed", second["rows"][0])
+            changed = module.import_preview(workbook_with_new_deduction(), self.month)
+            self.assertEqual(parse.call_count, 2)
+            self.assertEqual(changed["rows"][0]["net"], "29455.00")
+            module.import_preview(self.raw, "2026-12")
+            self.assertEqual(parse.call_count, 3)
+
     def test_evidence_content_change_invalidates_even_with_same_mtime_and_size(self):
         evidence = self.root / (self.month + ".payslips.json")
         evidence.write_text('{"version":0}', encoding="utf-8")

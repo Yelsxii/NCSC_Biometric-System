@@ -396,7 +396,7 @@ def slip_layout(row, month, paper):
     return layout, bottom <= layout.height-28.35
 
 
-def render_slip(row, data, paper, *, new_deductions_confirmed=False):
+def render_slip(row, data, paper, *, new_deductions_confirmed=False, include_pdf=True):
     layout, fits = slip_layout(row, data["month"], paper)
     hold = hold_reason(row, data, new_deductions_confirmed)
     if not fits:
@@ -404,7 +404,7 @@ def render_slip(row, data, paper, *, new_deductions_confirmed=False):
         # Extend only the review surface so no amount is clipped.
         layout.height = max(layout.height, layout.commands[-1][2]+layout.commands[-1][4]+28.35)
         layout.commands[0] = ("rect", 0, 0, layout.width, layout.height, WHITE, None, 0)
-    pdf = None if hold else base64.b64encode(layout.pdf()).decode("ascii")
+    pdf = None if hold or not include_pdf else base64.b64encode(layout.pdf()).decode("ascii")
     return {"svg": layout.svg(), "width": layout.width, "height": layout.height,
             "paper_width": PAPERS[paper][0], "paper_height": PAPERS[paper][1],
             "hold": hold, "pdf": pdf}
@@ -418,7 +418,7 @@ def payroll_slip_router(require_payroll, require_csrf, attach_history):
         request: Request, month: str = Form(...), employee_no: str = Form(..., min_length=1, max_length=100),
         sha256: str = Form(..., pattern=r"^[0-9a-f]{64}$"), paper: Literal["a4", "folio"] = Form("a4"),
         source_id: str | None = Form(None), file: UploadFile | None = File(None),
-        new_deductions_confirmed: bool = Form(False),
+        new_deductions_confirmed: bool = Form(False), preview_only: bool = Form(False),
         user: dict = Depends(require_payroll),
     ):
         require_csrf(request)
@@ -444,6 +444,15 @@ def payroll_slip_router(require_payroll, require_csrf, attach_history):
                 row = next((r for r in data["rows"] if r["employee_no"] == employee_no), None)
                 if row is None:
                     raise HTTPException(404, "Employee not found in the selected payroll workbook.")
+                if preview_only:
+                    if row.get("new_deduction_columns") and not new_deductions_confirmed:
+                        raise HTTPException(409, "Verify the new deductions before viewing the payslip.")
+                    # One authenticated source snapshot supplies both vector previews.
+                    # The expensive searchable PDF is generated only when requested.
+                    preview = render_slip(row, data, paper, new_deductions_confirmed=new_deductions_confirmed, include_pdf=False)
+                    alternate = "folio" if paper == "a4" else "a4"
+                    other = render_slip(row, data, alternate, new_deductions_confirmed=new_deductions_confirmed, include_pdf=False)
+                    return {**preview, "previews": {paper: preview, alternate: other}}
                 return render_slip(row, data, paper, new_deductions_confirmed=new_deductions_confirmed)
             result = await run_in_threadpool(build)
             return JSONResponse(result, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})

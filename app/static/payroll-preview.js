@@ -92,7 +92,7 @@ holdMessage.hidden=true;holdMessage.setAttribute("role","status");
 settings.append(holdMessage);
 const standardWidth=210/25.4*96,standardHeight=297/25.4*96;
 let selected=null,slipReady=false,exporting=false,zoomMode="manual",zoomScale=.75,paperWidth=standardWidth,paperHeight=standardHeight;
-let slipSequence=0,slipController=null,slipPdf=null;
+let slipSequence=0,slipController=null,exportController=null,sealReady=null;
 function updateSlipZoom(){
   if(!selected||!detailPage.open)return;
   if(zoomMode==="fit"){
@@ -123,11 +123,12 @@ function syncSlipActions(){
   const hold=selected?.hold||"";
   holdMessage.textContent=hold;
   holdMessage.hidden=!hold;
-  printButton.disabled=!selected||!slipReady||!slipPdf||Boolean(hold)||exporting;
+  printButton.disabled=!selected||!slipReady||Boolean(hold)||exporting;
+  paperSelect.disabled=exporting;
   downloadButton.disabled=printButton.disabled;
 }
 function cancelSlip(){
-  slipSequence++;slipController?.abort();slipController=null;slipReady=false;slipPdf=null;
+  slipSequence++;slipController?.abort();slipController=null;exportController?.abort();exportController=null;slipReady=false;exporting=false;
 }
 function emptySlip(){
   cancelSlip();exporting=false;paperWidth=standardWidth;paperHeight=standardHeight;loading.hidden=true;
@@ -156,43 +157,63 @@ detailPage.addEventListener("cancel",event=>{event.preventDefault();backToRegist
 detailPage.addEventListener("close",()=>{if(!detailPage.open&&selected)backToRegister();});
 function slipFailure(error,current,serial){
   if(current!==selected||serial!==slipSequence||!allowed())return;
-  loading.hidden=true;slipReady=false;slipPdf=null;frame.hidden=true;canvas.hidden=true;
+  loading.hidden=true;slipReady=false;frame.hidden=true;canvas.hidden=true;
   current.hold="Could not prepare the payroll slip.";
   syncSlipActions();warn(current.hold+" "+error.message,detailPage);
 }
+function slipPayload(current,source,paper,previewOnly=false){
+  if(!source||source.data!==current.data||!current.data.sha256)throw new Error("Reopen the monthly payroll register.");
+  const payload=new FormData();
+  for(const [key,value] of Object.entries({employee_no:current.row.employee_no,month:current.data.month,sha256:current.data.sha256,paper,
+    new_deductions_confirmed:Boolean(current.row.new_deductions_confirmed),preview_only:previewOnly}))payload.append(key,value);
+  if(source.id)payload.append("source_id",source.id);
+  else payload.append("file",source.file);
+  return payload;
+}
+function validateSlipPreview(preview){
+  if(!preview||![preview.width,preview.height,preview.paper_width,preview.paper_height].every(v=>Number.isFinite(v)&&v>0&&v<10000)||typeof preview.svg!=="string")throw new Error("Invalid document dimensions.");
+  return preview;
+}
+function prepareSlipSeal(){
+  if(!sealReady){
+    const seal=new Image();seal.src="/static/images/payroll-slip-seal.webp?v=2";
+    sealReady=seal.decode().catch(error=>{sealReady=null;throw error;});
+  }
+  return sealReady;
+}
 async function requestSlip(){
-  if(!selected||!allowed()||!detailPage.open)return;
-  const current=selected,source=activeSource;
-  cancelSlip();const serial=slipSequence,controller=new AbortController();slipController=controller;
+  if(!selected||!allowed()||!detailPage.open||exporting)return;
+  const current=selected,source=activeSource,paper=paperSelect.value,serial=++slipSequence;
   const valid=()=>current===selected&&serial===slipSequence&&allowed()&&detailPage.open;
-  current.hold="";frame.hidden=true;canvas.hidden=true;loading.hidden=false;
+  slipReady=false;current.hold="";frame.hidden=true;canvas.hidden=true;loading.hidden=Boolean(current.previews);
   q("payroll-slip-zoom-controls").hidden=true;
   syncSlipActions();
+  void prepareSlipSeal().catch(()=>{}); // Load the shared image alongside the source request.
   try{
-    if(!source||source.data!==current.data||!current.data.sha256)throw new Error("Reopen the monthly payroll register.");
-    const payload=new FormData();
-    for(const [key,value] of Object.entries({employee_no:current.row.employee_no,month:current.data.month,sha256:current.data.sha256,paper:paperSelect.value,
-      new_deductions_confirmed:Boolean(current.row.new_deductions_confirmed)}))payload.append(key,value);
-    if(source.id)payload.append("source_id",source.id);
-    else payload.append("file",source.file);
-    const preview=await api("/api/payroll/slip",{method:"POST",body:payload,signal:controller.signal});
+    if(!current.previews&&!current.previewRequest){
+      const controller=new AbortController();slipController=controller;
+      current.previewRequest=api("/api/payroll/slip",{method:"POST",body:slipPayload(current,source,paper,true),signal:controller.signal})
+        .then(result=>{
+          const previews={a4:validateSlipPreview(result.previews?.a4),folio:validateSlipPreview(result.previews?.folio)};
+          if(current===selected&&allowed()&&detailPage.open)current.previews=previews;
+          return previews;
+        }).finally(()=>{current.previewRequest=null;if(slipController===controller)slipController=null;});
+    }
+    const previews=current.previews||await current.previewRequest;
     if(!valid())return;
-    if(![preview.width,preview.height,preview.paper_width,preview.paper_height].every(v=>Number.isFinite(v)&&v>0&&v<10000)||typeof preview.svg!=="string")throw new Error("Invalid document dimensions.");
+    const preview=previews[paper];
     current.hold=preview.hold||"";
-    slipPdf=preview.pdf||null;
     paperWidth=preview.width*96/72;paperHeight=preview.height*96/72;
-    frame.srcdoc=slipFrameDocument(preview,serial,paperSelect.value);
+    frame.srcdoc=slipFrameDocument(preview,serial,paper);
     updateSlipZoom();syncSlipActions();
   }catch(e){if(valid()&&e.name!=="AbortError")slipFailure(e,current,serial);}
-  finally{if(serial===slipSequence)slipController=null;}
 }
 paperSelect.addEventListener("change",()=>{void requestSlip();});
 frame.addEventListener("load",async ()=>{
   const current=selected,doc=frame.contentDocument,serial=slipSequence;
   if(!current||doc?.body?.dataset.slip!==String(serial))return;
   try{
-    await doc.fonts?.ready;
-    const seal=new Image();seal.src="/static/images/payroll-slip-seal.webp?v=2";await seal.decode();
+    await Promise.all([doc.fonts?.ready,prepareSlipSeal()]);
     if(current!==selected||serial!==slipSequence||doc!==frame.contentDocument||!allowed()||!detailPage.open)return;
     loading.hidden=true;frame.hidden=false;canvas.hidden=false;
     q("payroll-slip-zoom-controls").hidden=false;
@@ -203,18 +224,23 @@ printButton.addEventListener("click",()=>{
   if(printButton.disabled||!allowed()||!detailPage.open)return;
   frame.contentWindow.focus();frame.contentWindow.print();
 });
-downloadButton.addEventListener("click",()=>{
+downloadButton.addEventListener("click",async ()=>{
   if(downloadButton.disabled||!allowed()||!detailPage.open)return;
-  const current=selected;
+  const current=selected,source=activeSource,paper=paperSelect.value,serial=slipSequence;
+  const controller=new AbortController();exportController=controller;
+  const valid=()=>current===selected&&serial===slipSequence&&allowed()&&detailPage.open;
   exporting=true;downloadButton.setAttribute("aria-busy","true");syncSlipActions();
   try{
-    const bytes=Uint8Array.from(atob(slipPdf),char=>char.charCodeAt(0));
+    const preview=await api("/api/payroll/slip",{method:"POST",body:slipPayload(current,source,paper),signal:controller.signal});
+    if(!valid())return;
+    if(preview.hold||!preview.pdf){current.hold=preview.hold||"Could not prepare the PDF.";throw new Error(current.hold);}
+    const bytes=Uint8Array.from(atob(preview.pdf),char=>char.charCodeAt(0));
     const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
-    const safeName=String(current.row.name).replace(/[^a-z0-9 ,._-]/gi,"").trim()||"Employee";
+    const safeName=String(current.row.name).replace(/[^a-zA-Z0-9 ,._-]/g,"").trim()||"Employee";
     const a=node("a");a.href=url;a.download="Payroll slip - "+safeName+" - "+current.data.month+".pdf";
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  }catch(e){warn("PDF download failed. "+e.message,detailPage);}
-  finally{exporting=false;downloadButton.removeAttribute("aria-busy");syncSlipActions();}
+  }catch(e){if(valid()&&e.name!=="AbortError")warn("PDF download failed. "+e.message,detailPage);}
+  finally{if(exportController===controller)exportController=null;if(valid()){exporting=false;downloadButton.removeAttribute("aria-busy");syncSlipActions();}}
 });
 
 // Payroll alerts stay in the shared bottom-right toast.
@@ -609,11 +635,14 @@ function backToEmployeeList(){
   registerScroll.scrollTop=top;registerScroll.scrollLeft=left;
   (q("payroll-rows").rows[index]?.querySelector("button")||registerBack).focus({preventScroll:true});
 }
+function needsNewDeductionVerification(row){
+  return Boolean(row.new_deduction_columns?.length&&!row.new_deductions_confirmed);
+}
 function syncPreparationActions(){
   if(!preparing)return;
   registerBack.disabled=Boolean(preparing.saving);
   const preview=q("payroll-prepare-preview"),correct=q("payroll-correct-source");
-  if(preview)preview.disabled=Boolean(preparing.saving);
+  if(preview)preview.disabled=Boolean(preparing.saving||needsNewDeductionVerification(preparing.row));
   if(correct)correct.disabled=Boolean(preparing.saving);
 }
 function openPreparation(row,data){
@@ -707,7 +736,7 @@ function renderPreparation(saved=false){
     const checkbox=node("input");checkbox.type="checkbox";checkbox.checked=Boolean(row.new_deductions_confirmed);
     const visual=node("span",null,"admin-aja-check-visual");visual.setAttribute("aria-hidden","true");
     visual.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m5 10 3.2 3.2L15 6.4" pathLength="1"/></svg>';
-    checkbox.addEventListener("change",()=>{row.new_deductions_confirmed=checkbox.checked;});
+    checkbox.addEventListener("change",()=>{row.new_deductions_confirmed=checkbox.checked;syncPreparationActions();});
     confirm.append(checkbox,visual,node("span","I have verified the new deductions against Accounting's workbook."));
     pay.append(confirm);
   }
@@ -778,7 +807,7 @@ function renderPreparation(saved=false){
 }
 
 function details(row,data){
-  if(!allowed()||preparing?.row!==row||preparing?.data!==data||preparing.saving)return;
+  if(!allowed()||preparing?.row!==row||preparing?.data!==data||preparing.saving||needsNewDeductionVerification(row))return;
   selected={row,data,index:preparing.index,top:preparing.top,left:preparing.left};
   zoomMode="manual";zoomScale=.75;paperSelect.value="a4";
   selected.hold="";
