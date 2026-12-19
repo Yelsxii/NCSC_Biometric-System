@@ -32,7 +32,7 @@ from app.leave_print import build_leave_pdf
 from app.leave_adjustment_report import build_report as build_leave_adjustment_report
 from app.parser import MAX_BYTES, digest, parse_attlog
 from app.payroll_preview import MAX_PAYROLL_BYTES, preview_payroll
-from app.payroll_history import archive_items, archive_file
+from app.payroll_history import archive_items, archive_file, import_preview
 from app.payroll_salary import salary_router, attach_history
 from app.ingestion import insert_punches
 from app.k14_sync import run_sync, safe_error, start_background_sync, status_view, stop_background_sync
@@ -423,7 +423,7 @@ async def payroll_import_preview(request: Request, file: UploadFile = File(...),
             raise ValueError("Choose an XLSX or XLSM payroll workbook.")
         raw = await file.read(MAX_PAYROLL_BYTES + 1)
         from starlette.concurrency import run_in_threadpool
-        result = await run_in_threadpool(preview_payroll, raw, month)
+        result = await run_in_threadpool(import_preview, raw, month)
         result = await run_in_threadpool(attach_history, result)
         return JSONResponse(result, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
     except ValueError as exc:
