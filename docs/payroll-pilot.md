@@ -49,7 +49,7 @@ path). Name regular workbooks `YYYY-MM.xlsx` and special payroll workbooks
 `YYYY-MM-special.xlsx`. Use one standard source per period unless reviewing variants.
 The Regional Admin history lists the available originals and can download or preview
 standard registers. Special payroll sources remain downloadable for separate review.
-Historical standard previews may display structurally valid registers with unresolved amounts. Such cells are shown as For verification, never silently zeroed; reconciliation checks that depend on unavailable amounts are not performed. New imports retain strict numeric and formula-cache validation. Neither kind of preview authorizes payslip issuance.
+Historical standard previews may display structurally valid registers with unresolved amounts. Such cells are shown as For verification, never silently zeroed; reconciliation checks that depend on unavailable amounts are not performed. New imports retain strict numeric and formula-cache validation, except for literal deduction dash placeholders evaluated as described below. Neither kind of preview authorizes payslip issuance.
 Source files and payroll records must stay outside Git; the archive is not a ledger,
 validated payroll or automatic Drive synchronization. The original files are not edited.
 
@@ -83,12 +83,19 @@ The local SQLite file and its backups now contain private salary history.
 
 ## Historical deductions and cutoff checks
 
-A single literal dash in a deduction cell stays a dash. The historical reader
-treats it as a placeholder only when every other item is available and those
-items reconcile to the saved deduction total. An unknown or conflicting
-amount still requires review. Blank cells and numeric zeroes display separately.
-The reader never infers tax liability or changes a saved amount. New imports
-still require numeric values.
+A single literal dash in a deduction cell stays a dash in both new imports
+and historical previews. It is reconciled only when every other deduction
+is available and those items match the saved deduction total. Otherwise the
+register is held for verification. Blank cells and numeric zeroes display
+separately. The reader never infers tax liability or changes a saved amount.
+Other nonnumeric values and missing formula caches retain strict validation
+in fresh imports. Fresh imports do not inherit historical period evidence or
+loan-label assumptions.
+
+To rehearse an existing month, use Import payroll with a separate working copy
+and select that month. The import is a read-only preview: the archived workbook
+remains unchanged, and no import is automatically stored. Do not record salary
+history during a rehearsal.
 
 The register's First Cut Off and Second Cut Off headers identify the two
 amounts (AH and AI in the standard SG layout). The verifier sums the original values to the cent, identifies affected source
