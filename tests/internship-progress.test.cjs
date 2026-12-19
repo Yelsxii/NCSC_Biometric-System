@@ -7,6 +7,7 @@ const root=path.join(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'app/index.html'),'utf8');
 const source=fs.readFileSync(path.join(root,'app/static/attendance-insights.js'),'utf8');
 const styles=fs.readFileSync(path.join(root,'app/static/attendance-insights.css'),'utf8');
+const workspace=fs.readFileSync(path.join(root,'app/static/workspace.css'),'utf8');
 
 function setup(role='admin'){
   const nodes=new Map();
@@ -42,8 +43,15 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(card,/background:#f1f6fc/);
   assert.doesNotMatch(card,/linear-gradient/);
   assert.match(rule('.intern-values .intern-unit'),/display:inline/);
-  assert.match(html,/attendance-insights\.css\?v=5-stable-attendance-controls/);
-  assert.match(html,/attendance-insights\.js\?v=5-stable-attendance-controls/);
+  assert.match(rule('.intern-values small'),/font-size:10\.5px/);
+  assert.match(rule('.intern-values strong'),/font-size:14px/);
+  assert.match(rule('.intern-estimate strong'),/font-size:12px/);
+  assert.match(controls,/id="offset-assessment-open" class="profile-new-trigger"[^>]*>[\s\S]*?<span>Offset<\/span>/);
+  assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
+  assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
+  assert.match(html,/workspace\.css\?v=employees-275-shared-offset/);
+  assert.match(html,/attendance-insights\.css\?v=6-attendance-polish/);
+  assert.match(html,/attendance-insights\.js\?v=6-attendance-polish/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});

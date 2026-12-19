@@ -50,35 +50,41 @@
 .workspace .attendance-sheet .sheet-controls{
   display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;
   justify-content:space-between;gap:8px 14px;flex-shrink:0;min-width:0;
-  padding:8px 0 10px;margin:0;border:0
+  --detail-control-height:38px;padding:8px 0 10px;margin:0;border:0
 }
 .workspace .attendance-sheet .sheet-filters{
   display:flex;align-items:center;justify-content:flex-start;
   min-width:0;padding:0;margin:0;border:0
 }
-.workspace .attendance-sheet .sheet-filters .month-inline{margin:0;flex:0 0 auto}
+.workspace .attendance-sheet .sheet-filters .month-inline{
+  display:flex;align-items:center;justify-content:center;gap:0;
+  padding:0;margin:0;flex:0 0 auto
+}
 .workspace .attendance-sheet .sheet-personnel{
   display:flex;flex-direction:row;flex-wrap:nowrap;
   align-items:center;justify-content:flex-end;gap:8px;
   flex:0 0 auto;width:max-content;min-width:0;max-width:100%;
   margin:0 0 0 auto;text-align:right
 }
-.workspace .attendance-sheet .sheet-personnel :is(#offset-assessment-open,#dtr-form-preview){
-  display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;
-  gap:6px;height:38px;min-height:38px;padding:0 11px;margin:0;
-  font-size:11px;white-space:nowrap
+/* Apply the same physical button height to all three controls. The Offset
+   button's appearance/hover comes from the shared profile-new-trigger. */
+.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview){
+  box-sizing:border-box;display:inline-flex;align-items:center;align-self:center;
+  flex:0 0 auto;height:var(--detail-control-height);min-height:var(--detail-control-height);
+  max-height:var(--detail-control-height);margin:0;white-space:nowrap
 }
-.workspace .attendance-sheet #offset-assessment-open{
-  color:#31588e;background:#e6eef9;border-color:transparent
+.workspace #employee-detail .sheet-controls :is(.sheet-filters,.sheet-personnel){
+  align-self:center;margin-block:0;padding-block:0
 }
-.workspace .attendance-sheet #offset-assessment-open:is(:hover,:focus-visible){
-  background:#d7e6fa;color:#244b9a
+.workspace #employee-detail .sheet-personnel #offset-assessment-open{justify-content:center}
+.workspace #employee-detail .sheet-personnel #dtr-form-preview{
+  justify-content:center;gap:6px;padding:0 11px;font-size:11px
 }
 .internship-progress[hidden],#profile-internship[hidden],.records-assistant[hidden],.records-assistant-toggle[hidden],#offset-results[hidden],#offset-admin[hidden],#assistant-remote-wrap[hidden]{display:none!important}
 .workspace .attendance-sheet .internship-progress{
   display:flex;flex:0 0 auto;flex-wrap:wrap;align-items:center;
-  gap:10px;width:max-content;min-width:0;max-width:100%;margin:0 0 0 auto;
-  box-sizing:border-box;padding:5px 9px;border:1px solid #d9e5f2;
+  gap:12px;width:max-content;min-width:0;max-width:100%;margin:0 0 0 auto;
+  box-sizing:border-box;padding:6px 10px;border:1px solid #d9e5f2;
   border-radius:9px;background:#f1f6fc;box-shadow:none;text-align:left
 }
 .workspace .attendance-sheet .internship-progress:is([data-state="unconfigured"],[data-state="loading"],[data-state="error"]){
@@ -88,12 +94,12 @@
 .intern-status{display:inline-block;color:#60768d;font-size:10px;padding:4px 0}
 .intern-values{
   display:grid;grid-template-columns:repeat(3,max-content);
-  align-items:center;gap:12px;flex:0 1 auto;min-width:0;margin:0
+  align-items:center;gap:14px;flex:0 1 auto;min-width:0;margin:0
 }
 .intern-values>div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
-.intern-values small{display:block;color:#64788f;font-size:9px;line-height:1.1;white-space:nowrap}
+.intern-values small{display:block;color:#586d85;font-size:10.5px;line-height:1.2;white-space:nowrap}
 .intern-values strong{
-  display:block;color:#20375f;font-size:12px;line-height:1.15;
+  display:block;color:#20375f;font-size:14px;line-height:1.2;
   font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums
 }
 .insight-positive{color:#098760!important}
@@ -103,9 +109,9 @@
 .intern-estimate{
   display:flex;flex-direction:column;justify-content:center;gap:2px;
   flex:0 0 auto;margin:0;padding:0 0 0 10px;border:0;
-  border-left:1px solid #d9e4f0;color:#6b7e93;font-size:9px;line-height:1.15;white-space:nowrap
+  border-left:1px solid #d9e4f0;color:#586d85;font-size:10.5px;line-height:1.2;white-space:nowrap
 }
-.intern-estimate strong{color:#31588e;font-size:10px;font-weight:700}
+.intern-estimate strong{color:#31588e;font-size:12px;font-weight:700}
 .intern-header{display:contents}
 .intern-header>strong{display:none}
 .intern-header .intern-edit{
@@ -120,7 +126,7 @@
 .workspace .attendance-sheet .sheet-toolbar{padding:8px 0 9px}
 @media(max-width:560px){
   .workspace .attendance-sheet .sheet-personnel{gap:5px}
-  .workspace .attendance-sheet .sheet-personnel :is(#offset-assessment-open,#dtr-form-preview){
+  .workspace #employee-detail .sheet-personnel :is(#offset-assessment-open,#dtr-form-preview){
     padding-inline:7px;gap:4px;font-size:10px
   }
   .workspace .attendance-sheet .internship-progress{gap:7px}

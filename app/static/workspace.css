@@ -1947,13 +1947,13 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace :is(#employee-profile-panel,#payroll-panel) .panel-header{justify-content:space-between}
 .workspace #employee-profile-panel #profile-new-trigger[hidden],
 .workspace #employee-profile-panel #profile-new-dot[hidden]{display:none!important}
-.workspace :is(#employee-profile-panel,#leave-credit-register,#leave-list-panel,#work-calendar-panel,#payroll-panel) .profile-new-trigger{
+.workspace :is(#employee-profile-panel,#leave-credit-register,#leave-list-panel,#work-calendar-panel,#payroll-panel,#employee-detail) .profile-new-trigger{
   position:relative;overflow:visible;display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 11px;
   border:0;border-radius:9px;background:rgba(255,255,255,.44);color:#526781;
   font-size:11.5px;font-weight:650;white-space:nowrap;box-shadow:none;
   transition:color .2s ease,background-color .2s ease;
 }
-.workspace :is(#employee-profile-panel,#leave-credit-register,#leave-list-panel,#work-calendar-panel,#payroll-panel) .profile-new-trigger:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:rgba(255,255,255,.72);color:#1555d6}
+.workspace :is(#employee-profile-panel,#leave-credit-register,#leave-list-panel,#work-calendar-panel,#payroll-panel,#employee-detail) .profile-new-trigger:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]){background:rgba(255,255,255,.72);color:#1555d6}
 /* Shared icon-only refresh control. Both modules already set aria-busy
    during the real request and clear it in their finally handlers. */
 .workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger{
@@ -1973,8 +1973,8 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
   .workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger[aria-busy=true] svg,
   .workspace :is(#work-calendar-panel,#payroll-panel) .shared-refresh-trigger:not(:disabled):hover svg{transition:none;animation:none;transform:none}
 }
-.workspace :is(#employee-profile-panel,#leave-list-panel,#payroll-panel) .profile-new-icon{position:relative;width:19px;height:19px;display:grid;place-items:center}
-.workspace :is(#employee-profile-panel,#leave-list-panel,#payroll-panel) .profile-new-icon svg{width:19px;height:19px}
+.workspace :is(#employee-profile-panel,#leave-list-panel,#payroll-panel,#employee-detail) .profile-new-icon{position:relative;width:19px;height:19px;display:grid;place-items:center}
+.workspace :is(#employee-profile-panel,#leave-list-panel,#payroll-panel,#employee-detail) .profile-new-icon svg{width:19px;height:19px}
 .workspace #employee-profile-panel #profile-new-dot{position:absolute;right:0;top:0;transform:translate(30%,-30%);width:8px;height:8px;border-radius:50%;background:#e51e42;box-shadow:0 0 0 2px #edf3fb;pointer-events:none}
 .workspace #employee-profile-panel .profile-new-section{
   position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(310px,calc(100vw - 16px));overflow:auto;
@@ -2012,8 +2012,9 @@ body:has(#profile-undo-stack:not(:empty)) #toast:not(.hidden){bottom:auto;top:22
 .workspace #employee-profile-panel .profile-new-more svg{width:13px;height:13px}
 .workspace #employee-profile-panel .profile-new-more:is(:hover,:focus-visible,[aria-expanded=true]){color:#1555d6;background:transparent}
 .workspace #employee-profile-panel .profile-new-empty{padding:15px 3px;text-align:center;font-size:11.5px;color:#657997}
+.workspace #employee-detail .profile-new-trigger:focus-visible,
 .workspace #employee-profile-panel :is(.profile-new-trigger,.profile-new-entry,.profile-new-more,#profile-new-close):focus-visible{outline:2px solid #7295ce;outline-offset:2px}
-@media(prefers-reduced-motion:reduce){.workspace #employee-profile-panel :is(.profile-new-section,.profile-new-trigger,.profile-new-entry,.profile-new-more){transition:none;transform:none}}
+@media(prefers-reduced-motion:reduce){.workspace #employee-detail .profile-new-trigger,.workspace #employee-profile-panel :is(.profile-new-section,.profile-new-trigger,.profile-new-entry,.profile-new-more){transition:none;transform:none}}
 
 /* Shared HR table geometry; constrain overflow to the table scrollport. */
 .workspace .content-shell,.workspace #main-content,.workspace .page{min-width:0}

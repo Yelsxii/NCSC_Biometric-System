@@ -1688,6 +1688,17 @@ with connect() as con:
     assert.equal(internshipLayout.unitDisplay,'inline','Hour units remain beside their number');
     assert.ok(Math.abs(internshipLayout.offset.top-internshipLayout.exportButton.top)<=2 && internshipLayout.offset.right<=internshipLayout.exportButton.left,'Actions remain side by side when OJT hours are shown');
     assert.ok(Math.abs(internshipLayout.month.bottom-internshipLayout.exportButton.bottom)<=2,'Month and both actions stay aligned');
+    assert.ok(Math.abs(internshipLayout.month.top-internshipLayout.offset.top)<=1 && Math.abs(internshipLayout.month.top-internshipLayout.exportButton.top)<=1,'All three controls share their top edge');
+    assert.ok(Math.abs(internshipLayout.month.bottom-internshipLayout.offset.bottom)<=1 && Math.abs(internshipLayout.month.bottom-internshipLayout.exportButton.bottom)<=1,'All three controls share their bottom edge');
+    const offsetSkin=await page.evaluate(()=>{
+      const appearance=id=>{
+        const el=document.getElementById(id),s=getComputedStyle(el);
+        return {background:s.backgroundColor,color:s.color,radius:s.borderRadius,weight:s.fontWeight,transition:s.transitionProperty};
+      };
+      return {offset:appearance('offset-assessment-open'),shared:appearance('profile-new-trigger')};
+    });
+    assert.deepEqual(offsetSkin.offset,offsetSkin.shared,'Offset uses the existing New employees button skin and transition');
+    assert.equal((await page.locator('#offset-assessment-open').innerText()).trim(),'Offset');
     assert.ok(Math.abs(headerAlignment.exportBottom-headerAlignment.monthBottom)<=2,'Export aligns with the reporting month');
     assert.ok(headerAlignment.monthTop-headerAlignment.nameLineBottom<=20,'Month sits below the grouped employee identity');
     const departmentIndependent=await page.evaluate(()=>{
