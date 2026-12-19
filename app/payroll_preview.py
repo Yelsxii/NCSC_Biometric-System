@@ -163,7 +163,7 @@ def _inspect(wb, formulas, raw, month, *, archive_review=False, archive_dir=None
         earnings=[amount(c,c!=basic) for c in range(basic,gross)]
         deductions = []
         for c in range(gross+1, ded):
-            if (archive_review and fcells[c].data_type != "f" and isinstance(a[c], str)
+            if (fcells[c].data_type != "f" and isinstance(a[c], str)
                     and re.fullmatch(r"[-\u2010-\u2015\u2212]", a[c].strip())):
                 placeholders[c] = a[c].strip()
                 deductions.append(None)
