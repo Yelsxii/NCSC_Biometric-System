@@ -62,7 +62,7 @@
     if(code===internCode&&Date.now()-internStamp<4000)return;
     if(internJob?.code===code)return;
     const owner=session,job={code};internJob=job;
-    if(code!==internCode){host.hidden=false;host.innerHTML='<p class="table-note">Checking internship hours…</p>';}
+    if(code!==internCode){host.dataset.state='loading';host.hidden=false;host.innerHTML='<span class="intern-status">Checking training hours…</span>';}
     internCode=code;internStamp=Date.now();
     const valid=()=>session===owner&&currentPage==='employees'&&selectedEmployee===code&&internJob===job;
     try{
@@ -70,19 +70,31 @@
       if(!valid())return;
       if(!d.applicable){host.hidden=true;return;}
       if(!d.configured){
-        setHtmlIfChanged(host,'<div class="intern-header"><strong>Internship progress</strong>'+(session.role==='admin'?'<button type="button" class="button outline" data-intern-edit>Set training hours</button>':'')+'</div><p class="table-note">Training hours and internship start date are not configured.</p>');
+        host.dataset.state='unconfigured';
+        setHtmlIfChanged(host,session.role==='admin'
+          ?'<button type="button" class="button outline" data-intern-edit>Set training hours</button>'
+          :'<span class="intern-status">Training hours not set</span>');
       }else{
+        host.dataset.state='configured';
         const progress=Math.max(0,Math.min(100,d.percentage));
-        setHtmlIfChanged(host,'<div class="intern-header"><strong>Internship progress</strong><span class="table-note">Since '+esc(d.start_date)+'</span>'+(session.role==='admin'?'<button type="button" class="button outline" data-intern-edit>Adjust target</button>':'')+'</div>'+
-          '<div class="intern-values"><div><small>Required hours</small><strong>'+mins(d.required_minutes)+'</strong></div><div><small>Rendered hours</small><strong>'+mins(d.rendered_minutes)+'</strong></div><div><small>Credited hours</small><strong class="insight-positive">'+mins(d.credited_minutes)+'</strong></div><div><small>Remaining hours</small><strong class="insight-blue">'+mins(d.remaining_minutes)+'</strong></div></div>'+
-          '<div class="intern-progress-line"><div class="intern-track" role="progressbar" aria-label="Training completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><span style="width:'+progress+'%"></span></div><strong>'+esc(progress)+'%</strong></div>'+
-          '<div class="intern-footer"><span>'+(d.estimated_completion?'Estimated completion: <b>'+esc(d.estimated_completion)+'</b> · '+d.estimated_days+' working day(s)':d.remaining_minutes?'Completion date unavailable':'Target completed')+'</span><span>'+(d.target_date?'Target: '+esc(d.target_date)+' · ':'')+d.held_dates.length+' date(s) for review</span></div>');
+        const displayHours=value=>value%60===0?String(value/60)+'<small class="intern-unit"> h</small>':mins(value);
+        const creditNote=d.rendered_minutes!==d.credited_minutes
+          ?'<span class="intern-credit-note">Credited: '+mins(d.credited_minutes)+'</span>':'';
+        setHtmlIfChanged(host,'<div class="intern-header"><strong>Internship progress</strong>'+(session.role==='admin'?'<button type="button" class="button outline" data-intern-edit>Adjust</button>':'')+'</div>'+
+          '<div class="intern-values"><div><small>Required hours</small><strong>'+displayHours(d.required_minutes)+'</strong></div><div><small>Rendered</small><strong class="insight-positive">'+displayHours(d.rendered_minutes)+'</strong></div><div><small>Remaining</small><strong class="insight-blue">'+displayHours(d.remaining_minutes)+'</strong></div></div>'+
+          '<div class="intern-progress-line"><div class="intern-track" role="progressbar" aria-label="Training completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><span'+(progress>0?' class="has-progress"':'')+' style="width:'+progress+'%"></span></div><strong>'+esc(progress)+'%</strong></div>'+
+          (creditNote||d.held_dates.length?'<div class="intern-footer">'+creditNote+(d.held_dates.length?'<span>'+d.held_dates.length+' date(s) for review</span>':'')+'</div>':'')+
+          (d.estimated_completion?'<div class="intern-estimate">Estimated completion: '+esc(d.estimated_completion)+'</div>':''));
       }
       host.hidden=false;
-    }catch(error){if(valid()){host.hidden=false;setHtmlIfChanged(host,'<p class="table-note">Internship progress temporarily unavailable. '+esc(error.message)+'</p>');internStamp=0;}}
+    }catch(error){if(valid()){host.dataset.state='error';host.hidden=false;setHtmlIfChanged(host,'<span class="intern-status">Training hours temporarily unavailable.</span>');internStamp=0;}}
     finally{if(internJob===job)internJob=null;}
   }
-  node('internship-progress').addEventListener('click',e=>{if(e.target.closest('[data-intern-edit]')&&selectedEmployee)openProfile(selectedEmployee);});
+  // Do not carry another employee's card into a new DTR, and refresh the
+  // summary immediately after a profile modal closes (including a saved target).
+  node('back-to-register').addEventListener('click',()=>{node('internship-progress').hidden=true;internCode=null;internStamp=0;internJob=null;});
+  node('profile-dialog').addEventListener('close',()=>{internStamp=0;internJob=null;});
+  node('internship-progress').addEventListener('click',async e=>{if(e.target.closest('[data-intern-edit]')&&selectedEmployee&&session?.role==='admin'){await openProfile(selectedEmployee);if(node('profile-dialog').open)node('intern-hours').focus();}});
 
   function invalidateAssessment(){result=null;node('offset-results').hidden=true;node('offset-error').hidden=true;}
   function readPolicy(){return {employee_code:offsetCode,start_date:node('offset-start').value,end_date:node('offset-end').value,offset_date:node('offset-date').value,

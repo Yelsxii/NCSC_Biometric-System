@@ -1,0 +1,46 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const root=path.join(__dirname,'..');
+const html=fs.readFileSync(path.join(root,'app/index.html'),'utf8');
+const source=fs.readFileSync(path.join(root,'app/static/attendance-insights.js'),'utf8');
+
+function setup(role='admin'){
+  const nodes=new Map();
+  const node=id=>{
+    if(!nodes.has(id))nodes.set(id,{hidden:true,dataset:{},innerHTML:'',listeners:{},addEventListener(e,f){this.listeners[e]=f;}});
+    return nodes.get(id);
+  };
+  let data={applicable:true,configured:false};
+  const context={document:{getElementById:node,querySelectorAll:()=>[]},window:{},session:{role},currentPage:'employees',
+    selectedEmployee:'1',api:async()=>data,setHtmlIfChanged:(el,text)=>{el.innerHTML=text;},esc:String};
+  vm.runInNewContext(source,context);
+  return {node,context,update:(value,type='OJT')=>{data=value;return context.window.NcscInsights.updateInternship({employee_code:context.selectedEmployee,employment_type:type});}};
+}
+test('summary is within the right side of the header; export stays above offset',()=>{
+  const header=html.slice(html.indexOf('<div class="sheet-header">'),html.indexOf('<div class="sheet-toolbar">'));
+  assert.ok(header.indexOf('id="internship-progress"')>header.indexOf('class="sheet-identity"'));
+  assert.ok(header.indexOf('id="internship-progress"')<header.indexOf('class="sheet-personnel"'));
+  assert.ok(header.indexOf('id="dtr-form-preview"')<header.indexOf('id="offset-assessment-open"'));
+});
+test('unset targets show only Set training hours, not a blank card',async()=>{
+  const a=setup();await a.update({applicable:true,configured:false});
+  const host=a.node('internship-progress');
+  assert.equal(host.dataset.state,'unconfigured');
+  assert.match(host.innerHTML,/^<button[^>]*>Set training hours<\/button>$/);
+  const reviewer=setup('reviewer');await reviewer.update({applicable:true,configured:false});
+  assert.doesNotMatch(reviewer.node('internship-progress').innerHTML,/<button/);
+});
+test('configured target displays three metrics, credited difference, current progress and refreshes after edit',async()=>{
+  const a=setup(), data={applicable:true,configured:true,required_minutes:30000,rendered_minutes:7500,credited_minutes:7200,remaining_minutes:22800,percentage:24,held_dates:[],estimated_completion:null};
+  await a.update(data);
+  const host=a.node('internship-progress');
+  assert.equal(host.dataset.state,'configured');assert.match(host.innerHTML,/Required hours/);assert.match(host.innerHTML,/Rendered/);assert.match(host.innerHTML,/Remaining/);
+  assert.match(host.innerHTML,/Credited: 120h 00m/);assert.match(host.innerHTML,/aria-valuenow="24"/);assert.match(host.innerHTML,/380<small/);
+  a.node('profile-dialog').listeners.close();await a.update({...data,required_minutes:24000,remaining_minutes:16800,percentage:30});
+  assert.match(host.innerHTML,/aria-valuenow="30"/);assert.match(host.innerHTML,/280<small/);
+  a.node('back-to-register').listeners.click();assert.equal(host.hidden,true);
+  await a.update(data,'Permanent');assert.equal(host.hidden,true);
+});

@@ -24,8 +24,8 @@
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=285-calendar-picker-host" defer></script>
   <link rel="stylesheet" href="/static/payroll-preview.css?v=50-payroll-shared-highlight">
-  <link rel="stylesheet" href="/static/attendance-insights.css?v=1">
-  <script src="/static/attendance-insights.js?v=1" defer></script>
+  <link rel="stylesheet" href="/static/attendance-insights.css?v=2-compact-training">
+  <script src="/static/attendance-insights.js?v=2-compact-training" defer></script>
   <script src="/static/payroll-preview.js?v=48-payroll-fast-preview" defer></script>
 </head>
 <body>
@@ -178,12 +178,12 @@
                   <div class="sheet-name-line"><h2 id="detail-name">â€”</h2><div class="sheet-classification"><span id="detail-category" class="sheet-category" role="group" aria-label="Employment category">â€”</span><span id="detail-department" class="sheet-department" role="group" aria-label="Department">â€”</span></div></div>
                   <div class="sheet-filters"><div class="month-inline"><span class="sr-only" id="detail-month-label">Reporting month</span><input id="detail-month" type="month" hidden tabindex="-1" aria-hidden="true"><button type="button" class="month-trigger" id="detail-month-trigger" data-month-target="detail-month" aria-haspopup="dialog" aria-controls="attendance-month-picker" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/></svg><span class="month-trigger-value">Select month</span><svg class="month-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></div></div>
                 </div>
+                <section id="internship-progress" class="internship-progress" aria-label="Internship progress" hidden></section>
                 <div class="sheet-personnel">
-                  <button id="offset-assessment-open" class="button outline" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Overtime &amp; offset</button>
                   <button id="dtr-form-preview" class="button primary" type="button" title="Open printable DTR and save as PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>Export DTR</span></button>
+                  <button id="offset-assessment-open" class="button outline" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Overtime &amp; offset</button>
                 </div>
               </div>
-              <section id="internship-progress" class="internship-progress" aria-label="Internship progress" hidden></section>
               <div class="sheet-toolbar">
                 <div class="attendance-legend" aria-label="Attendance colors"><span class="legend-missing">No entry / incomplete</span><span class="legend-entry">Entry</span><span class="legend-holiday">Holiday</span><span class="legend-aja" title="IN marks the period with documented AJA; AM OUT is highlighted at departure or during cross-noon coverage. Regular PM OUT stays unchanged.">AJA coverage</span><span class="legend-travel">Travel Order</span><span class="legend-leave">Leave</span></div>
               </div>
