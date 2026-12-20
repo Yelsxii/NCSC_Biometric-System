@@ -97,10 +97,10 @@
   align-items:center;align-self:stretch;gap:14px;flex:0 0 auto;min-width:0;max-width:100%;margin:0;
   /* A full-height colored segment, flush to the top, bottom and left edges. */
   padding:6px 12px 6px 10px;border-radius:8px 7px 7px 8px;
-  box-sizing:border-box;background:#c8ddfc;box-shadow:none
+  box-sizing:border-box;background:#a9cdff;box-shadow:none
 }
 .intern-values>div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
-.intern-values small{display:block;color:#405b7a;font-size:10.5px;line-height:1.2;white-space:nowrap}
+.intern-values small{display:block;color:#304f75;font-size:10.5px;line-height:1.2;white-space:nowrap}
 .intern-values strong{
   display:block;color:#20375f;font-size:14px;line-height:1.2;
   font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums
@@ -108,8 +108,8 @@
 .insight-positive{color:#098760!important}
 .insight-blue{color:#285fb2!important}
 .insight-danger{color:#b22e54!important}
-.intern-values .insight-positive{color:#086c4d!important}
-.intern-values .insight-blue{color:#20518f!important}
+.intern-values .insight-positive{color:#075c43!important}
+.intern-values .insight-blue{color:#174987!important}
 .intern-values .intern-unit{display:inline;font:inherit;color:inherit}
 .intern-estimate{
   display:flex;flex-direction:column;justify-content:center;gap:2px;
@@ -189,3 +189,30 @@
 @media(max-width:850px){.biometric-layout{grid-template-columns:1fr}.offset-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.biometric-format,.insight-fields{grid-template-columns:1fr}.intern-header{flex-wrap:wrap}.records-assistant{right:10px;bottom:72px}.records-assistant-toggle{right:12px;bottom:15px}.biometric-guide,.biometric-panel{padding:13px}.assistant-context .insight-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.intern-edit,.records-assistant{animation:none;transition:none}}
+
+/* Profile internship dates use the existing leave/calendar popover and the
+   same size and interactive field treatment as the other profile controls. */
+#profile-dialog .leave-date-field{position:relative;min-width:0}
+#profile-dialog .leave-date-field label{display:block}
+#profile-dialog .leave-date-field.enhanced input[type=date]{
+  position:absolute!important;width:1px!important;height:1px!important;
+  min-height:0!important;padding:0!important;margin:0!important;border:0!important;
+  opacity:0;pointer-events:none
+}
+#profile-dialog .leave-date-field .travel-date-control{
+  box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  width:100%;min-width:0;margin-top:4px;height:33px;min-height:33px;
+  border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#243e68;
+  font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;text-align:left;padding:5px 9px;box-shadow:none;cursor:pointer
+}
+#profile-dialog .leave-date-field .travel-date-control span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#profile-dialog .leave-date-field .travel-date-control[data-empty=true]{color:#8698b3}
+#profile-dialog .leave-date-field .travel-date-control svg{width:14px;height:14px;flex:none;color:#2258a4}
+#profile-dialog .leave-date-field .travel-date-control:is(:hover,[aria-expanded=true]){
+  background:#e3edfc;border-color:#a5bce2;color:#244b9a
+}
+#profile-dialog .leave-date-field .travel-date-control:focus-visible{
+  border-color:#6284ca;outline:none;box-shadow:0 0 0 2px #244b9a12
+}
+#profile-dialog #leave-date-picker .aja-calendar-days button:disabled{opacity:.35;cursor:not-allowed}
+#profile-dialog #leave-date-picker .aja-picker-actions .button:disabled{background:#dce5f1;color:#8494ad;opacity:1;cursor:not-allowed}

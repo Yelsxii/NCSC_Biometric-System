@@ -864,6 +864,8 @@ const profileValidationFields=['profile-id','profile-first','profile-last','prof
 // The modal accepts an initial, but existing full middle names remain intact
 // when an administrator edits only unrelated profile fields.
 let profileOriginalMiddleName='';
+// Existing programs retain their approved overtime-credit rule when the UI is simplified.
+let profileInternshipOvertime=false;
 function normalizeProfileMiddleInitial(value){
   const match=String(value??'').trim().normalize('NFC').match(/^(\p{L})\.?$/u);
   if(!match)return '';
@@ -933,7 +935,7 @@ function internshipProfileFields(){
   if(!enabled)return null;
   const hours=$('intern-hours').value,start=$('intern-start').value,target=$('intern-target').value,daily=$('intern-daily').value;
   if(!hours&&!start&&!target)return null;
-  return {required_minutes:Math.round(Number(hours)*60),start_date:start,target_date:target||null,daily_limit_minutes:Math.round(Number(daily)*60),include_overtime:$('intern-ot').checked};
+  return {required_minutes:Math.round(Number(hours)*60),start_date:start,target_date:target||null,daily_limit_minutes:Math.round(Number(daily)*60),include_overtime:profileInternshipOvertime};
 }
 function validInternshipFields(){
   const value=internshipProfileFields();
@@ -975,7 +977,7 @@ function initializeProfileValidation(){
       update();
     });
   }
-  for(const id of ['intern-hours','intern-start','intern-target','intern-daily','intern-ot']){
+  for(const id of ['intern-hours','intern-start','intern-target','intern-daily']){
     $(id).addEventListener('input',refreshProfileSave);$(id).addEventListener('change',refreshProfileSave);
   }
   resetProfileValidation();
@@ -984,7 +986,7 @@ async function openProfile(code=null){
   if(!code||session?.role!=='admin')return;
   const token=++profileFormToken,owner=session,originPage=currentPage;
   profileReturn={page:currentPage,employee:selectedEmployee,month:$('detail-month').value};
-  profileEditing=null;profileVersion=null;profileSyncAuthorized=true;profileLockedCode=null;profileBaseline=null;profileOriginalMiddleName='';
+  profileEditing=null;profileVersion=null;profileSyncAuthorized=true;profileLockedCode=null;profileBaseline=null;profileOriginalMiddleName='';profileInternshipOvertime=false;
   $('profile-dialog').dataset.profileMode=code?'edit':'register';
   $('profile-form').reset();$('profile-first').placeholder='';$('profile-id').readOnly=false;$('profile-id-display').textContent='';
   resetProfileValidation();
@@ -999,7 +1001,7 @@ async function openProfile(code=null){
       if(internship){
         $('intern-hours').value=String(internship.required_minutes/60);$('intern-start').value=internship.start_date;
         $('intern-target').value=internship.target_date||'';$('intern-daily').value=String(internship.daily_limit_minutes/60);
-        $('intern-ot').checked=internship.include_overtime;
+        profileInternshipOvertime=Boolean(internship.include_overtime);
       }
       profileLockedCode=code;$('profile-id').value=code;$('profile-id').readOnly=true;$('profile-id-display').textContent=code;
       for(const [field,key] of [['first','first_name'],['middle','middle_name'],['last','last_name'],['suffix','suffix'],['type','employment_type'],['department','department'],['position','position']])
@@ -1027,6 +1029,7 @@ async function openProfile(code=null){
       $('save-profile').textContent=data.profile_complete?'Save changes':'Complete profile';
     }
     refreshProfileSelects();
+    window.NcscLeave?.refreshSharedPickers();
     profileBaseline=profileState();
     refreshProfileSave();
     $('profile-dialog').showModal();
@@ -1948,7 +1951,7 @@ async function initialize(){
   $('close-profile').addEventListener('click',()=>$('profile-dialog').close());
   $('cancel-profile').addEventListener('click',()=>$('profile-dialog').close());
   $('profile-dialog').addEventListener('cancel',event=>{if(profileSaving)event.preventDefault();});
-  $('profile-dialog').addEventListener('close',()=>{closeProfileSelects();profileFormToken++;});
+  $('profile-dialog').addEventListener('close',()=>{closeProfileSelects();window.NcscLeave?.closeSharedPickers();profileFormToken++;});
   $('toast-dismiss').addEventListener('click',dismissToast);
   $('profile-form').addEventListener('submit',saveProfile);
   $('profile-filter').addEventListener('submit',event=>{event.preventDefault();renderProfiles();});

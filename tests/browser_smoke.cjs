@@ -1800,6 +1800,26 @@ with connect() as con:
     await page.locator('#profile-type-menu:popover-open').waitFor({state:'detached'});
     assert.equal(await page.locator('#profile-type-trigger').getAttribute('aria-expanded'),'false');
     await page.locator('#profile-type-trigger').click();
+    // Internship dates share the existing leave calendar, hosted in the active profile modal.
+    await page.locator('#profile-type-menu:popover-open').getByRole('option',{name:'OJT',exact:true}).click();
+    await page.locator('#profile-internship').waitFor();
+    assert.equal(await page.locator('#intern-ot').count(),0);
+    await page.locator('#intern-start-trigger').click();
+    await page.locator('#profile-dialog #leave-date-picker:popover-open').waitFor();
+    assert.equal(await page.locator('#leave-picker-title').textContent(),'Select internship start date');
+    await page.locator('#leave-calendar-days button:not(:disabled)').first().click();
+    await page.locator('#leave-date-apply').click();
+    assert.match(await page.locator('#intern-start').inputValue(),/^\d{4}-\d{2}-\d{2}$/);
+    await page.locator('#intern-target-trigger').click();
+    await page.locator('#profile-dialog #leave-date-picker:popover-open').waitFor();
+    assert.equal(await page.locator('#leave-picker-title').textContent(),'Select target completion date');
+    await page.locator('#leave-calendar-days button:not(:disabled)').last().click();
+    await page.locator('#leave-date-apply').click();
+    assert.match(await page.locator('#intern-target').inputValue(),/^\d{4}-\d{2}-\d{2}$/);
+    await page.locator('#intern-target-trigger').click();
+    await page.locator('#leave-date-clear').click();
+    assert.equal(await page.locator('#intern-target').inputValue(),'');
+    await page.locator('#profile-type-trigger').click();
     await page.locator('#profile-type-menu:popover-open').getByRole('option',{name:'Permanent',exact:true}).click();
     assert.equal(await page.locator('#profile-type-trigger').getAttribute('data-category'),'Permanent');
     await page.locator('#profile-type-trigger').hover();

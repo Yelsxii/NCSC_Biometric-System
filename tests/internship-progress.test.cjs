@@ -49,7 +49,7 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(card,/padding:0 10px 0 0/);
   assert.match(emphasis,/align-self:stretch/);
   assert.match(emphasis,/padding:6px 12px 6px 10px/);
-  assert.match(emphasis,/background:#c8ddfc;box-shadow:none/);
+  assert.match(emphasis,/background:#a9cdff;box-shadow:none/);
   assert.doesNotMatch(rule('.intern-estimate'),/border-left/);
   assert.doesNotMatch(rule('.intern-values>div'),/background|box-shadow/);
   assert.doesNotMatch(rule('.intern-estimate'),/background|box-shadow/);
@@ -60,9 +60,9 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(controls,/id="offset-assessment-open" class="profile-new-trigger"[^>]*>[\s\S]*?<span>Offset<\/span>/);
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
-  assert.match(html,/workspace\.css\?v=employees-275-shared-offset/);
-  assert.match(html,/attendance-insights\.css\?v=9-edge-to-edge-hours/);
-  assert.match(html,/attendance-insights\.js\?v=9-edge-to-edge-hours/);
+  assert.match(html,/workspace\.css\?v=employees-276-profile-calendar/);
+  assert.match(html,/attendance-insights\.css\?v=10-bright-hours-calendar/);
+  assert.match(html,/attendance-insights\.js\?v=10-bright-hours-calendar/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -82,4 +82,42 @@ test('configured target displays compact hours without progress animation and re
   assert.match(host.innerHTML,/280<small/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
   a.node('back-to-register').listeners.click();assert.equal(host.hidden,true);
   await a.update(data,'Permanent');assert.equal(host.hidden,true);
+});
+
+test('internship fields reuse the shared calendar without displaying an overtime toggle or footer note',()=>{
+  const form=html.slice(html.indexOf('<section id="profile-internship"'),html.indexOf('<p id="profile-error"'));
+  assert.match(form,/<div class="leave-date-field"><label id="intern-start-label"/);
+  assert.match(form,/<div class="leave-date-field"><label id="intern-target-label"/);
+  assert.doesNotMatch(form,/type="checkbox"|intern-ot|table-note/);
+  const leave=fs.readFileSync(path.join(root,'app/static/leave-management.js'),'utf8');
+  assert.match(leave,/"wc-start-date","wc-end-date","intern-start","intern-target"/);
+  assert.match(leave,/profileDate\)\?input\.closest\("dialog"\)/);
+  assert.match(leave,/Select internship start date/);
+  const theme=fs.readFileSync(path.join(root,'app/static/picker-theme.css'),'utf8');
+  assert.match(theme,/#leave-report-dialog,#profile-dialog\) #leave-date-picker/);
+});
+test('saving the simplified internship profile keeps the existing overtime-credit rule',()=>{
+  const app=fs.readFileSync(path.join(root,'app/static/app.js'),'utf8');
+  const start=app.indexOf('function internshipProfileFields()');
+  const end=app.indexOf('function profileState()',start);
+  const nodes={
+    'profile-type':{value:'OJT'},'profile-internship':{hidden:true},
+    'intern-hours':{value:'520'},'intern-start':{value:'2026-11-17'},
+    'intern-target':{value:'2027-03-12'},'intern-daily':{value:'8'}
+  };
+  const context={$:id=>{assert.ok(nodes[id],'Unexpected field: '+id);return nodes[id];},profileInternshipOvertime:true};
+  vm.runInNewContext(app.slice(start,end),context);
+  assert.equal(context.internshipProfileFields().include_overtime,true);
+  assert.equal(context.internshipProfileFields().required_minutes,31200);
+  assert.equal(context.internshipProfileFields().daily_limit_minutes,480);
+  assert.equal(context.validInternshipFields(),true);
+  context.profileInternshipOvertime=false;
+  assert.equal(context.internshipProfileFields().include_overtime,false);
+  nodes['intern-target'].value='2026-11-16';
+  assert.equal(context.validInternshipFields(),false);
+  nodes['intern-target'].value='';nodes['intern-start'].value='';nodes['intern-hours'].value='';
+  assert.equal(context.internshipProfileFields(),null);
+  assert.match(app,/profileInternshipOvertime=Boolean\(internship\.include_overtime\)/);
+  assert.match(app,/profileBaseline=null;profileOriginalMiddleName='';profileInternshipOvertime=false/);
+  assert.doesNotMatch(app,/\$\('intern-ot'\)/);
 });

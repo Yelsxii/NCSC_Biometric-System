@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#142650">
   <title>NCSC | Attendance Records</title>
   <link rel="stylesheet" href="/static/app.css">
-  <link rel="stylesheet" href="/static/workspace.css?v=employees-275-shared-offset">
+  <link rel="stylesheet" href="/static/workspace.css?v=employees-276-profile-calendar">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-48">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=82-payroll-shared-check">
   <link rel="stylesheet" href="/static/leave-management.css?v=203-shared-adjust">
-  <link rel="stylesheet" href="/static/picker-theme.css?v=24-payroll-shared-picker">
+  <link rel="stylesheet" href="/static/picker-theme.css?v=25-profile-calendar">
   <script src="/static/dtr-preview.js?v=26-rehabilitation" defer></script>
   <script src="/static/aja-archive-selection.js?v=7-travel-hr" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
@@ -18,14 +18,14 @@
   <script src="/static/picker-position.js?v=1-downward-first" defer></script>
   <script src="/static/action-feedback.js?v=4-inline-decline" defer></script>
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
-  <script src="/static/app.js?v=employees-160-insights" defer></script>
+  <script src="/static/app.js?v=employees-161-internship-fields" defer></script>
   <link rel="stylesheet" href="/static/work-calendar.css?v=27-shared-refresh">
   <script src="/static/work-calendar.js?v=19-responsive-filing" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=285-calendar-picker-host" defer></script>
+  <script src="/static/leave-management.js?v=286-profile-date-picker" defer></script>
   <link rel="stylesheet" href="/static/payroll-preview.css?v=50-payroll-shared-highlight">
-  <link rel="stylesheet" href="/static/attendance-insights.css?v=9-edge-to-edge-hours">
-  <script src="/static/attendance-insights.js?v=9-edge-to-edge-hours" defer></script>
+  <link rel="stylesheet" href="/static/attendance-insights.css?v=10-bright-hours-calendar">
+  <script src="/static/attendance-insights.js?v=10-bright-hours-calendar" defer></script>
   <script src="/static/payroll-preview.js?v=48-payroll-fast-preview" defer></script>
 </head>
 <body>
@@ -535,12 +535,10 @@
           <h3 class="form-section-title">Internship monitoring</h3>
           <div class="profile-form-grid">
             <label>Required training hours<input id="intern-hours" type="number" min="0.01" max="10000" step="0.01" placeholder="e.g. 500"></label>
-            <label>Internship start date<input id="intern-start" type="date"></label>
-            <label>Target completion date<input id="intern-target" type="date"></label>
+            <div class="leave-date-field"><label id="intern-start-label" for="intern-start">Internship start date</label><input id="intern-start" type="date"></div>
+            <div class="leave-date-field"><label id="intern-target-label" for="intern-target">Target completion date</label><input id="intern-target" type="date"></div>
             <label>Daily regular credit limit (hours)<input id="intern-daily" type="number" min="1" max="24" step="0.01" value="8"></label>
           </div>
-          <label class="insight-check"><input type="checkbox" id="intern-ot"> Credit overtime and completed off-day attendance towards the training target</label>
-          <p class="table-note">Leave hours and start date blank if no training target applies. Credit is based on resolved DTR evidence.</p>
         </section>
         <p id="profile-error" class="form-error hidden" role="alert"></p>
       </div>
