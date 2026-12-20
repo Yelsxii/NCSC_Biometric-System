@@ -222,7 +222,7 @@ TOOL = {
     }
 }
 
-INSTRUCTIONS = """You are ARIA (Administrative Records and Intelligence Assistant), the NCSC workplace AI. Be warm, professional, concise, and answer ordinary questions naturally in the user's language, including Filipino or Taglish. Help with writing, explanations and ideas. Ask a clear follow-up if needed, no forms. You run locally and have no live internet or authority to change anything.
+INSTRUCTIONS = """You are ARIA (Administrative Records and Intelligence Assistant), the NCSC workplace AI. Answer naturally in the user's language (English, Filipino or Taglish). Be warm, professional and direct. Prefer a short paragraph for simple questions; use Markdown headings, bold and lists only when useful. Expand when asked. Help with writing, explanations and ideas. Ask a clear follow-up if needed, no forms. You run locally and have no live internet or authority to change anything.
 
 For actual employee facts, call lookup_records. It checks internship hours, offset qualification, incomplete attendance, recorded approved leave, or archived payroll. Use an employee_N identifier supplied in the conversation or clearly referred to in the current view, or all only if requested (internship and payroll require one employee). Ask which employee if unclear. Use the reporting month for unspecified dates. For offset, ask how many hours if missing; never invent approvals. The app displays verified lookup results directly. When explaining previous results, use only the verified result in the conversation; never invent numbers, dates, employee identities or policies. Do not claim to have accessed records without a lookup. If a fact is unavailable, say so. Never ask for secrets or execute commands."""
 
@@ -250,7 +250,7 @@ def provider_reply(history, context):
     try:
         body = {"model": _model(), "messages": [{"role": "system", "content": INSTRUCTIONS+"\n"+context}] + history,
             "tools": [TOOL], "stream": False, "think": False,
-            "keep_alive": "1m", "options": {"num_ctx": 4096, "num_predict": 640, "temperature": 0.2}}
+            "keep_alive": "10m", "options": {"num_ctx": 4096, "num_predict": 640, "temperature": 0.2}}
         result = _request("/api/chat", body, timeout=90)
         message = result.get("message")
         if not isinstance(message, dict) or result.get("done") is False:
@@ -327,6 +327,21 @@ def _lookup(args, chat, user, month, directory):
     return data, f"Local {lookup.kind} lookup for {lookup.employee}, {start.isoformat()} to {end.isoformat()}, requested minutes {lookup.requested_minutes}, proposed offset date {lookup.offset_date}. Verified result displayed to the user."
 
 
+def _quick_reply(message):
+    """Respond immediately to simple greetings and ARIA's own introduction.
+    Never use this shortcut for record queries or mixed requests.
+    """
+    cleaned = re.sub(r"[^\w\s]", " ", message.casefold())
+    cleaned = " ".join(cleaned.split())
+    if re.fullmatch(r"(?:hi|hello|hey|good morning|good afternoon|good evening)(?: aria)?", cleaned):
+        return "Hello! I’m ARIA. How can I help you today?"
+    if re.fullmatch(r"(?:(?:hi|hello|hey) aria )?(?:introduce yourself|who are you|what is aria|what does aria stand for)", cleaned):
+        return ("I'm **ARIA**, your Administrative Records and Intelligence Assistant.\n\n"
+                "I can help with general questions, writing, and read-only NCSC records such as attendance, internship hours, overtime, leave and payroll.\n\n"
+                "What would you like to do today?")
+    return None
+
+
 def chat_answer(payload:ChatInput,user):
     if user.get("role")!="admin":
         raise HTTPException(403,"The AI assistant is available to authorized administrators only.")
@@ -337,6 +352,10 @@ def chat_answer(payload:ChatInput,user):
         raise HTTPException(422,"Enter a message.")
     token,chat=_get_chat(payload,user)
     try:
+        quick = _quick_reply(message)
+        if quick is not None:
+            chat.history=(_recent_history(chat.history,message)+[{"role":"assistant","content":quick}])[-MAX_TURNS:]
+            return {"answer":quick,"sources":[],"record_lookup":False,"conversation_id":token}
         directory=people()
         current=next((p for p in directory if p["employee_code"]==payload.context_employee_code),None)
         current_token=_employee_token(chat,current) if current else None

@@ -29,6 +29,20 @@ class ChatTests(unittest.TestCase):
         self.clock.start()
     def tearDown(self):
         self.clock.stop();self.directory.stop();self.env.stop();CHATS.clear()
+    def test_simple_greeting_and_introduction_skip_model_and_directory_but_keep_history(self):
+        with patch("app.conversational_assistant.provider_reply") as remote, patch("app.conversational_assistant.people") as directory:
+            first=chat_answer(ChatInput(message="Hello, ARIA! Introduce yourself."),USER)
+            self.assertIn("Administrative Records and Intelligence Assistant",first["answer"])
+            token=first["conversation_id"]
+            second=chat_answer(ChatInput(message="Hi ARIA",conversation_id=token),USER)
+            self.assertEqual(second["conversation_id"],token)
+            self.assertEqual(len(CHATS[token].history),4)
+            remote.assert_not_called();directory.assert_not_called()
+        with patch("app.conversational_assistant.provider_reply",return_value=model_text("A model answer.")) as remote:
+            chat_answer(ChatInput(message="Hello ARIA, explain a noun",conversation_id=token),USER)
+            remote.assert_called_once()
+            self.assertIn("Hello! I’m ARIA.",remote.call_args.args[0][-2]["content"])
+
     def test_general_answer_and_followup_use_actual_provider_output(self):
         with patch("app.conversational_assistant.provider_reply",side_effect=[model_text("A noun names a person, place, or thing. Want an example?"),model_text("A book is a noun.")]) as remote:
             first=chat_answer(ChatInput(message="What is a noun?"),USER)
@@ -74,7 +88,7 @@ class ChatTests(unittest.TestCase):
         with patch.dict(os.environ,{"NCSC_ASSISTANT_OLLAMA_ENABLED":"false"}),patch("app.conversational_assistant.provider_reply") as remote:
             self.assertFalse(available(USER))
             with self.assertRaises(HTTPException) as err:
-                chat_answer(ChatInput(message="Hello"),USER)
+                chat_answer(ChatInput(message="Explain a noun"),USER)
             self.assertEqual(err.exception.status_code,503);remote.assert_not_called()
     def test_provider_uses_only_loopback_with_bounded_resources(self):
         fake=io.BytesIO(json.dumps({"done":True,"message":{"role":"assistant","content":"Hello!","thinking":"private"}}).encode())
@@ -86,7 +100,7 @@ class ChatTests(unittest.TestCase):
         self.assertIsNone(req.get_header("Authorization"))
         self.assertEqual(body["model"],"qwen3:1.7b")
         self.assertFalse(body["stream"]);self.assertFalse(body["think"])
-        self.assertEqual(body["keep_alive"],"1m")
+        self.assertEqual(body["keep_alive"],"10m")
         self.assertEqual(body["options"]["num_ctx"],4096)
         self.assertEqual(body["tools"][0]["function"]["name"],"lookup_records")
         self.assertEqual(body["messages"][0]["role"],"system")
@@ -108,7 +122,7 @@ class ChatTests(unittest.TestCase):
             with patch.dict(os.environ,{"NCSC_ASSISTANT_OLLAMA_MODEL":"qwen3:cloud"}):
                 self.assertEqual(status(USER)["state"],"invalid_model")
                 with self.assertRaises(HTTPException):
-                    chat_answer(ChatInput(message="Hello"),USER)
+                    chat_answer(ChatInput(message="Explain a noun"),USER)
             req.assert_not_called()
 
     def test_legacy_cloud_routing_is_disabled_when_aria_is_enabled(self):
@@ -128,7 +142,7 @@ class ChatTests(unittest.TestCase):
     def test_failure_releases_slot_and_never_falls_back_to_cloud(self):
         with patch("app.conversational_assistant._request",side_effect=ConnectionRefusedError) as req:
             with self.assertRaises(HTTPException) as err:
-                chat_answer(ChatInput(message="Hello"),USER)
+                chat_answer(ChatInput(message="Explain a noun"),USER)
             self.assertEqual(err.exception.status_code,502)
             self.assertEqual(req.call_count,1)
         self.assertTrue(MODEL_SLOT.acquire(blocking=False))
@@ -190,7 +204,7 @@ class ChatTests(unittest.TestCase):
             url=f"http://127.0.0.1:{server.server_port}"
             with patch("app.conversational_assistant.OLLAMA_URL",url):
                 self.assertTrue(status(USER)["available"])
-                answer=chat_answer(ChatInput(message="Hello"),USER)
+                answer=chat_answer(ChatInput(message="Explain a noun"),USER)
                 self.assertEqual(answer["answer"],"Hello from the local test server!")
                 # Even a same-host redirect must never be followed.
                 from app.conversational_assistant import _request
@@ -245,7 +259,7 @@ class AriaApiTests(unittest.TestCase):
                 ]) as ollama:
                     self.assertTrue(client.get("/api/records-assistant/status").json()["available"])
                     self.assertEqual(client.post("/api/records-assistant/chat",json={"message":"Hi"}).status_code,403)
-                    first=client.post("/api/records-assistant/chat",headers=headers,json={"message":"Hi"})
+                    first=client.post("/api/records-assistant/chat",headers=headers,json={"message":"What can you do?"})
                     self.assertEqual(first.status_code,200)
                     self.assertIn("ARIA",first.json()["answer"])
                     second=client.post("/api/records-assistant/chat",headers=headers,json={

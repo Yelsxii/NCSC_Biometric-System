@@ -296,19 +296,53 @@
     }
   }
   function setAssistantStatus(text,tone=''){set('assistant-status',text);node('assistant-status').dataset.tone=tone;}
-  function renderChatText(text){
-    const p=document.createElement('p');
-    // Render simple emphasis safely without evaluating model content as HTML.
-    for(const part of String(text).split(/(\*\*[^*\n]+\*\*)/g)){
-      if(part.startsWith('**')&&part.endsWith('**')&&part.length>4){const strong=document.createElement('strong');strong.textContent=part.slice(2,-2);p.append(strong);}
-      else p.append(document.createTextNode(part));
+  function chatInline(host,text){
+    // Text-only DOM construction: model output cannot inject HTML or events.
+    for(const part of String(text).split(/(\*\*[^*\n]+\*\*|\x60[^\x60\n]+\x60)/g)){
+      if(part.startsWith('**')&&part.endsWith('**')&&part.length>4){
+        const strong=document.createElement('strong');strong.textContent=part.slice(2,-2);host.append(strong);
+      }else if(part.startsWith('\x60')&&part.endsWith('\x60')&&part.length>2){
+        const code=document.createElement('code');code.textContent=part.slice(1,-1);host.append(code);
+      }else host.append(document.createTextNode(part));
     }
-    return p;
+  }
+  function renderChatText(text,formatted=true){
+    const body=document.createElement('div');body.className='assistant-text';
+    if(!formatted){const p=document.createElement('p');p.textContent=text;body.append(p);return body;}
+    let paragraph=null,list=null,listKind=null,codeBlock=null;
+    for(const line of String(text).replace(/\r\n?/g,'\n').split('\n')){
+      if(/^\s*\x60{3}/.test(line)){
+        if(codeBlock){codeBlock=null;}
+        else{const pre=document.createElement('pre');codeBlock=document.createElement('code');pre.append(codeBlock);body.append(pre);}
+        paragraph=list=listKind=null;continue;
+      }
+      if(codeBlock){codeBlock.textContent+=(codeBlock.textContent?'\n':'')+line;continue;}
+      if(!line.trim()){paragraph=list=listKind=null;continue;}
+      const heading=line.match(/^\s*#{1,6}\s+(.+)$/);
+      const item=line.match(/^\s*(?:(\d+)[.)]|[-*+])\s+(.+)$/);
+      if(heading){paragraph=list=listKind=null;const h=document.createElement('h3');chatInline(h,heading[1]);body.append(h);continue;}
+      if(item){
+        paragraph=null;const kind=item[1]?'ol':'ul';
+        if(!list||listKind!==kind){list=document.createElement(kind);listKind=kind;body.append(list);}
+        const li=document.createElement('li');chatInline(li,item[2]);list.append(li);continue;
+      }
+      list=listKind=null;
+      if(!paragraph){paragraph=document.createElement('p');body.append(paragraph);}
+      else paragraph.append(document.createTextNode('\n'));
+      chatInline(paragraph,line);
+    }
+    return body;
   }
   function appendMessage(type,text,sources=[],policy=null,person=null){
     const host=node('assistant-messages'),article=document.createElement('article');
     host.querySelector('.assistant-welcome')?.remove();
-    article.className='assistant-'+type;article.append(renderChatText(text));
+    article.className='assistant-'+type;
+    if(type==='reply'){
+      const identity=document.createElement('div');identity.className='assistant-reply-identity';
+      const avatar=document.createElement('span');avatar.className='aria-avatar';avatar.setAttribute('aria-hidden','true');
+      const name=document.createElement('strong');name.textContent='ARIA';identity.append(avatar,name);article.append(identity);
+    }
+    article.append(renderChatText(text,type==='reply'));
     if(sources.length){const source=document.createElement('small');source.textContent='Sources: '+sources.join(' · ');article.append(source);}
     if(policy){
       const b=document.createElement('button');b.type='button';b.className='button outline';b.textContent='Open assessment / report';
@@ -359,7 +393,7 @@
       context_month:currentPage==='employees'&&selectedEmployee?node('detail-month').value:null};
     node('assistant-reopen-greeting').hidden=true;
     assistantBusy=true;assistantAbort=new AbortController();node('assistant-question').value='';syncAssistantInput();appendMessage('question',question);
-    const status=document.createElement('p');status.className='assistant-loading';status.textContent='ARIA is thinking';node('assistant-messages').append(status);node('assistant-messages').scrollTop=node('assistant-messages').scrollHeight;
+    const status=document.createElement('p');status.className='assistant-loading';status.textContent='ARIA is responding';node('assistant-messages').append(status);node('assistant-messages').scrollTop=node('assistant-messages').scrollHeight;
     try{
       const d=await api('/api/records-assistant/chat',{method:'POST',body:JSON.stringify(payload),signal:assistantAbort.signal});
       if(owner===session&&serial===assistantSeq){status.remove();assistantConversation=d.conversation_id;appendMessage('reply',d.answer,d.sources||[],d.report_assessment,d.report_employee_name);}

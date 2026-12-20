@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=34-aria-modern-chat/);
-  assert.match(html,/attendance-insights\.js\?v=34-aria-modern-chat/);
+  assert.match(html,/attendance-insights\.css\?v=35-aria-personality/);
+  assert.match(html,/attendance-insights\.js\?v=35-aria-personality/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -392,17 +392,17 @@ test('biometric advanced settings and diagnostics are always visible and the cod
 test('assistant sends conversational turns with no employee or date form and keeps the conversation ID',async()=>{
   const nodes=new Map(),requests=[];
   let connection={available:false,authorized:true,state:'offline'};
-  function element(){
-    return {value:'',hidden:true,disabled:false,children:[],dataset:{},listeners:{},
+  function element(tag){
+    return {tag,value:'',hidden:true,disabled:false,children:[],dataset:{},listeners:{},
       addEventListener(e,f){this.listeners[e]=f;},setAttribute(){},focus(){},append(...items){for(const item of items){item.parent=this;this.children.push(item);}},
       remove(){if(this.parent)this.parent.children=this.parent.children.filter(el=>el!==this);},replaceChildren(...items){this.children=[];this.append(...items);},
       querySelector(selector){return this.children.find(child=>'.'+child.className===selector)||null;}};
   }
   const node=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
-  const context={document:{getElementById:node,querySelectorAll:()=>[],createElement:()=>element(),createTextNode:text=>({textContent:text})},
+  const context={document:{getElementById:node,querySelectorAll:()=>[],createElement:tag=>element(tag),createTextNode:text=>({textContent:text})},
     window:{},session:{role:'admin'},currentPage:'profiles',selectedEmployee:null,AbortController,
     setTextIfChanged:(el,text)=>{el.textContent=text;},
-    api:async(url,options)=>{requests.push({url,payload:options?.body?JSON.parse(options.body):null});return url.endsWith('/status')?connection:{answer:'This is an AI-generated answer.',conversation_id:'qa-chat'};},
+    api:async(url,options)=>{requests.push({url,payload:options?.body?JSON.parse(options.body):null});return url.endsWith('/status')?connection:{answer:'## Summary\n\nA **noun** names something.\n\n- A book\n- A person\n\n1. First\n2. Second\n\n<img src=x onerror=alert(1)>',conversation_id:'qa-chat'};},
     esc:String};
   vm.runInNewContext(source,context);
   node('records-assistant').hidden=true;
@@ -424,6 +424,13 @@ test('assistant sends conversational turns with no employee or date form and kee
   assert.equal(requests[2].payload.message,'What is a noun?');
   assert.equal(requests[2].payload.conversation_id,null);
   assert.equal(requests[2].payload.context_employee_code,null);
+  const reply=node('assistant-messages').querySelector('.assistant-reply');
+  assert.equal(reply.children[0].children[0].className,'aria-avatar');
+  const rendered=reply.children[1];
+  assert.deepEqual(rendered.children.map(el=>el.tag),['h3','p','ul','ol','p']);
+  assert.equal(rendered.children[1].children[1].tag,'strong');
+  assert.equal(rendered.children[2].children.length,2);
+  assert.equal(rendered.children[4].children[0].textContent,'<img src=x onerror=alert(1)>');
   node('assistant-question').value='Give me an example.';node('assistant-question').listeners.input();
   await node('assistant-form').listeners.submit({preventDefault(){}});
   assert.equal(requests[3].payload.conversation_id,'qa-chat');
@@ -443,4 +450,6 @@ test('assistant sends conversational turns with no employee or date form and kee
   assert.doesNotMatch(panel,/<select|type="date"|assistant-remote|assistant-offset-hours|OpenAI|externally/);
   assert.match(panel,/<h2>ARIA<\/h2>/);
   assert.match(panel,/Message ARIA/);
+  assert.match(panel,/aria-mark aria-avatar/);
+  assert.doesNotMatch(panel,/M12 5v14M5 12h14/);
 });
