@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=38-aria-quick-launcher/);
-  assert.match(html,/attendance-insights\.js\?v=38-aria-quick-launcher/);
+  assert.match(html,/attendance-insights\.css\?v=39-aria-connected-launcher/);
+  assert.match(html,/attendance-insights\.js\?v=39-aria-connected-launcher/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -488,7 +488,11 @@ test('ARIA launcher reveals a real quick question field and grows without changi
   assert.match(html,/<form id="aria-quick-entry"/);
   assert.match(html,/<input id="aria-quick-question"[^>]*placeholder="Ask ARIA…"/);
   assert.match(styles,/#records-assistant-toggle\{[^}]*width:56px;height:56px/);
-  assert.match(styles,/#aria-quick-entry\{[^}]*opacity:0;visibility:hidden;transform:translateX\(12px\)/);
+  assert.match(styles,/#aria-quick-entry\{[^}]*opacity:0;visibility:hidden/);
+  assert.match(styles,/#aria-launcher\{[^}]*width:56px;height:56px[^}]*overflow:hidden[^}]*transition:width/);
+  assert.match(styles,/\[data-hint="true"\][^\n]*\{width:198px/);
+  assert.match(styles,/\.aria-quick-field\{[^}]*border:0;background:transparent;box-shadow:none/);
+  assert.match(styles,/#aria-launcher #records-assistant-toggle\{[^}]*border:0;[^}]*background:transparent;box-shadow:none/);
   assert.match(styles,/\[data-hint="true"\][^\n]*#aria-quick-entry\{opacity:1;visibility:visible/);
   assert.match(styles,/prefers-reduced-motion:reduce[^\n]*#aria-quick-entry/);
 });
