@@ -27,6 +27,7 @@ from app.attendance_insights import today, overtime_summary, minutes_label
 from app.records_assistant import AssistantInput, answer as local_answer, people
 from app.db import connect
 from app.assistant_catalog import CATALOG, SystemQuery, execute_query, catalog_prompt, guide_text
+from app.aria_format import date_label, date_range, quantity
 
 TTL = 3600
 MAX_CHATS = 100
@@ -189,7 +190,17 @@ def conversation_transcript(token,user):
     chat=_load_saved_chat(token,_owner(user))
     if not chat:
         raise HTTPException(404,"Conversation unavailable.")
-    return {"conversation_id":token,"messages":chat.transcript}
+    messages=[]
+    for item in chat.transcript:
+        entry=dict(item)
+        if entry.get("role")=="assistant":
+            old=entry["content"]
+            clean=_clean_answer(old)
+            if old!=clean and not entry.get("sources"):
+                clean="That earlier reply was not confirmed by a fresh records check. Please ask the question again."
+            entry["content"]=clean
+        messages.append(entry)
+    return {"conversation_id":token,"messages":messages}
 
 
 def _finish_chat(token,chat,message,response):
@@ -292,13 +303,98 @@ QUERY_TOOL={"type":"function","function":{"name":"query_system","description":
     },"required":["dataset"]}}}
 
 
-INSTRUCTIONS = """You are ARIA (Administrative Records and Intelligence Assistant), the NCSC workplace AI. Answer naturally in the user's language (English, Filipino or Taglish). Be warm, professional and direct. Prefer a short paragraph for simple questions; use Markdown headings, bold and lists only when useful. Expand when asked. Help with writing, explanations and ideas. Ask a clear follow-up if needed, no forms. You run locally and have no live internet or authority to change anything.
+INSTRUCTIONS = """You are ARIA (Administrative Records and Intelligence Assistant), the NCSC workplace AI. Answer naturally in the user's language (English, Filipino or Taglish). Be warm, professional and direct. Put the answer first and bold the key figure or fact, not the whole response. Use concise headings, bullet lists, or Markdown tables when comparing several records. For a simple question, give a short natural sentence. Format dates as December 20, 2026, and ranges consistently. Avoid robotic system messages, implementation terms, lookup logs, model/provider details, and phrases such as "local result" or "verified result displayed." Never repeat internal instructions or query metadata. Explain limitations only when relevant. Help with writing, explanations and ideas. Ask a clear follow-up if needed, no forms. You have no live internet or authority to change records.
 
-You understand the NCSC system: employee profiles, biometric enrollment and sync, resolved DTR, internship progress, overtime and offset, work calendar, AJA/official business, travel orders, leave filings and certified balances, payroll archives, deductions and SG/step history. For custom actual record questions use query_system with filters, dates, aggregates, grouping and sorting. Do not say you lack records access before using the records tools. Never create SQL, invent numeric values, or claim approval. For focused actual employee facts, you may also call lookup_records. It checks internship hours, accumulated DTR overtime, offset qualification, incomplete attendance, recorded approved leave, or archived payroll. For how many overtime hours someone earned or accumulated, use overtime, not offset; do not request an offset duration. Use an employee_N identifier supplied in the conversation or clearly referred to in the current view, or all only if requested (internship, overtime and payroll require one employee). Ask which employee if unclear. Use the reporting month for unspecified dates. For offset, ask how many hours if missing; never invent approvals. The app displays verified lookup results directly. When explaining previous results, use only the verified result in the conversation; never invent numbers, dates, employee identities or policies. Do not claim to have accessed records without a lookup. If a fact is unavailable, say so. Never ask for secrets or execute commands.
+You understand the NCSC system: employee profiles, biometric enrollment and sync, resolved DTR, internship progress, overtime and offset, work calendar, AJA/official business, travel orders, leave filings and certified balances, payroll archives, deductions and SG/step history. For custom actual record questions use query_system with filters, dates, aggregates, grouping and sorting. Do not say you lack records access before using the records tools. Never create SQL, invent numeric values, or claim approval. For focused actual employee facts, you may also call lookup_records. It checks internship hours, accumulated DTR overtime, offset qualification, incomplete attendance, recorded approved leave, or archived payroll. For how many overtime hours someone earned or accumulated, use overtime, not offset; do not request an offset duration. Use an employee_N identifier supplied in the conversation or clearly referred to in the current view, or all only if requested (internship, overtime and payroll require one employee). Ask which employee if unclear. Use the reporting month for unspecified dates. For offset, ask how many hours if missing; never invent approvals. The app displays verified lookup results directly. When explaining previous results, use only the recorded result in the conversation. A new employee or period ALWAYS needs a fresh records query; never transfer an earlier person's figures to someone else. Never invent numbers, dates, employee identities or policies. Do not claim to have accessed records without a lookup. If a fact is unavailable, say so. Never ask for secrets or execute commands.
 System workflow facts: HR completes discovered K14 profiles and authorizes attendance; device ID is not payroll employee number. Employee Attendance resolves biometric, manual and approved entries. Internship credits follow configured caps and selected overtime rules. Offset assessment is distinct from HR-approved/unused credits. Calendar rules control schedules, suspensions and holidays. An approved leave filing is not confirmed utilization; leave balances are certified snapshots. AJA plans require authorization and completion, and travel documents have recorded review states. Payroll is imported from Accounting workbooks; reconciliation checks figures and cutoffs before verified payslips. ARIA never certifies or changes these records."""
 
 
-def _recent_history(history, message):
+_LEGACY_LOOKUP = re.compile(r"^Local (internship|overtime|offset|attendance|leave|payroll) lookup for (employee_\d+|all), (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2}), requested minutes (None|\d+), proposed offset date (None|\d{4}-\d{2}-\d{2})\. Verified result displayed to the user\.$")
+
+
+def _clean_answer(answer):
+    """Strip old server bookkeeping, including in pre-upgrade saved history."""
+    lines=[]
+    for line in str(answer).splitlines():
+        if re.match(r"^\s*(?:Local|Internal) [\w_ ]+ (?:lookup for|query \()",line,re.I):
+            continue
+        line=re.sub(r"^\s*Verified (?:local )?result:\s*", "", line,flags=re.I)
+        if re.fullmatch(r"\s*Verified result displayed(?: to the user)?[.!]?\s*",line,re.I):
+            continue
+        lines.append(line)
+    return "\n".join(lines).strip()
+
+
+def _last_record_plan(chat):
+    # Only a successful server-executed query can be reused; never a model guess.
+    for entry in reversed(chat.history):
+        if entry.get("role")!="assistant":
+            continue
+        plan=entry.get("record_plan")
+        if isinstance(plan,dict) and plan.get("name") in ("lookup_records","query_system"):
+            return plan
+        # An older saved chat may still have the former backend bookkeeping.
+        # Only consider a previous answer with an actual recorded source.
+        index=next((i for i,item in enumerate(chat.history) if item is entry),-1)
+        offset=len(chat.history)-index
+        transcript=chat.transcript[-offset] if 0<offset<=len(chat.transcript) else {}
+        if not transcript.get("sources"):
+            continue
+        match=_LEGACY_LOOKUP.match(entry.get("content","").split("\n",1)[0])
+        if match:
+            kind,employee,start,end,minutes,date=match.groups()
+            return {"name":"lookup_records","arguments":{"kind":kind,"employee":employee,"start_date":start,"end_date":end,"requested_minutes":None if minutes=="None" else int(minutes),"offset_date":None if date=="None" else date}}
+    return None
+
+
+def _followup_record_plan(message, previous, month):
+    """Replay the last successful query, with a new explicitly named employee/period.
+
+    Short substitution questions do not go to the model, so it cannot copy the
+    previous employee's figures. Longer, new requests must use the regular planner.
+    """
+    if not previous:
+        return None
+    q=message.casefold().strip(" ?.!,:")
+    named=list(dict.fromkeys(re.findall(r"\bemployee_\d+\b",q)))
+    continuation=re.match(r"^(?:and|how about|what about|same for|also|for|paano naman(?: si| kay)?|si)\b",q)
+    short_name=re.fullmatch(r"(?:(?:and|how about|what about|same for|also|for|paano naman(?: si| kay)?|si)\s+)?(?:employee_\d+|\[ambiguous employee\]|\[employee id\])(?:['’]s)?",q)
+    if not continuation and not short_name:
+        return None
+    # Explicit new record type or calculation: allow normal intent routing.
+    if not short_name and re.search(r"\b(?:attendance|overtime|undertime|offset|leave|payroll|salary|deductions?|internship|hours|compare|average|rank|highest|lowest|total|list|show|why|how many|how much)\b",q):
+        return None
+    if "[ambiguous employee]" in q or "[employee id]" in q or len(named)>1:
+        return {"answer":"Which employee did you mean? Please give one full name."}
+    plan=json.loads(json.dumps(previous))
+    args=plan["arguments"]
+    if named:
+        if plan["name"]=="query_system" and not CATALOG[args["dataset"]].person:
+            return {"answer":"Which employee record would you like me to check?"}
+        # Replace any employee-only filter rather than retaining the old name.
+        args["employee"]=named[0]
+        if plan["name"]=="query_system":
+            args["filters"]=[f for f in args.get("filters",[]) if f["field"] not in ("employee","employee_code","employee_no")]
+    remainder=re.sub(r"\bemployee_\d+\b","",q)
+    remainder=re.sub(r"^(?:and|how about|what about|same for|also|for|paano naman(?: si| kay)?|si)\s*","",remainder).strip(" ,?")
+    if remainder:
+        is_date=bool(_DATE_PATTERN.search(remainder) or re.search(r"\b(?:this|last|next)\s+(?:month|week|year)\b|\b"+_MONTH_PATTERN+r"\b",remainder,re.I))
+        if not is_date:
+            if not named and len(remainder.split())<=5:
+                return {"answer":"Which employee would you like me to check? Please provide their full name."}
+            return None
+        period=_overtime_period(remainder,month,future=args.get("dataset") in ("leave","travel","aja","activities","holidays","work_arrangements"))
+        if not period or period[0]>period[1]:
+            return {"answer":"Which date range would you like me to check?"}
+        args.update(start_date=period[0].isoformat(),end_date=period[1].isoformat())
+        if args.get("kind")=="offset":
+            args["offset_date"]=None
+    elif not named:
+        return None
+    return plan
+
+
+def _recent_history(history, message, transcript=None):
     """Keep complete recent turns within the 4096-token model's small context."""
     recent = []
     budget = max(0, MAX_HISTORY_CHARS - len(message))
@@ -309,7 +405,18 @@ def _recent_history(history, message):
             break
         recent[0:0] = pair
         budget -= size
-    return recent + [{"role": "user", "content": message}]
+    result=[]
+    for i,item in enumerate(recent):
+        content=item["content"]
+        if item["role"]=="assistant":
+            cleaned=_clean_answer(content)
+            offset=len(recent)-i
+            saved=(transcript or [])[-offset] if transcript and offset<=len(transcript) else {}
+            if transcript is not None and content!=cleaned and not saved.get("sources"):
+                cleaned="That earlier answer was not confirmed by a fresh records check."
+            content=cleaned
+        result.append({"role":item["role"],"content":content})
+    return result+[{"role":"user","content":message}]
 
 
 def provider_reply(history, context):
@@ -492,16 +599,17 @@ def _overtime_answer(code, start, end):
     first=dt.date.fromisoformat(data["start_date"])
     last=dt.date.fromisoformat(data["end_date"])
     name=data["employee"]["display_name"]
-    label=lambda date: f"{date.strftime('%b')} {date.day}, {date.year}"
     seconds=data["total_seconds"]
+    period=date_range(first,last)
     if seconds is None:
-        reply=f"**{name}** — {label(first)} to {label(last)}\n\nNo resolved DTR overtime values were found for this period."
+        reply=f"I found no resolved overtime totals for **{name}**.\n\n**Period:** {period}"
     else:
         duration=minutes_label(seconds//60)+(f" {seconds%60:02d}s" if seconds%60 else "")
-        reply=f"**{name}** — {label(first)} to {label(last)}\n\n**Total DTR overtime: {duration}** across {data['overtime_days']} overtime date(s)."
+        reply=f"**{name}** accumulated **{duration}** of recorded overtime.\n\n**Period:** {period}\n\n- **Days with overtime:** {data['overtime_days']}"
     if data["held_dates"]:
-        reply+=f"\n\n{len(data['held_dates'])} date(s) with incomplete or conflicting attendance are excluded."
-    reply+="\n\nThis is recorded DTR overtime, not an approved offset balance."
+        count=len(data["held_dates"])
+        reply+=f"\n- **Excluded:** {quantity(count,'attendance date')} with incomplete or conflicting entries."
+    reply+="\n\n*Recorded overtime is not an approved offset balance.*"
     return {"answer":reply,"sources":["Employee Attendance • Overtime earned"]}
 
 
@@ -639,6 +747,7 @@ def _query_catalog(args,chat,user,month,directory,cleaned,current):
             return {"answer":"Please clarify the employee name(s) in the records query.","sources":[]},None
         selected=[chat.people[t]["employee_code"] for t in tokens]
         codes=selected[0] if len(selected)==1 else selected or None
+    saved_filters=query.model_dump(mode="json")["filters"]
     for f in query.filters:
         if isinstance(f.value,str) and f.value in chat.people:
             p=chat.people[f.value]
@@ -660,15 +769,26 @@ def _query_catalog(args,chat,user,month,directory,cleaned,current):
         data=execute_query(query,codes,start,end,user)
     except HTTPException as exc:
         return {"answer":str(exc.detail),"sources":[]},None
-    memory=f"Local {query.dataset} query ({query.operation}, {query.metric or 'records'}, group {query.group_by or 'none'}, {start} to {end}). Verified result displayed."
-    return data,memory
+    query.start_date=start;query.end_date=end
+    saved=query.model_dump(mode="json")
+    saved["filters"]=saved_filters
+    if spec.person:
+        saved["employee"]=tokens[0] if len(tokens)==1 else "all" if not tokens else None
+        if len(tokens)>1:
+            return data,None
+    return data,{"name":"query_system","arguments":saved}
 
 
-def _lookup(args, chat, user, month, directory):
+def _lookup(args, chat, user, month, directory, cleaned=""):
     try:
         lookup=Lookup.model_validate_json(args)
     except (ValidationError,TypeError,ValueError):
         return {"answer":"Could you clarify the type of record, employee, and period you want to check?","sources":[]},None
+    explicit=list(dict.fromkeys(re.findall(r"\bemployee_\d+\b",cleaned)))
+    if "[ambiguous employee]" in cleaned or "[employee ID]" in cleaned or (len(explicit)>1 and lookup.employee not in explicit):
+        return {"answer":"Please clarify which employee you mean.","sources":[]},None
+    if len(explicit)==1:
+        lookup.employee=explicit[0]
     if lookup.employee=="all" and lookup.kind in ("internship","overtime","payroll"):
         return {"answer":"Which employee would you like me to check?","sources":[]},None
     person=chat.people.get(lookup.employee or "")
@@ -690,7 +810,8 @@ def _lookup(args, chat, user, month, directory):
     except (HTTPException,ValidationError) as exc:
         return {"answer":str(exc.detail) if isinstance(exc,HTTPException) else "Please choose a valid reporting period and offset duration.","sources":[]},None
     # Only the selected result summary is retained for local follow-ups.
-    return data, f"Local {lookup.kind} lookup for {lookup.employee}, {start.isoformat()} to {end.isoformat()}, requested minutes {lookup.requested_minutes}, proposed offset date {lookup.offset_date}. Verified result displayed to the user."
+    lookup.start_date=start;lookup.end_date=end
+    return data, {"name":"lookup_records","arguments":lookup.model_dump(mode="json")}
 
 
 def _quick_reply(message):
@@ -722,46 +843,50 @@ def chat_answer(payload:ChatInput,user):
         if quick is None and re.search(r"\b(?:what|which)\b.*\b(?:question\w*|inquir\w*|capabilit\w*|answer|help|know)\b.*\b(?:system|record\w*)\b",message,re.I):
             quick=guide_text()
         if quick is not None:
-            chat.history=(_recent_history(chat.history,message)+[{"role":"assistant","content":quick}])[-MAX_TURNS:]
+            chat.history=(chat.history+[{"role":"user","content":message},{"role":"assistant","content":quick}])[-MAX_TURNS:]
             return _finish_chat(token,chat,message,{"answer":quick,"sources":[],"record_lookup":False})
         directory=people()
         current=next((p for p in directory if p["employee_code"]==payload.context_employee_code),None)
         current_token=_employee_token(chat,current) if current else None
         cleaned=_redact(message,directory,chat)
         context=f"Today (Philippines): {today().isoformat()}. Current reporting month: {payload.context_month or today().strftime('%Y-%m')}. Currently viewed employee: {current_token or 'none'}."
-        history=_recent_history(chat.history, cleaned)
-        direct=_direct_overtime_request(cleaned,current_token,payload.context_month)
-        catalog_direct=None if direct else _direct_catalog_request(cleaned,current_token,payload.context_month)
-        if direct or catalog_direct:
-            plan=direct or catalog_direct
+        history=_recent_history(chat.history, cleaned, chat.transcript)
+        previous=_last_record_plan(chat)
+        prior_records=bool(previous or any(m.get("role")=="assistant" and m.get("sources") for m in chat.transcript[-MAX_TURNS:]))
+        followup=_followup_record_plan(cleaned,previous,payload.context_month)
+        direct=None if followup else _direct_overtime_request(cleaned,current_token,payload.context_month)
+        catalog_direct=None if direct or followup else _direct_catalog_request(cleaned,current_token,payload.context_month)
+        if followup or direct or catalog_direct:
+            plan=followup or direct or catalog_direct
             if "answer" in plan:
                 output=[{"type":"message","content":[{"type":"output_text","text":plan["answer"]}]}]
             else:
-                output=[{"type":"function_call","name":"lookup_records" if direct else "query_system","arguments":json.dumps(plan)}]
+                output=[{"type":"function_call","name":plan["name"] if followup else "lookup_records" if direct else "query_system","arguments":json.dumps(plan["arguments"] if followup else plan)}]
         else:
             output=provider_reply(history,context)
         calls=[item for item in output if isinstance(item,dict) and item.get("type")=="function_call"]
-        if not calls and not (direct or catalog_direct) and (_record_language(cleaned) or (re.search(r"\b(?:what about|how about|same for|compare to|instead)\b",cleaned,re.I) and any("Verified local result:" in h.get("content","") for h in history[-4:]))):
+        if not calls and not (followup or direct or catalog_direct) and (_record_language(cleaned) or (prior_records and re.search(r"\b(?:what about|how about|same for|compare to|instead|employee_\d+)\b",cleaned,re.I))):
             fallback=_plan_record_query(history,context)
             if fallback:
                 calls=[{"type":"function_call","name":"query_system","arguments":json.dumps(fallback)}]
             else:
                 # Avoid presenting an AI-generated guess for a factual employee question.
                 output=[{"type":"message","content":[{"type":"output_text","text":"I can query the system, but couldn't resolve this request. Which record or calculation should I check?"}]}]
+        record_plan=None
         if calls:
             if len(calls)>3 or any(call.get("name") not in ("lookup_records","query_system") for call in calls):
                 raise HTTPException(502,"The AI requested an unsupported action. Please rephrase your question.")
             replies=[];memories=[];sources=[];policy=None;report_person=None
             for call in calls:
                 if call["name"]=="lookup_records":
-                    result,memory=_lookup(call.get("arguments"),chat,user,payload.context_month,directory)
+                    result,memory=_lookup(call.get("arguments"),chat,user,payload.context_month,directory,cleaned)
                 else:
                     result,memory=_query_catalog(call.get("arguments"),chat,user,payload.context_month,directory,cleaned,current_token)
-                replies.append(result["answer"])
-                if memory:
-                    memories.append(memory+"\nVerified local result: "+_redact(result["answer"],directory,chat))
-                else:
-                    memories.append(result["answer"])
+                display=_clean_answer(result["answer"])
+                replies.append(display)
+                memories.append(_redact(display,directory,chat))
+                if len(calls)==1 and memory and result.get("sources"):
+                    record_plan=memory
                 sources.extend(result.get("sources",[]))
                 if len(calls)==1:
                     policy=result.get("report_assessment")
@@ -773,10 +898,16 @@ def chat_answer(payload:ChatInput,user):
                 for part in item.get("content",[]) if part.get("type") in ("output_text","refusal")).strip()
             if not reply:
                 raise HTTPException(502,"The AI returned no answer. Please try again.")
+            reply=_clean_answer(reply)
+            if not reply:
+                reply="What would you like me to check?"
             safe_reply=reply
             reply=re.sub(r"\bemployee_\d+\b",lambda m:chat.people.get(m.group(),{}).get("display_name",m.group()),reply)
             response={"answer":reply,"sources":[],"record_lookup":False}
-        chat.history=(history+[{"role":"assistant","content":safe_reply[:3000]}])[-MAX_TURNS:]
+        entry={"role":"assistant","content":safe_reply[:3000]}
+        if record_plan:
+            entry["record_plan"]=record_plan
+        chat.history=(chat.history[-(MAX_TURNS-2):]+[{"role":"user","content":cleaned},entry])[-MAX_TURNS:]
         return _finish_chat(token,chat,message,response)
     finally:
         with LOCK:

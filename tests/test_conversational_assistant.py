@@ -92,11 +92,68 @@ class ChatTests(unittest.TestCase):
             summary.assert_called_once_with("025",dt.date(2026,10,1),dt.date(2026,12,20))
             model.assert_not_called()
             self.assertIn("50h 08m 05s",first["answer"])
-            self.assertIn("Dec 20, 2026",first["answer"])
+            self.assertIn("December 20, 2026",first["answer"])
             self.assertTrue(first["record_lookup"])
             self.assertEqual(first["sources"],["Employee Attendance • Overtime earned"])
             self.assertIn("not an approved offset balance",first["answer"])
             self.assertIn("employee_1",CHATS[first["conversation_id"]].history[-1]["content"])
+
+    def test_followup_new_employee_recalculates_same_period_after_restart(self):
+        other={"employee_code":"026","display_name":"Second, Maria B.","employment_type":"COS"}
+        directory=[*DIRECTORY,other]
+        def total(code,start,end):
+            return {"employee":next(p for p in directory if p["employee_code"]==code),
+                    "start_date":start.isoformat(),"end_date":end.isoformat(),"total_seconds":(7200 if code=="025" else 4500),
+                    "counted_days":1,"overtime_days":1,"held_dates":[]}
+        with patch("app.conversational_assistant.people",return_value=directory),patch("app.conversational_assistant.provider_reply") as model,patch("app.conversational_assistant.overtime_summary",side_effect=total) as read:
+            first=chat_answer(ChatInput(message="How many overtime hours has Juan Example accumulated from October 1 to today?"),USER)
+            self.assertIn("2h 00m",first["answer"])
+            CHATS.clear()
+            second=chat_answer(ChatInput(message="How about Second?",conversation_id=first["conversation_id"]),USER)
+            self.assertIn("Second, Maria B.",second["answer"])
+            self.assertIn("1h 15m",second["answer"])
+            self.assertNotIn("2h 00m",second["answer"])
+            self.assertIn("October 1, 2026 – December 20, 2026",second["answer"])
+            self.assertNotIn("Local",second["answer"])
+            read.assert_called_with("026",dt.date(2026,10,1),dt.date(2026,12,20))
+            new_period=chat_answer(ChatInput(message="How about last month?",conversation_id=first["conversation_id"]),USER)
+            self.assertIn("November 1, 2026 – November 30, 2026",new_period["answer"])
+            read.assert_called_with("026",dt.date(2026,11,1),dt.date(2026,11,30))
+            model.assert_not_called()
+
+    def test_existing_saved_context_recovers_query_without_exposing_logs(self):
+        from app.conversational_assistant import Conversation,_save_chat,conversation_transcript
+        other={"employee_code":"026","display_name":"Second, Maria B.","employment_type":"COS"}
+        directory=[*DIRECTORY,other]
+        token="a"*32
+        raw="Local overtime lookup for employee_1, 2026-10-01 to 2026-12-20, requested minutes None, proposed offset date None. Verified result displayed to the user.\nVerified local result: employee_1: 2h 00m."
+        chat=Conversation((USER["id"],USER["username"],USER["role"]),history=[{"role":"user","content":"overtime employee_1"},{"role":"assistant","content":raw}],people={"employee_1":DIRECTORY[0]},transcript=[{"role":"user","content":"overtime Example"},{"role":"assistant","content":"Example: 2h 00m.","sources":["DTR"]}])
+        _save_chat(token,chat)
+        with patch("app.conversational_assistant.people",return_value=directory),patch("app.conversational_assistant.provider_reply") as model,patch("app.conversational_assistant.overtime_summary",return_value={"employee":other,"start_date":"2026-10-01","end_date":"2026-12-20","total_seconds":4500,"counted_days":1,"overtime_days":1,"held_dates":[]}) as read:
+            result=chat_answer(ChatInput(message="How about Second?",conversation_id=token),USER)
+            self.assertIn("1h 15m",result["answer"])
+            self.assertNotIn("Verified local result",result["answer"])
+            read.assert_called_once_with("026",dt.date(2026,10,1),dt.date(2026,12,20))
+            model.assert_not_called()
+        transcript=conversation_transcript(token,USER)
+        self.assertNotIn("record_plan",json.dumps(transcript))
+
+    def test_model_cannot_reuse_previous_employee_for_explicit_new_name(self):
+        other={"employee_code":"026","display_name":"Second, Maria B.","employment_type":"COS"}
+        result={"employee":other,"start_date":"2026-10-01","end_date":"2026-10-30","total_seconds":4500,"counted_days":1,"overtime_days":1,"held_dates":[]}
+        with patch("app.conversational_assistant.people",return_value=[*DIRECTORY,other]),patch("app.conversational_assistant.provider_reply",return_value=lookup(kind="overtime",employee="employee_1",requested_minutes=None)),patch("app.conversational_assistant.overtime_summary",return_value=result) as read:
+            first=chat_answer(ChatInput(message="Hi ARIA"),USER)
+            # Reserve employee_1 for Example, so the model's deliberately stale selection differs.
+            from app.conversational_assistant import _employee_token
+            _employee_token(CHATS[first["conversation_id"]],DIRECTORY[0])
+            reply=chat_answer(ChatInput(message="Show extra working time of Second",conversation_id=first["conversation_id"]),USER)
+            read.assert_called_once_with("026",dt.date(2026,10,1),dt.date(2026,10,30))
+            self.assertIn("1h 15m",reply["answer"])
+
+    def test_model_output_does_not_show_old_technical_bookkeeping(self):
+        with patch("app.conversational_assistant.provider_reply",return_value=model_text("Local overtime lookup for employee_1, 2026-10-01 to 2026-12-20, requested minutes None, proposed offset date None. Verified result displayed to the user.\nVerified local result: Here is a concise explanation.")):
+            reply=chat_answer(ChatInput(message="Explain formatting."),USER)
+            self.assertEqual(reply["answer"],"Here is a concise explanation.")
 
     def test_overtime_direct_route_clarifies_ambiguous_or_unparseable_dates(self):
         directory=[*DIRECTORY,{"employee_code":"026","display_name":"Example, Maria B.","employment_type":"COS"}]
@@ -175,11 +232,12 @@ class ChatTests(unittest.TestCase):
             self.assertNotIn("Juan",sent);self.assertNotIn("Example",sent);self.assertNotIn("025",sent)
             chat_answer(ChatInput(message="What next?",conversation_id=first["conversation_id"]),USER)
             subsequent=json.dumps(remote.call_args.args)
-            self.assertIn("Verified local result:",subsequent)
+            self.assertNotIn("Verified local result:",subsequent)
             self.assertIn("987654.32",subsequent)
             self.assertIn("12h 45m",subsequent)
             self.assertNotIn("Example",subsequent)
-            self.assertIn("Local offset lookup for employee_1",subsequent)
+            self.assertNotIn("Local offset lookup for employee_1",subsequent)
+            self.assertEqual(CHATS[first["conversation_id"]].history[-3]["record_plan"]["arguments"]["kind"],"offset")
     def test_clarification_and_permission_checks_do_not_run_local_query(self):
         with patch("app.conversational_assistant.provider_reply",side_effect=[lookup(requested_minutes=None),lookup(employee="employee_999")]) as remote, patch("app.conversational_assistant.local_answer") as query:
             first=chat_answer(ChatInput(message="Can this employee offset?",context_employee_code="025"),USER)

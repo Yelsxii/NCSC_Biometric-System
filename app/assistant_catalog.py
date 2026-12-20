@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import connect
+from app.aria_format import date_label, date_range, quantity, table
 from app.attendance_insights import read_days, internship_progress, ledger, today, minutes_label
 
 MAX_ROWS = 10000
@@ -405,11 +406,14 @@ def _format(spec,key,value):
         return format(value.quantize(Decimal("0.001")).normalize(),"f")
     if isinstance(value,bool):
         return "Yes" if value else "No"
+    if key in ("date","month","as_of","effective","estimated_completion","target_date","start_date","end_date","registration_date","earned_date","offset_date","filed_date") or key.endswith("_at"):
+        return date_label(value)
     return str(value).replace("\n"," ")[:180]
 
 
 def _label(field):
-    return field.replace("_"," ").capitalize()
+    labels={"employee":"Employee","employee_code":"Biometric ID","employee_no":"Employee number","sg":"Salary grade","step":"Step","basic":"Basic salary","gross":"Gross pay","net":"Net pay","deductions":"Deductions","first":"First cutoff","second":"Second cutoff","required":"Required hours","rendered":"Rendered hours","credited":"Credited hours","remaining":"Remaining hours","overtime":"Overtime","undertime":"Undertime","arrival_after_start":"Arrival after scheduled start","required_minutes":"Required work time","am_in":"AM time in","am_out":"AM time out","pm_in":"PM time in","pm_out":"PM time out","approved_minutes":"Approved credits","reserved_minutes":"Reserved credits","used_minutes":"Used credits","available_minutes":"Available credits","total_imported":"Total imported records","as_of":"As of","bucket":"Leave type"}
+    return labels.get(field,field.replace("_"," ").capitalize())
 
 
 def execute_query(query,employee_code,start,end,user):
@@ -441,8 +445,10 @@ def execute_query(query,employee_code,start,end,user):
     if query.dataset=="directory" and not any(f.field=="profile_status" for f in query.filters):
         rows=[r for r in rows if r.get("profile_status")=="active"]
     rows=[r for r in rows if all(_match(r,f,numeric) for f in query.filters)]
-    scope=f" · {start.isoformat()} to {end.isoformat()}" if spec.period else ""
-    heading=f"**{spec.title}**{scope}"
+    scope=f"**Period:** {date_range(start,end)}" if spec.period else ""
+    if query.dataset=="leave_credits":
+        scope=f"**Credit year:** {end.year}"
+    heading=f"### {spec.title}"
     if query.operation=="list":
         fields=query.fields or spec.defaults.split()
         sort=query.sort_by or ("date" if "date" in columns else None)
@@ -451,12 +457,16 @@ def execute_query(query,employee_code,start,end,user):
             known=[r for r in rows if valid(r)];unknown=[r for r in rows if not valid(r)]
             known.sort(key=lambda r:_number(r[sort]) if sort in numeric else str(r[sort]).casefold(),reverse=query.descending)
             rows=known+unknown
-        lines=[]
-        for row in rows[:query.limit]:
-            lines.append("- "+" · ".join(f"{_label(k)}: {_format(spec,k,row.get(k))}" for k in fields))
-        body="\n".join(lines) if lines else "No matching records found."
+        visible=rows[:query.limit]
+        if len(visible)==1:
+            row=visible[0]
+            body="\n".join(f"- **{_label(k)}:** {_format(spec,k,row.get(k))}" for k in fields)
+        elif visible:
+            body=table([_label(k) for k in fields], [[_format(spec,k,row.get(k)) for k in fields] for row in visible])
+        else:
+            body="No matching records found for the requested selection."
         if len(rows)>query.limit:
-            body+=f"\nShowing {query.limit} of {len(rows)} matching records."
+            body+=f"\n\nShowing {query.limit} of {len(rows)} matching records."
     else:
         groups={}
         for row in rows:
@@ -476,10 +486,23 @@ def execute_query(query,employee_code,start,end,user):
             formatted=(str(val) if query.operation in ("count","count_distinct") else _format(spec,query.metric,val))
             detail="" if query.operation in ("count","count_distinct") else f" ({used} recorded values; {n-used} unavailable)" if n!=used else ""
             lines.append(f"- **{label}: {formatted}**{detail}")
-        metric="records" if query.operation=="count" else _label(query.metric)
-        body=f"{query.operation.capitalize()} · {metric}\n"+("\n".join(lines) or "No matching records found.")
+        metric=("employees" if query.dataset=="directory" else "records") if query.operation=="count" else ("employees" if query.operation=="count_distinct" and query.metric=="employee" else _label(query.metric).lower())
+        label={"sum":"Total","count":"Number of","count_distinct":"Unique","average":"Average","min":"Minimum","max":"Maximum"}[query.operation]
+        heading=f"### {label} {metric}"
+        if not query.group_by and employee_code and not isinstance(employee_code,list):
+            names=sorted({str(r["employee"]) for r in rows if r.get("employee")})
+            if len(names)==1:
+                heading+=f" — {names[0]}"
+        body="\n".join(lines) or "No matching records found."
         if len(values)>query.limit:
-            body+=f"\nShowing {query.limit} of {len(values)} groups."
-    if spec.note:
-        body+="\n\n"+spec.note
-    return {"answer":heading+"\n\n"+body,"sources":[spec.title],"record_lookup":True}
+            body+=f"\n\nShowing {query.limit} of {len(values)} groups."
+    if spec.note and query.dataset!="directory":
+        note=spec.note
+        if query.dataset=="attendance":
+            # Show only the context needed for the particular metric, not every warning.
+            if query.metric=="overtime":note="Recorded overtime is not an approved offset balance."
+            elif query.metric=="arrival_after_start":note="Arrival after schedule is a clock comparison, not certified tardiness."
+            elif query.metric in ("rendered","undertime"):note="Incomplete or conflicting durations are excluded, not counted as zero."
+            else:note="Review dates may include incomplete or conflicting attendance."
+        body+="\n\n*"+note+"*"
+    return {"answer":"\n\n".join(part for part in (heading,scope,body) if part),"sources":[spec.title],"record_lookup":True}

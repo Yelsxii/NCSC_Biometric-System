@@ -30,7 +30,7 @@
     node('records-assistant').hidden=true;node('records-assistant-toggle').hidden=true;
     node('records-assistant-toggle').setAttribute('aria-expanded','false');
     assistantAvailable=false;newAssistantChat(false);
-    setAssistantStatus('Checking local AI…');
+    setAssistantStatus('Connecting…');
   }
   function enable(){node('records-assistant-toggle').hidden=false;restoreConversationToken();}
   function navigation(){
@@ -304,34 +304,73 @@
   }
   function setAssistantStatus(text,tone=''){set('assistant-status',text);node('assistant-status').dataset.tone=tone;}
   function chatInline(host,text){
-    // Text-only DOM construction: model output cannot inject HTML or events.
-    for(const part of String(text).split(/(\*\*[^*\n]+\*\*|\x60[^\x60\n]+\x60)/g)){
-      if(part.startsWith('**')&&part.endsWith('**')&&part.length>4){
-        const strong=document.createElement('strong');strong.textContent=part.slice(2,-2);host.append(strong);
-      }else if(part.startsWith('\x60')&&part.endsWith('\x60')&&part.length>2){
-        const code=document.createElement('code');code.textContent=part.slice(1,-1);host.append(code);
-      }else host.append(document.createTextNode(part));
+    // Only text nodes and an allowlist of presentation elements; no HTML execution.
+    const pattern=/(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|(?<!\w)_[^_\n]+_(?!\w))/g;
+    for(const part of String(text).split(pattern)){
+      if(!part)continue;
+      let tag=null,value=part;
+      if((part.startsWith('**')&&part.endsWith('**')||part.startsWith('__')&&part.endsWith('__'))&&part.length>4){tag='strong';value=part.slice(2,-2);}
+      else if(part.startsWith('`')&&part.endsWith('`')&&part.length>2){tag='code';value=part.slice(1,-1);}
+      else if((part.startsWith('*')&&part.endsWith('*')||part.startsWith('_')&&part.endsWith('_'))&&part.length>2){tag='em';value=part.slice(1,-1);}
+      if(tag){const el=document.createElement(tag);el.textContent=value;host.append(el);}
+      else host.append(document.createTextNode(part));
     }
+  }
+  function splitChatTable(line){
+    // Markdown cells can contain an escaped vertical bar.
+    let value='',cells=[],escaped=false;
+    for(const char of line.trim().replace(/^\|/,'').replace(/\|$/,'')){
+      if(escaped){value+=char;escaped=false;}
+      else if(char==='\\'){escaped=true;}
+      else if(char==='|'){cells.push(value.trim());value='';}
+      else value+=char;
+    }
+    cells.push((value+(escaped?'\\':'')).trim());
+    return cells;
   }
   function renderChatText(text,formatted=true){
     const body=document.createElement('div');body.className='assistant-text';
     if(!formatted){const p=document.createElement('p');p.textContent=text;body.append(p);return body;}
     let paragraph=null,list=null,listKind=null,codeBlock=null;
-    for(const line of String(text).replace(/\r\n?/g,'\n').split('\n')){
-      if(/^\s*\x60{3}/.test(line)){
+    const lines=String(text).replace(/\r\n?/g,'\n').split('\n');
+    for(let i=0;i<lines.length;i++){
+      const line=lines[i];
+      if(/^\s*`{3}/.test(line)){
         if(codeBlock){codeBlock=null;}
         else{const pre=document.createElement('pre');codeBlock=document.createElement('code');pre.append(codeBlock);body.append(pre);}
         paragraph=list=listKind=null;continue;
       }
       if(codeBlock){codeBlock.textContent+=(codeBlock.textContent?'\n':'')+line;continue;}
       if(!line.trim()){paragraph=list=listKind=null;continue;}
+      if(line.includes('|')&&i+1<lines.length&&lines[i+1].includes('|')){
+        const headers=splitChatTable(line),separator=splitChatTable(lines[i+1]);
+        if(headers.length>=2&&headers.length<=12&&headers.length===separator.length&&separator.every(cell=>/^:?-{3,}:?$/.test(cell))){
+          paragraph=list=listKind=null;
+          const wrap=document.createElement('div');wrap.className='assistant-table-wrap';wrap.setAttribute('tabindex','0');wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Record comparison');
+          const table=document.createElement('table'),thead=document.createElement('thead'),tbody=document.createElement('tbody'),head=document.createElement('tr');
+          for(const label of headers){const th=document.createElement('th');th.setAttribute('scope','col');chatInline(th,label);head.append(th);}
+          thead.append(head);table.append(thead,tbody);wrap.append(table);body.append(wrap);i++;
+          while(i+1<lines.length&&lines[i+1].includes('|')){
+            const cells=splitChatTable(lines[i+1]);
+            if(cells.length!==headers.length)break;
+            const row=document.createElement('tr');
+            for(const value of cells){const td=document.createElement('td');chatInline(td,value);row.append(td);}
+            tbody.append(row);i++;
+          }
+          continue;
+        }
+      }
       const heading=line.match(/^\s*#{1,6}\s+(.+)$/);
       const item=line.match(/^\s*(?:(\d+)[.)]|[-*+])\s+(.+)$/);
       if(heading){paragraph=list=listKind=null;const h=document.createElement('h3');chatInline(h,heading[1]);body.append(h);continue;}
+      if(/^\s*(?:-{3,}|\*{3,})\s*$/.test(line)){paragraph=list=listKind=null;body.append(document.createElement('hr'));continue;}
       if(item){
         paragraph=null;const kind=item[1]?'ol':'ul';
         if(!list||listKind!==kind){list=document.createElement(kind);listKind=kind;body.append(list);}
         const li=document.createElement('li');chatInline(li,item[2]);list.append(li);continue;
+      }
+      if(/^\s*>\s+/.test(line)){
+        paragraph=list=listKind=null;const quote=document.createElement('blockquote');chatInline(quote,line.replace(/^\s*>\s+/,''));body.append(quote);continue;
       }
       list=listKind=null;
       if(!paragraph){paragraph=document.createElement('p');body.append(paragraph);}
@@ -350,7 +389,7 @@
       const name=document.createElement('strong');name.textContent='ARIA';identity.append(avatar,name);article.append(identity);
     }
     article.append(renderChatText(text,type==='reply'));
-    if(sources.length){const source=document.createElement('small');source.textContent='Sources: '+sources.join(' · ');article.append(source);}
+    if(sources.length){const source=document.createElement('small');source.className='assistant-source';source.textContent=(sources.length===1?'Source: ':'Sources: ')+sources.join(' · ');article.append(source);}
     if(policy){
       const b=document.createElement('button');b.type='button';b.className='button outline';b.textContent='Open assessment / report';
       b.addEventListener('click',()=>{closeAssistant();openAssessment(policy.employee_code,person||(selectedEmployee===policy.employee_code?selectedName:'Selected employee'),policy);});
@@ -369,7 +408,7 @@
     if(!session)return;const owner=session;
     node('records-assistant').hidden=false;node('records-assistant-toggle').setAttribute('aria-expanded','true');
     showAssistantGreeting();
-    assistantAvailable=false;syncAssistantInput();setAssistantStatus('Checking local AI…');node('assistant-question').focus();
+    assistantAvailable=false;syncAssistantInput();setAssistantStatus('Connecting…');node('assistant-question').focus();
     try{
       if(assistantNeedsTranscript&&assistantConversation){
         const token=assistantConversation,serial=assistantSeq;
@@ -393,7 +432,7 @@
       const states={
         disabled:['Setup required','Enable ARIA in the website’s .env configuration, then restart the website.'],
         invalid_model:['Model configuration required','Choose a supported local Qwen3 model in the website configuration.'],
-        offline:['Ollama offline','Open Ollama on the website computer, then close and reopen ARIA to reconnect.'],
+        offline:['ARIA unavailable','Open Ollama on the website computer, then close and reopen ARIA to reconnect.'],
         model_missing:['Model not installed','Run ollama pull '+(data.model||'qwen3:1.7b')+' on the website computer, then reopen ARIA.'],
         unauthorized:['Administrator access required','ARIA is available to authorized administrators only.']
       };

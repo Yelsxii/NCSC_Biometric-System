@@ -41,6 +41,18 @@ class CatalogTests(unittest.TestCase):
             self.assertIn("A: 1h 30m",low);self.assertIn("B: 2h 00m",high)
             self.assertIn("Total: 3h 30m",self.run_query("attendance",operation="sum",metric="overtime"))
             self.assertIn("Total: 3",self.run_query("attendance",operation="count_distinct",metric="employee"))
+    def test_record_dates_and_table_are_consistently_formatted(self):
+        from app.aria_format import date_label, date_range
+        self.assertEqual(date_label("2026-12-20"),"December 20, 2026")
+        self.assertEqual(date_label("2026-12"),"December 2026")
+        self.assertEqual(date_range("2026-12-01","2026-12-20"),"December 1, 2026 – December 20, 2026")
+        records=[{"employee":"Example, Juan","date":"2026-12-01","overtime":3600},{"employee":"Example, Maria","date":"2026-12-02","overtime":7200}]
+        with patch("app.assistant_catalog._read",return_value=records):
+            reply=self.run_query("attendance",fields=["employee","date","overtime"])
+            self.assertIn("| Employee | Date | Overtime |",reply)
+            self.assertIn("| Example, Juan | December 1, 2026 | 1h 00m |",reply)
+            self.assertIn("**Period:** December 1, 2026 – December 20, 2026",reply)
+            self.assertNotIn("2026-12-01",reply)
     def test_filter_nonexistent_fields_admin_and_query_limits(self):
         with self.assertRaises(HTTPException):
             self.run_query("directory",fields=["password_hash"])

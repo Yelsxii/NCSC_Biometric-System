@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=44-aria-system-knowledge/);
-  assert.match(html,/attendance-insights\.js\?v=44-aria-system-knowledge/);
+  assert.match(html,/attendance-insights\.css\?v=45-aria-answer-style/);
+  assert.match(html,/attendance-insights\.js\?v=45-aria-answer-style/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -402,7 +402,7 @@ test('assistant sends conversational turns with no employee or date form and kee
   const context={document:{getElementById:node,querySelectorAll:()=>[],createElement:tag=>element(tag),createTextNode:text=>({textContent:text})},
     window:{},session:{role:'admin'},currentPage:'profiles',selectedEmployee:null,AbortController,
     setTextIfChanged:(el,text)=>{el.textContent=text;},
-    api:async(url,options)=>{requests.push({url,payload:options?.body?JSON.parse(options.body):null});if(stale&&url.endsWith('/chat')&&JSON.parse(options.body).conversation_id){stale=false;throw Error('This conversation is unavailable. Start a new chat.');}return url.endsWith('/status')?connection:{answer:'## Summary\n\nA **noun** names something.\n\n- A book\n- A person\n\n1. First\n2. Second\n\n<img src=x onerror=alert(1)>',conversation_id:'qa-chat'};},
+    api:async(url,options)=>{requests.push({url,payload:options?.body?JSON.parse(options.body):null});if(stale&&url.endsWith('/chat')&&JSON.parse(options.body).conversation_id){stale=false;throw Error('This conversation is unavailable. Start a new chat.');}return url.endsWith('/status')?connection:{answer:'## Summary\n\nA **noun** names something.\n\n- A book\n- A person\n\n1. First\n2. Second\n\n| Employee | Hours |\n| --- | --- |\n| Example \\| Name | **2h** |\n\n*Review the records.*\n\n<img src=x onerror=alert(1)>',conversation_id:'qa-chat'};},
     esc:String};
   vm.runInNewContext(source,context);
   context.window.NcscInsights.enable();
@@ -410,7 +410,7 @@ test('assistant sends conversational turns with no employee or date form and kee
   node('records-assistant').hidden=true;
   await node('records-assistant-toggle').listeners.click();
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(node('assistant-status').textContent,'Ollama offline');
+  assert.equal(node('assistant-status').textContent,'ARIA unavailable');
   assert.match(node('assistant-messages').querySelector('.assistant-welcome').children[0].textContent,/^Good (morning|afternoon|evening)!$/);
   assert.equal(node('assistant-send').disabled,true);
   assert.match(node('assistant-messages').querySelector('.assistant-connection').textContent,/Open Ollama/);
@@ -429,10 +429,15 @@ test('assistant sends conversational turns with no employee or date form and kee
   const reply=node('assistant-messages').querySelector('.assistant-reply');
   assert.equal(reply.children[0].children[0].className,'aria-avatar');
   const rendered=reply.children[1];
-  assert.deepEqual(rendered.children.map(el=>el.tag),['h3','p','ul','ol','p']);
+  assert.deepEqual(rendered.children.map(el=>el.tag),['h3','p','ul','ol','div','p','p']);
   assert.equal(rendered.children[1].children[1].tag,'strong');
   assert.equal(rendered.children[2].children.length,2);
-  assert.equal(rendered.children[4].children[0].textContent,'<img src=x onerror=alert(1)>');
+  const comparison=rendered.children[4].children[0];
+  assert.equal(comparison.tag,'table');
+  assert.equal(comparison.children[1].children[0].children[0].children[0].textContent,'Example | Name');
+  assert.equal(comparison.children[1].children[0].children[1].children[0].tag,'strong');
+  assert.equal(rendered.children[5].children[0].tag,'em');
+  assert.equal(rendered.children[6].children[0].textContent,'<img src=x onerror=alert(1)>');
   node('assistant-question').value='Give me an example.';node('assistant-question').listeners.input();
   await node('assistant-form').listeners.submit({preventDefault(){}});
   assert.equal(requests[3].payload.conversation_id,'qa-chat');

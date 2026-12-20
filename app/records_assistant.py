@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from app.db import connect
+from app.aria_format import date_label, date_range, quantity, table
 from app.attendance_insights import (AssessmentInput, assessment, employee_info,
     internship_progress, minutes_label, read_days, today)
 
@@ -135,9 +136,9 @@ def answer(payload,user):
         if not data.get("configured"):
             output="No internship target is configured for this employee. Complete the training details in Employee Profiles."
         else:
-            output=f'{person["display_name"]}: {minutes_label(data["credited_minutes"])} credited of {minutes_label(data["required_minutes"])}; {minutes_label(data["remaining_minutes"])} remaining ({data["percentage"]}% complete).'
-            if data["estimated_completion"]:output+=f' Estimated completion: {data["estimated_completion"]}, if the projected schedule is followed.'
-            output+=f' {len(data["held_dates"])} date(s) with unresolved attendance evidence were held.'
+            output=f'**{person["display_name"]}** has completed **{data["percentage"]}%** of the required internship hours.\n\n- **Required:** {minutes_label(data["required_minutes"])}\n- **Credited:** {minutes_label(data["credited_minutes"])}\n- **Remaining:** {minutes_label(data["remaining_minutes"])}'
+            if data["estimated_completion"]:output+=f'\n- **Est. completion:** {date_label(data["estimated_completion"])}'
+            if data["held_dates"]:output+=f'\n\n*{quantity(len(data["held_dates"]),"attendance date")} requires review.*' if len(data["held_dates"])==1 else f'\n\n*{quantity(len(data["held_dates"]),"attendance date")} require review.*'
         source=["Employee Profiles • Internship configuration","Employee Attendance • Resolved DTR"]
     elif intent=="offset":
         end=min(period_end,today())
@@ -156,10 +157,14 @@ def answer(payload,user):
             data=assessment(policy)
             if person:report=policy.model_dump(mode="json")
             delta=data["remaining_assessment_minutes"]
-            line=f'{target["display_name"]}: {minutes_label(data["recorded_minutes"])} qualifying overtime; {minutes_label(requested)} proposed offset is '+("covered; "+minutes_label(delta)+" would remain" if delta>=0 else "short by "+minutes_label(-delta))+"."
-            line+=f' Approved and currently available balance: {minutes_label(data["available_minutes"])}.'
+            verdict="Covered" if delta>=0 else "Short by "+minutes_label(-delta)
+            if person:
+                line=f'**{target["display_name"]}: {verdict}** for the requested {minutes_label(requested)} offset.\n\n- **Qualifying overtime:** {minutes_label(data["recorded_minutes"])}\n- **Requested offset:** {minutes_label(requested)}\n- **Remaining qualifying time:** {minutes_label(max(0,delta))}\n- **Available approved balance:** {minutes_label(data["available_minutes"])}'
+            else:
+                line=(target["display_name"],minutes_label(data["recorded_minutes"]),verdict,minutes_label(data["available_minutes"]))
             lines.append(line)
-        output=f'Period: {period_start.isoformat()} to {end.isoformat()}. Assessment criteria: 10h rendered and 2h after scheduled logout.\n'+"\n".join(lines or ["No completed employee profiles."])+"\nHR approval is required."
+        body=("\n".join(lines) if person else table(["Employee","Qualifying overtime","Assessment","Approved balance"],lines)) if lines else "No completed employee profiles."
+        output=f'### Offset assessment\n\n**Period:** {date_range(period_start,end)}\n\n{body}\n\n*Assessment uses a minimum of 10h rendered and 2h after scheduled logout. HR approval is required before using offset credits.*' 
         source=["Employee Attendance • Resolved DTR","Overtime & Offset • Approved credit ledger"]
     elif intent=="attendance":
         if not person and len(persons)>75:
@@ -174,8 +179,12 @@ def answer(payload,user):
             held=[r["date"] for r in rows if r.get("has_attendance_entries") and (not r["monitoring"].get("complete") or r.get("source_conflicts") or r.get("remark_issues"))]
             missing=[r["date"] for r in rows if not r.get("has_attendance_entries") and r.get("work_plan",{}).get("required_minutes") and not r.get("leave_status") and not r.get("travel_order") and not r.get("documented_status") and r["date"]<today().isoformat()]
             if person or held or missing:
-                lines.append(f'{p["display_name"]}: {len(held)} incomplete / review date(s), {len(missing)} required workday(s) without attendance evidence.'+(" Dates for review: "+", ".join(held[:20]) if held else ""))
-        output="\n".join(lines) or "No incomplete or missing attendance evidence found for the selected period."
+                if person:
+                    lines.append(f'**{p["display_name"]}**\n\n- **Dates for review:** {len(held)}\n- **Workdays without attendance evidence:** {len(missing)}'+("\n\n**Review dates:** "+", ".join(date_label(day) for day in held[:20]) if held else ""))
+                else:
+                    lines.append((p["display_name"],len(held),len(missing)))
+        body=("\n".join(lines) if person else table(["Employee","Dates for review","Workdays without evidence"],lines)) if lines else "No incomplete or missing attendance evidence found for the selected period."
+        output=f"### Attendance review\n\n**Period:** {date_range(period_start,min(period_end,today()))}\n\n"+body
         source=["Employee Attendance • Resolved daily evidence and work calendar"]
     elif intent=="leave":
         with closing(connect()) as con:
@@ -183,9 +192,9 @@ def answer(payload,user):
                 WHERE status='approval_recorded' AND start_date<=? AND end_date>=?
                 AND (? IS NULL OR employee_code=?) ORDER BY start_date LIMIT 101""",
                 (period_end.isoformat(),period_start.isoformat(),person["employee_code"] if person else None,person["employee_code"] if person else None)).fetchall()
-        output="\n".join(f'{r["employee_name"]}: {r["start_date"]} to {r["end_date"]} ({r["session"]})' for r in rows[:100]) or "No recorded approved leave overlaps this period."
-        if len(rows)>100:output+="\nShowing first 100 records."
-        output=f"Period: {period_start.isoformat()} to {period_end.isoformat()}.\n"+output
+        output=table(["Employee","Approved leave period","Session"],[(r["employee_name"],date_range(r["start_date"],r["end_date"]),r["session"]) for r in rows[:100]]) if rows else "No recorded approved leave overlaps this period."
+        if len(rows)>100:output+="\n\nShowing first 100 records."
+        output=f"### Recorded approved leave\n\n**Period:** {date_range(period_start,period_end)}\n\n"+output
         source=["Leave Management • Recorded approvals (leave type and private details omitted)"]
     elif intent=="payroll":
         from app.payroll_history import archive_items,archive_file,preview_archive
@@ -201,10 +210,15 @@ def answer(payload,user):
             matches=[r for r in data["rows"] if key(r["name"])==key(person["display_name"])]
             if len(matches)!=1:output="No unique exact-name payroll match. Review the workbook manually in Payroll & Payslips."
             else:
-                r=matches[0];output=f'{r["name"]} — {month}: gross ₱{r.get("gross") or "unavailable"}, deductions ₱{r.get("deductions") or "unavailable"}, net ₱{r.get("net") or "unavailable"}.'
-                if r.get("issues"):output+=" Source requires review; do not treat this as an approved payslip."
-                output+=" Figures are imported workbook values, not a newly calculated entitlement."
-        source=["Payroll & Payslips • Local archived workbook"]
+                r=matches[0]
+                def money(key):
+                    from decimal import Decimal,InvalidOperation
+                    try:return f"₱{Decimal(str(r.get(key))):,.2f}"
+                    except (InvalidOperation,ValueError):return "Not recorded"
+                output=f'**{r["name"]}** — {date_label(month)}\n\n- **Gross pay:** {money("gross")}\n- **Deductions:** {money("deductions")}\n- **Net pay:** {money("net")}'
+                if r.get("issues"):output+="\n\n*The workbook requires review before the payslip can be treated as verified.*"
+                else:output+="\n\n*Figures are from the imported payroll register.*"
+        source=["Payroll & Payslips • Archived workbook"]
     else:
         output="I can check internship progress, attendance gaps, offset assessments, approved leave, and archived payroll. Select an employee and the reporting period; ask a question about those records. I cannot modify records or approve anything."
     return {"answer":output,"sources":source,"routing":routing,"report_assessment":report}
