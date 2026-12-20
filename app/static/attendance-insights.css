@@ -86,7 +86,7 @@
   gap:12px;width:max-content;min-width:0;max-width:100%;margin:0 0 0 auto;
   box-sizing:border-box;padding:0 10px 0 0;border:1px solid transparent;
   /* Same resting glass surface and shadow as the workspace KPI cards. */
-  border-radius:9px;background:linear-gradient(145deg,#ffffff76,#f9fcff35 54%,#ffffff26);
+  border-radius:9px;background:linear-gradient(145deg,#ffffff76,#f9fcff35 54%,#ffffff26);background-color:rgba(255,255,255,.58);
   box-shadow:inset 0 1px 0 #ffffff8a,inset 0 -1px 0 #ffffff28,0 3px 9px #31578b15;text-align:left
 }
 .workspace .attendance-sheet .internship-progress:is([data-state="unconfigured"],[data-state="loading"],[data-state="error"]){
@@ -99,26 +99,26 @@
   align-items:center;align-self:stretch;gap:14px;flex:0 0 auto;min-width:0;max-width:100%;margin:0;
   /* A full-height colored segment, flush to the top, bottom and left edges. */
   padding:6px 12px 6px 10px;border-radius:8px 7px 7px 8px;
-  box-sizing:border-box;background:#436da6;box-shadow:none
+  box-sizing:border-box;background:#dcefe7;box-shadow:none
 }
 .intern-values>div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
-.intern-values small{display:block;color:#f5f8ff;font-size:10.5px;line-height:1.2;white-space:nowrap}
+.intern-values small{display:block;color:#486075;font-size:10.5px;line-height:1.2;white-space:nowrap}
 .intern-values strong{
-  display:block;color:#ffffff;font-size:14px;line-height:1.2;
+  display:block;color:#203956;font-size:14px;line-height:1.2;
   font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums
 }
 .insight-positive{color:#098760!important}
 .insight-blue{color:#285fb2!important}
 .insight-danger{color:#b22e54!important}
-.intern-values .insight-positive{color:#e6fff3!important}
-.intern-values .insight-blue{color:#ffffff!important}
+.intern-values .insight-positive{color:#08764e!important}
+.intern-values .insight-blue{color:#203956!important}
 .intern-values .intern-unit{display:inline;font:inherit;color:inherit}
 .intern-estimate{
   display:flex;flex-direction:column;justify-content:center;gap:2px;
   flex:0 0 auto;margin:0;padding:4px 0;border:0;
-  color:#415b7a;font-size:10.5px;line-height:1.2;white-space:nowrap
+  color:#52647a;font-size:10.5px;line-height:1.2;white-space:nowrap
 }
-.intern-estimate strong{color:#244b83;font-size:12px;font-weight:700}
+.intern-estimate strong{color:#243e68;font-size:12px;font-weight:700}
 .intern-header{display:contents}
 .intern-header>strong{display:none}
 .intern-header .intern-edit{
