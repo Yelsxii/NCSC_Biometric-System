@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from contextlib import closing
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -24,9 +25,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.attendance_insights import today, overtime_summary, minutes_label
 from app.records_assistant import AssistantInput, answer as local_answer, people
+from app.db import connect
+from app.assistant_catalog import CATALOG, SystemQuery, execute_query, catalog_prompt, guide_text
 
 TTL = 3600
 MAX_CHATS = 100
+MAX_SAVED_CHATS = 100
 MAX_TURNS = 12
 MAX_HISTORY_CHARS = 6000
 OLLAMA_URL = "http://127.0.0.1:11434"
@@ -57,6 +61,7 @@ class Lookup(BaseModel):
 class Conversation:
     owner: tuple
     history: list = field(default_factory=list)
+    transcript: list = field(default_factory=list)
     people: dict = field(default_factory=dict)
     updated: float = field(default_factory=time.monotonic)
     busy: bool = False
@@ -121,32 +126,80 @@ def available(user):
     return status(user)["available"]
 
 
-def _get_chat(payload, user):
-    owner = (user.get("id"), user.get("username"), user.get("role"))
-    now = time.monotonic()
+def _owner(user):
+    return (user.get("id"),user.get("username"),user.get("role"))
+
+
+def _load_saved_chat(token,owner):
+    with closing(connect()) as con:
+        row=con.execute("""SELECT * FROM aria_conversations WHERE token=? AND owner_id=? AND owner_username=? AND owner_role=?""",(token,*owner)).fetchone()
+    if not row:
+        return None
+    return Conversation(owner,history=json.loads(row["model_history_json"]),people=json.loads(row["people_json"]),
+                        transcript=json.loads(row["transcript_json"]))
+
+
+def _save_chat(token,chat):
+    with closing(connect()) as con, con:
+        con.execute("""INSERT INTO aria_conversations(token,owner_id,owner_username,owner_role,model_history_json,people_json,transcript_json,updated_at)
+          VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(token) DO UPDATE SET model_history_json=excluded.model_history_json,
+          people_json=excluded.people_json,transcript_json=excluded.transcript_json,updated_at=excluded.updated_at
+          WHERE owner_id=excluded.owner_id AND owner_username=excluded.owner_username AND owner_role=excluded.owner_role""",
+          (token,*chat.owner,json.dumps(chat.history,ensure_ascii=False),json.dumps(chat.people,ensure_ascii=False),
+           json.dumps(chat.transcript,ensure_ascii=False),time.time()))
+        # Bound saved history by count, not an idle timer. The most recent chat survives restarts.
+        con.execute("""DELETE FROM aria_conversations WHERE owner_id=? AND token IN
+          (SELECT token FROM aria_conversations WHERE owner_id=? ORDER BY updated_at DESC LIMIT -1 OFFSET ?)""",
+          (chat.owner[0],chat.owner[0],MAX_SAVED_CHATS))
+
+
+def _get_chat(payload,user):
+    owner=_owner(user);now=time.monotonic()
     with LOCK:
-        for token, chat in list(CHATS.items()):
-            if not chat.busy and now-chat.updated > TTL:
+        # TTL removes inactive entries from process memory only, not saved chats.
+        for token,chat in list(CHATS.items()):
+            if not chat.busy and now-chat.updated>TTL:
                 del CHATS[token]
-        if payload.conversation_id:
-            token = payload.conversation_id
-            chat = CHATS.get(token)
-            if not chat or chat.owner != owner:
-                raise HTTPException(409, "This conversation has expired. Start a new chat.")
-        else:
-            if len(CHATS) >= MAX_CHATS:
-                inactive = [(v.updated, k) for k, v in CHATS.items() if not v.busy]
+        token=payload.conversation_id or uuid.uuid4().hex
+        chat=CHATS.get(token)
+        if chat and chat.owner!=owner:
+            raise HTTPException(409,"This conversation is unavailable. Start a new chat.")
+        if chat is None:
+            chat=_load_saved_chat(token,owner) if payload.conversation_id else Conversation(owner)
+            if chat is None:
+                raise HTTPException(409,"This conversation is unavailable. Start a new chat.")
+            if len(CHATS)>=MAX_CHATS:
+                inactive=[(v.updated,k) for k,v in CHATS.items() if not v.busy]
                 if not inactive:
-                    raise HTTPException(429, "The assistant is busy. Try again shortly.")
+                    raise HTTPException(429,"The assistant is busy. Try again shortly.")
                 del CHATS[min(inactive)[1]]
-            token = uuid.uuid4().hex
-            chat = Conversation(owner)
-            CHATS[token] = chat
+            CHATS[token]=chat
         if chat.busy:
-            raise HTTPException(429, "Wait for the previous answer to finish.")
-        chat.busy = True
-        chat.updated = now
-        return token, chat
+            raise HTTPException(429,"Wait for the previous answer to finish.")
+        chat.busy=True;chat.updated=now
+        return token,chat
+
+
+def conversation_transcript(token,user):
+    if user.get("role")!="admin":
+        raise HTTPException(403,"Administrator access required.")
+    if not re.fullmatch(r"[a-f0-9]{32}",token):
+        raise HTTPException(404,"Conversation unavailable.")
+    # Read the committed snapshot only, never another user's in-flight memory.
+    chat=_load_saved_chat(token,_owner(user))
+    if not chat:
+        raise HTTPException(404,"Conversation unavailable.")
+    return {"conversation_id":token,"messages":chat.transcript}
+
+
+def _finish_chat(token,chat,message,response):
+    reply={"role":"assistant","content":response["answer"],"sources":response.get("sources",[])}
+    for key in ("report_assessment","report_employee_name"):
+        if response.get(key) is not None:
+            reply[key]=response[key]
+    chat.transcript=(chat.transcript+[{"role":"user","content":message},reply])[-MAX_TURNS:]
+    _save_chat(token,chat)
+    return {**response,"conversation_id":token}
 
 
 def _employee_token(chat, person):
@@ -223,9 +276,26 @@ TOOL = {
     }
 }
 
+QUERY_TOOL={"type":"function","function":{"name":"query_system","description":
+    "Read, filter, count, total, average, rank, or compare live NCSC records. Use for custom actual record questions. Specify a dataset and exact field names from the catalog.",
+    "parameters":{"type":"object","additionalProperties":False,"properties":{
+      "dataset":{"type":"string","enum":list(CATALOG)},
+      "employee":{"type":"string","description":"employee_N from the conversation, or all for directory-wide queries."},
+      "start_date":{"type":"string","description":"Inclusive YYYY-MM-DD"},
+      "end_date":{"type":"string","description":"Inclusive YYYY-MM-DD"},
+      "operation":{"type":"string","enum":["list","count","count_distinct","sum","average","min","max"]},
+      "metric":{"type":"string","description":"Numeric field for calculations; any field for count_distinct."},
+      "group_by":{"type":"string","description":"Field to group by, e.g. employee or month."},
+      "filters":{"type":"array","items":{"type":"object","properties":{"field":{"type":"string"},"op":{"type":"string","enum":["eq","neq","contains","gt","gte","lt","lte","missing"]},"value":{"type":"string","description":"Filter value; numbers and booleans may be written as text."}},"required":["field"]}},
+      "fields":{"type":"array","items":{"type":"string"},"description":"Fields to display for list."},
+      "sort_by":{"type":"string"},"descending":{"type":"boolean"},"limit":{"type":"integer"}
+    },"required":["dataset"]}}}
+
+
 INSTRUCTIONS = """You are ARIA (Administrative Records and Intelligence Assistant), the NCSC workplace AI. Answer naturally in the user's language (English, Filipino or Taglish). Be warm, professional and direct. Prefer a short paragraph for simple questions; use Markdown headings, bold and lists only when useful. Expand when asked. Help with writing, explanations and ideas. Ask a clear follow-up if needed, no forms. You run locally and have no live internet or authority to change anything.
 
-For actual employee facts, call lookup_records. It checks internship hours, accumulated DTR overtime, offset qualification, incomplete attendance, recorded approved leave, or archived payroll. For how many overtime hours someone earned or accumulated, use overtime, not offset; do not request an offset duration. Use an employee_N identifier supplied in the conversation or clearly referred to in the current view, or all only if requested (internship, overtime and payroll require one employee). Ask which employee if unclear. Use the reporting month for unspecified dates. For offset, ask how many hours if missing; never invent approvals. The app displays verified lookup results directly. When explaining previous results, use only the verified result in the conversation; never invent numbers, dates, employee identities or policies. Do not claim to have accessed records without a lookup. If a fact is unavailable, say so. Never ask for secrets or execute commands."""
+You understand the NCSC system: employee profiles, biometric enrollment and sync, resolved DTR, internship progress, overtime and offset, work calendar, AJA/official business, travel orders, leave filings and certified balances, payroll archives, deductions and SG/step history. For custom actual record questions use query_system with filters, dates, aggregates, grouping and sorting. Do not say you lack records access before using the records tools. Never create SQL, invent numeric values, or claim approval. For focused actual employee facts, you may also call lookup_records. It checks internship hours, accumulated DTR overtime, offset qualification, incomplete attendance, recorded approved leave, or archived payroll. For how many overtime hours someone earned or accumulated, use overtime, not offset; do not request an offset duration. Use an employee_N identifier supplied in the conversation or clearly referred to in the current view, or all only if requested (internship, overtime and payroll require one employee). Ask which employee if unclear. Use the reporting month for unspecified dates. For offset, ask how many hours if missing; never invent approvals. The app displays verified lookup results directly. When explaining previous results, use only the verified result in the conversation; never invent numbers, dates, employee identities or policies. Do not claim to have accessed records without a lookup. If a fact is unavailable, say so. Never ask for secrets or execute commands.
+System workflow facts: HR completes discovered K14 profiles and authorizes attendance; device ID is not payroll employee number. Employee Attendance resolves biometric, manual and approved entries. Internship credits follow configured caps and selected overtime rules. Offset assessment is distinct from HR-approved/unused credits. Calendar rules control schedules, suspensions and holidays. An approved leave filing is not confirmed utilization; leave balances are certified snapshots. AJA plans require authorization and completion, and travel documents have recorded review states. Payroll is imported from Accounting workbooks; reconciliation checks figures and cutoffs before verified payslips. ARIA never certifies or changes these records."""
 
 
 def _recent_history(history, message):
@@ -249,8 +319,8 @@ def provider_reply(history, context):
     if not MODEL_SLOT.acquire(blocking=False):
         raise HTTPException(429, "ARIA is answering another question. Please try again shortly.")
     try:
-        body = {"model": _model(), "messages": [{"role": "system", "content": INSTRUCTIONS+"\n"+context}] + history,
-            "tools": [TOOL], "stream": False, "think": False,
+        body = {"model": _model(), "messages": [{"role": "system", "content": INSTRUCTIONS+"\nRecords catalog (allowed field names):\n"+catalog_prompt()+"\n"+context}] + history,
+            "tools": [TOOL,QUERY_TOOL], "stream": False, "think": False,
             "keep_alive": "10m", "options": {"num_ctx": 4096, "num_predict": 640, "temperature": 0.2}}
         result = _request("/api/chat", body, timeout=90)
         message = result.get("message")
@@ -305,13 +375,13 @@ _MONTH_PATTERN = "(?:" + "|".join(sorted(_MONTHS, key=len, reverse=True)) + r")\
 _DAY_PATTERN = r"\d{1,2}(?:st|nd|rd|th)?"
 _DATE_PATTERN = re.compile(r"(?<!\w)(?:\d{4}-\d{2}-\d{2}|"
     + _MONTH_PATTERN + r"\s+" + _DAY_PATTERN + r"(?:,?\s+\d{4})?|"
-    + _DAY_PATTERN + r"\s+" + _MONTH_PATTERN + r"(?:,?\s+\d{4})?|today|yesterday)(?!\w)", re.I)
+    + _DAY_PATTERN + r"\s+" + _MONTH_PATTERN + r"(?:,?\s+\d{4})?|today|yesterday|tomorrow)(?!\w)", re.I)
 
 
 def _date_value(value, anchor, previous=False):
     value = value.casefold().strip()
-    if value in ("today", "yesterday"):
-        return today() - dt.timedelta(days=(value=="yesterday"))
+    if value in ("today", "yesterday", "tomorrow"):
+        return today()+dt.timedelta(days={"today":0,"yesterday":-1,"tomorrow":1}[value])
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
         return dt.date.fromisoformat(value)
     month = next(_MONTHS[word] for word in re.findall(r"[a-z]+", value) if word in _MONTHS)
@@ -325,7 +395,7 @@ def _date_value(value, anchor, previous=False):
     return result
 
 
-def _overtime_period(message, month):
+def _overtime_period(message, month, future=False):
     """Resolve explicit common date ranges; never silently drop a date hint."""
     q = message.casefold()
     now = today()
@@ -342,6 +412,13 @@ def _overtime_period(message, month):
             return None
         if len(dates)==1:
             part = dates[0]
+            month_start=re.search(r"\b(?:from|since)\s+("+_MONTH_PATTERN+r")(?:\s+(\d{4}))?\s+(?:to|until|through|up to|hanggang)\s*$",q[:part.start()])
+            if month_start:
+                end=_date_value(part.group(),now)
+                number=_MONTHS[month_start[1].rstrip(".")]
+                year=int(month_start[2]) if month_start[2] else end.year-(number>end.month)
+                start=dt.date(year,number,1)
+                return (start,end) if start<=end else None
             date = _date_value(part.group(), now)
             before = q[:part.start()]
             if re.search(r"\b(?:from|since|mula(?: sa)?)\s*$", before):
@@ -352,6 +429,12 @@ def _overtime_period(message, month):
             if re.search(r"\b(?:from|since|between|to|through|until|hanggang)\b", q):
                 return None
             return date, date
+        if re.search(r"\bnext month\b",q):
+            start=(now.replace(day=28)+dt.timedelta(days=4)).replace(day=1)
+            return start,start.replace(day=calendar.monthrange(start.year,start.month)[1])
+        if re.search(r"\bnext week\b",q):
+            start=now+dt.timedelta(days=7-now.weekday())
+            return start,start+dt.timedelta(days=6)
         if re.search(r"\blast month\b", q):
             end = now.replace(day=1)-dt.timedelta(days=1)
             return end.replace(day=1),end
@@ -360,6 +443,8 @@ def _overtime_period(message, month):
         if re.search(r"\b(?:this|last) week\b",q):
             start=now-dt.timedelta(days=now.weekday())
             return (start-dt.timedelta(days=7),start-dt.timedelta(days=1)) if "last week" in q else (start,now)
+        if re.search(r"\blast year\b",q):
+            return dt.date(now.year-1,1,1),dt.date(now.year-1,12,31)
         if re.search(r"\bthis year\b",q):
             return now.replace(month=1,day=1),now
         months=list(re.finditer(r"(?<!\w)("+_MONTH_PATTERN+r")(?:\s+(\d{4}))?(?!\w)",q))
@@ -367,7 +452,7 @@ def _overtime_period(message, month):
             m=months[0]; number=_MONTHS[m[1].rstrip(".")]
             year=int(m[2]) if m[2] else now.year-(number>now.month)
             start=dt.date(year,number,1)
-            return start,min(now,start.replace(day=calendar.monthrange(year,number)[1]))
+            return start,start.replace(day=calendar.monthrange(year,number)[1]) if future else min(now,start.replace(day=calendar.monthrange(year,number)[1]))
         if months or re.search(r"\b(?:from|since|between|until|through|hanggang|last|next)\b|\d{1,4}[/.-]\d{1,2}|\b\d{4}\b",q):
             return None
         return _period(month)
@@ -389,7 +474,9 @@ def _direct_overtime_request(message, current, month):
     has_period=bool(_DATE_PATTERN.search(q) or re.search(r"\b(?:last|this)\s+(?:month|week|year)\b",q))
     if not employees and "[ambiguous employee]" not in q and not current and not has_period:
         return None
-    if re.search(r"\ball employees\b|\beveryone\b",q) or len(employees)>1 or "[ambiguous employee]" in q:
+    if re.search(r"\ball employees\b|\beveryone\b|\b(?:who|which|highest|lowest|most|least|rank|compare|each)\b",q) or len(employees)>1 or re.search(r"\b(?:average|per day|per month|more than|less than|at least|at most|excluding|except|breakdown|list|top|percentage)\b",q):
+        return None
+    if "[ambiguous employee]" in q:
         return {"answer":"Which employee's DTR overtime would you like me to total? Please give one employee's full name."}
     employee=employees[0] if employees else current
     if not employee:
@@ -416,6 +503,165 @@ def _overtime_answer(code, start, end):
         reply+=f"\n\n{len(data['held_dates'])} date(s) with incomplete or conflicting attendance are excluded."
     reply+="\n\nThis is recorded DTR overtime, not an approved offset balance."
     return {"answer":reply,"sources":["Employee Attendance • Overtime earned"]}
+
+
+
+def _record_language(message):
+    q=message.casefold()
+    return bool(re.search(r"\b(?:employee_\d+|employee\w*|staff|attendance|dtr|punch|overtime|undertime|internship|ojt|gip|offset|leave|payroll|payslip|salary|deduction|biometric|sync|travel|aja|holiday|work calendar|work arrangement|official business|work.code)\b",q)
+                and re.search(r"\b(?:how many|how much|what|which|who|when|where|list|show|count|total|compare|highest|lowest|most|least|remaining|balance|check|find|analy[sz]e|calculate|summari[sz]e|rank|breakdown|trend|ilang|ilan|sino|magkano|kailan|natitira)\b",q)
+                and not re.search(r"\b(?:explain|definition|what is a|what is the difference|what are the rules|how does|write|draft|compose|meaning of|how to|policy|policies)\b",q))
+
+
+def _direct_catalog_request(message,current,month):
+    q=message.casefold()
+    named=list(dict.fromkeys(re.findall(r"\bemployee_\d+\b",q)))
+    broad=bool(re.search(r"\b(?:all|everyone|employees|who|which|list|compare|highest|lowest|most|least|each)\b",q))
+    employee=named[0] if len(named)==1 else "all" if broad or len(named)>1 else current
+    if not _record_language(q) or "[ambiguous employee]" in q or len(named)>1 or re.search(r"\b(?:except|excluding|only if|more than|less than|at least|at most|greater than|above|below|between|average|percent|percentage|top \d+|grouped by|per department)\b",q):
+        return None
+    # Specific catalog requests with clear intent only. Other custom questions
+    # go to the schema-based planner, not a fabricated default.
+    dataset=None;operation="list";fields=[];filters=[];metric=None;group=None;descending=False
+    term=re.search(r"\b(?:permanent|cos|ojt|gip)\b",q)
+    if re.search(r"\b(?:position|department|employment type|biometric id|employee code)\b",q) and named and not re.search(r"\b(?:attendance|overtime|leave|payroll|travel|aja)\b",q):
+        dataset="directory";fields=["employee"]+[field for term,field in (("position","position"),("department","department"),("employment type","employment_type"),("biometric id","employee_code"),("employee code","employee_code")) if term in q]
+    elif re.search(r"\b(?:employees|staff|personnel|registrations|ojt|gip)\b",q) and not re.search(r"\b(?:attendance|overtime|undertime|late|absent|leave|payroll|salary|offset|hours|training|internship|travel|aja)\b",q):
+        if not re.search(r"\b(?:how many|count|list|who|which|show|ilang|ilan|sino)\b",q):
+            return None
+        if re.search(r"\b(?:last|this|since|from|during|before|after|registered on|joined|with|whose|where|without|under|assigned)\b",q) or (re.search(r"\b(?:in|of)\s+(?:the\s+)?",q) and not re.search(r"\b(?:operations|finance|administrative|system|directory|employees|staff|personnel)\b",q)): return None
+        dataset="directory";employee="all";operation="count" if re.search(r"\b(?:how many|count|ilang|ilan)\b",q) else "list"
+        if term:
+            filters.append({"field":"employment_type","op":"eq","value":"Permanent" if term[0]=="permanent" else term[0].upper()})
+        if re.search(r"\b(?:pending|new)\s+registrations?\b|\b(?:unregistered|discovered)\b",q):
+            filters.append({"field":"profile_status","op":"eq","value":"pending"})
+        elif "archived" in q:
+            filters.append({"field":"profile_status","op":"eq","value":"archived"})
+        if "operations" in q:
+            filters.append({"field":"department","op":"contains","value":"Operations"})
+        elif "finance" in q or "administrative" in q:
+            filters.append({"field":"department","op":"contains","value":"Administrative"})
+    elif re.search(r"\b(?:internship|ojt|gip|training)\b",q) and re.search(r"\b(?:hours|progress|remaining|target|completion|rendered|credited)\b",q):
+        dataset="internship";fields=["employee","required","rendered","credited","remaining","estimated_completion"]
+    elif re.search(r"\b(?:biometric|sync|synchronization)\b",q) and re.search(r"\b(?:status|last sync|latest|how many records|interval|when|running)\b",q) and not named and not re.search(r"\b(?:period|history|yesterday|last week|from|since)\b",q):
+        dataset="sync"
+    elif re.search(r"\bleave\b",q) and re.search(r"\b(?:balance|credits|remaining)\b",q):
+        dataset="leave_credits"
+        bucket=next((v for key,v in (("vacation","vacation"),("sick","sick"),("wellness","wellness"),("special privilege","special_privilege"),("solo parent","solo_parent"),("emergency","emergency")) if key in q),None)
+        if bucket:filters.append({"field":"bucket","op":"eq","value":bucket})
+    elif re.search(r"\b(?:highest|lowest|most|least|compare|each)\b",q) and re.search(r"\b(?:overtime|undertime|rendered hours)\b",q) and not re.search(r"\b(?:offset|qualifying|approved)\b",q):
+        dataset="attendance";employee=employee or "all";operation="sum";group="employee";descending=not bool(re.search(r"\b(?:lowest|least)\b",q))
+        metric="overtime" if "overtime" in q else "undertime" if "undertime" in q else "rendered"
+        if re.search(r"\b(?:highest|lowest|most|least)\b",q):
+            limit=1
+        else:limit=12
+        return _catalog_dates({"dataset":dataset,"employee":employee,"operation":operation,"metric":metric,"group_by":group,"descending":descending,"limit":limit},q,month)
+    elif re.search(r"\b(?:attendance|dtr|overtime|undertime|time in|time out|clock in|clock out|rendered hours|missing entries|late)\b",q) and not re.search(r"\b(?:offset|qualified|approval|payroll)\b",q):
+        if re.search(r"\b(?:total|how many|how much|accumulated|sum)\b",q) and re.search(r"\b(?:rendered|undertime|overtime)\b",q):
+            dataset="attendance";operation="sum";metric="undertime" if "undertime" in q else "overtime" if "overtime" in q else "rendered"
+            group="employee" if broad and re.search(r"\b(?:who|which|each|per employee|individual)\b",q) else None
+        elif re.search(r"\b(?:missing|no entry|absent|incomplete)\b",q) and re.search(r"\b(?:which|who|list|show|check|how many|count)\b",q):
+            dataset="attendance";filters=[{"field":"status","op":"eq","value":"review" if "incomplete" in q else "no_entry"}]
+            operation=("count_distinct" if re.search(r"\b(?:employees|staff|people)\b",q) else "count") if re.search(r"\b(?:how many|count)\b",q) else "list";metric="employee" if operation=="count_distinct" else None;fields=["employee","date","status","remarks"]
+        elif re.search(r"\blate\b",q) and re.search(r"\b(?:who|which|show|list|how many)\b",q):
+            dataset="attendance";filters=[{"field":"arrival_after_start","op":"gt","value":"0"}]
+            operation=("count_distinct" if re.search(r"\b(?:employees|staff|people)\b",q) else "count") if "how many" in q else "list";metric="employee" if operation=="count_distinct" else None;fields=["employee","date","am_in","arrival_after_start"]
+    if dataset is None:
+        return None
+    return _catalog_dates({"dataset":dataset,"employee":employee,"operation":operation,"metric":metric,"group_by":group,"descending":descending,"fields":fields,"filters":filters},q,month)
+
+
+def _catalog_dates(plan,q,month):
+    spec=CATALOG[plan["dataset"]]
+    period=_overtime_period(q,month,future=plan["dataset"] in ("leave","travel","aja","activities","holidays","work_arrangements"))
+    if not period and spec.period:
+        return {"answer":"Please specify the period, for example October 1, 2026 to today."}
+    if period:
+        plan.update(start_date=period[0].isoformat(),end_date=period[1].isoformat())
+    return plan
+
+
+def _plan_record_query(history,context):
+    """Fallback constrained JSON planner when the model answers without a tool."""
+    if not MODEL_SLOT.acquire(blocking=False):
+        return None
+    try:
+        schema=SystemQuery.model_json_schema()
+        schema["properties"]["dataset"]["enum"]=list(CATALOG)
+        prompt=("Generate exactly one structured NCSC read-only records query, never an answer or SQL. "
+                "Choose the dataset and fields from the catalog. Employee_N identifiers refer to named people. Use all for a directory-wide inquiry. "
+                "Use date ranges in ISO format; aggregate seconds for attendance durations. For filters use actual values, not made-up names or numbers. "
+                "Use list for record details, count for number of records, count_distinct for unique people, sum/average/min/max for numerical calculations. "
+                "Group by employee to compare people; set descending and a limit for rankings. Omit unspecified optional fields.\n"
+                +catalog_prompt()+"\n"+context)
+        body={"model":_model(),"messages":[{"role":"system","content":prompt}]+history[-5:],
+              "format":schema,"stream":False,"think":False,"keep_alive":"10m",
+              "options":{"num_ctx":4096,"num_predict":500,"temperature":0}}
+        result=_request("/api/chat",body,timeout=75)
+        value=result.get("message",{}).get("content")
+        if not isinstance(value,str):
+            return None
+        query=SystemQuery.model_validate_json(value)
+        return query.model_dump(mode="json")
+    except (OSError,ValueError,TypeError,KeyError,ValidationError):
+        return None
+    finally:
+        MODEL_SLOT.release()
+
+
+def _query_catalog(args,chat,user,month,directory,cleaned,current):
+    try:
+        query=SystemQuery.model_validate_json(args)
+    except (ValidationError,ValueError,TypeError):
+        return {"answer":"I can look up records, but I couldn't resolve this query. Please clarify the record, dates or calculation you want.","sources":[]},None
+    spec=CATALOG.get(query.dataset)
+    if not spec:
+        return {"answer":"Which NCSC records section should I check?","sources":[]},None
+    explicit=list(dict.fromkeys(re.findall(r"\bemployee_\d+\b",cleaned)))
+    available={p["employee_code"] for p in directory}
+    codes=None
+    if spec.person:
+        if "[employee ID]" in cleaned:
+            return {"answer":"That employee identifier was not found. Please check the name or ID.","sources":[]},None
+        if "[ambiguous employee]" in cleaned:
+            return {"answer":"More than one employee matches that name. Please give the full name.","sources":[]},None
+        if explicit:
+            tokens=explicit
+        elif query.employee and query.employee!="all":
+            tokens=[query.employee]
+        elif current and query.employee!="all":
+            tokens=[current]
+        elif query.employee=="all" or query.dataset=="directory" or re.search(r"\b(?:all|employees|who|which|list|everyone|highest|lowest|most|least|compare)\b",cleaned.casefold()):
+            tokens=[]
+        else:
+            return {"answer":"Which employee should I check, or do you want a directory-wide result?","sources":[]},None
+        if len(tokens)>10 or any(t not in chat.people or chat.people[t]["employee_code"] not in available for t in tokens):
+            return {"answer":"Please clarify the employee name(s) in the records query.","sources":[]},None
+        selected=[chat.people[t]["employee_code"] for t in tokens]
+        codes=selected[0] if len(selected)==1 else selected or None
+    for f in query.filters:
+        if isinstance(f.value,str) and f.value in chat.people:
+            p=chat.people[f.value]
+            if f.field=="employee":
+                f.value=p["display_name"]
+            elif f.field=="employee_code":
+                f.value=p["employee_code"]
+    default_start,default_end=_period(month)
+    # Prefer an unambiguous explicitly typed range over an AI-inferred date.
+    period=_overtime_period(cleaned,month,future=query.dataset in ("leave","travel","aja","activities","holidays","work_arrangements"))
+    explicit_period=bool(_DATE_PATTERN.search(cleaned) or re.search(r"\b(?:this|last|next)\s+(?:month|week|year)\b|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b",cleaned,re.I))
+    if explicit_period and period:
+        start,end=period
+    else:
+        start=query.start_date or default_start;end=query.end_date or default_end
+    if explicit_period and not period and not (query.start_date and query.end_date):
+        return {"answer":"Please clarify the date range before I calculate the records.","sources":[]},None
+    try:
+        data=execute_query(query,codes,start,end,user)
+    except HTTPException as exc:
+        return {"answer":str(exc.detail),"sources":[]},None
+    memory=f"Local {query.dataset} query ({query.operation}, {query.metric or 'records'}, group {query.group_by or 'none'}, {start} to {end}). Verified result displayed."
+    return data,memory
 
 
 def _lookup(args, chat, user, month, directory):
@@ -473,9 +719,11 @@ def chat_answer(payload:ChatInput,user):
     token,chat=_get_chat(payload,user)
     try:
         quick = _quick_reply(message)
+        if quick is None and re.search(r"\b(?:what|which)\b.*\b(?:question\w*|inquir\w*|capabilit\w*|answer|help|know)\b.*\b(?:system|record\w*)\b",message,re.I):
+            quick=guide_text()
         if quick is not None:
             chat.history=(_recent_history(chat.history,message)+[{"role":"assistant","content":quick}])[-MAX_TURNS:]
-            return {"answer":quick,"sources":[],"record_lookup":False,"conversation_id":token}
+            return _finish_chat(token,chat,message,{"answer":quick,"sources":[],"record_lookup":False})
         directory=people()
         current=next((p for p in directory if p["employee_code"]==payload.context_employee_code),None)
         current_token=_employee_token(chat,current) if current else None
@@ -483,35 +731,53 @@ def chat_answer(payload:ChatInput,user):
         context=f"Today (Philippines): {today().isoformat()}. Current reporting month: {payload.context_month or today().strftime('%Y-%m')}. Currently viewed employee: {current_token or 'none'}."
         history=_recent_history(chat.history, cleaned)
         direct=_direct_overtime_request(cleaned,current_token,payload.context_month)
-        if direct and "answer" in direct:
-            output=[{"type":"message","content":[{"type":"output_text","text":direct["answer"]}]}]
-        elif direct:
-            output=[{"type":"function_call","name":"lookup_records","arguments":json.dumps(direct)}]
+        catalog_direct=None if direct else _direct_catalog_request(cleaned,current_token,payload.context_month)
+        if direct or catalog_direct:
+            plan=direct or catalog_direct
+            if "answer" in plan:
+                output=[{"type":"message","content":[{"type":"output_text","text":plan["answer"]}]}]
+            else:
+                output=[{"type":"function_call","name":"lookup_records" if direct else "query_system","arguments":json.dumps(plan)}]
         else:
             output=provider_reply(history,context)
         calls=[item for item in output if isinstance(item,dict) and item.get("type")=="function_call"]
+        if not calls and not (direct or catalog_direct) and (_record_language(cleaned) or (re.search(r"\b(?:what about|how about|same for|compare to|instead)\b",cleaned,re.I) and any("Verified local result:" in h.get("content","") for h in history[-4:]))):
+            fallback=_plan_record_query(history,context)
+            if fallback:
+                calls=[{"type":"function_call","name":"query_system","arguments":json.dumps(fallback)}]
+            else:
+                # Avoid presenting an AI-generated guess for a factual employee question.
+                output=[{"type":"message","content":[{"type":"output_text","text":"I can query the system, but couldn't resolve this request. Which record or calculation should I check?"}]}]
         if calls:
-            if len(calls)!=1 or calls[0].get("name")!="lookup_records":
+            if len(calls)>3 or any(call.get("name") not in ("lookup_records","query_system") for call in calls):
                 raise HTTPException(502,"The AI requested an unsupported action. Please rephrase your question.")
-            result,memory=_lookup(calls[0].get("arguments"),chat,user,payload.context_month,directory)
-            reply=result["answer"]
-            # Local-only follow-up memory contains the authoritative summary,
-            # not raw records. Redact names to keep identifiers stable.
-            safe_reply=(memory+"\nVerified local result: "+_redact(reply,directory,chat)) if memory else reply
-            policy=result.get("report_assessment")
-            report_person=next((p.get("display_name") for p in directory if policy and p["employee_code"]==policy.get("employee_code")),None)
-            response={"answer":reply,"sources":result.get("sources",[]),"report_assessment":policy,"report_employee_name":report_person,"record_lookup":bool(memory)}
+            replies=[];memories=[];sources=[];policy=None;report_person=None
+            for call in calls:
+                if call["name"]=="lookup_records":
+                    result,memory=_lookup(call.get("arguments"),chat,user,payload.context_month,directory)
+                else:
+                    result,memory=_query_catalog(call.get("arguments"),chat,user,payload.context_month,directory,cleaned,current_token)
+                replies.append(result["answer"])
+                if memory:
+                    memories.append(memory+"\nVerified local result: "+_redact(result["answer"],directory,chat))
+                else:
+                    memories.append(result["answer"])
+                sources.extend(result.get("sources",[]))
+                if len(calls)==1:
+                    policy=result.get("report_assessment")
+                    report_person=next((p.get("display_name") for p in directory if policy and p["employee_code"]==policy.get("employee_code")),None)
+            reply="\n\n".join(replies);safe_reply="\n\n".join(memories)
+            response={"answer":reply,"sources":list(dict.fromkeys(sources)),"report_assessment":policy,"report_employee_name":report_person,"record_lookup":bool(sources)}
         else:
             reply="\n".join((part.get("text") or part.get("refusal") or "") for item in output if isinstance(item,dict) and item.get("type")=="message"
                 for part in item.get("content",[]) if part.get("type") in ("output_text","refusal")).strip()
             if not reply:
                 raise HTTPException(502,"The AI returned no answer. Please try again.")
             safe_reply=reply
-            # Opaque employee references may be shown as names only on the local server.
             reply=re.sub(r"\bemployee_\d+\b",lambda m:chat.people.get(m.group(),{}).get("display_name",m.group()),reply)
             response={"answer":reply,"sources":[],"record_lookup":False}
         chat.history=(history+[{"role":"assistant","content":safe_reply[:3000]}])[-MAX_TURNS:]
-        return {**response,"conversation_id":token}
+        return _finish_chat(token,chat,message,response)
     finally:
         with LOCK:
             chat.busy=False

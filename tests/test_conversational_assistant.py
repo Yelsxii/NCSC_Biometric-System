@@ -4,6 +4,9 @@ import io
 import json
 import os
 import unittest
+import tempfile
+from contextlib import closing
+from app.db import initialize, connect
 import urllib.error
 from unittest.mock import patch
 from fastapi import HTTPException
@@ -23,12 +26,46 @@ class ChatTests(unittest.TestCase):
         CHATS.clear()
         self.env=patch.dict(os.environ,{"NCSC_ASSISTANT_OLLAMA_ENABLED":"true","NCSC_ASSISTANT_OLLAMA_MODEL":"qwen3:1.7b","NCSC_ASSISTANT_OPENAI_ENABLED":"true","NCSC_ASSISTANT_OPENAI_MODEL":"gpt-6.1-terra","OPENAI_API_KEY":"test-only"})
         self.env.start()
+        self.temp=tempfile.TemporaryDirectory()
+        self.db_env=patch.dict(os.environ,{"DATABASE_PATH":self.temp.name+"/aria.sqlite3"});self.db_env.start()
+        initialize()
+        with closing(connect()) as con,con:
+            con.executemany("INSERT INTO users(id,username,password_hash,role) VALUES(?,?,?,?)",[(1,"qa-admin","test","admin"),(2,"other","test","admin")])
         self.directory=patch("app.conversational_assistant.people",return_value=DIRECTORY)
         self.directory.start()
         self.clock=patch("app.conversational_assistant.today",return_value=dt.date(2026,12,20))
         self.clock.start()
     def tearDown(self):
-        self.clock.stop();self.directory.stop();self.env.stop();CHATS.clear()
+        self.clock.stop();self.directory.stop();self.db_env.stop();self.env.stop();CHATS.clear();self.temp.cleanup()
+    def test_saved_chat_survives_memory_eviction_and_is_private(self):
+        from app.conversational_assistant import conversation_transcript
+        first=chat_answer(ChatInput(message="Hi ARIA"),USER)
+        token=first["conversation_id"]
+        CHATS.clear()
+        with patch("app.conversational_assistant.provider_reply",return_value=model_text("Yes, I remember.")) as model:
+            second=chat_answer(ChatInput(message="Do you remember?",conversation_id=token),USER)
+            self.assertEqual(token,second["conversation_id"])
+            self.assertIn("Hello!",model.call_args.args[0][1]["content"])
+        self.assertEqual(len(conversation_transcript(token,USER)["messages"]),4)
+        with self.assertRaises(HTTPException) as err:
+            conversation_transcript(token,OTHER)
+        self.assertEqual(err.exception.status_code,404)
+
+    def test_general_custom_query_uses_fallback_planner(self):
+        plan={"dataset":"travel","employee":"all","operation":"count","filters":[{"field":"destination","op":"contains","value":"Baguio"}]}
+        with patch("app.conversational_assistant.provider_reply",return_value=model_text("I cannot access records.")),patch("app.conversational_assistant._plan_record_query",return_value=plan),patch("app.conversational_assistant.execute_query",return_value={"answer":"Verified 3","sources":["Travel Orders"]}) as execute:
+            response=chat_answer(ChatInput(message="How many travel orders were filed for Baguio this month?"),USER)
+            self.assertEqual(response["answer"],"Verified 3")
+            self.assertEqual(execute.call_args.args[0].dataset,"travel")
+            self.assertTrue(response["record_lookup"])
+
+    def test_capabilities_are_answered_without_model(self):
+        with patch("app.conversational_assistant.provider_reply") as model:
+            response=chat_answer(ChatInput(message="What questions can you answer regarding this system?"),USER)
+            self.assertIn("Payroll",response["answer"])
+            self.assertIn("Biometrics",response["answer"])
+            model.assert_not_called()
+
     def test_simple_greeting_and_introduction_skip_model_and_directory_but_keep_history(self):
         with patch("app.conversational_assistant.provider_reply") as remote, patch("app.conversational_assistant.people") as directory:
             first=chat_answer(ChatInput(message="Hello, ARIA! Introduce yourself."),USER)

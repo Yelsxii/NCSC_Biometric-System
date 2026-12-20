@@ -12,7 +12,14 @@
     return {start:begin<=today?begin:today,end:last<=today?last:today};
   };
   let generation=0,offsetCode=null,offsetName='',result=null,reportBlob=null,internJob=null,internCode=null,internStamp=0,assistantBusy=false,assistantSeq=0;
-  let assistantAvailable=false,assistantConversation=null,assistantAbort=null;
+  let assistantAvailable=false,assistantConversation=null,assistantAbort=null,assistantNeedsTranscript=false;
+  const conversationKey=()=>session?.username?'ncsc.aria.conversation.'+session.username:null;
+  function rememberConversation(){
+    try{const key=conversationKey();if(key){if(assistantConversation)sessionStorage.setItem(key,assistantConversation);else sessionStorage.removeItem(key);}}catch(_){}
+  }
+  function restoreConversationToken(){
+    try{const key=conversationKey(),token=key&&sessionStorage.getItem(key);if(token&&/^[a-f0-9]{32}$/.test(token)){assistantConversation=token;assistantNeedsTranscript=true;}}catch(_){}
+  }
   const set=(id,value)=>setTextIfChanged(node(id),String(value??'—'));
   const setStatus=(id,value,tone='')=>{set(id,value);node(id).dataset.tone=tone;};
   function reset(){
@@ -25,7 +32,7 @@
     assistantAvailable=false;newAssistantChat(false);
     setAssistantStatus('Checking local AI…');
   }
-  function enable(){node('records-assistant-toggle').hidden=false;}
+  function enable(){node('records-assistant-toggle').hidden=false;restoreConversationToken();}
   function navigation(){
     if(currentPage!=='employees'){node('internship-progress').hidden=true;internCode=null;internStamp=0;}
   }
@@ -352,7 +359,7 @@
     host.append(article);while(host.children.length>40)host.firstElementChild.remove();host.scrollTop=host.scrollHeight;
   }
   function newAssistantChat(focus=true){
-    assistantSeq++;assistantAbort?.abort();assistantAbort=null;assistantBusy=false;assistantConversation=null;
+    assistantSeq++;assistantAbort?.abort();assistantAbort=null;assistantBusy=false;assistantConversation=null;assistantNeedsTranscript=false;rememberConversation();
     node('assistant-question').value='';node('assistant-messages').replaceChildren();
     showAssistantGreeting();syncAssistantInput();
     if(focus)node('assistant-question').focus();
@@ -364,6 +371,22 @@
     showAssistantGreeting();
     assistantAvailable=false;syncAssistantInput();setAssistantStatus('Checking local AI…');node('assistant-question').focus();
     try{
+      if(assistantNeedsTranscript&&assistantConversation){
+        const token=assistantConversation,serial=assistantSeq;
+        try{
+          const saved=await api('/api/records-assistant/conversation/'+encodeURIComponent(token));
+          if(session===owner&&serial===assistantSeq&&assistantConversation===token){
+            node('assistant-messages').replaceChildren();
+            for(const message of saved.messages||[])appendMessage(message.role==='user'?'question':'reply',message.content,message.sources||[],message.report_assessment,message.report_employee_name);
+            assistantNeedsTranscript=false;showAssistantGreeting();
+          }
+        }catch(err){
+          if(session===owner&&serial===assistantSeq&&assistantConversation===token){
+            if(/conversation unavailable/i.test(err.message)){assistantConversation=null;assistantNeedsTranscript=false;rememberConversation();}
+            else throw err;
+          }
+        }
+      }
       const data=await api('/api/records-assistant/status');
       if(session!==owner)return;
       assistantAvailable=Boolean(data.available);
@@ -395,8 +418,16 @@
     assistantBusy=true;assistantAbort=new AbortController();node('assistant-question').value='';syncAssistantInput();appendMessage('question',question);
     const status=document.createElement('p');status.className='assistant-loading';status.textContent='ARIA is responding';node('assistant-messages').append(status);node('assistant-messages').scrollTop=node('assistant-messages').scrollHeight;
     try{
-      const d=await api('/api/records-assistant/chat',{method:'POST',body:JSON.stringify(payload),signal:assistantAbort.signal});
-      if(owner===session&&serial===assistantSeq){status.remove();assistantConversation=d.conversation_id;appendMessage('reply',d.answer,d.sources||[],d.report_assessment,d.report_employee_name);}
+      const send=()=>api('/api/records-assistant/chat',{method:'POST',body:JSON.stringify(payload),signal:assistantAbort.signal});
+      let d;
+      try{d=await send();}
+      catch(err){
+        if(owner!==session||serial!==assistantSeq||!payload.conversation_id||!/This conversation (?:has expired|is unavailable)/i.test(err.message))throw err;
+        assistantConversation=null;assistantNeedsTranscript=false;rememberConversation();payload.conversation_id=null;
+        d=await send();
+        if(owner===session&&serial===assistantSeq)appendMessage('reply','Previous context was unavailable after the update. I’ve started a new conversation with your latest question.');
+      }
+      if(owner===session&&serial===assistantSeq){status.remove();assistantConversation=d.conversation_id;rememberConversation();appendMessage('reply',d.answer,d.sources||[],d.report_assessment,d.report_employee_name);}
     }catch(err){
       if(owner===session&&serial===assistantSeq&&err.name!=='AbortError'){
         appendMessage('error',err.message);

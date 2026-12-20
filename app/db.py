@@ -40,6 +40,17 @@ CREATE TABLE IF NOT EXISTS users (
  role TEXT NOT NULL CHECK(role IN ('admin','reviewer')),
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS aria_conversations (
+ token TEXT PRIMARY KEY,
+ owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ owner_username TEXT NOT NULL,
+ owner_role TEXT NOT NULL,
+ model_history_json TEXT NOT NULL,
+ people_json TEXT NOT NULL,
+ transcript_json TEXT NOT NULL,
+ updated_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_aria_conversations_owner ON aria_conversations(owner_id,updated_at);
 CREATE TABLE IF NOT EXISTS payroll_salary_changes (
  employee_key TEXT NOT NULL,
  effective TEXT NOT NULL,
