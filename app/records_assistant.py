@@ -41,6 +41,9 @@ class AssistantInput(BaseModel):
 
 
 def remote_enabled():
+    # Once ARIA is enabled, the compatibility endpoint must not route to a paid API.
+    if os.getenv("NCSC_ASSISTANT_OLLAMA_ENABLED","false").strip().lower()=="true":
+        return False
     return os.getenv("NCSC_ASSISTANT_OPENAI_ENABLED","false").lower()=="true" and bool(os.getenv("OPENAI_API_KEY","").strip() and os.getenv("NCSC_ASSISTANT_OPENAI_MODEL","").strip())
 
 

@@ -1,12 +1,13 @@
-"""Conversational assistant tests: mock provider; no real employee data or API traffic."""
+"""ARIA tests: simulated Ollama responses, fictional records; no external API traffic."""
 import datetime as dt
 import io
 import json
 import os
 import unittest
+import urllib.error
 from unittest.mock import patch
 from fastapi import HTTPException
-from app.conversational_assistant import ChatInput, chat_answer, available, provider_reply, CHATS
+from app.conversational_assistant import ChatInput, chat_answer, available, provider_reply, status, MODEL_SLOT, CHATS, _recent_history, MAX_HISTORY_CHARS
 
 USER={"id":1,"username":"qa-admin","role":"admin"}
 OTHER={"id":2,"username":"other","role":"admin"}
@@ -20,7 +21,7 @@ def lookup(kind="offset", employee="employee_1", requested_minutes=480):
 class ChatTests(unittest.TestCase):
     def setUp(self):
         CHATS.clear()
-        self.env=patch.dict(os.environ,{"NCSC_ASSISTANT_OPENAI_ENABLED":"true","NCSC_ASSISTANT_OPENAI_MODEL":"gpt-6.1-terra","OPENAI_API_KEY":"test-only"})
+        self.env=patch.dict(os.environ,{"NCSC_ASSISTANT_OLLAMA_ENABLED":"true","NCSC_ASSISTANT_OLLAMA_MODEL":"qwen3:1.7b","NCSC_ASSISTANT_OPENAI_ENABLED":"true","NCSC_ASSISTANT_OPENAI_MODEL":"gpt-6.1-terra","OPENAI_API_KEY":"test-only"})
         self.env.start()
         self.directory=patch("app.conversational_assistant.people",return_value=DIRECTORY)
         self.directory.start()
@@ -37,7 +38,7 @@ class ChatTests(unittest.TestCase):
             sent=remote.call_args.args[0]
             self.assertEqual([item["role"] for item in sent],["user","assistant","user"])
             self.assertIn("Want an example?",sent[1]["content"])
-    def test_records_are_calculated_locally_and_never_attached_to_future_model_requests(self):
+    def test_verified_result_is_calculated_locally_and_available_in_local_followups(self):
         local={"answer":"Example, Juan A.: qualifying overtime 12h 45m. Private payroll figure 987654.32.",
                "sources":["Local DTR"],"report_assessment":{"employee_code":"025"}}
         with patch("app.conversational_assistant.provider_reply",side_effect=[lookup(),model_text("Would you like to check another period?")]) as remote, patch("app.conversational_assistant.local_answer",return_value=local) as query:
@@ -50,8 +51,9 @@ class ChatTests(unittest.TestCase):
             self.assertNotIn("Juan",sent);self.assertNotIn("Example",sent);self.assertNotIn("025",sent)
             chat_answer(ChatInput(message="What next?",conversation_id=first["conversation_id"]),USER)
             subsequent=json.dumps(remote.call_args.args)
-            self.assertNotIn("987654.32",subsequent)
-            self.assertNotIn("12h 45m",subsequent)
+            self.assertIn("Verified local result:",subsequent)
+            self.assertIn("987654.32",subsequent)
+            self.assertIn("12h 45m",subsequent)
             self.assertNotIn("Example",subsequent)
             self.assertIn("Local offset lookup for employee_1",subsequent)
     def test_clarification_and_permission_checks_do_not_run_local_query(self):
@@ -69,26 +71,197 @@ class ChatTests(unittest.TestCase):
             query.assert_not_called()
             self.assertEqual(remote.call_count,2)
     def test_missing_config_is_explicit_and_provider_is_not_called(self):
-        with patch.dict(os.environ,{"NCSC_ASSISTANT_OPENAI_ENABLED":"false"}),patch("app.conversational_assistant.provider_reply") as remote:
+        with patch.dict(os.environ,{"NCSC_ASSISTANT_OLLAMA_ENABLED":"false"}),patch("app.conversational_assistant.provider_reply") as remote:
             self.assertFalse(available(USER))
             with self.assertRaises(HTTPException) as err:
                 chat_answer(ChatInput(message="Hello"),USER)
             self.assertEqual(err.exception.status_code,503);remote.assert_not_called()
-    def test_provider_uses_responses_endpoint_and_does_not_store(self):
-        fake=io.BytesIO(json.dumps({"output":model_text("Hello!")}).encode())
-        with patch("app.conversational_assistant.urllib.request.urlopen",return_value=fake) as request:
+    def test_provider_uses_only_loopback_with_bounded_resources(self):
+        fake=io.BytesIO(json.dumps({"done":True,"message":{"role":"assistant","content":"Hello!","thinking":"private"}}).encode())
+        with patch("app.conversational_assistant.OPENER.open",return_value=fake) as request:
             result=provider_reply([{"role":"user","content":"Hello"}],"Today: 2026-12-20")
         self.assertEqual(result,model_text("Hello!"))
         req=request.call_args.args[0];body=json.loads(req.data)
-        self.assertEqual(req.full_url,"https://api.openai.com/v1/responses")
-        self.assertEqual(body["model"],"gpt-6.1-terra")
-        self.assertFalse(body["store"]);self.assertFalse(body["parallel_tool_calls"])
-        self.assertEqual(body["tools"][0]["name"],"lookup_records")
+        self.assertEqual(req.full_url,"http://127.0.0.1:11434/api/chat")
+        self.assertIsNone(req.get_header("Authorization"))
+        self.assertEqual(body["model"],"qwen3:1.7b")
+        self.assertFalse(body["stream"]);self.assertFalse(body["think"])
+        self.assertEqual(body["keep_alive"],"1m")
+        self.assertEqual(body["options"]["num_ctx"],4096)
+        self.assertEqual(body["tools"][0]["function"]["name"],"lookup_records")
+        self.assertEqual(body["messages"][0]["role"],"system")
+        self.assertIn("ARIA",body["messages"][0]["content"])
         self.assertNotIn("test-only",json.dumps(body))
+
+    def test_status_does_not_generate_or_send_keys(self):
+        with patch("app.conversational_assistant.OPENER.open",return_value=io.BytesIO(b'{"models":[{"name":"qwen3:1.7b"}]}')) as req:
+            self.assertEqual(status(USER)["state"],"ready")
+            self.assertEqual(req.call_args.args[0].full_url,"http://127.0.0.1:11434/api/tags")
+            self.assertEqual(req.call_args.args[0].method,"GET")
+            self.assertEqual(req.call_count,1)
+        with patch("app.conversational_assistant._request",return_value={"models": []}):
+            self.assertEqual(status(USER)["state"],"model_missing")
+        with patch("app.conversational_assistant._request",side_effect=ConnectionRefusedError):
+            self.assertEqual(status(USER)["state"],"offline")
+        with patch("app.conversational_assistant._request") as req:
+            self.assertEqual(status({"role":"viewer"})["state"],"unauthorized")
+            with patch.dict(os.environ,{"NCSC_ASSISTANT_OLLAMA_MODEL":"qwen3:cloud"}):
+                self.assertEqual(status(USER)["state"],"invalid_model")
+                with self.assertRaises(HTTPException):
+                    chat_answer(ChatInput(message="Hello"),USER)
+            req.assert_not_called()
+
+    def test_legacy_cloud_routing_is_disabled_when_aria_is_enabled(self):
+        from app.records_assistant import remote_enabled
+        self.assertFalse(remote_enabled())
+
+    def test_native_ollama_tool_call_with_optional_fields_omitted(self):
+        response={"done":True,"message":{"role":"assistant","content":"","tool_calls":[{"function":{
+            "name":"lookup_records","arguments":{"kind":"internship","employee":"employee_1"}}}]}}
+        with patch("app.conversational_assistant._request",return_value=response), patch("app.conversational_assistant.local_answer",return_value={"answer":"Verified 42 hours","sources":["DTR"]}) as query:
+            result=chat_answer(ChatInput(message="How many hours has Juan Example rendered?",context_month="2026-10"),USER)
+            self.assertEqual(result["answer"],"Verified 42 hours")
+            self.assertEqual(query.call_args.args[0].employee_code,"025")
+            self.assertEqual(query.call_args.args[0].start_date,dt.date(2026,10,1))
+            self.assertFalse(query.call_args.args[0].use_openai)
+
+    def test_failure_releases_slot_and_never_falls_back_to_cloud(self):
+        with patch("app.conversational_assistant._request",side_effect=ConnectionRefusedError) as req:
+            with self.assertRaises(HTTPException) as err:
+                chat_answer(ChatInput(message="Hello"),USER)
+            self.assertEqual(err.exception.status_code,502)
+            self.assertEqual(req.call_count,1)
+        self.assertTrue(MODEL_SLOT.acquire(blocking=False))
+        try:
+            with patch("app.conversational_assistant._request") as req:
+                with self.assertRaises(HTTPException) as busy:
+                    provider_reply([{"role":"user","content":"Hello"}],"")
+                self.assertEqual(busy.exception.status_code,429)
+                req.assert_not_called()
+        finally:
+            MODEL_SLOT.release()
+
+    def test_model_missing_and_thinking_only_are_explicit_errors(self):
+        not_found=urllib.error.HTTPError("http://127.0.0.1:11434/api/chat",404,"not found",{},None)
+        for value,expected in [(not_found,503),({"done":True,"message":{"thinking":"thinking","content":""}},502)]:
+            with patch("app.conversational_assistant._request",side_effect=value if isinstance(value,Exception) else None, return_value=value):
+                with self.assertRaises(HTTPException) as err:
+                    provider_reply([{"role":"user","content":"Hello"}],"")
+                self.assertEqual(err.exception.status_code,expected)
+
+    def test_history_budget_preserves_complete_recent_turns(self):
+        history=[{"role":role,"content":"a"*1000} for _ in range(8) for role in ("user","assistant")]
+        recent=_recent_history(history,"b"*2500)
+        self.assertLessEqual(sum(len(item["content"]) for item in recent),MAX_HISTORY_CHARS)
+        self.assertEqual([item["role"] for item in recent],["user","assistant","user"])
+
+    def test_loopback_http_transport_with_simulated_ollama(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        import threading
+        calls=[]
+        class LocalOllama(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+            def respond(self, value):
+                encoded=json.dumps(value).encode()
+                self.send_response(200)
+                self.send_header("Content-Type","application/json")
+                self.send_header("Content-Length",str(len(encoded)))
+                self.end_headers()
+                self.wfile.write(encoded)
+            def do_GET(self):
+                calls.append(self.path)
+                if self.path=="/api/tags":
+                    self.respond({"models":[{"name":"qwen3:1.7b"}]})
+                else:
+                    self.send_response(302)
+                    self.send_header("Location","/api/tags")
+                    self.end_headers()
+            def do_POST(self):
+                calls.append(self.path)
+                body=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                assert self.headers.get("Authorization") is None
+                assert body["model"]=="qwen3:1.7b"
+                self.respond({"done":True,"message":{"role":"assistant","content":"Hello from the local test server!"}})
+        server=ThreadingHTTPServer(("127.0.0.1",0),LocalOllama)
+        worker=threading.Thread(target=server.serve_forever,daemon=True)
+        worker.start()
+        try:
+            url=f"http://127.0.0.1:{server.server_port}"
+            with patch("app.conversational_assistant.OLLAMA_URL",url):
+                self.assertTrue(status(USER)["available"])
+                answer=chat_answer(ChatInput(message="Hello"),USER)
+                self.assertEqual(answer["answer"],"Hello from the local test server!")
+                # Even a same-host redirect must never be followed.
+                from app.conversational_assistant import _request
+                with self.assertRaises(urllib.error.HTTPError):
+                    _request("/redirect")
+                self.assertEqual(calls,["/api/tags","/api/chat","/redirect"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
     def test_unsupported_model_action_never_executes(self):
         with patch("app.conversational_assistant.provider_reply",return_value=[{"type":"function_call","name":"delete_employee","arguments":"{}"}]),patch("app.conversational_assistant.local_answer") as query:
             with self.assertRaises(HTTPException) as err:
                 chat_answer(ChatInput(message="Delete everything"),USER)
             self.assertEqual(err.exception.status_code,502);query.assert_not_called()
+
+
+class AriaApiTests(unittest.TestCase):
+    def test_aria_http_session_csrf_and_permissions(self):
+        import tempfile
+        from contextlib import closing
+        from fastapi.testclient import TestClient
+        from app.db import initialize, connect
+        from app.security import hash_password
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{
+            "DATABASE_PATH":tmp+"/aria-test.sqlite3",
+            "SECRET_KEY":"unit-test-local-secret-with-more-than-thirty-two-characters",
+            "NCSC_ASSISTANT_OLLAMA_ENABLED":"true",
+            "NCSC_ASSISTANT_OLLAMA_MODEL":"qwen3:1.7b",
+            "COOKIE_HTTPS_ONLY":"false",
+        }):
+            from app.main import app
+            initialize()
+            with closing(connect()) as con, con:
+                con.executemany("INSERT INTO users(username,password_hash,role) VALUES(?,?,?)", [
+                    ("aria-admin",hash_password("fictional-admin-password"),"admin"),
+                    ("aria-reviewer",hash_password("fictional-reviewer-password"),"reviewer")])
+            # TestClient without lifespan keeps the unrelated device workers off.
+            client=TestClient(app)
+            CHATS.clear()
+            try:
+                self.assertEqual(client.get("/api/records-assistant/status").status_code,401)
+                login=client.post("/api/login",json={"username":"aria-admin","password":"fictional-admin-password"})
+                self.assertEqual(login.status_code,200)
+                headers={"X-CSRF-Token":login.json()["csrf"]}
+                with patch("app.conversational_assistant._request", side_effect=[
+                    {"models":[{"name":"qwen3:1.7b"}]},
+                    {"done":True,"message":{"role":"assistant","content":"Hello! I'm ARIA."}},
+                    {"done":True,"message":{"role":"assistant","content":"Yes, I can speak Taglish."}},
+                ]) as ollama:
+                    self.assertTrue(client.get("/api/records-assistant/status").json()["available"])
+                    self.assertEqual(client.post("/api/records-assistant/chat",json={"message":"Hi"}).status_code,403)
+                    first=client.post("/api/records-assistant/chat",headers=headers,json={"message":"Hi"})
+                    self.assertEqual(first.status_code,200)
+                    self.assertIn("ARIA",first.json()["answer"])
+                    second=client.post("/api/records-assistant/chat",headers=headers,json={
+                        "message":"Can you speak Taglish?","conversation_id":first.json()["conversation_id"]})
+                    self.assertEqual(second.status_code,200)
+                    self.assertIn("Taglish",second.json()["answer"])
+                    self.assertEqual(ollama.call_args.args[1]["messages"][-2]["content"],"Hello! I'm ARIA.")
+                    login=client.post("/api/login",json={"username":"aria-reviewer","password":"fictional-reviewer-password"})
+                    self.assertEqual(login.status_code,200)
+                    self.assertEqual(client.get("/api/records-assistant/status").json()["state"],"unauthorized")
+                    self.assertEqual(client.post("/api/records-assistant/chat",headers={"X-CSRF-Token":login.json()["csrf"]},
+                        json={"message":"Show payroll"}).status_code,403)
+                    self.assertEqual(ollama.call_count,3)
+            finally:
+                client.close()
+                CHATS.clear()
+
 
 if __name__=="__main__":unittest.main()

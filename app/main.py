@@ -44,7 +44,7 @@ from app.attendance_insights import (AssessmentInput, OffsetAction, OffsetDecisi
     internship_progress, record_action, decide_offset)
 from app.offset_report import pdf_report, docx_report, report_preview
 from app.records_assistant import AssistantInput, answer as assistant_answer, people as assistant_people, remote_enabled
-from app.conversational_assistant import ChatInput, chat_answer, available as assistant_available
+from app.conversational_assistant import ChatInput, chat_answer, status as aria_status
 from app.profiles import RegistrationInput, ProfileUpdateInput, get_profile, list_profiles, save_profile, set_directory_archived
 from app.attendance import DayReviewInput, CalendarInput, decorate_days, save_day_review, save_calendar
 from app.activity_mapping import activity_pairs, dtr_aja_periods
@@ -994,7 +994,7 @@ def offset_report(format: Literal["pdf","docx","preview","print"], payload: Offs
 
 @app.get("/api/records-assistant/status")
 def assistant_status(user: dict = Depends(current_user)):
-    return {"available": assistant_available(user), "authorized": user["role"]=="admin"}
+    return aria_status(user)
 
 
 @app.post("/api/records-assistant/chat")

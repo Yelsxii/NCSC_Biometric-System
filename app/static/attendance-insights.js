@@ -23,7 +23,7 @@
     node('records-assistant').hidden=true;node('records-assistant-toggle').hidden=true;
     node('records-assistant-toggle').setAttribute('aria-expanded','false');
     assistantAvailable=false;newAssistantChat(false);
-    setAssistantStatus('Checking AI availability…');
+    setAssistantStatus('Checking local AI…');
   }
   function enable(){node('records-assistant-toggle').hidden=false;}
   function navigation(){
@@ -299,8 +299,8 @@
     assistantSeq++;assistantAbort?.abort();assistantAbort=null;assistantBusy=false;assistantConversation=null;
     node('assistant-question').value='';node('assistant-messages').replaceChildren();
     const welcome=document.createElement('div');welcome.className='assistant-welcome';
-    const title=document.createElement('strong');title.textContent='How can I help you?';
-    const p=document.createElement('p');p.textContent='Ask a question, draft something, or look up NCSC records.';
+    const title=document.createElement('strong');title.textContent='Hi, I’m ARIA.';
+    const p=document.createElement('p');p.textContent='How can I help you today?';
     welcome.append(title,p);node('assistant-messages').append(welcome);syncAssistantInput();
     if(focus)node('assistant-question').focus();
   }
@@ -308,15 +308,25 @@
   async function openAssistant(){
     if(!session)return;const owner=session;
     node('records-assistant').hidden=false;node('records-assistant-toggle').setAttribute('aria-expanded','true');
-    setAssistantStatus('Checking AI availability…');node('assistant-question').focus();
+    assistantAvailable=false;syncAssistantInput();setAssistantStatus('Checking local AI…');node('assistant-question').focus();
     try{
       const data=await api('/api/records-assistant/status');
       if(session!==owner)return;
       assistantAvailable=Boolean(data.available);
-      setAssistantStatus(assistantAvailable?'AI enabled':data.authorized?'AI configuration required':'Administrator access required',assistantAvailable?'ready':'warn');
-      if(!assistantAvailable&&!assistantConversation&&!node('assistant-messages').querySelector('.assistant-error'))
-        appendMessage('error',data.authorized?'The administrator must configure the OpenAI API key and model before we can chat.':'The AI assistant is available to authorized administrators only.');
-    }catch(e){if(session===owner){assistantAvailable=false;setAssistantStatus('AI status unavailable','warn');appendMessage('error',e.message);}}
+      const states={
+        disabled:['Setup required','Enable ARIA in the website’s .env configuration, then restart the website.'],
+        invalid_model:['Model configuration required','Choose a supported local Qwen3 model in the website configuration.'],
+        offline:['Ollama offline','Open Ollama on the website computer, then close and reopen ARIA to reconnect.'],
+        model_missing:['Model not installed','Run ollama pull '+(data.model||'qwen3:1.7b')+' on the website computer, then reopen ARIA.'],
+        unauthorized:['Administrator access required','ARIA is available to authorized administrators only.']
+      };
+      const state=states[data.state]||states[data.authorized?'disabled':'unauthorized'];
+      setAssistantStatus(assistantAvailable?'Local AI ready':state[0],assistantAvailable?'ready':'warn');
+      node('assistant-messages').querySelector('.assistant-connection')?.remove();
+      if(!assistantAvailable){
+        const help=document.createElement('p');help.className='assistant-connection';help.textContent=state[1];node('assistant-messages').append(help);
+      }
+    }catch(e){if(session===owner){assistantAvailable=false;setAssistantStatus('Connection unavailable','warn');appendMessage('error',e.message);}}
     finally{if(session===owner)syncAssistantInput();}
   }
   async function ask(e){
@@ -328,10 +338,10 @@
       context_employee_code:currentPage==='employees'&&selectedEmployee?selectedEmployee:null,
       context_month:currentPage==='employees'&&selectedEmployee?node('detail-month').value:null};
     assistantBusy=true;assistantAbort=new AbortController();node('assistant-question').value='';syncAssistantInput();appendMessage('question',question);
-    const status=document.createElement('p');status.className='assistant-loading';status.textContent='Thinking…';node('assistant-messages').append(status);node('assistant-messages').scrollTop=node('assistant-messages').scrollHeight;
+    const status=document.createElement('p');status.className='assistant-loading';status.textContent='ARIA is thinking';node('assistant-messages').append(status);node('assistant-messages').scrollTop=node('assistant-messages').scrollHeight;
     try{
       const d=await api('/api/records-assistant/chat',{method:'POST',body:JSON.stringify(payload),signal:assistantAbort.signal});
-      if(owner===session&&serial===assistantSeq){assistantConversation=d.conversation_id;appendMessage('reply',d.answer,d.sources||[],d.report_assessment,d.report_employee_name);}
+      if(owner===session&&serial===assistantSeq){status.remove();assistantConversation=d.conversation_id;appendMessage('reply',d.answer,d.sources||[],d.report_assessment,d.report_employee_name);}
     }catch(err){
       if(owner===session&&serial===assistantSeq&&err.name!=='AbortError'){
         appendMessage('error',err.message);

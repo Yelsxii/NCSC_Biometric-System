@@ -19,18 +19,24 @@ Open Overtime & offset on Attendance. Select an employee, evidence date range, p
 
 No offset action modifies DTR remarks, leave credits or payroll automatically.
 
-## NCSC Assistant (conversational AI)
-The chat accepts ordinary questions and follow-up messages in natural language, without choosing an employee or dates in a form. The configured model answers general questions and may ask for missing information. Record questions can request one of the application's existing authorized read-only tools (internship, offset, attendance evidence gaps, recorded approved leave, archived payroll). Results come directly from the local calculation or workbook, not model estimates. The currently viewed employee/month is only a local contextual hint.
+## ARIA (Administrative Records and Intelligence Assistant)
 
-The integration is off by default. An authorized administrator must configure the private local `.env` and restart the website:
+ARIA is a conversational, admin-only assistant running on Ollama on the website computer, with no OpenAI API or cloud fallback. It answers general questions, asks clarifying questions, and can request the existing read-only tools for internship progress, offset assessment, attendance review, recorded approved leave and archived payroll. Verified record results are calculated by the application and shown directly. The small model can misinterpret requests; verify its answers against the source records. It cannot browse the internet or modify records.
+
+### Windows setup
+1. Install Ollama locally and download the model once: `ollama pull qwen3:1.7b`. Keep Ollama running on the website computer (the loopback API at port 11434). For local-only operation, disable Ollama cloud features as described in the [Ollama local FAQ](https://docs.ollama.com/faq); never expose the Ollama API on the LAN.
+2. Add or update these settings in the existing private `.env`:
 ```dotenv
-NCSC_ASSISTANT_OPENAI_ENABLED=true
-NCSC_ASSISTANT_OPENAI_MODEL=gpt-6.1-terra
-OPENAI_API_KEY=your-private-key
+NCSC_ASSISTANT_OLLAMA_ENABLED=true
+NCSC_ASSISTANT_OLLAMA_MODEL=qwen3:1.7b
+NCSC_ASSISTANT_OPENAI_ENABLED=false
 ```
-Use a Responses API model available to your API project that supports function calling. Keep the API key on the server; do not commit it or paste it in chat. External use requires a separate API account and may incur charges.
+3. Restart the website scheduled task and hard-refresh the browser. Open ARIA. "Local AI ready" means the configured model was found, not that a generation has been tested. If the model or Ollama is unavailable, the panel gives setup guidance. Close and reopen it after fixing the issue.
+4. Try a general question and follow-up, then a fictional or authorized employee-record question; verify the record result. Use `ollama ps` while a response is being generated to inspect GPU/CPU usage. Compare biometric and document response times during use.
 
-The model receives typed messages with best-effort redaction of known names and explicit IDs, plus bounded conversational context. Avoid confidential details: redaction is not guaranteed for all personal information. Directory rows, raw payroll/attendance/leave records, credentials and local lookup results are never attached to the provider request. The AI's tool selections are validated locally and cannot write records, approve requests, or run arbitrary code. Messages are not stored in the database; account-bound conversation memory expires after one hour of inactivity and is lost when the server restarts. Start a new chat to clear the displayed conversation. The provider request uses `store: false`; follow your organization's data handling and API authorization requirements. If the API is unavailable, chat shows a clear configuration or service error rather than pretending to be an AI. The older local-only API is retained for compatibility.
+ARIA sends chat only to the fixed local loopback API; it bypasses system proxies and rejects redirects. It uses one concurrent generation per website process, a 4096-token context, non-thinking mode, and a one-minute model keep-alive to conserve GPU memory. Cold starts and response latency depend on hardware. No generation is started by checking the model status. The supported local choices are Qwen3 0.6B, 1.7B and 4B; 1.7B is the initial choice for the tested 4 GB GPU. Use `ollama stop qwen3:1.7b` to unload the model when not in use.
+
+The model uses opaque employee identifiers and does not receive a directory dump. Selected verified result summaries may be included in bounded local conversation memory for follow-up questions. Messages are not saved in the database: account-bound memory expires after one hour of inactivity or website restart. Start a new chat for a fresh context. Local model service and OS access remain subject to office data-handling rules. The older records API is retained for compatibility; its external intent routing is blocked whenever ARIA is enabled. Keep its optional OpenAI setting disabled. No external key is needed.
 
 ## Acceptance test
-Use fictional or explicitly authorized records on a backup/test installation. Confirm new scan and roster latency with the real device; verify an OJT's partial day, complete day, cap and conflicting attendance; assess and approve test overtime, reserve, release and mark used (no double spend); verify PDF and Word contents and access permissions; try ordinary chat questions, follow-ups, local record lookups, and the unavailable-API state. Regression tests use synthetic SQLite records and do not require a device or API key.
+Use fictional or explicitly authorized records on a backup/test installation. Confirm new scan and roster latency with the real device; verify an OJT's partial day, complete day, cap and conflicting attendance; assess and approve test overtime, reserve, release and mark used (no double spend); verify PDF and Word contents and access permissions; try ordinary chat questions, follow-ups, local record lookups, and the unavailable-Ollama state. Regression tests use synthetic SQLite records and do not require a device, Ollama installation, or API key.

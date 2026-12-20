@@ -1,9 +1,8 @@
-"""Conversational AI with bounded, account-scoped memory and local records tools.
+"""ARIA: loopback-only Ollama chat and validated, read-only NCSC tools.
 
-The configured provider receives the typed message (with best-effort redaction)
-and chat context, never the local query results, employee directory, payroll rows,
-attendance logs, credentials, or biometric data. Tool requests are validated and
-executed locally; the browser receives the authoritative local answer directly.
+Conversation memory belongs to the authenticated administrator and is bounded.
+The small local model selects queries; the application calculates real records.
+No browser-to-Ollama calls, paid provider fallback, or arbitrary tool execution.
 """
 from __future__ import annotations
 
@@ -13,6 +12,7 @@ import os
 import re
 import threading
 import time
+import urllib.error
 import urllib.request
 import uuid
 from dataclasses import dataclass, field
@@ -22,13 +22,16 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.attendance_insights import today
-from app.records_assistant import AssistantInput, answer as local_answer, people, remote_enabled
+from app.records_assistant import AssistantInput, answer as local_answer, people
 
 TTL = 3600
 MAX_CHATS = 100
-MAX_TURNS = 16
+MAX_TURNS = 12
+MAX_HISTORY_CHARS = 6000
+OLLAMA_URL = "http://127.0.0.1:11434"
+LOCAL_MODELS = {"qwen3:0.6b", "qwen3:1.7b", "qwen3:4b"}
 LOCK = threading.Lock()
-REMOTE_SLOTS = threading.BoundedSemaphore(4)
+MODEL_SLOT = threading.BoundedSemaphore(1)
 
 
 class ChatInput(BaseModel):
@@ -42,11 +45,11 @@ class ChatInput(BaseModel):
 class Lookup(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["internship", "offset", "attendance", "leave", "payroll"]
-    employee: str | None
-    start_date: dt.date | None
-    end_date: dt.date | None
-    offset_date: dt.date | None
-    requested_minutes: int | None = Field(ge=1, le=1440)
+    employee: str | None = None
+    start_date: dt.date | None = None
+    end_date: dt.date | None = None
+    offset_date: dt.date | None = None
+    requested_minutes: int | None = Field(default=None, ge=1, le=1440)
 
 
 @dataclass
@@ -61,8 +64,60 @@ class Conversation:
 CHATS: dict[str, Conversation] = {}
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+# Never honor a system proxy or follow a redirect away from the local host.
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+
+def _enabled():
+    return os.getenv("NCSC_ASSISTANT_OLLAMA_ENABLED", "false").strip().lower() == "true"
+
+
+def _model():
+    return os.getenv("NCSC_ASSISTANT_OLLAMA_MODEL", "qwen3:1.7b").strip()
+
+
+def _config_state():
+    if not _enabled():
+        return "disabled"
+    if _model() not in LOCAL_MODELS:
+        return "invalid_model"
+    return "ready"
+
+
+def _request(path, body=None, timeout=2):
+    request = urllib.request.Request(OLLAMA_URL + path,
+        data=json.dumps(body).encode("utf-8") if body is not None else None,
+        headers={"Content-Type": "application/json"}, method="POST" if body is not None else "GET")
+    with OPENER.open(request, timeout=timeout) as response:
+        data = json.loads(response.read(512000))
+    if not isinstance(data, dict):
+        raise ValueError("Invalid Ollama response")
+    return data
+
+
+def status(user):
+    if user.get("role") != "admin":
+        return {"available": False, "authorized": False, "state": "unauthorized"}
+    state = _config_state()
+    if state == "ready":
+        try:
+            models = _request("/api/tags").get("models")
+            if not isinstance(models, list):
+                raise ValueError("Invalid model list")
+            if not any(isinstance(m, dict) and (m.get("name") == _model() or m.get("model") == _model()) for m in models):
+                state = "model_missing"
+        except (OSError, ValueError, TypeError):
+            state = "offline"
+    return {"available": state == "ready", "authorized": True, "state": state, "model": _model()}
+
+
 def available(user):
-    return user.get("role") == "admin" and remote_enabled()
+    return status(user)["available"]
 
 
 def _get_chat(payload, user):
@@ -105,8 +160,8 @@ def _employee_token(chat, person):
 def _redact(message, directory, chat):
     """Match full names, reordered names, and unique/ambiguous name tokens locally.
 
-    Best effort: never attach the directory to the provider request. Users are
-    also warned not to type private information. Dates/hours are preserved.
+    Use opaque identifiers to keep lookup selection tied to real employees.
+    The entire directory is never attached to the model request.
     """
     variants = {}
     for person in directory:
@@ -151,44 +206,84 @@ def _redact(message, directory, chat):
 
 
 TOOL = {
-    "type": "function", "name": "lookup_records",
-    "description": "Retrieve authorized NCSC records locally. The results are displayed directly to the user, not returned to the remote model. Use for factual employee record questions, not general HR explanations.",
-    "strict": True,
-    "parameters": {"type":"object", "additionalProperties":False,
-        "properties": {
-            "kind":{"type":"string","enum":["internship","offset","attendance","leave","payroll"]},
-            "employee":{"type":["string","null"],"description":"An opaque employee_N token already supplied in the conversation, or all if explicitly requested. Never invent a token."},
-            "start_date":{"type":["string","null"],"description":"ISO YYYY-MM-DD or null for the current reporting period."},
-            "end_date":{"type":["string","null"],"description":"ISO YYYY-MM-DD or null for the current reporting period."},
-            "offset_date":{"type":["string","null"],"description":"Proposed offset date in ISO format, or null."},
-            "requested_minutes":{"type":["integer","null"],"description":"Requested offset duration in minutes, or null if not stated."}},
-        "required":["kind","employee","start_date","end_date","offset_date","requested_minutes"]}
+    "type": "function",
+    "function": {
+        "name": "lookup_records",
+        "description": "Fetch verified NCSC records for a named employee or explicitly all employees. Use for actual record questions, not general explanations.",
+        "parameters": {"type": "object", "additionalProperties": False,
+            "properties": {
+                "kind": {"type": "string", "enum": ["internship", "offset", "attendance", "leave", "payroll"]},
+                "employee": {"type": "string", "description": "Opaque employee_N identifier from the messages or current view; all only if explicitly requested."},
+                "start_date": {"type": "string", "description": "Start YYYY-MM-DD. Omit if not specified."},
+                "end_date": {"type": "string", "description": "End YYYY-MM-DD. Omit if not specified."},
+                "offset_date": {"type": "string", "description": "Proposed offset date YYYY-MM-DD. Omit if unknown."},
+                "requested_minutes": {"type": "integer", "description": "Requested offset duration in minutes; e.g. 8 hours = 480. Omit if unknown."}},
+            "required": ["kind"]}
+    }
 }
 
-INSTRUCTIONS = """You are NCSC Assistant, a helpful general conversational AI. Answer ordinary questions directly, in the user's language (including Taglish). You can explain concepts, draft, reason, and ask a useful follow-up question when information is missing. Do not require a form. Keep answers clear, factual, concise and conversational. You have no live web browsing. Do not invent current facts or claim to have read internal records.
+INSTRUCTIONS = """You are ARIA (Administrative Records and Intelligence Assistant), the NCSC workplace AI. Be warm, professional, concise, and answer ordinary questions naturally in the user's language, including Filipino or Taglish. Help with writing, explanations and ideas. Ask a clear follow-up if needed, no forms. You run locally and have no live internet or authority to change anything.
 
-For actual NCSC employee records, use lookup_records: internship hours and projected completion, overtime/offset qualification, incomplete/missing attendance, approved leave periods, archived gross/deductions/net pay. The local tool's authoritative result is displayed directly to the user; you never receive the record values. For follow-ups about a previous result, choose an appropriate fresh local lookup when possible. Never invent values, employee identities, employee tokens, policies or approvals. For individual queries use an employee_N token already mentioned or the currently viewed employee if clearly referred to. Ask which employee if ambiguous. Use all only when requested and supported; internship and payroll require one employee. Interpret natural-language dates, use the reporting month if no dates are specified; for offset clarify the requested number of hours if absent and use the proposed date or next day after the period. Offset is assessment only, not approval. Explain limitations or ask a clarifying question if a requested fact is outside the local tool capabilities. You cannot change any record, send messages, approve requests, or execute code. Never request secrets, passwords, or unnecessary private information."""
+For actual employee facts, call lookup_records. It checks internship hours, offset qualification, incomplete attendance, recorded approved leave, or archived payroll. Use an employee_N identifier supplied in the conversation or clearly referred to in the current view, or all only if requested (internship and payroll require one employee). Ask which employee if unclear. Use the reporting month for unspecified dates. For offset, ask how many hours if missing; never invent approvals. The app displays verified lookup results directly. When explaining previous results, use only the verified result in the conversation; never invent numbers, dates, employee identities or policies. Do not claim to have accessed records without a lookup. If a fact is unavailable, say so. Never ask for secrets or execute commands."""
+
+
+def _recent_history(history, message):
+    """Keep complete recent turns within the 4096-token model's small context."""
+    recent = []
+    budget = max(0, MAX_HISTORY_CHARS - len(message))
+    for i in range(len(history) - 2, -1, -2):
+        pair = history[i:i+2]
+        size = sum(len(item["content"]) for item in pair)
+        if size > budget or len(recent) >= MAX_TURNS:
+            break
+        recent[0:0] = pair
+        budget -= size
+    return recent + [{"role": "user", "content": message}]
 
 
 def provider_reply(history, context):
-    body = {"model":os.environ["NCSC_ASSISTANT_OPENAI_MODEL"],"instructions":INSTRUCTIONS+"\n"+context,
-        "input":history,"tools":[TOOL],"parallel_tool_calls":False,"store":False,"max_output_tokens":2300}
-    if body["model"].startswith("gpt-6."):
-        body["reasoning"]={"effort":"low"}
-    request = urllib.request.Request("https://api.openai.com/v1/responses",data=json.dumps(body).encode(),
-        headers={"Authorization":"Bearer "+os.environ["OPENAI_API_KEY"],"Content-Type":"application/json"},method="POST")
-    if not REMOTE_SLOTS.acquire(blocking=False):
-        raise HTTPException(429,"The assistant is busy. Try again shortly.")
+    """Normalize Ollama native chat messages into the existing tool dispatcher."""
+    if _config_state() != "ready":
+        raise HTTPException(503, "ARIA is not configured for a supported local model.")
+    if not MODEL_SLOT.acquire(blocking=False):
+        raise HTTPException(429, "ARIA is answering another question. Please try again shortly.")
     try:
-        with urllib.request.urlopen(request,timeout=45) as response:
-            result=json.loads(response.read(512000))
-        if not isinstance(result.get("output"),list):
+        body = {"model": _model(), "messages": [{"role": "system", "content": INSTRUCTIONS+"\n"+context}] + history,
+            "tools": [TOOL], "stream": False, "think": False,
+            "keep_alive": "1m", "options": {"num_ctx": 4096, "num_predict": 640, "temperature": 0.2}}
+        result = _request("/api/chat", body, timeout=90)
+        message = result.get("message")
+        if not isinstance(message, dict) or result.get("done") is False:
             raise ValueError("Missing model output")
-        return result["output"]
-    except (OSError,ValueError,KeyError,TypeError):
-        raise HTTPException(502,"The AI service could not answer. Check the configured API key, model, billing, and internet connection, then try again.")
+        calls = message.get("tool_calls") or []
+        if not isinstance(calls, list):
+            raise ValueError("Invalid tool calls")
+        if calls:
+            output = []
+            for item in calls:
+                if not isinstance(item, dict) or not isinstance(item.get("function"), dict):
+                    raise ValueError("Invalid tool call")
+                function = item["function"]
+                arguments = function.get("arguments")
+                output.append({"type": "function_call", "name": function.get("name"),
+                    "arguments": json.dumps(arguments) if isinstance(arguments, dict) else arguments})
+            return output
+        answer = message.get("content")
+        if not isinstance(answer, str) or not answer.strip():
+            raise ValueError("Empty model output")
+        # Thinking traces are not answers; some model templates include tags.
+        answer = re.sub(r"<think>.*?</think>", "", answer, flags=re.S).strip()
+        if "<think>" in answer or not answer:
+            raise ValueError("Incomplete model answer")
+        return [{"type": "message", "content": [{"type": "output_text", "text": answer}]}]
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise HTTPException(503, f"ARIA's local model is missing. Run ollama pull {_model()} on the website computer.") from None
+        raise HTTPException(502, "Ollama could not generate an answer. Check that the local model is running and try again.") from None
+    except (TimeoutError, OSError, ValueError, TypeError, KeyError):
+        raise HTTPException(502, "ARIA could not answer. Open Ollama on the website computer, wait a moment, and try again.") from None
     finally:
-        REMOTE_SLOTS.release()
+        MODEL_SLOT.release()
 
 
 def _period(month):
@@ -228,15 +323,15 @@ def _lookup(args, chat, user, month, directory):
         data=local_answer(query,user)
     except (HTTPException,ValidationError) as exc:
         return {"answer":str(exc.detail) if isinstance(exc,HTTPException) else "Please choose a valid reporting period and offset duration.","sources":[]},None
-    # The next AI call receives the lookup choices only, not the returned data.
-    return data, f"Local {lookup.kind} lookup for {lookup.employee}, {start.isoformat()} to {end.isoformat()}, requested minutes {lookup.requested_minutes}, proposed offset date {lookup.offset_date}. Result displayed privately to the user. Use another local lookup for follow-up record questions."
+    # Only the selected result summary is retained for local follow-ups.
+    return data, f"Local {lookup.kind} lookup for {lookup.employee}, {start.isoformat()} to {end.isoformat()}, requested minutes {lookup.requested_minutes}, proposed offset date {lookup.offset_date}. Verified result displayed to the user."
 
 
 def chat_answer(payload:ChatInput,user):
     if user.get("role")!="admin":
         raise HTTPException(403,"The AI assistant is available to authorized administrators only.")
-    if not remote_enabled():
-        raise HTTPException(503,"AI is not configured. Ask your administrator to configure the OpenAI API integration.")
+    if _config_state() != "ready":
+        raise HTTPException(503,"ARIA is disabled or its local model is not configured. Ask your administrator to enable the Ollama integration.")
     message=payload.message.strip()
     if not message:
         raise HTTPException(422,"Enter a message.")
@@ -247,16 +342,17 @@ def chat_answer(payload:ChatInput,user):
         current_token=_employee_token(chat,current) if current else None
         cleaned=_redact(message,directory,chat)
         context=f"Today (Philippines): {today().isoformat()}. Current reporting month: {payload.context_month or today().strftime('%Y-%m')}. Currently viewed employee: {current_token or 'none'}."
-        history=chat.history[-MAX_TURNS:]+[{"role":"user","content":cleaned}]
+        history=_recent_history(chat.history, cleaned)
         output=provider_reply(history,context)
         calls=[item for item in output if isinstance(item,dict) and item.get("type")=="function_call"]
         if calls:
             if len(calls)!=1 or calls[0].get("name")!="lookup_records":
                 raise HTTPException(502,"The AI requested an unsupported action. Please rephrase your question.")
             result,memory=_lookup(calls[0].get("arguments"),chat,user,payload.context_month,directory)
-            # No tool outputs are provided to the external model.
             reply=result["answer"]
-            safe_reply=memory or "Local records lookup needs clarification or could not finish. No result values were sent."
+            # Local-only follow-up memory contains the authoritative summary,
+            # not raw records. Redact names to keep identifiers stable.
+            safe_reply=(memory+"\nVerified local result: "+_redact(reply,directory,chat)) if memory else reply
             policy=result.get("report_assessment")
             report_person=next((p.get("display_name") for p in directory if policy and p["employee_code"]==policy.get("employee_code")),None)
             response={"answer":reply,"sources":result.get("sources",[]),"report_assessment":policy,"report_employee_name":report_person,"record_lookup":bool(memory)}
@@ -269,7 +365,7 @@ def chat_answer(payload:ChatInput,user):
             # Opaque employee references may be shown as names only on the local server.
             reply=re.sub(r"\bemployee_\d+\b",lambda m:chat.people.get(m.group(),{}).get("display_name",m.group()),reply)
             response={"answer":reply,"sources":[],"record_lookup":False}
-        chat.history=(history+[{"role":"assistant","content":safe_reply[:4000]}])[-MAX_TURNS:]
+        chat.history=(history+[{"role":"assistant","content":safe_reply[:3000]}])[-MAX_TURNS:]
         return {**response,"conversation_id":token}
     finally:
         with LOCK:
