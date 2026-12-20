@@ -226,8 +226,6 @@
    and payroll forms; hours remain durations rather than clock-time values. */
 #offset-dialog .app-dialog-head p{color:#526781;font-size:11px;line-height:1.4;margin:4px 0 0}
 #offset-dialog #offset-form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-height:0;max-height:none}
-#offset-dialog :is(.offset-intro,.offset-next-step){margin:0;font-size:11.5px;line-height:1.5;color:#526781}
-#offset-dialog .offset-next-step strong{color:#28466d}
 #offset-dialog #offset-form input[type=number]{max-width:120px}
 #offset-dialog #offset-form .insight-fields{align-items:end}
 #offset-dialog .insight-fields{gap:9px 12px}
