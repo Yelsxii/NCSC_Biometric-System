@@ -286,10 +286,11 @@
 #offset-report-pages{display:flex;flex-direction:column;align-items:center;gap:14px;width:max-content;min-width:100%;margin:0 auto}
 #offset-report-pages img{display:block;max-width:none;flex:none;background:#fff;box-shadow:0 6px 25px #243e6b24;object-fit:contain}
 #offset-report-dialog .offset-report-export-actions{margin-top:0;flex:none}
-#offset-report-dialog .offset-signatory-fields{display:grid;gap:7px;margin:0 0 8px}
-#offset-report-dialog .offset-signatory-fields label{gap:4px}
-#offset-report-dialog .offset-signatory-fields label:nth-child(3){margin-top:5px}
-#offset-report-dialog .offset-signatory-fields input{box-sizing:border-box;width:100%;min-width:0;min-height:33px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#29456d;padding:6px 8px;font:inherit}
+#offset-report-dialog .offset-signatory-fields{display:grid;gap:10px;margin:0 0 8px}
+#offset-report-dialog .offset-signatory-group{display:grid;gap:4px;min-width:0}
+#offset-report-dialog .offset-signatory-group label{margin:0 0 1px;font-size:11px;font-weight:650}
+#offset-report-dialog .offset-signatory-fields input{box-sizing:border-box;width:100%;min-width:0;height:28px;min-height:28px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#29456d;padding:4px 8px;font-family:inherit;font-size:11.5px;font-weight:600;line-height:1.3}
+#offset-report-dialog .offset-signatory-fields input[id$="-position"]{font-weight:400}
 #offset-report-dialog #offset-preview-refresh{width:100%;min-height:33px;font-size:11px}
 #offset-report-dialog .offset-download-format-label{gap:5px}
 #offset-report-dialog #offset-download-format{height:35px;min-height:35px}

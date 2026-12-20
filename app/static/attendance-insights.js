@@ -207,7 +207,7 @@
     const formatter=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
     const date=value=>formatter.format(new Date(value+'T00:00:00Z'));
     set('offset-report-period',date(payload.assessment.start_date)+' – '+date(payload.assessment.end_date));
-    set('offset-report-page-count','—');reportError('');node('offset-report-retry').hidden=true;
+    reportError('');node('offset-report-retry').hidden=true;
     reportLoading.replaceChildren(document.createElement('span'),document.createTextNode('Preparing document…'));reportLoading.hidden=false;
     reportDialog.classList.add('is-loading');if(!reportDialog.open)reportDialog.showModal();
     reportBusy=true;reportAbort=new AbortController();reportControls();
@@ -219,7 +219,7 @@
       reportBlob=new Blob([bytes],{type:'application/pdf'});reportData=data;
       reportPages.replaceChildren(...data.previews.map((page,i)=>{const img=document.createElement('img');img.alt='Report page '+(i+1);img.src='data:image/png;base64,'+page;return img;}));
       reportPages.hidden=false;reportLoading.hidden=true;reportZoom.hidden=false;
-      reportDialog.classList.remove('is-loading');set('offset-report-page-count',String(data.previews.length));
+      reportDialog.classList.remove('is-loading');
       reportStage.scrollTop=reportStage.scrollLeft=0;applyOffsetReportZoom();requestAnimationFrame(applyOffsetReportZoom);
     }catch(e){if(offsetReportCurrent(epoch,serial,owner)){
       reportDialog.classList.remove('is-loading');reportLoading.textContent='Document preview unavailable';reportError(e.message);node('offset-report-retry').hidden=false;
