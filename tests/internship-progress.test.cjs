@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=41-aria-floating-glints/);
-  assert.match(html,/attendance-insights\.js\?v=41-aria-floating-glints/);
+  assert.match(html,/attendance-insights\.css\?v=42-aria-random-sparkles/);
+  assert.match(html,/attendance-insights\.js\?v=42-aria-random-sparkles/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -474,9 +474,28 @@ test('ARIA is inset and gently floats without a quick field; reduced motion is r
   assert.match(styles,/prefers-reduced-motion:reduce[^\n]*#records-assistant-toggle\{animation:none;transition:none;transform:none\}/);
 });
 
-test('ARIA adds subtle, noninteractive glints and respects reduced motion',()=>{
-  assert.match(styles,/#records-assistant-toggle::before,#records-assistant-toggle::after\{[^}]*pointer-events:none;[^}]*clip-path:polygon/);
-  assert.match(styles,/#records-assistant-toggle::before\{[^}]*animation:aria-glint 3\.6s ease-in-out infinite/);
-  assert.match(styles,/#records-assistant-toggle::after\{[^}]*animation:aria-glint 4\.4s ease-in-out -1\.8s infinite reverse/);
-  assert.match(styles,/prefers-reduced-motion:reduce[^\n]*#records-assistant-toggle::before,#records-assistant-toggle::after\{animation:none/);
+test('ARIA uses multicolor glowing stars, randomized positions and reduced-motion fallback',()=>{
+  const launcher=html.slice(html.indexOf('<button id="records-assistant-toggle"'),html.indexOf('<aside id="records-assistant"'));
+  assert.equal((launcher.match(/class="aria-sparkle"/g)||[]).length,6);
+  assert.match(launcher,/class="aria-sparkles" aria-hidden="true"/);
+  assert.match(styles,/#records-assistant-toggle \.aria-sparkles\{[^}]*pointer-events:none/);
+  assert.match(styles,/#records-assistant-toggle \.aria-sparkle\{[^}]*filter:drop-shadow[^}]*animation:aria-star-twinkle/);
+  assert.match(styles,/prefers-reduced-motion:reduce[^\n]*#records-assistant-toggle \.aria-sparkle\{animation:none/);
+  const nodes=new Map(),stars=Array.from({length:6},()=>({
+    values:{},listeners:{},style:{setProperty(key,value){this.owner.values[key]=value;}},addEventListener(name,fn){this.listeners[name]=fn;}
+  }));
+  stars.forEach(star=>{star.style.owner=star;});
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,dataset:{},listeners:{},addEventListener(e,fn){this.listeners[e]=fn;}});return nodes.get(id);};
+  const context={document:{getElementById:node,querySelectorAll:selector=>selector==='#records-assistant-toggle .aria-sparkle'?stars:[]},window:{},session:{role:'admin'},currentPage:'profiles',esc:String};
+  vm.runInNewContext(source,context);
+  assert.equal(new Set(stars.map(star=>star.values['--spark-color'])).size,6);
+  for(const star of stars){
+    const first={...star.values};
+    assert.ok(Math.max(Math.abs(parseFloat(first['--spark-x'])),Math.abs(parseFloat(first['--spark-y'])))>=31.9);
+    assert.ok(parseFloat(first['--spark-size'])>=7);
+    assert.ok(parseFloat(first['--spark-duration'])>=3.6);
+    star.listeners.animationiteration();
+    assert.notEqual(star.values['--spark-color'],first['--spark-color']);
+    assert.notDeepEqual([star.values['--spark-x'],star.values['--spark-y']],[first['--spark-x'],first['--spark-y']]);
+  }
 });

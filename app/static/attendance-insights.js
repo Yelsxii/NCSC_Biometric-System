@@ -405,6 +405,35 @@
       }
     }finally{status.remove();if(owner===session&&serial===assistantSeq){assistantBusy=false;assistantAbort=null;syncAssistantInput();}}
   }
+  // Decorative only; each CSS animation independently picks its next location
+  // at the invisible endpoint. No timers, network calls or model requests.
+  function installAssistantSparkles(){
+    const stars=Array.from(document.querySelectorAll('#records-assistant-toggle .aria-sparkle'));
+    const colors=['#4f99e9','#19b5a4','#9772db','#e4a73b','#e779ad','#32b5d9'];
+    const phase=Math.random()*Math.PI*2,colorOffset=Math.floor(Math.random()*colors.length);
+    stars.forEach((star,index)=>{
+      let cycle=0;
+      const relocate=()=>{
+        const sector=(index+cycle*5)%stars.length;
+        const angle=phase+(sector+Math.random())*Math.PI*2/stars.length;
+        const x=Math.cos(angle),y=Math.sin(angle),radius=(32+Math.random()*6)/Math.max(Math.abs(x),Math.abs(y));
+        const prop=(key,value)=>star.style.setProperty(key,value);
+        prop('--spark-x',(x*radius).toFixed(1)+'px');
+        prop('--spark-y',(y*radius).toFixed(1)+'px');
+        prop('--spark-size',(7+Math.random()*7).toFixed(1)+'px');
+        prop('--spark-dx',(x*(2+Math.random()*3)).toFixed(1)+'px');
+        prop('--spark-dy',(y*(2+Math.random()*3)).toFixed(1)+'px');
+        prop('--spark-color',colors[(index+cycle+colorOffset)%colors.length]);
+        cycle++;
+      };
+      const duration=3.6+Math.random()*2.2;
+      star.style.setProperty('--spark-duration',duration.toFixed(2)+'s');
+      star.style.setProperty('--spark-delay',(-Math.random()*duration).toFixed(2)+'s');
+      relocate();
+      star.addEventListener('animationiteration',relocate);
+    });
+  }
+  installAssistantSparkles();
   node('records-assistant-toggle').addEventListener('click',()=>node('records-assistant').hidden?openAssistant():closeAssistant());
   node('assistant-close').addEventListener('click',closeAssistant);
   node('assistant-new').addEventListener('click',()=>newAssistantChat());

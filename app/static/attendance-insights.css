@@ -446,13 +446,19 @@
 @media(max-width:560px){#records-assistant-toggle{right:22px;bottom:24px}}
 @media(prefers-reduced-motion:reduce){#records-assistant-toggle{animation:none;transition:none;transform:none}}
 #records-assistant-toggle .aria-avatar{width:100%;height:100%;border-radius:inherit;background:transparent var(--aria-avatar-image) center/cover no-repeat;flex:none}
-/* Tiny ambient glints follow ARIA's motion without enlarging its hit area. */
+/* Ambient multicolored stars: randomized between slow, luminous twinkles. */
 #records-assistant-toggle{overflow:visible}
-#records-assistant-toggle::before,#records-assistant-toggle::after{content:"";position:absolute;z-index:1;pointer-events:none;background:#6d9de5;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);transform-origin:center}
-#records-assistant-toggle::before{width:12px;height:12px;right:-8px;top:-7px;animation:aria-glint 3.6s ease-in-out infinite}
-#records-assistant-toggle::after{width:8px;height:8px;left:-6px;bottom:7px;background:#8eb8ed;animation:aria-glint 4.4s ease-in-out -1.8s infinite reverse}
-@keyframes aria-glint{0%,100%{opacity:.45;transform:translate(0,0) scale(.8)}50%{opacity:.95;transform:translate(2px,-5px) scale(1.13)}}
-@media(prefers-reduced-motion:reduce){#records-assistant-toggle::before,#records-assistant-toggle::after{animation:none;opacity:.7;transform:none}}
+#records-assistant-toggle .aria-sparkles{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:visible}
+#records-assistant-toggle .aria-sparkle{position:absolute;left:calc(50% + var(--spark-x,34px));top:calc(50% + var(--spark-y,-31px));width:var(--spark-size,10px);height:var(--spark-size,10px);pointer-events:none;opacity:0;filter:drop-shadow(0 0 3px var(--spark-color,#4f99e9)) drop-shadow(0 0 6px var(--spark-color,#4f99e9));animation:aria-star-twinkle var(--spark-duration,4.7s) ease-in-out var(--spark-delay,0s) infinite}
+#records-assistant-toggle .aria-sparkle::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#fff 0 13%,var(--spark-color,#4f99e9) 48%);clip-path:polygon(50% 0,62% 37%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 37%)}
+@keyframes aria-star-twinkle{
+  0%,100%{opacity:0;transform:translate(-50%,-50%) scale(.2)}
+  23%{opacity:.68;transform:translate(-50%,-50%) translate(var(--spark-dx,2px),-2px) rotate(-10deg) scale(.75)}
+  41%{opacity:1;transform:translate(-50%,-50%) translate(var(--spark-dx,2px),var(--spark-dy,-5px)) rotate(12deg) scale(1.3)}
+  60%{opacity:.65;transform:translate(-50%,-50%) translate(var(--spark-dx,2px),var(--spark-dy,-5px)) rotate(20deg) scale(.85)}
+  81%{opacity:.25;transform:translate(-50%,-50%) translate(var(--spark-dx,2px),var(--spark-dy,-5px)) rotate(27deg) scale(.5)}
+}
+@media(prefers-reduced-motion:reduce){#records-assistant-toggle .aria-sparkle{animation:none;opacity:.65;transform:translate(-50%,-50%) scale(.85)}#records-assistant-toggle .aria-sparkle:nth-child(n+3){display:none}}
 
 #records-assistant .assistant-messages{gap:17px}
 #records-assistant .assistant-messages .assistant-reply{align-self:flex-start;width:100%;box-sizing:border-box;padding:13px 14px 14px;background:#fff;border:1px solid #e0e8f2;border-radius:16px 16px 16px 5px;box-shadow:0 2px 7px #25477709;color:#253b53}
