@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=39-aria-connected-launcher/);
-  assert.match(html,/attendance-insights\.js\?v=39-aria-connected-launcher/);
+  assert.match(html,/attendance-insights\.css\?v=40-aria-floating/);
+  assert.match(html,/attendance-insights\.js\?v=40-aria-floating/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -390,7 +390,7 @@ test('biometric advanced settings and diagnostics are always visible and the cod
 });
 
 test('assistant sends conversational turns with no employee or date form and keeps the conversation ID',async()=>{
-  const nodes=new Map(),requests=[],timers=[];
+  const nodes=new Map(),requests=[];
   let connection={available:false,authorized:true,state:'offline'};
   function element(tag){
     return {tag,value:'',hidden:true,disabled:false,children:[],dataset:{},listeners:{},
@@ -400,19 +400,13 @@ test('assistant sends conversational turns with no employee or date form and kee
   }
   const node=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
   const context={document:{getElementById:node,querySelectorAll:()=>[],createElement:tag=>element(tag),createTextNode:text=>({textContent:text})},
-    window:{setTimeout(fn,delay){timers.push({fn,delay});return timers.length;},clearTimeout(){}},session:{role:'admin'},currentPage:'profiles',selectedEmployee:null,AbortController,
+    window:{},session:{role:'admin'},currentPage:'profiles',selectedEmployee:null,AbortController,
     setTextIfChanged:(el,text)=>{el.textContent=text;},
     api:async(url,options)=>{requests.push({url,payload:options?.body?JSON.parse(options.body):null});return url.endsWith('/status')?connection:{answer:'## Summary\n\nA **noun** names something.\n\n- A book\n- A person\n\n1. First\n2. Second\n\n<img src=x onerror=alert(1)>',conversation_id:'qa-chat'};},
     esc:String};
   vm.runInNewContext(source,context);
   context.window.NcscInsights.enable();
-  assert.equal(node('aria-launcher').hidden,false);
-  assert.equal(node('aria-launcher').dataset.hint,'true');
-  assert.equal(timers[0].delay,4800);
-  context.window.NcscInsights.enable();
-  assert.equal(timers.length,1);
-  timers[0].fn();
-  assert.equal(node('aria-launcher').dataset.hint,'false');
+  assert.equal(node('records-assistant-toggle').hidden,false);
   node('records-assistant').hidden=true;
   await node('records-assistant-toggle').listeners.click();
   await new Promise(resolve=>setImmediate(resolve));
@@ -454,18 +448,6 @@ test('assistant sends conversational turns with no employee or date form and kee
   node('assistant-question').value='A new question';node('assistant-question').listeners.input();
   await node('assistant-form').listeners.submit({preventDefault(){}});
   assert.equal(requests[5].payload.conversation_id,null);
-  node('assistant-close').listeners.click();
-  node('aria-quick-question').value='Quick question';
-  await node('aria-quick-entry').listeners.submit({preventDefault(){}});
-  assert.equal(node('records-assistant').hidden,false);
-  assert.equal(node('aria-quick-question').value,'');
-  assert.equal(requests.at(-1).payload.message,'Quick question');
-  assert.equal(requests.at(-1).payload.conversation_id,'qa-chat');
-  node('assistant-question').value='Unsent draft';node('assistant-close').listeners.click();
-  node('aria-quick-question').value='More context';
-  await node('aria-quick-entry').listeners.submit({preventDefault(){}});
-  assert.equal(node('assistant-question').value,'Unsent draft\nMore context');
-  assert.match(requests.at(-1).url,/\/status$/);
   const panel=html.slice(html.indexOf('<aside id="records-assistant"'),html.indexOf('</aside>',html.indexOf('<aside id="records-assistant"')));
   assert.doesNotMatch(panel,/<select|type="date"|assistant-remote|assistant-offset-hours|OpenAI|externally/);
   assert.match(panel,/<h2>ARIA<\/h2>/);
@@ -484,15 +466,10 @@ test('ARIA uses a single rounded-square launcher, a compact composer and no read
   assert.doesNotMatch(source,/Local AI ready/);
 });
 
-test('ARIA launcher reveals a real quick question field and grows without changing the robot',()=>{
-  assert.match(html,/<form id="aria-quick-entry"/);
-  assert.match(html,/<input id="aria-quick-question"[^>]*placeholder="Ask ARIA…"/);
-  assert.match(styles,/#records-assistant-toggle\{[^}]*width:56px;height:56px/);
-  assert.match(styles,/#aria-quick-entry\{[^}]*opacity:0;visibility:hidden/);
-  assert.match(styles,/#aria-launcher\{[^}]*width:56px;height:56px[^}]*overflow:hidden[^}]*transition:width/);
-  assert.match(styles,/\[data-hint="true"\][^\n]*\{width:198px/);
-  assert.match(styles,/\.aria-quick-field\{[^}]*border:0;background:transparent;box-shadow:none/);
-  assert.match(styles,/#aria-launcher #records-assistant-toggle\{[^}]*border:0;[^}]*background:transparent;box-shadow:none/);
-  assert.match(styles,/\[data-hint="true"\][^\n]*#aria-quick-entry\{opacity:1;visibility:visible/);
-  assert.match(styles,/prefers-reduced-motion:reduce[^\n]*#aria-quick-entry/);
+test('ARIA is inset and gently floats without a quick field; reduced motion is respected',()=>{
+  assert.doesNotMatch(html,/id="aria-quick-entry"|id="aria-quick-question"|id="aria-launcher"/);
+  assert.doesNotMatch(source,/aria-quick-entry|assistantHintTimer/);
+  assert.match(styles,/#records-assistant-toggle\{[^}]*right:42px;bottom:40px[^}]*width:56px;height:56px[^}]*animation:aria-float 3\.2s ease-in-out infinite/);
+  assert.match(styles,/@keyframes aria-float\{0%,100%\{transform:translateY\(0\)\}50%\{transform:translateY\(-6px\)\}\}/);
+  assert.match(styles,/prefers-reduced-motion:reduce[^\n]*#records-assistant-toggle\{animation:none;transition:none;transform:none\}/);
 });

@@ -395,7 +395,7 @@
 @media(prefers-reduced-motion:reduce){.assistant-loading::after{animation:none}}
 
 /* ARIA modern conversation surface */
-#records-assistant{box-sizing:border-box;bottom:92px;width:min(440px,calc(100vw - 24px));height:min(660px,calc(100dvh - 115px));padding:0;gap:0;overflow:hidden;background:#fbfdff;border:1px solid #dce5f1;border-radius:24px;box-shadow:0 20px 55px #193b6726,0 3px 12px #193b670d}
+#records-assistant{box-sizing:border-box;right:42px;bottom:112px;width:min(440px,calc(100vw - 60px));height:min(660px,calc(100dvh - 135px));padding:0;gap:0;overflow:hidden;background:#fbfdff;border:1px solid #dce5f1;border-radius:24px;box-shadow:0 20px 55px #193b6726,0 3px 12px #193b670d}
 #records-assistant .assistant-heading{padding:16px 16px 13px 18px;border-bottom:1px solid #e9eef5;background:#fff}
 #records-assistant .aria-identity{gap:10px}
 #records-assistant .aria-mark{width:38px;height:38px;border-radius:13px;background:#eaf1ff;box-shadow:none;color:#315fb4}
@@ -430,17 +430,21 @@
 #records-assistant #assistant-send:disabled{background:#edf1f6;color:#94a3b7;opacity:1;cursor:default}
 #records-assistant .assistant-disclosure{margin:9px 0 0;color:#6b7b90;font-size:10px;line-height:1.35}
 @keyframes aria-welcome-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-@media(max-width:560px){#records-assistant{right:10px;bottom:80px;height:min(660px,calc(100dvh - 100px));border-radius:20px}#records-assistant .assistant-heading{padding:12px}#records-assistant .assistant-messages{padding:14px}#records-assistant .assistant-compose-area{padding:8px 12px 12px}}
+@media(max-width:560px){#records-assistant{right:12px;bottom:96px;width:min(440px,calc(100vw - 24px));height:min(660px,calc(100dvh - 116px));border-radius:20px}#records-assistant .assistant-heading{padding:12px}#records-assistant .assistant-messages{padding:14px}#records-assistant .assistant-compose-area{padding:8px 12px 12px}}
 @media(prefers-reduced-motion:reduce){#records-assistant .assistant-welcome,#records-assistant .assistant-reopen-greeting{animation:none}#records-assistant .assistant-heading-actions button,#records-assistant #assistant-send,#records-assistant .assistant-compose{transition:none}}
 
-/* Original ARIA robot, with one rounded-square launcher surface. */
+/* Original ARIA robot, with an inset floating launcher. */
 :root{--aria-avatar-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='20' fill='%23e5eeff'/%3E%3Cpath d='M32 14v7' stroke='%233662af' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='11' r='3.5' fill='%23497dd4'/%3E%3Crect x='11' y='30' width='6' height='12' rx='3' fill='%237ea6e6'/%3E%3Crect x='47' y='30' width='6' height='12' rx='3' fill='%237ea6e6'/%3E%3Crect x='15' y='20' width='34' height='32' rx='13' fill='%23315ba6'/%3E%3Crect x='20' y='26' width='24' height='17' rx='8.5' fill='%23f7fbff'/%3E%3Ccircle cx='27.5' cy='33.5' r='2.6' fill='%232a508f'/%3E%3Ccircle cx='36.5' cy='33.5' r='2.6' fill='%232a508f'/%3E%3Cpath d='M29 39q3 2.5 6 0' fill='none' stroke='%232a508f' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E")}
 .aria-avatar{display:block;flex:none;border-radius:30%;background:#e6efff var(--aria-avatar-image) center/cover no-repeat}
 #records-assistant .aria-mark.aria-avatar{background:#e6efff var(--aria-avatar-image) center/cover no-repeat}
 #records-assistant .assistant-welcome::before{background:#e6efff var(--aria-avatar-image) center/cover no-repeat;box-shadow:0 5px 14px #315fb41c;width:64px;height:64px;border-radius:19px}
-#records-assistant-toggle{position:relative;right:auto;bottom:auto;box-sizing:border-box;width:56px;height:56px;min-width:56px;min-height:56px;padding:0;border:1px solid #c5d6f0;border-radius:14px;background:#e5eeff;box-shadow:0 5px 15px #254d8133;display:grid;place-items:center;transition:transform .18s,background .18s,box-shadow .18s}
-#records-assistant-toggle:hover{background:#e5eeff;border-color:#9bb7e3;transform:translateY(-2px);box-shadow:0 7px 18px #254d8140}
-#records-assistant-toggle:active{transform:scale(.96)}
+#records-assistant-toggle{position:fixed;z-index:85;right:42px;bottom:40px;box-sizing:border-box;width:56px;height:56px;min-width:56px;min-height:56px;padding:0;border:1px solid #c5d6f0;border-radius:14px;background:#e5eeff;box-shadow:0 7px 19px #254d8140;display:grid;place-items:center;animation:aria-float 3.2s ease-in-out infinite;transition:transform .18s,background .18s,box-shadow .18s}
+#records-assistant-toggle:is(:hover,:focus-visible,[aria-expanded="true"]){animation-play-state:paused;background:#e5eeff;border-color:#9bb7e3;box-shadow:0 9px 22px #254d8145}
+#records-assistant-toggle:focus-visible{outline:2px solid #4879dc;outline-offset:3px}
+#records-assistant-toggle:active{animation:none;transform:scale(.96)}
+@keyframes aria-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media(max-width:560px){#records-assistant-toggle{right:22px;bottom:24px}}
+@media(prefers-reduced-motion:reduce){#records-assistant-toggle{animation:none;transition:none;transform:none}}
 #records-assistant-toggle .aria-avatar{width:100%;height:100%;border-radius:inherit;background:transparent var(--aria-avatar-image) center/cover no-repeat;flex:none}
 #records-assistant .assistant-messages{gap:17px}
 #records-assistant .assistant-messages .assistant-reply{align-self:flex-start;width:100%;box-sizing:border-box;padding:13px 14px 14px;background:#fff;border:1px solid #e0e8f2;border-radius:16px 16px 16px 5px;box-shadow:0 2px 7px #25477709;color:#253b53}
@@ -460,21 +464,3 @@
 #records-assistant .assistant-messages .assistant-loading{padding-left:35px;position:relative;min-height:25px}
 #records-assistant .assistant-loading::before{content:"";position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:9px;background:#e6efff var(--aria-avatar-image) center/cover no-repeat}
 
-/* One connected launcher, anchored on the right as the input expands. */
-#aria-launcher{position:fixed;right:25px;bottom:25px;z-index:85;display:flex;flex-direction:row-reverse;align-items:center;box-sizing:border-box;width:56px;height:56px;max-width:calc(100vw - 36px);overflow:hidden;pointer-events:auto;border:1px solid #c5d6f0;border-radius:14px;background:#e5eeff;box-shadow:0 5px 15px #254d8133;transition:width .28s cubic-bezier(.2,.8,.2,1),border-color .18s,box-shadow .18s}
-#aria-launcher[hidden]{display:none!important}
-#aria-launcher:has(#records-assistant-toggle[aria-expanded="false"]):is(:hover,:focus-within,[data-hint="true"]){width:198px;border-color:#abc1e5}
-#aria-launcher:focus-within{box-shadow:0 0 0 3px #dce8fb,0 5px 15px #254d8133}
-#aria-launcher #records-assistant-toggle{pointer-events:auto;flex:none;width:54px;height:54px;min-width:54px;min-height:54px;border:0;border-radius:13px;background:transparent;box-shadow:none;transform:none}
-#aria-launcher #records-assistant-toggle:is(:hover,:active,:focus-visible){background:transparent;box-shadow:none;transform:none;outline:none}
-#aria-quick-entry{display:flex;align-items:center;flex:1;min-width:0;width:0;height:100%;margin:0;padding:0;box-sizing:border-box;opacity:0;visibility:hidden;overflow:hidden;pointer-events:none;transition:opacity .16s ease,visibility 0s linear .16s}
-#aria-launcher:has(#records-assistant-toggle[aria-expanded="false"]):is(:hover,:focus-within,[data-hint="true"]) #aria-quick-entry{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .18s ease .08s,visibility 0s}
-.aria-quick-field{display:flex;align-items:center;gap:4px;flex:1;min-width:0;height:100%;box-sizing:border-box;padding:0 3px 0 11px;border:0;background:transparent;box-shadow:none}
-#aria-quick-question,#aria-quick-question:focus{flex:1;width:0;min-width:0;padding:4px 0;background:transparent;outline:0;box-shadow:none;border:0;font:inherit;font-size:12px;color:#263b54;line-height:20px}
-#aria-quick-question::placeholder{color:#526c91}
-#aria-quick-entry button{flex:none;display:grid;place-items:center;width:27px;height:27px;min-width:27px;min-height:27px;padding:0;border:0;border-radius:8px;background:#315fb4;color:#fff;cursor:pointer;transition:background .18s}
-#aria-quick-entry button svg{width:15px;height:15px}
-#aria-quick-entry button:hover{background:#244b9a}
-#aria-quick-entry button:focus-visible{outline:2px solid #4879dc;outline-offset:1px}
-@media(max-width:560px){#aria-launcher{right:12px;bottom:15px}}
-@media(prefers-reduced-motion:reduce){#aria-launcher,#aria-quick-entry,#records-assistant-toggle,#aria-quick-entry button{transition:none}}
