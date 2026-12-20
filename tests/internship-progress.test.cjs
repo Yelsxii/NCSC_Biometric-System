@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=17-offset-shared-modal/);
-  assert.match(html,/attendance-insights\.js\?v=17-offset-shared-modal/);
+  assert.match(html,/attendance-insights\.css\?v=18-compact-offset-assessment/);
+  assert.match(html,/attendance-insights\.js\?v=18-compact-offset-assessment/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -173,4 +173,17 @@ test('Offset modals reuse shared close, action and calendar controls, and date c
   assert.match(html,/picker-position\.js\?v=2-fit-above-below/);
   const employee=fs.readFileSync(path.join(root,'app/employee.html'),'utf8');
   assert.match(employee,/picker-position\.js\?v=2-fit-above-below/);
+});
+
+test('offset assessment starts compact with short numeric fields and clear HR workflow',()=>{
+  const offset=html.slice(html.indexOf('<dialog id="offset-dialog"'),html.indexOf('<dialog id="offset-report-dialog"'));
+  assert.match(styles,/\.insight-dialog\{width:min\(500px,/);
+  assert.match(styles,/#offset-dialog:has\(#offset-results:not\(\[hidden\]\)\)\{width:min\(780px,/);
+  assert.match(styles,/#offset-dialog #offset-form\{display:grid/);
+  assert.match(styles,/#offset-dialog #offset-form input\[type=number\]\{max-width:120px\}/);
+  assert.match(offset,/id="offset-check" form="offset-form"/);
+  assert.match(offset,/Check whether an employee has enough qualifying overtime/);
+  assert.match(offset,/Only verified scheduled workdays that meet both minimums qualify/);
+  assert.match(offset,/record written HR approval, then reserve only approved, unused credits/);
+  assert.match(offset,/An assessment is not an approval/);
 });
