@@ -49,7 +49,7 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(card,/padding:0 10px 0 0/);
   assert.match(emphasis,/align-self:stretch/);
   assert.match(emphasis,/padding:6px 12px 6px 10px/);
-  assert.match(emphasis,/background:#a9cdff;box-shadow:none/);
+  assert.match(emphasis,/background:#2455b4;box-shadow:none/);
   assert.doesNotMatch(rule('.intern-estimate'),/border-left/);
   assert.doesNotMatch(rule('.intern-values>div'),/background|box-shadow/);
   assert.doesNotMatch(rule('.intern-estimate'),/background|box-shadow/);
@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-276-profile-calendar/);
-  assert.match(html,/attendance-insights\.css\?v=10-bright-hours-calendar/);
-  assert.match(html,/attendance-insights\.js\?v=10-bright-hours-calendar/);
+  assert.match(html,/attendance-insights\.css\?v=11-contrast-hours/);
+  assert.match(html,/attendance-insights\.js\?v=11-contrast-hours/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -120,4 +120,21 @@ test('saving the simplified internship profile keeps the existing overtime-credi
   assert.match(app,/profileInternshipOvertime=Boolean\(internship\.include_overtime\)/);
   assert.match(app,/profileBaseline=null;profileOriginalMiddleName='';profileInternshipOvertime=false/);
   assert.doesNotMatch(app,/\$\('intern-ot'\)/);
+});
+
+test('all hour labels and values contrast with the shared blue surface',()=>{
+  const color=(selector,property)=>{
+    const rule=styles.slice(styles.indexOf(selector+'{')).split('}')[0];
+    const match=rule.match(new RegExp(property+':(#[0-9a-f]{6})'));
+    assert.ok(match,selector+' '+property);return match[1];
+  };
+  const luminance=hex=>{
+    const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+    return 0.2126*r+0.7152*g+0.0722*b;
+  };
+  const background=luminance(color('.intern-values','background'));
+  for(const selector of ['.intern-values small','.intern-values strong','.intern-values .insight-positive','.intern-values .insight-blue']){
+    const foreground=luminance(color(selector,'color'));
+    assert.ok((Math.max(background,foreground)+0.05)/(Math.min(background,foreground)+0.05)>=4.5,selector+' needs readable contrast');
+  }
 });
