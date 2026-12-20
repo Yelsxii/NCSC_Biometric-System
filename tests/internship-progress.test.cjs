@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=36-aria-lettermark/);
-  assert.match(html,/attendance-insights\.js\?v=36-aria-lettermark/);
+  assert.match(html,/attendance-insights\.css\?v=37-aria-robot-square/);
+  assert.match(html,/attendance-insights\.js\?v=37-aria-robot-square/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -455,8 +455,10 @@ test('assistant sends conversational turns with no employee or date form and kee
 });
 
 test('ARIA uses a single rounded-square launcher, a compact composer and no ready badge',()=>{
-  assert.match(styles,/#records-assistant-toggle\{[^}]*padding:0;[^}]*border-radius:14px;background:#2853a5/);
-  assert.match(styles,/#records-assistant-toggle \.aria-avatar\{[^}]*background:transparent/);
+  assert.match(styles,/#records-assistant-toggle\{[^}]*padding:0;[^}]*border-radius:14px;background:#e5eeff/);
+  assert.match(styles,/#records-assistant-toggle \.aria-avatar\{width:100%;height:100%;border-radius:inherit;background:transparent/);
+  assert.match(styles,/--aria-avatar-image:[^\n]+circle cx='27\.5'/);
+  assert.doesNotMatch(styles,/#records-assistant-toggle \.aria-avatar\{[^}]*filter:/);
   assert.match(styles,/#records-assistant \.assistant-compose\{[^}]*min-height:44px/);
   assert.match(styles,/#assistant-status:empty,#assistant-status\[data-tone=ready\]\{display:none\}/);
   assert.doesNotMatch(source,/Local AI ready/);
