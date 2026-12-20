@@ -1,12 +1,13 @@
-/* Shared downward-first geometry for employee and HR field pickers.
+/* Shared fit-aware geometry for employee and HR field pickers.
  * Preserve existing theme, keyboard controls and calendar state. */
 (function(){
   "use strict";
   const reserves=new WeakMap();
-  function choosePlacement(rect,height,viewportHeight,gap=5,margin=8,minVisible=160){
+  function choosePlacement(rect,height,viewportHeight,gap=5,margin=8){
     const below=Math.max(0,viewportHeight-rect.bottom-gap-margin);
     const above=Math.max(0,rect.top-gap-margin);
-    const up=below<Math.min(height,minVisible)&&above>below;
+    // Prefer below only when the full picker fits; otherwise use the larger side.
+    const up=below<height&&above>below;
     const available=up?above:below;
     const size=Math.min(height,available);
     return {direction:up?"up":"down",height:size,top:Math.max(margin,up?rect.top-gap-size:rect.bottom+gap)};
@@ -18,7 +19,7 @@
     if(reserve.previous)reserve.body.style.setProperty("--aja-picker-space",reserve.previous);
     else reserve.body.style.removeProperty("--aja-picker-space");
   }
-  function place(anchor,menu,{reveal=false,maxHeight=Infinity,minVisible=160,gap=5,margin=8,horizontal=true}={}){
+  function place(anchor,menu,{reveal=false,maxHeight=Infinity,gap=5,margin=8,horizontal=true}={}){
     if(!anchor||!menu)return;
     const vh=window.innerHeight,vw=window.innerWidth;
     menu.style.maxHeight="none";
@@ -27,7 +28,8 @@
     if(reveal){
       const body=anchor.closest(".aja-form-body");
       const shortage=Math.ceil(height-(vh-rect.bottom-gap-margin));
-      if(body&&shortage>0){
+      // Do not scroll the form to force a downward opening when above already fits.
+      if(body&&shortage>0&&rect.top-gap-margin<height){
         const visible=body.getBoundingClientRect();
         const shift=Math.max(0,Math.min(shortage,Math.floor(rect.top-Math.max(margin,visible.top)-8)));
         if(shift>0){
@@ -39,7 +41,7 @@
         }
       }
     }
-    const result=choosePlacement(rect,height,vh,gap,margin,minVisible);
+    const result=choosePlacement(rect,height,vh,gap,margin);
     if(horizontal)menu.style.left=Math.max(margin,Math.min(rect.left,vw-menu.offsetWidth-margin))+"px";
     menu.dataset.direction=result.direction;
     menu.style.maxHeight=result.height+"px";

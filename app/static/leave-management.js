@@ -311,7 +311,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       NCSCPickerPosition.place(triggers.get(active),menu);
     }
     function close(restore=false){
-      const trigger=triggers.get(active),externalHost=active?.id.startsWith("wc-")||active?.id.startsWith("intern-");
+      const trigger=triggers.get(active),externalHost=active?.id.startsWith("wc-")||active?.id.startsWith("intern-")||active?.id.startsWith("offset-");
       if(isOpen())menu.hidePopover();
       NCSCPickerPosition.release(menu);
       if(externalHost&&menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
@@ -383,13 +383,13 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       closePickers();active=input;draft=input.value;multiDraft=multi()?[...paternitySelectedDates]:[];
       if(workOnly()){calendarEpoch++;workingMonths=new Map();}
       month=new Date((draft||input.min&&input.name==="end_date"&&input.min!=="2000-01-01"&&input.min||currentDay()).slice(0,7)+"-01T00:00:00Z");
-      const reportDate=input.id.startsWith("leave-report-"),workCalendarDate=input.id.startsWith("wc-"),profileDate=input.id.startsWith("intern-");
+      const reportDate=input.id.startsWith("leave-report-"),workCalendarDate=input.id.startsWith("wc-"),profileDate=input.id.startsWith("intern-"),offsetDate=input.id.startsWith("offset-");
       // A popover inside a closed credit-settings dialog is not interactive.
       // Host the shared picker in the active filing panel while choosing work dates.
-      const host=workCalendarDate?input.closest("#wc-filing-panel"):(reportDate||profileDate)?input.closest("dialog"):null;
+      const host=workCalendarDate?input.closest("#wc-filing-panel"):(reportDate||profileDate||offsetDate)?input.closest("dialog"):null;
       if(host){if(menu.parentNode!==host)host.append(menu);}
       else if(menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
-      nav.reset();$("leave-picker-title").textContent=profileDate?(input.id==="intern-start"?"Select internship start date":"Select target completion date"):multi()?(form.elements.leave_type.value==="Adoption Leave"&&adoptionUnit()==="calendar"?"Select calendar dates":"Select working dates"):input.id==="leave-paternity-maternity-end"?"Select maternity leave end":input.id==="leave-paternity-date"?"Select delivery date":input.id==="leave-calamity-date"?(form?.elements.leave_type.value==="Special Leave Benefits for Women"?"Select surgery date":form?.elements.leave_type.value==="Rehabilitation Privilege"?"Select accident date":"Select calamity date"):workCalendarDate?(input.name==="start_date"?"Select effective from":"Select effective through"):customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
+      nav.reset();$("leave-picker-title").textContent=offsetDate?({"offset-start":"Select period start","offset-end":"Select period end","offset-date":"Select offset date"}[input.id]):profileDate?(input.id==="intern-start"?"Select internship start date":"Select target completion date"):multi()?(form.elements.leave_type.value==="Adoption Leave"&&adoptionUnit()==="calendar"?"Select calendar dates":"Select working dates"):input.id==="leave-paternity-maternity-end"?"Select maternity leave end":input.id==="leave-paternity-date"?"Select delivery date":input.id==="leave-calamity-date"?(form?.elements.leave_type.value==="Special Leave Benefits for Women"?"Select surgery date":form?.elements.leave_type.value==="Rehabilitation Privilege"?"Select accident date":"Select calamity date"):workCalendarDate?(input.name==="start_date"?"Select effective from":"Select effective through"):customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
       render();menu.showPopover();NCSCPickerPosition.place(triggers.get(input),menu,{reveal:true});triggers.get(input).setAttribute("aria-expanded","true");
       (menu.querySelector(".aja-calendar-days [aria-pressed=true]:not(:disabled)")||menu.querySelector(".aja-calendar-days button:not(:disabled)"))?.focus({preventScroll:true});
     }
@@ -427,6 +427,9 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     }
     if(customInputs&&inputs.some(input=>input.id.startsWith("intern-"))){
       $("profile-dialog")?.querySelector(".app-dialog-body")?.addEventListener("scroll",()=>{if(active?.id.startsWith("intern-")&&isOpen())place();},{passive:true});
+    }
+    if(customInputs&&inputs.some(input=>input.id.startsWith("offset-"))){
+      $("offset-dialog")?.querySelector(".app-dialog-body")?.addEventListener("scroll",()=>{if(active?.id.startsWith("offset-")&&isOpen())place();},{passive:true});
     }
     refresh();return {refresh,close};
   }
@@ -1010,7 +1013,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     [employee,category,year,creditForm.elements.bucket,forcedForm.elements.obligation].forEach(enhanceSelect);
     const calendarSelects=["wc-kind","wc-full-day","wc-scope","wc-department"].map($).filter(Boolean);
     calendarSelects.forEach(enhanceSelect);
-    dateControl=enhanceDates([forcedForm.elements.as_of,$("leave-report-start"),$("leave-report-end"),...["wc-start-date","wc-end-date","intern-start","intern-target"].map($).filter(Boolean)],settingsDialog.querySelector(".lc-settings-body"));
+    dateControl=enhanceDates([forcedForm.elements.as_of,$("leave-report-start"),$("leave-report-end"),...["wc-start-date","wc-end-date","intern-start","intern-target","offset-start","offset-end","offset-date"].map($).filter(Boolean)],settingsDialog.querySelector(".lc-settings-body"));
     for(const input of [creditForm.elements.as_of,forcedForm.elements.as_of]){input.min="2000-01-01";input.max=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
     const lcFormat=n=>n==null?"—":Number(n).toLocaleString("en-PH",{minimumFractionDigits:3,maximumFractionDigits:3});
     const localDay=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());

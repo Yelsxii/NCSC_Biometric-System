@@ -6,26 +6,26 @@
   <meta name="theme-color" content="#142650">
   <title>NCSC | Attendance Records</title>
   <link rel="stylesheet" href="/static/app.css">
-  <link rel="stylesheet" href="/static/workspace.css?v=employees-276-profile-calendar">
+  <link rel="stylesheet" href="/static/workspace.css?v=employees-277-offset-modal">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-48">
-  <link rel="stylesheet" href="/static/dtr-preview.css?v=82-payroll-shared-check">
+  <link rel="stylesheet" href="/static/dtr-preview.css?v=83-offset-shared-close">
   <link rel="stylesheet" href="/static/leave-management.css?v=203-shared-adjust">
-  <link rel="stylesheet" href="/static/picker-theme.css?v=25-profile-calendar">
+  <link rel="stylesheet" href="/static/picker-theme.css?v=26-offset-calendar">
   <script src="/static/dtr-preview.js?v=26-rehabilitation" defer></script>
   <script src="/static/aja-archive-selection.js?v=7-travel-hr" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
   <script src="/static/travel-order-display.js?v=1" defer></script>
-  <script src="/static/picker-position.js?v=1-downward-first" defer></script>
+  <script src="/static/picker-position.js?v=2-fit-above-below" defer></script>
   <script src="/static/action-feedback.js?v=4-inline-decline" defer></script>
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
   <script src="/static/app.js?v=employees-161-internship-fields" defer></script>
   <link rel="stylesheet" href="/static/work-calendar.css?v=27-shared-refresh">
   <script src="/static/work-calendar.js?v=19-responsive-filing" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=286-profile-date-picker" defer></script>
+  <script src="/static/leave-management.js?v=287-offset-date-picker" defer></script>
   <link rel="stylesheet" href="/static/payroll-preview.css?v=50-payroll-shared-highlight">
-  <link rel="stylesheet" href="/static/attendance-insights.css?v=16-neutral-glass-lift">
-  <script src="/static/attendance-insights.js?v=16-neutral-glass-lift" defer></script>
+  <link rel="stylesheet" href="/static/attendance-insights.css?v=17-offset-shared-modal">
+  <script src="/static/attendance-insights.js?v=17-offset-shared-modal" defer></script>
   <script src="/static/payroll-preview.js?v=48-payroll-fast-preview" defer></script>
 </head>
 <body>
@@ -722,11 +722,11 @@
         </div></div>
 <aside class="preview-controls admin-aja-review-panel" aria-labelledby="leave-report-details"><div class="admin-aja-review-heading"><h3 id="leave-report-details">Report details</h3></div><div class="admin-aja-review-summary"><div class="admin-aja-review-field"><span>Reporting period</span><strong id="leave-report-period">—</strong></div><div class="admin-aja-review-field"><span>Pages</span><strong id="leave-report-page-count">—</strong></div></div><div class="preview-actions leave-report-export-actions"><button type="button" id="leave-report-print" class="button primary" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>Print</button><button type="button" id="leave-report-download" class="preview-download" title="Download PDF" aria-label="Download Leave Adjustment Report as PDF" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>Download PDF</button></div><p id="leave-report-preview-error" class="admin-aja-review-error" role="alert" hidden></p><button type="button" id="leave-report-retry" class="button outline" hidden>Retry preview</button></aside></div></dialog>
   <dialog id="offset-dialog" class="app-dialog insight-dialog" aria-labelledby="offset-heading">
-    <div class="app-dialog-head"><div><h2 id="offset-heading">Overtime &amp; offset assessment</h2><p id="offset-person" class="table-note"></p></div><button type="button" class="modal-x" data-insight-close="offset-dialog" aria-label="Close assessment">×</button></div>
+    <div class="app-dialog-head"><div><h2 id="offset-heading">Overtime &amp; offset assessment</h2><p id="offset-person" class="table-note"></p></div><button type="button" class="preview-close" data-insight-close="offset-dialog" aria-label="Close assessment"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="app-dialog-body insight-scroll">
       <form id="offset-form" class="insight-form">
-        <div class="insight-fields"><label>Period start<input id="offset-start" type="date" required></label><label>Period end<input id="offset-end" type="date" required></label><label>Proposed offset date<input id="offset-date" type="date" required></label><label>Requested offset hours<input id="offset-hours" type="number" min="0.01" max="24" step="0.01" value="8" required></label></div>
-        <div class="insight-rule"><strong>Assessment criteria</strong><p class="table-note">Editable sample criteria, not an approved entitlement. Scheduled logout is taken from the work calendar.</p><div class="insight-fields"><label>Minimum rendered hours<input id="offset-min-rendered" type="number" min="0.01" max="24" step="0.01" value="10" required></label><label>Minimum after scheduled logout (hours)<input id="offset-min-after" type="number" min="0.01" max="24" step="0.01" value="2" required></label></div></div>
+        <div class="insight-fields"><div class="leave-date-field"><label id="offset-start-label" for="offset-start">Period start</label><input id="offset-start" type="date" required></div><div class="leave-date-field"><label id="offset-end-label" for="offset-end">Period end</label><input id="offset-end" type="date" required></div><div class="leave-date-field"><label id="offset-date-label" for="offset-date">Proposed offset date</label><input id="offset-date" type="date" required></div><label>Requested offset hours<input id="offset-hours" type="number" min="0.01" max="24" step="0.01" value="8" required></label></div>
+        <div class="insight-rule"><strong>Assessment criteria</strong><p class="table-note">Assessment only; HR approval is required. Scheduled logout follows the work calendar.</p><div class="insight-fields"><label>Minimum rendered hours<input id="offset-min-rendered" type="number" min="0.01" max="24" step="0.01" value="10" required></label><label>Minimum after scheduled logout (hours)<input id="offset-min-after" type="number" min="0.01" max="24" step="0.01" value="2" required></label></div></div>
         <button class="button primary" type="submit" id="offset-check">Assess overtime</button>
       </form>
       <p id="offset-error" role="alert" class="form-error" hidden></p>
@@ -743,7 +743,7 @@
     <div class="app-dialog-footer"><button class="button outline" data-insight-close="offset-dialog" type="button">Close</button></div>
   </dialog>
   <dialog id="offset-report-dialog" class="app-dialog insight-report-dialog" aria-labelledby="offset-report-heading">
-    <div class="app-dialog-head"><h2 id="offset-report-heading">Overtime and Offset Assessment Report</h2><button type="button" class="modal-x" data-insight-close="offset-report-dialog" aria-label="Close report">×</button></div>
+    <div class="app-dialog-head"><h2 id="offset-report-heading">Overtime and Offset Assessment Report</h2><button type="button" class="preview-close" data-insight-close="offset-report-dialog" aria-label="Close report"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <iframe id="offset-report-frame" title="Assessment report preview"></iframe>
     <div class="app-dialog-footer"><button class="button outline" type="button" data-insight-close="offset-report-dialog">Close</button><button class="button primary" type="button" id="offset-preview-download">Download PDF</button></div>
   </dialog>

@@ -60,9 +60,9 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(controls,/id="offset-assessment-open" class="profile-new-trigger"[^>]*>[\s\S]*?<span>Offset<\/span>/);
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
-  assert.match(html,/workspace\.css\?v=employees-276-profile-calendar/);
-  assert.match(html,/attendance-insights\.css\?v=16-neutral-glass-lift/);
-  assert.match(html,/attendance-insights\.js\?v=16-neutral-glass-lift/);
+  assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
+  assert.match(html,/attendance-insights\.css\?v=17-offset-shared-modal/);
+  assert.match(html,/attendance-insights\.js\?v=17-offset-shared-modal/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -91,10 +91,10 @@ test('internship fields reuse the shared calendar without displaying an overtime
   assert.doesNotMatch(form,/type="checkbox"|intern-ot|table-note/);
   const leave=fs.readFileSync(path.join(root,'app/static/leave-management.js'),'utf8');
   assert.match(leave,/"wc-start-date","wc-end-date","intern-start","intern-target"/);
-  assert.match(leave,/profileDate\)\?input\.closest\("dialog"\)/);
+  assert.match(leave,/profileDate\|\|offsetDate\)\?input\.closest\("dialog"\)/);
   assert.match(leave,/Select internship start date/);
   const theme=fs.readFileSync(path.join(root,'app/static/picker-theme.css'),'utf8');
-  assert.match(theme,/#leave-report-dialog,#profile-dialog\) #leave-date-picker/);
+  assert.match(theme,/#leave-report-dialog,#profile-dialog,#offset-dialog\) #leave-date-picker/);
 });
 test('saving the simplified internship profile keeps the existing overtime-credit rule',()=>{
   const app=fs.readFileSync(path.join(root,'app/static/app.js'),'utf8');
@@ -137,4 +137,40 @@ test('all hour labels and values contrast with the shared neutral surface',()=>{
     const foreground=luminance(color(selector,'color'));
     assert.ok((Math.max(background,foreground)+0.05)/(Math.min(background,foreground)+0.05)>=4.5,selector+' needs readable contrast');
   }
+});
+
+test('shared picker fits below when possible and opens upward rather than clipping a calendar',()=>{
+  const context={window:{}};
+  vm.runInNewContext(fs.readFileSync(path.join(root,'app/static/picker-position.js'),'utf8'),context);
+  const place=context.window.NCSCPickerPosition.choosePlacement;
+  const down=place({top:120,bottom:153},300,600);
+  assert.equal(down.direction,'down');assert.equal(down.height,300);assert.equal(down.top,158);
+  // Regression: below is more than 160px but less than the full calendar.
+  const up=place({top:350,bottom:383},300,600);
+  assert.equal(up.direction,'up');assert.equal(up.height,300);assert.equal(up.top,45);
+  const short=place({top:150,bottom:183},300,360);
+  assert.equal(short.direction,'down');assert.equal(short.height,164);
+  assert.ok(short.top+short.height<=352);
+  const shorterAbove=place({top:230,bottom:263},300,360);
+  assert.equal(shorterAbove.direction,'up');assert.equal(shorterAbove.height,217);
+  assert.equal(shorterAbove.top,8);
+});
+test('Offset modals reuse shared close, action and calendar controls, and date changes invalidate assessments',()=>{
+  const offset=html.slice(html.indexOf('<dialog id="offset-dialog"'),html.indexOf('<button id="records-assistant-toggle"'));
+  assert.equal((offset.match(/class="preview-close"/g)||[]).length,2);
+  assert.doesNotMatch(offset,/class="modal-x"/);
+  for(const id of ['offset-start','offset-end','offset-date']){
+    assert.ok(offset.includes('class="leave-date-field"><label id="'+id+'-label"'));
+  }
+  const leave=fs.readFileSync(path.join(root,'app/static/leave-management.js'),'utf8');
+  assert.match(leave,/"intern-start","intern-target","offset-start","offset-end","offset-date"/);
+  assert.match(leave,/offsetDate\)\?input\.closest\("dialog"\)/);
+  assert.match(source,/window\.NcscLeave\?\.refreshSharedPickers\(\)/);
+  assert.match(source,/addEventListener\('change',e=>\{if\(e.target.type==='date'\)\{generation\+\+;invalidateAssessment\(\)/);
+  const dtr=fs.readFileSync(path.join(root,'app/static/dtr-preview.css'),'utf8');
+  assert.match(dtr,/#payroll-salary-dialog,#offset-dialog,#offset-report-dialog/);
+  assert.match(workspace,/#offset-dialog,#offset-report-dialog\) :is\(\.app-dialog-footer,\.insight-form,\.insight-actions,\.insight-table\) \.button\.primary/);
+  assert.match(html,/picker-position\.js\?v=2-fit-above-below/);
+  const employee=fs.readFileSync(path.join(root,'app/employee.html'),'utf8');
+  assert.match(employee,/picker-position\.js\?v=2-fit-above-below/);
 });

@@ -105,6 +105,7 @@
     node('offset-min-rendered').value=(policy?.min_rendered_minutes||600)/60;node('offset-min-after').value=(policy?.min_after_minutes||120)/60;
     node('offset-reference').value='';node('offset-prepared').value='';node('offset-reviewed').value='';
     node('offset-admin').hidden=session.role!=='admin';invalidateAssessment();
+    window.NcscLeave?.refreshSharedPickers();
     if(!node('offset-dialog').open)node('offset-dialog').showModal();
     if(policy)runAssessment();
   }
@@ -188,6 +189,8 @@
   node('offset-assessment-open').addEventListener('click',()=>openAssessment(selectedEmployee,selectedName));
   node('offset-form').addEventListener('submit',e=>{e.preventDefault();runAssessment();});
   node('offset-form').addEventListener('input',()=>{generation++;invalidateAssessment();});
+  // Shared calendars commit using change, not a native input event.
+  node('offset-form').addEventListener('change',e=>{if(e.target.type==='date'){generation++;invalidateAssessment();}});
   node('offset-reference').addEventListener('input',syncActionButtons);
   node('offset-approve').addEventListener('click',()=>recordOffset('approve'));
   node('offset-reserve').addEventListener('click',()=>recordOffset('reserve'));
@@ -197,7 +200,7 @@
   node('offset-docx').addEventListener('click',()=>generate('docx'));
   node('offset-preview-download').addEventListener('click',()=>{if(reportBlob)download(reportBlob,'Overtime-and-Offset-Assessment.pdf');});
   document.querySelectorAll('[data-insight-close]').forEach(b=>b.addEventListener('click',()=>{const dialog=node(b.dataset.insightClose);if(!dialog.hasAttribute('aria-busy'))dialog.close();}));
-  node('offset-dialog').addEventListener('close',()=>{generation++;invalidateAssessment();});
+  node('offset-dialog').addEventListener('close',()=>{window.NcscLeave?.closeSharedPickers();generation++;invalidateAssessment();});
   node('offset-dialog').addEventListener('cancel',e=>{if(node('offset-dialog').hasAttribute('aria-busy'))e.preventDefault();});
   node('offset-report-dialog').addEventListener('close',clearReport);
 

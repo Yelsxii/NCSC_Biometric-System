@@ -1733,6 +1733,25 @@ with connect() as con:
     assert.equal(detailStyle.actionPosition,'sticky');
     assert.notEqual(detailStyle.actionShadow,'none');
     assert.equal(detailStyle.actionBackground,'rgb(255, 255, 255)');
+    // The Offset assessment uses the very same calendar and visible red close control.
+    await page.locator('#offset-assessment-open').click();
+    await page.locator('#offset-dialog[open]').waitFor();
+    assert.equal(await page.locator('#offset-dialog .preview-close').count(),1);
+    for(const [field,title] of [['offset-start','Select period start'],['offset-end','Select period end'],['offset-date','Select offset date']]){
+      await page.locator('#'+field+'-trigger').click();
+      await page.locator('#offset-dialog #leave-date-picker:popover-open').waitFor();
+      assert.equal(await page.locator('#leave-picker-title').textContent(),title);
+      await page.waitForFunction(()=>getComputedStyle(document.querySelector('#leave-date-picker')).transform==='none');
+      const fits=await page.locator('#leave-date-picker').evaluate(el=>{
+        const r=el.getBoundingClientRect();return r.top>=-1&&r.bottom<=innerHeight+1;
+      });
+      assert.ok(fits,'Shared picker must remain within the viewport');
+      await page.locator('#leave-calendar-days button:not(:disabled)').first().click();
+      await page.locator('#leave-date-apply').click();
+      assert.match(await page.locator('#'+field).inputValue(),/^\d{4}-\d{2}-\d{2}$/);
+    }
+    await page.locator('#offset-dialog .preview-close').click();
+    await page.locator('#offset-dialog').waitFor({state:'hidden'});
     await page.screenshot({path:join(root,'docs/employee-records-preview.png'),animations:'disabled'});
     const previousViewport=page.viewportSize();
     await page.setViewportSize({width:1150,height:850});
@@ -1807,6 +1826,8 @@ with connect() as con:
     await page.locator('#intern-start-trigger').click();
     await page.locator('#profile-dialog #leave-date-picker:popover-open').waitFor();
     assert.equal(await page.locator('#leave-picker-title').textContent(),'Select internship start date');
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#leave-date-picker')).transform==='none');
+    assert.ok(await page.locator('#leave-date-picker').evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=-1&&r.bottom<=innerHeight+1;}),'Internship calendar is fully inside the viewport');
     await page.locator('#leave-calendar-days button:not(:disabled)').first().click();
     await page.locator('#leave-date-apply').click();
     assert.match(await page.locator('#intern-start').inputValue(),/^\d{4}-\d{2}-\d{2}$/);
