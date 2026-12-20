@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=33-aria-local-ai/);
-  assert.match(html,/attendance-insights\.js\?v=33-aria-local-ai/);
+  assert.match(html,/attendance-insights\.css\?v=34-aria-modern-chat/);
+  assert.match(html,/attendance-insights\.js\?v=34-aria-modern-chat/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -409,6 +409,7 @@ test('assistant sends conversational turns with no employee or date form and kee
   await node('records-assistant-toggle').listeners.click();
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(node('assistant-status').textContent,'Ollama offline');
+  assert.match(node('assistant-messages').querySelector('.assistant-welcome').children[0].textContent,/^Good (morning|afternoon|evening)!$/);
   assert.equal(node('assistant-send').disabled,true);
   assert.match(node('assistant-messages').querySelector('.assistant-connection').textContent,/Open Ollama/);
   node('assistant-close').listeners.click();
@@ -426,10 +427,18 @@ test('assistant sends conversational turns with no employee or date form and kee
   node('assistant-question').value='Give me an example.';node('assistant-question').listeners.input();
   await node('assistant-form').listeners.submit({preventDefault(){}});
   assert.equal(requests[3].payload.conversation_id,'qa-chat');
+  const previousMessages=node('assistant-messages').children.slice();
+  node('assistant-close').listeners.click();
+  await node('records-assistant-toggle').listeners.click();
+  assert.deepEqual(node('assistant-messages').children,previousMessages);
+  assert.equal(node('assistant-reopen-greeting').hidden,false);
+  assert.match(node('assistant-reopen-greeting').textContent,/Welcome back/);
   node('assistant-new').listeners.click();
+  assert.equal(node('assistant-reopen-greeting').hidden,true);
+  assert.ok(node('assistant-messages').querySelector('.assistant-welcome'));
   node('assistant-question').value='A new question';node('assistant-question').listeners.input();
   await node('assistant-form').listeners.submit({preventDefault(){}});
-  assert.equal(requests[4].payload.conversation_id,null);
+  assert.equal(requests[5].payload.conversation_id,null);
   const panel=html.slice(html.indexOf('<aside id="records-assistant"'),html.indexOf('</aside>',html.indexOf('<aside id="records-assistant"')));
   assert.doesNotMatch(panel,/<select|type="date"|assistant-remote|assistant-offset-hours|OpenAI|externally/);
   assert.match(panel,/<h2>ARIA<\/h2>/);

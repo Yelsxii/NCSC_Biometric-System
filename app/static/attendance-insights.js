@@ -272,7 +272,29 @@
   reportDialog.addEventListener('close',()=>{if(!reportDialog.open)clearReport();});
 
   // General AI chat. Server owns the conversation and executes any records tools locally.
-  function syncAssistantInput(){node('assistant-send').disabled=!assistantAvailable||assistantBusy||!node('assistant-question').value.trim();}
+  function syncAssistantInput(){
+    const input=node('assistant-question');
+    if(input.style){input.style.height='auto';input.style.height=Math.min(132,Math.max(28,input.scrollHeight))+'px';}
+    node('assistant-send').disabled=!assistantAvailable||assistantBusy||!input.value.trim();
+  }
+  function assistantGreeting(){
+    const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'numeric',hourCycle:'h23'}).format(new Date()));
+    return hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
+  }
+  function showAssistantGreeting(){
+    const host=node('assistant-messages'),banner=node('assistant-reopen-greeting'),greeting=assistantGreeting();
+    let welcome=host.querySelector('.assistant-welcome');
+    if(welcome||!host.children.length){
+      banner.hidden=true;
+      if(!welcome){welcome=document.createElement('div');welcome.className='assistant-welcome';host.append(welcome);}
+      const title=document.createElement('strong');title.textContent=greeting+'!';
+      const p=document.createElement('p');p.textContent='I’m ARIA, your administrative assistant. What can I help you with today?';
+      welcome.replaceChildren(title,p);
+    }else{
+      banner.textContent=greeting+'! Welcome back.';
+      banner.hidden=false;
+    }
+  }
   function setAssistantStatus(text,tone=''){set('assistant-status',text);node('assistant-status').dataset.tone=tone;}
   function renderChatText(text){
     const p=document.createElement('p');
@@ -298,16 +320,14 @@
   function newAssistantChat(focus=true){
     assistantSeq++;assistantAbort?.abort();assistantAbort=null;assistantBusy=false;assistantConversation=null;
     node('assistant-question').value='';node('assistant-messages').replaceChildren();
-    const welcome=document.createElement('div');welcome.className='assistant-welcome';
-    const title=document.createElement('strong');title.textContent='Hi, I’m ARIA.';
-    const p=document.createElement('p');p.textContent='How can I help you today?';
-    welcome.append(title,p);node('assistant-messages').append(welcome);syncAssistantInput();
+    showAssistantGreeting();syncAssistantInput();
     if(focus)node('assistant-question').focus();
   }
   function closeAssistant(){node('records-assistant').hidden=true;node('records-assistant-toggle').setAttribute('aria-expanded','false');}
   async function openAssistant(){
     if(!session)return;const owner=session;
     node('records-assistant').hidden=false;node('records-assistant-toggle').setAttribute('aria-expanded','true');
+    showAssistantGreeting();
     assistantAvailable=false;syncAssistantInput();setAssistantStatus('Checking local AI…');node('assistant-question').focus();
     try{
       const data=await api('/api/records-assistant/status');
@@ -337,6 +357,7 @@
     const payload={message:question,conversation_id:assistantConversation,
       context_employee_code:currentPage==='employees'&&selectedEmployee?selectedEmployee:null,
       context_month:currentPage==='employees'&&selectedEmployee?node('detail-month').value:null};
+    node('assistant-reopen-greeting').hidden=true;
     assistantBusy=true;assistantAbort=new AbortController();node('assistant-question').value='';syncAssistantInput();appendMessage('question',question);
     const status=document.createElement('p');status.className='assistant-loading';status.textContent='ARIA is thinking';node('assistant-messages').append(status);node('assistant-messages').scrollTop=node('assistant-messages').scrollHeight;
     try{
