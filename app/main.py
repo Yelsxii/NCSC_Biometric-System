@@ -965,6 +965,8 @@ class OffsetReportInput(BaseModel):
     assessment_token: str = Field(min_length=64,max_length=64)
     prepared_by: str = Field(default="",max_length=140)
     reviewed_by: str = Field(default="",max_length=140)
+    prepared_position: str = Field(default="",max_length=140)
+    reviewed_position: str = Field(default="",max_length=140)
     preview_version: str = Field(default="",max_length=64)
 
 
@@ -976,13 +978,14 @@ def offset_report(format: Literal["pdf","docx","preview","print"], payload: Offs
     if data["assessment_token"] != payload.assessment_token:
         raise HTTPException(409, "Assessment changed. Refresh before generating the report.")
     prepared, reviewed = payload.prepared_by.strip(), payload.reviewed_by.strip()
+    positions = dict(prepared_position=payload.prepared_position.strip(), reviewed_position=payload.reviewed_position.strip())
     if format in ("preview","print"):
-        return JSONResponse(report_preview(data,prepared,reviewed,print_ready=format=="print",version=payload.preview_version),headers={"Cache-Control":"no-store"})
+        return JSONResponse(report_preview(data,prepared,reviewed,print_ready=format=="print",version=payload.preview_version,**positions),headers={"Cache-Control":"no-store"})
     if format == "pdf":
-        content = pdf_report(data,prepared,reviewed)
+        content = pdf_report(data,prepared,reviewed,**positions)
         media = "application/pdf"
     else:
-        content = docx_report(data,prepared,reviewed)
+        content = docx_report(data,prepared,reviewed,**positions)
         media = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     name = "Overtime-and-Offset-Assessment." + format
     return Response(content,media_type=media,headers={"Content-Disposition": f'attachment; filename="{name}"'})

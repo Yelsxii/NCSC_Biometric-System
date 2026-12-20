@@ -100,7 +100,7 @@ def pdf_fonts():
     return "OffsetGothic", "OffsetGothicBold"
 
 
-def pdf_report(data, prepared="", reviewed=""):
+def pdf_report(data, prepared="", reviewed="", *, prepared_position="", reviewed_position=""):
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_CENTER
     from reportlab.lib.pagesizes import A4
@@ -148,20 +148,26 @@ def pdf_report(data, prepared="", reviewed=""):
     for i, line in enumerate(findings,1):
         story.extend([para(f"{i}. {line}"),Spacer(1,4)])
     # Three normal body-line spaces before each signatory, with the name in bold.
-    def signature(label, value):
-        return Paragraph(escape(label)+ ' <font name="'+bold+'">'+escape(value or "________________________")+'</font>', style)
-    story.append(KeepTogether([Spacer(1,36),signature("Prepared by:",prepared),
-        Spacer(1,36),signature("Reviewed by:",reviewed)]))
+    def signature(label, value, position):
+        # Align each regular-weight designation under the bold signatory name.
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+        lines = [Paragraph(escape(label)+ ' <font name="'+bold+'">'+escape(value or "________________________")+'</font>', style)]
+        if position:
+            designation = ParagraphStyle("offsetdesignation", parent=style, leftIndent=stringWidth(label+" ",font,style.fontSize))
+            lines.append(para(position, designation))
+        return lines
+    story.append(KeepTogether([Spacer(1,36),*signature("Prepared by:",prepared,prepared_position),
+        Spacer(1,36),*signature("Reviewed by:",reviewed,reviewed_position)]))
     SimpleDocTemplate(out, pagesize=A4, leftMargin=.75*inch, rightMargin=.75*inch,
         topMargin=.55*inch, bottomMargin=.75*inch, title=TITLE, invariant=1).build(story)
     return out.getvalue()
 
 
-def report_preview(data, prepared="", reviewed="", *, print_ready=False, version=""):
+def report_preview(data, prepared="", reviewed="", *, prepared_position="", reviewed_position="", print_ready=False, version=""):
     """Use the same PDFium renderer as Leave Management, retaining the exact PDF."""
     from fastapi import HTTPException
     from app.employee_portal import render_saved_pdf
-    pdf = pdf_report(data, prepared, reviewed)
+    pdf = pdf_report(data, prepared, reviewed, prepared_position=prepared_position, reviewed_position=reviewed_position)
     digest = sha256(pdf).hexdigest()
     if print_ready and version != digest:
         raise HTTPException(409, "The report changed. Update the preview before printing.")
@@ -169,7 +175,7 @@ def report_preview(data, prepared="", reviewed="", *, print_ready=False, version
             "version": digest, "filename": "Overtime-and-Offset-Assessment.pdf"}
 
 
-def docx_report(data, prepared="", reviewed=""):
+def docx_report(data, prepared="", reviewed="", *, prepared_position="", reviewed_position=""):
     from docx import Document
     from docx.shared import Inches, Pt, Mm
     from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -238,11 +244,21 @@ def docx_report(data, prepared="", reviewed=""):
     heading("FINDINGS")
     for i, line in enumerate(findings,1):
         doc.add_paragraph(f"{i}. {line}")
-    for index, (label, value) in enumerate((("Prepared by:", prepared), ("Reviewed by:", reviewed))):
+    for index, (label, value, position) in enumerate((("Prepared by:", prepared, prepared_position), ("Reviewed by:", reviewed, reviewed_position))):
         p = doc.add_paragraph()
         p.paragraph_format.space_before = Pt(36)
         p.paragraph_format.space_after = Pt(0)
-        p.paragraph_format.keep_with_next = index == 0
-        p.add_run(label+" ")
+        p.paragraph_format.keep_with_next = index == 0 or bool(position)
+        if position:
+            p.paragraph_format.tab_stops.add_tab_stop(Inches(1))
+            p.paragraph_format.left_indent = Inches(1)
+            p.paragraph_format.first_line_indent = Inches(-1)
+        p.add_run(label+("\t" if position else " "))
         p.add_run(value or "________________________").bold = True
+        if position:
+            designation = doc.add_paragraph()
+            designation.paragraph_format.left_indent = Inches(1)
+            designation.paragraph_format.space_after = Pt(0)
+            designation.paragraph_format.keep_with_next = index == 0
+            designation.add_run(position)
     out = BytesIO(); doc.save(out); return out.getvalue()

@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=27-formal-offset-report/);
-  assert.match(html,/attendance-insights\.js\?v=27-formal-offset-report/);
+  assert.match(html,/attendance-insights\.css\?v=28-offset-signatory-positions/);
+  assert.match(html,/attendance-insights\.js\?v=28-offset-signatory-positions/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -322,12 +322,20 @@ test('offset report opens the shared viewer, loads all pages, and gates export a
   assert.equal(node('offset-download-label').textContent,'Download Word');
   node('offset-prepared').value='QA preparer';
   node('offset-prepared').listeners.input();
+  node('offset-prepared-position').value='Administrative Assistant';
+  node('offset-reviewed-position').value='Administrative Officer';
+  node('offset-reviewed-position').listeners.input();
   assert.equal(node('offset-preview-download').disabled,true);
   assert.equal(node('offset-report-print').disabled,true);
   assert.equal(node('offset-preview-refresh').disabled,false);
   await node('offset-preview-refresh').listeners.click();
   assert.equal(requests[1].payload.prepared_by,'QA preparer');
+  assert.equal(requests[1].payload.prepared_position,'Administrative Assistant');
+  assert.equal(requests[1].payload.reviewed_position,'Administrative Officer');
   assert.equal(node('offset-preview-download').disabled,false);
+  node('offset-prepared-position').value='New designation';
+  node('offset-prepared-position').listeners.input();
+  assert.equal(node('offset-preview-download').disabled,true);
   node('offset-report-dialog').open=false;
   node('offset-report-dialog').listeners.close();
   assert.equal(node('offset-report-pages').children.length,0);
@@ -338,6 +346,11 @@ test('offset signatories are visible and one shared download action supports PDF
   const dialog=html.slice(html.indexOf('<dialog id="offset-report-dialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="offset-report-dialog"')));
   assert.doesNotMatch(dialog,/<details[^>]*offset-report-options|id="offset-docx"/);
   assert.match(dialog,/class="offset-signatory-fields"[\s\S]*?id="offset-prepared"[\s\S]*?id="offset-reviewed"/);
+  assert.match(dialog,/id="offset-prepared-position"[\s\S]*?id="offset-reviewed"[\s\S]*?id="offset-reviewed-position"/);
   assert.match(dialog,/id="offset-download-format"><option value="pdf">PDF<\/option><option value="docx">Word<\/option>/);
   assert.match(source,/node\('offset-download-format'\)\.value==='docx'\)void exportOffsetReport\('docx'\)/);
+});
+
+test('offset download picker prefers below and flips only if space is limited',()=>{
+  assert.match(styles,/#offset-report-dialog #offset-download-format::picker\(select\)\{position-area:bottom;position-try-order:normal;position-try-fallbacks:flip-block\}/);
 });

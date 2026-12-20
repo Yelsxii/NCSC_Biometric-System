@@ -108,7 +108,7 @@
     node('offset-start').value=policy?.start_date||period.start;node('offset-end').value=policy?.end_date||period.end;
     node('offset-date').value=policy?.offset_date||nextDate(period.end);node('offset-hours').value=(policy?.requested_minutes||480)/60;
     node('offset-min-rendered').value=(policy?.min_rendered_minutes||600)/60;node('offset-min-after').value=(policy?.min_after_minutes||120)/60;
-    node('offset-prepared').value='';node('offset-reviewed').value='';node('offset-download-format').value='pdf';updateReportDownloadLabel();
+    for(const id of signatoryFields)node(id).value='';node('offset-download-format').value='pdf';updateReportDownloadLabel();
     invalidateAssessment();
     window.NcscLeave?.refreshSharedPickers();
     if(!node('offset-dialog').open)node('offset-dialog').showModal();
@@ -153,13 +153,14 @@
   const reportLoading=node('offset-report-loading'),reportZoom=node('offset-report-zoom');
   const reportWidth=210/25.4*96,reportHeight=297/25.4*96;
   let reportEpoch=0,reportData=null,reportRequest=null,reportAbort=null,reportFrame=null,reportBusy=false,reportScale=.75,reportFit=.75;
-  function reportSignatories(){return {prepared_by:node('offset-prepared').value,reviewed_by:node('offset-reviewed').value};}
+  const signatoryFields=['offset-prepared','offset-prepared-position','offset-reviewed','offset-reviewed-position'];
+  function reportSignatories(){return {prepared_by:node('offset-prepared').value,prepared_position:node('offset-prepared-position').value,reviewed_by:node('offset-reviewed').value,reviewed_position:node('offset-reviewed-position').value};}
   function reportControls(){
     const signs=reportSignatories(),ready=!!reportBlob&&!!reportData&&reportDialog.open;
-    const current=ready&&reportRequest.prepared_by===signs.prepared_by&&reportRequest.reviewed_by===signs.reviewed_by;
+    const current=ready&&Object.keys(signs).every(key=>reportRequest[key]===signs[key]);
     for(const id of ['offset-report-print','offset-preview-download'])node(id).disabled=!current||reportBusy;
     for(const id of ['offset-report-zoom-in','offset-report-zoom-out','offset-report-zoom-fit'])node(id).disabled=!ready;
-    for(const id of ['offset-prepared','offset-reviewed'])node(id).disabled=reportBusy;
+    for(const id of signatoryFields)node(id).disabled=reportBusy;
     node('offset-download-format').disabled=reportBusy||!ready;
     node('offset-preview-refresh').disabled=reportBusy||current;
   }
@@ -257,7 +258,7 @@
   node('offset-preview-refresh').addEventListener('click',loadOffsetReport);
   node('offset-report-retry').addEventListener('click',loadOffsetReport);
   node('offset-report-print').addEventListener('click',()=>exportOffsetReport('print'));
-  for(const id of ['offset-prepared','offset-reviewed'])node(id).addEventListener('input',reportControls);
+  for(const id of signatoryFields)node(id).addEventListener('input',reportControls);
   function updateReportDownloadLabel(){
     const label=node('offset-download-format').value==='docx'?'Word':'PDF',button=node('offset-preview-download');
     set('offset-download-label','Download '+label);button.setAttribute('aria-label','Download Overtime and Offset Assessment Report as '+label);button.title='Download '+label;

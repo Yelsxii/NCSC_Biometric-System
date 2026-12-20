@@ -123,23 +123,29 @@ class InsightsTests(unittest.TestCase):
         with patch.dict(os.environ,{"LEAVE_REPORT_GOTHIC_FONT":str(fonts/"Vera.ttf"),"LEAVE_REPORT_GOTHIC_BOLD_FONT":str(fonts/"VeraBd.ttf")}):
             import base64
             import hashlib
-            first=pdf_report(data,"QA","HR")
-            self.assertEqual(first,pdf_report(data,"QA","HR"))
+            positions={"prepared_position":"Administrative Assistant", "reviewed_position":"Administrative Officer"}
+            first=pdf_report(data,"QA","HR",**positions)
+            self.assertEqual(first,pdf_report(data,"QA","HR",**positions))
             pdf=PdfReader(io.BytesIO(first))
-            preview=report_preview(data,"QA","HR")
+            preview=report_preview(data,"QA","HR",**positions)
             self.assertEqual(base64.b64decode(preview["pdf"]),first)
             self.assertEqual(preview["version"],hashlib.sha256(first).hexdigest())
             self.assertEqual(len(preview["previews"]),len(pdf.pages))
             self.assertEqual(base64.b64decode(preview["previews"][0])[:8], bytes.fromhex("89504e470d0a1a0a"))
             with self.assertRaises(HTTPException) as stale:
-                report_preview(data,"QA changed","HR",print_ready=True,version=preview["version"])
+                report_preview(data,"QA changed","HR",print_ready=True,version=preview["version"],**positions)
             self.assertEqual(stale.exception.status_code,409)
-            printable=report_preview(data,"QA","HR",print_ready=True,version=preview["version"])
+            with self.assertRaises(HTTPException) as stale_position:
+                report_preview(data,"QA","HR",prepared_position="Different position",reviewed_position=positions["reviewed_position"],print_ready=True,version=preview["version"])
+            self.assertEqual(stale_position.exception.status_code,409)
+            printable=report_preview(data,"QA","HR",print_ready=True,version=preview["version"],**positions)
             self.assertEqual(printable["version"],preview["version"])
             self.assertEqual(len(printable["previews"]),len(pdf.pages))
             self.assertNotIn("pdf",printable)
         text=" ".join(page.extract_text() for page in pdf.pages)
         self.assertIn("OVERTIME AND OFFSET ASSESSMENT REPORT",text)
+        self.assertIn("Administrative Assistant",text)
+        self.assertIn("Administrative Officer",text)
         self.assertIn("8h 48m",text)
         self.assertIn("0h 48m",text)
         self.assertEqual(len(pdf.pages),1)
@@ -153,7 +159,7 @@ class InsightsTests(unittest.TestCase):
         self.assertEqual(len(balance),4)
         self.assertEqual(len(findings),2)
         self.assertTrue(all(";" not in line and "verification" not in line for line in findings))
-        doc=Document(io.BytesIO(docx_report(data,"QA","HR")))
+        doc=Document(io.BytesIO(docx_report(data,"QA","HR",**positions)))
         self.assertTrue(any("OVERTIME AND OFFSET ASSESSMENT REPORT" in p.text for p in doc.paragraphs))
         self.assertTrue(any("8h 48m" in c.text for t in doc.tables for r in t.rows for c in r.cells))
         self.assertEqual(doc.styles["Normal"].font.name,"Century Gothic")
@@ -165,6 +171,8 @@ class InsightsTests(unittest.TestCase):
         self.assertEqual(len(doc.tables[2].rows),4)
         signatures=[p for p in doc.paragraphs if p.text.startswith(("Prepared by:", "Reviewed by:"))]
         self.assertEqual(len(signatures),2)
+        self.assertIn("Administrative Assistant",[p.text for p in doc.paragraphs])
+        self.assertIn("Administrative Officer",[p.text for p in doc.paragraphs])
         self.assertTrue(all(p.paragraph_format.space_before.pt==36 for p in signatures))
         self.assertTrue(all(p.runs[-1].bold for p in signatures))
         self.assertTrue(doc.tables[1].cell(0,0).paragraphs[0].runs[0].bold)
