@@ -19,16 +19,18 @@ Open Overtime & offset on Attendance. Select an employee, evidence date range, p
 
 No offset action modifies DTR remarks, leave credits or payroll automatically.
 
-## Records assistant
-Local read-only questions work without an API key, including employee attendance, internship progress, overtime/offset, and (administrator only) leave and payroll. Select the person and date range or use an unambiguous employee name. The assistant uses the application's actual calculation and records, not model-estimated amounts.
+## NCSC Assistant (conversational AI)
+The chat accepts ordinary questions and follow-up messages in natural language, without choosing an employee or dates in a form. The configured model answers general questions and may ask for missing information. Record questions can request one of the application's existing authorized read-only tools (internship, offset, attendance evidence gaps, recorded approved leave, archived payroll). Results come directly from the local calculation or workbook, not model estimates. The currently viewed employee/month is only a local contextual hint.
 
-Optional external intent classification is administrator-controlled. Off by default. Configure the private local `.env` only after authorization:
+The integration is off by default. An authorized administrator must configure the private local `.env` and restart the website:
 ```dotenv
 NCSC_ASSISTANT_OPENAI_ENABLED=true
-NCSC_ASSISTANT_OPENAI_MODEL=your-approved-model
+NCSC_ASSISTANT_OPENAI_MODEL=gpt-6.1-terra
 OPENAI_API_KEY=your-private-key
 ```
-No employee rows are sent to the API. An administrator must explicitly opt in for each question; do not include sensitive details in the free-text question. The classifier routes only to permitted local queries and falls back to local parsing if unavailable. External use requires a separately configured API account and may incur charges.
+Use a Responses API model available to your API project that supports function calling. Keep the API key on the server; do not commit it or paste it in chat. External use requires a separate API account and may incur charges.
+
+The model receives typed messages with best-effort redaction of known names and explicit IDs, plus bounded conversational context. Avoid confidential details: redaction is not guaranteed for all personal information. Directory rows, raw payroll/attendance/leave records, credentials and local lookup results are never attached to the provider request. The AI's tool selections are validated locally and cannot write records, approve requests, or run arbitrary code. Messages are not stored in the database; account-bound conversation memory expires after one hour of inactivity and is lost when the server restarts. Start a new chat to clear the displayed conversation. The provider request uses `store: false`; follow your organization's data handling and API authorization requirements. If the API is unavailable, chat shows a clear configuration or service error rather than pretending to be an AI. The older local-only API is retained for compatibility.
 
 ## Acceptance test
-Use fictional or explicitly authorized records on a backup/test installation. Confirm new scan and roster latency with the real device; verify an OJT's partial day, complete day, cap and conflicting attendance; assess and approve test overtime, reserve, release and mark used (no double spend); verify PDF and Word contents and access permissions; try local assistant questions and, if enabled, the optional remote classifier. Regression tests use synthetic SQLite records and do not require a device or API key.
+Use fictional or explicitly authorized records on a backup/test installation. Confirm new scan and roster latency with the real device; verify an OJT's partial day, complete day, cap and conflicting attendance; assess and approve test overtime, reserve, release and mark used (no double spend); verify PDF and Word contents and access permissions; try ordinary chat questions, follow-ups, local record lookups, and the unavailable-API state. Regression tests use synthetic SQLite records and do not require a device or API key.

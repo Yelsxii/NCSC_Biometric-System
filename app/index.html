@@ -24,8 +24,8 @@
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=288-restore-leave-navigation" defer></script>
   <link rel="stylesheet" href="/static/payroll-preview.css?v=50-payroll-shared-highlight">
-  <link rel="stylesheet" href="/static/attendance-insights.css?v=31-restore-offset-navigation">
-  <script src="/static/attendance-insights.js?v=31-restore-offset-navigation" defer></script>
+  <link rel="stylesheet" href="/static/attendance-insights.css?v=32-biometric-conversational-ai">
+  <script src="/static/attendance-insights.js?v=32-biometric-conversational-ai" defer></script>
   <script src="/static/payroll-preview.js?v=49-restore-payroll-navigation" defer></script>
 </head>
 <body>
@@ -298,57 +298,56 @@
         <section class="page hidden" data-view="staff">
           <div class="biometric-layout">
             <section class="panel biometric-guide">
-              <div class="biometric-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 18 0M6 16v-4a6 6 0 0 1 12 0v6M9 20v-8a3 3 0 0 1 6 0v9M12 12v5"/></svg><div><h2>Employee registration</h2><p class="table-note">Follow these steps when enrolling a new employee on the K14.</p></div></div>
+              <div class="biometric-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 18 0M6 16v-4a6 6 0 0 1 12 0v6M9 20v-8a3 3 0 0 1 6 0v9M12 12v5"/></svg><div><h2>Employee registration</h2><p class="table-note">Enroll new employees on the K14.</p></div></div>
               <ol class="biometric-steps">
-                <li><div><h3>Open User Management</h3><p>On the biometric device, use an authorized administrator account and select the new user option.</p></div></li>
-                <li><div><h3>Enter employee information</h3><p>Use a unique, unused biometric ID. Record the exact ID, including any leading zeroes; it is not the official employee number.</p>
+                <li><div><h3>Open User Management</h3><p>Sign in as an authorized device administrator and choose New User.</p></div></li>
+                <li><div><h3>Enter employee information</h3><p>Use an unused biometric ID, including leading zeroes. Do not use the official employee number.</p>
                   <dl class="biometric-format"><div><dt>User ID</dt><dd>Assigned biometric ID <small>Example: 025</small></dd></div><div><dt>Name</dt><dd>First initial + surname, without a space <small>Juan Gomez → JGOMEZ</small></dd></div></dl>
-                  <p>For compound surnames, preserve the recognizable surname and confirm the legal name in the profile. Do not reuse an existing or excluded ID.</p></div></li>
-                <li><div><h3>Enroll fingerprint</h3><p>Follow the device's enrollment prompts, save the registration, and confirm that the fingerprint is accepted.</p></div></li>
-                <li><div><h3>Verify registration</h3><p>Wait for the new employee to appear in New registrations. Complete the legal name, employment details, and attendance authorization. The device alias is only a suggestion.</p></div></li>
+                  <p>Keep compound surnames recognizable. Never reuse existing or excluded IDs.</p></div></li>
+                <li><div><h3>Enroll fingerprint</h3><p>Follow the enrollment prompts, save, and confirm the fingerprint is accepted.</p></div></li>
+                <li><div><h3>Verify registration</h3><p>Open the employee in New registrations and complete the legal name, employment details, and attendance authorization.</p></div></li>
               </ol>
             </section>
             <div class="biometric-side">
-              <section class="panel biometric-panel"><div class="biometric-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 7 0 0 1 14 0v3m3-13v8m-4-4h8"/></svg><div><h2>New registrations</h2><p class="table-note">Discovered employees awaiting profile completion.</p></div></div><div id="biometric-pending" class="biometric-pending" role="list"><p class="table-note">Checking directory…</p></div><p id="biometric-pending-count" class="table-note" hidden></p></section>
+              <section class="panel biometric-panel"><div class="biometric-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 7 0 0 1 14 0v3m3-13v8m-4-4h8"/></svg><div><h2>New registrations</h2><p class="table-note">Awaiting profile completion.</p></div></div><div id="biometric-pending" class="biometric-pending" role="list"><p class="table-note">Checking directory…</p></div><p id="biometric-pending-count" class="table-note" hidden></p></section>
               <section class="panel biometric-panel"><div class="biometric-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M20 7A9 9 0 0 0 4 9m16-7v5h-5M4 17a9 9 0 0 0 16-2M4 22v-5h5"/></svg><h2>Synchronization</h2></div>
                 <dl class="biometric-status"><div><dt>Attendance source</dt><dd id="bio-source">Checking…</dd></div><div><dt>Attendance import</dt><dd id="bio-attendance">Checking…</dd></div><div><dt>Employee discovery</dt><dd id="bio-roster">Checking…</dd></div><div><dt>Last attendance sync</dt><dd id="bio-last">—</dd></div><div><dt>Last device roster read</dt><dd id="bio-roster-last">—</dd></div></dl>
                 <p class="table-note" id="bio-status-note" role="status"></p><button class="button outline biometric-refresh" type="button" id="bio-refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 7A9 9 0 0 0 4 9m16-7v5h-5M4 17a9 9 0 0 0 16-2M4 22v-5h5"/></svg>Refresh status</button>
               </section>
             </div>
           </div>
-          <details class="panel biometric-advanced" id="biometric-advanced"><summary>Advanced settings</summary>
+          <section class="panel biometric-advanced" id="biometric-advanced" aria-labelledby="biometric-advanced-title"><h2 id="biometric-advanced-title">Advanced settings</h2><div class="biometric-advanced-grid">
           <div class="panel records-panel list-panel" id="device-code-panel">
-            <div class="panel-header"><h2>Work-code classification</h2></div><p class="table-note mapping-note">Classify recorded device work codes. IN/OUT applies only to AJA or Travel Order. Mappings do not change the biometric device.</p>
-            <div class="table-wrap"><table class="records-table profile-table"><thead><tr><th>Device</th><th>Numeric code</th><th>Classification</th><th>IN / OUT</th><th>Label</th><th>Recorded events</th><th class="actions-column">Action</th></tr></thead><tbody id="code-rows"><tr><td colspan="7">Loading device codesâ€¦</td></tr></tbody></table></div>
+            <div class="panel-header"><h2>Work-code classification</h2></div><p class="table-note mapping-note">Classify recorded codes. IN/OUT applies to AJA and Travel Order only.</p>
+            <div class="table-wrap"><table class="records-table profile-table"><thead><tr><th>Device</th><th>Code</th><th>Classification</th><th>IN / OUT</th><th>Label</th><th>Events</th><th class="actions-column">Action</th></tr></thead><tbody id="code-rows"><tr><td colspan="7">Loading device codesâ€¦</td></tr></tbody></table></div>
           </div>
-          <details class="connection-details section-gap" id="connection-details">
-            <summary>Connection diagnostics</summary>
-            <div class="panel">
+          <section class="connection-details" id="connection-details" aria-labelledby="diagnostics-title">
+            <div class="panel biometric-diagnostics"><h3 id="diagnostics-title">Connection diagnostics</h3>
               <div class="connection-grid">
-                <div><span class="field-label">Configured K14 IP address</span><strong id="lan-ip">â€”</strong></div>
-                <div><span class="field-label">Communication port</span><strong id="lan-port">â€”</strong></div>
-                <div><span class="field-label">Automatic connector imports</span><strong id="lan-sync">Loadingâ€¦</strong></div>
-                <div class="connection-action"><button id="probe-lan" type="button" class="button outline">Test TCP port</button></div>
+                <div><span class="field-label">K14 IP address</span><strong id="lan-ip">â€”</strong></div>
+                <div><span class="field-label">Port</span><strong id="lan-port">â€”</strong></div>
+                <div><span class="field-label">Connector imports</span><strong id="lan-sync">Loadingâ€¦</strong></div>
+                
               </div>
               <div class="connection-grid">
                 <div><span class="field-label">Connector database</span><strong id="lan-connector">â€”</strong></div>
-                <div><span class="field-label">Total attendance records</span><strong id="lan-total-records">â€”</strong></div>
+                <div><span class="field-label">Attendance records</span><strong id="lan-total-records">â€”</strong></div>
                 <div><span class="field-label">Optional TCP probe</span><strong id="lan-probe-status">â€”</strong></div>
               </div>
               <div class="connection-grid" id="attendance-sync-grid">
-                <div><span class="field-label">Last successful synchronization</span><strong id="lan-last-sync">â€”</strong></div>
-                <div><span class="field-label">New records (last success)</span><strong id="lan-new-records">â€”</strong></div>
+                <div><span class="field-label">Last successful sync</span><strong id="lan-last-sync">â€”</strong></div>
+                <div><span class="field-label">New records</span><strong id="lan-new-records">â€”</strong></div>
                 <div><span class="field-label">Latest result</span><strong id="lan-sync-result">â€”</strong></div>
-                <div class="connection-action"><button id="sync-connector" type="button" class="button outline">Read connector database</button></div>
+                
               </div>
               <p class="table-note" id="lan-sync-error"></p>
-              <p class="table-note" id="lan-live-status" role="status" aria-live="polite">Status updates automatically every 5 seconds.</p>
+              <p class="table-note" id="lan-live-status" role="status" aria-live="polite">Live status refreshes every 5 seconds.</p>
               <p class="table-note" id="lan-message">Loading local connector diagnosticsâ€¦</p>
               <span class="hidden" id="lan-badge">Not connected</span>
-              <div class="device-roster-fallback"><span>Manual roster recovery (only if synchronization cannot supply user names)</span><button type="button" class="button outline" id="open-user-import" aria-haspopup="dialog">Import roster file</button></div>
+              <div class="biometric-diagnostic-actions"><button id="probe-lan" type="button" class="button outline">Test TCP port</button><button id="sync-connector" type="button" class="button outline">Read connector</button><button type="button" class="button outline" id="open-user-import" aria-haspopup="dialog" title="Manual roster recovery if discovery is unavailable">Import roster</button></div>
             </div>
-          </details>
-          </details>
+          </section>
+          </div></section>
         </section>
       </main><dialog id="leave-review-dialog" class="leave-document-dialog" aria-labelledby="leave-review-title">
  <div class="export-preview-toolbar">
@@ -754,11 +753,8 @@
 <aside class="preview-controls admin-aja-review-panel" aria-labelledby="offset-report-details"><div class="admin-aja-review-heading"><h3 id="offset-report-details">Report details</h3></div><div class="admin-aja-review-summary"><div class="admin-aja-review-field"><span>Reporting period</span><strong id="offset-report-period">—</strong></div></div><div class="offset-report-options"><div class="offset-signatory-fields"><div class="offset-signatory-group" role="group" aria-labelledby="offset-prepared-label"><label id="offset-prepared-label" for="offset-prepared">Prepared by</label><input id="offset-prepared" maxlength="140" placeholder="Full name"><input id="offset-prepared-position" aria-label="Prepared by position" maxlength="140" placeholder="Position / designation"></div><div class="offset-signatory-group" role="group" aria-labelledby="offset-reviewed-label"><label id="offset-reviewed-label" for="offset-reviewed">Reviewed by</label><input id="offset-reviewed" maxlength="140" placeholder="Full name"><input id="offset-reviewed-position" aria-label="Reviewed by position" maxlength="140" placeholder="Position / designation"></div></div><button id="offset-preview-refresh" class="button" type="button" disabled><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg>Update preview</button></div><label class="offset-download-format-label">Download format<select id="offset-download-format"><option value="pdf">PDF</option><option value="docx">Word</option></select></label><div class="preview-actions offset-report-export-actions"><button type="button" id="offset-report-print" class="button primary" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>Print</button><button type="button" id="offset-preview-download" class="preview-download" title="Download PDF" aria-label="Download Overtime and Offset Assessment Report as PDF" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span id="offset-download-label">Download PDF</span></button></div><p id="offset-report-error" class="admin-aja-review-error" role="alert" hidden></p><button type="button" id="offset-report-retry" class="button outline" hidden>Retry preview</button></aside></div></dialog>
   <button id="records-assistant-toggle" class="records-assistant-toggle" type="button" hidden aria-label="Open NCSC Assistant" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3ZM20 2v4m-2-2h4"/></svg></button>
   <aside id="records-assistant" class="records-assistant panel" hidden aria-label="NCSC Assistant">
-    <div class="assistant-heading"><div><h2>NCSC Assistant</h2><p class="table-note">Read-only records assistant</p></div><button class="modal-x" id="assistant-close" type="button" aria-label="Close assistant">×</button></div>
-    <div class="assistant-context"><label>Employee<select id="assistant-employee"><option value="">All employees / select employee</option></select></label><div class="insight-fields"><label>From<input id="assistant-start" type="date"></label><label>To<input id="assistant-end" type="date"></label></div><div class="insight-fields"><label>Offset date (optional)<input id="assistant-offset-date" type="date"></label><label>Offset hours<input id="assistant-offset-hours" type="number" min="0.01" max="24" step="0.01" value="8"></label></div>
-      <label id="assistant-remote-wrap" class="insight-check" hidden><input type="checkbox" id="assistant-remote"> Use OpenAI to interpret this question (do not enter confidential details)</label>
-    </div>
-    <div id="assistant-messages" class="assistant-messages" aria-live="polite"><p class="assistant-reply">Ask me about attendance, internship hours, offset eligibility, recorded leave, or archived payroll.</p></div>
-    <form id="assistant-form" class="assistant-compose"><label class="sr-only" for="assistant-question">Ask a question</label><textarea id="assistant-question" rows="2" maxlength="600" placeholder="Ask about employee records…" required></textarea><button id="assistant-send" type="submit" class="button primary" aria-label="Send question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m3 11 18-8-8 18-3-8-7-2Z"/></svg></button></form>
+    <div class="assistant-heading"><div><h2>NCSC Assistant</h2><p id="assistant-status" class="table-note" role="status">Checking AI availability…</p></div><div class="assistant-heading-actions"><button class="assistant-icon-button" id="assistant-new" type="button" aria-label="New chat" title="New chat"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 3l5 5M10 14l1-4 8-8 4 4-8 8-5 1Z"/></svg></button><button class="modal-x" id="assistant-close" type="button" aria-label="Close assistant">×</button></div></div>
+    <div id="assistant-messages" class="assistant-messages" role="log" aria-live="polite"><div class="assistant-welcome"><strong>How can I help you?</strong><p>Ask a question, draft something, or look up NCSC records.</p></div></div>
+    <div class="assistant-compose-area"><form id="assistant-form" class="assistant-compose"><label class="sr-only" for="assistant-question">Ask a question</label><textarea id="assistant-question" rows="2" maxlength="3000" placeholder="Message NCSC Assistant…" required></textarea><button id="assistant-send" type="submit" class="button primary" aria-label="Send message" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></form><p class="assistant-disclosure">AI processes messages externally. Employee record results stay local. Avoid confidential details.</p></div>
   </aside>
 </body></html>

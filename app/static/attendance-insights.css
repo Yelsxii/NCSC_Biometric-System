@@ -32,8 +32,6 @@
 .biometric-refresh{width:100%;margin-top:10px}
 .biometric-refresh svg,.records-assistant-toggle svg,.assistant-compose svg,#offset-assessment-open svg{height:17px;width:17px}
 .biometric-advanced{margin-top:14px;padding:13px 18px}
-.biometric-advanced>summary{cursor:pointer;font-weight:650;color:#34577e;font-size:13px}
-.biometric-advanced[open]>summary{margin-bottom:14px}
 .biometric-advanced #device-code-panel{margin:0 0 12px}
 /* Keep the identity anchored at the top-left; OJT hours may wrap to their
    own right-aligned row ABOVE the divider rather than squeeze the name. */
@@ -301,3 +299,85 @@
 }
 #offset-report-print[aria-busy=true] svg{animation:admin-aja-loading-spin .8s linear infinite}
 @media(prefers-reduced-motion:reduce){#offset-report-dialog[open],#offset-report-dialog::backdrop,#offset-report-print[aria-busy=true] svg{animation:none}}
+
+/* Biometric management: fit the guide and all advanced controls in a normal
+   desktop viewport, retaining internal table scrolling for longer lists. */
+#workspace [data-view="staff"]{padding-bottom:4px}
+#workspace [data-view="staff"] .biometric-layout{grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:10px}
+#workspace [data-view="staff"] :is(.biometric-guide,.biometric-panel){padding:12px 15px}
+#workspace [data-view="staff"] .biometric-side{gap:9px}
+#workspace [data-view="staff"] .biometric-heading{gap:8px;margin-bottom:6px}
+#workspace [data-view="staff"] .biometric-heading>svg{width:21px;height:21px}
+#workspace [data-view="staff"] .biometric-heading h2{font-size:14px}
+#workspace [data-view="staff"] .biometric-heading .table-note{margin:2px 0 0;font-size:10px}
+#workspace [data-view="staff"] .biometric-steps li{gap:9px;padding:6px 0}
+#workspace [data-view="staff"] .biometric-steps li:last-child{padding-bottom:0}
+#workspace [data-view="staff"] .biometric-steps li:before{width:25px;height:25px;border-radius:7px;font-size:11px}
+#workspace [data-view="staff"] .biometric-steps h3{font-size:11.5px;margin:0 0 2px}
+#workspace [data-view="staff"] .biometric-steps p{font-size:11px;line-height:1.38}
+#workspace [data-view="staff"] .biometric-format{padding:7px 9px;margin:5px 0;gap:8px}
+#workspace [data-view="staff"] .biometric-format dt{font-size:10px}
+#workspace [data-view="staff"] .biometric-format dd{font-size:11px;margin:2px 0 0}
+#workspace [data-view="staff"] .biometric-format small{margin-top:1px;font-size:10px}
+#workspace [data-view="staff"] .biometric-pending{max-height:75px;min-height:28px}
+#workspace [data-view="staff"] .biometric-empty{padding:5px 0;font-size:11px;margin:0}
+#workspace [data-view="staff"] .biometric-person{padding:5px 0}
+#workspace [data-view="staff"] .biometric-person .button{height:27px;min-height:27px}
+#workspace [data-view="staff"] .biometric-status>div{padding:4px 0;gap:8px}
+#workspace [data-view="staff"] .biometric-status :is(dt,dd){font-size:11px;line-height:1.35}
+#workspace [data-view="staff"] #bio-status-note{font-size:10px;margin:5px 0;line-height:1.3}
+#workspace [data-view="staff"] .biometric-refresh{height:28px;min-height:28px;margin-top:3px;background:#e5edf9;color:#345b91;border:0;border-radius:8px;font-size:10.5px}
+#workspace [data-view="staff"] .biometric-refresh:not(:disabled):hover{background:#d9e6fa;color:#244b9a}
+#workspace [data-view="staff"] .biometric-advanced{margin-top:10px;padding:11px 13px}
+#workspace [data-view="staff"] .biometric-advanced>h2{font-size:13px;color:#29496b;margin:0 0 8px}
+#workspace [data-view="staff"] .biometric-advanced-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:10px;align-items:stretch}
+#workspace [data-view="staff"] #device-code-panel{padding:8px 10px;margin:0;min-width:0;min-height:0;box-shadow:none;background:#f4f8fd;border:1px solid #dce6f2;border-radius:9px}
+#workspace [data-view="staff"] #device-code-panel .panel-header{padding:0;margin:0 0 4px;min-height:0}
+#workspace [data-view="staff"] #device-code-panel .panel-header h2,#workspace [data-view="staff"] #connection-details h3{font-size:12px;color:#29496b;margin:0 0 4px}
+#workspace [data-view="staff"] #device-code-panel .mapping-note{font-size:10px;line-height:1.35;margin:0 0 6px}
+#workspace [data-view="staff"] #device-code-panel .table-wrap{max-height:clamp(112px,23dvh,190px);min-height:0;overflow:auto;margin:0}
+#workspace [data-view="staff"] #device-code-panel .profile-table{width:100%;min-width:0;table-layout:auto;font-size:10px}
+#workspace [data-view="staff"] #device-code-panel .profile-table :is(th,td){font-size:10px;line-height:1.25;padding:5px 4px;white-space:normal;overflow-wrap:anywhere}
+#workspace [data-view="staff"] #device-code-panel .profile-table button{font-size:10px;padding:0 7px;height:25px;min-height:25px}
+#workspace [data-view="staff"] #connection-details{margin:0;min-width:0}
+#workspace [data-view="staff"] #connection-details .biometric-diagnostics{height:100%;padding:8px 10px;border-radius:9px;background:#f4f8fd;border:1px solid #dce6f2;box-shadow:none}
+#workspace [data-view="staff"] #connection-details .connection-grid{grid-template-columns:repeat(3,minmax(0,1fr));padding:5px 0;margin:0;gap:6px;min-width:0;border:0;border-bottom:1px solid #dce6f2;border-radius:0;background:transparent}
+#workspace [data-view="staff"] #connection-details .connection-grid>div{min-width:0}
+#workspace [data-view="staff"] #connection-details .field-label{font-size:9.5px;margin:0 0 2px;color:#5b708a;line-height:1.25}
+#workspace [data-view="staff"] #connection-details strong{font-size:10.5px;line-height:1.3;color:#29496b;overflow-wrap:anywhere}
+#workspace [data-view="staff"] #connection-details .table-note{font-size:9.5px;line-height:1.28;margin:3px 0;overflow-wrap:anywhere}
+#workspace [data-view="staff"] #lan-sync-error:empty{display:none}
+#workspace [data-view="staff"] .biometric-diagnostic-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+#workspace [data-view="staff"] .biometric-diagnostic-actions .button{background:#e5edf9;color:#345b91;border:0;border-radius:7px;min-height:26px;height:26px;font-size:10px;padding:0 8px}
+#workspace [data-view="staff"] .biometric-diagnostic-actions .button:not(:disabled):hover{background:#d9e6fa;color:#244b9a}
+@media(max-width:1000px){#workspace [data-view="staff"] .biometric-advanced-grid{grid-template-columns:1fr}}
+@media(max-width:850px){#workspace [data-view="staff"] .biometric-layout{grid-template-columns:1fr}}
+
+/* The assistant is a conversation, not a query form. */
+.records-assistant{width:min(420px,calc(100vw - 24px));height:min(645px,calc(100dvh - 105px));padding:13px;gap:8px;background:rgba(246,250,255,.97);border:1px solid #d6e2f2;border-radius:16px}
+.assistant-heading{padding:1px 1px 9px;gap:8px;flex:none}
+.assistant-heading h2{font-size:14px}
+.assistant-heading p{font-size:10.5px}
+.assistant-heading-actions{display:flex;align-items:center;gap:4px}
+.assistant-heading-actions :is(button,.modal-x){width:29px;height:29px;min-height:29px;min-width:29px;padding:0;display:grid;place-items:center;border-radius:8px}
+.assistant-icon-button{border:0;background:#e8eff9;color:#315b91;transition:background-color .18s,color .18s}
+.assistant-icon-button:hover{background:#dce8fa;color:#244b9a}
+#assistant-status[data-tone=ready]{color:#137858}
+#assistant-status[data-tone=warn]{color:#936526}
+.assistant-messages{gap:12px;padding:5px 2px 8px}
+.assistant-welcome{margin:auto 0;text-align:center;padding:12px 15px;color:#2c496e}
+.assistant-welcome strong{font-size:18px;font-weight:650}
+.assistant-welcome p{font-size:12px;color:#657891;margin:6px 0 0}
+.assistant-messages article{max-width:100%;font-size:12px;line-height:1.55;padding:8px 10px;white-space:pre-wrap}
+.assistant-messages .assistant-reply{align-self:stretch;background:transparent;border:0;padding:4px 3px;color:#203c5e}
+.assistant-messages .assistant-question{max-width:88%;border:1px solid #d1e2fa;background:#e2edfc;border-radius:12px 12px 4px 12px}
+.assistant-messages .assistant-loading{border:none;background:transparent;font-size:11px;padding:3px 4px}
+.assistant-messages .assistant-error{color:#a33149}
+.assistant-compose-area{flex:none}
+.assistant-compose{padding:5px 6px 5px 10px;border:1px solid #d3dfef;border-radius:12px;background:#fff;align-items:flex-end;gap:6px;box-shadow:0 2px 12px #254b7420}
+.assistant-compose:focus-within{border-color:#9bb7e3}
+.assistant-compose textarea,.assistant-compose textarea:focus{resize:none;border:0;outline:0;box-shadow:none;background:transparent;padding:5px 0;min-height:40px;max-height:120px;line-height:1.5}
+.assistant-compose #assistant-send{width:31px;min-width:31px;height:31px;min-height:31px;padding:0;border:0;border-radius:9px;background:#244b9a;color:#fff}
+.assistant-compose #assistant-send:not(:disabled):hover{background:#3065c4}
+.assistant-compose #assistant-send:disabled{background:#dce4f0;color:#8294ad;opacity:1}
+.assistant-disclosure{font-size:9.5px;line-height:1.25;text-align:center;color:#64758c;margin:5px 0 0}

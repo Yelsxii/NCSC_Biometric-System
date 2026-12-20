@@ -12,6 +12,7 @@
     return {start:begin<=today?begin:today,end:last<=today?last:today};
   };
   let generation=0,offsetCode=null,offsetName='',result=null,reportBlob=null,internJob=null,internCode=null,internStamp=0,assistantBusy=false,assistantSeq=0;
+  let assistantAvailable=false,assistantConversation=null,assistantAbort=null;
   const set=(id,value)=>setTextIfChanged(node(id),String(value??'—'));
   const setStatus=(id,value,tone='')=>{set(id,value);node(id).dataset.tone=tone;};
   function reset(){
@@ -21,16 +22,12 @@
     clearReport();
     node('records-assistant').hidden=true;node('records-assistant-toggle').hidden=true;
     node('records-assistant-toggle').setAttribute('aria-expanded','false');
-    assistantBusy=false;node('assistant-send').disabled=false;
-    node('assistant-form').reset();node('assistant-employee').innerHTML='<option value="">All employees / select employee</option>';
-    node('assistant-messages').replaceChildren();
-    appendMessage('reply','Ask me about attendance, internship hours, offset eligibility, recorded leave, or archived payroll.');
-    node('assistant-remote-wrap').hidden=true;
+    assistantAvailable=false;newAssistantChat(false);
+    setAssistantStatus('Checking AI availability…');
   }
   function enable(){node('records-assistant-toggle').hidden=false;}
   function navigation(){
     if(currentPage!=='employees'){node('internship-progress').hidden=true;internCode=null;internStamp=0;}
-    if(!node('records-assistant').hidden&&selectedEmployee&&currentPage==='employees')node('assistant-employee').value=selectedEmployee;
   }
 
   // Biometric management uses the already polled diagnostics response.
@@ -274,56 +271,82 @@
   node('offset-dialog').addEventListener('cancel',e=>{if(node('offset-dialog').hasAttribute('aria-busy'))e.preventDefault();});
   reportDialog.addEventListener('close',()=>{if(!reportDialog.open)clearReport();});
 
-  // Assistant: local selection and source citations; no changes to financial
-  // or attendance data, and no model-produced HTML or arbitrary SQL.
-  function appendMessage(type,text,sources=[],routing='',policy=null){
+  // General AI chat. Server owns the conversation and executes any records tools locally.
+  function syncAssistantInput(){node('assistant-send').disabled=!assistantAvailable||assistantBusy||!node('assistant-question').value.trim();}
+  function setAssistantStatus(text,tone=''){set('assistant-status',text);node('assistant-status').dataset.tone=tone;}
+  function renderChatText(text){
+    const p=document.createElement('p');
+    // Render simple emphasis safely without evaluating model content as HTML.
+    for(const part of String(text).split(/(\*\*[^*\n]+\*\*)/g)){
+      if(part.startsWith('**')&&part.endsWith('**')&&part.length>4){const strong=document.createElement('strong');strong.textContent=part.slice(2,-2);p.append(strong);}
+      else p.append(document.createTextNode(part));
+    }
+    return p;
+  }
+  function appendMessage(type,text,sources=[],policy=null,person=null){
     const host=node('assistant-messages'),article=document.createElement('article');
-    article.className='assistant-'+type;const p=document.createElement('p');p.textContent=text;article.append(p);
-    if(sources.length){const s=document.createElement('small');s.textContent='Sources: '+sources.join(' · ');article.append(s);}
-    if(routing){const s=document.createElement('small');s.textContent=routing;article.append(s);}
+    host.querySelector('.assistant-welcome')?.remove();
+    article.className='assistant-'+type;article.append(renderChatText(text));
+    if(sources.length){const source=document.createElement('small');source.textContent='Sources: '+sources.join(' · ');article.append(source);}
     if(policy){
       const b=document.createElement('button');b.type='button';b.className='button outline';b.textContent='Open assessment / report';
-      b.addEventListener('click',()=>{const option=Array.from(node('assistant-employee').options).find(v=>v.value===policy.employee_code);closeAssistant();openAssessment(policy.employee_code,option?.textContent||'Selected employee',policy);});
+      b.addEventListener('click',()=>{closeAssistant();openAssessment(policy.employee_code,person||(selectedEmployee===policy.employee_code?selectedName:'Selected employee'),policy);});
       article.append(b);
     }
     host.append(article);while(host.children.length>40)host.firstElementChild.remove();host.scrollTop=host.scrollHeight;
+  }
+  function newAssistantChat(focus=true){
+    assistantSeq++;assistantAbort?.abort();assistantAbort=null;assistantBusy=false;assistantConversation=null;
+    node('assistant-question').value='';node('assistant-messages').replaceChildren();
+    const welcome=document.createElement('div');welcome.className='assistant-welcome';
+    const title=document.createElement('strong');title.textContent='How can I help you?';
+    const p=document.createElement('p');p.textContent='Ask a question, draft something, or look up NCSC records.';
+    welcome.append(title,p);node('assistant-messages').append(welcome);syncAssistantInput();
+    if(focus)node('assistant-question').focus();
   }
   function closeAssistant(){node('records-assistant').hidden=true;node('records-assistant-toggle').setAttribute('aria-expanded','false');}
   async function openAssistant(){
     if(!session)return;const owner=session;
     node('records-assistant').hidden=false;node('records-assistant-toggle').setAttribute('aria-expanded','true');
-    const period=periodDefaults(currentPage==='employees'&&selectedEmployee?node('detail-month').value:currentMonth());
-    if(!node('assistant-start').value){node('assistant-start').value=period.start;node('assistant-end').value=period.end;}
+    setAssistantStatus('Checking AI availability…');node('assistant-question').focus();
     try{
-      const data=await api('/api/attendance/assessment/employees');
-      if(session!==owner||node('records-assistant').hidden)return;
-      const selected=selectedEmployee||node('assistant-employee').value;
-      node('assistant-employee').innerHTML='<option value="">All employees / select employee</option>'+data.items.map(p=>'<option value="'+esc(p.employee_code)+'">'+esc(p.display_name)+'</option>').join('');
-      node('assistant-employee').value=selected;
-      node('assistant-remote-wrap').hidden=!data.openai_enabled;
-      if(!data.openai_enabled)node('assistant-remote').checked=false;
-      node('assistant-question').focus();
-    }catch(e){if(session===owner)appendMessage('reply',e.message);}
+      const data=await api('/api/records-assistant/status');
+      if(session!==owner)return;
+      assistantAvailable=Boolean(data.available);
+      setAssistantStatus(assistantAvailable?'AI enabled':data.authorized?'AI configuration required':'Administrator access required',assistantAvailable?'ready':'warn');
+      if(!assistantAvailable&&!assistantConversation&&!node('assistant-messages').querySelector('.assistant-error'))
+        appendMessage('error',data.authorized?'The administrator must configure the OpenAI API key and model before we can chat.':'The AI assistant is available to authorized administrators only.');
+    }catch(e){if(session===owner){assistantAvailable=false;setAssistantStatus('AI status unavailable','warn');appendMessage('error',e.message);}}
+    finally{if(session===owner)syncAssistantInput();}
   }
   async function ask(e){
-    e.preventDefault();if(assistantBusy||!session)return;
+    e.preventDefault();if(assistantBusy||!session||!assistantAvailable)return;
     const question=node('assistant-question').value.trim();
     if(!question)return;
     const owner=session,serial=++assistantSeq;
-    const payload={question,employee_code:node('assistant-employee').value||null,start_date:node('assistant-start').value,end_date:node('assistant-end').value,offset_date:node('assistant-offset-date').value||null,requested_minutes:asMinutes('assistant-offset-hours'),use_openai:!node('assistant-remote-wrap').hidden&&node('assistant-remote').checked};
-    if(!payload.start_date||!payload.end_date){appendMessage('reply','Select a reporting period first.');return;}
-    if(payload.use_openai&&!window.confirm('Send the typed question, after local name/number redaction, to OpenAI for intent classification? No employee database rows will be sent. Do not send confidential details.'))return;
-    node('assistant-remote').checked=false;
-    assistantBusy=true;node('assistant-send').disabled=true;node('assistant-question').value='';appendMessage('question',question);
-    const status=document.createElement('p');status.className='assistant-loading';status.textContent='Checking records…';node('assistant-messages').append(status);
+    const payload={message:question,conversation_id:assistantConversation,
+      context_employee_code:currentPage==='employees'&&selectedEmployee?selectedEmployee:null,
+      context_month:currentPage==='employees'&&selectedEmployee?node('detail-month').value:null};
+    assistantBusy=true;assistantAbort=new AbortController();node('assistant-question').value='';syncAssistantInput();appendMessage('question',question);
+    const status=document.createElement('p');status.className='assistant-loading';status.textContent='Thinking…';node('assistant-messages').append(status);node('assistant-messages').scrollTop=node('assistant-messages').scrollHeight;
     try{
-      const d=await api('/api/records-assistant',{method:'POST',body:JSON.stringify(payload)});
-      if(owner===session&&serial===assistantSeq)appendMessage('reply',d.answer,d.sources||[],d.routing,d.report_assessment);
-    }catch(err){if(owner===session&&serial===assistantSeq)appendMessage('reply',err.message);}
-    finally{status.remove();if(serial===assistantSeq){assistantBusy=false;node('assistant-send').disabled=false;}}
+      const d=await api('/api/records-assistant/chat',{method:'POST',body:JSON.stringify(payload),signal:assistantAbort.signal});
+      if(owner===session&&serial===assistantSeq){assistantConversation=d.conversation_id;appendMessage('reply',d.answer,d.sources||[],d.report_assessment,d.report_employee_name);}
+    }catch(err){
+      if(owner===session&&serial===assistantSeq&&err.name!=='AbortError'){
+        appendMessage('error',err.message);
+        // Preserve the typed message for an intentional retry, never auto-resend.
+        if(!node('assistant-question').value)node('assistant-question').value=question;
+      }
+    }finally{status.remove();if(owner===session&&serial===assistantSeq){assistantBusy=false;assistantAbort=null;syncAssistantInput();}}
   }
   node('records-assistant-toggle').addEventListener('click',()=>node('records-assistant').hidden?openAssistant():closeAssistant());
   node('assistant-close').addEventListener('click',closeAssistant);
+  node('assistant-new').addEventListener('click',()=>newAssistantChat());
+  node('assistant-question').addEventListener('input',syncAssistantInput);
+  node('assistant-question').addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!node('assistant-send').disabled)node('assistant-form').requestSubmit();}
+  });
   node('assistant-form').addEventListener('submit',ask);
   function captureNavigation(){
     if(!node('offset-dialog').open||offsetCode!==selectedEmployee)return null;

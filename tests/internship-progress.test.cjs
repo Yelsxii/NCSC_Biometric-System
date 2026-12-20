@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=31-restore-offset-navigation/);
-  assert.match(html,/attendance-insights\.js\?v=31-restore-offset-navigation/);
+  assert.match(html,/attendance-insights\.css\?v=32-biometric-conversational-ai/);
+  assert.match(html,/attendance-insights\.js\?v=32-biometric-conversational-ai/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -376,4 +376,51 @@ test('offset update preview uses the shared document secondary action style',()=
   assert.match(previewStyles,/#offset-report-print,#offset-preview-refresh\)\{background:#e2ebfa;color:#284e96;border:0\}/);
   assert.match(previewStyles,/#offset-report-print,#offset-preview-refresh\):not\(:disabled\):is\(:hover,:focus-visible\)/);
   assert.match(previewStyles,/#offset-report-print,#offset-preview-refresh\):disabled/);
+});
+
+test('biometric advanced settings and diagnostics are always visible and the code table has bounded internal scrolling',()=>{
+  const start=html.indexOf('data-view="staff"');const staff=html.slice(start,html.indexOf('</main>',start));
+  assert.match(staff,/<section class="panel biometric-advanced" id="biometric-advanced"/);
+  assert.match(staff,/<section class="connection-details" id="connection-details"/);
+  assert.doesNotMatch(staff,/<summary>Advanced settings|<summary>Connection diagnostics/);
+  for(const id of ['code-rows','lan-ip','lan-port','lan-sync','lan-connector','lan-total-records','lan-probe-status','lan-last-sync','lan-new-records','lan-sync-result','probe-lan','sync-connector','open-user-import'])
+    assert.equal((staff.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id+' retained once');
+  assert.match(styles,/\.biometric-advanced-grid\{display:grid;grid-template-columns:/);
+  assert.match(styles,/#device-code-panel \.table-wrap\{max-height:clamp/);
+});
+
+test('assistant sends conversational turns with no employee or date form and keeps the conversation ID',async()=>{
+  const nodes=new Map(),requests=[];
+  function element(){
+    return {value:'',hidden:true,disabled:false,children:[],dataset:{},listeners:{},
+      addEventListener(e,f){this.listeners[e]=f;},setAttribute(){},focus(){},append(...items){for(const item of items){item.parent=this;this.children.push(item);}},
+      remove(){if(this.parent)this.parent.children=this.parent.children.filter(el=>el!==this);},replaceChildren(...items){this.children=[];this.append(...items);},
+      querySelector(selector){return this.children.find(child=>'.'+child.className===selector)||null;}};
+  }
+  const node=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
+  const context={document:{getElementById:node,querySelectorAll:()=>[],createElement:()=>element(),createTextNode:text=>({textContent:text})},
+    window:{},session:{role:'admin'},currentPage:'profiles',selectedEmployee:null,AbortController,
+    setTextIfChanged:(el,text)=>{el.textContent=text;},
+    api:async(url,options)=>{requests.push({url,payload:options?.body?JSON.parse(options.body):null});return url.endsWith('/status')?{available:true,authorized:true}:{answer:'This is an AI-generated answer.',conversation_id:'qa-chat'};},
+    esc:String};
+  vm.runInNewContext(source,context);
+  node('records-assistant').hidden=true;
+  await node('records-assistant-toggle').listeners.click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(node('assistant-status').textContent,'AI enabled');
+  node('assistant-question').value='What is a noun?';node('assistant-question').listeners.input();
+  await node('assistant-form').listeners.submit({preventDefault(){}});
+  assert.equal(requests[1].url,'/api/records-assistant/chat');
+  assert.equal(requests[1].payload.message,'What is a noun?');
+  assert.equal(requests[1].payload.conversation_id,null);
+  assert.equal(requests[1].payload.context_employee_code,null);
+  node('assistant-question').value='Give me an example.';node('assistant-question').listeners.input();
+  await node('assistant-form').listeners.submit({preventDefault(){}});
+  assert.equal(requests[2].payload.conversation_id,'qa-chat');
+  node('assistant-new').listeners.click();
+  node('assistant-question').value='A new question';node('assistant-question').listeners.input();
+  await node('assistant-form').listeners.submit({preventDefault(){}});
+  assert.equal(requests[3].payload.conversation_id,null);
+  const panel=html.slice(html.indexOf('<aside id="records-assistant"'),html.indexOf('</aside>',html.indexOf('<aside id="records-assistant"')));
+  assert.doesNotMatch(panel,/<select|type="date"|assistant-remote|assistant-offset-hours/);
 });

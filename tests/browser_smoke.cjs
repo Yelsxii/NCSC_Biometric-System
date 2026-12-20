@@ -1068,8 +1068,8 @@ uvicorn.run('app.main:app',host='127.0.0.1',port=int(os.environ['QA_PORT']),log_
     assert.equal(await page.locator('#staff-form').count(),0);
     assert.equal(await page.locator('#open-user-import').isVisible(),false,'Manual roster fallback is hidden in collapsed diagnostics');
     await page.screenshot({path:join(root,'docs/users-codes-preview.png'),animations:'disabled'});
-    await page.locator('#biometric-advanced > summary').click();
-    await page.locator('#connection-details summary').click();
+    assert.equal(await page.locator('#biometric-advanced').isVisible(),true,'Advanced settings are already visible');
+    assert.equal(await page.locator('#connection-details').isVisible(),true,'Diagnostics no longer require a dropdown');
     assert.equal(await page.locator('#open-user-import').isVisible(),true,'Manual roster fallback remains available to authorized HR');
     await page.locator('#lan-sync').filter({hasText:/Off · Manual reads available/}).waitFor();
     assert.equal(await page.locator('#lan-ip').textContent(),'192.168.254.201');
