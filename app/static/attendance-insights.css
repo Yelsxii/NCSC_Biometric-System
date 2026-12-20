@@ -99,19 +99,19 @@
   align-items:center;align-self:stretch;gap:14px;flex:0 0 auto;min-width:0;max-width:100%;margin:0;
   /* A full-height colored segment, flush to the top, bottom and left edges. */
   padding:6px 12px 6px 10px;border-radius:8px 7px 7px 8px;
-  box-sizing:border-box;background:#d5e5fb;box-shadow:none
+  box-sizing:border-box;background:#436da6;box-shadow:none
 }
 .intern-values>div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
-.intern-values small{display:block;color:#354d72;font-size:10.5px;line-height:1.2;white-space:nowrap}
+.intern-values small{display:block;color:#f5f8ff;font-size:10.5px;line-height:1.2;white-space:nowrap}
 .intern-values strong{
-  display:block;color:#183761;font-size:14px;line-height:1.2;
+  display:block;color:#ffffff;font-size:14px;line-height:1.2;
   font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums
 }
 .insight-positive{color:#098760!important}
 .insight-blue{color:#285fb2!important}
 .insight-danger{color:#b22e54!important}
-.intern-values .insight-positive{color:#075d48!important}
-.intern-values .insight-blue{color:#234e95!important}
+.intern-values .insight-positive{color:#e6fff3!important}
+.intern-values .insight-blue{color:#ffffff!important}
 .intern-values .intern-unit{display:inline;font:inherit;color:inherit}
 .intern-estimate{
   display:flex;flex-direction:column;justify-content:center;gap:2px;
