@@ -124,8 +124,10 @@
       '<div><small>Requested offset</small><strong>'+mins(data.policy.requested_minutes)+'</strong></div>';
     const verdict=node('offset-verdict');
     verdict.dataset.tone=diff>=0?'positive':'negative';
-    verdict.innerHTML='<strong>'+(diff>=0?'Sufficient overtime':'Insufficient overtime')+'</strong>'+
-      '<span>'+mins(diff)+(diff>=0?' remaining':' short')+'</span>';
+    const days=data.records.length;
+    const reason=days===0?'No verified workdays meet both minimums.':days===1?'1 verified workday meets both minimums.':days+' verified workdays meet both minimums.';
+    verdict.innerHTML='<div class="offset-verdict-main"><strong>'+(diff>=0?'Sufficient overtime':'Insufficient overtime')+'</strong>'+
+      '<span>'+mins(diff)+(diff>=0?' remaining':' short')+'</span></div><p>'+reason+'</p>';
     set('offset-credit-status', data.available_minutes>0
       ? 'Approved balance: '+mins(data.available_minutes)+(data.sufficient_approved?' · Covers request':' · Insufficient')
       : 'No available approved credits.'+(diff>=0?' HR approval required.':''));

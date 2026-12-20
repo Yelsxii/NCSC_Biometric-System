@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=21-compact-offset-verdict/);
-  assert.match(html,/attendance-insights\.js\?v=21-compact-offset-verdict/);
+  assert.match(html,/attendance-insights\.css\?v=22-offset-verdict-back/);
+  assert.match(html,/attendance-insights\.js\?v=22-offset-verdict-back/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -196,8 +196,10 @@ test('offset results have two headline totals, verdict, one primary report actio
   assert.doesNotMatch(offset,/Qualifying overtime records|id="offset-records"|id="offset-prepared"|Download Word|Download PDF/);
   assert.match(offset,/<details id="offset-management"[^>]*hidden>/);
   assert.match(offset,/id="offset-preview" hidden>Preview report/);
-  assert.match(offset,/id="offset-edit" aria-label="Back to assessment" hidden>Back/);
-  assert.ok(offset.indexOf('id="offset-edit"')<offset.indexOf('class="app-dialog-body'));
+  assert.match(offset,/id="offset-edit" aria-label="Back to assessment" hidden>[\s\S]*?<\/svg>Back<\/button>/);
+  assert.ok(offset.indexOf('id="offset-edit"')>offset.indexOf('class="app-dialog-footer"'));
+  assert.ok(offset.indexOf('id="offset-edit"')<offset.indexOf('class="offset-footer-actions"'));
+  assert.doesNotMatch(offset,/offset-header-actions/);
   assert.match(offset,/id="offset-verdict"[^>]*role="status"/);
   const render=source.slice(source.indexOf('function renderAssessment'),source.indexOf('function syncActionButtons'));
   assert.equal((render.match(/<small>/g)||[]).length,2);
@@ -236,6 +238,7 @@ test('assessment click renders two totals and a clear verdict then permits editi
   assert.equal(node('offset-management').hidden,true);
   assert.match(node('offset-verdict').innerHTML,/Insufficient overtime<\/strong><span>8h 00m short/);
   assert.equal(node('offset-verdict').dataset.tone,'negative');
+  assert.match(node('offset-verdict').innerHTML,/No verified workdays meet both minimums/);
   assert.equal(node('offset-credit-status').textContent,'No available approved credits.');
   assert.doesNotMatch(node('offset-summary').innerHTML,/Approved credits|Reserved/);
   node('offset-edit').listeners.click();
@@ -243,10 +246,11 @@ test('assessment click renders two totals and a clear verdict then permits editi
   assert.equal(node('offset-form').hidden,false);
   assert.equal(node('offset-preview').hidden,true);
   assert.equal(node('offset-hours').value,8);
-  Object.assign(result,{recorded_minutes:528,remaining_assessment_minutes:48,sufficient_assessment:true});
+  Object.assign(result,{recorded_minutes:528,remaining_assessment_minutes:48,sufficient_assessment:true,records:[{},{}]});
   node('offset-form').listeners.submit({preventDefault(){}});
   await new Promise(resolve=>setImmediate(resolve));
   assert.match(node('offset-verdict').innerHTML,/Sufficient overtime<\/strong><span>0h 48m remaining/);
   assert.equal(node('offset-verdict').dataset.tone,'positive');
+  assert.match(node('offset-verdict').innerHTML,/2 verified workdays meet both minimums/);
   assert.match(node('offset-credit-status').textContent,/HR approval required/);
 });
