@@ -274,7 +274,7 @@
   // General AI chat. Server owns the conversation and executes any records tools locally.
   function syncAssistantInput(){
     const input=node('assistant-question');
-    if(input.style){input.style.height='auto';input.style.height=Math.min(132,Math.max(28,input.scrollHeight))+'px';}
+    if(input.style){input.style.height='auto';input.style.height=Math.min(132,Math.max(24,input.scrollHeight))+'px';}
     node('assistant-send').disabled=!assistantAvailable||assistantBusy||!input.value.trim();
   }
   function assistantGreeting(){
@@ -375,7 +375,7 @@
         unauthorized:['Administrator access required','ARIA is available to authorized administrators only.']
       };
       const state=states[data.state]||states[data.authorized?'disabled':'unauthorized'];
-      setAssistantStatus(assistantAvailable?'Local AI ready':state[0],assistantAvailable?'ready':'warn');
+      setAssistantStatus(assistantAvailable?'':state[0],assistantAvailable?'ready':'warn');
       node('assistant-messages').querySelector('.assistant-connection')?.remove();
       if(!assistantAvailable){
         const help=document.createElement('p');help.className='assistant-connection';help.textContent=state[1];node('assistant-messages').append(help);

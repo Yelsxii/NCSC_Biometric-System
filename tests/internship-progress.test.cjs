@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=35-aria-personality/);
-  assert.match(html,/attendance-insights\.js\?v=35-aria-personality/);
+  assert.match(html,/attendance-insights\.css\?v=36-aria-lettermark/);
+  assert.match(html,/attendance-insights\.js\?v=36-aria-lettermark/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -416,7 +416,7 @@ test('assistant sends conversational turns with no employee or date form and kee
   connection={available:true,authorized:true,state:'ready',model:'qwen3:1.7b'};
   await node('records-assistant-toggle').listeners.click();
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(node('assistant-status').textContent,'Local AI ready');
+  assert.equal(node('assistant-status').textContent,'');
   assert.equal(node('assistant-messages').querySelector('.assistant-connection'),null);
   node('assistant-question').value='What is a noun?';node('assistant-question').listeners.input();
   await node('assistant-form').listeners.submit({preventDefault(){}});
@@ -452,4 +452,12 @@ test('assistant sends conversational turns with no employee or date form and kee
   assert.match(panel,/Message ARIA/);
   assert.match(panel,/aria-mark aria-avatar/);
   assert.doesNotMatch(panel,/M12 5v14M5 12h14/);
+});
+
+test('ARIA uses a single rounded-square launcher, a compact composer and no ready badge',()=>{
+  assert.match(styles,/#records-assistant-toggle\{[^}]*padding:0;[^}]*border-radius:14px;background:#2853a5/);
+  assert.match(styles,/#records-assistant-toggle \.aria-avatar\{[^}]*background:transparent/);
+  assert.match(styles,/#records-assistant \.assistant-compose\{[^}]*min-height:44px/);
+  assert.match(styles,/#assistant-status:empty,#assistant-status\[data-tone=ready\]\{display:none\}/);
+  assert.doesNotMatch(source,/Local AI ready/);
 });
