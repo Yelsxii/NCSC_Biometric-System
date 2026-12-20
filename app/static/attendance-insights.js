@@ -119,13 +119,20 @@
   function renderAssessment(data){
     result=data;showOffsetView(true);
     node('offset-management').hidden=session.role!=='admin'||(!data.records.length&&!data.history.length&&!data.approved_minutes);
-    const diff=data.remaining_assessment_minutes,approvedDiff=data.remaining_approved_minutes;
+    const diff=data.remaining_assessment_minutes;
     node('offset-summary').innerHTML='<div><small>Qualifying overtime</small><strong>'+mins(data.recorded_minutes)+'</strong></div>'+
-      '<div><small>Proposed offset</small><strong>'+mins(data.policy.requested_minutes)+'</strong></div>'+
-      '<div><small>'+(diff>=0?'Assessment remaining':'Assessment shortage')+'</small><strong class="'+(diff>=0?'insight-positive':'insight-danger')+'">'+mins(diff)+'</strong></div>'+
-      '<div><small>Approved credits</small><strong>'+mins(data.approved_minutes)+'</strong></div>'+
-      '<div><small>Reserved / used</small><strong>'+mins(data.reserved_minutes)+' / '+mins(data.used_minutes)+'</strong></div>'+
-      '<div><small>Available approved balance</small><strong class="'+(approvedDiff>=0?'insight-positive':'insight-danger')+'">'+mins(data.available_minutes)+'</strong></div>';
+      '<div><small>Requested offset</small><strong>'+mins(data.policy.requested_minutes)+'</strong></div>';
+    const verdict=node('offset-verdict');
+    verdict.dataset.tone=diff>=0?'positive':'negative';
+    verdict.innerHTML='<strong>'+(diff>=0?'Sufficient overtime':'Insufficient overtime')+'</strong>'+
+      '<span>'+mins(diff)+(diff>=0?' remaining':' short')+'</span>';
+    set('offset-credit-status', data.available_minutes>0
+      ? 'Approved balance: '+mins(data.available_minutes)+(data.sufficient_approved?' · Covers request':' · Insufficient')
+      : 'No available approved credits.'+(diff>=0?' HR approval required.':''));
+    node('offset-ledger-totals').innerHTML='<span>Approved: <strong>'+mins(data.approved_minutes)+'</strong></span>'+
+      '<span>Reserved: <strong>'+mins(data.reserved_minutes)+'</strong></span>'+
+      '<span>Used: <strong>'+mins(data.used_minutes)+'</strong></span>'+
+      '<span>Available: <strong>'+mins(data.available_minutes)+'</strong></span>';
     set('offset-held',data.held_dates.length+' date(s) with evidence held for review. '+(data.stale_minutes?mins(data.stale_minutes)+' approved credit held from new reservations due to changed evidence or criteria. ':'')+(data.sufficient_approved?'Approved available balance can cover the proposed offset.':'Approved available balance does not cover the proposed offset.'));
     setHtmlIfChanged(node('offset-history'),data.history.length?data.history.map(t=>'<tr><td>'+esc(t.offset_date)+'</td><td>'+mins(t.minutes)+'</td><td><span class="offset-state" data-state="'+esc(t.state)+'">'+esc(t.state)+'</span></td><td>'+esc(t.reference)+(t.decision_reference?'<small class="offset-logout">'+esc(t.decision_reference)+'</small>':'')+'</td><td>'+(session.role==='admin'&&t.state==='reserved'?'<button class="button outline" data-offset-decision="used" data-offset-id="'+t.id+'" type="button" '+(t.offset_date>dateNow()?'disabled':'')+'>Mark used</button> <button class="button outline" data-offset-decision="released" data-offset-id="'+t.id+'" type="button">Release</button>':'—')+'</td></tr>').join(''):'<tr><td colspan="5" class="table-empty">No recorded offsets.</td></tr>');
     syncActionButtons();

@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=20-offset-summary-report/);
-  assert.match(html,/attendance-insights\.js\?v=20-offset-summary-report/);
+  assert.match(html,/attendance-insights\.css\?v=21-compact-offset-verdict/);
+  assert.match(html,/attendance-insights\.js\?v=21-compact-offset-verdict/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -191,14 +191,18 @@ test('offset assessment stays compact with a single concise criteria note',()=>{
   assert.match(offset,/Reserve only approved, unused credits/);
 });
 
-test('offset results have six totals, one primary report action and optional management',()=>{
+test('offset results have two headline totals, verdict, one primary report action and optional management',()=>{
   const offset=html.slice(html.indexOf('<dialog id="offset-dialog"'),html.indexOf('<dialog id="offset-report-dialog"'));
   assert.doesNotMatch(offset,/Qualifying overtime records|id="offset-records"|id="offset-prepared"|Download Word|Download PDF/);
   assert.match(offset,/<details id="offset-management"[^>]*hidden>/);
   assert.match(offset,/id="offset-preview" hidden>Preview report/);
-  assert.match(offset,/id="offset-edit" hidden>Edit assessment/);
+  assert.match(offset,/id="offset-edit" aria-label="Edit assessment" hidden>Edit/);
+  assert.ok(offset.indexOf('id="offset-edit"')<offset.indexOf('class="app-dialog-body'));
+  assert.match(offset,/id="offset-verdict"[^>]*role="status"/);
   const render=source.slice(source.indexOf('function renderAssessment'),source.indexOf('function syncActionButtons'));
-  assert.equal((render.match(/<small>/g)||[]).length,6);
+  assert.equal((render.match(/<small>/g)||[]).length,2);
+  assert.match(render,/Sufficient overtime.*Insufficient overtime/);
+  assert.match(styles,/#offset-dialog:has\(#offset-results:not\(\[hidden\]\)\)\{width:min\(420px,/);
   assert.match(render,/showOffsetView\(true\)/);
   assert.match(source,/node\('offset-form'\)\.hidden=assessed/);
   assert.match(source,/node\('offset-preview'\)\.hidden=!assessed/);
@@ -206,7 +210,7 @@ test('offset results have six totals, one primary report action and optional man
   assert.match(html,/id="offset-docx">Download Word/);
 });
 
-test('assessment click renders only the six totals then permits editing the same criteria',async()=>{
+test('assessment click renders two totals and a clear verdict then permits editing the same criteria',async()=>{
   const nodes=new Map();
   const node=id=>{
     if(!nodes.has(id))nodes.set(id,{hidden:false,open:false,value:'',listeners:{},dataset:{},
@@ -230,10 +234,19 @@ test('assessment click renders only the six totals then permits editing the same
   assert.equal(node('offset-form').hidden,true);
   assert.equal(node('offset-preview').hidden,false);
   assert.equal(node('offset-management').hidden,true);
-  assert.match(node('offset-summary').innerHTML,/Assessment shortage<\/small><strong class="insight-danger">8h 00m/);
+  assert.match(node('offset-verdict').innerHTML,/Insufficient overtime<\/strong><span>8h 00m short/);
+  assert.equal(node('offset-verdict').dataset.tone,'negative');
+  assert.equal(node('offset-credit-status').textContent,'No available approved credits.');
+  assert.doesNotMatch(node('offset-summary').innerHTML,/Approved credits|Reserved/);
   node('offset-edit').listeners.click();
   assert.equal(node('offset-results').hidden,true);
   assert.equal(node('offset-form').hidden,false);
   assert.equal(node('offset-preview').hidden,true);
   assert.equal(node('offset-hours').value,8);
+  Object.assign(result,{recorded_minutes:528,remaining_assessment_minutes:48,sufficient_assessment:true});
+  node('offset-form').listeners.submit({preventDefault(){}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(node('offset-verdict').innerHTML,/Sufficient overtime<\/strong><span>0h 48m remaining/);
+  assert.equal(node('offset-verdict').dataset.tone,'positive');
+  assert.match(node('offset-credit-status').textContent,/HR approval required/);
 });
