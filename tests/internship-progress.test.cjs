@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=40-aria-floating/);
-  assert.match(html,/attendance-insights\.js\?v=40-aria-floating/);
+  assert.match(html,/attendance-insights\.css\?v=41-aria-floating-glints/);
+  assert.match(html,/attendance-insights\.js\?v=41-aria-floating-glints/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -472,4 +472,11 @@ test('ARIA is inset and gently floats without a quick field; reduced motion is r
   assert.match(styles,/#records-assistant-toggle\{[^}]*right:42px;bottom:40px[^}]*width:56px;height:56px[^}]*animation:aria-float 3\.2s ease-in-out infinite/);
   assert.match(styles,/@keyframes aria-float\{0%,100%\{transform:translateY\(0\)\}50%\{transform:translateY\(-6px\)\}\}/);
   assert.match(styles,/prefers-reduced-motion:reduce[^\n]*#records-assistant-toggle\{animation:none;transition:none;transform:none\}/);
+});
+
+test('ARIA adds subtle, noninteractive glints and respects reduced motion',()=>{
+  assert.match(styles,/#records-assistant-toggle::before,#records-assistant-toggle::after\{[^}]*pointer-events:none;[^}]*clip-path:polygon/);
+  assert.match(styles,/#records-assistant-toggle::before\{[^}]*animation:aria-glint 3\.6s ease-in-out infinite/);
+  assert.match(styles,/#records-assistant-toggle::after\{[^}]*animation:aria-glint 4\.4s ease-in-out -1\.8s infinite reverse/);
+  assert.match(styles,/prefers-reduced-motion:reduce[^\n]*#records-assistant-toggle::before,#records-assistant-toggle::after\{animation:none/);
 });
