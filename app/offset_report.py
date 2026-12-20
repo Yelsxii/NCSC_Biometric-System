@@ -20,6 +20,17 @@ def duration(value):
     return "—" if value is None else minutes_label(value)
 
 
+def duration_words(value):
+    """Spell out durations in formal findings, keeping table values compact."""
+    hours, minutes = divmod(value, 60)
+    parts = []
+    if hours:
+        parts.append(f"{hours} hour" + ("s" if hours != 1 else ""))
+    if minutes or not hours:
+        parts.append(f"{minutes} minute" + ("s" if minutes != 1 else ""))
+    return " and ".join(parts)
+
+
 def date_label(value, short=False):
     value = dt.date.fromisoformat(str(value))
     return f"{value.day} {value.strftime('%b' if short else '%B')} {value.year}"
@@ -52,18 +63,24 @@ def report_content(data):
     balance = [["Particulars", "Hours / Minutes"],
         ["Total qualifying overtime", duration(data["recorded_minutes"])],
         [f'Less: Proposed offset on {date_label(policy["offset_date"])}', duration(policy["requested_minutes"])],
-        ["Remaining overtime" if remaining >= 0 else "Overtime shortage", duration(abs(remaining))],
-        ["Approved credits", duration(data["approved_minutes"])],
-        ["Reserved / used", f'{duration(data["reserved_minutes"])} / {duration(data["used_minutes"])}'],
-        ["Available approved balance", duration(data["available_minutes"])]]
-    findings = [
-        f'{len(data["records"])} qualifying day(s): minimum {duration(policy["min_rendered_minutes"])} rendered and {duration(policy["min_after_minutes"])} after scheduled logout.',
-        f'Qualifying overtime is {"sufficient" if data["sufficient_assessment"] else "insufficient"} for the proposed offset; approved available credit is {"sufficient" if data["sufficient_approved"] else "insufficient"}. HR approval required; report does not authorize the offset.',
-    ]
-    if data["held_dates"]:
-        findings.append(f'{len(data["held_dates"])} day(s) excluded pending attendance verification.')
-    if data["stale_minutes"]:
-        findings.append(f'{duration(data["stale_minutes"])} in prior approved credits held due to changed evidence or criteria.')
+        ["Remaining overtime" if remaining >= 0 else "Overtime shortage", duration(abs(remaining))]]
+    count = len(data["records"])
+    days = f'{count} workday' + ('s' if count != 1 else '') if count else "no workdays"
+    rendered = duration_words(policy["min_rendered_minutes"])
+    overtime = duration_words(policy["min_after_minutes"])
+    first = (f'Based on the available complete attendance records, {days} met the selected criteria '
+             f'of at least {rendered} of rendered work and {overtime} of overtime after the scheduled time-out.')
+    recorded = duration_words(data["recorded_minutes"])
+    requested = duration_words(policy["requested_minutes"])
+    offset_day = date_label(policy["offset_date"])
+    if remaining >= 0:
+        second = (f'The recorded qualifying overtime of {recorded} is sufficient to cover the proposed offset '
+                  f'of {requested} on {offset_day}, subject to HR approval.')
+        second += (f' A balance of {duration_words(remaining)} remains.' if remaining else ' No qualifying overtime remains after the proposed offset.')
+    else:
+        second = (f'The recorded qualifying overtime of {recorded} is insufficient to cover the proposed offset '
+                  f'of {requested} on {offset_day}. An additional {duration_words(-remaining)} of qualifying overtime is required.')
+    findings = [first, second]
     return identity, rows, balance, findings
 
 
@@ -126,12 +143,15 @@ def pdf_report(data, prepared="", reviewed=""):
     story.extend(para(x,letterhead) for x in HEADER)
     story.extend([Spacer(1,10),para(TITLE,title),Spacer(1,9),table(identity,0),Spacer(1,10),
         para("Table 1. Qualifying overtime records",heading),Spacer(1,4),table(rows,1),
-        Spacer(1,10),para("Table 2. Proposed offset computation",heading),Spacer(1,4),table(balance,2),
+        Spacer(1,10),KeepTogether([para("Table 2. Proposed offset computation",heading),Spacer(1,4),table(balance,2)]),
         Spacer(1,10),para("FINDINGS",heading)])
     for i, line in enumerate(findings,1):
         story.extend([para(f"{i}. {line}"),Spacer(1,4)])
-    story.append(KeepTogether([Spacer(1,12),para("Prepared by: "+(prepared or "________________________")),
-        Spacer(1,12),para("Reviewed by: "+(reviewed or "________________________"))]))
+    # Three normal body-line spaces before each signatory, with the name in bold.
+    def signature(label, value):
+        return Paragraph(escape(label)+ ' <font name="'+bold+'">'+escape(value or "________________________")+'</font>', style)
+    story.append(KeepTogether([Spacer(1,36),signature("Prepared by:",prepared),
+        Spacer(1,36),signature("Reviewed by:",reviewed)]))
     SimpleDocTemplate(out, pagesize=A4, leftMargin=.75*inch, rightMargin=.75*inch,
         topMargin=.55*inch, bottomMargin=.75*inch, title=TITLE, invariant=1).build(story)
     return out.getvalue()
@@ -199,6 +219,8 @@ def docx_report(data, prepared="", reviewed=""):
                 cell.width = Inches(COLUMN_INCHES[index][j])
                 cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
                 p = cell.paragraphs[0]; p.paragraph_format.space_before = Pt(2); p.paragraph_format.space_after = Pt(2)
+                if index == 2 and i < len(items)-1:
+                    p.paragraph_format.keep_with_next = True
                 if index == 1 or (index == 2 and (i == 0 or j == 1)):
                     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 run = p.add_run(str(value or "")); run.font.name = FONT_NAME; run.font.size = Pt(10)
@@ -216,6 +238,11 @@ def docx_report(data, prepared="", reviewed=""):
     heading("FINDINGS")
     for i, line in enumerate(findings,1):
         doc.add_paragraph(f"{i}. {line}")
-    doc.add_paragraph("Prepared by: "+(prepared or "________________________"))
-    doc.add_paragraph("Reviewed by: "+(reviewed or "________________________"))
+    for index, (label, value) in enumerate((("Prepared by:", prepared), ("Reviewed by:", reviewed))):
+        p = doc.add_paragraph()
+        p.paragraph_format.space_before = Pt(36)
+        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.keep_with_next = index == 0
+        p.add_run(label+" ")
+        p.add_run(value or "________________________").bold = True
     out = BytesIO(); doc.save(out); return out.getvalue()

@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=26-shared-offset-document/);
-  assert.match(html,/attendance-insights\.js\?v=26-shared-offset-document/);
+  assert.match(html,/attendance-insights\.css\?v=27-formal-offset-report/);
+  assert.match(html,/attendance-insights\.js\?v=27-formal-offset-report/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -210,14 +210,15 @@ test('offset results have totals, verdict, qualifying dates and one primary repo
   assert.match(source,/node\('offset-preview'\)\.hidden=!assessed/);
   assert.match(source,/node\('offset-qualifying'\)\.hidden=!days/);
   assert.doesNotMatch(source,/recordOffset\(|decideOffset\(/);
-  assert.match(html,/id="offset-docx">Download Word/);
+  assert.match(html,/id="offset-download-format"/);
+  assert.doesNotMatch(html,/id="offset-docx"/);
 });
 
 test('assessment click renders two totals and a clear verdict then permits editing the same criteria',async()=>{
   const nodes=new Map();
   const node=id=>{
     if(!nodes.has(id))nodes.set(id,{hidden:false,open:false,value:'',listeners:{},dataset:{},
-      addEventListener(e,f){this.listeners[e]=f;},showModal(){this.open=true;},reportValidity(){return true;},focus(){}});
+      addEventListener(e,f){this.listeners[e]=f;},setAttribute(){},showModal(){this.open=true;},reportValidity(){return true;},focus(){}});
     return nodes.get(id);
   };
   node('detail-month').value='2026-12';
@@ -314,6 +315,11 @@ test('offset report opens the shared viewer, loads all pages, and gates export a
   assert.equal(node('offset-report-zoom-value').textContent,'75%');
   assert.equal(node('offset-preview-download').disabled,false);
   assert.equal(node('offset-report-print').disabled,false);
+  assert.equal(node('offset-download-format').value,'pdf');
+  assert.equal(node('offset-download-label').textContent,'Download PDF');
+  node('offset-download-format').value='docx';
+  node('offset-download-format').listeners.change();
+  assert.equal(node('offset-download-label').textContent,'Download Word');
   node('offset-prepared').value='QA preparer';
   node('offset-prepared').listeners.input();
   assert.equal(node('offset-preview-download').disabled,true);
@@ -326,4 +332,12 @@ test('offset report opens the shared viewer, loads all pages, and gates export a
   node('offset-report-dialog').listeners.close();
   assert.equal(node('offset-report-pages').children.length,0);
   assert.equal(node('offset-preview-download').disabled,true);
+});
+
+test('offset signatories are visible and one shared download action supports PDF or Word',()=>{
+  const dialog=html.slice(html.indexOf('<dialog id="offset-report-dialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="offset-report-dialog"')));
+  assert.doesNotMatch(dialog,/<details[^>]*offset-report-options|id="offset-docx"/);
+  assert.match(dialog,/class="offset-signatory-fields"[\s\S]*?id="offset-prepared"[\s\S]*?id="offset-reviewed"/);
+  assert.match(dialog,/id="offset-download-format"><option value="pdf">PDF<\/option><option value="docx">Word<\/option>/);
+  assert.match(source,/node\('offset-download-format'\)\.value==='docx'\)void exportOffsetReport\('docx'\)/);
 });

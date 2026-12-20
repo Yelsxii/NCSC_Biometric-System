@@ -14,7 +14,7 @@ from app.attendance_insights import (
     decide_offset, internship_progress, qualifying_record, read_days, record_action,
     revision, save_internship,
 )
-from app.offset_report import pdf_report, docx_report, pdf_fonts, report_preview
+from app.offset_report import pdf_report, docx_report, pdf_fonts, report_preview, report_content
 from app.profiles import RegistrationInput, ProfileUpdateInput, save_profile, get_profile, suggest_device_alias
 from app.records_assistant import AssistantInput, answer
 
@@ -145,7 +145,14 @@ class InsightsTests(unittest.TestCase):
         self.assertEqual(len(pdf.pages),1)
         self.assertAlmostEqual(float(pdf.pages[0].mediabox.width),595.28,places=1)
         self.assertIn("7:27 AM",text)
-        self.assertIn("Available approved balance",text)
+        self.assertNotIn("Available approved balance",text)
+        self.assertNotIn("Approved credits",text)
+        self.assertNotIn("excluded pending",text)
+        self.assertIn("48 minutes remains"," ".join(text.split()))
+        identity, rows, balance, findings=report_content(data)
+        self.assertEqual(len(balance),4)
+        self.assertEqual(len(findings),2)
+        self.assertTrue(all(";" not in line and "verification" not in line for line in findings))
         doc=Document(io.BytesIO(docx_report(data,"QA","HR")))
         self.assertTrue(any("OVERTIME AND OFFSET ASSESSMENT REPORT" in p.text for p in doc.paragraphs))
         self.assertTrue(any("8h 48m" in c.text for t in doc.tables for r in t.rows for c in r.cells))
@@ -154,7 +161,12 @@ class InsightsTests(unittest.TestCase):
         self.assertEqual([len(t.columns) for t in doc.tables],[2,6,2])
         self.assertEqual(doc.tables[1].cell(1,1).text,"7:27 AM\n12:00 PM")
         self.assertEqual(doc.tables[1].rows[-1].cells[0].text,"Total")
-        self.assertEqual(doc.tables[2].rows[-1].cells[0].text,"Available approved balance")
+        self.assertEqual(doc.tables[2].rows[-1].cells[0].text,"Remaining overtime")
+        self.assertEqual(len(doc.tables[2].rows),4)
+        signatures=[p for p in doc.paragraphs if p.text.startswith(("Prepared by:", "Reviewed by:"))]
+        self.assertEqual(len(signatures),2)
+        self.assertTrue(all(p.paragraph_format.space_before.pt==36 for p in signatures))
+        self.assertTrue(all(p.runs[-1].bold for p in signatures))
         self.assertTrue(doc.tables[1].cell(0,0).paragraphs[0].runs[0].bold)
         self.assertEqual(doc.tables[1].cell(1,1).paragraphs[0].runs[0].font.name,"Century Gothic")
         payload=AssistantInput(question="May sapat bang overtime para sa offset?",employee_code="025",start_date="2026-10-22",end_date="2026-10-24",offset_date="2026-12-19")

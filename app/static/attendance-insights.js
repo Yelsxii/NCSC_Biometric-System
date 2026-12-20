@@ -108,7 +108,7 @@
     node('offset-start').value=policy?.start_date||period.start;node('offset-end').value=policy?.end_date||period.end;
     node('offset-date').value=policy?.offset_date||nextDate(period.end);node('offset-hours').value=(policy?.requested_minutes||480)/60;
     node('offset-min-rendered').value=(policy?.min_rendered_minutes||600)/60;node('offset-min-after').value=(policy?.min_after_minutes||120)/60;
-    node('offset-prepared').value='';node('offset-reviewed').value='';
+    node('offset-prepared').value='';node('offset-reviewed').value='';node('offset-download-format').value='pdf';updateReportDownloadLabel();
     invalidateAssessment();
     window.NcscLeave?.refreshSharedPickers();
     if(!node('offset-dialog').open)node('offset-dialog').showModal();
@@ -157,9 +157,10 @@
   function reportControls(){
     const signs=reportSignatories(),ready=!!reportBlob&&!!reportData&&reportDialog.open;
     const current=ready&&reportRequest.prepared_by===signs.prepared_by&&reportRequest.reviewed_by===signs.reviewed_by;
-    for(const id of ['offset-report-print','offset-preview-download','offset-docx'])node(id).disabled=!current||reportBusy;
+    for(const id of ['offset-report-print','offset-preview-download'])node(id).disabled=!current||reportBusy;
     for(const id of ['offset-report-zoom-in','offset-report-zoom-out','offset-report-zoom-fit'])node(id).disabled=!ready;
     for(const id of ['offset-prepared','offset-reviewed'])node(id).disabled=reportBusy;
+    node('offset-download-format').disabled=reportBusy||!ready;
     node('offset-preview-refresh').disabled=reportBusy||current;
   }
   function reportError(message){set('offset-report-error',message||'');node('offset-report-error').hidden=!message;}
@@ -224,7 +225,7 @@
     }}finally{if(epoch===reportEpoch){reportBusy=false;reportAbort=null;reportControls();}}
   }
   async function exportOffsetReport(format){
-    if(!reportData||reportBusy||node(format==='print'?'offset-report-print':'offset-docx').disabled)return;
+    if(!reportData||reportBusy||node(format==='print'?'offset-report-print':'offset-preview-download').disabled)return;
     const epoch=reportEpoch,serial=generation,owner=session,version=reportData.version;
     reportBusy=true;reportAbort=new AbortController();reportControls();reportError('');
     if(format==='print')node('offset-report-print').setAttribute('aria-busy','true');
@@ -255,10 +256,18 @@
   node('offset-edit').addEventListener('click',()=>{generation++;invalidateAssessment();node('offset-start').focus();});
   node('offset-preview-refresh').addEventListener('click',loadOffsetReport);
   node('offset-report-retry').addEventListener('click',loadOffsetReport);
-  node('offset-docx').addEventListener('click',()=>exportOffsetReport('docx'));
   node('offset-report-print').addEventListener('click',()=>exportOffsetReport('print'));
   for(const id of ['offset-prepared','offset-reviewed'])node(id).addEventListener('input',reportControls);
-  node('offset-preview-download').addEventListener('click',()=>{if(reportBlob&&!node('offset-preview-download').disabled)download(reportBlob,'Overtime-and-Offset-Assessment.pdf');});
+  function updateReportDownloadLabel(){
+    const label=node('offset-download-format').value==='docx'?'Word':'PDF',button=node('offset-preview-download');
+    set('offset-download-label','Download '+label);button.setAttribute('aria-label','Download Overtime and Offset Assessment Report as '+label);button.title='Download '+label;
+  }
+  node('offset-download-format').addEventListener('change',updateReportDownloadLabel);
+  node('offset-preview-download').addEventListener('click',()=>{
+    if(!reportBlob||node('offset-preview-download').disabled)return;
+    if(node('offset-download-format').value==='docx')void exportOffsetReport('docx');
+    else download(reportBlob,'Overtime-and-Offset-Assessment.pdf');
+  });
   document.querySelectorAll('[data-insight-close]').forEach(b=>b.addEventListener('click',()=>{const dialog=node(b.dataset.insightClose);if(!dialog.hasAttribute('aria-busy'))dialog.close();}));
   node('offset-dialog').addEventListener('close',()=>{window.NcscLeave?.closeSharedPickers();generation++;invalidateAssessment();});
   node('offset-dialog').addEventListener('cancel',e=>{if(node('offset-dialog').hasAttribute('aria-busy'))e.preventDefault();});
