@@ -170,8 +170,16 @@
 .offset-credit-status{font-size:11px;color:#526781;margin:7px 0 0}
 .offset-ledger-totals{display:flex;flex-wrap:wrap;gap:7px 12px;font-size:11px;color:#526781}
 .offset-ledger-totals strong{color:#254975;font-variant-numeric:tabular-nums}
-#offset-dialog .app-dialog-footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#offset-dialog #offset-edit{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none;min-width:0}
+#offset-dialog .offset-heading-group{display:flex;align-items:center;gap:8px;min-width:0}
+#offset-dialog #offset-edit{display:inline-flex;align-items:center;justify-content:center;
+  width:30px;min-width:30px;height:30px;min-height:30px;padding:0;flex:0 0 30px;
+  border:0!important;border-radius:9px;background:#dce7f6;box-shadow:none;color:#234778;cursor:pointer;
+  transition:background-color .28s cubic-bezier(.4,0,.2,1),color .28s cubic-bezier(.4,0,.2,1)}
+#offset-dialog #offset-edit svg{width:20px;height:20px;flex:none;transition:transform .32s cubic-bezier(.4,0,.2,1)}
+#offset-dialog #offset-edit:is(:hover,:focus-visible){background:#315a96;color:#fff;box-shadow:none}
+#offset-dialog #offset-edit:is(:hover,:focus-visible) svg{transform:translateX(-2px)}
+#offset-dialog #offset-edit:focus-visible{outline:2px solid #7c9bd0;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#offset-dialog #offset-edit,#offset-dialog #offset-edit svg{transition:none}#offset-dialog #offset-edit:is(:hover,:focus-visible) svg{transform:none}}
 #offset-dialog .app-dialog-head>div:first-child{min-width:0}
 #offset-dialog .app-dialog-head h2{min-width:0}
 
