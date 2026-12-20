@@ -389,7 +389,7 @@
       const name=document.createElement('strong');name.textContent='ARIA';identity.append(avatar,name);article.append(identity);
     }
     article.append(renderChatText(text,type==='reply'));
-    if(sources.length){const source=document.createElement('small');source.className='assistant-source';source.textContent=(sources.length===1?'Source: ':'Sources: ')+sources.join(' · ');article.append(source);}
+    if(sources.length){const source=document.createElement('small');source.className='assistant-source';source.textContent=(sources.length===1?'Source: ':'Sources: ')+sources.map(s=>String(s).replace(/\s*[·•]\s*/g,' — ')).join('; ');article.append(source);}
     if(policy){
       const b=document.createElement('button');b.type='button';b.className='button outline';b.textContent='Open assessment / report';
       b.addEventListener('click',()=>{closeAssistant();openAssessment(policy.employee_code,person||(selectedEmployee===policy.employee_code?selectedName:'Selected employee'),policy);});

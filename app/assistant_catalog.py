@@ -22,6 +22,7 @@ from app.aria_format import date_label, date_range, quantity, table
 from app.attendance_insights import read_days, internship_progress, ledger, today, minutes_label
 
 MAX_ROWS = 10000
+MAX_DISPLAY_ROWS = 500
 
 @dataclass(frozen=True)
 class Dataset:
@@ -109,7 +110,7 @@ class SystemQuery(BaseModel):
     fields: list[str] = Field(default_factory=list,max_length=8)
     sort_by: str | None = Field(default=None,max_length=40)
     descending: bool = False
-    limit: int = Field(default=12,ge=1,le=30)
+    limit: int | None = Field(default=None,ge=1,le=500)
 
 
 def guide_text():
@@ -448,7 +449,7 @@ def execute_query(query,employee_code,start,end,user):
     scope=f"**Period:** {date_range(start,end)}" if spec.period else ""
     if query.dataset=="leave_credits":
         scope=f"**Credit year:** {end.year}"
-    heading=f"### {spec.title}"
+    heading=f"### {spec.title.replace(' · ', ' — ')}"
     if query.operation=="list":
         fields=query.fields or spec.defaults.split()
         sort=query.sort_by or ("date" if "date" in columns else None)
@@ -457,6 +458,8 @@ def execute_query(query,employee_code,start,end,user):
             known=[r for r in rows if valid(r)];unknown=[r for r in rows if not valid(r)]
             known.sort(key=lambda r:_number(r[sort]) if sort in numeric else str(r[sort]).casefold(),reverse=query.descending)
             rows=known+unknown
+        if query.limit is None and len(rows)>MAX_DISPLAY_ROWS:
+            raise HTTPException(422,f"There are {len(rows):,} matching records. A complete answer can contain up to {MAX_DISPLAY_ROWS} rows. Please narrow the date range or choose an employee.")
         visible=rows[:query.limit]
         if len(visible)==1:
             row=visible[0]
@@ -465,8 +468,10 @@ def execute_query(query,employee_code,start,end,user):
             body=table([_label(k) for k in fields], [[_format(spec,k,row.get(k)) for k in fields] for row in visible])
         else:
             body="No matching records found for the requested selection."
-        if len(rows)>query.limit:
-            body+=f"\n\nShowing {query.limit} of {len(rows)} matching records."
+        if query.limit is not None and len(rows)>query.limit:
+            body+=f"\n\nShowing the requested {query.limit} of {len(rows)} matching records."
+        elif len(rows)>1:
+            body+=f"\n\n**Total records:** {len(rows)}"
     else:
         groups={}
         for row in rows:
@@ -481,6 +486,8 @@ def execute_query(query,employee_code,start,end,user):
             val=len(group) if op=="count" else len({str(r.get(query.metric)) for r in group if r.get(query.metric) is not None}) if op=="count_distinct" else None if not nums else sum(nums) if op=="sum" else sum(nums)/len(nums) if op=="average" else min(nums) if op=="min" else max(nums)
             values.append((label,val,len(group),len(nums)))
         values=sorted((x for x in values if x[1] is not None),key=lambda x:x[1],reverse=query.descending)+[x for x in values if x[1] is None]
+        if query.limit is None and len(values)>MAX_DISPLAY_ROWS:
+            raise HTTPException(422,f"There are {len(values):,} groups. Please narrow the selection to at most {MAX_DISPLAY_ROWS} groups.")
         lines=[]
         for label,val,n,used in values[:query.limit]:
             formatted=(str(val) if query.operation in ("count","count_distinct") else _format(spec,query.metric,val))
@@ -494,8 +501,8 @@ def execute_query(query,employee_code,start,end,user):
             if len(names)==1:
                 heading+=f" — {names[0]}"
         body="\n".join(lines) or "No matching records found."
-        if len(values)>query.limit:
-            body+=f"\n\nShowing {query.limit} of {len(values)} groups."
+        if query.limit is not None and len(values)>query.limit:
+            body+=f"\n\nShowing the requested {query.limit} of {len(values)} groups."
     if spec.note and query.dataset!="directory":
         note=spec.note
         if query.dataset=="attendance":
@@ -505,4 +512,4 @@ def execute_query(query,employee_code,start,end,user):
             elif query.metric in ("rendered","undertime"):note="Incomplete or conflicting durations are excluded, not counted as zero."
             else:note="Review dates may include incomplete or conflicting attendance."
         body+="\n\n*"+note+"*"
-    return {"answer":"\n\n".join(part for part in (heading,scope,body) if part),"sources":[spec.title],"record_lookup":True}
+    return {"answer":"\n\n".join(part for part in (heading,scope,body) if part),"sources":[spec.title.replace(" · "," — ")],"record_lookup":True}

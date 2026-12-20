@@ -125,7 +125,7 @@ def read_days(code, start, end):
         start = last + dt.timedelta(days=1)
 
 
-def overtime_summary(code, start, end):
+def overtime_summary(code, start, end, include_days=False):
     """Total the resolved Employee Attendance 'Overtime earned' column.
 
     This is a DTR monitoring total, not an authorized offset or payroll credit.
@@ -136,6 +136,7 @@ def overtime_summary(code, start, end):
         raise HTTPException(422, "Choose an elapsed attendance period of at most 367 days.")
     person = employee_info(code)
     total, counted, positive, held = 0, 0, 0, []
+    daily=[]
     for day in read_days(code, start, end):
         if day.get("is_future"):
             continue
@@ -143,17 +144,24 @@ def overtime_summary(code, start, end):
         seconds = m.get("overtime_seconds")
         unresolved = not m.get("complete") or day.get("source_conflicts") or day.get("remark_issues")
         if unresolved:
-            if day.get("has_attendance_entries") or type(seconds) is int:
+            needs_review=bool(day.get("has_attendance_entries") or type(seconds) is int)
+            if needs_review:
                 held.append(day["date"])
+            if include_days:daily.append({"date":day["date"],"seconds":None,"status":"Needs review" if needs_review else "No resolved entry"})
             continue
         if type(seconds) is not int or seconds < 0:
+            if include_days:daily.append({"date":day["date"],"seconds":None,"status":"Not recorded"})
             continue
+        if include_days:daily.append({"date":day["date"],"seconds":seconds,"status":"Recorded"})
         counted += 1
         positive += seconds > 0
         total += seconds
-    return {"employee": person, "start_date": start.isoformat(), "end_date": end.isoformat(),
+    result={"employee": person, "start_date": start.isoformat(), "end_date": end.isoformat(),
             "total_seconds": total if counted else None, "counted_days": counted,
             "overtime_days": positive, "held_dates": held}
+    if include_days:
+        result["days"]=daily
+    return result
 
 
 def verified_day(day):

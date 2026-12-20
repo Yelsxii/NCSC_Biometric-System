@@ -53,6 +53,14 @@ class CatalogTests(unittest.TestCase):
             self.assertIn("| Example, Juan | December 1, 2026 | 1h 00m |",reply)
             self.assertIn("**Period:** December 1, 2026 – December 20, 2026",reply)
             self.assertNotIn("2026-12-01",reply)
+    def test_complete_list_does_not_default_to_twelve_rows(self):
+        records=[{"employee":"Example","date":(START+dt.timedelta(days=i)).isoformat(),"overtime":60} for i in range(30)]
+        with patch("app.assistant_catalog._read",return_value=records):
+            reply=self.run_query("attendance",fields=["date","overtime"])
+            self.assertEqual(sum(line.startswith("| ") for line in reply.splitlines()),32)
+            self.assertIn("**Total records:** 30",reply)
+            self.assertNotIn("Showing",reply)
+            self.assertIn("Showing the requested 10 of 30",self.run_query("attendance",fields=["date","overtime"],limit=10))
     def test_filter_nonexistent_fields_admin_and_query_limits(self):
         with self.assertRaises(HTTPException):
             self.run_query("directory",fields=["password_hash"])

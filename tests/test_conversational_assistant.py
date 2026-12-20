@@ -121,6 +121,58 @@ class ChatTests(unittest.TestCase):
             read.assert_called_with("026",dt.date(2026,11,1),dt.date(2026,11,30))
             model.assert_not_called()
 
+    def test_reported_typo_period_correction_cos_and_complete_followup(self):
+        casilla={"employee_code":"025","display_name":"Test Casilla","employment_type":"OJT"}
+        gomez={"employee_code":"026","display_name":"Test Gomez","employment_type":"OJT"}
+        cos={"employee_code":"027","display_name":"Test Contractor","employment_type":"COS"}
+        directory=[casilla,gomez,cos]
+        def total(code,start,end,include_days=False):
+            # Fictional values; every day contributes to the calculation.
+            days=[{"date":(start+dt.timedelta(days=i)).isoformat(),"seconds":60,"status":"Recorded"} for i in range((end-start).days+1)]
+            return {"employee":next(p for p in directory if p["employee_code"]==code),"start_date":start.isoformat(),"end_date":end.isoformat(),"total_seconds":60*len(days),"counted_days":len(days),"overtime_days":len(days),"held_dates":[],**({"days":days} if include_days else {})}
+        with patch("app.conversational_assistant.people",return_value=directory),patch("app.conversational_assistant.provider_reply") as model,patch("app.conversational_assistant.overtime_summary",side_effect=total) as read,patch("app.conversational_assistant.execute_query",return_value={"answer":"Test Contractor","sources":["Employees"]}) as catalog:
+            first=chat_answer(ChatInput(message="pls look if how many ovetime does casilla have from start to beginning."),USER)
+            self.assertIn("specify the overtime period",first["answer"])
+            read.assert_not_called()
+            token=first["conversation_id"]
+            second=chat_answer(ChatInput(message="i mean from november to december",conversation_id=token),USER)
+            self.assertIn("November 1, 2026 – December 20, 2026",second["answer"])
+            self.assertIn("0h 50m",second["answer"])
+            read.assert_called_with("025",dt.date(2026,11,1),dt.date(2026,12,20))
+            employees=chat_answer(ChatInput(message="who are COS here",conversation_id=token),USER)
+            self.assertEqual(employees["answer"],"Test Contractor")
+            spec=catalog.call_args.args[0]
+            self.assertEqual(spec.dataset,"directory")
+            self.assertEqual(spec.filters[0].value,"COS")
+            self.assertIsNone(spec.limit)
+            third=chat_answer(ChatInput(message="pls look if how many ovetime does casilla have from november 17 until december 16",conversation_id=token),USER)
+            self.assertIn("0h 30m",third["answer"])
+            self.assertNotIn("Showing",third["answer"])
+            fourth=chat_answer(ChatInput(message="how about gomes show us complete from nov 17 to december 15",conversation_id=token),USER)
+            self.assertIn("Test Gomez",fourth["answer"])
+            self.assertIn("December 15, 2026",fourth["answer"])
+            self.assertNotIn("December 16, 2026",fourth["answer"])
+            self.assertIn("All **29 dates**",fourth["answer"])
+            self.assertEqual(sum(line.startswith("| ") for line in fourth["answer"].splitlines()),31)
+            read.assert_called_with("026",dt.date(2026,11,17),dt.date(2026,12,15),include_days=True)
+            model.assert_not_called()
+
+    def test_complete_unknown_name_keeps_requested_dates_until_clarified(self):
+        other={"employee_code":"026","display_name":"Test Gomez","employment_type":"OJT"}
+        directory=[*DIRECTORY,other]
+        def total(code,start,end,include_days=False):
+            return {"employee":next(p for p in directory if p["employee_code"]==code),"start_date":start.isoformat(),"end_date":end.isoformat(),"total_seconds":60,"counted_days":1,"overtime_days":1,"held_dates":[]}
+        with patch("app.conversational_assistant.people",return_value=directory),patch("app.conversational_assistant.provider_reply") as model,patch("app.conversational_assistant.overtime_summary",side_effect=total) as read:
+            first=chat_answer(ChatInput(message="how many overtime hours did Example earn from November 17 to December 16"),USER)
+            token=first["conversation_id"]
+            clarify=chat_answer(ChatInput(message="how about unknown show us complete from nov 17 to december 15",conversation_id=token),USER)
+            self.assertIn("Which employee",clarify["answer"])
+            self.assertEqual(read.call_count,1)
+            second=chat_answer(ChatInput(message="Gomez",conversation_id=token),USER)
+            self.assertIn("December 15, 2026",second["answer"])
+            read.assert_called_with("026",dt.date(2026,11,17),dt.date(2026,12,15),include_days=True)
+            model.assert_not_called()
+
     def test_existing_saved_context_recovers_query_without_exposing_logs(self):
         from app.conversational_assistant import Conversation,_save_chat,conversation_transcript
         other={"employee_code":"026","display_name":"Second, Maria B.","employment_type":"COS"}
