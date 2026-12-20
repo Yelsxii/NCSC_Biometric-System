@@ -132,8 +132,6 @@
     node('offset-qualifying').hidden=!days;
     setHtmlIfChanged(node('offset-records'),data.records.map(r=>'<tr><td class="date-cell">'+esc(dateFormat.format(new Date(r.date+'T00:00:00Z')))+'</td><td>'+mins(r.rendered_minutes)+'</td><td class="insight-positive">'+mins(r.after_minutes)+'</td></tr>').join(''));
     node('offset-qualifying-scroll').scrollTop=0;
-    const notes=[diff>=0?'HR approval required.':'',data.held_dates.length?data.held_dates.length+' date(s) excluded pending verification.':''].filter(Boolean);
-    set('offset-credit-status',notes.join(' '));node('offset-credit-status').hidden=!notes.length;
   }
   async function runAssessment(){
     if(!offsetCode||!node('offset-form').reportValidity())return;

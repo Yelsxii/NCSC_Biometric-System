@@ -24,8 +24,8 @@
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=287-offset-date-picker" defer></script>
   <link rel="stylesheet" href="/static/payroll-preview.css?v=50-payroll-shared-highlight">
-  <link rel="stylesheet" href="/static/attendance-insights.css?v=24-offset-qualifying-dates">
-  <script src="/static/attendance-insights.js?v=24-offset-qualifying-dates" defer></script>
+  <link rel="stylesheet" href="/static/attendance-insights.css?v=25-offset-clean-totals">
+  <script src="/static/attendance-insights.js?v=25-offset-clean-totals" defer></script>
   <script src="/static/payroll-preview.js?v=48-payroll-fast-preview" defer></script>
 </head>
 <body>
@@ -738,7 +738,6 @@
             <table class="records-table"><thead><tr><th scope="col">Date</th><th scope="col">Rendered hours</th><th scope="col">Qualifying OT</th></tr></thead><tbody id="offset-records"></tbody></table>
           </div>
         </section>
-        <p class="offset-credit-status" id="offset-credit-status" hidden></p>
       </section>
     </div>
     <div class="app-dialog-footer"><div class="offset-footer-actions"><button class="button outline" data-insight-close="offset-dialog" type="button">Close</button><button class="button primary" type="submit" id="offset-check" form="offset-form">Assess overtime</button><button class="button primary" type="button" id="offset-preview" hidden>Preview report</button></div></div>
