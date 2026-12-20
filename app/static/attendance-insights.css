@@ -395,7 +395,7 @@
 @media(prefers-reduced-motion:reduce){.assistant-loading::after{animation:none}}
 
 /* ARIA modern conversation surface */
-#records-assistant{box-sizing:border-box;width:min(440px,calc(100vw - 24px));height:min(660px,calc(100dvh - 105px));padding:0;gap:0;overflow:hidden;background:#fbfdff;border:1px solid #dce5f1;border-radius:24px;box-shadow:0 20px 55px #193b6726,0 3px 12px #193b670d}
+#records-assistant{box-sizing:border-box;bottom:92px;width:min(440px,calc(100vw - 24px));height:min(660px,calc(100dvh - 115px));padding:0;gap:0;overflow:hidden;background:#fbfdff;border:1px solid #dce5f1;border-radius:24px;box-shadow:0 20px 55px #193b6726,0 3px 12px #193b670d}
 #records-assistant .assistant-heading{padding:16px 16px 13px 18px;border-bottom:1px solid #e9eef5;background:#fff}
 #records-assistant .aria-identity{gap:10px}
 #records-assistant .aria-mark{width:38px;height:38px;border-radius:13px;background:#eaf1ff;box-shadow:none;color:#315fb4}
@@ -430,7 +430,7 @@
 #records-assistant #assistant-send:disabled{background:#edf1f6;color:#94a3b7;opacity:1;cursor:default}
 #records-assistant .assistant-disclosure{margin:9px 0 0;color:#6b7b90;font-size:10px;line-height:1.35}
 @keyframes aria-welcome-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-@media(max-width:560px){#records-assistant{right:10px;bottom:72px;height:min(660px,calc(100dvh - 92px));border-radius:20px}#records-assistant .assistant-heading{padding:12px}#records-assistant .assistant-messages{padding:14px}#records-assistant .assistant-compose-area{padding:8px 12px 12px}}
+@media(max-width:560px){#records-assistant{right:10px;bottom:80px;height:min(660px,calc(100dvh - 100px));border-radius:20px}#records-assistant .assistant-heading{padding:12px}#records-assistant .assistant-messages{padding:14px}#records-assistant .assistant-compose-area{padding:8px 12px 12px}}
 @media(prefers-reduced-motion:reduce){#records-assistant .assistant-welcome,#records-assistant .assistant-reopen-greeting{animation:none}#records-assistant .assistant-heading-actions button,#records-assistant #assistant-send,#records-assistant .assistant-compose{transition:none}}
 
 /* Original ARIA robot, with one rounded-square launcher surface. */
@@ -438,7 +438,7 @@
 .aria-avatar{display:block;flex:none;border-radius:30%;background:#e6efff var(--aria-avatar-image) center/cover no-repeat}
 #records-assistant .aria-mark.aria-avatar{background:#e6efff var(--aria-avatar-image) center/cover no-repeat}
 #records-assistant .assistant-welcome::before{background:#e6efff var(--aria-avatar-image) center/cover no-repeat;box-shadow:0 5px 14px #315fb41c;width:64px;height:64px;border-radius:19px}
-#records-assistant-toggle{box-sizing:border-box;width:46px;height:46px;min-width:46px;min-height:46px;padding:0;border:1px solid #c5d6f0;border-radius:14px;background:#e5eeff;box-shadow:0 5px 15px #254d8133;display:grid;place-items:center;transition:transform .18s,background .18s,box-shadow .18s}
+#records-assistant-toggle{position:relative;right:auto;bottom:auto;box-sizing:border-box;width:56px;height:56px;min-width:56px;min-height:56px;padding:0;border:1px solid #c5d6f0;border-radius:14px;background:#e5eeff;box-shadow:0 5px 15px #254d8133;display:grid;place-items:center;transition:transform .18s,background .18s,box-shadow .18s}
 #records-assistant-toggle:hover{background:#e5eeff;border-color:#9bb7e3;transform:translateY(-2px);box-shadow:0 7px 18px #254d8140}
 #records-assistant-toggle:active{transform:scale(.96)}
 #records-assistant-toggle .aria-avatar{width:100%;height:100%;border-radius:inherit;background:transparent var(--aria-avatar-image) center/cover no-repeat;flex:none}
@@ -459,3 +459,21 @@
 #records-assistant .assistant-text pre code{padding:0;background:none}
 #records-assistant .assistant-messages .assistant-loading{padding-left:35px;position:relative;min-height:25px}
 #records-assistant .assistant-loading::before{content:"";position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:9px;background:#e6efff var(--aria-avatar-image) center/cover no-repeat}
+
+/* A single quiet launcher: its optional input slides out to the left. */
+#aria-launcher{position:fixed;right:25px;bottom:25px;z-index:85;display:flex;flex-direction:row-reverse;align-items:center;pointer-events:none}
+#aria-launcher[hidden]{display:none!important}
+#aria-launcher #records-assistant-toggle{pointer-events:auto;flex:none}
+#aria-quick-entry{margin:0;padding:0 8px 0 0;max-width:calc(100vw - 100px);width:228px;box-sizing:border-box;opacity:0;visibility:hidden;transform:translateX(12px) scale(.98);transform-origin:right center;pointer-events:none;transition:opacity .2s ease,transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s linear .25s}
+#aria-launcher:has(#records-assistant-toggle[aria-expanded="false"]):is(:hover,:focus-within,[data-hint="true"]) #aria-quick-entry{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition-delay:0s}
+#aria-launcher:has(#records-assistant-toggle[aria-expanded="false"]):is(:hover,:focus-within,[data-hint="true"]){pointer-events:auto}
+.aria-quick-field{display:flex;align-items:center;gap:6px;box-sizing:border-box;min-height:44px;padding:5px 6px 5px 12px;border:1px solid #c5d6f0;border-radius:14px;background:#fbfdff;box-shadow:0 5px 15px #254d8120}
+.aria-quick-field:focus-within{border-color:#9bb7e3;box-shadow:0 0 0 3px #dce8fb}
+#aria-quick-question,#aria-quick-question:focus{flex:1;width:0;min-width:0;padding:4px 0;background:transparent;outline:0;box-shadow:none;border:0;font:inherit;font-size:13px;color:#263b54;line-height:20px}
+#aria-quick-question::placeholder{color:#657b98}
+#aria-quick-entry button{flex:none;display:grid;place-items:center;width:31px;height:31px;min-width:31px;min-height:31px;padding:0;border:0;border-radius:9px;background:#315fb4;color:#fff;cursor:pointer;transition:background .18s}
+#aria-quick-entry button svg{width:17px;height:17px}
+#aria-quick-entry button:hover{background:#244b9a}
+#aria-quick-entry button:focus-visible{outline:2px solid #4879dc;outline-offset:2px}
+@media(max-width:560px){#aria-launcher{right:12px;bottom:15px}}
+@media(prefers-reduced-motion:reduce){#aria-quick-entry,#records-assistant-toggle,#aria-quick-entry button{transition:none}#records-assistant-toggle:hover{transform:none}}

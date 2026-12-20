@@ -12,7 +12,7 @@
     return {start:begin<=today?begin:today,end:last<=today?last:today};
   };
   let generation=0,offsetCode=null,offsetName='',result=null,reportBlob=null,internJob=null,internCode=null,internStamp=0,assistantBusy=false,assistantSeq=0;
-  let assistantAvailable=false,assistantConversation=null,assistantAbort=null;
+  let assistantAvailable=false,assistantConversation=null,assistantAbort=null,assistantHintTimer=null;
   const set=(id,value)=>setTextIfChanged(node(id),String(value??'—'));
   const setStatus=(id,value,tone='')=>{set(id,value);node(id).dataset.tone=tone;};
   function reset(){
@@ -21,11 +21,21 @@
     for(const id of ['offset-dialog','offset-report-dialog'])if(node(id).open)node(id).close();
     clearReport();
     node('records-assistant').hidden=true;node('records-assistant-toggle').hidden=true;
+    node('aria-launcher').hidden=true;node('aria-launcher').dataset.hint='false';node('aria-quick-question').value='';
+    if(assistantHintTimer!==null)window.clearTimeout(assistantHintTimer);assistantHintTimer=null;
     node('records-assistant-toggle').setAttribute('aria-expanded','false');
     assistantAvailable=false;newAssistantChat(false);
     setAssistantStatus('Checking local AI…');
   }
-  function enable(){node('records-assistant-toggle').hidden=false;}
+  function enable(){
+    const toggle=node('records-assistant-toggle'),launcher=node('aria-launcher'),first=toggle.hidden;
+    toggle.hidden=false;launcher.hidden=false;
+    if(first){
+      launcher.dataset.hint='true';
+      if(assistantHintTimer!==null)window.clearTimeout(assistantHintTimer);
+      assistantHintTimer=window.setTimeout(()=>{launcher.dataset.hint='false';assistantHintTimer=null;},4800);
+    }
+  }
   function navigation(){
     if(currentPage!=='employees'){node('internship-progress').hidden=true;internCode=null;internStamp=0;}
   }
@@ -361,6 +371,7 @@
   async function openAssistant(){
     if(!session)return;const owner=session;
     node('records-assistant').hidden=false;node('records-assistant-toggle').setAttribute('aria-expanded','true');
+    node('aria-launcher').dataset.hint='false';
     showAssistantGreeting();
     assistantAvailable=false;syncAssistantInput();setAssistantStatus('Checking local AI…');node('assistant-question').focus();
     try{
@@ -405,6 +416,18 @@
       }
     }finally{status.remove();if(owner===session&&serial===assistantSeq){assistantBusy=false;assistantAbort=null;syncAssistantInput();}}
   }
+  async function askFromLauncher(e){
+    e.preventDefault();if(!session||!node('records-assistant').hidden)return;
+    const owner=session,quick=node('aria-quick-question'),message=quick.value.trim();
+    if(!message)return;
+    const composer=node('assistant-question'),hadDraft=Boolean(composer.value.trim());
+    composer.value=hadDraft?composer.value+'\n'+message:message;quick.value='';
+    await openAssistant();
+    // Keep existing drafts, failed connections, and active replies intact.
+    if(session===owner&&!node('records-assistant').hidden&&!hadDraft&&!assistantBusy&&assistantAvailable&&composer.value===message)
+      await ask({preventDefault(){}});
+  }
+  node('aria-quick-entry').addEventListener('submit',askFromLauncher);
   node('records-assistant-toggle').addEventListener('click',()=>node('records-assistant').hidden?openAssistant():closeAssistant());
   node('assistant-close').addEventListener('click',closeAssistant);
   node('assistant-new').addEventListener('click',()=>newAssistantChat());
