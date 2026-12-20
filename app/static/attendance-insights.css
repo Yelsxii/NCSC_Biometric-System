@@ -142,8 +142,8 @@
   .intern-values{padding-inline:8px}
 }
 .insight-dialog{width:min(500px,calc(100vw - 28px));max-height:calc(100dvh - 24px)}
-/* Keep data entry compact; expand only to accommodate assessed records. */
-#offset-dialog:has(#offset-results:not([hidden])){width:min(780px,calc(100vw - 28px))}
+/* Keep assessment and summary compact; only the optional ledger needs a wider table. */
+#offset-dialog:has(#offset-results:not([hidden]) #offset-management[open]){width:min(700px,calc(100vw - 28px))}
 .insight-dialog .app-dialog-body{flex:0 1 auto;min-height:0;padding:14px 16px 16px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c1cfe3 transparent}
 .insight-dialog .app-dialog-head,.insight-report-dialog .app-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #e5ebf5;background:#fff}
 .insight-form{display:grid;gap:13px}
@@ -154,8 +154,10 @@
 .insight-rule{background:#f1f5fc;border:1px solid #e4ebf6;border-radius:9px;padding:10px 12px;color:#254975}
 #offset-dialog .offset-footer-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:9px;width:max-content;max-width:100%;margin-left:auto}
 #offset-dialog #offset-check{width:auto;min-width:112px;flex:0 0 auto}
-.offset-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;background:#e6f0fb;border-radius:11px;padding:14px;margin-top:14px}
-.offset-summary small{display:block;color:#526c87;font-size:10px;margin-bottom:4px}
+.offset-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;background:#f6f9fd;border-radius:11px;padding:4px 12px;margin:0}
+.offset-summary>div{padding:10px 6px;border-bottom:1px solid #dce5f0;min-width:0}
+.offset-summary>div:nth-last-child(-n+2){border-bottom:0}
+.offset-summary small{display:block;color:#526c87;font-size:11px;margin-bottom:4px}
 .offset-summary strong{display:block;font-size:18px;font-variant-numeric:tabular-nums;color:#203d60}
 .insight-table{max-height:300px;overflow:auto;scrollbar-width:thin;scrollbar-color:#b5c7df transparent}
 .insight-table .records-table{min-width:570px}
@@ -241,3 +243,15 @@
 #offset-dialog .offset-summary{background:#edf3fb;border:1px solid #e0e8f5}
 #offset-dialog #offset-error[hidden],#offset-dialog #offset-results[hidden],#offset-dialog #offset-admin[hidden]{display:none!important}
 #offset-report-dialog iframe{min-height:0;flex:1}
+
+/* Assessment results are a separate compact step; detail is in the report. */
+#offset-dialog :is(#offset-form,#offset-edit,#offset-preview,#offset-check,#offset-management)[hidden],
+#offset-report-dialog #offset-report-error[hidden]{display:none!important}
+#offset-dialog .offset-summary{background:#f6f9fd}
+.offset-management{margin-top:12px}
+.offset-management>summary,.offset-report-options>summary{font-size:12px;font-weight:650;color:#315c99;cursor:pointer;padding:7px 0}
+.offset-management[open]>summary{margin-bottom:6px}
+.offset-management .offset-approval{margin-top:8px}
+.offset-report-options{padding:0 16px;border-bottom:1px solid #e5ebf5;background:#f8fbff}
+.offset-report-options .insight-fields{margin-top:8px}
+#offset-report-error{margin:6px 16px}

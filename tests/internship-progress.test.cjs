@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=19-minimal-offset-form/);
-  assert.match(html,/attendance-insights\.js\?v=19-minimal-offset-form/);
+  assert.match(html,/attendance-insights\.css\?v=20-offset-summary-report/);
+  assert.match(html,/attendance-insights\.js\?v=20-offset-summary-report/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -178,7 +178,7 @@ test('Offset modals reuse shared close, action and calendar controls, and date c
 test('offset assessment stays compact with a single concise criteria note',()=>{
   const offset=html.slice(html.indexOf('<dialog id="offset-dialog"'),html.indexOf('<dialog id="offset-report-dialog"'));
   assert.match(styles,/\.insight-dialog\{width:min\(500px,/);
-  assert.match(styles,/#offset-dialog:has\(#offset-results:not\(\[hidden\]\)\)\{width:min\(780px,/);
+  assert.match(styles,/#offset-dialog:has\(#offset-results:not\(\[hidden\]\) #offset-management\[open\]\)\{width:min\(700px,/);
   assert.match(styles,/#offset-dialog #offset-form\{display:grid/);
   assert.match(styles,/#offset-dialog #offset-form input\[type=number\]\{max-width:120px\}/);
   assert.match(offset,/id="offset-check" form="offset-form"/);
@@ -189,4 +189,51 @@ test('offset assessment stays compact with a single concise criteria note',()=>{
   assert.match(form,/Verified scheduled workdays must meet both minimums\. HR approval required\./);
   assert.equal((form.match(/<p\b/g)||[]).length,1);
   assert.match(offset,/Reserve only approved, unused credits/);
+});
+
+test('offset results have six totals, one primary report action and optional management',()=>{
+  const offset=html.slice(html.indexOf('<dialog id="offset-dialog"'),html.indexOf('<dialog id="offset-report-dialog"'));
+  assert.doesNotMatch(offset,/Qualifying overtime records|id="offset-records"|id="offset-prepared"|Download Word|Download PDF/);
+  assert.match(offset,/<details id="offset-management"[^>]*hidden>/);
+  assert.match(offset,/id="offset-preview" hidden>Preview report/);
+  assert.match(offset,/id="offset-edit" hidden>Edit assessment/);
+  const render=source.slice(source.indexOf('function renderAssessment'),source.indexOf('function syncActionButtons'));
+  assert.equal((render.match(/<small>/g)||[]).length,6);
+  assert.match(render,/showOffsetView\(true\)/);
+  assert.match(source,/node\('offset-form'\)\.hidden=assessed/);
+  assert.match(source,/node\('offset-preview'\)\.hidden=!assessed/);
+  assert.match(source,/node\('offset-management'\)\.hidden=session.role!=='admin'/);
+  assert.match(html,/id="offset-docx">Download Word/);
+});
+
+test('assessment click renders only the six totals then permits editing the same criteria',async()=>{
+  const nodes=new Map();
+  const node=id=>{
+    if(!nodes.has(id))nodes.set(id,{hidden:false,open:false,value:'',listeners:{},dataset:{},
+      addEventListener(e,f){this.listeners[e]=f;},showModal(){this.open=true;},reportValidity(){return true;},focus(){}});
+    return nodes.get(id);
+  };
+  node('detail-month').value='2026-12';
+  const result={recorded_minutes:0,policy:{requested_minutes:480},remaining_assessment_minutes:-480,
+    remaining_approved_minutes:-480,approved_minutes:0,reserved_minutes:0,used_minutes:0,available_minutes:0,
+    records:[],held_dates:[],stale_minutes:0,sufficient_approved:false,history:[]};
+  const context={document:{getElementById:node,querySelectorAll:()=>[]},window:{},session:{role:'admin'},
+    currentPage:'employees',selectedEmployee:'025',selectedName:'QA',currentMonth:()=> '2026-12',registerDate:()=> '2026-12-20',
+    api:async()=>result,setTextIfChanged:(el,v)=>{el.textContent=v;},setHtmlIfChanged:(el,v)=>{el.innerHTML=v;},
+    beginActionFeedback:()=>({success:async()=>{},reset(){}}),esc:String};
+  vm.runInNewContext(source,context);
+  node('offset-assessment-open').listeners.click();
+  assert.equal(node('offset-form').hidden,false);
+  node('offset-form').listeners.submit({preventDefault(){}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(node('offset-results').hidden,false);
+  assert.equal(node('offset-form').hidden,true);
+  assert.equal(node('offset-preview').hidden,false);
+  assert.equal(node('offset-management').hidden,true);
+  assert.match(node('offset-summary').innerHTML,/Assessment shortage<\/small><strong class="insight-danger">8h 00m/);
+  node('offset-edit').listeners.click();
+  assert.equal(node('offset-results').hidden,true);
+  assert.equal(node('offset-form').hidden,false);
+  assert.equal(node('offset-preview').hidden,true);
+  assert.equal(node('offset-hours').value,8);
 });

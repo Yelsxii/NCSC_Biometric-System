@@ -14,7 +14,7 @@ from app.attendance_insights import (
     decide_offset, internship_progress, qualifying_record, read_days, record_action,
     revision, save_internship,
 )
-from app.offset_report import pdf_report, docx_report
+from app.offset_report import pdf_report, docx_report, pdf_fonts
 from app.profiles import RegistrationInput, ProfileUpdateInput, save_profile, get_profile, suggest_device_alias
 from app.records_assistant import AssistantInput, answer
 
@@ -85,6 +85,13 @@ class InsightsTests(unittest.TestCase):
         with self.assertRaises(HTTPException):self.action(approved,"reserve")
         revised=self.action(current,"approve")
         self.assertEqual(revised["available_minutes"],524)
+    def test_offset_pdf_requires_installed_fonts(self):
+        with patch.dict(os.environ,{"LEAVE_REPORT_GOTHIC_FONT":self.tmp.name+"/missing.ttf","LEAVE_REPORT_GOTHIC_BOLD_FONT":self.tmp.name+"/missing-bold.ttf"}):
+            with self.assertRaises(HTTPException) as error:
+                pdf_fonts()
+            self.assertEqual(error.exception.status_code,503)
+            self.assertIn("Century Gothic",error.exception.detail)
+
     def test_criteria_and_schedule_are_not_hardcoded(self):
         row=day("2026-10-22")
         row["work_plan"]["scheduled"]=[(540,720),(780,1080)]
@@ -108,14 +115,32 @@ class InsightsTests(unittest.TestCase):
         data=assessment(self.policy)
         from pypdf import PdfReader
         from docx import Document
-        pdf=PdfReader(io.BytesIO(pdf_report(data,"QA","HR")))
+        # Exercise the PDF generator with packaged test fonts on hosts without
+        # licensed Century Gothic; production uses the existing leave font paths.
+        from pathlib import Path
+        import reportlab
+        fonts=Path(reportlab.__file__).parent/"fonts"
+        with patch.dict(os.environ,{"LEAVE_REPORT_GOTHIC_FONT":str(fonts/"Vera.ttf"),"LEAVE_REPORT_GOTHIC_BOLD_FONT":str(fonts/"VeraBd.ttf")}):
+            pdf=PdfReader(io.BytesIO(pdf_report(data,"QA","HR")))
         text=" ".join(page.extract_text() for page in pdf.pages)
         self.assertIn("OVERTIME AND OFFSET ASSESSMENT REPORT",text)
         self.assertIn("8h 48m",text)
         self.assertIn("0h 48m",text)
+        self.assertEqual(len(pdf.pages),1)
+        self.assertAlmostEqual(float(pdf.pages[0].mediabox.width),595.28,places=1)
+        self.assertIn("7:27 AM",text)
+        self.assertIn("Available approved balance",text)
         doc=Document(io.BytesIO(docx_report(data,"QA","HR")))
         self.assertTrue(any("OVERTIME AND OFFSET ASSESSMENT REPORT" in p.text for p in doc.paragraphs))
         self.assertTrue(any("8h 48m" in c.text for t in doc.tables for r in t.rows for c in r.cells))
+        self.assertEqual(doc.styles["Normal"].font.name,"Century Gothic")
+        self.assertEqual(len(doc.tables),3)
+        self.assertEqual([len(t.columns) for t in doc.tables],[2,6,2])
+        self.assertEqual(doc.tables[1].cell(1,1).text,"7:27 AM\n12:00 PM")
+        self.assertEqual(doc.tables[1].rows[-1].cells[0].text,"Total")
+        self.assertEqual(doc.tables[2].rows[-1].cells[0].text,"Available approved balance")
+        self.assertTrue(doc.tables[1].cell(0,0).paragraphs[0].runs[0].bold)
+        self.assertEqual(doc.tables[1].cell(1,1).paragraphs[0].runs[0].font.name,"Century Gothic")
         payload=AssistantInput(question="May sapat bang overtime para sa offset?",employee_code="025",start_date="2026-10-22",end_date="2026-10-24",offset_date="2026-12-19")
         response=answer(payload,{"id":self.actor,"role":"admin"})
         self.assertIn("8h 48m",response["answer"])

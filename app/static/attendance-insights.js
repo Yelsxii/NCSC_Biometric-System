@@ -93,7 +93,12 @@
   node('profile-dialog').addEventListener('close',()=>{internStamp=0;internJob=null;});
   node('internship-progress').addEventListener('click',async e=>{if(e.target.closest('[data-intern-edit]')&&selectedEmployee&&session?.role==='admin'){await openProfile(selectedEmployee);if(node('profile-dialog').open)node('intern-hours').focus();}});
 
-  function invalidateAssessment(){result=null;node('offset-results').hidden=true;node('offset-error').hidden=true;}
+  function showOffsetView(assessed){
+    node('offset-form').hidden=assessed;node('offset-results').hidden=!assessed;
+    node('offset-check').hidden=assessed;node('offset-edit').hidden=!assessed;node('offset-preview').hidden=!assessed;
+    if(!assessed){node('offset-management').open=false;node('offset-management').hidden=true;}
+  }
+  function invalidateAssessment(){result=null;showOffsetView(false);node('offset-error').hidden=true;}
   function readPolicy(){return {employee_code:offsetCode,start_date:node('offset-start').value,end_date:node('offset-end').value,offset_date:node('offset-date').value,
     requested_minutes:asMinutes('offset-hours'),min_rendered_minutes:asMinutes('offset-min-rendered'),min_after_minutes:asMinutes('offset-min-after')};}
   function openAssessment(code,name,policy=null){
@@ -112,7 +117,8 @@
   function showOffsetError(message){set('offset-error',message);node('offset-error').hidden=false;}
   function assessmentCurrent(serial,owner){return serial===generation&&owner===session&&node('offset-dialog').open;}
   function renderAssessment(data){
-    result=data;node('offset-results').hidden=false;
+    result=data;showOffsetView(true);
+    node('offset-management').hidden=session.role!=='admin'||(!data.records.length&&!data.history.length&&!data.approved_minutes);
     const diff=data.remaining_assessment_minutes,approvedDiff=data.remaining_approved_minutes;
     node('offset-summary').innerHTML='<div><small>Qualifying overtime</small><strong>'+mins(data.recorded_minutes)+'</strong></div>'+
       '<div><small>Proposed offset</small><strong>'+mins(data.policy.requested_minutes)+'</strong></div>'+
@@ -120,7 +126,6 @@
       '<div><small>Approved credits</small><strong>'+mins(data.approved_minutes)+'</strong></div>'+
       '<div><small>Reserved / used</small><strong>'+mins(data.reserved_minutes)+' / '+mins(data.used_minutes)+'</strong></div>'+
       '<div><small>Available approved balance</small><strong class="'+(approvedDiff>=0?'insight-positive':'insight-danger')+'">'+mins(data.available_minutes)+'</strong></div>';
-    setHtmlIfChanged(node('offset-records'),data.records.length?data.records.map(r=>'<tr><td>'+esc(r.date)+'</td><td>'+esc(r.times.am_in.slice(0,5))+' / '+esc(r.times.am_out.slice(0,5))+'</td><td>'+esc(r.times.pm_in.slice(0,5))+' / '+esc(r.times.pm_out.slice(0,5))+'</td><td>'+mins(r.rendered_minutes)+'</td><td>'+mins(r.dtr_overtime_minutes)+'</td><td>'+mins(r.after_minutes)+'<small class="offset-logout"> after '+esc(r.logout)+'</small></td></tr>').join(''):'<tr><td colspan="6" class="table-empty">No records meet the selected criteria.</td></tr>');
     set('offset-held',data.held_dates.length+' date(s) with evidence held for review. '+(data.stale_minutes?mins(data.stale_minutes)+' approved credit held from new reservations due to changed evidence or criteria. ':'')+(data.sufficient_approved?'Approved available balance can cover the proposed offset.':'Approved available balance does not cover the proposed offset.'));
     setHtmlIfChanged(node('offset-history'),data.history.length?data.history.map(t=>'<tr><td>'+esc(t.offset_date)+'</td><td>'+mins(t.minutes)+'</td><td><span class="offset-state" data-state="'+esc(t.state)+'">'+esc(t.state)+'</span></td><td>'+esc(t.reference)+(t.decision_reference?'<small class="offset-logout">'+esc(t.decision_reference)+'</small>':'')+'</td><td>'+(session.role==='admin'&&t.state==='reserved'?'<button class="button outline" data-offset-decision="used" data-offset-id="'+t.id+'" type="button" '+(t.offset_date>dateNow()?'disabled':'')+'>Mark used</button> <button class="button outline" data-offset-decision="released" data-offset-id="'+t.id+'" type="button">Release</button>':'—')+'</td></tr>').join(''):'<tr><td colspan="5" class="table-empty">No recorded offsets.</td></tr>');
     syncActionButtons();
@@ -138,8 +143,9 @@
     try{
       const data=await api('/api/attendance/offset/assessment',{method:'POST',body:JSON.stringify(policy)});
       if(!assessmentCurrent(serial,owner))return;
-      renderAssessment(data);
       await feedback.success();
+      if(!assessmentCurrent(serial,owner))return;
+      feedback.reset();renderAssessment(data);node('offset-preview').focus({preventScroll:true});
     }catch(e){if(assessmentCurrent(serial,owner))showOffsetError(e.message);}
     finally{feedback.reset();button.disabled=false;}
   }
@@ -164,26 +170,28 @@
     try{await api('/api/attendance/offset/transactions/'+button.dataset.offsetId,{method:'POST',body:JSON.stringify({decision:button.dataset.offsetDecision,reference})});await runAssessment();}
     catch(e){showOffsetError(e.message);button.disabled=false;}
   }
-  function clearReport(){if(reportUrl)URL.revokeObjectURL(reportUrl);reportUrl=null;reportBlob=null;node('offset-report-frame').removeAttribute('src');}
+  function clearReport(){if(reportUrl)URL.revokeObjectURL(reportUrl);reportUrl=null;reportBlob=null;node('offset-preview-download').disabled=true;node('offset-report-frame').removeAttribute('src');}
   function download(blob,name){
     const url=URL.createObjectURL(blob),link=document.createElement('a');
     link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  async function generate(format,preview=false){
+  async function generate(format,preview=false,refresh=false){
     if(!result)return;const owner=session,serial=generation;
-    const id=preview?'offset-preview':'offset-'+format,button=node(id);button.disabled=true;
+    const id=refresh?'offset-preview-refresh':preview?'offset-preview':'offset-'+format,button=node(id);button.disabled=true;
+    node('offset-report-error').hidden=true;
+    const signatories={prepared_by:node('offset-prepared').value,reviewed_by:node('offset-reviewed').value};
     const feedback=beginActionFeedback(id,'Preparing…','Ready');
     try{
       const response=await fetch('/api/attendance/offset/report/'+format,{
         method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},
-        body:JSON.stringify({assessment:result.policy,assessment_token:result.assessment_token,prepared_by:node('offset-prepared').value,reviewed_by:node('offset-reviewed').value})});
+        body:JSON.stringify({assessment:result.policy,assessment_token:result.assessment_token,...signatories})});
       if(!response.ok){const error=await response.json().catch(()=>({}));throw new Error(typeof error.detail==='string'?error.detail:'Report generation failed.');}
       const blob=await response.blob();
-      if(!assessmentCurrent(serial,owner))return;
-      if(preview){clearReport();reportBlob=blob;reportUrl=URL.createObjectURL(blob);node('offset-report-frame').src=reportUrl;node('offset-report-dialog').showModal();}
+      if(!assessmentCurrent(serial,owner)||(refresh&&!node('offset-report-dialog').open))return;
+      if(preview){clearReport();reportBlob=blob;reportUrl=URL.createObjectURL(blob);node('offset-report-frame').src=reportUrl;node('offset-preview-download').disabled=node('offset-prepared').value!==signatories.prepared_by||node('offset-reviewed').value!==signatories.reviewed_by;if(!node('offset-report-dialog').open)node('offset-report-dialog').showModal();}
       else download(blob,'Overtime-and-Offset-Assessment.'+format);
       await feedback.success();
-    }catch(e){if(assessmentCurrent(serial,owner))showOffsetError(e.message);}
+    }catch(e){if(assessmentCurrent(serial,owner)){if(node('offset-report-dialog').open){set('offset-report-error',e.message);node('offset-report-error').hidden=false;}else showOffsetError(e.message);}}
     finally{feedback.reset();button.disabled=false;}
   }
   node('offset-assessment-open').addEventListener('click',()=>openAssessment(selectedEmployee,selectedName));
@@ -196,9 +204,11 @@
   node('offset-reserve').addEventListener('click',()=>recordOffset('reserve'));
   node('offset-history').addEventListener('click',e=>{const b=e.target.closest('[data-offset-decision]');if(b)decideOffset(b);});
   node('offset-preview').addEventListener('click',()=>generate('pdf',true));
-  node('offset-pdf').addEventListener('click',()=>generate('pdf'));
+  node('offset-edit').addEventListener('click',()=>{generation++;invalidateAssessment();node('offset-start').focus();});
+  node('offset-preview-refresh').addEventListener('click',()=>generate('pdf',true,true));
   node('offset-docx').addEventListener('click',()=>generate('docx'));
-  node('offset-preview-download').addEventListener('click',()=>{if(reportBlob)download(reportBlob,'Overtime-and-Offset-Assessment.pdf');});
+  for(const id of ['offset-prepared','offset-reviewed'])node(id).addEventListener('input',()=>{node('offset-preview-download').disabled=true;});
+  node('offset-preview-download').addEventListener('click',()=>{if(reportBlob&&!node('offset-preview-download').disabled)download(reportBlob,'Overtime-and-Offset-Assessment.pdf');});
   document.querySelectorAll('[data-insight-close]').forEach(b=>b.addEventListener('click',()=>{const dialog=node(b.dataset.insightClose);if(!dialog.hasAttribute('aria-busy'))dialog.close();}));
   node('offset-dialog').addEventListener('close',()=>{window.NcscLeave?.closeSharedPickers();generation++;invalidateAssessment();});
   node('offset-dialog').addEventListener('cancel',e=>{if(node('offset-dialog').hasAttribute('aria-busy'))e.preventDefault();});
