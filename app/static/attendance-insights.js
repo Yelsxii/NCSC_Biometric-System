@@ -101,7 +101,7 @@
   function invalidateAssessment(){result=null;showOffsetView(false);node('offset-error').hidden=true;}
   function readPolicy(){return {employee_code:offsetCode,start_date:node('offset-start').value,end_date:node('offset-end').value,offset_date:node('offset-date').value,
     requested_minutes:asMinutes('offset-hours'),min_rendered_minutes:asMinutes('offset-min-rendered'),min_after_minutes:asMinutes('offset-min-after')};}
-  function openAssessment(code,name,policy=null){
+  function openAssessment(code,name,policy=null,{assess=Boolean(policy)}={}){
     if(!session||!code)return;
     generation++;offsetCode=code;offsetName=name||'Selected employee';set('offset-person',offsetName);
     const period=periodDefaults(currentPage==='employees'&&selectedEmployee?node('detail-month').value:currentMonth());
@@ -112,7 +112,7 @@
     invalidateAssessment();
     window.NcscLeave?.refreshSharedPickers();
     if(!node('offset-dialog').open)node('offset-dialog').showModal();
-    if(policy)runAssessment();
+    if(assess)return runAssessment();
   }
   function showOffsetError(message){set('offset-error',message);node('offset-error').hidden=false;}
   function assessmentCurrent(serial,owner){return serial===generation&&owner===session&&node('offset-dialog').open;}
@@ -325,5 +325,36 @@
   node('records-assistant-toggle').addEventListener('click',()=>node('records-assistant').hidden?openAssistant():closeAssistant());
   node('assistant-close').addEventListener('click',closeAssistant);
   node('assistant-form').addEventListener('submit',ask);
-  window.NcscInsights={reset,enable,navigation,renderBiometric,deviceError,updateInternship};
+  function captureNavigation(){
+    if(!node('offset-dialog').open||offsetCode!==selectedEmployee)return null;
+    return {policy:readPolicy(),step:reportDialog.open?'report':result?'result':'form',
+      formValues:['offset-start','offset-end','offset-date','offset-hours','offset-min-rendered','offset-min-after'].map(id=>node(id).value),
+      signatories:reportSignatories(),format:node('offset-download-format').value,scale:reportScale,scroll:reportStage.scrollTop};
+  }
+  async function restoreNavigation(saved){
+    if(currentPage!=='employees'||!selectedEmployee||saved?.policy?.employee_code!==selectedEmployee)return;
+    const policy=saved.policy;
+    if(!['form','result','report'].includes(saved.step))return;
+    // The current attendance and eligibility are always recalculated; no past token or PDF is stored.
+    await openAssessment(selectedEmployee,selectedName,policy,{assess:saved.step!=='form'});
+    if(currentPage!=='employees'||offsetCode!==selectedEmployee||!node('offset-dialog').open)return;
+    if(saved.step==='form'&&Array.isArray(saved.formValues)){
+      ['offset-start','offset-end','offset-date','offset-hours','offset-min-rendered','offset-min-after'].forEach((id,index)=>{
+        if(typeof saved.formValues[index]==='string')node(id).value=saved.formValues[index].slice(0,40);
+      });
+      window.NcscLeave?.refreshSharedPickers();
+    }
+    const signs=saved.signatories||{};
+    for(const [index,key] of ['prepared_by','prepared_position','reviewed_by','reviewed_position'].entries())
+      node(signatoryFields[index]).value=typeof signs[key]==='string'?signs[key].slice(0,140):'';
+    node('offset-download-format').value=saved.format==='docx'?'docx':'pdf';updateReportDownloadLabel();
+    if(saved.step==='report'&&result){
+      await loadOffsetReport();
+      if(reportDialog.open&&reportData){
+        if(saved.scale===null||Number.isFinite(saved.scale)){reportScale=saved.scale===null?null:Math.max(.12,Math.min(2,saved.scale));applyOffsetReportZoom();}
+        reportStage.scrollTop=Number.isFinite(saved.scroll)?Math.max(0,saved.scroll):0;
+      }
+    }
+  }
+  window.NcscInsights={reset,enable,navigation,renderBiometric,deviceError,updateInternship,captureNavigation,restoreNavigation};
 })();

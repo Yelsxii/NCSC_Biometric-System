@@ -285,7 +285,28 @@ function reset(){
   if(importDialog.open)importDialog.close();if(q("payroll-guide").open)q("payroll-guide").close();
   clearPreview();clearImport();q("payroll-history-cards").replaceChildren();refreshJump([]);q("payroll-history-count").textContent="";q("payroll-history-note").textContent="";
 }
-function enter(){reset();void loadHistory();}
+function captureNavigation(){
+  return {year:selectedYear,source:activeSource?.id||null,employee:preparing?.row?.employee_no||null,
+    slip:detailPage.open, paper:paperSelect.value,archiveScroll:carousel.scrollTop,registerScroll:registerScroll.scrollTop,
+    detailScroll:preparation.querySelector('.payroll-prep-left')?.scrollTop||0};
+}
+async function enter(restored){
+  reset();const owner=session;
+  if(typeof restored?.year==='string'&&/^\d{4}$/.test(restored.year))selectedYear=restored.year;
+  await loadHistory();
+  if(!restored||!allowed()||session!==owner)return;
+  carousel.scrollTop=workspaceScroll(restored.archiveScroll);
+  const item=history.find(item=>!item.special&&item.id===restored.source);
+  if(!item)return; // A local file selection cannot be restored on reload.
+  await reviewHistory(item,null);
+  if(!allowed()||session!==owner||activeSource?.id!==item.id)return;
+  registerScroll.scrollTop=workspaceScroll(restored.registerScroll);
+  const data=activeSource.data,row=data.rows.find(row=>row.employee_no===restored.employee);
+  if(!row)return;
+  openPreparation(row,data);
+  const pane=preparation.querySelector('.payroll-prep-left');if(pane)pane.scrollTop=workspaceScroll(restored.detailScroll);
+  if(restored.slip&&!needsNewDeductionVerification(row))details(row,data,restored.paper);
+}
 function historyMessage(message){const empty=node("div",message,"payroll-empty-card");q("payroll-history-cards").replaceChildren(empty);refreshJump([]);}
 function renderHistory(){
   closeMenu();closeJump();const grid=carousel;grid.replaceChildren();grid.scrollTop=0;
@@ -806,10 +827,10 @@ function renderPreparation(saved=false){
   syncPreparationActions();
 }
 
-function details(row,data){
+function details(row,data,paper='a4'){
   if(!allowed()||preparing?.row!==row||preparing?.data!==data||preparing.saving||needsNewDeductionVerification(row))return;
   selected={row,data,index:preparing.index,top:preparing.top,left:preparing.left};
-  zoomMode="manual";zoomScale=.75;paperSelect.value="a4";
+  zoomMode="manual";zoomScale=.75;paperSelect.value=paper==='folio'?'folio':'a4';
   selected.hold="";
   clearPayrollToast();
   title.textContent=row.name;
@@ -862,13 +883,13 @@ form.addEventListener("submit",async event=>{
 });
 async function reviewHistory(item,button){
   cancelPreview();clearPayrollToast();closeMenu();const serial=++generation,controller=new AbortController();pending=controller;const account=session;
-  const caption=button.querySelector(".payroll-month-type"),previousCaption=caption?.textContent;
+  const caption=button?.querySelector(".payroll-month-type"),previousCaption=caption?.textContent;
   if(caption)caption.textContent="Opening payroll…";
-  button.disabled=true;button.setAttribute("aria-busy","true");
+  if(button){button.disabled=true;button.setAttribute("aria-busy","true");}
   try{const data=await api("/api/payroll/history/"+encodeURIComponent(item.id)+"/preview",{signal:controller.signal});
     if(serial===generation&&allowed()&&session===account){activeSource={data,id:item.id};render(data);}
   }catch(e){if(serial===generation&&e.name!=="AbortError"){warn(monthLabel(item.month)+": "+e.message);}}
-  finally{if(caption)caption.textContent=previousCaption;button.disabled=false;button.removeAttribute("aria-busy");if(serial===generation)pending=null;}
+  finally{if(caption)caption.textContent=previousCaption;if(button){button.disabled=false;button.removeAttribute("aria-busy");}if(serial===generation)pending=null;}
 }
 q("payroll-import-open").addEventListener("click",()=>{if(!allowed())return;cancelPreview();clearPayrollToast();clearImport();closeMenu();importDialog.showModal();});
 for(const id of ["payroll-import-close","payroll-clear"])q(id).addEventListener("click",()=>importDialog.close());
@@ -899,5 +920,5 @@ window.addEventListener("resize",()=>{closeMenu();closeJump();});
 carousel.addEventListener("scroll",()=>closeMenu(),{passive:true});
 jump.addEventListener("change",jumpToMonth);
 yearSelect.addEventListener("change",()=>{if(!allowed())return;cancelPreview();clearPayrollToast();selectedYear=yearSelect.value;renderHistory();});
-window.NcscPayroll={enter,reset};
+window.NcscPayroll={enter,reset,captureNavigation};
 })();

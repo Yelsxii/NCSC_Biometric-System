@@ -114,7 +114,43 @@ async function api(path,options={}) {
   }
   return data;
 }
+// Navigation only: tab-scoped, account-bound, never cache records, documents or credentials.
+const workspaceLocationKey='ncsc-workspace-location-v1';
+let restoringWorkspace=false;
+const validWorkspaceMonth=value=>typeof value==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+const workspacePageAllowed=page=>!!session&&Object.hasOwn(titles,page)&&
+  (!['activities','travel-orders','leave-management','work-calendar','payroll'].includes(page)||session.role==='admin')&&
+  (page!=='payroll'||!!session.payroll_access);
+function clearWorkspaceLocation(){try{window.sessionStorage.removeItem(workspaceLocationKey);}catch(_){}}
+function readWorkspaceLocation(){
+  try{
+    const saved=JSON.parse(window.sessionStorage.getItem(workspaceLocationKey)||'null');
+    return saved&&saved.username===session?.username&&saved.role===session?.role&&workspacePageAllowed(saved.page)?saved:null;
+  }catch(_){return null;}
+}
+const workspaceScroll=value=>Number.isFinite(value)?Math.max(0,Math.min(value,1e7)):0;
+function rememberWorkspaceLocation(){
+  if(restoringWorkspace||!session?.username||!workspacePageAllowed(currentPage))return;
+  try{
+    const state={username:session.username,role:session.role,page:currentPage,mainScroll:$('main-content').scrollTop};
+    if(currentPage==='employees'){
+      Object.assign(state,{employee:selectedEmployee,registerMonth:$('register-month').value,detailMonth:$('detail-month').value,
+        filter:liveFilter,search:$('employee-search').value,tableScroll:selectedEmployee?$('daily-table-wrap').scrollTop:$('attendance-register-panel').querySelector('.table-wrap').scrollTop});
+      if(selectedEmployee&&$('dtr-preview-dialog').open)state.dtr={period:$('dtr-preview-period').value,paper:$('dtr-preview-paper').value};
+      else if(selectedEmployee)state.offset=window.NcscInsights?.captureNavigation();
+    }else if(currentPage==='profiles'){
+      Object.assign(state,{archived:profileArchived,category:profileCategory,search:$('profile-search').value,tableScroll:$('employee-profile-panel').querySelector('.table-wrap').scrollTop});
+    }else if(currentPage==='payroll')state.payroll=window.NcscPayroll?.captureNavigation();
+    else if(currentPage==='leave-management')state.leave=window.NcscLeave?.captureNavigation();
+    else if(currentPage==='work-calendar')state.calendar=window.NcscWorkCalendar?.captureNavigation();
+    else if(currentPage==='activities')Object.assign(state,{archived:adminAjaArchived,search:$('admin-aja-search').value,filter:$('admin-aja-status-filter').value,reference:$('admin-aja-preview-dialog').open?adminAjaReview?.reference:null});
+    else if(currentPage==='travel-orders')Object.assign(state,{archived:adminTravelArchived,search:$('admin-travel-search').value,filter:$('admin-travel-filter').value,reference:$('admin-travel-dialog').open?adminTravelSelected?.reference:null});
+    if(['activities','travel-orders','leave-management'].includes(currentPage))state.listScroll=document.querySelector('[data-view="'+currentPage+'"] .table-wrap')?.scrollTop;
+    window.sessionStorage.setItem(workspaceLocationKey,JSON.stringify(state));
+  }catch(_){/* Storage blocked or unavailable: normal navigation still works. */}
+}
 function showLogin(){
+  clearWorkspaceLocation();
   window.NcscInsights?.reset();
   window.NcscPayroll?.reset();
   window.NcscWorkCalendar?.reset();
@@ -135,7 +171,10 @@ function showLogin(){
   $('toggle-password').setAttribute('aria-pressed','false');
   $('login-username').focus();
 }
-function showApp(){
+async function showApp({restore=false}={}){
+  const saved=restore?readWorkspaceLocation():null;
+  if(!saved)clearWorkspaceLocation();
+  const account=session;
   $('login-view').classList.add('hidden');
   $('workspace').classList.remove('hidden');
   window.NcscInsights?.enable();
@@ -151,15 +190,47 @@ function showApp(){
     .forEach(el=>el.disabled=!canWrite);
   $('open-attendance-import').disabled=!canWrite;
   $('open-user-import').disabled=!canWrite;
+  if(saved?.page==='profiles'){
+    profileArchived=canWrite&&saved.archived===true;
+    profileCategory=[...document.querySelectorAll('[data-profile-category]')].some(el=>el.dataset.profileCategory===saved.category)?saved.category:'All';
+    $('profile-search').value=typeof saved.search==='string'?saved.search.slice(0,300):'';
+  }
   updateProfileArchiveNavigation();
-  setAttendanceMonth('register-month',currentMonth());
-  setAttendanceMonth('detail-month',currentMonth());
-  navigate('employees');
+  setAttendanceMonth('register-month',validWorkspaceMonth(saved?.registerMonth)?saved.registerMonth:currentMonth());
+  setAttendanceMonth('detail-month',validWorkspaceMonth(saved?.detailMonth)?saved.detailMonth:currentMonth());
+  restoringWorkspace=!!saved;
+  try{
+    await navigate(saved?.page||'employees',saved);
+    if(saved&&session===account&&currentPage===saved.page){
+      $('main-content').scrollTop=workspaceScroll(saved.mainScroll);
+      if(['activities','travel-orders','leave-management'].includes(currentPage)){const list=document.querySelector('[data-view="'+currentPage+'"] .table-wrap');if(list)list.scrollTop=workspaceScroll(saved.listScroll);}
+      if(currentPage==='employees'&&selectedEmployee===saved.employee){
+        const table=selectedEmployee?$('daily-table-wrap'):$('attendance-register-panel').querySelector('.table-wrap');
+        table.scrollTop=workspaceScroll(saved.tableScroll);
+        if(selectedEmployee&&activeDtr?.employee_code===selectedEmployee){
+          if(saved.dtr){
+            if(['a4','folio'].includes(saved.dtr.paper))$('dtr-preview-paper').value=saved.dtr.paper;
+            openDtrFormPreview(false);
+            if(['second','month'].includes(saved.dtr.period)&&$('dtr-preview-dialog').open){$('dtr-preview-period').value=saved.dtr.period;renderDtrPreview();}
+          }else if(saved.offset)await window.NcscInsights?.restoreNavigation(saved.offset);
+        }
+      }else if(currentPage==='profiles')$('employee-profile-panel').querySelector('.table-wrap').scrollTop=workspaceScroll(saved.tableScroll);
+      else if(currentPage==='activities'){
+        const filter=$('admin-aja-status-filter');
+        if([...filter.options].some(o=>o.value===saved.filter))filter.value=saved.filter;
+        adminAjaFilterControl?.refresh();renderAdminAja();
+        if(typeof saved.reference==='string'&&adminAjaRows.some(row=>row.reference===saved.reference))await openAdminAjaDocument(saved.reference,account,false);
+      }else if(currentPage==='travel-orders'){
+        const row=adminTravelRows.find(r=>r.reference===saved.reference);if(row)openAdminTravel(row,false);
+      }
+    }
+  }catch(error){if(session===account)toast(error.message||'Unable to restore the previous view.',true);}
+  finally{restoringWorkspace=false;}
 }
-function navigate(page){
+function navigate(page,restored=null){
   if(window.NcscLeave?.busy()||adminTravelBulkBusy||window.NcscWorkCalendar?.busy())return;
   window.NcscLeave?.enter(page, true);
-  if (!session || !titles[page] || (['activities','travel-orders','leave-management','work-calendar'].includes(page)&&session.role!=='admin')) return;
+  if (!session || !Object.hasOwn(titles,page) || (['activities','travel-orders','leave-management','work-calendar'].includes(page)&&session.role!=='admin')) return;
   if(page==="payroll"&&(session.role!=="admin"||!session.payroll_access)){
     toast("Payroll access requires a Regional Admin account.",true);
     return;
@@ -188,16 +259,21 @@ function navigate(page){
     $('employee-detail').classList.add('hidden');
     $('attendance-register-panel').classList.remove('hidden');
     selectedEmployee=null;activeDtr=null;
+    if(restored){
+      liveFilter=[...document.querySelectorAll('[data-live-filter]')].some(el=>el.dataset.liveFilter===restored.filter)?restored.filter:'all';
+      $('employee-search').value=typeof restored.search==='string'?restored.search.slice(0,300):'';
+    }
     if(registerReady)renderRegister();
     startAttendanceRefresh();
+    if(typeof restored?.employee==='string'&&restored.employee.length<=128&&restored.employee)return openEmployee(restored.employee,{month:$('detail-month').value});
     return loadRegister();
   }
   if (page==='profiles') {startAttendanceRefresh();return loadProfiles();}
-  if (page==='activities') {startAdminAjaRefresh();return loadAdminAja();}
-  if (page==='travel-orders') {adminTravelSelection?.reset();return loadAdminTravel();}
-  if (page==='leave-management') return window.NcscLeave?.enter(page);
-  if (page==='work-calendar') return window.NcscWorkCalendar?.load();
-  if (page==='payroll') return window.NcscPayroll?.enter();
+  if (page==='activities') {if(restored){adminAjaArchived=restored.archived===true;$('admin-aja-search').value=String(restored.search||'').slice(0,300);}startAdminAjaRefresh();return loadAdminAja();}
+  if (page==='travel-orders') {if(restored){adminTravelArchived=restored.archived===true;$('admin-travel-search').value=String(restored.search||'').slice(0,300);const filter=$('admin-travel-filter');if([...filter.options].some(o=>o.value===restored.filter))filter.value=restored.filter;}adminTravelSelection?.reset();return loadAdminTravel();}
+  if (page==='leave-management') return window.NcscLeave?.enter(page,false,restored?.leave);
+  if (page==='work-calendar') return window.NcscWorkCalendar?.load(validWorkspaceMonth(restored?.calendar?.month)?restored.calendar.month:undefined);
+  if (page==='payroll') return window.NcscPayroll?.enter(restored?.payroll);
   if (page==='staff') {startDeviceRefresh();return loadDevice();}
 }
 function cancelRegisterSearch(){requestSerial++;registerInFlight?.controller.abort();registerInFlight=null;}
@@ -343,7 +419,7 @@ function renderRegister(){
       '</tr>'
     ).join(''):'<tr><td colspan="6" class="table-empty">No employees found.</td></tr>');
 }
-async function openEmployee(code){
+async function openEmployee(code,{month=$('register-month').value}={}){
   if (!code || !session || currentPage!=='employees' || selectedEmployee) return;
   cancelRegisterSearch();
   selectedEmployee=code;
@@ -353,12 +429,13 @@ async function openEmployee(code){
   $('detail-name').textContent=selectedName;
   $('detail-department').textContent=departmentLabel(selectedDepartment);
   $('detail-category').innerHTML=categoryBadge(row?.employment_type);
-  setAttendanceMonth('detail-month',$('register-month').value);
+  setAttendanceMonth('detail-month',validWorkspaceMonth(month)?month:currentMonth());
   $('employee-detail').classList.remove('hidden');
   $('back-to-register').classList.remove('hidden');
   $('attendance-register-panel').classList.add('hidden');
-  await loadDetail();
-  $('main-content').scrollTop=0;
+  const loaded=await loadDetail();
+  if(currentPage==='employees'&&selectedEmployee===code)$('main-content').scrollTop=0;
+  return loaded;
 }
 
 // One moving selection surface; resize tracking keeps it aligned after counts,
@@ -1874,6 +1951,7 @@ async function initialize(){
   initializeAdminAja();
   initializeAttendanceMonthPicker();
   initializeModalDismissal();
+  window.addEventListener('pagehide',rememberWorkspaceLocation);
   initializeProfileSelects();
   initializeProfileValidation();
   document.addEventListener('visibilitychange',()=>{
@@ -1918,7 +1996,7 @@ async function initialize(){
       session=await api('/api/login',{method:'POST',body:JSON.stringify({
         username:$('login-username').value,password:$('login-password').value
       })});
-      $('login-form').reset();showApp();
+      $('login-form').reset();await showApp();
     }catch(error){
       $('login-error').textContent=error.message;$('login-error').classList.remove('hidden');
     }finally{$('login-submit').disabled=false;}
@@ -2112,7 +2190,7 @@ async function initialize(){
   $('code-activity').addEventListener('change',updateCodeDirectionVisibility);
   $('close-code').addEventListener('click',()=>$('code-dialog').close());
   $('code-form').addEventListener('submit',saveCode);
-  try{session=await api('/api/me');showApp();}
+  try{session=await api('/api/me');await showApp({restore:true});}
   catch(_){session=null;showLogin();}
 }
 
@@ -2385,7 +2463,7 @@ function displayAdminAjaReview(f,animateVerification=false){
   FilingVoid.reviewPanel($('admin-aja-preview-dialog').querySelector('.admin-aja-review-panel'),'aja',f,(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)}),decision=>{if(voidOwner!==session)return;if(adminAjaReview?.reference===f.reference)closeAdminAjaPreview();toast(decision==='approved'?'AJA voided.':'Void request declined.');void loadAdminAja();});
   $('admin-aja-verified').checked=false;adminAjaReviewError('');updateAdminAjaReviewButtons();
 }
-async function openAdminAjaDocument(reference,owner){
+async function openAdminAjaDocument(reference,owner,markSeen=true){
   clearAdminAjaPreview();
   const dialog=$('admin-aja-preview-dialog'),controller=new AbortController();
   adminAjaPreviewRequest=controller;dialog.classList.add('is-loading');dialog.setAttribute('aria-busy','true');$('admin-aja-loading').hidden=false;
@@ -2407,7 +2485,7 @@ async function openAdminAjaDocument(reference,owner){
   displayAdminAjaReview(data.filing);
   adminAjaZoom=.75;adminAjaFit=false;showAdminAjaPage(0);
   // Acknowledge only a successfully opened version of the document.
-  if(data.filing.event_version){
+  if(markSeen&&data.filing.event_version){
     try{
       const seen=await api(adminAjaApi+'/'+encodeURIComponent(reference)+'/seen',{method:'POST',body:JSON.stringify({event_version:data.filing.event_version})});
       if(owner===session&&adminAjaAllowed()){
@@ -2576,7 +2654,7 @@ function resetAdminTravel(){
   adminTravelVersion++;adminTravelRows=[];adminTravelReady=false;adminTravelSelected=null;adminTravelArchived=false;adminTravelBusy=false;adminTravelBulkBusy=false;adminTravelSelection?.reset();
   $('admin-travel-search').value='';$('admin-travel-filter').value='all';renderAdminTravel();
 }
-function openAdminTravel(r){
+function openAdminTravel(r,markSeen=true){
   if(adminTravelBusy)return;resetInlineDeclines($('admin-travel-dialog'));adminTravelSelected=r;
   const details=$('admin-travel-dialog-details');details.replaceChildren();
   const days=Math.round((Date.parse(r.end_date)-Date.parse(r.start_date))/86400000)+1;
@@ -2590,7 +2668,7 @@ function openAdminTravel(r){
   const voidOwner=session;
   FilingVoid.reviewPanel($('admin-travel-dialog').querySelector('.travel-preview-panel'),'travel',r,(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)}),decision=>{if(voidOwner!==session)return;if(adminTravelSelected?.reference===r.reference)$('admin-travel-dialog').close();toast(decision==='approved'?'Travel Order voided.':'Void request declined.');void loadAdminTravel();});
   $('admin-travel-dialog').showModal();
-  if(r.unread){
+  if(markSeen&&r.unread){
     const owner=session;
     void api('/api/admin/filings/travel/'+encodeURIComponent(r.reference)+'/seen',{method:'POST',body:JSON.stringify({})}).then(()=>{
       if(owner!==session)return;

@@ -389,5 +389,5 @@ form.addEventListener("submit",async e=>{
   catch(e){if(owner===session)error(e.message)}
   finally{busy=false;q("wc-save").disabled=false;q("wc-cancel").disabled=false;q("wc-close").disabled=false;q("wc-filing-back").disabled=false;}
 });
-window.NcscWorkCalendar={load,reset:resetFiling,busy:()=>busy};
+window.NcscWorkCalendar={load,reset:resetFiling,busy:()=>busy,captureNavigation:()=>({month:calendarMonth})};
 })();
