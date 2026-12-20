@@ -11,7 +11,7 @@
     const [year,m]=month.split('-').map(Number),last=new Date(Date.UTC(year,m,0)).toISOString().slice(0,10);
     return {start:begin<=today?begin:today,end:last<=today?last:today};
   };
-  let generation=0,offsetCode=null,offsetName='',result=null,reportUrl=null,reportBlob=null,internJob=null,internCode=null,internStamp=0,assistantBusy=false,assistantSeq=0;
+  let generation=0,offsetCode=null,offsetName='',result=null,reportBlob=null,internJob=null,internCode=null,internStamp=0,assistantBusy=false,assistantSeq=0;
   const set=(id,value)=>setTextIfChanged(node(id),String(value??'—'));
   const setStatus=(id,value,tone='')=>{set(id,value);node(id).dataset.tone=tone;};
   function reset(){
@@ -147,45 +147,122 @@
     }catch(e){if(assessmentCurrent(serial,owner))showOffsetError(e.message);}
     finally{feedback.reset();button.disabled=false;}
   }
-  function clearReport(){if(reportUrl)URL.revokeObjectURL(reportUrl);reportUrl=null;reportBlob=null;node('offset-preview-download').disabled=true;node('offset-report-frame').removeAttribute('src');}
+  // The report uses the same PDF-page workspace as Leave Management. Retain
+  // the exact PDF snapshot for download; print requests must match its version.
+  const reportDialog=node('offset-report-dialog'),reportStage=node('offset-report-stage'),reportPages=node('offset-report-pages');
+  const reportLoading=node('offset-report-loading'),reportZoom=node('offset-report-zoom');
+  const reportWidth=210/25.4*96,reportHeight=297/25.4*96;
+  let reportEpoch=0,reportData=null,reportRequest=null,reportAbort=null,reportFrame=null,reportBusy=false,reportScale=.75,reportFit=.75;
+  function reportSignatories(){return {prepared_by:node('offset-prepared').value,reviewed_by:node('offset-reviewed').value};}
+  function reportControls(){
+    const signs=reportSignatories(),ready=!!reportBlob&&!!reportData&&reportDialog.open;
+    const current=ready&&reportRequest.prepared_by===signs.prepared_by&&reportRequest.reviewed_by===signs.reviewed_by;
+    for(const id of ['offset-report-print','offset-preview-download','offset-docx'])node(id).disabled=!current||reportBusy;
+    for(const id of ['offset-report-zoom-in','offset-report-zoom-out','offset-report-zoom-fit'])node(id).disabled=!ready;
+    for(const id of ['offset-prepared','offset-reviewed'])node(id).disabled=reportBusy;
+    node('offset-preview-refresh').disabled=reportBusy||current;
+  }
+  function reportError(message){set('offset-report-error',message||'');node('offset-report-error').hidden=!message;}
+  function clearReport(){
+    reportEpoch++;reportAbort?.abort();reportAbort=null;reportFrame?.remove();reportFrame=null;
+    reportBlob=null;reportData=null;reportRequest=null;reportBusy=false;
+    reportPages.replaceChildren();reportPages.hidden=true;reportZoom.hidden=true;reportDialog.classList.remove('is-loading');
+    node('offset-report-print').setAttribute('aria-busy','false');reportControls();
+  }
   function download(blob,name){
     const url=URL.createObjectURL(blob),link=document.createElement('a');
     link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  async function generate(format,preview=false,refresh=false){
-    if(!result)return;const owner=session,serial=generation;
-    const id=refresh?'offset-preview-refresh':preview?'offset-preview':'offset-'+format,button=node(id);button.disabled=true;
-    node('offset-report-error').hidden=true;
-    const signatories={prepared_by:node('offset-prepared').value,reviewed_by:node('offset-reviewed').value};
-    const feedback=beginActionFeedback(id,'Preparing…','Ready');
+  function offsetReportCurrent(epoch,serial,owner){return epoch===reportEpoch&&reportDialog.open&&assessmentCurrent(serial,owner);}
+  function applyOffsetReportZoom(){
+    if(!reportData||!reportDialog.open)return;
+    if(reportScale===null){
+      const style=getComputedStyle(reportStage),px=v=>parseFloat(v)||0;
+      const w=reportStage.clientWidth-px(style.paddingLeft)-px(style.paddingRight),h=reportStage.clientHeight-px(style.paddingTop)-px(style.paddingBottom);
+      if(w>0&&h>0)reportFit=Math.max(.12,Math.min(w/reportWidth,h/reportHeight,1));
+    }
+    const scale=reportScale??reportFit;
+    for(const img of reportPages.children){img.style.width=Math.round(reportWidth*scale)+'px';img.style.height=Math.round(reportHeight*scale)+'px';}
+    set('offset-report-zoom-value',Math.round(scale*100)+'%');
+    node('offset-report-zoom-fit').setAttribute('aria-pressed',String(reportScale===null));
+  }
+  node('offset-report-zoom-out').addEventListener('click',()=>{reportScale=Math.max(.12,(reportScale??reportFit)-.15);applyOffsetReportZoom();});
+  node('offset-report-zoom-in').addEventListener('click',()=>{reportScale=Math.min(2,(reportScale??reportFit)+.15);applyOffsetReportZoom();});
+  node('offset-report-zoom-fit').addEventListener('click',()=>{reportScale=null;applyOffsetReportZoom();});
+  if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(reportScale===null)applyOffsetReportZoom();}).observe(reportStage);
+  async function offsetReportFetch(format,payload,signal){
+    const response=await fetch('/api/attendance/offset/report/'+format,{
+      method:'POST',credentials:'same-origin',cache:'no-store',signal,
+      headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:JSON.stringify(payload)});
+    if(!response.ok){const error=await response.json().catch(()=>({}));throw new Error(typeof error.detail==='string'?error.detail:'Report generation failed.');}
+    return response;
+  }
+  async function loadOffsetReport(){
+    if(!result||reportBusy)return;
+    const payload={assessment:result.policy,assessment_token:result.assessment_token,...reportSignatories()};
+    const serial=generation,owner=session;clearReport();const epoch=reportEpoch;
+    reportRequest=payload;reportScale=.75;reportFit=.75;
+    const formatter=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+    const date=value=>formatter.format(new Date(value+'T00:00:00Z'));
+    set('offset-report-period',date(payload.assessment.start_date)+' – '+date(payload.assessment.end_date));
+    set('offset-report-page-count','—');reportError('');node('offset-report-retry').hidden=true;
+    reportLoading.replaceChildren(document.createElement('span'),document.createTextNode('Preparing document…'));reportLoading.hidden=false;
+    reportDialog.classList.add('is-loading');if(!reportDialog.open)reportDialog.showModal();
+    reportBusy=true;reportAbort=new AbortController();reportControls();
     try{
-      const response=await fetch('/api/attendance/offset/report/'+format,{
-        method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},
-        body:JSON.stringify({assessment:result.policy,assessment_token:result.assessment_token,...signatories})});
-      if(!response.ok){const error=await response.json().catch(()=>({}));throw new Error(typeof error.detail==='string'?error.detail:'Report generation failed.');}
-      const blob=await response.blob();
-      if(!assessmentCurrent(serial,owner)||(refresh&&!node('offset-report-dialog').open))return;
-      if(preview){clearReport();reportBlob=blob;reportUrl=URL.createObjectURL(blob);node('offset-report-frame').src=reportUrl;node('offset-preview-download').disabled=node('offset-prepared').value!==signatories.prepared_by||node('offset-reviewed').value!==signatories.reviewed_by;if(!node('offset-report-dialog').open)node('offset-report-dialog').showModal();}
-      else download(blob,'Overtime-and-Offset-Assessment.'+format);
-      await feedback.success();
-    }catch(e){if(assessmentCurrent(serial,owner)){if(node('offset-report-dialog').open){set('offset-report-error',e.message);node('offset-report-error').hidden=false;}else showOffsetError(e.message);}}
-    finally{feedback.reset();button.disabled=false;}
+      const response=await offsetReportFetch('preview',payload,reportAbort.signal),data=await response.json();
+      if(!offsetReportCurrent(epoch,serial,owner))return;
+      if(!Array.isArray(data.previews)||!data.previews.length||!data.pdf||!data.version)throw Error('The report could not be prepared.');
+      const bytes=Uint8Array.from(atob(data.pdf),ch=>ch.charCodeAt(0));
+      reportBlob=new Blob([bytes],{type:'application/pdf'});reportData=data;
+      reportPages.replaceChildren(...data.previews.map((page,i)=>{const img=document.createElement('img');img.alt='Report page '+(i+1);img.src='data:image/png;base64,'+page;return img;}));
+      reportPages.hidden=false;reportLoading.hidden=true;reportZoom.hidden=false;
+      reportDialog.classList.remove('is-loading');set('offset-report-page-count',String(data.previews.length));
+      reportStage.scrollTop=reportStage.scrollLeft=0;applyOffsetReportZoom();requestAnimationFrame(applyOffsetReportZoom);
+    }catch(e){if(offsetReportCurrent(epoch,serial,owner)){
+      reportDialog.classList.remove('is-loading');reportLoading.textContent='Document preview unavailable';reportError(e.message);node('offset-report-retry').hidden=false;
+    }}finally{if(epoch===reportEpoch){reportBusy=false;reportAbort=null;reportControls();}}
+  }
+  async function exportOffsetReport(format){
+    if(!reportData||reportBusy||node(format==='print'?'offset-report-print':'offset-docx').disabled)return;
+    const epoch=reportEpoch,serial=generation,owner=session,version=reportData.version;
+    reportBusy=true;reportAbort=new AbortController();reportControls();reportError('');
+    if(format==='print')node('offset-report-print').setAttribute('aria-busy','true');
+    try{
+      const response=await offsetReportFetch(format,{...reportRequest,preview_version:version},reportAbort.signal);
+      if(format==='docx'){
+        const blob=await response.blob();if(offsetReportCurrent(epoch,serial,owner))download(blob,'Overtime-and-Offset-Assessment.docx');
+      }else{
+        const fresh=await response.json();if(!offsetReportCurrent(epoch,serial,owner))return;
+        if(fresh.version!==version||fresh.previews?.length!==reportData.previews.length)throw Error('The report changed. Update the preview before printing.');
+        const frame=document.createElement('iframe');reportFrame=frame;frame.className='aja-print-frame';frame.title='Printable offset report';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;document.body.append(frame);
+        const doc=frame.contentDocument;doc.open();
+        doc.write('<!doctype html><html><head><meta charset="utf-8"><title>Overtime and Offset Assessment Report</title><style>@page{size:210mm 297mm;margin:0}html,body{margin:0;padding:0;width:210mm;background:#fff}img{display:block;width:210mm;height:297mm;object-fit:contain;break-inside:avoid;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}</style></head><body></body></html>');doc.close();
+        const images=fresh.previews.map(page=>{const img=doc.createElement('img');img.src='data:image/png;base64,'+page;doc.body.append(img);return img;});
+        await Promise.all(images.map(img=>img.decode()));
+        if(!offsetReportCurrent(epoch,serial,owner))return;
+        frame.contentWindow.focus();frame.contentWindow.print();
+      }
+    }catch(e){if(offsetReportCurrent(epoch,serial,owner))reportError(e.message);}
+    finally{if(epoch===reportEpoch){reportFrame?.remove();reportFrame=null;reportBusy=false;reportAbort=null;node('offset-report-print').setAttribute('aria-busy','false');reportControls();}}
   }
   node('offset-assessment-open').addEventListener('click',()=>openAssessment(selectedEmployee,selectedName));
   node('offset-form').addEventListener('submit',e=>{e.preventDefault();runAssessment();});
   node('offset-form').addEventListener('input',()=>{generation++;invalidateAssessment();});
   // Shared calendars commit using change, not a native input event.
   node('offset-form').addEventListener('change',e=>{if(e.target.type==='date'){generation++;invalidateAssessment();}});
-  node('offset-preview').addEventListener('click',()=>generate('pdf',true));
+  node('offset-preview').addEventListener('click',loadOffsetReport);
   node('offset-edit').addEventListener('click',()=>{generation++;invalidateAssessment();node('offset-start').focus();});
-  node('offset-preview-refresh').addEventListener('click',()=>generate('pdf',true,true));
-  node('offset-docx').addEventListener('click',()=>generate('docx'));
-  for(const id of ['offset-prepared','offset-reviewed'])node(id).addEventListener('input',()=>{node('offset-preview-download').disabled=true;});
+  node('offset-preview-refresh').addEventListener('click',loadOffsetReport);
+  node('offset-report-retry').addEventListener('click',loadOffsetReport);
+  node('offset-docx').addEventListener('click',()=>exportOffsetReport('docx'));
+  node('offset-report-print').addEventListener('click',()=>exportOffsetReport('print'));
+  for(const id of ['offset-prepared','offset-reviewed'])node(id).addEventListener('input',reportControls);
   node('offset-preview-download').addEventListener('click',()=>{if(reportBlob&&!node('offset-preview-download').disabled)download(reportBlob,'Overtime-and-Offset-Assessment.pdf');});
   document.querySelectorAll('[data-insight-close]').forEach(b=>b.addEventListener('click',()=>{const dialog=node(b.dataset.insightClose);if(!dialog.hasAttribute('aria-busy'))dialog.close();}));
   node('offset-dialog').addEventListener('close',()=>{window.NcscLeave?.closeSharedPickers();generation++;invalidateAssessment();});
   node('offset-dialog').addEventListener('cancel',e=>{if(node('offset-dialog').hasAttribute('aria-busy'))e.preventDefault();});
-  node('offset-report-dialog').addEventListener('close',clearReport);
+  reportDialog.addEventListener('close',()=>{if(!reportDialog.open)clearReport();});
 
   // Assistant: local selection and source citations; no changes to financial
   // or attendance data, and no model-produced HTML or arbitrary SQL.

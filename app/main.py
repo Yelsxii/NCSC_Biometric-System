@@ -42,7 +42,7 @@ from app.registry import parse_staff, clean
 from app.lan import status as lan_status, tcp_probe
 from app.attendance_insights import (AssessmentInput, OffsetAction, OffsetDecision, assessment,
     internship_progress, record_action, decide_offset)
-from app.offset_report import pdf_report, docx_report
+from app.offset_report import pdf_report, docx_report, report_preview
 from app.records_assistant import AssistantInput, answer as assistant_answer, people as assistant_people, remote_enabled
 from app.profiles import RegistrationInput, ProfileUpdateInput, get_profile, list_profiles, save_profile, set_directory_archived
 from app.attendance import DayReviewInput, CalendarInput, decorate_days, save_day_review, save_calendar
@@ -965,16 +965,19 @@ class OffsetReportInput(BaseModel):
     assessment_token: str = Field(min_length=64,max_length=64)
     prepared_by: str = Field(default="",max_length=140)
     reviewed_by: str = Field(default="",max_length=140)
+    preview_version: str = Field(default="",max_length=64)
 
 
 @app.post("/api/attendance/offset/report/{format}")
-def offset_report(format: Literal["pdf","docx"], payload: OffsetReportInput, request: Request,
+def offset_report(format: Literal["pdf","docx","preview","print"], payload: OffsetReportInput, request: Request,
                   user: dict = Depends(current_user)):
     require_csrf(request)
     data = assessment(payload.assessment)
     if data["assessment_token"] != payload.assessment_token:
         raise HTTPException(409, "Assessment changed. Refresh before generating the report.")
     prepared, reviewed = payload.prepared_by.strip(), payload.reviewed_by.strip()
+    if format in ("preview","print"):
+        return JSONResponse(report_preview(data,prepared,reviewed,print_ready=format=="print",version=payload.preview_version),headers={"Cache-Control":"no-store"})
     if format == "pdf":
         content = pdf_report(data,prepared,reviewed)
         media = "application/pdf"

@@ -14,7 +14,7 @@ from app.attendance_insights import (
     decide_offset, internship_progress, qualifying_record, read_days, record_action,
     revision, save_internship,
 )
-from app.offset_report import pdf_report, docx_report, pdf_fonts
+from app.offset_report import pdf_report, docx_report, pdf_fonts, report_preview
 from app.profiles import RegistrationInput, ProfileUpdateInput, save_profile, get_profile, suggest_device_alias
 from app.records_assistant import AssistantInput, answer
 
@@ -121,7 +121,23 @@ class InsightsTests(unittest.TestCase):
         import reportlab
         fonts=Path(reportlab.__file__).parent/"fonts"
         with patch.dict(os.environ,{"LEAVE_REPORT_GOTHIC_FONT":str(fonts/"Vera.ttf"),"LEAVE_REPORT_GOTHIC_BOLD_FONT":str(fonts/"VeraBd.ttf")}):
-            pdf=PdfReader(io.BytesIO(pdf_report(data,"QA","HR")))
+            import base64
+            import hashlib
+            first=pdf_report(data,"QA","HR")
+            self.assertEqual(first,pdf_report(data,"QA","HR"))
+            pdf=PdfReader(io.BytesIO(first))
+            preview=report_preview(data,"QA","HR")
+            self.assertEqual(base64.b64decode(preview["pdf"]),first)
+            self.assertEqual(preview["version"],hashlib.sha256(first).hexdigest())
+            self.assertEqual(len(preview["previews"]),len(pdf.pages))
+            self.assertEqual(base64.b64decode(preview["previews"][0])[:8], bytes.fromhex("89504e470d0a1a0a"))
+            with self.assertRaises(HTTPException) as stale:
+                report_preview(data,"QA changed","HR",print_ready=True,version=preview["version"])
+            self.assertEqual(stale.exception.status_code,409)
+            printable=report_preview(data,"QA","HR",print_ready=True,version=preview["version"])
+            self.assertEqual(printable["version"],preview["version"])
+            self.assertEqual(len(printable["previews"]),len(pdf.pages))
+            self.assertNotIn("pdf",printable)
         text=" ".join(page.extract_text() for page in pdf.pages)
         self.assertIn("OVERTIME AND OFFSET ASSESSMENT REPORT",text)
         self.assertIn("8h 48m",text)

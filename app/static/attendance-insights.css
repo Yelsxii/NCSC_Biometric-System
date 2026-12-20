@@ -188,8 +188,6 @@
 .offset-state[data-state=released]{background:#f2e6e9;color:#a04f61}
 .offset-approval,.insight-report{border-top:1px solid #cbd9e8;margin-top:15px;padding-top:8px}
 .insight-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-.insight-report-dialog{width:min(1000px,calc(100vw - 28px));height:min(90dvh,900px);max-height:calc(100dvh - 24px)}
-.insight-report-dialog iframe{width:100%;flex:1;min-height:55dvh;border:0;background:#e4ecf5}
 .insight-check{display:flex!important;align-items:center;gap:8px;margin:10px 0;font-size:11px;color:#516982;font-weight:500}
 .insight-check input{width:16px!important;height:16px;flex:none;accent-color:#375cc9}
 .records-assistant-toggle{position:fixed;z-index:85;bottom:25px;right:25px;width:46px;height:46px;border:1px solid #779ee8;border-radius:50%;color:#fff;background:linear-gradient(145deg,#4879dc,#284ab3);box-shadow:0 9px 24px #254d8140;display:grid;place-items:center;cursor:pointer;transition:transform .22s}
@@ -261,14 +259,10 @@
 #offset-dialog :is(.insight-fields,.offset-approval) input:focus{border-color:#6284ca;outline:none;box-shadow:0 0 0 2px #244b9a12}
 #offset-dialog .insight-rule>.table-note{margin:4px 0 9px;color:#526781;font-size:11px;line-height:1.45}
 #offset-dialog #offset-error[hidden],#offset-dialog #offset-results[hidden],#offset-dialog #offset-admin[hidden]{display:none!important}
-#offset-report-dialog iframe{min-height:0;flex:1}
 
 /* Assessment results are a separate compact step; detail is in the report. */
-#offset-dialog :is(#offset-form,#offset-edit,#offset-preview,#offset-check,#offset-qualifying)[hidden],
-#offset-report-dialog #offset-report-error[hidden]{display:none!important}
-.offset-report-options{padding:0 16px;border-bottom:1px solid #e5ebf5;background:#f8fbff}
-.offset-report-options .insight-fields{margin-top:8px}
-#offset-report-error{margin:6px 16px}
+#offset-dialog :is(#offset-form,#offset-edit,#offset-preview,#offset-check,#offset-qualifying)[hidden]{display:none!important}
+#offset-report-error{margin:0}
 
 /* Shared records-table skin, sized to a three-column assessment list. */
 #offset-dialog .offset-qualifying{margin-top:14px}
@@ -282,4 +276,19 @@
 #offset-dialog .offset-qualifying-table .records-table tr:last-child td{border-bottom:0}
 #offset-dialog .offset-qualifying-table:focus-visible{outline:2px solid #7c9bd0;outline-offset:2px}
 
-.offset-report-options>summary{font-size:12px;font-weight:650;color:#315c99;cursor:pointer;padding:7px 0}
+
+/* Offset document: the Leave Management preview workspace and page controls. */
+#offset-report-dialog{inset:0;margin:auto}
+#offset-report-dialog[open]{animation:ncsc-modal-enter 260ms cubic-bezier(.22,.75,.25,1) both}
+#offset-report-dialog::backdrop{animation:ncsc-modal-backdrop-enter 230ms ease-out both}
+#offset-report-dialog [hidden]{display:none!important}
+#offset-report-dialog.is-loading #offset-report-stage{display:grid;place-items:center}
+#offset-report-pages{display:flex;flex-direction:column;align-items:center;gap:14px;width:max-content;min-width:100%;margin:0 auto}
+#offset-report-pages img{display:block;max-width:none;flex:none;background:#fff;box-shadow:0 6px 25px #243e6b24;object-fit:contain}
+#offset-report-dialog .offset-report-export-actions{margin-top:0;flex:none}
+#offset-report-dialog .offset-report-options>summary{cursor:pointer;color:#365d96;font-size:11px;font-weight:650;padding:5px 0}
+#offset-report-dialog .offset-signatory-fields{display:grid;gap:8px;margin:8px 0}
+#offset-report-dialog .offset-signatory-fields input{box-sizing:border-box;width:100%;min-width:0;min-height:33px;border:1px solid #dce5f2;border-radius:7px;background:#f6f8fc;color:#29456d;padding:6px 8px;font:inherit}
+#offset-report-dialog :is(#offset-docx,#offset-preview-refresh){width:100%;min-height:33px;font-size:11px}
+#offset-report-print[aria-busy=true] svg{animation:admin-aja-loading-spin .8s linear infinite}
+@media(prefers-reduced-motion:reduce){#offset-report-dialog[open],#offset-report-dialog::backdrop,#offset-report-print[aria-busy=true] svg{animation:none}}

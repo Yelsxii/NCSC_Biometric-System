@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=25-offset-clean-totals/);
-  assert.match(html,/attendance-insights\.js\?v=25-offset-clean-totals/);
+  assert.match(html,/attendance-insights\.css\?v=26-shared-offset-document/);
+  assert.match(html,/attendance-insights\.js\?v=26-shared-offset-document/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -258,4 +258,72 @@ test('assessment click renders two totals and a clear verdict then permits editi
   assert.match(node('offset-records').innerHTML,/Oct 22, 2026[\s\S]*12h 52m[\s\S]*4h 19m/);
   assert.match(node('offset-records').innerHTML,/Oct 23, 2026[\s\S]*12h 03m[\s\S]*4h 29m/);
   assert.equal(node('offset-qualifying-scroll').scrollTop,0);
+});
+
+test('offset report and payroll share Leave Management dimensions and offset has custom page controls',()=>{
+  const dialog=html.slice(html.indexOf('<dialog id="offset-report-dialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="offset-report-dialog"')));
+  const css=fs.readFileSync(path.join(root,'app/static/dtr-preview.css'),'utf8');
+  assert.match(dialog,/class="leave-document-dialog"/);
+  assert.match(dialog,/class="export-preview-toolbar"/);
+  assert.match(dialog,/class="dtr-workspace"/);
+  assert.match(dialog,/class="preview-controls admin-aja-review-panel"/);
+  assert.match(dialog,/id="offset-report-pages"/);
+  assert.match(dialog,/id="offset-report-zoom-fit"/);
+  assert.match(dialog,/id="offset-report-print"/);
+  assert.match(dialog,/id="offset-preview-download"/);
+  assert.doesNotMatch(dialog,/<iframe/);
+  assert.match(css,/:is\(#admin-aja-preview-dialog,#leave-review-dialog,#leave-report-preview,#offset-report-dialog,#payroll-detail\)\{width:min\(940px,calc\(100vw - 48px\)\);height:min\(780px,calc\(100dvh - 56px\)\)/);
+  assert.match(source,/offsetReportFetch\('preview',payload/);
+  assert.match(source,/data:image\/png;base64,/);
+  assert.match(source,/reportWidth=210\/25\.4\*96,reportHeight=297\/25\.4\*96/);
+  assert.match(source,/fresh.version!==version/);
+  assert.match(source,/@page\{size:210mm 297mm;margin:0\}/);
+  assert.doesNotMatch(source,/offset-report-frame|reportUrl/);
+});
+
+test('offset report opens the shared viewer, loads all pages, and gates export after signatory edits',async()=>{
+  const nodes=new Map();
+  const node=id=>{
+    if(!nodes.has(id))nodes.set(id,{hidden:false,open:false,value:'',children:[],style:{},dataset:{},listeners:{},
+      classList:{add(){},remove(){}},addEventListener(e,f){this.listeners[e]=f;},setAttribute(){},showModal(){this.open=true;},
+      replaceChildren(...items){this.children=items;},reportValidity(){return true;},focus(){}});
+    return nodes.get(id);
+  };
+  node('detail-month').value='2026-12';
+  const data={recorded_minutes:0,policy:{requested_minutes:480,start_date:'2026-12-01',end_date:'2026-12-20',offset_date:'2026-12-21'},
+    remaining_assessment_minutes:-480,records:[],held_dates:[],assessment_token:'a'.repeat(64)};
+  const requests=[],preview={pdf:'JVBERg==',previews:['first','second'],version:'v'.repeat(64)};
+  const context={document:{getElementById:node,querySelectorAll:()=>[],createElement:tag=>({tag,style:{}}),createTextNode:v=>v},
+    window:{},session:{role:'admin',csrf:'qa'},currentPage:'employees',selectedEmployee:'025',selectedName:'QA',
+    currentMonth:()=> '2026-12',registerDate:()=> '2026-12-20',api:async()=>data,
+    setTextIfChanged:(el,v)=>{el.textContent=v;},setHtmlIfChanged:(el,v)=>{el.innerHTML=v;},
+    beginActionFeedback:()=>({success:async()=>{},reset(){}}),esc:String,
+    AbortController,Blob,atob,requestAnimationFrame:cb=>cb(),
+    fetch:async(url,options)=>{requests.push({url,payload:JSON.parse(options.body)});return {ok:true,json:async()=>preview};}};
+  vm.runInNewContext(source,context);
+  node('offset-assessment-open').listeners.click();
+  node('offset-form').listeners.submit({preventDefault(){}});
+  await new Promise(resolve=>setImmediate(resolve));
+  await node('offset-preview').listeners.click();
+  assert.equal(node('offset-report-dialog').open,true);
+  assert.equal(requests[0].url,'/api/attendance/offset/report/preview');
+  assert.equal(node('offset-report-pages').children.length,2);
+  assert.equal(node('offset-report-pages').hidden,false);
+  assert.equal(node('offset-report-loading').hidden,true);
+  assert.equal(node('offset-report-page-count').textContent,'2');
+  assert.equal(node('offset-report-zoom-value').textContent,'75%');
+  assert.equal(node('offset-preview-download').disabled,false);
+  assert.equal(node('offset-report-print').disabled,false);
+  node('offset-prepared').value='QA preparer';
+  node('offset-prepared').listeners.input();
+  assert.equal(node('offset-preview-download').disabled,true);
+  assert.equal(node('offset-report-print').disabled,true);
+  assert.equal(node('offset-preview-refresh').disabled,false);
+  await node('offset-preview-refresh').listeners.click();
+  assert.equal(requests[1].payload.prepared_by,'QA preparer');
+  assert.equal(node('offset-preview-download').disabled,false);
+  node('offset-report-dialog').open=false;
+  node('offset-report-dialog').listeners.close();
+  assert.equal(node('offset-report-pages').children.length,0);
+  assert.equal(node('offset-preview-download').disabled,true);
 });

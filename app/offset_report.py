@@ -2,6 +2,7 @@
 import datetime as dt
 import os
 from io import BytesIO
+from hashlib import sha256
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -132,8 +133,20 @@ def pdf_report(data, prepared="", reviewed=""):
     story.append(KeepTogether([Spacer(1,12),para("Prepared by: "+(prepared or "________________________")),
         Spacer(1,12),para("Reviewed by: "+(reviewed or "________________________"))]))
     SimpleDocTemplate(out, pagesize=A4, leftMargin=.75*inch, rightMargin=.75*inch,
-        topMargin=.55*inch, bottomMargin=.75*inch, title=TITLE).build(story)
+        topMargin=.55*inch, bottomMargin=.75*inch, title=TITLE, invariant=1).build(story)
     return out.getvalue()
+
+
+def report_preview(data, prepared="", reviewed="", *, print_ready=False, version=""):
+    """Use the same PDFium renderer as Leave Management, retaining the exact PDF."""
+    from fastapi import HTTPException
+    from app.employee_portal import render_saved_pdf
+    pdf = pdf_report(data, prepared, reviewed)
+    digest = sha256(pdf).hexdigest()
+    if print_ready and version != digest:
+        raise HTTPException(409, "The report changed. Update the preview before printing.")
+    return {**render_saved_pdf(pdf, include_pdf=not print_ready, scale=300/72 if print_ready else 2.0),
+            "version": digest, "filename": "Overtime-and-Offset-Assessment.pdf"}
 
 
 def docx_report(data, prepared="", reviewed=""):
