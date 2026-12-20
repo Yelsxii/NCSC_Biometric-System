@@ -41,7 +41,7 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(actionsStyle,/flex-direction:row;flex-wrap:nowrap/);
   assert.match(card,/margin:0 0 0 auto/);
   assert.match(card,/background:linear-gradient\(145deg,#ffffff76,#f9fcff35 54%,#ffffff26\)/);
-  assert.match(card,/0 3px 9px #31578b15/);
+  assert.match(card,/0 4px 12px #31578b20,0 1px 3px #31578b12/);
   assert.match(rule('.intern-values .intern-unit'),/display:inline/);
   assert.match(rule('.intern-values small'),/font-size:10\.5px/);
   assert.match(rule('.intern-values strong'),/font-size:14px/);
@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-276-profile-calendar/);
-  assert.match(html,/attendance-insights\.css\?v=15-neutral-glass-hours/);
-  assert.match(html,/attendance-insights\.js\?v=15-neutral-glass-hours/);
+  assert.match(html,/attendance-insights\.css\?v=16-neutral-glass-lift/);
+  assert.match(html,/attendance-insights\.js\?v=16-neutral-glass-lift/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});

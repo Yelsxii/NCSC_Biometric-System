@@ -87,7 +87,7 @@
   box-sizing:border-box;padding:0 10px 0 0;border:1px solid transparent;
   /* Same resting glass surface and shadow as the workspace KPI cards. */
   border-radius:9px;background:linear-gradient(145deg,#ffffff76,#f9fcff35 54%,#ffffff26);background-color:rgba(255,255,255,.58);
-  box-shadow:inset 0 1px 0 #ffffff8a,inset 0 -1px 0 #ffffff28,0 3px 9px #31578b15;text-align:left
+  box-shadow:inset 0 1px 0 #ffffff8a,inset 0 -1px 0 #ffffff28,0 4px 12px #31578b20,0 1px 3px #31578b12;text-align:left
 }
 .workspace .attendance-sheet .internship-progress:is([data-state="unconfigured"],[data-state="loading"],[data-state="error"]){
   padding:0;background:none;border:0;box-shadow:none
