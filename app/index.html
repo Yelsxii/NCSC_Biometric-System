@@ -24,8 +24,8 @@
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=287-offset-date-picker" defer></script>
   <link rel="stylesheet" href="/static/payroll-preview.css?v=50-payroll-shared-highlight">
-  <link rel="stylesheet" href="/static/attendance-insights.css?v=23-offset-header-arrow">
-  <script src="/static/attendance-insights.js?v=23-offset-header-arrow" defer></script>
+  <link rel="stylesheet" href="/static/attendance-insights.css?v=24-offset-qualifying-dates">
+  <script src="/static/attendance-insights.js?v=24-offset-qualifying-dates" defer></script>
   <script src="/static/payroll-preview.js?v=48-payroll-fast-preview" defer></script>
 </head>
 <body>
@@ -732,14 +732,13 @@
       <section id="offset-results" hidden aria-label="Assessment summary">
         <div class="offset-summary" id="offset-summary"></div>
         <div id="offset-verdict" class="offset-verdict" role="status"></div>
-        <p class="offset-credit-status" id="offset-credit-status"></p>
-        <details id="offset-management" class="offset-management" hidden>
-          <summary>Manage approved credits</summary>
-          <div class="offset-ledger-totals" id="offset-ledger-totals"></div>
-          <p class="table-note" id="offset-held"></p>
-          <div id="offset-admin" hidden class="offset-approval"><label>Written approval or offset reference<input id="offset-reference" maxlength="180" placeholder="Approved document / reference"></label><div class="insight-actions"><button id="offset-approve" type="button" class="button outline">Record approved credits</button><button id="offset-reserve" type="button" class="button primary">Reserve offset</button></div><p class="table-note">Reserve only approved, unused credits. This does not change attendance, payroll or leave records.</p></div>
-          <h3 class="form-section-title">Offset history</h3><div class="table-wrap insight-table"><table class="records-table"><thead><tr><th>Offset date</th><th>Hours</th><th>Status</th><th>Reference</th><th>Action</th></tr></thead><tbody id="offset-history"></tbody></table></div>
-        </details>
+        <section id="offset-qualifying" class="offset-qualifying" aria-labelledby="offset-qualifying-heading" hidden>
+          <h3 id="offset-qualifying-heading" class="form-section-title">Qualifying dates</h3>
+          <div id="offset-qualifying-scroll" class="table-wrap insight-table offset-qualifying-table" tabindex="0" role="region" aria-labelledby="offset-qualifying-heading">
+            <table class="records-table"><thead><tr><th scope="col">Date</th><th scope="col">Rendered hours</th><th scope="col">Qualifying OT</th></tr></thead><tbody id="offset-records"></tbody></table>
+          </div>
+        </section>
+        <p class="offset-credit-status" id="offset-credit-status" hidden></p>
       </section>
     </div>
     <div class="app-dialog-footer"><div class="offset-footer-actions"><button class="button outline" data-insight-close="offset-dialog" type="button">Close</button><button class="button primary" type="submit" id="offset-check" form="offset-form">Assess overtime</button><button class="button primary" type="button" id="offset-preview" hidden>Preview report</button></div></div>

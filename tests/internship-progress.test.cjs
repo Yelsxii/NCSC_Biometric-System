@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=23-offset-header-arrow/);
-  assert.match(html,/attendance-insights\.js\?v=23-offset-header-arrow/);
+  assert.match(html,/attendance-insights\.css\?v=24-offset-qualifying-dates/);
+  assert.match(html,/attendance-insights\.js\?v=24-offset-qualifying-dates/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -178,7 +178,7 @@ test('Offset modals reuse shared close, action and calendar controls, and date c
 test('offset assessment stays compact with a single concise criteria note',()=>{
   const offset=html.slice(html.indexOf('<dialog id="offset-dialog"'),html.indexOf('<dialog id="offset-report-dialog"'));
   assert.match(styles,/\.insight-dialog\{width:min\(500px,/);
-  assert.match(styles,/#offset-dialog:has\(#offset-results:not\(\[hidden\]\) #offset-management\[open\]\)\{width:min\(700px,/);
+  assert.doesNotMatch(styles,/#offset-management\[open\]/);
   assert.match(styles,/#offset-dialog #offset-form\{display:grid/);
   assert.match(styles,/#offset-dialog #offset-form input\[type=number\]\{max-width:120px\}/);
   assert.match(offset,/id="offset-check" form="offset-form"/);
@@ -188,27 +188,28 @@ test('offset assessment stays compact with a single concise criteria note',()=>{
   assert.doesNotMatch(form,/offset-intro|offset-next-step|After assessment:/);
   assert.match(form,/Verified scheduled workdays must meet both minimums\. HR approval required\./);
   assert.equal((form.match(/<p\b/g)||[]).length,1);
-  assert.match(offset,/Reserve only approved, unused credits/);
+  assert.doesNotMatch(offset,/Manage approved credits|Record approved credits|Reserve offset|Offset history/);
 });
 
-test('offset results have two headline totals, verdict, one primary report action and optional management',()=>{
+test('offset results have totals, verdict, qualifying dates and one primary report action',()=>{
   const offset=html.slice(html.indexOf('<dialog id="offset-dialog"'),html.indexOf('<dialog id="offset-report-dialog"'));
-  assert.doesNotMatch(offset,/Qualifying overtime records|id="offset-records"|id="offset-prepared"|Download Word|Download PDF/);
-  assert.match(offset,/<details id="offset-management"[^>]*hidden>/);
+  assert.doesNotMatch(offset,/Manage approved credits|id="offset-management"|id="offset-prepared"|Download Word|Download PDF/);
+  assert.match(offset,/id="offset-qualifying"[\s\S]*?class="records-table"[\s\S]*?Date<\/th>[\s\S]*?Rendered hours<\/th>[\s\S]*?Qualifying OT<\/th>/);
   assert.match(offset,/id="offset-preview" hidden>Preview report/);
   assert.match(offset,/id="offset-edit" aria-label="Back to assessment" hidden>[\s\S]*?<\/svg><\/button><h2 id="offset-heading"/);
   assert.ok(offset.indexOf('id="offset-edit"')<offset.indexOf('id="offset-heading"'));
   assert.ok(offset.indexOf('id="offset-edit"')<offset.indexOf('class="app-dialog-body insight-scroll"'));
   assert.doesNotMatch(offset,/offset-header-actions/);
   assert.match(offset,/id="offset-verdict"[^>]*role="status"/);
-  const render=source.slice(source.indexOf('function renderAssessment'),source.indexOf('function syncActionButtons'));
+  const render=source.slice(source.indexOf('function renderAssessment'),source.indexOf('async function runAssessment'));
   assert.equal((render.match(/<small>/g)||[]).length,2);
   assert.match(render,/Sufficient overtime.*Insufficient overtime/);
   assert.match(styles,/#offset-dialog:has\(#offset-results:not\(\[hidden\]\)\)\{width:min\(420px,/);
   assert.match(render,/showOffsetView\(true\)/);
   assert.match(source,/node\('offset-form'\)\.hidden=assessed/);
   assert.match(source,/node\('offset-preview'\)\.hidden=!assessed/);
-  assert.match(source,/node\('offset-management'\)\.hidden=session.role!=='admin'/);
+  assert.match(source,/node\('offset-qualifying'\)\.hidden=!days/);
+  assert.doesNotMatch(source,/recordOffset\(|decideOffset\(/);
   assert.match(html,/id="offset-docx">Download Word/);
 });
 
@@ -235,22 +236,26 @@ test('assessment click renders two totals and a clear verdict then permits editi
   assert.equal(node('offset-results').hidden,false);
   assert.equal(node('offset-form').hidden,true);
   assert.equal(node('offset-preview').hidden,false);
-  assert.equal(node('offset-management').hidden,true);
+  assert.equal(node('offset-qualifying').hidden,true);
   assert.match(node('offset-verdict').innerHTML,/Insufficient overtime<\/strong><span>8h 00m short/);
   assert.equal(node('offset-verdict').dataset.tone,'negative');
   assert.match(node('offset-verdict').innerHTML,/No verified workdays meet both minimums/);
-  assert.equal(node('offset-credit-status').textContent,'No available approved credits.');
+  assert.equal(node('offset-credit-status').hidden,true);
   assert.doesNotMatch(node('offset-summary').innerHTML,/Approved credits|Reserved/);
   node('offset-edit').listeners.click();
   assert.equal(node('offset-results').hidden,true);
   assert.equal(node('offset-form').hidden,false);
   assert.equal(node('offset-preview').hidden,true);
   assert.equal(node('offset-hours').value,8);
-  Object.assign(result,{recorded_minutes:528,remaining_assessment_minutes:48,sufficient_assessment:true,records:[{},{}]});
+  Object.assign(result,{recorded_minutes:528,remaining_assessment_minutes:48,sufficient_assessment:true,records:[{date:'2026-10-22',rendered_minutes:772,after_minutes:259},{date:'2026-10-23',rendered_minutes:723,after_minutes:269}]});
   node('offset-form').listeners.submit({preventDefault(){}});
   await new Promise(resolve=>setImmediate(resolve));
   assert.match(node('offset-verdict').innerHTML,/Sufficient overtime<\/strong><span>0h 48m remaining/);
   assert.equal(node('offset-verdict').dataset.tone,'positive');
   assert.match(node('offset-verdict').innerHTML,/2 verified workdays meet both minimums/);
   assert.match(node('offset-credit-status').textContent,/HR approval required/);
+  assert.equal(node('offset-qualifying').hidden,false);
+  assert.match(node('offset-records').innerHTML,/Oct 22, 2026[\s\S]*12h 52m[\s\S]*4h 19m/);
+  assert.match(node('offset-records').innerHTML,/Oct 23, 2026[\s\S]*12h 03m[\s\S]*4h 29m/);
+  assert.equal(node('offset-qualifying-scroll').scrollTop,0);
 });

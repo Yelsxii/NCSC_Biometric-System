@@ -96,7 +96,7 @@
   function showOffsetView(assessed){
     node('offset-form').hidden=assessed;node('offset-results').hidden=!assessed;
     node('offset-check').hidden=assessed;node('offset-edit').hidden=!assessed;node('offset-preview').hidden=!assessed;
-    if(!assessed){node('offset-management').open=false;node('offset-management').hidden=true;}
+    if(!assessed)node('offset-qualifying').hidden=true;
   }
   function invalidateAssessment(){result=null;showOffsetView(false);node('offset-error').hidden=true;}
   function readPolicy(){return {employee_code:offsetCode,start_date:node('offset-start').value,end_date:node('offset-end').value,offset_date:node('offset-date').value,
@@ -108,8 +108,8 @@
     node('offset-start').value=policy?.start_date||period.start;node('offset-end').value=policy?.end_date||period.end;
     node('offset-date').value=policy?.offset_date||nextDate(period.end);node('offset-hours').value=(policy?.requested_minutes||480)/60;
     node('offset-min-rendered').value=(policy?.min_rendered_minutes||600)/60;node('offset-min-after').value=(policy?.min_after_minutes||120)/60;
-    node('offset-reference').value='';node('offset-prepared').value='';node('offset-reviewed').value='';
-    node('offset-admin').hidden=session.role!=='admin';invalidateAssessment();
+    node('offset-prepared').value='';node('offset-reviewed').value='';
+    invalidateAssessment();
     window.NcscLeave?.refreshSharedPickers();
     if(!node('offset-dialog').open)node('offset-dialog').showModal();
     if(policy)runAssessment();
@@ -118,7 +118,6 @@
   function assessmentCurrent(serial,owner){return serial===generation&&owner===session&&node('offset-dialog').open;}
   function renderAssessment(data){
     result=data;showOffsetView(true);
-    node('offset-management').hidden=session.role!=='admin'||(!data.records.length&&!data.history.length&&!data.approved_minutes);
     const diff=data.remaining_assessment_minutes;
     node('offset-summary').innerHTML='<div><small>Qualifying overtime</small><strong>'+mins(data.recorded_minutes)+'</strong></div>'+
       '<div><small>Requested offset</small><strong>'+mins(data.policy.requested_minutes)+'</strong></div>';
@@ -128,21 +127,13 @@
     const reason=days===0?'No verified workdays meet both minimums.':days===1?'1 verified workday meets both minimums.':days+' verified workdays meet both minimums.';
     verdict.innerHTML='<div class="offset-verdict-main"><strong>'+(diff>=0?'Sufficient overtime':'Insufficient overtime')+'</strong>'+
       '<span>'+mins(diff)+(diff>=0?' remaining':' short')+'</span></div><p>'+reason+'</p>';
-    set('offset-credit-status', data.available_minutes>0
-      ? 'Approved balance: '+mins(data.available_minutes)+(data.sufficient_approved?' · Covers request':' · Insufficient')
-      : 'No available approved credits.'+(diff>=0?' HR approval required.':''));
-    node('offset-ledger-totals').innerHTML='<span>Approved: <strong>'+mins(data.approved_minutes)+'</strong></span>'+
-      '<span>Reserved: <strong>'+mins(data.reserved_minutes)+'</strong></span>'+
-      '<span>Used: <strong>'+mins(data.used_minutes)+'</strong></span>'+
-      '<span>Available: <strong>'+mins(data.available_minutes)+'</strong></span>';
-    set('offset-held',data.held_dates.length+' date(s) with evidence held for review. '+(data.stale_minutes?mins(data.stale_minutes)+' approved credit held from new reservations due to changed evidence or criteria. ':'')+(data.sufficient_approved?'Approved available balance can cover the proposed offset.':'Approved available balance does not cover the proposed offset.'));
-    setHtmlIfChanged(node('offset-history'),data.history.length?data.history.map(t=>'<tr><td>'+esc(t.offset_date)+'</td><td>'+mins(t.minutes)+'</td><td><span class="offset-state" data-state="'+esc(t.state)+'">'+esc(t.state)+'</span></td><td>'+esc(t.reference)+(t.decision_reference?'<small class="offset-logout">'+esc(t.decision_reference)+'</small>':'')+'</td><td>'+(session.role==='admin'&&t.state==='reserved'?'<button class="button outline" data-offset-decision="used" data-offset-id="'+t.id+'" type="button" '+(t.offset_date>dateNow()?'disabled':'')+'>Mark used</button> <button class="button outline" data-offset-decision="released" data-offset-id="'+t.id+'" type="button">Release</button>':'—')+'</td></tr>').join(''):'<tr><td colspan="5" class="table-empty">No recorded offsets.</td></tr>');
-    syncActionButtons();
-  }
-  function syncActionButtons(){
-    const ref=node('offset-reference').value.trim().length>=3;
-    node('offset-approve').disabled=!result||!ref||!result.records.length;
-    node('offset-reserve').disabled=!result||!ref||!result.sufficient_approved;
+    // The table uses the identical qualifying records as the report and total.
+    const dateFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+    node('offset-qualifying').hidden=!days;
+    setHtmlIfChanged(node('offset-records'),data.records.map(r=>'<tr><td class="date-cell">'+esc(dateFormat.format(new Date(r.date+'T00:00:00Z')))+'</td><td>'+mins(r.rendered_minutes)+'</td><td class="insight-positive">'+mins(r.after_minutes)+'</td></tr>').join(''));
+    node('offset-qualifying-scroll').scrollTop=0;
+    const notes=[diff>=0?'HR approval required.':'',data.held_dates.length?data.held_dates.length+' date(s) excluded pending verification.':''].filter(Boolean);
+    set('offset-credit-status',notes.join(' '));node('offset-credit-status').hidden=!notes.length;
   }
   async function runAssessment(){
     if(!offsetCode||!node('offset-form').reportValidity())return;
@@ -157,27 +148,6 @@
       feedback.reset();renderAssessment(data);node('offset-preview').focus({preventScroll:true});
     }catch(e){if(assessmentCurrent(serial,owner))showOffsetError(e.message);}
     finally{feedback.reset();button.disabled=false;}
-  }
-  async function recordOffset(kind){
-    if(!result||session?.role!=='admin')return;
-    const button=node('offset-'+kind),reference=node('offset-reference').value.trim(),owner=session,serial=++generation;
-    if(reference.length<3)return;
-    if(!window.confirm(kind==='approve'?'Record qualifying credits as approved using the written HR approval reference?':'Reserve the proposed offset against approved unused credits?'))return;
-    node('offset-error').hidden=true;button.disabled=true;node('offset-dialog').setAttribute('aria-busy','true');
-    const feedback=beginActionFeedback('offset-'+kind,'Recording…','Recorded');
-    try{
-      const data=await api('/api/attendance/offset/'+kind,{method:'POST',body:JSON.stringify({assessment:result.policy,assessment_token:result.assessment_token,reference})});
-      if(!assessmentCurrent(serial,owner))return;renderAssessment(data);await feedback.success();toast(kind==='approve'?'Approved credits recorded.':'Offset reserved.');
-    }catch(e){if(assessmentCurrent(serial,owner))showOffsetError(e.message);}
-    finally{feedback.reset();node('offset-dialog').removeAttribute('aria-busy');syncActionButtons();}
-  }
-  async function decideOffset(button){
-    const reference=node('offset-reference').value.trim();
-    if(reference.length<3){showOffsetError('Enter the written decision/reference in HR record.');node('offset-reference').focus();return;}
-    if(!window.confirm(button.dataset.offsetDecision==='used'?'Confirm that the offset was actually utilized?':'Release this reserved credit back to available balance?'))return;
-    button.disabled=true;
-    try{await api('/api/attendance/offset/transactions/'+button.dataset.offsetId,{method:'POST',body:JSON.stringify({decision:button.dataset.offsetDecision,reference})});await runAssessment();}
-    catch(e){showOffsetError(e.message);button.disabled=false;}
   }
   function clearReport(){if(reportUrl)URL.revokeObjectURL(reportUrl);reportUrl=null;reportBlob=null;node('offset-preview-download').disabled=true;node('offset-report-frame').removeAttribute('src');}
   function download(blob,name){
@@ -208,10 +178,6 @@
   node('offset-form').addEventListener('input',()=>{generation++;invalidateAssessment();});
   // Shared calendars commit using change, not a native input event.
   node('offset-form').addEventListener('change',e=>{if(e.target.type==='date'){generation++;invalidateAssessment();}});
-  node('offset-reference').addEventListener('input',syncActionButtons);
-  node('offset-approve').addEventListener('click',()=>recordOffset('approve'));
-  node('offset-reserve').addEventListener('click',()=>recordOffset('reserve'));
-  node('offset-history').addEventListener('click',e=>{const b=e.target.closest('[data-offset-decision]');if(b)decideOffset(b);});
   node('offset-preview').addEventListener('click',()=>generate('pdf',true));
   node('offset-edit').addEventListener('click',()=>{generation++;invalidateAssessment();node('offset-start').focus();});
   node('offset-preview-refresh').addEventListener('click',()=>generate('pdf',true,true));

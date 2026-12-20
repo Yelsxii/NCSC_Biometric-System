@@ -142,9 +142,8 @@
   .intern-values{padding-inline:8px}
 }
 .insight-dialog{width:min(500px,calc(100vw - 28px));max-height:calc(100dvh - 24px)}
-/* Compact verdict; widen only when the optional approved-credit ledger is opened. */
+/* Keep the result compact even with a long qualifying-date list. */
 #offset-dialog:has(#offset-results:not([hidden])){width:min(420px,calc(100vw - 28px))}
-#offset-dialog:has(#offset-results:not([hidden]) #offset-management[open]){width:min(700px,calc(100vw - 28px))}
 .insight-dialog .app-dialog-body{flex:0 1 auto;min-height:0;padding:14px 16px 16px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c1cfe3 transparent}
 .insight-dialog .app-dialog-head,.insight-report-dialog .app-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #e5ebf5;background:#fff}
 .insight-form{display:grid;gap:13px}
@@ -168,8 +167,6 @@
 .offset-verdict[data-tone=negative]{background:#fff0f3;color:#9c2e4c}
 .offset-verdict[data-tone=positive]{background:#e9f7ef;color:#14734f}
 .offset-credit-status{font-size:11px;color:#526781;margin:7px 0 0}
-.offset-ledger-totals{display:flex;flex-wrap:wrap;gap:7px 12px;font-size:11px;color:#526781}
-.offset-ledger-totals strong{color:#254975;font-variant-numeric:tabular-nums}
 #offset-dialog .offset-heading-group{display:flex;align-items:center;gap:8px;min-width:0}
 #offset-dialog #offset-edit{display:inline-flex;align-items:center;justify-content:center;
   width:30px;min-width:30px;height:30px;min-height:30px;padding:0;flex:0 0 30px;
@@ -268,12 +265,22 @@
 #offset-report-dialog iframe{min-height:0;flex:1}
 
 /* Assessment results are a separate compact step; detail is in the report. */
-#offset-dialog :is(#offset-form,#offset-edit,#offset-preview,#offset-check,#offset-management)[hidden],
+#offset-dialog :is(#offset-form,#offset-edit,#offset-preview,#offset-check,#offset-qualifying,#offset-credit-status)[hidden],
 #offset-report-dialog #offset-report-error[hidden]{display:none!important}
-.offset-management{margin-top:12px}
-.offset-management>summary,.offset-report-options>summary{font-size:12px;font-weight:650;color:#315c99;cursor:pointer;padding:7px 0}
-.offset-management[open]>summary{margin-bottom:6px}
-.offset-management .offset-approval{margin-top:8px}
 .offset-report-options{padding:0 16px;border-bottom:1px solid #e5ebf5;background:#f8fbff}
 .offset-report-options .insight-fields{margin-top:8px}
 #offset-report-error{margin:6px 16px}
+
+/* Shared records-table skin, sized to a three-column assessment list. */
+#offset-dialog .offset-qualifying{margin-top:14px}
+#offset-dialog .offset-qualifying .form-section-title{margin:0 0 7px;color:#365477;font-size:11.5px;font-weight:700}
+#offset-dialog .offset-qualifying-table{max-height:min(235px,35dvh);border:1px solid #e2e9f3;border-radius:8px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b8c6dd transparent}
+#offset-dialog .offset-qualifying-table .records-table{min-width:0;width:100%;border-collapse:separate;border-spacing:0}
+#offset-dialog .offset-qualifying-table .records-table th{position:sticky;top:0;z-index:1;padding:8px 9px;font-size:11px}
+#offset-dialog .offset-qualifying-table .records-table td{padding:8px 9px;font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:middle}
+#offset-dialog .offset-qualifying-table .records-table :is(th,td):not(:first-child){text-align:right}
+#offset-dialog .offset-qualifying-table .records-table td:last-child{font-weight:700}
+#offset-dialog .offset-qualifying-table .records-table tr:last-child td{border-bottom:0}
+#offset-dialog .offset-qualifying-table:focus-visible{outline:2px solid #7c9bd0;outline-offset:2px}
+
+.offset-report-options>summary{font-size:12px;font-weight:650;color:#315c99;cursor:pointer;padding:7px 0}
