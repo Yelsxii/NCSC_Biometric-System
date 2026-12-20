@@ -196,7 +196,7 @@ test('offset results have two headline totals, verdict, one primary report actio
   assert.doesNotMatch(offset,/Qualifying overtime records|id="offset-records"|id="offset-prepared"|Download Word|Download PDF/);
   assert.match(offset,/<details id="offset-management"[^>]*hidden>/);
   assert.match(offset,/id="offset-preview" hidden>Preview report/);
-  assert.match(offset,/id="offset-edit" aria-label="Edit assessment" hidden>Edit/);
+  assert.match(offset,/id="offset-edit" aria-label="Back to assessment" hidden>Back/);
   assert.ok(offset.indexOf('id="offset-edit"')<offset.indexOf('class="app-dialog-body'));
   assert.match(offset,/id="offset-verdict"[^>]*role="status"/);
   const render=source.slice(source.indexOf('function renderAssessment'),source.indexOf('function syncActionButtons'));
