@@ -40,8 +40,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.doesNotMatch(identityStyle,/font-size|font-weight|align-items:center/);
   assert.match(actionsStyle,/flex-direction:row;flex-wrap:nowrap/);
   assert.match(card,/margin:0 0 0 auto/);
-  assert.match(card,/background:#f1f6fc/);
-  assert.doesNotMatch(card,/linear-gradient/);
+  assert.match(card,/background:linear-gradient\(145deg,#ffffff76,#f9fcff35 54%,#ffffff26\)/);
+  assert.match(card,/0 3px 9px #31578b15/);
   assert.match(rule('.intern-values .intern-unit'),/display:inline/);
   assert.match(rule('.intern-values small'),/font-size:10\.5px/);
   assert.match(rule('.intern-values strong'),/font-size:14px/);
@@ -49,7 +49,7 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(card,/padding:0 10px 0 0/);
   assert.match(emphasis,/align-self:stretch/);
   assert.match(emphasis,/padding:6px 12px 6px 10px/);
-  assert.match(emphasis,/background:#2455b4;box-shadow:none/);
+  assert.match(emphasis,/background:#d5e5fb;box-shadow:none/);
   assert.doesNotMatch(rule('.intern-estimate'),/border-left/);
   assert.doesNotMatch(rule('.intern-values>div'),/background|box-shadow/);
   assert.doesNotMatch(rule('.intern-estimate'),/background|box-shadow/);
@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-276-profile-calendar/);
-  assert.match(html,/attendance-insights\.css\?v=11-contrast-hours/);
-  assert.match(html,/attendance-insights\.js\?v=11-contrast-hours/);
+  assert.match(html,/attendance-insights\.css\?v=12-internship-kpi-surface/);
+  assert.match(html,/attendance-insights\.js\?v=12-internship-kpi-surface/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
