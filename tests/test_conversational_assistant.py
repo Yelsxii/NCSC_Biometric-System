@@ -43,6 +43,79 @@ class ChatTests(unittest.TestCase):
             remote.assert_called_once()
             self.assertIn("Hello! I’m ARIA.",remote.call_args.args[0][-2]["content"])
 
+    def test_named_overtime_total_with_month_day_to_today_bypasses_model(self):
+        """Regression for the reported ARIA failure; fictional employee/records."""
+        directory=[{"employee_code":"025","display_name":"Example, Juan A.","employment_type":"COS"}]
+        result={"employee":directory[0],"start_date":"2026-10-01","end_date":"2026-12-20",
+                "total_seconds":180485,"counted_days":21,"overtime_days":12,"held_dates":["2026-10-03"]}
+        with patch("app.conversational_assistant.people",return_value=directory), \
+             patch("app.conversational_assistant.provider_reply") as model, \
+             patch("app.conversational_assistant.overtime_summary",return_value=result) as summary:
+            first=chat_answer(ChatInput(message="how many overtime hours that example already have accumulated from october 1 to today"),USER)
+            summary.assert_called_once_with("025",dt.date(2026,10,1),dt.date(2026,12,20))
+            model.assert_not_called()
+            self.assertIn("50h 08m 05s",first["answer"])
+            self.assertIn("Dec 20, 2026",first["answer"])
+            self.assertTrue(first["record_lookup"])
+            self.assertEqual(first["sources"],["Employee Attendance • Overtime earned"])
+            self.assertIn("not an approved offset balance",first["answer"])
+            self.assertIn("employee_1",CHATS[first["conversation_id"]].history[-1]["content"])
+
+    def test_overtime_direct_route_clarifies_ambiguous_or_unparseable_dates(self):
+        directory=[*DIRECTORY,{"employee_code":"026","display_name":"Example, Maria B.","employment_type":"COS"}]
+        with patch("app.conversational_assistant.people",return_value=directory), \
+             patch("app.conversational_assistant.provider_reply") as model, \
+             patch("app.conversational_assistant.overtime_summary") as summary:
+            reply=chat_answer(ChatInput(message="How many overtime hours did Example earn from October 1 to today?"),USER)
+            self.assertIn("one employee",reply["answer"])
+            reply=chat_answer(ChatInput(message="How many overtime hours did Juan Example earn from 10/1 to today?"),USER)
+            self.assertIn("specify the overtime period",reply["answer"])
+            summary.assert_not_called();model.assert_not_called()
+
+    def test_model_overtime_tool_is_distinct_from_offset_assessment(self):
+        result={"employee":DIRECTORY[0],"start_date":"2026-10-01","end_date":"2026-10-30",
+                "total_seconds":7200,"counted_days":1,"overtime_days":1,"held_dates":[]}
+        with patch("app.conversational_assistant.provider_reply",return_value=lookup(kind="overtime",requested_minutes=None)) as model, \
+             patch("app.conversational_assistant.overtime_summary",return_value=result) as summary, \
+             patch("app.conversational_assistant.local_answer") as other:
+            reply=chat_answer(ChatInput(message="Show Juan Example's extra working time."),USER)
+            self.assertIn("2h 00m",reply["answer"])
+            summary.assert_called_once();other.assert_not_called();model.assert_called_once()
+
+    def test_overtime_period_parses_common_periods_and_rejects_unclear_ranges(self):
+        from app.conversational_assistant import _overtime_period
+        self.assertEqual(_overtime_period("from october 1 to today",None),(dt.date(2026,10,1),dt.date(2026,12,20)))
+        self.assertEqual(_overtime_period("since 2026-10-01",None),(dt.date(2026,10,1),dt.date(2026,12,20)))
+        self.assertEqual(_overtime_period("last month",None),(dt.date(2026,11,1),dt.date(2026,11,30)))
+        self.assertEqual(_overtime_period("october 2026",None),(dt.date(2026,10,1),dt.date(2026,10,31)))
+        self.assertEqual(_overtime_period("from October 1 to December 19, 2026",None),(dt.date(2026,10,1),dt.date(2026,12,19)))
+        self.assertIsNone(_overtime_period("from 10/1 to today",None))
+        self.assertIsNone(_overtime_period("from October 99 to today",None))
+        self.assertIsNone(_overtime_period("from December 21 to today",None))
+        self.assertEqual(_overtime_period("from December 31, 2025 to January 2",None),(dt.date(2025,12,31),dt.date(2026,1,2)))
+
+    def test_dtr_overtime_summary_uses_resolved_numeric_seconds_and_excludes_unverified(self):
+        from app.attendance_insights import overtime_summary
+        def row(date,seconds,complete=True,conflicts=False,future=False,present=True):
+            return {"date":date,"monitoring":{"complete":complete,"overtime_seconds":seconds},
+                    "source_conflicts":["conflict"] if conflicts else [],"is_future":future,"has_attendance_entries":present}
+        rows=[row("2026-10-01",3605),row("2026-10-02",7200),row("2026-10-03",0),
+              row("2026-10-04",500,conflicts=True),row("2026-10-05",None,complete=False),
+              row("2026-10-06",None,present=False),row("2026-12-21",99999,future=True)]
+        with patch("app.attendance_insights.today",return_value=dt.date(2026,12,20)), \
+             patch("app.attendance_insights.employee_info",return_value=DIRECTORY[0]), \
+             patch("app.attendance_insights.read_days",return_value=iter(rows)) as reader:
+            data=overtime_summary("025",dt.date(2026,10,1),dt.date(2026,12,25))
+            self.assertEqual(data["total_seconds"],10805)
+            self.assertEqual(data["counted_days"],3)
+            self.assertEqual(data["overtime_days"],2)
+            self.assertEqual(data["held_dates"],["2026-10-04","2026-10-05"])
+            reader.assert_called_once_with("025",dt.date(2026,10,1),dt.date(2026,12,20))
+        with patch("app.attendance_insights.today",return_value=dt.date(2026,12,20)), \
+             patch("app.attendance_insights.employee_info",return_value=DIRECTORY[0]), \
+             patch("app.attendance_insights.read_days",return_value=iter([])):
+            self.assertIsNone(overtime_summary("025",dt.date(2026,10,1),dt.date(2026,12,20))["total_seconds"])
+
     def test_general_answer_and_followup_use_actual_provider_output(self):
         with patch("app.conversational_assistant.provider_reply",side_effect=[model_text("A noun names a person, place, or thing. Want an example?"),model_text("A book is a noun.")]) as remote:
             first=chat_answer(ChatInput(message="What is a noun?"),USER)

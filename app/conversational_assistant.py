@@ -6,6 +6,7 @@ No browser-to-Ollama calls, paid provider fallback, or arbitrary tool execution.
 """
 from __future__ import annotations
 
+import calendar
 import datetime as dt
 import json
 import os
@@ -21,7 +22,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.attendance_insights import today
+from app.attendance_insights import today, overtime_summary, minutes_label
 from app.records_assistant import AssistantInput, answer as local_answer, people
 
 TTL = 3600
@@ -44,7 +45,7 @@ class ChatInput(BaseModel):
 
 class Lookup(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["internship", "offset", "attendance", "leave", "payroll"]
+    kind: Literal["internship", "overtime", "offset", "attendance", "leave", "payroll"]
     employee: str | None = None
     start_date: dt.date | None = None
     end_date: dt.date | None = None
@@ -209,10 +210,10 @@ TOOL = {
     "type": "function",
     "function": {
         "name": "lookup_records",
-        "description": "Fetch verified NCSC records for a named employee or explicitly all employees. Use for actual record questions, not general explanations.",
+        "description": "Fetch actual NCSC records. Use overtime for accumulated DTR overtime hours for one employee, offset only for an offset assessment. Use for actual record questions, not general explanations.",
         "parameters": {"type": "object", "additionalProperties": False,
             "properties": {
-                "kind": {"type": "string", "enum": ["internship", "offset", "attendance", "leave", "payroll"]},
+                "kind": {"type": "string", "enum": ["internship", "overtime", "offset", "attendance", "leave", "payroll"]},
                 "employee": {"type": "string", "description": "Opaque employee_N identifier from the messages or current view; all only if explicitly requested."},
                 "start_date": {"type": "string", "description": "Start YYYY-MM-DD. Omit if not specified."},
                 "end_date": {"type": "string", "description": "End YYYY-MM-DD. Omit if not specified."},
@@ -224,7 +225,7 @@ TOOL = {
 
 INSTRUCTIONS = """You are ARIA (Administrative Records and Intelligence Assistant), the NCSC workplace AI. Answer naturally in the user's language (English, Filipino or Taglish). Be warm, professional and direct. Prefer a short paragraph for simple questions; use Markdown headings, bold and lists only when useful. Expand when asked. Help with writing, explanations and ideas. Ask a clear follow-up if needed, no forms. You run locally and have no live internet or authority to change anything.
 
-For actual employee facts, call lookup_records. It checks internship hours, offset qualification, incomplete attendance, recorded approved leave, or archived payroll. Use an employee_N identifier supplied in the conversation or clearly referred to in the current view, or all only if requested (internship and payroll require one employee). Ask which employee if unclear. Use the reporting month for unspecified dates. For offset, ask how many hours if missing; never invent approvals. The app displays verified lookup results directly. When explaining previous results, use only the verified result in the conversation; never invent numbers, dates, employee identities or policies. Do not claim to have accessed records without a lookup. If a fact is unavailable, say so. Never ask for secrets or execute commands."""
+For actual employee facts, call lookup_records. It checks internship hours, accumulated DTR overtime, offset qualification, incomplete attendance, recorded approved leave, or archived payroll. For how many overtime hours someone earned or accumulated, use overtime, not offset; do not request an offset duration. Use an employee_N identifier supplied in the conversation or clearly referred to in the current view, or all only if requested (internship, overtime and payroll require one employee). Ask which employee if unclear. Use the reporting month for unspecified dates. For offset, ask how many hours if missing; never invent approvals. The app displays verified lookup results directly. When explaining previous results, use only the verified result in the conversation; never invent numbers, dates, employee identities or policies. Do not claim to have accessed records without a lookup. If a fact is unavailable, say so. Never ask for secrets or execute commands."""
 
 
 def _recent_history(history, message):
@@ -298,12 +299,131 @@ def _period(month):
         return now.replace(day=1),now
 
 
+_MONTHS = {name.casefold(): i for i in range(1, 13) for name in (calendar.month_name[i], calendar.month_abbr[i])}
+_MONTHS["sept"] = 9
+_MONTH_PATTERN = "(?:" + "|".join(sorted(_MONTHS, key=len, reverse=True)) + r")\.?"
+_DAY_PATTERN = r"\d{1,2}(?:st|nd|rd|th)?"
+_DATE_PATTERN = re.compile(r"(?<!\w)(?:\d{4}-\d{2}-\d{2}|"
+    + _MONTH_PATTERN + r"\s+" + _DAY_PATTERN + r"(?:,?\s+\d{4})?|"
+    + _DAY_PATTERN + r"\s+" + _MONTH_PATTERN + r"(?:,?\s+\d{4})?|today|yesterday)(?!\w)", re.I)
+
+
+def _date_value(value, anchor, previous=False):
+    value = value.casefold().strip()
+    if value in ("today", "yesterday"):
+        return today() - dt.timedelta(days=(value=="yesterday"))
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        return dt.date.fromisoformat(value)
+    month = next(_MONTHS[word] for word in re.findall(r"[a-z]+", value) if word in _MONTHS)
+    numbers = re.findall(r"\d+", value)
+    year = int(numbers[1]) if len(numbers)==2 else anchor.year
+    result = dt.date(year, month, int(numbers[0]))
+    # Only roll a range's start into the previous year when it crosses a
+    # calendar-year boundary; a later day in the same month is not last year.
+    if len(numbers)==1 and previous and result > anchor and result.month > anchor.month:
+        result = result.replace(year=year-1)
+    return result
+
+
+def _overtime_period(message, month):
+    """Resolve explicit common date ranges; never silently drop a date hint."""
+    q = message.casefold()
+    now = today()
+    try:
+        dates = list(_DATE_PATTERN.finditer(q))
+        if len(dates)==2:
+            between = q[dates[0].end():dates[1].start()]
+            if not re.search(r"\b(?:to|until|til|through|and|hanggang|up to|as of)\b|[–—-]", between):
+                return None
+            end = _date_value(dates[1].group(), now)
+            start = _date_value(dates[0].group(), end, previous=True)
+            return (start, end) if start<=end else None
+        if len(dates)>2:
+            return None
+        if len(dates)==1:
+            part = dates[0]
+            date = _date_value(part.group(), now)
+            before = q[:part.start()]
+            if re.search(r"\b(?:from|since|mula(?: sa)?)\s*$", before):
+                return date, now
+            if re.search(r"\b(?:as of|up to|until|hanggang)\s*$", before):
+                return _period(month)[0], date
+            # A single date with an incomplete range must not become a one-day total.
+            if re.search(r"\b(?:from|since|between|to|through|until|hanggang)\b", q):
+                return None
+            return date, date
+        if re.search(r"\blast month\b", q):
+            end = now.replace(day=1)-dt.timedelta(days=1)
+            return end.replace(day=1),end
+        if re.search(r"\bthis month\b", q):
+            return now.replace(day=1),now
+        if re.search(r"\b(?:this|last) week\b",q):
+            start=now-dt.timedelta(days=now.weekday())
+            return (start-dt.timedelta(days=7),start-dt.timedelta(days=1)) if "last week" in q else (start,now)
+        if re.search(r"\bthis year\b",q):
+            return now.replace(month=1,day=1),now
+        months=list(re.finditer(r"(?<!\w)("+_MONTH_PATTERN+r")(?:\s+(\d{4}))?(?!\w)",q))
+        if len(months)==1 and not re.search(r"\b(?:from|since|between|to|until|through|hanggang)\b",q):
+            m=months[0]; number=_MONTHS[m[1].rstrip(".")]
+            year=int(m[2]) if m[2] else now.year-(number>now.month)
+            start=dt.date(year,number,1)
+            return start,min(now,start.replace(day=calendar.monthrange(year,number)[1]))
+        if months or re.search(r"\b(?:from|since|between|until|through|hanggang|last|next)\b|\d{1,4}[/.-]\d{1,2}|\b\d{4}\b",q):
+            return None
+        return _period(month)
+    except (ValueError, StopIteration, IndexError):
+        return None
+
+
+def _direct_overtime_request(message, current, month):
+    """Fast, deterministic routing for actual DTR overtime-total questions."""
+    q=message.casefold()
+    if not re.search(r"\bovertime\b|\bot\b",q) or not re.search(
+        r"\b(?:how many|how much|total|accumulat\w*|earned|rendered|ilang|ilan|naipon|sum|show|check)\b",q):
+        return None
+    # Do not confuse a recorded DTR total with an offset assessment, approval,
+    # entitlement, compensation calculation, or general HR policy question.
+    if re.search(r"\b(?:offset\w*|qualif\w*|approved|approval|eligib\w*|policy|entitlement|entitled|minimum|require\w*|payroll|salary|rate|compensat\w*|can|should|need)\b",q):
+        return None
+    employees=list(dict.fromkeys(re.findall(r"\bemployee_\d+\b",q)))
+    has_period=bool(_DATE_PATTERN.search(q) or re.search(r"\b(?:last|this)\s+(?:month|week|year)\b",q))
+    if not employees and "[ambiguous employee]" not in q and not current and not has_period:
+        return None
+    if re.search(r"\ball employees\b|\beveryone\b",q) or len(employees)>1 or "[ambiguous employee]" in q:
+        return {"answer":"Which employee's DTR overtime would you like me to total? Please give one employee's full name."}
+    employee=employees[0] if employees else current
+    if not employee:
+        return {"answer":"Whose DTR overtime should I check? Please give the employee's name."}
+    period=_overtime_period(q,month)
+    if not period or period[0]>period[1]:
+        return {"answer":"Please specify the overtime period, for example October 1, 2026 to today."}
+    return {"kind":"overtime","employee":employee,"start_date":period[0].isoformat(),"end_date":period[1].isoformat()}
+
+
+def _overtime_answer(code, start, end):
+    data=overtime_summary(code,start,end)
+    first=dt.date.fromisoformat(data["start_date"])
+    last=dt.date.fromisoformat(data["end_date"])
+    name=data["employee"]["display_name"]
+    label=lambda date: f"{date.strftime('%b')} {date.day}, {date.year}"
+    seconds=data["total_seconds"]
+    if seconds is None:
+        reply=f"**{name}** — {label(first)} to {label(last)}\n\nNo resolved DTR overtime values were found for this period."
+    else:
+        duration=minutes_label(seconds//60)+(f" {seconds%60:02d}s" if seconds%60 else "")
+        reply=f"**{name}** — {label(first)} to {label(last)}\n\n**Total DTR overtime: {duration}** across {data['overtime_days']} overtime date(s)."
+    if data["held_dates"]:
+        reply+=f"\n\n{len(data['held_dates'])} date(s) with incomplete or conflicting attendance are excluded."
+    reply+="\n\nThis is recorded DTR overtime, not an approved offset balance."
+    return {"answer":reply,"sources":["Employee Attendance • Overtime earned"]}
+
+
 def _lookup(args, chat, user, month, directory):
     try:
         lookup=Lookup.model_validate_json(args)
     except (ValidationError,TypeError,ValueError):
         return {"answer":"Could you clarify the type of record, employee, and period you want to check?","sources":[]},None
-    if lookup.employee=="all" and lookup.kind in ("internship","payroll"):
+    if lookup.employee=="all" and lookup.kind in ("internship","overtime","payroll"):
         return {"answer":"Which employee would you like me to check?","sources":[]},None
     person=chat.people.get(lookup.employee or "")
     if lookup.employee!="all" and (not person or not any(p["employee_code"]==person["employee_code"] for p in directory)):
@@ -313,14 +433,14 @@ def _lookup(args, chat, user, month, directory):
     default_start,default_end=_period(month)
     start=lookup.start_date or default_start
     end=lookup.end_date or default_end
-    if lookup.kind=="offset":
+    if lookup.kind in ("offset","overtime"):
         end=min(end,today())
     if start>end:
         return {"answer":"Please clarify the reporting period. For overtime, the period must already have elapsed.","sources":[]},None
     try:
         query=AssistantInput(question=lookup.kind,employee_code=person["employee_code"] if person else None,
             start_date=start,end_date=end,offset_date=lookup.offset_date,requested_minutes=lookup.requested_minutes or 480,use_openai=False)
-        data=local_answer(query,user)
+        data=_overtime_answer(query.employee_code, query.start_date, query.end_date) if lookup.kind=="overtime" else local_answer(query,user)
     except (HTTPException,ValidationError) as exc:
         return {"answer":str(exc.detail) if isinstance(exc,HTTPException) else "Please choose a valid reporting period and offset duration.","sources":[]},None
     # Only the selected result summary is retained for local follow-ups.
@@ -362,7 +482,13 @@ def chat_answer(payload:ChatInput,user):
         cleaned=_redact(message,directory,chat)
         context=f"Today (Philippines): {today().isoformat()}. Current reporting month: {payload.context_month or today().strftime('%Y-%m')}. Currently viewed employee: {current_token or 'none'}."
         history=_recent_history(chat.history, cleaned)
-        output=provider_reply(history,context)
+        direct=_direct_overtime_request(cleaned,current_token,payload.context_month)
+        if direct and "answer" in direct:
+            output=[{"type":"message","content":[{"type":"output_text","text":direct["answer"]}]}]
+        elif direct:
+            output=[{"type":"function_call","name":"lookup_records","arguments":json.dumps(direct)}]
+        else:
+            output=provider_reply(history,context)
         calls=[item for item in output if isinstance(item,dict) and item.get("type")=="function_call"]
         if calls:
             if len(calls)!=1 or calls[0].get("name")!="lookup_records":

@@ -125,6 +125,37 @@ def read_days(code, start, end):
         start = last + dt.timedelta(days=1)
 
 
+def overtime_summary(code, start, end):
+    """Total the resolved Employee Attendance 'Overtime earned' column.
+
+    This is a DTR monitoring total, not an authorized offset or payroll credit.
+    Numeric zero is distinct from missing/unresolved overtime.
+    """
+    end = min(end, today())
+    if start < dt.date(2000, 1, 1) or start > end or (end-start).days > 366:
+        raise HTTPException(422, "Choose an elapsed attendance period of at most 367 days.")
+    person = employee_info(code)
+    total, counted, positive, held = 0, 0, 0, []
+    for day in read_days(code, start, end):
+        if day.get("is_future"):
+            continue
+        m = day.get("monitoring", {})
+        seconds = m.get("overtime_seconds")
+        unresolved = not m.get("complete") or day.get("source_conflicts") or day.get("remark_issues")
+        if unresolved:
+            if day.get("has_attendance_entries") or type(seconds) is int:
+                held.append(day["date"])
+            continue
+        if type(seconds) is not int or seconds < 0:
+            continue
+        counted += 1
+        positive += seconds > 0
+        total += seconds
+    return {"employee": person, "start_date": start.isoformat(), "end_date": end.isoformat(),
+            "total_seconds": total if counted else None, "counted_days": counted,
+            "overtime_days": positive, "held_dates": held}
+
+
 def verified_day(day):
     """No credit for future/ambiguous/official activity or incomplete punches."""
     m = day.get("monitoring", {})
