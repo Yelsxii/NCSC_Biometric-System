@@ -44,7 +44,7 @@ from app.lan import status as lan_status, tcp_probe
 from app.attendance_insights import (AssessmentInput, OffsetAction, OffsetDecision, assessment,
     internship_progress, record_action, decide_offset)
 from app.offset_report import pdf_report, docx_report, report_preview
-from app.profiles import RegistrationInput, ProfileUpdateInput, get_profile, list_profiles, save_profile, set_directory_archived
+from app.profiles import RegistrationInput, ProfileUpdateInput, get_profile, list_profiles, save_profile, set_directory_archived, employee_name_order
 from app.attendance import (DayReviewInput, CalendarInput, decorate_days, save_day_review, save_calendar,
                             apply_official_activity, official_activity_conflict, valid_day)
 from app.activity_mapping import activity_pairs, dtr_aja_periods
@@ -1044,8 +1044,7 @@ def employee_register(month: str, q: str = "", live: bool = False, user: dict = 
                  AND (e.name_source<>'device_discovered' OR ep.employee_code IS NOT NULL
                       OR EXISTS(SELECT 1 FROM k14_authorizations a WHERE a.employee_code=e.employee_code AND a.sync_authorized=1))
                GROUP BY e.employee_code,e.display_name,e.name_source,e.department
-               ORDER BY CASE WHEN e.display_name='' THEN 1 ELSE 0 END,
-                        lower(e.display_name), e.employee_code LIMIT 1000""",
+               ORDER BY """ + employee_name_order("ep") + " LIMIT 1000",
             (start.isoformat(), end.isoformat(), search, search, search, month),
         ).fetchall()]
     result = {"items": rows, "month": month, "search": search,

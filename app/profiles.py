@@ -158,6 +158,27 @@ def get_profile(code: str) -> dict:
     return result
 
 
+
+def employee_name_order(profile_alias: Literal["p", "ep"]) -> str:
+    """Same surname-first ordering for both paginated directory and attendance.
+
+    Use verified name fields, not the given-name-first stored display name.
+    Unverified or legacy names keep their displayed-name fallback rather than
+    guessing a surname from a device alias or a compound name.
+    """
+    if profile_alias not in ("p", "ep"):
+        raise ValueError("Invalid profile alias.")
+    p = profile_alias
+    surname = f"COALESCE(NULLIF(trim({p}.last_name),''),trim(e.display_name),'')"
+    return (
+        f"CASE WHEN {surname}='' THEN 1 ELSE 0 END, "
+        f"{surname} COLLATE NOCASE, "
+        f"COALESCE(trim({p}.first_name),'') COLLATE NOCASE, "
+        f"COALESCE(trim({p}.middle_name),'') COLLATE NOCASE, "
+        f"COALESCE(trim({p}.suffix),'') COLLATE NOCASE, "
+        "trim(e.display_name) COLLATE NOCASE, e.employee_code"
+    )
+
 def list_profiles(q: str, category: str, status: str, page: int, limit: int, archived: bool = False) -> dict:
     if len(q) > 80 or any(ord(x) < 32 for x in q):
         raise HTTPException(400, "Invalid employee search.")
@@ -181,7 +202,7 @@ def list_profiles(q: str, category: str, status: str, page: int, limit: int, arc
                         OR (?='Needs details' AND p.employee_code IS NULL))
         """
         matches = con.execute("SELECT COUNT(*) FROM (" + filtered + ")", args).fetchone()[0]
-        rows = con.execute(filtered + " ORDER BY CASE WHEN e.display_name='' THEN 1 ELSE 0 END,lower(e.display_name),e.employee_code LIMIT ? OFFSET ?",
+        rows = con.execute(filtered + " ORDER BY " + employee_name_order("p") + " LIMIT ? OFFSET ?",
                            (*args, limit, (page - 1) * limit)).fetchall()
     items = [{**dict(row), "profile_complete": row["version"] is not None,
               "sync_authorized": bool(row["sync_authorized"])} for row in rows]

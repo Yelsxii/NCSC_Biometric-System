@@ -255,3 +255,35 @@ def test_joined_k14_alias_prefills_surname_and_initial_hint(admin, source, alias
     assert verified["employee_code"] == "93"
     assert verified["display_name"] == "Chris A. Casilla"
     assert "suggested_name" not in verified
+
+
+
+def test_directory_and_attendance_sort_verified_surname_before_given_name(admin):
+    client, headers = admin
+    # Deliberately opposite given-name order, mixed case, compound surnames,
+    # and matching surnames with different given names/middle names.
+    examples = [
+        ("31", "Aaron", "Zulu", "B."),
+        ("32", "Zoe", "Alonzo", "A."),
+        ("33", "Bea", "gomez", "B."),
+        ("34", "Ana", "Gomez", "C."),
+        ("35", "Ana", "Gomez", "A."),
+        ("36", "Zara", "De La Cruz", "D."),
+        ("37", "Ana", "Gomez", "A."),
+    ]
+    for code, first, last, middle in examples:
+        response = client.post('/api/employee-profiles', json=profile(
+            code, first_name=first, last_name=last, middle_name=middle),
+            headers=headers)
+        assert response.status_code == 201, response.text
+    expected = ["32", "36", "35", "37", "34", "33", "31"]
+    directory = client.get('/api/employee-profiles').json()["items"]
+    assert [r["employee_code"] for r in directory] == expected
+    paginated = []
+    for page in range(1, 5):
+        paginated += client.get(f'/api/employee-profiles?limit=2&page={page}').json()["items"]
+    assert [r["employee_code"] for r in paginated] == expected
+    attendance = client.get('/api/employee-register?month=2026-11').json()["items"]
+    assert [r["employee_code"] for r in attendance] == expected
+    # Sorting changes presentation only, not stored legal names or device IDs.
+    assert client.get('/api/employee-profiles/36').json()["display_name"] == "Zara D. De La Cruz"
