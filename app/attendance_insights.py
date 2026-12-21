@@ -217,6 +217,11 @@ def internship_progress(code):
     # Bounded to avoid accidentally walking decades of data.
     if (last-first).days > 3660:
         raise HTTPException(422, "Internship history exceeds the supported ten-year period; verify the start date.")
+    # OJT training targets use all validated DTR rendered time, matching the
+    # internship sheet (including overtime). Legacy eight-hour caps and the
+    # optional overtime setting remain applicable to GIP only. No stored
+    # program dates, targets, or original attendance records are rewritten.
+    include_overtime = person["employment_type"] == "OJT" or config["include_overtime"]
     rendered, credited, held, days = 0, 0, [], 0
     for day in read_days(code, first, last):
         if not verified_day(day):
@@ -227,7 +232,7 @@ def internship_progress(code):
         rendered += actual
         scheduled = day.get("work_plan", {}).get("required_minutes", 480)
         cap = min(config["daily_limit_minutes"], scheduled)
-        count = actual if config["include_overtime"] else min(actual, cap)
+        count = actual if include_overtime else min(actual, cap)
         credited += count
         days += bool(count)
     required = config["required_minutes"]
@@ -257,7 +262,7 @@ def internship_progress(code):
             if left <= 0:
                 estimate = iso
                 break
-    return {"applicable": True, "configured": True, **config,
+    return {"applicable": True, "configured": True, **config, "include_overtime": include_overtime,
             "as_of": last.isoformat(), "rendered_minutes": rendered,"credited_minutes": credited,
             "remaining_minutes": remaining, "excess_minutes":max(0,credited-required),
             "percentage": min(100, round(100*credited/required,1)), "credited_days": days,

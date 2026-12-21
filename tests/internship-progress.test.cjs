@@ -73,12 +73,12 @@ test('unset targets show only Set training hours, not a blank card',async()=>{
   assert.doesNotMatch(reviewer.node('internship-progress').innerHTML,/<button/);
 });
 test('configured target displays compact hours without progress animation and refreshes after edit',async()=>{
-  const a=setup(), data={applicable:true,configured:true,required_minutes:30000,rendered_minutes:7500,credited_minutes:7200,remaining_minutes:22800,percentage:24,held_dates:[],estimated_completion:'2027-03-02'};
+  const a=setup(), data={applicable:true,configured:true,required_minutes:31200,rendered_minutes:9440,credited_minutes:9440,remaining_minutes:21760,percentage:30.3,held_dates:[],estimated_completion:'2027-03-02'};
   await a.update(data);
   const host=a.node('internship-progress');
   assert.equal(host.dataset.state,'configured');assert.match(host.innerHTML,/Required/);assert.match(host.innerHTML,/Rendered/);assert.match(host.innerHTML,/Remaining/);
-  assert.match(host.innerHTML,/380<small/);assert.match(host.innerHTML,/Mar 2, 2027/);assert.doesNotMatch(host.innerHTML,/Credited:|pending review|Internship hours/);assert.match(host.innerHTML,/Est. completion/);assert.match(host.innerHTML,/aria-label="Adjust training hours"/);assert.doesNotMatch(host.innerHTML,/>Adjust<\/button>/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
-  a.node('profile-dialog').listeners.close();await a.update({...data,required_minutes:24000,remaining_minutes:16800,percentage:30});
+  assert.match(host.innerHTML,/520<small/);assert.match(host.innerHTML,/157h 20m/);assert.match(host.innerHTML,/362h 40m/);assert.match(host.innerHTML,/Mar 2, 2027/);assert.doesNotMatch(host.innerHTML,/Credited:|pending review|Internship hours/);assert.match(host.innerHTML,/Est. completion/);assert.match(host.innerHTML,/aria-label="Adjust training hours"/);assert.doesNotMatch(host.innerHTML,/>Adjust<\/button>/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
+  a.node('profile-dialog').listeners.close();await a.update({...data,required_minutes:24000,rendered_minutes:7200,credited_minutes:7200,remaining_minutes:16800,percentage:30});
   assert.match(host.innerHTML,/280<small/);assert.doesNotMatch(host.innerHTML,/progressbar|intern-track|aria-valuenow|intern-progress-line/);
   a.node('back-to-register').listeners.click();assert.equal(host.hidden,true);
   await a.update(data,'Permanent');assert.equal(host.hidden,true);
@@ -101,7 +101,7 @@ test('saving the simplified internship profile keeps the existing overtime-credi
   const start=app.indexOf('function internshipProfileFields()');
   const end=app.indexOf('function profileState()',start);
   const nodes={
-    'profile-type':{value:'OJT'},'profile-internship':{hidden:true},
+    'profile-type':{value:'OJT'},'profile-internship':{hidden:true},'intern-daily-label':{textContent:''},
     'intern-hours':{value:'520'},'intern-start':{value:'2026-11-17'},
     'intern-target':{value:'2027-03-12'},'intern-daily':{value:'8'}
   };
@@ -110,6 +110,10 @@ test('saving the simplified internship profile keeps the existing overtime-credi
   assert.equal(context.internshipProfileFields().include_overtime,true);
   assert.equal(context.internshipProfileFields().required_minutes,31200);
   assert.equal(context.internshipProfileFields().daily_limit_minutes,480);
+  assert.equal(nodes['intern-daily-label'].textContent,'Expected daily hours (estimate)');
+  nodes['profile-type'].value='GIP';context.internshipProfileFields();
+  assert.equal(nodes['intern-daily-label'].textContent,'Daily regular credit limit (hours)');
+  nodes['profile-type'].value='OJT';
   assert.equal(context.validInternshipFields(),true);
   context.profileInternshipOvertime=false;
   assert.equal(context.internshipProfileFields().include_overtime,false);

@@ -97,18 +97,58 @@ class InsightsTests(unittest.TestCase):
         higher=self.policy.model_copy(update={"min_after_minutes":240})
         self.assertFalse(qualifying_record(row,higher)["qualified"])
         self.assertIsNone(qualifying_record(day("2026-10-22",conflicts=True),self.policy))
-    def test_internship_limit_and_profile_save(self):
+    def test_ojt_counts_all_rendered_hours_even_with_legacy_cap(self):
         progress=internship_progress("025")
         self.assertEqual(progress["rendered_minutes"],1495)
-        self.assertEqual(progress["credited_minutes"],960)
-        self.assertEqual(progress["remaining_minutes"],29040)
+        self.assertEqual(progress["credited_minutes"],1495)
+        self.assertEqual(progress["remaining_minutes"],28505)
+        self.assertTrue(progress["include_overtime"])
         self.assertEqual(progress["held_dates"],["2026-10-24"])
-        self.assertEqual(get_profile("025")["internship"]["required_minutes"],30000)
+        # Existing program configuration is retained; the OJT rule is effective
+        # automatically and does not require editing each trainee's profile.
+        before=get_profile("025")["internship"]
+        self.assertEqual(before["required_minutes"],30000)
+        self.assertFalse(before["include_overtime"])
+        self.assertEqual(get_profile("025")["internship"],before)
+        self.assertEqual(suggest_device_alias("JGOMEZ")["first_initial"],"J")
+        self.assertEqual(suggest_device_alias("JGOMEZ")["last_name"],"GOMEZ")
+
+    def test_ojt_sheet_total_and_individual_requirements(self):
+        # Eighteen validated dates: 157h20m total; old 8h cap = 144h.
+        dates=["2026-11-17","2026-11-18","2026-11-19","2026-11-20",
+               "2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27",
+               "2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-07",
+               "2026-12-09","2026-12-10","2026-12-11","2026-12-14"]
+        self.rows=[day(date,total=525 if i<17 else 515) for i,date in enumerate(dates)]
+        with closing(connect()) as con,con:
+            save_internship(con,"025",InternshipInput(required_minutes=31200,
+                start_date="2026-11-17",daily_limit_minutes=480,include_overtime=False),self.actor)
+        result=internship_progress("025")
+        self.assertEqual((result["required_minutes"],result["rendered_minutes"],result["remaining_minutes"]),
+                         (31200,9440,21760))
+        self.assertEqual(result["credited_minutes"],9440)
+        self.assertEqual(result["estimated_days"],46)
+        # Another OJT has a different target and later start; never assume 520h.
+        fields={**self.fields,"first_name":"Second"}
+        save_profile("026",RegistrationInput(employee_code="026",**fields,
+            internship=InternshipInput(required_minutes=24000,start_date="2026-12-14")),self.actor,True)
+        another=internship_progress("026")
+        self.assertEqual((another["required_minutes"],another["rendered_minutes"],another["remaining_minutes"]),
+                         (24000,515,23485))
+        save_profile("027",RegistrationInput(employee_code="027",**{**fields,"first_name":"Unconfigured"}),self.actor,True)
+        self.assertEqual(internship_progress("027"),{"applicable":True,"configured":False})
+
+    def test_gip_preserves_configured_overtime_policy(self):
+        with closing(connect()) as con,con:
+            con.execute("UPDATE employee_profiles SET employment_type='GIP' WHERE employee_code='025'")
+        result=internship_progress("025")
+        self.assertFalse(result["include_overtime"])
+        self.assertEqual(result["rendered_minutes"],1495)
+        self.assertEqual(result["credited_minutes"],960)
+        self.assertEqual(result["remaining_minutes"],29040)
         with closing(connect()) as con,con:
             save_internship(con,"025",InternshipInput(required_minutes=30000,start_date="2026-10-22",include_overtime=True),self.actor)
         self.assertEqual(internship_progress("025")["credited_minutes"],1495)
-        self.assertEqual(suggest_device_alias("JGOMEZ")["first_initial"],"J")
-        self.assertEqual(suggest_device_alias("JGOMEZ")["last_name"],"GOMEZ")
     def test_document_export(self):
         data=assessment(self.policy)
         from pypdf import PdfReader

@@ -940,7 +940,7 @@ const profileValidationFields=['profile-id','profile-first','profile-last','prof
 // The modal accepts an initial, but existing full middle names remain intact
 // when an administrator edits only unrelated profile fields.
 let profileOriginalMiddleName='';
-// Existing programs retain their approved overtime-credit rule when the UI is simplified.
+// Preserve the stored overtime-credit choice for GIP; OJT always counts all validated rendered hours.
 let profileInternshipOvertime=false;
 function normalizeProfileMiddleInitial(value){
   const match=String(value??'').trim().normalize('NFC').match(/^(\p{L})\.?$/u);
@@ -1006,9 +1006,11 @@ function validateProfileForm(){
   return true;
 }
 function internshipProfileFields(){
-  const enabled=['OJT','GIP'].includes($('profile-type').value);
+  const type=$('profile-type').value,enabled=['OJT','GIP'].includes(type);
   $('profile-internship').hidden=!enabled;
   if(!enabled)return null;
+  const dailyLabel=$('intern-daily-label'),label=type==='OJT'?'Expected daily hours (estimate)':'Daily regular credit limit (hours)';
+  if(dailyLabel.textContent!==label)dailyLabel.textContent=label;
   const hours=$('intern-hours').value,start=$('intern-start').value,target=$('intern-target').value,daily=$('intern-daily').value;
   if(!hours&&!start&&!target)return null;
   return {required_minutes:Math.round(Number(hours)*60),start_date:start,target_date:target||null,daily_limit_minutes:Math.round(Number(daily)*60),include_overtime:profileInternshipOvertime};
