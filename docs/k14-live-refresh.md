@@ -114,3 +114,29 @@ If the device or Time.Net cannot handle concurrent collection, disable this
 option and adjust Time.Net's System > Config > Calculation Task schedule.
 One second is a target polling interval, not a guarantee of network, device
 or vendor confirmation latency. Test the physical K14 before operational use.
+
+## Actual roster latency and troubleshooting
+
+The one-second interval is a target polling cadence, not a guaranteed
+physical-terminal response time. The website now keeps one isolated pyzk
+interpreter warm across polls, while opening and closing exactly one read-only
+device connection per request. A completed roster snapshot is streamed and
+committed immediately, **before** optional full attendance collection finishes.
+An attendance failure after roster publication does not roll back the roster.
+No two website device requests overlap; a timed-out child is stopped before
+the next request. This avoids competing website collectors on the same K14.
+
+Biometric Management displays the actual last roster read duration and entire
+device cycle duration. In the authenticated /api/device/status response,
+attendance_sync also provides these fields:
+
+- roster_worker_running and roster_in_progress
+- roster_last_attempt_at and roster_last_success_at
+- roster_last_read_ms and roster_last_cycle_ms
+- roster_error and roster_error_reason (administrator diagnostics only)
+
+If the last successful roster timestamp is stale, investigate the reported
+worker/reader error rather than changing the poll interval again. Time.Net's
+own notification window logs its independent transaction downloads, which may
+still be scheduled every five minutes even with a one-second website poll.
+Only a physical K14 test can establish registration and scan arrival latency.

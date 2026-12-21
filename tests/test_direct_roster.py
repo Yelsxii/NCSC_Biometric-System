@@ -1,11 +1,9 @@
 """Direct K14 roster discovery uses only local names and never grants access."""
-import json
 from contextlib import closing
-from types import SimpleNamespace
 
 from app.db import connect, initialize
 from app.device_access import authorized_ids
-from app.k14_sync import sync_direct_roster
+from app.k14_sync import sync_direct_roster, _ROSTER_BRIDGE
 
 
 def test_direct_roster_discovery_and_rename(tmp_path, monkeypatch):
@@ -23,8 +21,10 @@ def test_direct_roster_discovery_and_rename(tmp_path, monkeypatch):
         con.execute("INSERT INTO employees(employee_code,display_name,name_source) VALUES('1','Verified Name','manual')")
         before = authorized_ids(con)
     rows = [["1", "Abbreviated"], ["91", "Excluded"], ["92", "Newname"]]
-    monkeypatch.setattr("app.k14_sync.subprocess.run",
-                        lambda *a, **kw: SimpleNamespace(stdout=json.dumps(rows)))
+    def frames(*args, **kwargs):
+        yield {"phase":"roster","snapshot":rows}
+        yield {"phase":"done","live":None}
+    monkeypatch.setattr(_ROSTER_BRIDGE,"exchange",frames)
     assert sync_direct_roster() == 1
     assert sync_direct_roster() == 0
     rows[2][1] = "Updatedname"

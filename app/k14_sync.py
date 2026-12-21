@@ -36,6 +36,7 @@ from app.db import connect, database_path, initialize, register_scan_metadata
 from app.lan import settings
 from app.device_access import LEGACY_ALLOWED_IDS, authorized_ids
 from app.registry import staff_row
+from app.k14_roster_bridge import RosterBridge, ReaderFailure
 from app.employee_deletion import automatic_enabled, fresh_scan, import_boundaries, lifecycle, local_stamp, purge_employee
 
 ALLOWED_IDS = LEGACY_ALLOWED_IDS  # Bootstrap only; running reads use the registry.
@@ -66,7 +67,10 @@ _ROSTER_LOCK = threading.Lock()
 _STOP = threading.Event()
 _THREAD: threading.Thread | None = None
 _ROSTER_THREAD: threading.Thread | None = None
-_ROSTER_STATUS = {"last_success_at": None, "last_error": False}
+_ROSTER_STATUS = {"last_success_at": None, "last_error": False,
+                  "last_attempt_at": None, "last_read_ms": None, "last_cycle_ms": None,
+                  "error_reason": ""}
+_ROSTER_BRIDGE = RosterBridge()
 _PURGE_CANDIDATES = None
 _ROSTER_BULK_REMOVAL = None  # Require repeated complete reads for a large disappearance.
 _LIVE_DEVICE = {"count": None, "since": None, "last_full": None, "authorized": None,
@@ -354,19 +358,31 @@ def sync_direct_roster() -> int:
     global _ROSTER_BULK_REMOVAL, _PURGE_CANDIDATES
     if not _ROSTER_LOCK.acquire(blocking=False):
         return 0  # Never initiate an overlapping in-process device read.
+    started = time.monotonic()
     try:
-        changed = _read_direct_roster()
-        if direct_roster_enabled():
-            _ROSTER_STATUS.update(last_success_at=_stamp(), last_error=False)
-        return changed
-    except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError, RuntimeError):
+        if not direct_roster_enabled():
+            return 0
+        _ROSTER_STATUS["last_attempt_at"] = _stamp()
+        return _read_direct_roster()
+    except Exception as exc:
+        # Unexpected reader or data errors also reset absence evidence and
+        # surface a status; do not let the automatic discovery worker die.
         _ROSTER_BULK_REMOVAL = None
         _PURGE_CANDIDATES = None
-        _ROSTER_STATUS["last_error"] = True
+        if isinstance(exc, ReaderFailure):
+            reason = str(exc)
+        elif isinstance(exc, sqlite3.Error):
+            reason = "Could not commit the device roster to the local database."
+        elif isinstance(exc, ValueError):
+            reason = str(exc) if str(exc) in ("K14 roster reader Python unavailable.", "Invalid roster exclusion configuration.", "Invalid K14 roster response.", "K14 roster completeness could not be verified; existing records preserved.") else "Check device roster configuration."
+        else:
+            reason = "Device reader unavailable."
+        _ROSTER_STATUS.update(last_error=True,error_reason=reason)
         if direct_attendance_enabled():
             _LIVE_DEVICE["last_error"] = True
         raise
     finally:
+        _ROSTER_STATUS["last_cycle_ms"] = round((time.monotonic()-started)*1000)
         _ROSTER_LOCK.release()
 
 
@@ -385,45 +401,43 @@ def _read_direct_roster() -> int:
     python = Path(os.path.expandvars(configured)).expanduser() if configured else default
     if not python.is_file():
         raise ValueError("K14 roster reader Python unavailable.")
+    started = time.monotonic()
     options = _live_options() if direct_attendance_enabled() else None
-    # SDK diagnostics sometimes print warnings on stdout. Keep JSON frames
-    # separate and flush the roster before any slower full attendance download.
-    script = """import contextlib,json,sys
-from app.k14_poller import read_device_names
-opts=json.loads(sys.argv[4])
-def emit(value):
-    print(json.dumps(value,ensure_ascii=True),file=sys.__stdout__,flush=True)
-with contextlib.redirect_stdout(sys.stderr):
-    result=read_device_names(sys.argv[1],int(sys.argv[2]),sys.argv[3]=='true',None,timeout=5,skip_ping=True,snapshot=True,live_options=opts,roster_callback=emit if opts is not None else None)
-emit(result)
-"""
+    changed = None
+    live = None
+    # The child emits one verified roster frame before any full-log read.
+    # Commit that frame while the device session is still running; do not
+    # wait for download completion or the subprocess to exit.
+    frames = _ROSTER_BRIDGE.exchange(python,cfg.host,cfg.port,
+        os.getenv("K14_USE_UDP", "false").strip().lower()=="true",options)
     try:
-        result = subprocess.run(
-            [str(python), "-c", script, cfg.host, str(cfg.port),
-             os.getenv("K14_USE_UDP", "false").strip().lower(), json.dumps(options)],
-            cwd=Path(__file__).resolve().parents[1], capture_output=True,
-            text=True, timeout=12, check=True,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        output = result.stdout
-    except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
-        # If the slow scan download failed after a complete roster was emitted,
-        # do not lose new registrations. An incomplete frame is not evidence.
-        if options is None or not exc.stdout:
+        with closing(frames):
+            for frame in frames:
+                if frame["phase"] == "roster":
+                    changed = _publish_roster(frame["snapshot"],cfg.host,excluded)
+                    _ROSTER_STATUS.update(last_success_at=_stamp(),last_error=False,error_reason="",
+                                          last_read_ms=round((time.monotonic()-started)*1000))
+                elif frame["phase"] == "done":
+                    live = frame.get("live")
+    except (ReaderFailure, OSError, subprocess.SubprocessError):
+        if changed is None:
             raise
-        output = exc.stdout.decode("utf-8",errors="replace") if isinstance(exc.stdout,bytes) else exc.stdout
-        _LIVE_DEVICE["last_error"] = True
-    snapshots = []
-    for line in output.splitlines():
+        # A successful roster read cannot become a failed one just because
+        # the additional scan download or disconnect timed out afterward.
+        if options is not None:
+            _LIVE_DEVICE.update(last_error=True,retry_after=time.monotonic()+5)
+        return changed
+    if changed is None:
+        raise ReaderFailure("Device reader returned no roster.")
+    if options is not None:
         try:
-            candidate = json.loads(line)
-        except (ValueError,TypeError):
-            continue
-        if isinstance(candidate,(dict,list)):
-            snapshots.append(candidate)
-    if not snapshots:
-        raise ValueError("Invalid K14 roster response.")
-    snapshot = snapshots[-1]
+            _import_live_observation(cfg.host,live,options)
+        except (ValueError,sqlite3.Error,OSError,RuntimeError):
+            _LIVE_DEVICE.update(last_error=True,retry_after=time.monotonic()+5)
+    return changed
+
+
+def _publish_roster(snapshot, host, excluded):
     # Older name-only snapshots are additive evidence, never deletion evidence.
     records = snapshot.get("rows") if isinstance(snapshot, dict) else snapshot
     present = snapshot.get("ids") if isinstance(snapshot, dict) else None
@@ -451,25 +465,20 @@ emit(result)
         code, name = item["employee_code"], item["display_name"]
         if code in prepared and prepared[code]["display_name"] != name:
             conflicts.add(code)
-        prepared[code] = dict(device_ip=cfg.host, employee_id=code, display_name=name)
+        prepared[code] = dict(device_ip=host, employee_id=code, display_name=name)
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         rows = [row for code, row in prepared.items() if code not in conflicts
                 and not con.execute("SELECT 1 FROM employee_directory_archive WHERE employee_code=?", (code,)).fetchone()]
-        changed = import_discovered_roster(con, rows, cfg.host, complete_device=complete)
+        changed = import_discovered_roster(con, rows, host, complete_device=complete)
         if complete:
-            changed += reconcile_removed_device_users(con, cfg.host, set(present), excluded)
+            changed += reconcile_removed_device_users(con, host, set(present), excluded)
         # Keep the current device name separate from HR's verified legal name.
         # Clear stale vendor name suggestions for unverified direct discoveries.
         for row in rows:
             con.execute("""DELETE FROM discovered_name_parts WHERE employee_code=?
                 AND EXISTS(SELECT 1 FROM employees WHERE employee_code=? AND name_source='device_discovered')""",
                 (row["employee_id"], row["employee_id"]))
-    if options is not None:
-        try:
-            _import_live_observation(cfg.host, snapshot.get("live") if isinstance(snapshot,dict) and complete else None, options)
-        except (ValueError,sqlite3.Error,OSError,RuntimeError):
-            _LIVE_DEVICE.update(last_error=True,retry_after=time.monotonic()+5)
     if isinstance(snapshot, dict) and not complete:
         raise ValueError("K14 roster completeness could not be verified; existing records preserved.")
     return changed
@@ -770,7 +779,7 @@ def run_sync(actor_id: int | None = None, *, manual: bool = False) -> dict:
     if manual and active() and direct_roster_enabled():
         try:
             result["roster_discovered"] = sync_direct_roster()
-        except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError):
+        except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError, RuntimeError):
             result["roster_discovery_warning"] = "Roster source unavailable; vendor attendance preserved."
     return result
 
@@ -860,6 +869,13 @@ def status_view(include_errors: bool) -> dict:
         "roster_interval_seconds": roster_interval() if direct_roster_enabled() else sync_interval(),
         "roster_last_success_at": _ROSTER_STATUS["last_success_at"],
         "roster_error": _ROSTER_STATUS["last_error"],
+        "roster_direct": direct_roster_enabled(),
+        "roster_worker_running": bool(_ROSTER_THREAD and _ROSTER_THREAD.is_alive()),
+        "roster_in_progress": _ROSTER_LOCK.locked(),
+        "roster_last_attempt_at": _ROSTER_STATUS["last_attempt_at"],
+        "roster_last_read_ms": _ROSTER_STATUS["last_read_ms"],
+        "roster_last_cycle_ms": _ROSTER_STATUS["last_cycle_ms"],
+        "roster_error_reason": _ROSTER_STATUS["error_reason"] if include_errors else "",
         "direct_attendance_enabled": direct_attendance_enabled(),
         "direct_attendance_last_success": _LIVE_DEVICE["last_success_at"],
         "direct_attendance_error": _LIVE_DEVICE["last_error"],
@@ -951,16 +967,21 @@ def _loop() -> None:
 
 
 def _direct_roster_loop() -> None:
-    # The name-only K14 read has a bounded timeout. Never let that network read
-    # delay the fast, read-only Time.Net attendance import worker.
-    while not _STOP.is_set():
-        started = time.monotonic()
-        try:
-            sync_direct_roster()
-        except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError, RuntimeError):
-            logging.getLogger(__name__).warning("Roster discovery unavailable; existing names and attendance preserved.")
-        delay = roster_interval() if _ROSTER_STATUS["last_error"] else max(0.15, roster_interval() - (time.monotonic() - started))
-        _STOP.wait(delay)
+    try:
+        while not _STOP.is_set():
+            started = time.monotonic()
+            try:
+                sync_direct_roster()
+            except Exception:
+                logging.getLogger(__name__).warning("Roster discovery unavailable; existing names and attendance preserved.")
+            delay = roster_interval() if _ROSTER_STATUS["last_error"] else max(0.15, roster_interval() - (time.monotonic() - started))
+            _STOP.wait(delay)
+    finally:
+        with _ROSTER_LOCK:
+            try:
+                _ROSTER_BRIDGE.close()
+            except ReaderFailure:
+                logging.getLogger(__name__).warning("Device reader still stopping.")
 
 
 def start_background_sync() -> None:
@@ -969,11 +990,10 @@ def start_background_sync() -> None:
         return
     from app.bionet_attendance import active
     with _WORKER_LOCK:
-        if _THREAD is not None and _THREAD.is_alive():
-            return
         _STOP.clear()
-        _THREAD = threading.Thread(target=_loop, name="k14-attendance-sync", daemon=True)
-        _THREAD.start()
+        if _THREAD is None or not _THREAD.is_alive():
+            _THREAD = threading.Thread(target=_loop, name="k14-attendance-sync", daemon=True)
+            _THREAD.start()
         if active() and direct_roster_enabled() and not (_ROSTER_THREAD is not None and _ROSTER_THREAD.is_alive()):
             _ROSTER_THREAD = threading.Thread(target=_direct_roster_loop, name="k14-roster-sync", daemon=True)
             _ROSTER_THREAD.start()
@@ -985,3 +1005,10 @@ def stop_background_sync() -> None:
         for worker in (_THREAD, _ROSTER_THREAD):
             if worker is not None:
                 worker.join(timeout=5)
+        if _ROSTER_LOCK.acquire(blocking=False):
+            try:
+                _ROSTER_BRIDGE.close()
+            except ReaderFailure:
+                logging.getLogger(__name__).warning("Device reader still stopping.")
+            finally:
+                _ROSTER_LOCK.release()

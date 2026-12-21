@@ -1656,6 +1656,7 @@ function startAttendanceRefresh(){
   let lastRevision=null,lastFull=0,lastView=null;
   const tick=async()=>{
     if(!active())return;
+    const started=performance.now();
     try{
       if(canRefresh()){
         const view=viewKey();
@@ -1671,7 +1672,7 @@ function startAttendanceRefresh(){
         }
       }
     }finally{
-      if(active())attendanceRefreshTimer=setTimeout(tick,ATTENDANCE_REFRESH_MS);
+      if(active())attendanceRefreshTimer=setTimeout(tick,Math.max(100,ATTENDANCE_REFRESH_MS-(performance.now()-started)));
     }
   };
   if(active())attendanceRefreshTimer=setTimeout(tick,ATTENDANCE_REFRESH_MS);
@@ -1739,7 +1740,7 @@ async function refreshDeviceStatus({quiet=false,fresh=false}={}){
       const data=await api('/api/device/status',{signal:controller.signal,cache:'no-store'});
       if(!stillCurrent())return;
       renderDeviceStatus(data);
-      deviceRefreshMessage('Status updates automatically every second.');
+      deviceRefreshMessage('Automatic status updates.');
       window.NcscInsights?.deviceError(false);
     }catch(error){
       if(!stillCurrent())return;

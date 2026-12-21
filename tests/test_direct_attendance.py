@@ -1,8 +1,6 @@
 """Synthetic fast-device reader tests, with no LAN or vendor DB access."""
 import datetime as dt
-import json
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +12,7 @@ from unittest.mock import patch, Mock
 from app.db import connect, initialize
 from app.device_access import authorized_ids
 from app.k14_poller import read_device_names
+from app.k14_roster_bridge import ReaderFailure
 from app import k14_sync, bionet_attendance
 from app.profiles import RegistrationInput, save_profile, list_profiles
 from app.live_attendance import live_status
@@ -60,7 +59,10 @@ class DirectAttendanceTests(unittest.TestCase):
             con.execute("INSERT INTO employees(employee_code) VALUES('22')")
         snap={"ids":["22","99"],"rows":[["22","SPERSON"],["99","EXCLUDED"]],"complete":True,
               "live":{"count":0,"rows":[],"read":True,"error":False}}
-        with patch("app.k14_sync.subprocess.run",return_value=SimpleNamespace(stdout="WRN SDK output\n"+json.dumps(snap))):
+        def frames(*args):
+            yield {"phase":"roster","snapshot":snap}
+            yield {"phase":"done","live":snap["live"]}
+        with patch.object(k14_sync._ROSTER_BRIDGE,"exchange",side_effect=frames):
             self.assertEqual(k14_sync.sync_direct_roster(),2)
         rows=list_profiles("","All","All",1,50)["items"]
         self.assertEqual([(p["employee_code"],p["profile_complete"]) for p in rows],[("22",False)])
@@ -71,11 +73,31 @@ class DirectAttendanceTests(unittest.TestCase):
 
     def test_roster_remains_discoverable_after_attendance_timeout(self):
         roster={"rows":[["22","SPERSON"]],"ids":["22"],"complete":True}
-        exc=subprocess.TimeoutExpired("reader",12,output=(json.dumps(roster)+"\n").encode())
-        with patch("app.k14_sync.subprocess.run",side_effect=exc):
+        def frames(*args):
+            yield {"phase":"roster","snapshot":roster}
+            # This executes before the simulated slow log download ends.
+            # The website must already expose the new pending registration.
+            with closing(connect()) as con:
+                self.assertEqual(con.execute("SELECT display_name FROM employees WHERE employee_code='22'").fetchone()[0],"SPERSON")
+            self.assertIsNotNone(k14_sync._ROSTER_STATUS["last_read_ms"])
+            self.assertFalse(k14_sync._ROSTER_STATUS["last_error"])
+            raise ReaderFailure("Device read timed out.")
+        with patch.object(k14_sync._ROSTER_BRIDGE,"exchange",side_effect=frames):
             self.assertEqual(k14_sync.sync_direct_roster(),1)
         self.assertTrue(k14_sync._LIVE_DEVICE["last_error"])
         self.assertEqual(list_profiles("","All","All",1,50)["items"][0]["employee_code"],"22")
+
+    def test_roster_timeout_before_first_frame_is_visible_and_non_destructive(self):
+        self.register("21")
+        def frames(*args):
+            raise ReaderFailure("Device read timed out.")
+            yield
+        with patch.object(k14_sync._ROSTER_BRIDGE,"exchange",side_effect=frames):
+            with self.assertRaises(ReaderFailure):
+                k14_sync.sync_direct_roster()
+        self.assertTrue(k14_sync._ROSTER_STATUS["last_error"])
+        self.assertEqual(k14_sync._ROSTER_STATUS["error_reason"],"Device read timed out.")
+        self.assertEqual(list_profiles("","All","All",1,50)["items"][0]["employee_code"],"21")
 
     def test_count_gating_filters_old_and_unapproved_records(self):
         stamp=dt.datetime(2026,12,21,14,55,1)
