@@ -181,6 +181,48 @@ class RemoteTests(unittest.TestCase):
         self.assertFalse(remote.request_calendar(self.user,"2026-12")["days"]["2026-12-21"]["allowed"])
         with self.assertRaises(HTTPException):
             remote.file_request(self.user,remote.RequestInput(dates=[self.when.date()],reason="Report"))
+    def test_remote_time_window_preserves_actual_punches_and_required_hours(self):
+        self.arrange("wfh")
+        self.when=self.when.replace(hour=6,minute=59)
+        self.assertEqual(remote.status(self.user)["allowed_slots"],[])
+        with self.assertRaises(HTTPException):self.take("am_in")
+        self.when=self.when.replace(hour=7,minute=0);self.take("am_in")
+        self.when=self.when.replace(hour=12);self.take("am_out")
+        self.when=self.when.replace(hour=13);self.take("pm_in")
+        self.when=self.when.replace(hour=17,minute=0);self.take("pm_out")
+        self.when=self.when.replace(minute=1)
+        data=remote.attendance_overview(self.user)
+        self.assertFalse(data["recording_window_open"])
+        self.assertEqual(data["allowed_slots"],[])
+        self.assertEqual(data["entries"]["am_in"],"2026-12-21 07:00:00")
+        self.assertEqual(data["entries"]["pm_out"],"2026-12-21 17:00:00")
+        self.assertEqual(wc.duration(data["required"]),480)
+    def test_nonconsecutive_suspension_with_daily_time_preserves_other_dates(self):
+        self.arrange("wfh")
+        wc.save_arrangement(wc.ArrangementInput(kind="suspension",start_date=date(2026,12,21),end_date=date(2026,12,23),selected_dates=[date(2026,12,21),date(2026,12,23)],suspension_coverage="specific",start_time="14:00",end_time="17:00",reference="TEST"),1)
+        with db.connect() as con:
+            rules=wc.load_rules(con,"2026-12-21","2026-12-24")
+        self.assertEqual(wc.work_plan(rules,"1",date(2026,12,21))["required_minutes"],300)
+        self.assertEqual(wc.work_plan(rules,"1",date(2026,12,22))["required_minutes"],480)
+        self.assertEqual(wc.work_plan(rules,"1",date(2026,12,23))["required_minutes"],300)
+        self.take("am_in");self.when=self.when.replace(hour=12);self.take("am_out")
+        self.when=self.when.replace(hour=13);self.take("pm_in")
+        self.when=self.when.replace(hour=14);self.take("pm_out")
+        self.assertEqual(remote.status(self.user)["entries"]["pm_out"],"2026-12-21 14:00:00")
+        self.assertEqual(remote.status(self.user)["suspended"],[[840,1020]])
+    def test_selected_modified_schedules_can_share_date_envelope_not_actual_days(self):
+        for days in ([21,23],[22,24]):
+            wc.save_arrangement(wc.ArrangementInput(kind="schedule",start_date=date(2026,12,days[0]),end_date=date(2026,12,days[-1]),selected_dates=[date(2026,12,d) for d in days],reference="TEST",work_start="07:00"),1)
+        with self.assertRaises(HTTPException):
+            wc.save_arrangement(wc.ArrangementInput(kind="schedule",start_date=date(2026,12,23),end_date=date(2026,12,23),reference="OVERLAP"),1)
+    def test_daily_specific_range_and_legacy_continuous_range(self):
+        common=dict(kind="suspension",start_date=date(2026,12,21),end_date=date(2026,12,23),suspension_coverage="specific",start_time="14:00",end_time="17:00",reference="TEST")
+        daily=wc.save_arrangement(wc.ArrangementInput(**common,repeat_daily=True,employees=["1"]),1)
+        continuous=wc.save_arrangement(wc.ArrangementInput(**common,employees=["2"]),1)
+        with db.connect() as con:
+            rules=wc.load_rules(con,"2026-12-21","2026-12-24")
+        self.assertEqual(wc.work_plan(rules,"1",date(2026,12,22))["required_minutes"],300)
+        self.assertEqual(wc.work_plan(rules,"2",date(2026,12,22))["required_minutes"],0)
     def test_partial_suspension(self):
         self.arrange("wfh");self.arrange("suspension",suspension_coverage="pm")
         self.take("am_in")

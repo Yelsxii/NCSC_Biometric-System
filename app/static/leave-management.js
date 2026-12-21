@@ -293,9 +293,10 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     const currentDay=localReportDay;
     let active=null,draft="",month=new Date(currentDay().slice(0,7)+"-01T00:00:00Z");
     let multiDraft=[],workingMonths=new Map(),calendarEpoch=0;
-    const multi=()=>!customInputs&&active===form.elements.start_date&&intermittentPaternity();
-    const multiLimit=()=>form.elements.leave_type.value==="Adoption Leave"?(adoptionCase()?.remaining??adoptionPlan()?.limit??0):form.elements.leave_type.value==="Rehabilitation Privilege"?184:form.elements.leave_type.value==="10-Day VAWC Leave"?366:form.elements.leave_type.value==="Special Emergency (Calamity) Leave"?5:7;
-    const workOnly=()=>(multi()&&!(form.elements.leave_type.value==="Adoption Leave"&&adoptionUnit()==="calendar"))||(!customInputs&&!!active&&[form.elements.start_date,form.elements.end_date].includes(active)&&(["Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","10-Day VAWC Leave"].includes(form.elements.leave_type.value)||adoptionUnit()==="working"));
+    const workMulti=input=>!!customInputs&&input?.id==="wc-start-date"&&window.NcscWorkCalendar?.dateMode()==="multiple";
+    const multi=()=>workMulti(active)||!customInputs&&active===form.elements.start_date&&intermittentPaternity();
+    const multiLimit=()=>workMulti(active)?31:form.elements.leave_type.value==="Adoption Leave"?(adoptionCase()?.remaining??adoptionPlan()?.limit??0):form.elements.leave_type.value==="Rehabilitation Privilege"?184:form.elements.leave_type.value==="10-Day VAWC Leave"?366:form.elements.leave_type.value==="Special Emergency (Calamity) Leave"?5:7;
+    const workOnly=()=>!workMulti(active)&&((multi()&&!(form.elements.leave_type.value==="Adoption Leave"&&adoptionUnit()==="calendar"))||(!customInputs&&!!active&&[form.elements.start_date,form.elements.end_date].includes(active)&&(["Mandatory/Forced Leave","Paternity Leave","Solo Parent Leave","Special Privilege Leave","Wellness Leave","Special Emergency (Calamity) Leave","10-Day VAWC Leave"].includes(form.elements.leave_type.value)||adoptionUnit()==="working")));
     const isOpen=()=>menu.matches(":popover-open");
     function place(){
       if(!isOpen()||!active)return;
@@ -310,7 +311,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       active=null;if(restore&&trigger&&!trigger.disabled)trigger.focus({preventScroll:true});
     }
     function refresh(){
-      for(const input of inputs){const trigger=triggers.get(input);trigger.querySelector("span").textContent=!customInputs&&input===form.elements.start_date&&intermittentPaternity()?(paternitySelectedDates.length?paternitySelectedDates.length+" selected dates":form.elements.leave_type.value==="Adoption Leave"&&adoptionUnit()==="calendar"?"Select calendar dates":"Select working dates"):input.value?dateText(input.value):"Select date";trigger.dataset.empty=String(!input.value);trigger.disabled=input.disabled;trigger.title=input.title||"";}
+      for(const input of inputs){const trigger=triggers.get(input);trigger.querySelector("span").textContent=workMulti(input)?(window.NcscWorkCalendar.selectedDates().length?window.NcscWorkCalendar.selectedDates().length+" selected dates":"Select dates"):!customInputs&&input===form.elements.start_date&&intermittentPaternity()?(paternitySelectedDates.length?paternitySelectedDates.length+" selected dates":form.elements.leave_type.value==="Adoption Leave"&&adoptionUnit()==="calendar"?"Select calendar dates":"Select working dates"):input.value?dateText(input.value):"Select date";trigger.dataset.empty=String(!input.value);trigger.disabled=input.disabled;trigger.title=input.title||"";}
       if(active?.disabled)close();
       else if(active&&isOpen()&&!customInputs&&form.elements.leave_type.value==="Study Leave"){render();place();}
     }
@@ -347,7 +348,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       for(let n=1;n<=new Date(Date.UTC(y,m+1,0)).getUTCDate();n++){
         const day=new Date(Date.UTC(y,m,n)).toISOString().slice(0,10),b=document.createElement("button");b.type="button";b.textContent=n;
         const alreadySelected=multi()&&multiDraft.includes(day),nonworking=workOnly()&&schedule?.days&&!schedule.days.has(day);
-        const otherYear=multi()&&["Solo Parent Leave","Special Emergency (Calamity) Leave"].includes(form.elements.leave_type.value)&&multiDraft.length&&day.slice(0,4)!==multiDraft[0].slice(0,4);
+        const otherYear=multi()&&!workMulti(active)&&["Solo Parent Leave","Special Emergency (Calamity) Leave"].includes(form.elements.leave_type.value)&&multiDraft.length&&day.slice(0,4)!==multiDraft[0].slice(0,4);
         b.disabled=multi()?(!alreadySelected&&(!allowed(day)||(workOnly()&&!schedule?.days)||nonworking||otherYear||multiDraft.length>=multiLimit())):!allowed(day)||(workOnly()&&(!schedule?.days||nonworking));
         if(rangeSchedule&&(rangeSchedule.outside||rangeSchedule.pending||rangeSchedule.error||rangeSchedule.days.filter(d=>d>=form.elements.start_date.value&&d<=day).length>multiLimit()))b.disabled=true;
         if(nonworking){b.classList.add("is-paternity-nonworking");}
@@ -363,7 +364,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           render();grid.querySelectorAll("button")[n-1]?.focus({preventScroll:true});
         });grid.append(b);
       }
-      $("leave-calendar-status").textContent=multi()?(schedule?.pending?"Checking work calendar…":schedule?.error?"Work calendar unavailable. Reopen the picker to retry.":(form.elements.leave_type.value==="Rehabilitation Privilege"?multiDraft.length+" working dates selected":multiDraft.length+" of "+multiLimit()+(form.elements.leave_type.value==="Adoption Leave"&&adoptionUnit()==="calendar"?" calendar dates selected":" working dates selected"))+(schedule?.provisional?". Calendar subject to updates.":"")) :workOnly()?(schedule?.pending?"Checking work calendar…":schedule?.error?"Work calendar unavailable. Reopen the picker to retry.":schedule?.provisional?"Select a working date. Calendar subject to updates.":"Select a working date."):draft?dateText(draft):"Choose a date.";
+      $("leave-calendar-status").textContent=workMulti(active)?multiDraft.length+" of 31 dates selected":multi()?(schedule?.pending?"Checking work calendar…":schedule?.error?"Work calendar unavailable. Reopen the picker to retry.":(form.elements.leave_type.value==="Rehabilitation Privilege"?multiDraft.length+" working dates selected":multiDraft.length+" of "+multiLimit()+(form.elements.leave_type.value==="Adoption Leave"&&adoptionUnit()==="calendar"?" calendar dates selected":" working dates selected"))+(schedule?.provisional?". Calendar subject to updates.":"")) :workOnly()?(schedule?.pending?"Checking work calendar…":schedule?.error?"Work calendar unavailable. Reopen the picker to retry.":schedule?.provisional?"Select a working date. Calendar subject to updates.":"Select a working date."):draft?dateText(draft):"Choose a date.";
       if(rangeSchedule)$("leave-calendar-status").textContent=rangeSchedule.pending?"Checking work calendar…":rangeSchedule.error?"Work calendar unavailable. Reopen the picker to retry.":"Select an end date within "+multiLimit()+" working days."+(rangeSchedule.provisional?" Calendar subject to updates.":"");
       const invalidDraft=multi()&&multiDraft.some(day=>{const known=workingMonths.get(day.slice(0,7)+"-01");return !allowed(day)||workOnly()&&known?.days&&!known.days.has(day);});
       $("leave-date-apply").disabled=multi()?(!multiDraft.length||multiDraft.length>multiLimit()||!!invalidDraft||!!schedule?.pending||!!schedule?.error):!draft||!allowed(draft)||(workOnly()&&(!schedule?.days||!schedule.days.has(draft)));
@@ -371,7 +372,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     function open(input){
       if(input.disabled)return;
       if(active===input&&isOpen()){close(true);return;}
-      closePickers();active=input;draft=input.value;multiDraft=multi()?[...paternitySelectedDates]:[];
+      closePickers();active=input;draft=input.value;multiDraft=workMulti(input)?window.NcscWorkCalendar.selectedDates():multi()?[...paternitySelectedDates]:[];
       if(workOnly()){calendarEpoch++;workingMonths=new Map();}
       month=new Date((draft||input.min&&input.name==="end_date"&&input.min!=="2000-01-01"&&input.min||currentDay()).slice(0,7)+"-01T00:00:00Z");
       const reportDate=input.id.startsWith("leave-report-"),workCalendarDate=input.id.startsWith("wc-"),profileDate=input.id.startsWith("intern-"),offsetDate=input.id.startsWith("offset-");
@@ -380,7 +381,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       const host=workCalendarDate?input.closest("#wc-filing-panel"):(reportDate||profileDate||offsetDate)?input.closest("dialog"):null;
       if(host){if(menu.parentNode!==host)host.append(menu);}
       else if(menu.parentNode!==menuHome)menuHome.insertBefore(menu,menuNext);
-      nav.reset();$("leave-picker-title").textContent=offsetDate?({"offset-start":"Select period start","offset-end":"Select period end","offset-date":"Select offset date"}[input.id]):profileDate?(input.id==="intern-start"?"Select internship start date":"Select target completion date"):multi()?(form.elements.leave_type.value==="Adoption Leave"&&adoptionUnit()==="calendar"?"Select calendar dates":"Select working dates"):input.id==="leave-paternity-maternity-end"?"Select maternity leave end":input.id==="leave-paternity-date"?"Select delivery date":input.id==="leave-calamity-date"?(form?.elements.leave_type.value==="Special Leave Benefits for Women"?"Select surgery date":form?.elements.leave_type.value==="Rehabilitation Privilege"?"Select accident date":"Select calamity date"):workCalendarDate?(input.name==="start_date"?"Select effective from":"Select effective through"):customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
+      nav.reset();$("leave-picker-title").textContent=offsetDate?({"offset-start":"Select period start","offset-end":"Select period end","offset-date":"Select offset date"}[input.id]):profileDate?(input.id==="intern-start"?"Select internship start date":"Select target completion date"):workMulti(input)?"Select effective dates":multi()?(form.elements.leave_type.value==="Adoption Leave"&&adoptionUnit()==="calendar"?"Select calendar dates":"Select working dates"):input.id==="leave-paternity-maternity-end"?"Select maternity leave end":input.id==="leave-paternity-date"?"Select delivery date":input.id==="leave-calamity-date"?(form?.elements.leave_type.value==="Special Leave Benefits for Women"?"Select surgery date":form?.elements.leave_type.value==="Rehabilitation Privilege"?"Select accident date":"Select calamity date"):workCalendarDate?(input.name==="start_date"?"Select effective from":"Select effective through"):customInputs&&!reportDate?"Select effective date":input.name==="start_date"?"Select start date":"Select end date";
       render();menu.showPopover();NCSCPickerPosition.place(triggers.get(input),menu,{reveal:true});triggers.get(input).setAttribute("aria-expanded","true");
       (menu.querySelector(".aja-calendar-days [aria-pressed=true]:not(:disabled)")||menu.querySelector(".aja-calendar-days button:not(:disabled)"))?.focus({preventScroll:true});
     }
@@ -402,6 +403,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       input.dispatchEvent(new Event("change",{bubbles:true}));
     }
     function commitMultiple(){
+      if(workMulti(active)){const dates=[...multiDraft];close(true);window.NcscWorkCalendar.setDates(dates);refresh();return;}
       paternitySelectedDates=[...multiDraft].sort();
       form.elements.start_date.value=paternitySelectedDates[0]||"";
       form.elements.end_date.value=paternitySelectedDates.at(-1)||"";

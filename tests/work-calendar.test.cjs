@@ -67,3 +67,27 @@ test('official arrangement cards highlight current orders without displaying ref
   assert.equal(card.children[0].children[0].textContent,'Work from home');
   assert.equal(card.children[2].children[0].textContent,'All employees');
 });
+
+test('fixed work arrangements have no end button and WFH moves to history after the daily window',async()=>{
+  const h=harness();
+  h.payload.now='2026-12-21 17:01:00';
+  h.payload.arrangements=[
+    {id:1,kind:'wfh',start_at:'2026-12-21 00:00:00',end_at:'2026-12-22 00:00:00',employees:[],selected_dates:['2026-12-21']},
+    {id:2,kind:'suspension',start_at:'2026-12-21 00:00:00',end_at:'2026-12-22 00:00:00',employees:[]},
+    {id:3,kind:'suspension',start_at:'2026-12-21 14:00:00',end_at:null,employees:[]}
+  ];
+  await h.load();
+  const cards=h.q('wc-arrangement-cards').children;
+  assert.equal(cards.length,2);
+  assert.equal(cards[0].children[2].children.length,1);
+  assert.equal(cards[1].children[2].children[1].textContent,'End arrangement');
+  h.q('wc-arrangement-history').click();
+  assert.equal(h.q('wc-arrangement-cards').children[0].dataset.state,'Ended');
+});
+test('mixed date modes use shared picker and carry explicit dates in every arrangement type',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../app/index.html'),'utf8');
+  const picker=fs.readFileSync(path.join(__dirname,'../app/static/leave-management.js'),'utf8');
+  for(const mode of ['single','range','multiple'])assert(html.includes('name="date_mode" value="'+mode+'"'));
+  assert(picker.includes('window.NcscWorkCalendar.setDates(dates)'));
+  assert(source.includes('selected_dates:multiple?selectedDates:null'));
+});

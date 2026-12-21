@@ -58,6 +58,7 @@ class ArrangementInput(BaseModel):
     suspension_coverage: Literal["full","am","pm","specific"] | None = None
     employees: list[str] = Field(default_factory=list,max_length=300)
     selected_dates: list[date] | None = Field(default=None,min_length=1,max_length=31)
+    repeat_daily: bool = False
     weekdays: list[int] = Field(default_factory=lambda:[0,1,2,3,4],min_length=1,max_length=7)
     work_start: str = Field(default="08:00",pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
     break_start: str = Field(default="12:00",pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
@@ -71,15 +72,22 @@ class ArrangementInput(BaseModel):
         if not 2000<=self.start_date.year<=2100 or (self.end_date and not self.start_date<=self.end_date<=date(2100,12,31)):
             raise ValueError("Choose a valid effective period.")
         if self.selected_dates is not None:
-            if self.kind!="wfh" or self.end_date is None or len(set(self.selected_dates))!=len(self.selected_dates) or any(not self.start_date<=day<=self.end_date for day in self.selected_dates):
-                raise ValueError("Choose valid selected work-from-home dates.")
+            if self.end_date is None or len(set(self.selected_dates))!=len(self.selected_dates) or any(not self.start_date<=day<=self.end_date for day in self.selected_dates):
+                raise ValueError("Choose valid selected dates.")
+            self.selected_dates=sorted(self.selected_dates)
+            if self.selected_dates[0]!=self.start_date or self.selected_dates[-1]!=self.end_date:
+                raise ValueError("The effective period must match the selected dates.")
         if len(set(self.weekdays))!=len(self.weekdays) or any(x not in range(7) for x in self.weekdays):
             raise ValueError("Choose valid working days.")
         if self.kind=="schedule" and not self.work_start<self.break_start<=self.break_end<self.work_end:
             raise ValueError("Work and break times must follow chronological order.")
         if self.kind=="suspension" and self.suspension_coverage is not None:
             self.full_day = self.suspension_coverage != "specific"
-        if self.kind=="suspension" and not self.full_day and self.end_date==self.start_date and self.start_time>=self.end_time:
+        if self.kind=="suspension" and not self.full_day and self.selected_dates is not None:
+            self.repeat_daily=True
+        if self.repeat_daily and (self.kind!="suspension" or self.full_day or self.end_date is None):
+            raise ValueError("Daily specific time requires a fixed suspension period.")
+        if self.kind=="suspension" and not self.full_day and (self.repeat_daily or self.end_date==self.start_date) and self.start_time>=self.end_time:
             raise ValueError("Suspension end must be later than its start.")
         return self
 
@@ -95,6 +103,24 @@ def interval(payload):
         raise HTTPException(422,"Choose an end after the start.")
     return start,end
 
+def schedule_overlap(row,payload,start,end):
+    """Check actual shared duty dates, not only overlapping date envelopes."""
+    config=json.loads(row["configuration"])
+    first=max(start.date(),datetime.fromisoformat(row["start_at"]).date())
+    last=min((end or datetime.max).date(),datetime.fromisoformat(row["end_at"]).date() if row["end_at"] else date.max)
+    weekdays=set(config["weekdays"])&set(payload.weekdays)
+    if first>=last or not weekdays:
+        return False
+    old_dates=config.get("selected_dates")
+    new_dates={d.isoformat() for d in payload.selected_dates} if payload.selected_dates else None
+    if old_dates is not None or new_dates is not None:
+        days=set(old_dates) if old_dates is not None else new_dates
+        if new_dates is not None and old_dates is not None:
+            days=days&new_dates
+        return any(first<=date.fromisoformat(d)<last and date.fromisoformat(d).weekday() in weekdays for d in days)
+    return any((first+timedelta(days=i)).weekday() in weekdays for i in range(min(7,(last-first).days)))
+
+
 def save_arrangement(payload,actor):
     start,end = interval(payload)
     codes = sorted(set(payload.employees))
@@ -109,8 +135,8 @@ def save_arrangement(payload,actor):
             for row in con.execute("SELECT * FROM work_arrangements WHERE kind='schedule' AND start_at<? AND (end_at IS NULL OR end_at>?)",
                     ((end or datetime.max).isoformat(sep=" "),start.isoformat(sep=" "))):
                 other = set(json.loads(row["employee_codes"]))
-                if not codes or not other or other.intersection(codes):
-                    raise HTTPException(409,"An overlapping modified schedule exists. End it before adding a replacement.")
+                if (not codes or not other or other.intersection(codes)) and schedule_overlap(row,payload,start,end):
+                    raise HTTPException(409,"An overlapping modified schedule exists for the selected dates and employees.")
         config = payload.model_dump(mode="json")
         cur = con.execute("""INSERT INTO work_arrangements(kind,start_at,end_at,employee_codes,configuration,reference,remarks,created_by)
             VALUES(?,?,?,?,?,?,?,?)""",(payload.kind,start.isoformat(sep=" "),end.isoformat(sep=" ") if end else None,json.dumps(codes),json.dumps(config),payload.reference,payload.remarks,actor))
@@ -167,6 +193,9 @@ def work_plan(rules,code,day,holiday=False):
         if r["kind"]=="suspension":
             lo = max(0,int((datetime.fromisoformat(r["start_at"])-day_start).total_seconds()//60))
             hi = min(1440,int((datetime.fromisoformat(r["end_at"])-day_start).total_seconds()//60)) if r["end_at"] else 1440
+            if r["config"].get("repeat_daily"):
+                lo=max(lo,minute(r["config"]["start_time"]))
+                hi=min(hi,minute(r["config"]["end_time"]))
             if lo<hi:
                 coverage = r["config"].get("suspension_coverage")
                 if coverage in ("am","pm"):
@@ -250,7 +279,7 @@ def calendar_month_view(con, first, end):
         "arrangements": [
             {"id": r["id"], "kind": r["kind"], "start_at": r["start_at"],
              "end_at": r["end_at"], "reference": r["reference"],
-             "employee_count": len(r["codes"]), "suspension_coverage":r["config"].get("suspension_coverage"), "selected_dates":r["config"].get("selected_dates")}
+             "employee_count": len(r["codes"]), "suspension_coverage":r["config"].get("suspension_coverage"), "selected_dates":r["config"].get("selected_dates"), "repeat_daily":r["config"].get("repeat_daily",False), "start_time":r["config"].get("start_time"), "end_time":r["config"].get("end_time")}
             for r in rules
         ],
     }
@@ -260,7 +289,7 @@ def calendar_data(month=None):
     today = now_local().date()
     first, end = month_bounds(month, today)
     with closing(connect()) as con:
-        rows = [dict(r)|{"employees":json.loads(r["employee_codes"]),"suspension_coverage":json.loads(r["configuration"]).get("suspension_coverage"),"selected_dates":json.loads(r["configuration"]).get("selected_dates")} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,configuration,reference,remarks FROM work_arrangements WHERE NOT EXISTS (SELECT 1 FROM wfh_requests w WHERE w.arrangement_id=work_arrangements.id) ORDER BY start_at DESC,id DESC LIMIT 250")]
+        rows = [dict(r)|{"employees":json.loads(r["employee_codes"]),"suspension_coverage":json.loads(r["configuration"]).get("suspension_coverage"),"selected_dates":json.loads(r["configuration"]).get("selected_dates"),"weekdays":json.loads(r["configuration"]).get("weekdays"),"repeat_daily":json.loads(r["configuration"]).get("repeat_daily",False),"start_time":json.loads(r["configuration"]).get("start_time"),"end_time":json.loads(r["configuration"]).get("end_time"),"work_start":json.loads(r["configuration"]).get("work_start"),"work_end":json.loads(r["configuration"]).get("work_end")} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,configuration,reference,remarks FROM work_arrangements WHERE NOT EXISTS (SELECT 1 FROM wfh_requests w WHERE w.arrangement_id=work_arrangements.id) ORDER BY start_at DESC,id DESC LIMIT 250")]
         employees = [dict(r) for r in con.execute("SELECT employee_code,display_name,department FROM employees ORDER BY display_name")]
         anomalies = sorted(anomaly_dates(con,(today-timedelta(days=14)).isoformat(),(today+timedelta(days=1)).isoformat()),reverse=True)
         from app.holiday_sync import status_view

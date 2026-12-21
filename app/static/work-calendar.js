@@ -2,6 +2,7 @@
 "use strict";
 const q=id=>document.getElementById(id), form=q("work-calendar-form"), dialog=q("work-calendar-dialog");
 let data=null, busy=false, owner=null, ending=null, calendarMonth=null, selectedDay=null, filingScroll=0, peopleExpanded=false;
+let selectedDates=[],lastDateMode="single",loadedAt=0,arrangementSignature="";
 const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const labels={suspension:"Work suspension",schedule:"Modified schedule",wfh:"Work from home"};
 const fmt=v=>v?new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(v.replace(" ","T")+"Z")):"Until further notice";
@@ -188,23 +189,55 @@ function moveMonth(delta){
   const month=d.toISOString().slice(0,7);if(month<"2000-01"||month>"2100-12")return;
   load(month);
 }
-function arrangementState(r,stamp){return r.start_at>stamp?"Scheduled":r.end_at&&r.end_at<=stamp?"Ended":"Active";}
+function arrangementState(r,stamp){
+  if(r.start_at>stamp)return "Scheduled";
+  if(r.end_at&&r.end_at<=stamp)return "Ended";
+  const day=stamp.slice(0,10),minute=timeMinute(stamp.slice(11,16));
+  const dateAllowed=d=>(!r.selected_dates||r.selected_dates.includes(d))&&(r.kind==="suspension"||!r.weekdays||r.weekdays.includes((new Date(d+"T00:00:00Z").getUTCDay()+6)%7));
+  const open=r.kind==="wfh"?420:r.repeat_daily?timeMinute(r.start_time):r.suspension_coverage==="am"?480:r.suspension_coverage==="pm"?780:null;
+  const close=r.kind==="wfh"?1021:r.repeat_daily?timeMinute(r.end_time):r.suspension_coverage==="am"?720:r.suspension_coverage==="pm"?1020:null;
+  if(dateAllowed(day)&&(open===null||minute>=open)&&(close===null||minute<close))return "Active";
+  if(dateAllowed(day)&&open!==null&&minute<open)return "Scheduled";
+  if(!r.end_at)return "Scheduled";
+  const last=r.end_at.slice(11,19)==="00:00:00"?new Date(Date.parse(r.end_at.replace(" ","T")+"Z")-86400000).toISOString().slice(0,10):r.end_at.slice(0,10);
+  if(r.selected_dates)return r.selected_dates.some(d=>d>day&&d<=last&&dateAllowed(d))?"Scheduled":"Ended";
+  for(let cursor=new Date(day+"T00:00:00Z"),i=0;i<7&&cursor.toISOString().slice(0,10)<last;i++){
+    cursor.setUTCDate(cursor.getUTCDate()+1);if(dateAllowed(cursor.toISOString().slice(0,10)))return "Scheduled";
+  }
+  return "Ended";
+}
+const displayTime=t=>new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",hour:"numeric",minute:"2-digit"}).format(new Date("2000-01-01T"+t.slice(0,5)+":00Z"));
+function arrangementTiming(r){
+  if(r.kind==="wfh")return "7:00 AM – 5:00 PM";
+  if(r.repeat_daily)return displayTime(r.start_time)+" – "+displayTime(r.end_time)+" daily";
+  if(r.suspension_coverage==="am")return "Half day (AM)";
+  if(r.suspension_coverage==="pm")return "Half day (PM)";
+  if(r.kind==="schedule"&&r.work_start&&r.work_end)return displayTime(r.work_start)+" – "+displayTime(r.work_end);
+  return "";
+}
 function arrangementPeriod(r){
   const from=r.start_at.replace("T"," "),until=r.end_at?.replace("T"," ");
   if(r.selected_dates){const selected=r.selected_dates.filter(d=>d>=from.slice(0,10)&&(!until||d+" 00:00:00"<until));
-    if(selected.length)return {period:selected.map(displayDay).join(", "),duration:selected.length+" working date"+(selected.length===1?"":"s")};}
+    if(selected.length)return {period:(window.NcscFilingDisplay?.selectedDatesLabel(selected)||selected.map(displayDay).join(", ")),duration:selected.length+" selected date"+(selected.length===1?"":"s")};}
   if(!until)return {period:fmt(r.start_at)+" – Until further notice",duration:"Open-ended"};
+  if(r.repeat_daily)return {period:displayDay(from.slice(0,10))+(from.slice(0,10)===until.slice(0,10)?"":" – "+displayDay(until.slice(0,10))),duration:""};
   const a=new Date(from.replace(" ","T")+"Z"),b=new Date(until.replace(" ","T")+"Z"),minutes=Math.round((b-a)/60000);
   const whole=from.slice(11,19)==="00:00:00"&&until.slice(11,19)==="00:00:00";
   if(whole&&minutes>0&&minutes%1440===0){
     const last=new Date(b.getTime()-86400000).toISOString().slice(0,10),days=minutes/1440,first=from.slice(0,10);
     return {period:displayDay(first)+(first===last?"":" – "+displayDay(last)),duration:days+" calendar day"+(days===1?"":"s")};
   }
-  return {period:fmt(r.start_at)+" – "+fmt(r.end_at)+" (exclusive)",duration:minutes>0?Math.floor(minutes/60)+"h "+minutes%60+"m elapsed":"—"};
+  return {period:fmt(r.start_at)+" – "+fmt(r.end_at),duration:minutes>0?Math.floor(minutes/60)+"h "+minutes%60+"m elapsed":"—"};
+}
+function currentStamp(){
+  if(!data)return "";
+  const ms=Date.parse(data.now.replace(" ","T")+"Z")+(loadedAt?Math.max(0,Date.now()-loadedAt):0);
+  return new Date(ms).toISOString().slice(0,19).replace("T"," ");
 }
 function renderArrangements(){
   if(!data)return;
-  const rows=data.arrangements,stamp=data.now,holder=q("wc-arrangement-cards"),history=q("wc-arrangement-history"),more=q("wc-arrangement-more");
+  const rows=data.arrangements,stamp=currentStamp(),holder=q("wc-arrangement-cards"),history=q("wc-arrangement-history"),more=q("wc-arrangement-more");
+  arrangementSignature=rows.map(r=>arrangementState(r,stamp)).join("|");
   const current=rows.filter(r=>arrangementState(r,stamp)!=="Ended").sort((a,b)=>Number(arrangementState(a,stamp)==="Scheduled")-Number(arrangementState(b,stamp)==="Scheduled")||a.start_at.localeCompare(b.start_at));
   const ended=rows.filter(r=>arrangementState(r,stamp)==="Ended");
   const visible=historyExpanded?ended:current;
@@ -218,9 +251,9 @@ function renderArrangements(){
   for(const r of (arrangementsExpanded?visible:visible.slice(0,3))){
     const state=arrangementState(r,stamp),card=document.createElement("article"),head=document.createElement("div"),name=document.createElement("strong"),pill=document.createElement("span"),period=document.createElement("div"),dates=document.createElement("strong"),length=document.createElement("small"),meta=document.createElement("div"),coverage=document.createElement("span");
     card.className="wc-order-card";card.dataset.state=state;head.className="wc-order-head";name.textContent=labels[r.kind]||"Work arrangement";pill.className="wc-status";pill.dataset.state=state;pill.textContent=state;head.append(name,pill);
-    const range=arrangementPeriod(r);period.className="wc-order-period";dates.textContent=range.period;length.textContent=range.duration;period.append(dates,length);
-    meta.className="wc-order-meta";coverage.textContent=r.employees.length?r.employees.length+" selected employees":"All employees";meta.append(coverage);if(r.suspension_coverage==="am"||r.suspension_coverage==="pm"){const sessionLabel=document.createElement("span");sessionLabel.textContent=r.suspension_coverage==="am"?"Half day (AM)":"Half day (PM)";meta.append(sessionLabel);}
-    if(state==="Active"){const end=document.createElement("button");end.className="wc-end-action";end.type="button";end.textContent="End arrangement";end.addEventListener("click",()=>confirmEnd(r));meta.append(end);}
+    const range=arrangementPeriod(r);period.className="wc-order-period";dates.textContent=range.period;const timing=arrangementTiming(r);length.textContent=timing||range.duration;period.append(dates);if(length.textContent)period.append(length);
+    meta.className="wc-order-meta";coverage.textContent=r.employees.length?r.employees.length+" selected employees":"All employees";meta.append(coverage);
+    if(!r.end_at&&r.start_at<=stamp){const end=document.createElement("button");end.className="button outline wc-end-action";end.type="button";end.textContent="End arrangement";end.addEventListener("click",()=>confirmEnd(r));meta.append(end);}
     card.append(head,period,meta);holder.append(card);
   }
   more.hidden=visible.length<=3;more.setAttribute("aria-expanded",String(arrangementsExpanded));more.textContent=arrangementsExpanded?"Show less":"View all";more.setAttribute("aria-label",arrangementsExpanded?"Show fewer arrangements":"View all "+visible.length+" arrangements");
@@ -238,7 +271,7 @@ async function load(month=calendarMonth){
   if(session?.role!=="admin")return;
   const account=session,request=++refreshRequest,button=q("wc-refresh");
   button.disabled=true;button.setAttribute("aria-busy","true");
-  try{const next=await api("/api/work-calendar"+(typeof month==="string"?"?month="+encodeURIComponent(month):""),{cache:"no-store"});if(request!==refreshRequest||session!==account||currentPage!=="work-calendar")return;data=next;calendarMonth=next.monthly?.month||today().slice(0,7);render();return next;}
+  try{const next=await api("/api/work-calendar"+(typeof month==="string"?"?month="+encodeURIComponent(month):""),{cache:"no-store"});if(request!==refreshRequest||session!==account||currentPage!=="work-calendar")return;data=next;loadedAt=Date.now();calendarMonth=next.monthly?.month||today().slice(0,7);render();return next;}
   catch(e){if(request===refreshRequest&&session===account&&currentPage==="work-calendar")toast(e.message,true);}
   finally{if(request===refreshRequest){button.disabled=false;button.removeAttribute("aria-busy");}}
 }
@@ -258,30 +291,43 @@ function syncCoverageLayout(){
     if(dx||dy)reference.animate([{transform:"translate("+dx+"px,"+dy+"px)",opacity:.86},{transform:"translate(0,0)",opacity:1}],{duration:280,easing:"cubic-bezier(.25,.75,.25,1)"});
   }
 }
+function dateMode(){return form.elements.date_mode?.value||"single";}
+function setDates(dates){
+  selectedDates=[...new Set(dates)].sort();
+  form.elements.start_date.value=selectedDates[0]||"";
+  form.elements.end_date.value=selectedDates.at(-1)||"";
+  sync();
+}
 function sync(){
-  const f=form.elements,k=f.kind.value,susp=k==="suspension",schedule=k==="schedule",until=f.open_ended.checked,mode=f.full_day.value,full=mode!=="false";
-  const period=q("wc-period-fields"),coverage=q("wc-suspension-fields");
-  const changed=period.classList.contains("is-open-ended")!==until;
-  const animateCoverage=changed&&susp&&!coverage.hidden&&coverage.getClientRects().length>0&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if(animateCoverage)coverage.getAnimations().forEach(a=>a.cancel());
-  const previous=animateCoverage?coverage.getBoundingClientRect():null;
-  coverage.hidden=!susp;q("wc-clock-fields").hidden=!susp||full;
-  period.classList.toggle("is-suspension",susp);
-  q("wc-end-time-field").hidden=until;q("wc-end-date-field").hidden=until;f.end_date.required=!until;f.end_date.disabled=until;f.end_date.min=f.start_date.value;
-  period.classList.toggle("is-open-ended",until);
-  if(previous){
-    const next=coverage.getBoundingClientRect(),dx=previous.left-next.left,dy=previous.top-next.top;
-    if(dx||dy)coverage.animate([{transform:"translate("+dx+"px,"+dy+"px)",opacity:.85},{transform:"translate(0,0)",opacity:1}],{duration:240,easing:"cubic-bezier(.25,.75,.25,1)"});
+  if(ending)return;
+  const f=form.elements,k=f.kind.value,susp=k==="suspension",schedule=k==="schedule",dateType=dateMode(),multiple=dateType==="multiple",range=dateType==="range",mode=f.full_day.value,full=mode!=="false";
+  if(lastDateMode!==dateType){
+    if(multiple){selectedDates=f.start_date.value?[f.start_date.value]:[];f.end_date.value=f.start_date.value;}
+    else if(lastDateMode==="multiple"){f.start_date.value=selectedDates[0]||today();f.end_date.value=range?(selectedDates.at(-1)||f.start_date.value):f.start_date.value;}
+    lastDateMode=dateType;
   }
-  if(!until&&f.start_date.value&&f.end_date.value&&f.end_date.value<f.start_date.value)f.end_date.value="";
-
-  q("wc-weekday-fields").hidden=susp;q("wc-schedule-fields").hidden=!schedule;
+  if(!range)f.open_ended.checked=false;
+  const until=range&&f.open_ended.checked;
+  const period=q("wc-period-fields"),coverage=q("wc-suspension-fields");
+  coverage.hidden=!susp;q("wc-clock-fields").hidden=!susp||full;
+  q("wc-open-ended-field").hidden=!range;
+  period.classList.toggle("is-suspension",susp);
+  period.classList.toggle("is-open-ended",until);
+  period.classList.toggle("is-single-date",!range);
+  q("wc-start-date-label").textContent=multiple?"Selected dates":range?"Effective from":"Effective date";
+  q("wc-end-time-field").hidden=until;
+  q("wc-end-date-field").hidden=!range||until;f.end_date.required=range&&!until;f.end_date.disabled=!range||until;f.end_date.min=f.start_date.value;
+  f.start_date.required=!multiple;
+  if(!range&&!multiple)f.end_date.value=f.start_date.value;
+  if(range&&!until&&f.start_date.value&&f.end_date.value&&f.end_date.value<f.start_date.value)f.end_date.value="";
+  q("wc-repeat-daily-field").hidden=!(susp&&!full&&range&&!until);
+  q("wc-weekday-fields").hidden=susp||!range;q("wc-schedule-fields").hidden=!schedule;
   syncCoverageLayout();
   const selected=form.querySelectorAll("[name=employee]:checked").length;
   q("wc-scope-count").textContent=selected+" selected";
   let msg="";
   if(susp&&!full&&f.start_time.value){
-    if(until||f.end_date.value>f.start_date.value){msg="Continuous suspension from the specified start until the end.";}
+    if(until||(range&&f.end_date.value>f.start_date.value&&!f.repeat_daily.checked)){msg="Continuous suspension from the specified start until the end.";}
     else if(f.end_time.value){
       const a=timeMinute(f.start_time.value),b=timeMinute(f.end_time.value);
       const exc=Math.max(0,Math.min(720,b)-Math.max(480,a))+Math.max(0,Math.min(1020,b)-Math.max(780,a));
@@ -290,17 +336,19 @@ function sync(){
   }else if(susp&&(mode==="am"||mode==="pm"))msg=(mode==="am"?"Morning":"Afternoon")+" session suspended; the other session remains required.";
   else if(susp)msg="Actual attendance records are retained.";
   else if(schedule){const [a,b,c,d]=["work_start","break_start","break_end","work_end"].map(n=>timeMinute(f[n].value));if(a<b&&b<=c&&c<d)msg=duration((b-a)+(d-c))+" scheduled per selected working day.";}
-  else msg="Authorized personnel can record remote attendance.";
+  else msg="Remote attendance is available from 7:00 AM to 5:00 PM."
   q("wc-preview").textContent=msg;
   q("wc-summary-kind").textContent=labels[k]||"—";
-  q("wc-summary-period").textContent=f.start_date.value?displayDay(f.start_date.value)+(until?" – Until further notice":f.end_date.value&&f.end_date.value!==f.start_date.value?" – "+displayDay(f.end_date.value):""):"—";
+  q("wc-summary-route").hidden=multiple||!range;
+  q("wc-summary-period").hidden=range;
+  q("wc-summary-period").textContent=multiple?(selectedDates.length?(window.NcscFilingDisplay?.selectedDatesLabel(selectedDates)||selectedDates.map(displayDay).join(", ")):"Select dates"):f.start_date.value?displayDay(f.start_date.value):"—";
   q("wc-summary-coverage").textContent=f.scope.value==="selected"?selected+" selected employee"+(selected===1?"":"s"):"All employees";renderCoverageSummary();
   q("wc-summary-start").textContent=f.start_date.value?displayDay(f.start_date.value):"—";
   q("wc-summary-end").textContent=until?"Until further notice":f.end_date.value?displayDay(f.end_date.value):"—";
   const span=f.start_date.value&&f.end_date.value?Math.round((new Date(f.end_date.value+"T00:00:00Z")-new Date(f.start_date.value+"T00:00:00Z"))/86400000)+1:0;
-  q("wc-summary-duration").textContent=until?"Open-ended":span>0?span+" calendar day"+(span===1?"":"s"):"—";
-  q("wc-summary-mode").textContent=susp?(mode==="am"?"Half day (AM)":mode==="pm"?"Half day (PM)":full?"Full-day suspension":"Specific time"):schedule?"Modified working hours":"Alternative work arrangement";
-  q("wc-summary-weekdays").hidden=susp;
+  q("wc-summary-duration").textContent=until?"Open-ended":multiple?selectedDates.length+" selected date"+(selectedDates.length===1?"":"s"):span>0?span+" calendar day"+(span===1?"":"s"):"—";
+  q("wc-summary-mode").textContent=susp?(mode==="am"?"Half day (AM)":mode==="pm"?"Half day (PM)":full?"Full-day suspension":f.start_time.value?(displayTime(f.start_time.value)+(until?" onward":f.end_time.value?" – "+displayTime(f.end_time.value):"")):"Specific time"):schedule?"Modified working hours":"Alternative work arrangement";
+  q("wc-summary-weekdays").hidden=susp||!range;
   const dayNames=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
   q("wc-summary-weekday-list").replaceChildren(...[...form.querySelectorAll("[name=weekday]:checked")].map(input=>{const chip=document.createElement("span");chip.textContent=dayNames[Number(input.value)];return chip;}));
   const reference=f.reference.value.trim();q("wc-summary-reference").textContent=reference||"Not yet entered";q("wc-summary-reference").title=reference;
@@ -332,7 +380,7 @@ function renderCoverageSummary(){
   more.hidden=selected.length<=3;more.textContent=peopleExpanded?"Show less":"… +"+(selected.length-3);more.setAttribute("aria-expanded",String(peopleExpanded));more.setAttribute("aria-label",peopleExpanded?"Show fewer employees":"Show "+(selected.length-3)+" more employees");
 }
 function open(day=today()){
-  if(!data||busy||session?.role!=="admin")return;owner=session;ending=null;peopleExpanded=false;form.reset();form.elements.start_date.value=day;form.elements.end_date.value=day;
+  if(!data||busy||session?.role!=="admin")return;owner=session;ending=null;peopleExpanded=false;form.reset();selectedDates=[];lastDateMode="single";form.elements.start_date.value=day;form.elements.end_date.value=day;
   const people=q("wc-employees");people.replaceChildren(...data.employees.map(e=>{const l=document.createElement("label"),c=document.createElement("input"),copy=document.createElement("span"),name=document.createElement("strong"),dept=document.createElement("small");c.type="checkbox";c.className="aja-selection-check";c.name="employee";c.value=e.employee_code;name.className="wc-employee-name";name.textContent=e.display_name||e.employee_code;dept.textContent=e.department||"";copy.className="wc-employee-copy";copy.append(name,dept);l.append(c,copy);l.dataset.department=e.department||"";return l;}));
   const departments=[...new Set(data.employees.map(e=>e.department).filter(Boolean))].sort();
   q("wc-department").replaceChildren(new Option("All departments",""),...departments.map(d=>new Option(d,d)));
@@ -380,9 +428,11 @@ form.addEventListener("submit",async e=>{
     if(!form.reportValidity())return;
     const employees=f.scope.value==="all"?[]:[...form.querySelectorAll("[name=employee]:checked")].map(x=>x.value);
     if(f.scope.value==="selected"&&!employees.length){error("Select at least one covered employee.");return;}
-    const weekdays=f.kind.value==="suspension"?[0,1,2,3,4]:[...form.querySelectorAll("[name=weekday]:checked")].map(x=>Number(x.value));
+    const mode=dateMode(),multiple=mode==="multiple",range=mode==="range";
+    if(multiple&&!selectedDates.length){error("Select at least one effective date.");return;}
+    const weekdays=f.kind.value==="suspension"||!range?[0,1,2,3,4,5,6]:[...form.querySelectorAll("[name=weekday]:checked")].map(x=>Number(x.value));
     if(!weekdays.length){error("Select at least one working day.");return;}
-    payload={kind:f.kind.value,start_date:f.start_date.value,end_date:f.open_ended.checked?null:f.end_date.value,start_time:f.start_time.value,end_time:f.end_time.value,full_day:f.full_day.value!=="false",suspension_coverage:f.kind.value==="suspension"?({"true":"full","false":"specific","am":"am","pm":"pm"}[f.full_day.value]):null,employees,weekdays,work_start:f.work_start.value,break_start:f.break_start.value,break_end:f.break_end.value,work_end:f.work_end.value,reference:f.reference.value.trim(),remarks:f.remarks.value.trim()};
+    payload={kind:f.kind.value,start_date:f.start_date.value,end_date:f.open_ended.checked?null:f.end_date.value,selected_dates:multiple?selectedDates:null,repeat_daily:f.kind.value==="suspension"&&f.full_day.value==="false"&&!f.open_ended.checked&&(multiple||(range&&f.repeat_daily.checked)),start_time:f.start_time.value,end_time:f.end_time.value,full_day:f.full_day.value!=="false",suspension_coverage:f.kind.value==="suspension"?({"true":"full","false":"specific","am":"am","pm":"pm"}[f.full_day.value]):null,employees,weekdays,work_start:f.work_start.value,break_start:f.break_start.value,break_end:f.break_end.value,work_end:f.work_end.value,reference:f.reference.value.trim(),remarks:f.remarks.value.trim()};
     if(!payload.reference){error("Enter the official order or announcement reference.");return;}
   }
   else{payload={effective_date:f.resume_date.value,effective_time:ending.kind==="suspension"?f.resume_time.value:"00:00",reference:f.resume_reference.value.trim()};if(!payload.effective_date||!payload.effective_time||!payload.reference){error("Enter the end date, time and official reference.");return;}}
@@ -391,5 +441,10 @@ form.addEventListener("submit",async e=>{
   catch(e){if(owner===session)error(e.message)}
   finally{busy=false;q("wc-save").disabled=false;q("wc-cancel").disabled=false;q("wc-close").disabled=false;q("wc-filing-back").disabled=false;}
 });
-window.NcscWorkCalendar={load,reset:resetFiling,busy:()=>busy,captureNavigation:()=>({month:calendarMonth})};
+window.NcscWorkCalendar={load,reset:resetFiling,busy:()=>busy,captureNavigation:()=>({month:calendarMonth}),dateMode,selectedDates:()=>[...selectedDates],setDates};
+if(typeof window.setInterval==="function")window.setInterval(()=>{
+  if(!data||document.hidden||session?.role!=="admin"||currentPage!=="work-calendar"||q("work-calendar-panel").hidden)return;
+  const signature=data.arrangements.map(r=>arrangementState(r,currentStamp())).join("|");
+  if(signature!==arrangementSignature)renderArrangements();
+},15000);
 })();

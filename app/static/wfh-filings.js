@@ -88,13 +88,17 @@
     const acc=employeeAccount;for(const [id,value] of [["wfh-profile-name",acc?.name],["wfh-profile-position",acc?.position],["wfh-profile-department",acc?.department]])$(id).textContent=value||"—";
     $("wfh-profile-avatar").textContent=acc?.name?.split(",").map(p=>p.trim()[0]||"").join("").toUpperCase()||"—";
   }
-  let clockSignature="",historySignature="";
+  let clockSignature="",historySignature="",upcomingSignature="",upcomingExpanded=false;
   const clockTime=stamp=>stamp?stamp.slice(11,19):"—";
   function renderAttendance(){
     const d=employeeData;if(!d||!$("wfh-clock-grid"))return;
     $("wfh-attendance-date").textContent="Today, "+dayLabel(d.date);
-    const pill=$("wfh-attendance-status");pill.textContent=d.authorized?"Work from home today":"No WFH scheduled today";pill.dataset.status=d.authorized?"approved":"none";
-    $("wfh-attendance-notice").textContent=d.authorized?(d.reason||""):"";
+    const pill=$("wfh-attendance-status"),partial=!!d.suspended?.length;
+    pill.textContent=d.authorized?(d.recording_window_open===false?"WFH recording closed":partial?"WFH with partial suspension":"Work from home today"):partial?"Work suspended":"No WFH scheduled today";
+    pill.dataset.status=d.authorized&&d.recording_window_open!==false?"approved":"none";
+    const timeLabel=minutes=>new Intl.DateTimeFormat("en-PH",{hour:"numeric",minute:"2-digit",timeZone:"UTC"}).format(new Date(Date.UTC(2000,0,1,0,minutes)));
+    const suspension=d.authorized&&partial?"Suspended hours: "+d.suspended.map(([a,b])=>timeLabel(a)+" – "+timeLabel(b)).join(", "):"";
+    $("wfh-attendance-notice").textContent=d.authorized?[suspension,d.reason].filter(Boolean).join(". "):"";
     $("wfh-attendance-notice").hidden=!$("wfh-attendance-notice").textContent;
     const grid=$("wfh-clock-grid"),signature=JSON.stringify([d.date,d.entries,d.allowed_slots,employeeBusy]);
     if(signature!==clockSignature||!grid.children.length){
@@ -103,15 +107,26 @@
         const stamp=d.entries[key],isIn=key.endsWith("_in"),available=!employeeBusy&&d.allowed_slots.includes(key);
         const wrapper=el("div",null,"wfh-clock-item"),card=el("button",null,"live-kpi "+(isIn?"kpi-in":"kpi-out"));
         card.type="button";card.disabled=!available;card.dataset.recorded=String(!!stamp);card.setAttribute("aria-label",name+": "+(stamp?clockTime(stamp):available?"Record time":"Not available"));
-        const film=el("span",null,"kpi-glass-flow"),icon=el("span",null,"kpi-icon"),copy=el("span",null,"kpi-text");
+        const film=el("span",null,"kpi-glass-flow"),copy=el("span",null,"kpi-text");
         film.setAttribute("aria-hidden","true");
-        icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(isIn?'<path d="M12 4h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7M3 12h13m-5-4 5 4-5 4"/>':'<path d="M12 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7M8 12h13m-5-4 5 4-5 4"/>')+'</svg>';
         copy.append(el("small",name),el("strong",clockTime(stamp)),el("span",stamp?"Recorded":available?"Record time":"Not available","wfh-clock-label"));
-        card.append(film,icon,copy);card.onclick=()=>employeeAction("wfh/punch",{slot:key},name+" recorded.",card);wrapper.append(card);grid.append(wrapper);
+        card.append(film,copy);card.onclick=()=>employeeAction("wfh/punch",{slot:key},name+" recorded.",card);wrapper.append(card);grid.append(wrapper);
       }
     }
     const upcoming=$("wfh-upcoming-dates"),dates=d.upcoming_dates||[];
-    window.renderFilingSummaryDates?.(upcoming,dates.length?dates.map(dayLabel):["No scheduled WFH"]);
+    const upcomingKey=JSON.stringify(dates);
+    if(upcomingKey!==upcomingSignature||!upcoming.children.length){
+      upcomingSignature=upcomingKey;upcomingExpanded=false;
+      const renderUpcoming=()=>{
+        upcoming.replaceChildren(el("strong",dates.length?dayLabel(dates[0]):"No scheduled dates","wfh-next-date"));
+        if(dates.length>1){
+          const more=button(upcomingExpanded?"Show less":"+"+(dates.length-1)+" more",()=>{upcomingExpanded=!upcomingExpanded;renderUpcoming();});
+          more.className="wfh-upcoming-more";more.setAttribute("aria-expanded",String(upcomingExpanded));upcoming.append(more);
+          if(upcomingExpanded)upcoming.append(el("span",window.NcscFilingDisplay.selectedDatesLabel(dates.slice(1)),"wfh-other-dates"));
+        }
+      };
+      renderUpcoming();
+    }
     const body=$("wfh-attendance-rows"),history=d.history||[],historyKey=JSON.stringify(history);
     if(historyKey!==historySignature||!body.children.length){
       historySignature=historyKey;body.replaceChildren();
@@ -125,7 +140,7 @@
     }
   }
   function clearAttendance(){
-    clockSignature=historySignature="";
+    clockSignature=historySignature=upcomingSignature="";upcomingExpanded=false;
     $("wfh-clock-grid").replaceChildren();$("wfh-upcoming-dates").replaceChildren();delete $("wfh-upcoming-dates").dataset.dateSignature;
     $("wfh-attendance-count").textContent="";tableEmpty($("wfh-attendance-rows"),5,"Loading attendance…");
     $("wfh-attendance-notice").hidden=true;$("wfh-attendance-date").textContent="Today";$("wfh-attendance-status").textContent="Loading";

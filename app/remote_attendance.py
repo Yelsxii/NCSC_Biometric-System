@@ -302,8 +302,11 @@ def state(con,user,now):
         or con.execute("SELECT 1 FROM activity_records WHERE employee_code=? AND status='recorded' AND start_at<? AND end_at>?",(code,end,key+" 00:00:00")).fetchone()):
         reason="Official attendance coverage exists. Contact HR before recording remote time."
     allowed=[]
+    # A recording window is not a change to contracted duty hours or DTR credit.
+    minute=now.hour*60+now.minute
+    if not reason and not 420<=minute<=1020:
+        reason="Remote time entries are available from 7:00 AM to 5:00 PM."
     if not reason:
-        minute=now.hour*60+now.minute
         for i, session in enumerate(plan["scheduled"]):
             required=wc.intersection([session],plan["required"])
             if not required: continue
@@ -324,7 +327,7 @@ def state(con,user,now):
     if entries and now.isoformat(sep=" ",timespec="seconds")<=max(entries.values()):
         allowed=[]
     return {"date":key,"now":now.isoformat(sep=" ",timespec="seconds"),"authorized":bool(authorization and plan["wfh"]),
-            "reason":reason,"entries":entries,"allowed_slots":allowed,"required":plan["required"],"suspended":plan["suspended"]},authorization
+            "reason":reason,"recording_window_open":420<=minute<=1020,"entries":entries,"allowed_slots":allowed,"required":plan["required"],"suspended":plan["suspended"]},authorization
 
 def status(user):
     with closing(connect()) as con:

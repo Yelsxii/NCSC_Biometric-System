@@ -21,9 +21,9 @@
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
   <script src="/static/employee-portal.js?v=20261221-wfh-cancellation" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
-  <script src="/static/leave-management.js?v=20261221-wfh-cancellation" defer></script>
-  <link rel="stylesheet" href="/static/wfh-filings.css?v=20261221-remote-attendance">
-  <script src="/static/wfh-filings.js?v=20261221-remote-attendance" defer></script>
+  <script src="/static/leave-management.js?v=20261221-arrangement-modes" defer></script>
+  <link rel="stylesheet" href="/static/wfh-filings.css?v=20261221-arrangement-modes">
+  <script src="/static/wfh-filings.js?v=20261221-arrangement-modes" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -292,7 +292,7 @@
   <div class="wfh-attendance-heading"><h3 id="wfh-attendance-date">Today</h3><span id="wfh-attendance-status" class="travel-status" data-status="pending">Loading</span></div>
   <div class="wfh-clock-grid live-kpi-strip" id="wfh-clock-grid" role="group" aria-label="Today's remote time entries"></div>
   <p class="wfh-muted" id="wfh-attendance-notice" role="status"></p>
-  <div class="wfh-upcoming"><div><h3>Upcoming WFH dates</h3><small>Next 90 days</small></div><div id="wfh-upcoming-dates" class="aja-summary-date-values" aria-live="polite"></div></div>
+  <div class="wfh-upcoming" title="Upcoming work-from-home dates in the next 90 days"><span>Upcoming WFH</span><div id="wfh-upcoming-dates" aria-live="polite"></div></div>
   <div class="wfh-history-heading"><h3>Remote attendance history</h3><span id="wfh-attendance-count" class="wfh-muted"></span></div>
   <div class="table-wrap wfh-history-table"><table class="records-table profile-table"><thead><tr><th scope="col">Date</th><th scope="col">AM In</th><th scope="col">AM Out</th><th scope="col">PM In</th><th scope="col">PM Out</th></tr></thead><tbody id="wfh-attendance-rows"><tr><td colspan="5" class="table-empty">Loading attendance…</td></tr></tbody></table></div>
  </div>

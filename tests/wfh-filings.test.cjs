@@ -169,7 +169,7 @@ test("Remote attendance has shared KPI cards, upcoming dates, and a private hist
   assert.deepEqual(calls,["wfh/attendance"]);
   const cards=get("wfh-clock-grid").children.map(x=>x.children[0]);
   assert.equal(cards.length,4);assert.equal(cards[0].className,"live-kpi kpi-in");assert.equal(cards[0].disabled,true);assert.equal(cards[1].disabled,false);
-  assert.equal(cards[0].children[2].children[1].textContent,"08:00:00");
+  assert.equal(cards[0].children[1].children[1].textContent,"08:00:00");
   assert.equal(get("wfh-upcoming-dates").children[0].textContent,"Dec 23, 2026");
   assert.deepEqual(get("wfh-attendance-rows").children[0].children.map(x=>x.textContent),["Dec 21, 2026","08:00:00","—","—","—"]);
   assert(!src("employee.html").includes('id="wfh-attendance-refresh"'));

@@ -294,16 +294,16 @@
 #work-calendar-panel .wc-arrangement-empty{display:flex;align-items:center;justify-content:center;min-height:37px;border:1px dashed #d2deee;border-radius:8px;background:#fff5;color:#627794;padding:7px 10px;text-align:center}
 #work-calendar-panel .wc-arrangement-empty strong{font-size:11px;font-weight:550}
 #work-calendar-panel .wc-order-card{background:#f7faffb0;border:1px solid #dce5f2;border-radius:10px;padding:11px 14px;min-width:0;animation:wc-enter .22s ease-out;transition:background .22s,border-color .22s}
-#work-calendar-panel .wc-order-card[data-state=Active]{background:#e5f1eccc;border-color:#bedacc}
-#work-calendar-panel .wc-order-card[data-state=Active] .wc-order-head>strong,#work-calendar-panel .wc-order-card[data-state=Active] .wc-order-period>strong{color:#28654f}
+#work-calendar-panel .wc-order-card[data-state=Active]{background:#f7faffb0;border-color:#dce5f2}
+#work-calendar-panel .wc-status[data-state=Active]{background:#d0ebdf;color:#176247;font-weight:750}
 #work-calendar-panel .wc-order-card[data-state=Ended]{background:#f1f4f8;color:#61728b}
 #work-calendar-panel .wc-order-head,#work-calendar-panel .wc-order-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-#work-calendar-panel .wc-order-head>strong{font-size:13px;color:#263b60}
-#work-calendar-panel .wc-order-period{display:grid;gap:4px;margin:9px 0;color:#315b94}
-#work-calendar-panel .wc-order-period>strong{font-size:12px;line-height:1.45;overflow-wrap:anywhere}
-#work-calendar-panel .wc-order-period>small,#work-calendar-panel .wc-order-meta{font-size:11px;color:#657992}
-#work-calendar-panel .wc-end-action{border:1px solid #e5c9cf;background:#fff5f6;border-radius:7px;padding:5px 8px;color:#9f4058;font-size:11px;font-weight:650;cursor:pointer;transition:background .2s,color .2s}
-#work-calendar-panel .wc-end-action:hover{background:#f5dce3}
+#work-calendar-panel .wc-order-head>strong{font-size:15px;color:#263b60}
+#work-calendar-panel .wc-order-period{display:grid;gap:3px;margin:5px 0;color:#315b94}
+#work-calendar-panel .wc-order-period>strong{font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+#work-calendar-panel .wc-order-period>small,#work-calendar-panel .wc-order-meta{font-size:12px;color:#657992}
+#work-calendar-panel .wc-end-action.button{min-height:28px;height:auto;border:1px solid #d3dfee;background:#edf3fc;border-radius:7px;padding:5px 10px;color:#315b94;font-size:11px;font-weight:650;cursor:pointer}
+#work-calendar-panel .wc-end-action.button:hover{background:#dce8fa}
 #work-calendar-panel .wc-order-reference{border-top:1px solid #e4eaf3;margin-top:9px;padding-top:7px;color:#526781;font-size:11px}
 #work-calendar-panel .wc-order-reference summary,#work-calendar-panel .wc-source-extra summary{cursor:pointer;color:#315b94;font-weight:600}
 #work-calendar-panel .wc-order-reference p{margin:6px 0 0;overflow-wrap:anywhere;line-height:1.45}
@@ -654,3 +654,13 @@
  #work-calendar-panel .wc-dashboard{gap:10px}
  #work-calendar-panel .wc-month-grid{grid-auto-rows:34px}
 }
+
+/* Shared date mode controls retain the existing office calendar picker. */
+.workspace #wc-filing-panel .wc-date-modes.wc-weekday-picker{grid-template-columns:repeat(3,minmax(0,1fr))}
+.workspace #wc-filing-panel .wc-period-fields.is-single-date:not(.is-suspension) .wc-period-inputs{grid-template-columns:minmax(0,1fr)}
+.workspace #wc-filing-panel .wc-period-fields.is-single-date.is-suspension .wc-period-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.workspace #wc-filing-panel #wc-repeat-daily-field:not([hidden]){display:flex;align-items:center;gap:7px;font-size:11px}
+.workspace #wc-filing-panel #wc-repeat-daily-field input{width:15px;height:15px;min-height:0;padding:0}
+.workspace #wc-filing-panel #wc-summary-period{display:block;color:#243e68;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.workspace #wc-filing-panel :is(#wc-summary-period,#wc-summary-route,#wc-open-ended-field,#wc-repeat-daily-field)[hidden]{display:none!important}
+@media(max-width:440px){.workspace #wc-filing-panel .wc-period-fields.is-single-date.is-suspension .wc-period-inputs{grid-template-columns:minmax(0,1fr)}}
