@@ -233,7 +233,14 @@ def save_profile(code: str, payload: ProfileFields, actor: int, creating: bool) 
                    "after": {**payload.model_dump(mode="json", exclude={"device_enrollment_confirmed"}), "position": position, "display_name": payload.display_name}}
         con.execute("INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?,?,?,0,?)",
                     (actor, "registered" if creating else "updated", "employee_profile", json.dumps(details, ensure_ascii=False)))
-    return get_profile(code)
+    result = get_profile(code)
+    # The verified full name is now committed and safely matchable. Import
+    # local backup rows before returning, and queue the existing live worker
+    # so a newly added Google DTR tab is also picked up without a 15-minute wait.
+    if creating or previous["display_name"] != payload.display_name:
+        from app.manual_dtr import sync_registered_profile
+        result["manual_dtr_sync"] = sync_registered_profile(code, actor)
+    return result
 
 
 

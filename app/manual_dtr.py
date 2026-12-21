@@ -23,6 +23,9 @@ MAX_MANUAL_BYTES = 10 * 1024 * 1024
 SLOT_KEYS = ('am_in', 'am_out', 'pm_in', 'pm_out')
 BASE = dt.date(1899, 12, 30)
 _STOP = threading.Event()
+_WAKE = threading.Event()
+_LIVE_REQUEST = threading.Event()
+_LOCAL_RECONCILE_LOCK = threading.Lock()
 _WORKER_LOCK = threading.Lock()
 _THREAD: threading.Thread | None = None
 _STATE = {'available': False, 'message': 'No local manual DTR source configured.',
@@ -275,23 +278,24 @@ def sync_local_source(skip_roster=False):
                 logging.getLogger(__name__).warning("Roster sync unavailable; continuing manual DTR reconciliation.")
         if not raw_source_enabled():
             raise ValueError("Manual DTR backfill is disabled.")
-        path = local_source_path()
-        if path.stat().st_size > MAX_MANUAL_BYTES:
-            raise ValueError('Manual DTR source exceeds 10 MB.')
-        raw = path.read_bytes()
-        packet = parse_package(raw)
-        match_details = {}
-        mapping = automatic_mapping(packet, match_details)
-        actor = None
-        planned = preview_package(packet,mapping,fill_missing=True)['counts'] if mapping else {'new':0,'filled':0,'conflict':0,'invalid':0}
-        if planned['new'] or planned['filled']:
-            with closing(connect()) as con:
-                actor = con.execute("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1").fetchone()
-            if actor is None:
-                raise ValueError('An administrator account is required for source attribution.')
-            counts = import_package(packet,mapping,hashlib.sha256(raw).hexdigest(),actor['id'],fill_missing=True)
-        else:
-            counts = planned
+        with _LOCAL_RECONCILE_LOCK:
+            path = local_source_path()
+            if path.stat().st_size > MAX_MANUAL_BYTES:
+                raise ValueError('Manual DTR source exceeds 10 MB.')
+            raw = path.read_bytes()
+            packet = parse_package(raw)
+            match_details = {}
+            mapping = automatic_mapping(packet, match_details)
+            actor = None
+            planned = preview_package(packet,mapping,fill_missing=True)['counts'] if mapping else {'new':0,'filled':0,'conflict':0,'invalid':0}
+            if planned['new'] or planned['filled']:
+                with closing(connect()) as con:
+                    actor = con.execute("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1").fetchone()
+                if actor is None:
+                    raise ValueError('An administrator account is required for source attribution.')
+                counts = import_package(packet,mapping,hashlib.sha256(raw).hexdigest(),actor['id'],fill_missing=True)
+            else:
+                counts = planned
         state = {'available':True,'message':'Local manual DTR source checked.',
                  'matched_tabs':len(mapping),'unmatched_tabs':len(packet['groups'])-len(mapping),
                  **match_details, **roster_status,
@@ -310,16 +314,63 @@ def sync_local_source(skip_roster=False):
     return state
 
 
+def request_live_source_refresh():
+    """Wake the existing worker; never start overlapping Sheet downloads."""
+    if raw_source_enabled() and os.getenv("MANUAL_DTR_GOOGLE_SHEET_ID", "").strip():
+        _LIVE_REQUEST.set()
+        _WAKE.set()
+        return True
+    return False
+
+
+def sync_registered_profile(employee_code, actor_id):
+    """Immediately reconcile only the newly verified identity from the local
+    snapshot. Existing biometric and HR-approved evidence is never modified.
+    A remote refresh is queued independently, not awaited by the save request.
+    """
+    if not raw_source_enabled():
+        return {"status": "disabled", "live_refresh_requested": False}
+    result = {"status": "unavailable", "matched_tabs": 0, "new_days": 0, "filled_days": 0}
+    try:
+        with _LOCAL_RECONCILE_LOCK:
+            path = local_source_path()
+            if path.stat().st_size > MAX_MANUAL_BYTES:
+                raise ValueError("Manual DTR source exceeds 10 MB.")
+            raw = path.read_bytes()
+            packet = parse_package(raw)
+            mapping = {key: code for key, code in automatic_mapping(packet).items()
+                       if code == employee_code}
+            result["matched_tabs"] = len(mapping)
+            if not mapping:
+                result["status"] = "no_match"
+            else:
+                counts = preview_package(packet, mapping, fill_missing=True)["counts"]
+                if counts["new"] or counts["filled"]:
+                    counts = import_package(packet, mapping, hashlib.sha256(raw).hexdigest(),
+                                            actor_id, fill_missing=True)
+                result.update(status="matched", new_days=counts["new"], filled_days=counts["filled"],
+                              conflict_days=counts["conflict"])
+    except Exception:
+        # Registration has already committed. A source failure must not undo it.
+        logging.getLogger(__name__).info("Immediate manual DTR backfill unavailable; local records preserved.")
+    result["live_refresh_requested"] = request_live_source_refresh()
+    return result
+
+
 def _poll_source():
     global _LIVE_STATE
     last_live = None
     while not _STOP.is_set():
+        _WAKE.clear()
+        requested = _LIVE_REQUEST.is_set()
+        if requested:
+            _LIVE_REQUEST.clear()
         try:
-            sync_local_source()
+            sync_local_source(skip_roster=requested)
         except Exception:
             logging.getLogger(__name__).error('Manual DTR reconciliation failed; retrying next cycle.')
         enabled = raw_source_enabled() and bool(os.getenv("MANUAL_DTR_GOOGLE_SHEET_ID", "").strip())
-        if enabled and (last_live is None or time.monotonic() - last_live >= 900):
+        if enabled and (requested or last_live is None or time.monotonic() - last_live >= 900):
             last_live = time.monotonic()
             try:
                 from app.refresh_manual_dtr import refresh_live_source
@@ -340,7 +391,7 @@ def _poll_source():
         elif not enabled:
             with _WORKER_LOCK:
                 _LIVE_STATE = {"configured": False, "available": None, "last_checked": None}
-        _STOP.wait(60)
+        _WAKE.wait(60)
 
 
 def start_local_source_sync():
@@ -358,6 +409,7 @@ def start_local_source_sync():
 def stop_local_source_sync():
     with _WORKER_LOCK:
         _STOP.set()
+        _WAKE.set()
         worker = _THREAD
     if worker is not None:
         worker.join(timeout=5)

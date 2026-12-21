@@ -85,8 +85,10 @@ async function app(t) {
   vm.runInContext("setAttendanceMonth('register-month','2026-11');setAttendanceMonth('detail-month','2026-11')",context);
   const run = code=>vm.runInContext(code,context);
   const statusCalls=()=>calls.filter(x=>x.path==='/api/device/status');
-  const tick=async(delay=5000)=>{
-    const timer=[...timers].find(([,x])=>x.delay===delay);
+  const tick=async(delay)=>{
+    const id=delay===undefined?run("deviceRefreshTimer"):run("attendanceRefreshTimer");
+    const item=timers.get(id);
+    const timer=item&&(delay===undefined?item.delay===1000:item.delay===delay)?[id,item]:null;
     if(!timer)return false;
     timers.delete(timer[0]);timer[1].fn();await settle();return true;
   };
@@ -108,7 +110,7 @@ test('diagnostics update after a background import without reload, POST, or edit
   assert.equal(await ui.tick(),true);
   assert.equal(ui.elements.get('lan-last-sync').textContent,'2026-11-23 13:26:23');
   assert.equal(ui.elements.get('lan-total-records').textContent,'4,987');
-  assert.equal(ui.elements.get('lan-sync').textContent,'On · every 60 seconds');
+  assert.equal(ui.elements.get('lan-sync').textContent,'On (every 60 seconds)');
   assert.equal(ui.elements.get('code-label').value,'Unsaved administrator label');
   assert.equal(ui.document.activeElement.id,'code-label');
   assert.equal(ui.elements.get('code-rows').innerHTML,'<tr><td>Existing work-code rows</td></tr>');
@@ -138,7 +140,7 @@ test('leaving the page or logging out cancels refreshes; re-entry starts one tim
   assert.equal(await ui.tick(),false);
   await ui.run("navigate('staff')");
   ui.run('startDeviceRefresh();startDeviceRefresh()');
-  assert.equal([...ui.timers.values()].filter(x=>x.delay===5000).length,1);
+  assert.equal([...ui.timers.values()].filter(x=>x.delay===1000).length,1);
   ui.run('session=null;showLogin()');
   assert.equal(await ui.tick(),false);
 });
@@ -157,7 +159,7 @@ test('slow status requests never overlap', async t=>{
   finish(response(statusData('2026-11-23 13:28:23')));
   await settle();
   assert.equal(ui.elements.get('lan-last-sync').textContent,'2026-11-23 13:28:23');
-  assert.equal([...ui.timers.values()].filter(x=>x.delay===5000).length,1);
+  assert.equal([...ui.timers.values()].filter(x=>x.delay===1000).length,1);
 });
 
 test('late responses from an old page cannot repaint diagnostics', async t=>{

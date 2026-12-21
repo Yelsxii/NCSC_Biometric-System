@@ -39,7 +39,7 @@ from app.registry import staff_row
 
 ALLOWED_IDS = LEGACY_ALLOWED_IDS  # Bootstrap only; running reads use the registry.
 DEFAULT_INTERVAL_SECONDS = 1
-DEFAULT_ROSTER_INTERVAL_SECONDS = 5
+DEFAULT_ROSTER_INTERVAL_SECONDS = 1
 DEFAULT_DEVICE_POLL_SECONDS = 5
 FULL_RECHECK_SECONDS = 30
 REQUIRED_COLUMNS = (
@@ -123,7 +123,7 @@ def device_poll_interval() -> int:
 
 
 def roster_interval() -> int:
-    return _interval("K14_ROSTER_INTERVAL_SECONDS", DEFAULT_ROSTER_INTERVAL_SECONDS, 5)
+    return _interval("K14_ROSTER_INTERVAL_SECONDS", DEFAULT_ROSTER_INTERVAL_SECONDS, 1)
 
 
 def connector_path() -> Path:
@@ -311,13 +311,13 @@ def _read_direct_roster() -> int:
         raise ValueError("K14 roster reader Python unavailable.")
     # The child emits only ID and display name, never fingerprint templates.
     script = ("import json,sys; from app.k14_poller import read_device_names; "
-              "rows=read_device_names(sys.argv[1],int(sys.argv[2]),sys.argv[3]=='true',None); "
+              "rows=read_device_names(sys.argv[1],int(sys.argv[2]),sys.argv[3]=='true',None,timeout=5,skip_ping=True); "
               "print(json.dumps(rows,ensure_ascii=True))")
     result = subprocess.run(
         [str(python), "-c", script, cfg.host, str(cfg.port),
          os.getenv("K14_USE_UDP", "false").strip().lower()],
         cwd=Path(__file__).resolve().parents[1], capture_output=True,
-        text=True, timeout=30, check=True,
+        text=True, timeout=12, check=True,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     records = json.loads(result.stdout.strip())
@@ -743,7 +743,7 @@ def _loop() -> None:
 
 
 def _direct_roster_loop() -> None:
-    # The K14 SDK can time out for 30 seconds. Never let that network read
+    # The name-only K14 read has a bounded timeout. Never let that network read
     # delay the fast, read-only Time.Net attendance import worker.
     while not _STOP.is_set():
         try:

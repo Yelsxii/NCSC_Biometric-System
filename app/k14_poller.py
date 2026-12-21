@@ -41,7 +41,8 @@ def read_attendance(host: str, port: int, use_udp: bool, allowed: frozenset[str]
 
 
 def read_device_names(host: str, port: int, use_udp: bool,
-                      allowed: frozenset[str] | None) -> list[tuple[str, str]]:
+                      allowed: frozenset[str] | None, *, timeout: int = 20,
+                      skip_ping: bool = False) -> list[tuple[str, str]]:
     """Read K14 user ID and display name only; do not retain cards, passwords or templates.
 
     By default names are limited to approved staff. Passing None is reserved
@@ -49,8 +50,8 @@ def read_device_names(host: str, port: int, use_udp: bool,
     """
     from zk import ZK
 
-    device = ZK(host, port=port, timeout=20, password=0,
-                force_udp=use_udp, ommit_ping=False)
+    device = ZK(host, port=port, timeout=timeout, password=0,
+                force_udp=use_udp, ommit_ping=skip_ping)
     conn = None
     try:
         conn = device.connect()

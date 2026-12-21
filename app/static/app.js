@@ -60,7 +60,7 @@ let detailRequest = 0;
 let dayReviewContext = null;
 let attendanceRefreshTimer = null;
 let attendanceRefreshEpoch = 0;
-const DEVICE_REFRESH_MS = 5000;
+const DEVICE_REFRESH_MS = 1000;
 let deviceRefreshTimer = null;
 let deviceRefreshEpoch = 0;
 let deviceStatusRequest = null;
@@ -1140,11 +1140,14 @@ async function saveProfile(event){
   setProfileSaving(true);$('profile-error').classList.add('hidden');
   const feedback=beginActionFeedback('save-profile',editing?'Saving…':'Completing…',editing?'Saved':'Completed');
   try{
-    await api('/api/employee-profiles'+(editing?'/'+encodeURIComponent(editing):''),{method:editing?'PUT':'POST',body:JSON.stringify(payload)});
+    const saved=await api('/api/employee-profiles'+(editing?'/'+encodeURIComponent(editing):''),{method:editing?'PUT':'POST',body:JSON.stringify(payload)});
     if(session!==account)return;
     await feedback.success();if(session!==account)return;feedback.reset();
     $('profile-dialog').close();
-    toast(editing?'Employee profile updated.':'Employee profile completed.');
+    const backup=saved?.manual_dtr_sync;
+    const imported=(backup?.new_days||0)+(backup?.filled_days||0);
+    const message=editing?'Employee profile updated.':'Employee profile completed.';
+    toast(message+(imported?' Manual DTR backup synchronized.':backup?.live_refresh_requested?' Checking manual DTR backup.':''));
     if(!editing){profileCategory='All';profileArchived=false;profileRows=null;profileSummary=null;$('profile-search').value='';}
     if(profileReturn?.page==='employees'){
       const previous=profileReturn;
@@ -1717,7 +1720,7 @@ async function refreshDeviceStatus({quiet=false,fresh=false}={}){
       const data=await api('/api/device/status',{signal:controller.signal,cache:'no-store'});
       if(!stillCurrent())return;
       renderDeviceStatus(data);
-      deviceRefreshMessage('Status updates automatically every 5 seconds.');
+      deviceRefreshMessage('Status updates automatically every second.');
       window.NcscInsights?.deviceError(false);
     }catch(error){
       if(!stillCurrent())return;
