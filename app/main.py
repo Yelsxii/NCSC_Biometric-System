@@ -43,8 +43,6 @@ from app.lan import status as lan_status, tcp_probe
 from app.attendance_insights import (AssessmentInput, OffsetAction, OffsetDecision, assessment,
     internship_progress, record_action, decide_offset)
 from app.offset_report import pdf_report, docx_report, report_preview
-from app.records_assistant import AssistantInput, answer as assistant_answer, people as assistant_people, remote_enabled
-from app.conversational_assistant import ChatInput, chat_answer, conversation_transcript, status as aria_status
 from app.profiles import RegistrationInput, ProfileUpdateInput, get_profile, list_profiles, save_profile, set_directory_archived
 from app.attendance import DayReviewInput, CalendarInput, decorate_days, save_day_review, save_calendar
 from app.activity_mapping import activity_pairs, dtr_aja_periods
@@ -939,7 +937,11 @@ def get_internship_progress(employee_code: str, user: dict = Depends(current_use
 
 @app.get("/api/attendance/assessment/employees")
 def assessment_employees(user: dict = Depends(current_user)):
-    return {"items": assistant_people(), "openai_enabled": user["role"] == "admin" and remote_enabled()}
+    with closing(connect()) as con:
+        return {"items": [dict(r) for r in con.execute("""SELECT e.employee_code,e.display_name,p.employment_type FROM employees e
+          JOIN employee_profiles p ON p.employee_code=e.employee_code WHERE NOT EXISTS
+          (SELECT 1 FROM employee_directory_archive a WHERE a.employee_code=e.employee_code)
+          ORDER BY e.display_name COLLATE NOCASE LIMIT 500""")]}
 
 
 @app.post("/api/attendance/offset/assessment")
@@ -990,29 +992,6 @@ def offset_report(format: Literal["pdf","docx","preview","print"], payload: Offs
         media = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     name = "Overtime-and-Offset-Assessment." + format
     return Response(content,media_type=media,headers={"Content-Disposition": f'attachment; filename="{name}"'})
-
-
-@app.get("/api/records-assistant/status")
-def assistant_status(user: dict = Depends(current_user)):
-    return aria_status(user)
-
-
-@app.get("/api/records-assistant/conversation/{token}")
-def assistant_conversation(token: str, response: Response, user: dict = Depends(current_user)):
-    response.headers["Cache-Control"] = "no-store"
-    return conversation_transcript(token,user)
-
-
-@app.post("/api/records-assistant/chat")
-def assistant_chat(payload: ChatInput, request: Request, user: dict = Depends(current_user)):
-    require_csrf(request)
-    return chat_answer(payload,user)
-
-
-@app.post("/api/records-assistant")
-def records_assistant(payload: AssistantInput, request: Request, user: dict = Depends(current_user)):
-    require_csrf(request)
-    return assistant_answer(payload,user)
 
 
 @app.get("/api/employee-register")

@@ -108,4 +108,4 @@ node --test tests/device_live_refresh.cjs
 
 **Privacy:** This repository is public. Do not commit `.env`, employee `user.dat`, `template.fp10`, attendance `_attlog.dat`, SQLite databases or actual office HR files.
 
-For internship monitoring, offset assessment and reporting, and the optional records assistant, see [Attendance insights](docs/attendance-insights.md).
+For internship monitoring and overtime offset reports, see [Attendance insights](docs/attendance-insights.md).

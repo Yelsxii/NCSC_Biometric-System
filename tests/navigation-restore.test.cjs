@@ -81,7 +81,7 @@ test('refresh passes only navigation choices into archived payroll and leaves st
 test('active offset or DTR preview restoration is invoked only after the employee data is loaded',async()=>{
   const base={username:'qa',role:'admin',page:'employees',employee:'025',registerMonth:'2026-11',detailMonth:'2026-11'};
   const offset=harness({...base,offset:{step:'report',policy:{employee_code:'025'}}});
-  offset.context.window.NcscInsights={enable(){},navigation(){},restoreNavigation:async state=>{assert.equal(offset.context.activeDtr.employee_code,'025');offset.calls.push(['offset',state.step]);}};
+  offset.context.window.NcscInsights={navigation(){},restoreNavigation:async state=>{assert.equal(offset.context.activeDtr.employee_code,'025');offset.calls.push(['offset',state.step]);}};
   await offset.run("showApp({restore:true})");
   assert.deepEqual(offset.calls,[['detail','025','2026-11'],['offset','report']]);
   const dtr=harness({...base,dtr:{paper:'folio',period:'second'}});

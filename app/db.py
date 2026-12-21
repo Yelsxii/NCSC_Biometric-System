@@ -40,17 +40,6 @@ CREATE TABLE IF NOT EXISTS users (
  role TEXT NOT NULL CHECK(role IN ('admin','reviewer')),
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-CREATE TABLE IF NOT EXISTS aria_conversations (
- token TEXT PRIMARY KEY,
- owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
- owner_username TEXT NOT NULL,
- owner_role TEXT NOT NULL,
- model_history_json TEXT NOT NULL,
- people_json TEXT NOT NULL,
- transcript_json TEXT NOT NULL,
- updated_at REAL NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_aria_conversations_owner ON aria_conversations(owner_id,updated_at);
 CREATE TABLE IF NOT EXISTS payroll_salary_changes (
  employee_key TEXT NOT NULL,
  effective TEXT NOT NULL,
@@ -678,6 +667,15 @@ def initialize() -> None:
                 with closing(sqlite3.connect(folder / name)) as backup:
                     con.backup(backup)
         con.executescript(SCHEMA)
+        # Retire only the obsolete assistant's saved transcripts. Free the pages
+        # for reuse and leave all personnel and attendance tables untouched.
+        if "aria_conversations" in tables:
+            secure_delete = con.execute("PRAGMA secure_delete").fetchone()[0]
+            con.execute("PRAGMA secure_delete=ON")
+            try:
+                con.execute("DROP TABLE IF EXISTS aria_conversations")
+            finally:
+                con.execute(f"PRAGMA secure_delete={secure_delete}")
         if relax_review:
             # Rebuild only the review table, preserving historical decisions,
             # original timestamps and remarks. The transaction rolls back on error.

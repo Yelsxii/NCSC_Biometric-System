@@ -177,7 +177,6 @@ async function showApp({restore=false}={}){
   const account=session;
   $('login-view').classList.add('hidden');
   $('workspace').classList.remove('hidden');
-  window.NcscInsights?.enable();
   const canWrite=session.role==='admin';
   document.querySelector('[data-page="activities"]').hidden=!canWrite;
   document.querySelector('[data-page="travel-orders"]').hidden=!canWrite;

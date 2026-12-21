@@ -11,28 +11,15 @@
     const [year,m]=month.split('-').map(Number),last=new Date(Date.UTC(year,m,0)).toISOString().slice(0,10);
     return {start:begin<=today?begin:today,end:last<=today?last:today};
   };
-  let generation=0,offsetCode=null,offsetName='',result=null,reportBlob=null,internJob=null,internCode=null,internStamp=0,assistantBusy=false,assistantSeq=0;
-  let assistantAvailable=false,assistantConversation=null,assistantAbort=null,assistantNeedsTranscript=false;
-  const conversationKey=()=>session?.username?'ncsc.aria.conversation.'+session.username:null;
-  function rememberConversation(){
-    try{const key=conversationKey();if(key){if(assistantConversation)sessionStorage.setItem(key,assistantConversation);else sessionStorage.removeItem(key);}}catch(_){}
-  }
-  function restoreConversationToken(){
-    try{const key=conversationKey(),token=key&&sessionStorage.getItem(key);if(token&&/^[a-f0-9]{32}$/.test(token)){assistantConversation=token;assistantNeedsTranscript=true;}}catch(_){}
-  }
+  let generation=0,offsetCode=null,offsetName='',result=null,reportBlob=null,internJob=null,internCode=null,internStamp=0;
   const set=(id,value)=>setTextIfChanged(node(id),String(value??'—'));
   const setStatus=(id,value,tone='')=>{set(id,value);node(id).dataset.tone=tone;};
   function reset(){
-    generation++;assistantSeq++;offsetCode=null;result=null;internJob=null;internCode=null;
+    generation++;offsetCode=null;result=null;internJob=null;internCode=null;
     node('internship-progress').hidden=true;
     for(const id of ['offset-dialog','offset-report-dialog'])if(node(id).open)node(id).close();
     clearReport();
-    node('records-assistant').hidden=true;node('records-assistant-toggle').hidden=true;
-    node('records-assistant-toggle').setAttribute('aria-expanded','false');
-    assistantAvailable=false;newAssistantChat(false);
-    setAssistantStatus('Connecting…');
   }
-  function enable(){node('records-assistant-toggle').hidden=false;restoreConversationToken();}
   function navigation(){
     if(currentPage!=='employees'){node('internship-progress').hidden=true;internCode=null;internStamp=0;}
   }
@@ -278,240 +265,6 @@
   node('offset-dialog').addEventListener('cancel',e=>{if(node('offset-dialog').hasAttribute('aria-busy'))e.preventDefault();});
   reportDialog.addEventListener('close',()=>{if(!reportDialog.open)clearReport();});
 
-  // General AI chat. Server owns the conversation and executes any records tools locally.
-  function syncAssistantInput(){
-    const input=node('assistant-question');
-    if(input.style){input.style.height='auto';input.style.height=Math.min(132,Math.max(24,input.scrollHeight))+'px';}
-    node('assistant-send').disabled=!assistantAvailable||assistantBusy||!input.value.trim();
-  }
-  function assistantGreeting(){
-    const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'numeric',hourCycle:'h23'}).format(new Date()));
-    return hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
-  }
-  function showAssistantGreeting(){
-    const host=node('assistant-messages'),banner=node('assistant-reopen-greeting'),greeting=assistantGreeting();
-    let welcome=host.querySelector('.assistant-welcome');
-    if(welcome||!host.children.length){
-      banner.hidden=true;
-      if(!welcome){welcome=document.createElement('div');welcome.className='assistant-welcome';host.append(welcome);}
-      const title=document.createElement('strong');title.textContent=greeting+'!';
-      const p=document.createElement('p');p.textContent='I’m ARIA, your administrative assistant. What can I help you with today?';
-      welcome.replaceChildren(title,p);
-    }else{
-      banner.textContent=greeting+'! Welcome back.';
-      banner.hidden=false;
-    }
-  }
-  function setAssistantStatus(text,tone=''){set('assistant-status',text);node('assistant-status').dataset.tone=tone;}
-  function chatInline(host,text){
-    // Only text nodes and an allowlist of presentation elements; no HTML execution.
-    const pattern=/(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|(?<!\w)_[^_\n]+_(?!\w))/g;
-    for(const part of String(text).split(pattern)){
-      if(!part)continue;
-      let tag=null,value=part;
-      if((part.startsWith('**')&&part.endsWith('**')||part.startsWith('__')&&part.endsWith('__'))&&part.length>4){tag='strong';value=part.slice(2,-2);}
-      else if(part.startsWith('`')&&part.endsWith('`')&&part.length>2){tag='code';value=part.slice(1,-1);}
-      else if((part.startsWith('*')&&part.endsWith('*')||part.startsWith('_')&&part.endsWith('_'))&&part.length>2){tag='em';value=part.slice(1,-1);}
-      if(tag){const el=document.createElement(tag);el.textContent=value;host.append(el);}
-      else host.append(document.createTextNode(part));
-    }
-  }
-  function splitChatTable(line){
-    // Markdown cells can contain an escaped vertical bar.
-    let value='',cells=[],escaped=false;
-    for(const char of line.trim().replace(/^\|/,'').replace(/\|$/,'')){
-      if(escaped){value+=char;escaped=false;}
-      else if(char==='\\'){escaped=true;}
-      else if(char==='|'){cells.push(value.trim());value='';}
-      else value+=char;
-    }
-    cells.push((value+(escaped?'\\':'')).trim());
-    return cells;
-  }
-  function renderChatText(text,formatted=true){
-    const body=document.createElement('div');body.className='assistant-text';
-    if(!formatted){const p=document.createElement('p');p.textContent=text;body.append(p);return body;}
-    let paragraph=null,list=null,listKind=null,codeBlock=null;
-    const lines=String(text).replace(/\r\n?/g,'\n').split('\n');
-    for(let i=0;i<lines.length;i++){
-      const line=lines[i];
-      if(/^\s*`{3}/.test(line)){
-        if(codeBlock){codeBlock=null;}
-        else{const pre=document.createElement('pre');codeBlock=document.createElement('code');pre.append(codeBlock);body.append(pre);}
-        paragraph=list=listKind=null;continue;
-      }
-      if(codeBlock){codeBlock.textContent+=(codeBlock.textContent?'\n':'')+line;continue;}
-      if(!line.trim()){paragraph=list=listKind=null;continue;}
-      if(line.includes('|')&&i+1<lines.length&&lines[i+1].includes('|')){
-        const headers=splitChatTable(line),separator=splitChatTable(lines[i+1]);
-        if(headers.length>=2&&headers.length<=12&&headers.length===separator.length&&separator.every(cell=>/^:?-{3,}:?$/.test(cell))){
-          paragraph=list=listKind=null;
-          const wrap=document.createElement('div');wrap.className='assistant-table-wrap';wrap.setAttribute('tabindex','0');wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Record comparison');
-          const table=document.createElement('table'),thead=document.createElement('thead'),tbody=document.createElement('tbody'),head=document.createElement('tr');
-          for(const label of headers){const th=document.createElement('th');th.setAttribute('scope','col');chatInline(th,label);head.append(th);}
-          thead.append(head);table.append(thead,tbody);wrap.append(table);body.append(wrap);i++;
-          while(i+1<lines.length&&lines[i+1].includes('|')){
-            const cells=splitChatTable(lines[i+1]);
-            if(cells.length!==headers.length)break;
-            const row=document.createElement('tr');
-            for(const value of cells){const td=document.createElement('td');chatInline(td,value);row.append(td);}
-            tbody.append(row);i++;
-          }
-          continue;
-        }
-      }
-      const heading=line.match(/^\s*#{1,6}\s+(.+)$/);
-      const item=line.match(/^\s*(?:(\d+)[.)]|[-*+])\s+(.+)$/);
-      if(heading){paragraph=list=listKind=null;const h=document.createElement('h3');chatInline(h,heading[1]);body.append(h);continue;}
-      if(/^\s*(?:-{3,}|\*{3,})\s*$/.test(line)){paragraph=list=listKind=null;body.append(document.createElement('hr'));continue;}
-      if(item){
-        paragraph=null;const kind=item[1]?'ol':'ul';
-        if(!list||listKind!==kind){list=document.createElement(kind);listKind=kind;body.append(list);}
-        const li=document.createElement('li');chatInline(li,item[2]);list.append(li);continue;
-      }
-      if(/^\s*>\s+/.test(line)){
-        paragraph=list=listKind=null;const quote=document.createElement('blockquote');chatInline(quote,line.replace(/^\s*>\s+/,''));body.append(quote);continue;
-      }
-      list=listKind=null;
-      if(!paragraph){paragraph=document.createElement('p');body.append(paragraph);}
-      else paragraph.append(document.createTextNode('\n'));
-      chatInline(paragraph,line);
-    }
-    return body;
-  }
-  function appendMessage(type,text,sources=[],policy=null,person=null){
-    const host=node('assistant-messages'),article=document.createElement('article');
-    host.querySelector('.assistant-welcome')?.remove();
-    article.className='assistant-'+type;
-    if(type==='reply'){
-      const identity=document.createElement('div');identity.className='assistant-reply-identity';
-      const avatar=document.createElement('span');avatar.className='aria-avatar';avatar.setAttribute('aria-hidden','true');
-      const name=document.createElement('strong');name.textContent='ARIA';identity.append(avatar,name);article.append(identity);
-    }
-    article.append(renderChatText(text,type==='reply'));
-    if(sources.length){const source=document.createElement('small');source.className='assistant-source';source.textContent=(sources.length===1?'Source: ':'Sources: ')+sources.map(s=>String(s).replace(/\s*[·•]\s*/g,' — ')).join('; ');article.append(source);}
-    if(policy){
-      const b=document.createElement('button');b.type='button';b.className='button outline';b.textContent='Open assessment / report';
-      b.addEventListener('click',()=>{closeAssistant();openAssessment(policy.employee_code,person||(selectedEmployee===policy.employee_code?selectedName:'Selected employee'),policy);});
-      article.append(b);
-    }
-    host.append(article);while(host.children.length>40)host.firstElementChild.remove();host.scrollTop=host.scrollHeight;
-  }
-  function newAssistantChat(focus=true){
-    assistantSeq++;assistantAbort?.abort();assistantAbort=null;assistantBusy=false;assistantConversation=null;assistantNeedsTranscript=false;rememberConversation();
-    node('assistant-question').value='';node('assistant-messages').replaceChildren();
-    showAssistantGreeting();syncAssistantInput();
-    if(focus)node('assistant-question').focus();
-  }
-  function closeAssistant(){node('records-assistant').hidden=true;node('records-assistant-toggle').setAttribute('aria-expanded','false');}
-  async function openAssistant(){
-    if(!session)return;const owner=session;
-    node('records-assistant').hidden=false;node('records-assistant-toggle').setAttribute('aria-expanded','true');
-    showAssistantGreeting();
-    assistantAvailable=false;syncAssistantInput();setAssistantStatus('Connecting…');node('assistant-question').focus();
-    try{
-      if(assistantNeedsTranscript&&assistantConversation){
-        const token=assistantConversation,serial=assistantSeq;
-        try{
-          const saved=await api('/api/records-assistant/conversation/'+encodeURIComponent(token));
-          if(session===owner&&serial===assistantSeq&&assistantConversation===token){
-            node('assistant-messages').replaceChildren();
-            for(const message of saved.messages||[])appendMessage(message.role==='user'?'question':'reply',message.content,message.sources||[],message.report_assessment,message.report_employee_name);
-            assistantNeedsTranscript=false;showAssistantGreeting();
-          }
-        }catch(err){
-          if(session===owner&&serial===assistantSeq&&assistantConversation===token){
-            if(/conversation unavailable/i.test(err.message)){assistantConversation=null;assistantNeedsTranscript=false;rememberConversation();}
-            else throw err;
-          }
-        }
-      }
-      const data=await api('/api/records-assistant/status');
-      if(session!==owner)return;
-      assistantAvailable=Boolean(data.available);
-      const states={
-        disabled:['Setup required','Enable ARIA in the website’s .env configuration, then restart the website.'],
-        invalid_model:['Model configuration required','Choose a supported local Qwen3 model in the website configuration.'],
-        offline:['ARIA unavailable','Open Ollama on the website computer, then close and reopen ARIA to reconnect.'],
-        model_missing:['Model not installed','Run ollama pull '+(data.model||'qwen3:1.7b')+' on the website computer, then reopen ARIA.'],
-        unauthorized:['Administrator access required','ARIA is available to authorized administrators only.']
-      };
-      const state=states[data.state]||states[data.authorized?'disabled':'unauthorized'];
-      setAssistantStatus(assistantAvailable?'':state[0],assistantAvailable?'ready':'warn');
-      node('assistant-messages').querySelector('.assistant-connection')?.remove();
-      if(!assistantAvailable){
-        const help=document.createElement('p');help.className='assistant-connection';help.textContent=state[1];node('assistant-messages').append(help);
-      }
-    }catch(e){if(session===owner){assistantAvailable=false;setAssistantStatus('Connection unavailable','warn');appendMessage('error',e.message);}}
-    finally{if(session===owner)syncAssistantInput();}
-  }
-  async function ask(e){
-    e.preventDefault();if(assistantBusy||!session||!assistantAvailable)return;
-    const question=node('assistant-question').value.trim();
-    if(!question)return;
-    const owner=session,serial=++assistantSeq;
-    const payload={message:question,conversation_id:assistantConversation,
-      context_employee_code:currentPage==='employees'&&selectedEmployee?selectedEmployee:null,
-      context_month:currentPage==='employees'&&selectedEmployee?node('detail-month').value:null};
-    node('assistant-reopen-greeting').hidden=true;
-    assistantBusy=true;assistantAbort=new AbortController();node('assistant-question').value='';syncAssistantInput();appendMessage('question',question);
-    const status=document.createElement('p');status.className='assistant-loading';status.textContent='ARIA is responding';node('assistant-messages').append(status);node('assistant-messages').scrollTop=node('assistant-messages').scrollHeight;
-    try{
-      const send=()=>api('/api/records-assistant/chat',{method:'POST',body:JSON.stringify(payload),signal:assistantAbort.signal});
-      let d;
-      try{d=await send();}
-      catch(err){
-        if(owner!==session||serial!==assistantSeq||!payload.conversation_id||!/This conversation (?:has expired|is unavailable)/i.test(err.message))throw err;
-        assistantConversation=null;assistantNeedsTranscript=false;rememberConversation();payload.conversation_id=null;
-        d=await send();
-        if(owner===session&&serial===assistantSeq)appendMessage('reply','Previous context was unavailable after the update. I’ve started a new conversation with your latest question.');
-      }
-      if(owner===session&&serial===assistantSeq){status.remove();assistantConversation=d.conversation_id;rememberConversation();appendMessage('reply',d.answer,d.sources||[],d.report_assessment,d.report_employee_name);}
-    }catch(err){
-      if(owner===session&&serial===assistantSeq&&err.name!=='AbortError'){
-        appendMessage('error',err.message);
-        // Preserve the typed message for an intentional retry, never auto-resend.
-        if(!node('assistant-question').value)node('assistant-question').value=question;
-      }
-    }finally{status.remove();if(owner===session&&serial===assistantSeq){assistantBusy=false;assistantAbort=null;syncAssistantInput();}}
-  }
-  // Decorative only; each CSS animation independently picks its next location
-  // at the invisible endpoint. No timers, network calls or model requests.
-  function installAssistantSparkles(){
-    const stars=Array.from(document.querySelectorAll('#records-assistant-toggle .aria-sparkle'));
-    const colors=['#4f99e9','#19b5a4','#9772db','#e4a73b','#e779ad','#32b5d9'];
-    const phase=Math.random()*Math.PI*2,colorOffset=Math.floor(Math.random()*colors.length);
-    stars.forEach((star,index)=>{
-      let cycle=0;
-      const relocate=()=>{
-        const sector=(index+cycle*5)%stars.length;
-        const angle=phase+(sector+Math.random())*Math.PI*2/stars.length;
-        const x=Math.cos(angle),y=Math.sin(angle),radius=(32+Math.random()*6)/Math.max(Math.abs(x),Math.abs(y));
-        const prop=(key,value)=>star.style.setProperty(key,value);
-        prop('--spark-x',(x*radius).toFixed(1)+'px');
-        prop('--spark-y',(y*radius).toFixed(1)+'px');
-        prop('--spark-size',(7+Math.random()*7).toFixed(1)+'px');
-        prop('--spark-dx',(x*(2+Math.random()*3)).toFixed(1)+'px');
-        prop('--spark-dy',(y*(2+Math.random()*3)).toFixed(1)+'px');
-        prop('--spark-color',colors[(index+cycle+colorOffset)%colors.length]);
-        cycle++;
-      };
-      const duration=3.6+Math.random()*2.2;
-      star.style.setProperty('--spark-duration',duration.toFixed(2)+'s');
-      star.style.setProperty('--spark-delay',(-Math.random()*duration).toFixed(2)+'s');
-      relocate();
-      star.addEventListener('animationiteration',relocate);
-    });
-  }
-  installAssistantSparkles();
-  node('records-assistant-toggle').addEventListener('click',()=>node('records-assistant').hidden?openAssistant():closeAssistant());
-  node('assistant-close').addEventListener('click',closeAssistant);
-  node('assistant-new').addEventListener('click',()=>newAssistantChat());
-  node('assistant-question').addEventListener('input',syncAssistantInput);
-  node('assistant-question').addEventListener('keydown',e=>{
-    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!node('assistant-send').disabled)node('assistant-form').requestSubmit();}
-  });
-  node('assistant-form').addEventListener('submit',ask);
   function captureNavigation(){
     if(!node('offset-dialog').open||offsetCode!==selectedEmployee)return null;
     return {policy:readPolicy(),step:reportDialog.open?'report':result?'result':'form',
@@ -543,5 +296,5 @@
       }
     }
   }
-  window.NcscInsights={reset,enable,navigation,renderBiometric,deviceError,updateInternship,captureNavigation,restoreNavigation};
+  window.NcscInsights={reset,navigation,renderBiometric,deviceError,updateInternship,captureNavigation,restoreNavigation};
 })();

@@ -61,8 +61,8 @@ test('OJT strip is above the divider without changing identity typography; contr
   assert.match(workspace,/#payroll-panel,#employee-detail\) \.profile-new-trigger\{/);
   assert.match(rule('.workspace #employee-detail .sheet-controls :is(#detail-month-trigger,#offset-assessment-open,#dtr-form-preview)'),/height:var\(--detail-control-height\);min-height:var\(--detail-control-height\)/);
   assert.match(html,/workspace\.css\?v=employees-277-offset-modal/);
-  assert.match(html,/attendance-insights\.css\?v=46-aria-complete-records/);
-  assert.match(html,/attendance-insights\.js\?v=46-aria-complete-records/);
+  assert.match(html,/attendance-insights\.css\?v=47-attendance-workflows/);
+  assert.match(html,/attendance-insights\.js\?v=47-attendance-workflows/);
 });
 test('unset targets show only Set training hours, not a blank card',async()=>{
   const a=setup();await a.update({applicable:true,configured:false});
@@ -156,7 +156,7 @@ test('shared picker fits below when possible and opens upward rather than clippi
   assert.equal(shorterAbove.top,8);
 });
 test('Offset modals reuse shared close, action and calendar controls, and date changes invalidate assessments',()=>{
-  const offset=html.slice(html.indexOf('<dialog id="offset-dialog"'),html.indexOf('<button id="records-assistant-toggle"'));
+  const offset=html.slice(html.indexOf('<dialog id="offset-dialog"'),html.indexOf('</body>'));
   assert.equal((offset.match(/class="preview-close"/g)||[]).length,2);
   assert.doesNotMatch(offset,/class="modal-x"/);
   for(const id of ['offset-start','offset-end','offset-date']){
@@ -389,130 +389,10 @@ test('biometric advanced settings and diagnostics are always visible and the cod
   assert.match(styles,/#device-code-panel \.table-wrap\{max-height:clamp/);
 });
 
-test('assistant sends conversational turns with no employee or date form and keeps the conversation ID',async()=>{
-  const nodes=new Map(),requests=[];
-  let connection={available:false,authorized:true,state:'offline'},stale=false;
-  function element(tag){
-    return {tag,value:'',hidden:true,disabled:false,children:[],dataset:{},listeners:{},
-      addEventListener(e,f){this.listeners[e]=f;},setAttribute(){},focus(){},append(...items){for(const item of items){item.parent=this;this.children.push(item);}},
-      remove(){if(this.parent)this.parent.children=this.parent.children.filter(el=>el!==this);},replaceChildren(...items){this.children=[];this.append(...items);},
-      querySelector(selector){return this.children.find(child=>'.'+child.className===selector)||null;}};
+test('Retired assistant has no launcher, chat UI, network calls or animations',()=>{
+  for(const content of [html,source,styles]){
+    assert.doesNotMatch(content,/records-assistant|assistant-compose|aria-avatar|aria-sparkle|ollama|openai/i);
   }
-  const node=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
-  const context={document:{getElementById:node,querySelectorAll:()=>[],createElement:tag=>element(tag),createTextNode:text=>({textContent:text})},
-    window:{},session:{role:'admin'},currentPage:'profiles',selectedEmployee:null,AbortController,
-    setTextIfChanged:(el,text)=>{el.textContent=text;},
-    api:async(url,options)=>{requests.push({url,payload:options?.body?JSON.parse(options.body):null});if(stale&&url.endsWith('/chat')&&JSON.parse(options.body).conversation_id){stale=false;throw Error('This conversation is unavailable. Start a new chat.');}return url.endsWith('/status')?connection:{answer:'## Summary\n\nA **noun** names something.\n\n- A book\n- A person\n\n1. First\n2. Second\n\n| Employee | Hours |\n| --- | --- |\n| Example \\| Name | **2h** |\n\n*Review the records.*\n\n<img src=x onerror=alert(1)>',conversation_id:'qa-chat'};},
-    esc:String};
-  vm.runInNewContext(source,context);
-  context.window.NcscInsights.enable();
-  assert.equal(node('records-assistant-toggle').hidden,false);
-  node('records-assistant').hidden=true;
-  await node('records-assistant-toggle').listeners.click();
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(node('assistant-status').textContent,'ARIA unavailable');
-  assert.match(node('assistant-messages').querySelector('.assistant-welcome').children[0].textContent,/^Good (morning|afternoon|evening)!$/);
-  assert.equal(node('assistant-send').disabled,true);
-  assert.match(node('assistant-messages').querySelector('.assistant-connection').textContent,/Open Ollama/);
-  node('assistant-close').listeners.click();
-  connection={available:true,authorized:true,state:'ready',model:'qwen3:1.7b'};
-  await node('records-assistant-toggle').listeners.click();
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(node('assistant-status').textContent,'');
-  assert.equal(node('assistant-messages').querySelector('.assistant-connection'),null);
-  node('assistant-question').value='What is a noun?';node('assistant-question').listeners.input();
-  await node('assistant-form').listeners.submit({preventDefault(){}});
-  assert.equal(requests[2].url,'/api/records-assistant/chat');
-  assert.equal(requests[2].payload.message,'What is a noun?');
-  assert.equal(requests[2].payload.conversation_id,null);
-  assert.equal(requests[2].payload.context_employee_code,null);
-  const reply=node('assistant-messages').querySelector('.assistant-reply');
-  assert.equal(reply.children[0].children[0].className,'aria-avatar');
-  const rendered=reply.children[1];
-  assert.deepEqual(rendered.children.map(el=>el.tag),['h3','p','ul','ol','div','p','p']);
-  assert.equal(rendered.children[1].children[1].tag,'strong');
-  assert.equal(rendered.children[2].children.length,2);
-  const comparison=rendered.children[4].children[0];
-  assert.equal(comparison.tag,'table');
-  assert.equal(comparison.children[1].children[0].children[0].children[0].textContent,'Example | Name');
-  assert.equal(comparison.children[1].children[0].children[1].children[0].tag,'strong');
-  assert.equal(rendered.children[5].children[0].tag,'em');
-  assert.equal(rendered.children[6].children[0].textContent,'<img src=x onerror=alert(1)>');
-  node('assistant-question').value='Give me an example.';node('assistant-question').listeners.input();
-  await node('assistant-form').listeners.submit({preventDefault(){}});
-  assert.equal(requests[3].payload.conversation_id,'qa-chat');
-  const previousMessages=node('assistant-messages').children.slice();
-  node('assistant-close').listeners.click();
-  await node('records-assistant-toggle').listeners.click();
-  assert.deepEqual(node('assistant-messages').children,previousMessages);
-  assert.equal(node('assistant-reopen-greeting').hidden,false);
-  assert.match(node('assistant-reopen-greeting').textContent,/Welcome back/);
-  node('assistant-new').listeners.click();
-  assert.equal(node('assistant-reopen-greeting').hidden,true);
-  assert.ok(node('assistant-messages').querySelector('.assistant-welcome'));
-  node('assistant-question').value='A new question';node('assistant-question').listeners.input();
-  await node('assistant-form').listeners.submit({preventDefault(){}});
-  assert.equal(requests[5].payload.conversation_id,null);
-  stale=true;
-  node('assistant-question').value='Retry my question';node('assistant-question').listeners.input();
-  await node('assistant-form').listeners.submit({preventDefault(){}});
-  assert.equal(requests[6].payload.conversation_id,'qa-chat');
-  assert.equal(requests[7].payload.conversation_id,null);
-  assert.equal(requests[7].payload.message,'Retry my question');
-  assert.equal(node('assistant-messages').children.filter(el=>el.className==='assistant-question').length,2);
-
-  const panel=html.slice(html.indexOf('<aside id="records-assistant"'),html.indexOf('</aside>',html.indexOf('<aside id="records-assistant"')));
-  assert.doesNotMatch(panel,/<select|type="date"|assistant-remote|assistant-offset-hours|OpenAI|externally/);
-  assert.match(panel,/<h2>ARIA<\/h2>/);
-  assert.match(panel,/Message ARIA/);
-  assert.match(panel,/aria-mark aria-avatar/);
-  assert.doesNotMatch(panel,/M12 5v14M5 12h14/);
+  const {context}=setup();
+  assert.equal(context.window.NcscInsights.enable,undefined);
 });
-
-test('ARIA uses a single rounded-square launcher, a compact composer and no ready badge',()=>{
-  assert.match(styles,/#records-assistant-toggle\{[^}]*padding:0;border:0;border-radius:18px;background:rgba\(250,253,255,\.92\)/);
-  assert.match(styles,/#records-assistant-toggle \.aria-avatar\{width:100%;height:100%;border-radius:inherit;background:transparent var\(--aria-launcher-avatar-image\)/);
-  const launcherImage=styles.match(/--aria-launcher-avatar-image:(url\("[^\n]+?"\))/)[1];
-  assert.doesNotMatch(launcherImage,/rect width='64' height='64'/);
-  assert.match(launcherImage,/rect x='15' y='20'/);
-  assert.match(styles,/--aria-avatar-image:[^\n]+circle cx='27\.5'/);
-  assert.doesNotMatch(styles,/#records-assistant-toggle \.aria-avatar\{[^}]*filter:/);
-  assert.match(styles,/#records-assistant \.assistant-compose\{[^}]*min-height:44px/);
-  assert.match(styles,/#assistant-status:empty,#assistant-status\[data-tone=ready\]\{display:none\}/);
-  assert.doesNotMatch(source,/Local AI ready/);
-});
-
-test('ARIA is inset and gently floats without a quick field; reduced motion is respected',()=>{
-  assert.doesNotMatch(html,/id="aria-quick-entry"|id="aria-quick-question"|id="aria-launcher"/);
-  assert.doesNotMatch(source,/aria-quick-entry|assistantHintTimer/);
-  assert.match(styles,/#records-assistant-toggle\{[^}]*right:42px;bottom:40px[^}]*width:56px;height:56px[^}]*animation:aria-float 3\.2s ease-in-out infinite/);
-  assert.match(styles,/@keyframes aria-float\{0%,100%\{transform:translateY\(0\)\}50%\{transform:translateY\(-6px\)\}\}/);
-  assert.match(styles,/prefers-reduced-motion:reduce[^\n]*#records-assistant-toggle\{animation:none;transition:none;transform:none\}/);
-});
-
-test('ARIA uses multicolor glowing stars, randomized positions and reduced-motion fallback',()=>{
-  const launcher=html.slice(html.indexOf('<button id="records-assistant-toggle"'),html.indexOf('<aside id="records-assistant"'));
-  assert.equal((launcher.match(/class="aria-sparkle"/g)||[]).length,6);
-  assert.match(launcher,/class="aria-sparkles" aria-hidden="true"/);
-  assert.match(styles,/#records-assistant-toggle \.aria-sparkles\{[^}]*pointer-events:none/);
-  assert.match(styles,/#records-assistant-toggle \.aria-sparkle\{[^}]*filter:drop-shadow[^}]*animation:aria-star-twinkle/);
-  assert.match(styles,/prefers-reduced-motion:reduce[^\n]*#records-assistant-toggle \.aria-sparkle\{animation:none/);
-  const nodes=new Map(),stars=Array.from({length:6},()=>({
-    values:{},listeners:{},style:{setProperty(key,value){this.owner.values[key]=value;}},addEventListener(name,fn){this.listeners[name]=fn;}
-  }));
-  stars.forEach(star=>{star.style.owner=star;});
-  const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,dataset:{},listeners:{},addEventListener(e,fn){this.listeners[e]=fn;}});return nodes.get(id);};
-  const context={document:{getElementById:node,querySelectorAll:selector=>selector==='#records-assistant-toggle .aria-sparkle'?stars:[]},window:{},session:{role:'admin'},currentPage:'profiles',esc:String};
-  vm.runInNewContext(source,context);
-  assert.equal(new Set(stars.map(star=>star.values['--spark-color'])).size,6);
-  for(const star of stars){
-    const first={...star.values};
-    assert.ok(Math.max(Math.abs(parseFloat(first['--spark-x'])),Math.abs(parseFloat(first['--spark-y'])))>=31.9);
-    assert.ok(parseFloat(first['--spark-size'])>=7);
-    assert.ok(parseFloat(first['--spark-duration'])>=3.6);
-    star.listeners.animationiteration();
-    assert.notEqual(star.values['--spark-color'],first['--spark-color']);
-    assert.notDeepEqual([star.values['--spark-x'],star.values['--spark-y']],[first['--spark-x'],first['--spark-y']]);
-  }
-});
-

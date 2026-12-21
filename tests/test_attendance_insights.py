@@ -16,7 +16,6 @@ from app.attendance_insights import (
 )
 from app.offset_report import pdf_report, docx_report, pdf_fonts, report_preview, report_content
 from app.profiles import RegistrationInput, ProfileUpdateInput, save_profile, get_profile, suggest_device_alias
-from app.records_assistant import AssistantInput, answer
 
 
 def day(date, times=("07:27:00","12:00:00","12:30:00","21:19:00"), total=772, ot=292, conflicts=False):
@@ -29,10 +28,9 @@ def day(date, times=("07:27:00","12:00:00","12:30:00","21:19:00"), total=772, ot
 class InsightsTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
-        self.env=patch.dict(os.environ,{"DATABASE_PATH":self.tmp.name+"/test.db","NCSC_ASSISTANT_OPENAI_ENABLED":"false"})
+        self.env=patch.dict(os.environ,{"DATABASE_PATH":self.tmp.name+"/test.db"})
         self.env.start();initialize()
         self.clock=patch("app.attendance_insights.today",return_value=dt.date(2026,12,19));self.clock.start()
-        self.assistant_clock=patch("app.records_assistant.today",return_value=dt.date(2026,12,19));self.assistant_clock.start()
         with closing(connect()) as con,con:
             self.actor=con.execute("INSERT INTO users(username,password_hash,role) VALUES('qa','fake','admin')").lastrowid
         self.fields=dict(first_name="Juan",middle_name="A.",last_name="Example",employment_type="OJT",
@@ -45,7 +43,7 @@ class InsightsTests(unittest.TestCase):
         self.reader.start()
         self.policy=AssessmentInput(employee_code="025",start_date="2026-10-22",end_date="2026-10-24",offset_date="2026-12-19",requested_minutes=480)
     def tearDown(self):
-        self.reader.stop();self.clock.stop();self.assistant_clock.stop();self.env.stop();self.tmp.cleanup()
+        self.reader.stop();self.clock.stop();self.env.stop();self.tmp.cleanup()
     def action(self, data, kind):
         return record_action(OffsetAction(assessment=self.policy,assessment_token=data["assessment_token"],reference="HR-APPROVAL-QA"),self.actor,kind)
     def test_reference_report_and_ledger(self):
@@ -111,7 +109,7 @@ class InsightsTests(unittest.TestCase):
         self.assertEqual(internship_progress("025")["credited_minutes"],1495)
         self.assertEqual(suggest_device_alias("JGOMEZ")["first_initial"],"J")
         self.assertEqual(suggest_device_alias("JGOMEZ")["last_name"],"GOMEZ")
-    def test_document_export_and_read_only_assistant(self):
+    def test_document_export(self):
         data=assessment(self.policy)
         from pypdf import PdfReader
         from docx import Document
@@ -177,14 +175,32 @@ class InsightsTests(unittest.TestCase):
         self.assertTrue(all(p.runs[-1].bold for p in signatures))
         self.assertTrue(doc.tables[1].cell(0,0).paragraphs[0].runs[0].bold)
         self.assertEqual(doc.tables[1].cell(1,1).paragraphs[0].runs[0].font.name,"Century Gothic")
-        payload=AssistantInput(question="May sapat bang overtime para sa offset?",employee_code="025",start_date="2026-10-22",end_date="2026-10-24",offset_date="2026-12-19")
-        response=answer(payload,{"id":self.actor,"role":"admin"})
-        self.assertIn("8h 48m",response["answer"])
-        self.assertIn("0h 48m",response["answer"])
-        self.assertIn("HR approval",response["answer"])
-        request=payload.model_copy(update={"question":"net payroll"})
-        with self.assertRaises(HTTPException):answer(request,{"role":"reviewer"})
         self.assertEqual(assessment(self.policy)["approved_minutes"],0)
+    def test_retired_chat_table_is_removed_without_touching_hr_data(self):
+        # Preserve actual approved and reserved offset records as well as profiles.
+        approved=self.action(assessment(self.policy),"approve")
+        self.action(approved,"reserve")
+        # Simulate a database that had chat enabled before this upgrade.
+        with closing(connect()) as con,con:
+            self.assertIsNone(con.execute("SELECT name FROM sqlite_master WHERE name='aria_conversations'").fetchone())
+            con.execute("""CREATE TABLE aria_conversations (
+                token TEXT PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                owner_username TEXT NOT NULL, owner_role TEXT NOT NULL, model_history_json TEXT NOT NULL,
+                people_json TEXT NOT NULL, transcript_json TEXT NOT NULL, updated_at REAL NOT NULL)""")
+            con.execute("INSERT INTO aria_conversations VALUES(?,?,?,?,?,?,?,?)",
+                        ("old-token",self.actor,"qa","admin","[]","[]","old chat",1))
+            con.execute("CREATE INDEX idx_aria_conversations_owner ON aria_conversations(owner_id,updated_at)")
+            def snapshot():
+                names = ("users","employees","employee_profiles","internship_programs","offset_credits","offset_transactions","offset_allocations","punches","leave_applications","payroll_salary_changes")
+                return {name: [tuple(r) for r in con.execute('SELECT * FROM '+name)]
+                        for name in names if con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name=?",(name,)).fetchone()}
+            before = snapshot()
+        initialize()
+        initialize()
+        with closing(connect()) as con:
+            self.assertEqual(snapshot(),before)
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('aria_conversations','idx_aria_conversations_owner')").fetchone()[0],0)
+            self.assertEqual(con.execute("PRAGMA integrity_check").fetchone()[0],"ok")
     def test_single_row_revision(self):
         with closing(connect()) as con,con:
             before=revision(con)
