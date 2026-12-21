@@ -13,7 +13,11 @@ const clocks={am_in:'08:00:00',am_out:'12:00:00',pm_in:'13:00:00',pm_out:'17:00:
 
 test('one optional activity field above the regular attendance clocks; no tabs or independent hours',()=>{
   const editor=html.slice(html.indexOf('<dialog id="day-review-dialog"'),html.indexOf('<dialog id="dtr-preview-dialog"'));
-  assert.match(editor,/Activity name <span[^>]*>\(optional\)/);
+  assert.match(editor,/for="review-official-name">Activity name<\/label>/);
+  assert.match(editor,/placeholder="Optional \(e.g. General Assembly\)"/);
+  const css=fs.readFileSync(path.join(root,"app/static/attendance-detail.css"),"utf8");
+  assert.match(css,/review-activity-field\{\s*display:grid;grid-template-columns:88px minmax\(0,1fr\);align-items:center/);
+  assert.match(css,/review-activity-field input\{[\s\S]*?background:#f6f8fc;[\s\S]*?color:#243e68;font-size:12px;font-weight:700/);
   assert.ok(editor.indexOf('id="review-official-name"')<editor.indexOf('id="clock-am-in"'));
   for(const key of ['am-in','am-out','pm-in','pm-out','aja-out','aja-in'])assert.ok(editor.includes('id="clock-'+key+'"'));
   assert.doesNotMatch(editor,/review-attendance-mode|review-mode-official|review-official-reference|review-official-document|review-official-hours|review-official-minutes|Authorized working hours/);

@@ -1480,7 +1480,7 @@ function openDayReview(date){
   $('review-official-name').disabled=!editable||!showActivity;
   const legacyCredit=activity?.credited_minutes;
   $('review-legacy-activity-hint').classList.toggle('hidden',legacyCredit==null);
-  $('review-legacy-activity-hint').textContent=legacyCredit==null?'':'Previously credited '+Math.floor(legacyCredit/60)+'h '+String(legacyCredit%60).padStart(2,'0')+'m. Enter AM/PM times to replace this credit.';
+  $('review-legacy-activity-hint').textContent=legacyCredit==null?'':'Prior credit: '+Math.floor(legacyCredit/60)+'h '+String(legacyCredit%60).padStart(2,'0')+'m · Enter AM/PM times';
   $('day-review-dialog').showModal();
 }
 function useHistoricalSuggestions(){

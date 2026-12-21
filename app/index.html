@@ -7,7 +7,7 @@
   <title>NCSC | Attendance Records</title>
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/workspace.css?v=employees-277-offset-modal">
-  <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-50-activity-clocks">
+  <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-51-compact-activity">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=85-shared-preview-action">
   <link rel="stylesheet" href="/static/leave-management.css?v=203-shared-adjust">
   <link rel="stylesheet" href="/static/picker-theme.css?v=26-offset-calendar">
@@ -18,7 +18,7 @@
   <script src="/static/picker-position.js?v=2-fit-above-below" defer></script>
   <script src="/static/action-feedback.js?v=4-inline-decline" defer></script>
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
-  <script src="/static/app.js?v=employees-167-activity-clocks" defer></script>
+  <script src="/static/app.js?v=employees-168-compact-activity" defer></script>
   <link rel="stylesheet" href="/static/work-calendar.css?v=27-shared-refresh">
   <script src="/static/work-calendar.js?v=20-restore-calendar-month" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
@@ -393,8 +393,8 @@
       <div class="app-dialog-body">
         <p id="review-travel-info" class="travel-status hidden"></p>
         <div id="review-official-section" class="review-field-section review-activity-field">
-          <label for="review-official-name">Activity name <span class="review-optional">(optional)</span></label>
-          <input id="review-official-name" maxlength="100" placeholder="e.g. General Assembly, Special Order" autocomplete="off">
+          <label for="review-official-name">Activity name</label>
+          <input id="review-official-name" maxlength="100" placeholder="Optional (e.g. General Assembly)" autocomplete="off" aria-describedby="review-legacy-activity-hint">
           <p id="review-legacy-activity-hint" class="field-hint hidden"></p>
         </div>
         <div id="review-time-section">

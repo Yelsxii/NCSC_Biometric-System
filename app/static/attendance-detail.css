@@ -687,8 +687,24 @@
 .workspace .attendance-sheet .dtr-grid .activity-evidence .aja-time.aja-planned{background:#fbf5e7;color:#926b25;border-radius:4px}
 .workspace .attendance-sheet .dtr-grid .activity-evidence .aja-time.aja-planned .time-value{color:#926b25;font-size:11px;font-weight:550;font-variant-numeric:tabular-nums}
 
-/* Optional activity label shares the regular editor; no separate mode. */
-#day-review-dialog .review-activity-field{display:grid;gap:5px;padding-top:0;padding-bottom:8px}
-#day-review-dialog .review-activity-field label{font-size:11px;font-weight:650;color:#52688a}
-#day-review-dialog .review-activity-field .review-optional{font-weight:450;color:#788ba3}
-#day-review-dialog .review-activity-field input{width:100%;box-sizing:border-box}
+/* Same compact row, control surface and type weight as the reviewed clocks. */
+#day-review-dialog .review-activity-field{
+  display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;
+  gap:4px 10px;padding:0 0 4px;
+}
+#day-review-dialog .review-activity-field label{font-size:11px;font-weight:700;color:#52688a;line-height:1.3}
+#day-review-dialog .review-activity-field input{
+  width:100%;min-width:0;box-sizing:border-box;margin:0;height:32px;min-height:32px;
+  background:#f6f8fc;border:1px solid #dce5f2;border-radius:7px;
+  padding:3px 8px;color:#243e68;font-size:12px;font-weight:700;letter-spacing:.01em;
+  transition:border-color .2s ease,box-shadow .2s ease;
+}
+#day-review-dialog .review-activity-field input::placeholder{color:#8698b3;font-weight:550;letter-spacing:0}
+#day-review-dialog .review-activity-field input:focus{outline:none;border-color:#6284ca;box-shadow:0 0 0 2px #244b9a12}
+#day-review-dialog #review-legacy-activity-hint{
+  grid-column:2;min-width:0;margin:0 0 2px;font-size:10.5px;font-weight:550;color:#52688a;line-height:1.35;
+}
+@media(max-width:360px){
+  #day-review-dialog .review-activity-field{grid-template-columns:minmax(0,1fr);gap:4px}
+  #day-review-dialog #review-legacy-activity-hint{grid-column:1}
+}
