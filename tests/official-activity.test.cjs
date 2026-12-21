@@ -16,7 +16,7 @@ test('one optional activity field above the regular attendance clocks; no tabs o
   assert.match(editor,/for="review-official-name">Activity name<\/label>/);
   assert.match(editor,/placeholder="Optional \(e.g. General Assembly\)"/);
   const css=fs.readFileSync(path.join(root,"app/static/attendance-detail.css"),"utf8");
-  assert.match(css,/review-activity-field\{\s*display:grid;grid-template-columns:88px minmax\(0,1fr\);align-items:center/);
+  assert.match(css,/review-activity-field\{\s*display:grid;grid-template-columns:minmax\(0,1fr\);align-items:start/);
   assert.match(css,/review-activity-field input\{[\s\S]*?background:#f6f8fc;[\s\S]*?color:#243e68;font-size:12px;font-weight:700/);
   assert.ok(editor.indexOf('id="review-official-name"')<editor.indexOf('id="clock-am-in"'));
   for(const key of ['am-in','am-out','pm-in','pm-out','aja-out','aja-in'])assert.ok(editor.includes('id="clock-'+key+'"'));
