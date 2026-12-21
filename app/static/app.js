@@ -1218,10 +1218,9 @@ function durationText(seconds){
   return (seconds<0?'-':'')+[hours,minutes,remainder].map(part=>String(part).padStart(2,'0')).join(':');
 }
 function attendanceTimeCells(day){
-  if(day.official_activity){
-    const a=day.official_activity;
-    return '<td colspan="4" class="time-slot slot-entry slot-official-activity"><span class="calendar-status" title="'+esc(a.document+(a.reference?' · '+a.reference:''))+'">OFFICIAL ACTIVITY</span></td>';
-  }
+  // Older standalone activity credits have no invented clock times. Keep
+  // four regular slots visible so HR can enter the actual approved times.
+  if(day.official_activity)return ['am_in','am_out','pm_in','pm_out'].map(key=>slotCell(day,key)).join('');
   if(day.travel_order){
     return '<td colspan="4" class="time-slot slot-travel"><span class="travel-status" title="'+esc((day.travel_source_references||[]).join(' · ')||travelLabel(day))+'">'+esc(travelLabel(day).toUpperCase())+'</span></td>';
   }
@@ -1303,7 +1302,7 @@ function filingAttendanceRemark(day, baseStatus){
   if(!records.length)return {label:baseStatus,kind:'',hint:'',indicator:false};
   const hint=records.map(f=>[f.reference,labels[f.state]||'AJA filing',[f.departure,f.return_time].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')).join(' | ');
   const hasEvidence=day.has_attendance_entries||(day.scans||[]).length||Object.values(day.display_slots||{}).some(Boolean);
-  const preserve=day.official_activity||day.travel_order||day.leave_status||day.documented_status||day.calendar?.holiday_name||day.is_weekend||(day.remark_issues||[]).length||(day.source_conflicts||[]).length;
+  const preserve=day.official_activity||day.activity_label||day.travel_order||day.leave_status||day.documented_status||day.calendar?.holiday_name||day.is_weekend||(day.remark_issues||[]).length||(day.source_conflicts||[]).length;
   const generic=['Upcoming','No entry','AJA'].includes(baseStatus);
   const states=[...new Set(records.map(f=>f.state))];
   const state=states[0];
@@ -1348,12 +1347,12 @@ async function loadDetail({quiet=false,refreshInternship=false}={}){
       const rawHint=day.scans.filter(x=>!assignedIds.has(x.id)&&!['AJA','Travel Order','Fieldwork','Official Business'].includes(x.activity_type)).map(x=>x.happened_at.slice(11,19)+(x.k14_punch_type!=null?' · State '+x.k14_punch_type:'')).join(' | ');
       const sourceLabels={am_in:'AM In',am_out:'AM Out',pm_in:'PM In',pm_out:'PM Out'};
       const differences=(day.source_differences||[]).map(key=>sourceLabels[key]||key);
-      const detail=[estimatedUt?'Undertime based on recorded hours; verify before final DTR':status,...(day.remark_issues||[]),
+      const detail=[estimatedUt?'Undertime based on recorded hours; verify before final DTR':status,day.official_activity_name,...(day.remark_issues||[]),
         (day.missing_entries||[]).length?'Missing: '+day.missing_entries.join(', '):'',
         differences.length?'Biometric preferred over sheet: '+differences.join(', '):'',
         day.calendar.holiday_name,day.is_weekend?(day.day==='Sat'?'Saturday':'Sunday'):'',day.review.remark, day.review.official_activity?[day.review.official_activity.document,day.review.official_activity.reference].filter(Boolean).join(' · '):'',
         unassigned?'Unassigned punches: '+(rawHint||unassigned):'',filingRemark.hint].filter(Boolean).join(' · ');
-      const kind=filingRemark.kind|| (day.official_activity?'complete':day.documented_status?(day.documented_status==='ABSENT'?'missing':'leave'):day.leave_status?'leave':['Complete','Present'].includes(visibleStatus)?'complete':['Undertime','Undertime (provisional)'].includes(visibleStatus)?'undertime':visibleStatus==='Undertime for review'?'conflict':visibleStatus==='Overtime'?'overtime':['Travel Order','Scheduled Travel Order'].includes(visibleStatus)?'travel':visibleStatus==='AJA'?'aja':visibleStatus==='In progress'?'progress':visibleStatus==='Invalid time sequence'?'missing':visibleStatus==='Incomplete AJA'?'aja':visibleStatus==='Travel Order conflict'?'travel':visibleStatus==='Hours for review'?'pending':(day.remark_issues||[]).length||/^(Missing |Incomplete|Review|Future entry|For review)/.test(visibleStatus)?'conflict':visibleStatus==='No entry'?'missing':!day.has_attendance_entries&&day.calendar.holiday_name?'holiday':['Saturday','Sunday','Weekend'].includes(visibleStatus)?'weekend':'pending');
+      const kind=filingRemark.kind|| (day.official_activity?'complete':day.activity_label?(metrics.complete?(metrics.undertime_seconds>0?'undertime':metrics.overtime_seconds>0?'overtime':'complete'):'missing'):day.documented_status?(day.documented_status==='ABSENT'?'missing':'leave'):day.leave_status?'leave':['Complete','Present'].includes(visibleStatus)?'complete':['Undertime','Undertime (provisional)'].includes(visibleStatus)?'undertime':visibleStatus==='Undertime for review'?'conflict':visibleStatus==='Overtime'?'overtime':['Travel Order','Scheduled Travel Order'].includes(visibleStatus)?'travel':visibleStatus==='AJA'?'aja':visibleStatus==='In progress'?'progress':visibleStatus==='Invalid time sequence'?'missing':visibleStatus==='Incomplete AJA'?'aja':visibleStatus==='Travel Order conflict'?'travel':visibleStatus==='Hours for review'?'pending':(day.remark_issues||[]).length||/^(Missing |Incomplete|Review|Future entry|For review)/.test(visibleStatus)?'conflict':visibleStatus==='No entry'?'missing':!day.has_attendance_entries&&day.calendar.holiday_name?'holiday':['Saturday','Sunday','Weekend'].includes(visibleStatus)?'weekend':'pending');
       return '<tr class="day-row day-'+esc(day.tone)+'" data-date="'+esc(day.date)+'">'+
         '<td class="dtr-date'+(day.is_weekend&&!day.calendar.holiday_name?' calendar-weekend':'')+'"'+(calendarLabel?' title="'+esc(calendarLabel)+'"':'')+'><strong>'+esc(day.date.slice(8))+'</strong><span>'+esc(day.day)+'</span></td>'+
         attendanceTimeCells(day)+
@@ -1426,24 +1425,6 @@ function displayUndertimeSeconds(day){
   const reviewed=day.review.undertime_minutes;
   return reviewed==null?null:reviewed*60;
 }
-const OFFICIAL_ACTIVITY_FIELDS=['name','document','hours','minutes'];
-function setDayReviewMode(official){
-  const context=dayReviewContext;
-  if(!context)return;
-  official=Boolean(official);
-  context.officialMode=official;
-  closeClockPicker();
-  $('review-mode-regular').setAttribute('aria-pressed',String(!official));
-  $('review-mode-official').setAttribute('aria-pressed',String(official));
-  $('review-official-section').classList.toggle('hidden',!official);
-  $('review-time-section').classList.toggle('hidden',official||context.day.travel_order);
-  for(const [field,disabled] of context.regularDisabled||[])field.disabled=official||disabled;
-  for(const key of OFFICIAL_ACTIVITY_FIELDS){
-    const field=$('review-official-'+key);
-    field.disabled=!official||context.account.role!=='admin';
-    field.required=official&&context.account.role==='admin'&&['name','document','hours'].includes(key);
-  }
-}
 function openDayReview(date){
   const day=activeDtr?.days.find(x=>x.date===date);
   if(!day || !session)return;
@@ -1493,16 +1474,13 @@ function openDayReview(date){
   $('review-travel-info').classList.toggle('hidden',!fullTravel);
   $('review-travel-info').textContent=fullTravel?'Travel Order · Full day':'';
   const activity=day.review.official_activity;
-  const allowed=day.official_activity_available===true;
-  $('review-attendance-mode').classList.toggle('hidden',!activity&&(!editable||!allowed));
-  $('review-mode-regular').disabled=!editable;
-  $('review-mode-official').disabled=!editable||(!allowed&&!activity);
+  const showActivity=!fullTravel&&!day.is_future&&(editable||Boolean(activity));
+  $('review-official-section').classList.toggle('hidden',!showActivity);
   $('review-official-name').value=activity?.name||'';
-  $('review-official-document').value=activity?.document||'';
-  $('review-official-hours').value=activity?Math.floor(activity.credited_minutes/60):'';
-  $('review-official-minutes').value=activity?activity.credited_minutes%60:'';
-  dayReviewContext.regularDisabled=[...$('review-time-section').querySelectorAll('input,button')].map(field=>[field,field.disabled]);
-  setDayReviewMode(Boolean(activity));
+  $('review-official-name').disabled=!editable||!showActivity;
+  const legacyCredit=activity?.credited_minutes;
+  $('review-legacy-activity-hint').classList.toggle('hidden',legacyCredit==null);
+  $('review-legacy-activity-hint').textContent=legacyCredit==null?'':'Previously credited '+Math.floor(legacyCredit/60)+'h '+String(legacyCredit%60).padStart(2,'0')+'m. Enter AM/PM times to replace this credit.';
   $('day-review-dialog').showModal();
 }
 function useHistoricalSuggestions(){
@@ -1524,7 +1502,7 @@ async function saveDayReview(event){
   const payload={version:context.day.review.version};
   for(const key of REVIEW_CLOCKS.slice(0,4))payload[key]=context.day.slots[key]?.id||null;
   let regularChanged=false;
-  if(!context.day.travel_order&&!context.officialMode){
+  if(!context.day.travel_order){
     const approved=clockAdjustments(context);
     if(approved===null){
       $('day-review-error').textContent='Use HH:MM or HH:MM:SS (24-hour time).';$('day-review-error').classList.remove('hidden');return;
@@ -1558,16 +1536,32 @@ async function saveDayReview(event){
     payload.activity_reference=$('review-reference').value.trim();
   }
   payload.remark=context.day.review.remark;
-  payload.official_activity=null;
-  if(context.officialMode){
-    const minutes=Number($('review-official-hours').value||0)*60+Number($('review-official-minutes').value||0);
-    const name=$('review-official-name').value.trim(),document=$('review-official-document').value.trim();
-    if(!name||!document||!Number.isInteger(minutes)||minutes<1||minutes>1440){
-      $('day-review-error').textContent='Enter the activity, supporting document and authorized hours (up to 24 hours).';
-      $('day-review-error').classList.remove('hidden');return;
+  // The activity is only a remark. Existing credits from the old editor
+  // remain unchanged until HR replaces them with four approved clock entries.
+  if(!$('review-official-name').disabled){
+    const name=$('review-official-name').value.trim();
+    const previous=context.day.review.official_activity;
+    payload.official_activity=name?{name,document:previous?.document||'',reference:previous?.reference||'',credited_minutes:null}:null;
+    if(name&&previous?.credited_minutes!=null){
+      const values=REVIEW_CLOCKS.slice(0,4).map(key=>normalizedClock(clockInput(key).value));
+      if(values.some(Boolean)){
+        if(!values.every(Boolean)){
+          $('day-review-error').textContent='Enter all four AM/PM times to replace the previously credited activity hours.';
+          $('day-review-error').classList.remove('hidden');return;
+        }
+        // Reuse original punches where they match the approved entries; save
+        // explicitly entered manual times as HR adjustments, never as scans.
+        for(const [i,key] of REVIEW_CLOCKS.slice(0,4).entries()){
+          const entry=context.day.display_slots?.[key];
+          if(entry?.id&&entry.happened_at.slice(11,19)===values[i]){
+            payload[key]=entry.id;delete payload.approved_times[key];
+          }else{
+            payload[key]=null;payload.approved_times[key]=values[i];
+          }
+        }
+        if(undertimeUnchanged)payload.undertime_minutes=null;
+      }else payload.official_activity.credited_minutes=previous.credited_minutes;
     }
-    payload.official_activity={name,document,reference:context.day.review.official_activity?.reference||'',credited_minutes:minutes};
-    payload.undertime_minutes=null;
   }
   $('save-day-review').disabled=true;$('day-review-error').classList.add('hidden');
   const feedback=beginActionFeedback('save-day-review','Saving…','Saved');
@@ -2148,8 +2142,6 @@ async function initialize(){
     const button=event.target.closest('[data-edit-day]');if(button)openDayReview(button.dataset.editDay);
   });
   $('day-review-form').addEventListener('submit',saveDayReview);
-  $('review-mode-regular').addEventListener('click',()=>setDayReviewMode(false));
-  $('review-mode-official').addEventListener('click',()=>setDayReviewMode(true));
   $('review-historical-suggestions').addEventListener('click',useHistoricalSuggestions);
   $('close-day-review').addEventListener('click',()=>$('day-review-dialog').close());
   $('cancel-day-review').addEventListener('click',()=>$('day-review-dialog').close());

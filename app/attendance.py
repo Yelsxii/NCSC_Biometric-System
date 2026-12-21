@@ -34,17 +34,23 @@ def valid_day(value: str) -> dt.date:
 
 
 class OfficialActivityInput(BaseModel):
-    """HR-certified daily attendance credit, independent of biometric evidence."""
+    """Activity reference; credited_minutes is retained only for legacy daily credits."""
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=100)
-    document: str = Field(min_length=1, max_length=100)
+    document: str = Field(default="", max_length=100)
     reference: str = Field(default="", max_length=140)
-    credited_minutes: int = Field(strict=True, ge=1, le=1440)
+    credited_minutes: int | None = Field(default=None, strict=True, ge=1, le=1440)
 
     @field_validator("name", "document", "reference", mode="before")
     @classmethod
     def normalize_text(cls, value):
         return clean(value, 140, "Official activity") if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def legacy_credit_needs_document(self):
+        if self.credited_minutes is not None and not self.document:
+            raise ValueError("An existing standalone activity credit requires a supporting document.")
+        return self
 
 
 class DayReviewInput(BaseModel):
@@ -131,8 +137,14 @@ def save_day_review(employee_code: str, date: str, payload: DayReviewInput, acto
         # removes the credit while keeping the version history in the audit log.
         official = (payload.official_activity.model_dump() if payload.official_activity else None) if "official_activity" in payload.model_fields_set else (
             json.loads(previous["official_activity"]) if previous and previous["official_activity"] else None)
-        if official:
-            if date >= dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat():
+        previous_activity = json.loads(previous["official_activity"]) if previous and previous["official_activity"] else None
+        today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat()
+        if official and date > today:
+            raise HTTPException(400, "Official activities cannot be recorded on future dates.")
+        if official and official.get("credited_minutes") is not None:
+            if not previous_activity or previous_activity.get("credited_minutes") != official["credited_minutes"]:
+                raise HTTPException(409, "Enter AM/PM attendance times instead of a standalone activity credit.")
+            if date >= today:
                 raise HTTPException(400, "Record official activity only for completed dates before today.")
             if ids or approved or payload.activity_type or con.execute(
                 "SELECT 1 FROM active_punches WHERE employee_code=? AND happened_at>=? AND happened_at<?",
@@ -144,6 +156,9 @@ def save_day_review(employee_code: str, date: str, payload: DayReviewInput, acto
         if approved != old_times and any(date+" "+clock > now for clock in approved.values()):
             raise HTTPException(400, "Approved times cannot be in the future.")
         effective = [date+" "+approved[k] if k in approved else events.get(getattr(payload,k)) for k in SLOTS]
+        if (previous_activity and previous_activity.get("credited_minutes") is not None and official
+                and official.get("credited_minutes") is None and not all(effective)):
+            raise HTTPException(400, "Enter all four AM/PM times before replacing the existing activity credit.")
         chosen = [x for x in effective if x]
         if chosen != sorted(chosen):
             raise HTTPException(400, "Approved regular slots must be in chronological order.")
@@ -302,6 +317,16 @@ def apply_official_activity(day):
     if not activity:
         return
     metrics = day["monitoring"]
+    # New activity names are annotations on the ordinary DTR, not independent
+    # credits. Retain the underlying status and never hide conflicting records.
+    if activity.get("credited_minutes") is None:
+        day["official_activity_name"] = activity["name"]
+        if not (day.get("is_future") or day.get("travel_order") or day.get("leave_status")
+                or day.get("documented_status") or day.get("source_conflicts") or day.get("remark_issues")):
+            previous = day.get("display_remark") or metrics.get("remarks") or "No entry"
+            day["display_remark"] = activity["name"] if metrics.get("complete") else f"{activity['name']} · {previous}"
+            day["activity_label"] = True
+        return
     if day.get("is_future") or official_activity_conflict(day):
         issue = "Official activity conflict"
         day["remark_issues"] = list(dict.fromkeys(day.get("remark_issues", []) + [issue]))

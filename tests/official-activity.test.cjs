@@ -9,54 +9,74 @@ const print=fs.readFileSync(path.join(root,'app/static/dtr-preview.js'),'utf8');
 const html=fs.readFileSync(path.join(root,'app/index.html'),'utf8');
 const escape=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const activity={name:'General Assembly <QA>',document:'Attendance Sheet',reference:'QA-01',credited_minutes:480};
+const clocks={am_in:'08:00:00',am_out:'12:00:00',pm_in:'13:00:00',pm_out:'17:00:00'};
 
-test('official activity controls are inside existing attendance edit modal',()=>{
+test('one optional activity field above the regular attendance clocks; no tabs or independent hours',()=>{
   const editor=html.slice(html.indexOf('<dialog id="day-review-dialog"'),html.indexOf('<dialog id="dtr-preview-dialog"'));
-  for(const id of ['review-mode-regular','review-mode-official','review-official-name','review-official-document','review-official-hours','review-official-minutes','save-day-review']){
-    assert.ok(editor.includes('id="'+id+'"'));
-  }
-  assert.match(editor,/id="review-official-section" class="review-field-section hidden"/);
-  assert.doesNotMatch(editor,/review-official-reference|Reference no\. \(optional\)/);
-  assert.match(app,/payload\.official_activity=\{name,document,reference:/);
+  assert.match(editor,/Activity name <span[^>]*>\(optional\)/);
+  assert.ok(editor.indexOf('id="review-official-name"')<editor.indexOf('id="clock-am-in"'));
+  for(const key of ['am-in','am-out','pm-in','pm-out','aja-out','aja-in'])assert.ok(editor.includes('id="clock-'+key+'"'));
+  assert.doesNotMatch(editor,/review-attendance-mode|review-mode-official|review-official-reference|review-official-document|review-official-hours|review-official-minutes|Authorized working hours/);
+  assert.doesNotMatch(app,/setDayReviewMode|context\.officialMode/);
+  assert.match(app,/payload\.official_activity=name\?\{name,document:previous\?\.document\|\|'',reference:previous\?\.reference\|\|'',credited_minutes:null\}/);
   assert.match(app,/loadDetail\(\{quiet:true,refreshInternship:true\}\)/);
 });
 
-test('switching activity mode hides and disables regular controls without discarding values',()=>{
+test('day editor keeps and saves approved clocks with optional activity metadata',async()=>{
   const fields=new Map();
   const node=id=>{
-    if(!fields.has(id))fields.set(id,{value:'',disabled:false,required:false,attributes:{},classList:{hidden:false,toggle(k,v){this.hidden=v;}},setAttribute(k,v){this.attributes[k]=v;}});
+    if(!fields.has(id))fields.set(id,{value:'',disabled:false,classList:{add(){},remove(){}},close(){}});
     return fields.get(id);
   };
-  const clock={disabled:false,value:'08:00'},protectedClock={disabled:true,value:'12:00'};
-  const d={day:{travel_order:false},account:{role:'admin'},regularDisabled:[[clock,false],[protectedClock,true]]};
-  const context={$:node,dayReviewContext:d,closeClockPicker:()=>{}};
-  vm.runInNewContext(app.slice(app.indexOf('const OFFICIAL_ACTIVITY_FIELDS='),app.indexOf('function openDayReview(')),context);
-  context.setDayReviewMode(true);
-  assert.equal(node('review-time-section').classList.hidden,true);
-  assert.equal(node('review-official-section').classList.hidden,false);
-  assert.equal(node('review-official-name').required,true);
-  assert.equal(clock.disabled,true);
-  context.setDayReviewMode(false);
-  assert.equal(node('review-time-section').classList.hidden,false);
-  assert.equal(node('review-official-name').disabled,true);
-  assert.equal(node('review-official-name').required,false);
-  assert.equal(clock.disabled,false);
-  assert.equal(protectedClock.disabled,true);
-  assert.equal(clock.value,'08:00');
+  const session={role:'admin'},requests=[];
+  const context={session,selectedEmployee:'QA',dayReviewContext:null,$:node,REVIEW_CLOCKS:['am_in','am_out','pm_in','pm_out','aja_out','aja_in'],
+    clockInput:key=>node('clock-'+key),normalizedClock:value=>value,
+    clockAdjustments:()=>({...clocks}),beginActionFeedback:()=>({success:async()=>{},reset(){}}),api:async(url,options)=>requests.push(JSON.parse(options.body)),
+    toast(){},loadDetail:async()=>{}};
+  vm.runInNewContext(app.slice(app.indexOf('async function saveDayReview('),app.indexOf('function calendarDateChanged(')),context);
+  const setDay=previous=>{
+    context.dayReviewContext={code:'QA',month:'2026-12',account:session,initialUndertime:{hours:'',minutes:''},day:{date:'2026-12-17',slots:{},display_slots:{},calendar:{holiday_name:''},review:{version:0,approved_times:{},official_activity:previous,activity_type:'',activity_reference:'',remark:''}}};
+  };
+  node('detail-month').value='2026-12';
+  node('review-official-name').value='General Assembly';
+  for(const [key,time] of Object.entries(clocks))node('clock-'+key).value=time;
+  setDay(null);
+  await context.saveDayReview({preventDefault(){}});
+  assert.equal(requests.length,1);
+  assert.deepEqual(requests[0].approved_times,clocks);
+  assert.deepEqual(requests[0].official_activity,{name:'General Assembly',document:'',reference:'',credited_minutes:null});
+  setDay(activity);
+  await context.saveDayReview({preventDefault(){}});
+  assert.equal(requests[1].official_activity.credited_minutes,null);
+  assert.deepEqual(requests[1].approved_times,clocks);
+  // Do not replace an old 8h credit with incomplete clocks.
+  setDay(activity);
+  node('clock-pm_out').value='';
+  await context.saveDayReview({preventDefault(){}});
+  assert.equal(requests.length,2);
+  assert.match(node('day-review-error').textContent,/all four AM\/PM/);
 });
 
-test('attendance row and DTR export show activity and credit without invented clock entries',()=>{
-  const day={date:'2026-12-17',official_activity:activity,calendar:{holiday_name:''},display_slots:{},monitoring:{total_seconds:28800,undertime_seconds:0}};
-  const context={esc:escape,durationText:seconds=>[Math.floor(seconds/3600),0,0].map(n=>String(n).padStart(2,'0')).join(':')};
+test('screen and DTR keep four actual clock cells; legacy credit never creates fictitious clocks',()=>{
+  const slots=Object.fromEntries(Object.entries(clocks).map(([key,time])=>[key,{happened_at:'2026-12-17 '+time}]));
+  const timed={date:'2026-12-17',official_activity_name:activity.name,activity_label:true,calendar:{holiday_name:''},display_slots:slots,monitoring:{total_seconds:28800,undertime_seconds:0}};
+  const legacy={date:'2026-12-17',official_activity:activity,calendar:{holiday_name:''},display_slots:{},monitoring:{total_seconds:28800,undertime_seconds:0}};
+  const context={esc:escape,slotCell:(day,key)=>'<td>'+escape(day.display_slots[key]?.happened_at.slice(11)||'—')+'</td>',
+    durationText:seconds=>[Math.floor(seconds/3600),0,0].map(n=>String(n).padStart(2,'0')).join(':')};
   vm.runInNewContext(app.slice(app.indexOf('function attendanceTimeCells('),app.indexOf('function manilaClock(')),context);
-  const cells=context.attendanceTimeCells(day);
-  assert.match(cells,/colspan="4".*OFFICIAL ACTIVITY/);
-  assert.match(cells,/Attendance Sheet.*QA-01/);
+  assert.equal(context.attendanceTimeCells(legacy),'<td>—</td>'.repeat(4));
+  assert.equal(context.attendanceTimeCells(timed),Object.values(clocks).map(t=>'<td>'+t+'</td>').join(''));
   vm.runInNewContext(print.slice(0,print.indexOf('function civilDtrCopy(')),context);
   for(const category of ['COS','Permanent','OJT','GIP']){
-    const rendered=context.dtrPrintRows({month:'2026-12',days:[day]},category);
-    assert.match(rendered,/General Assembly &lt;QA&gt; \(8h 00m\)/);
-    assert.doesNotMatch(rendered,/08:00.+12:00|13:00.+17:00/);
-    if(category==='GIP')assert.match(rendered,/rowspan="1">08:00<\/td>/);
+    const rendered=context.dtrPrintRows({month:'2026-12',days:[timed]},category);
+    assert.match(rendered,/General Assembly &lt;QA&gt;/);
+    assert.match(rendered,/>0?8:00<\/span>/);
+    assert.match(rendered,/>12:00<\/span>/);
+    assert.match(rendered,/>13:00<\/span>/);
+    assert.match(rendered,/>17:00<\/span>/);
+    assert.doesNotMatch(rendered,/colspan="4" class="special-day">General Assembly/);
+    const previous=context.dtrPrintRows({month:'2026-12',days:[legacy]},category);
+    assert.match(previous,/General Assembly &lt;QA&gt; \(8h 00m\)/);
+    assert.doesNotMatch(previous,/08:00.+12:00|13:00.+17:00/);
   }
 });

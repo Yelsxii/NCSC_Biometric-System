@@ -206,67 +206,63 @@ def test_hr_clock_adjustment_preserves_punches_and_audits_optional_reason(admin)
     assert monitor(client)["days"][1]["review"]["approved_times"] == {}
 
 
-def test_official_activity_credit_persistence(admin):
+def test_activity_name_and_regular_clocks_persist(admin):
     client, headers = admin
     seed(client, headers)
-    date = "2026-11-04"
-    url = endpoint(date=date)
-    activity = {"name": "General Assembly", "document": "Attendance Sheet", "reference": "QA-01", "credited_minutes": 480}
-    payload = {"version": 0, "official_activity": activity}
+    url = endpoint(date="2026-11-04")
+    activity = {"name": "General Assembly"}
+    clocks = {"am_in": "08:00", "am_out": "12:00", "pm_in": "13:00", "pm_out": "17:00"}
+    payload = {"version": 0, "official_activity": activity, "approved_times": clocks}
     assert client.put(url, json=payload).status_code == 403
     with closing(connect()) as con:
         before = [tuple(r) for r in con.execute("SELECT * FROM punches ORDER BY id")]
     result = client.put(url, json=payload, headers=headers)
     assert result.status_code == 200, result.text
     day = monitor(client)["days"][3]
-    assert day["official_activity"] == activity
-    assert day["review"]["official_activity"] == activity
-    assert day["official_activity_available"]
-    assert day["display_remark"] == "General Assembly"
+    assert day["official_activity_name"] == activity["name"]
+    assert day["display_remark"] == activity["name"]
     assert day["monitoring"]["total_seconds"] == 28800
     assert day["monitoring"]["undertime_seconds"] == 0
-    assert day["monitoring"]["overtime_seconds"] is None
-    assert not any(day["display_slots"].values())
-    assert not day["has_attendance_entries"]
-    assert client.put(url, json=payload, headers=headers).status_code == 409
-    # Preserve the new field for older clients; removal requires explicit null.
-    assert client.put(url, json={"version": 1}, headers=headers).status_code == 200
-    assert monitor(client)["days"][3]["official_activity"] == activity
-    assert client.put(url, json={"version": 2, "official_activity": {**activity, "credited_minutes": 390}}, headers=headers).status_code == 200
-    day = monitor(client)["days"][3]
-    assert day["monitoring"]["total_seconds"] == 23400
-    assert day["monitoring"]["undertime_seconds"] == 5400
-    assert client.put(url, json={"version": 3, "official_activity": None}, headers=headers).status_code == 200
-    day = monitor(client)["days"][3]
+    assert day["monitoring"]["overtime_seconds"] == 0
+    assert all(day["display_slots"].values())
     assert not day.get("official_activity")
+    assert client.put(url, json=payload, headers=headers).status_code == 409
+    # A name-only update keeps the same attendance times.
+    assert client.put(url, json={"version": 1, "official_activity": {"name":"Special Order"}}, headers=headers).status_code == 200
+    day = monitor(client)["days"][3]
+    assert day["display_remark"] == "Special Order"
+    assert day["monitoring"]["total_seconds"] == 28800
+    assert client.put(url, json={"version": 2, "official_activity": None}, headers=headers).status_code == 200
+    day = monitor(client)["days"][3]
     assert day["review"]["official_activity"] is None
-    assert day["monitoring"]["total_seconds"] is None
+    assert day["monitoring"]["total_seconds"] == 28800
     with closing(connect()) as con:
         assert [tuple(r) for r in con.execute("SELECT * FROM punches ORDER BY id")] == before
-        assert con.execute("SELECT COUNT(*) FROM audit_events WHERE entity='attendance_day'").fetchone()[0] == 4
+        assert con.execute("SELECT COUNT(*) FROM audit_events WHERE entity='attendance_day'").fetchone()[0] == 3
 
 
-def test_official_activity_validation_and_conflicts(admin):
+def test_legacy_activity_credit_converts_to_explicit_clocks(admin):
+    import json
     client, headers = admin
     seed(client, headers)
     activity = {"name": "Year-End Activity", "document": "Special Order", "reference": "", "credited_minutes": 480}
-    # No double counting for a day with existing entries.
-    assert client.put(endpoint(date="2026-11-03"), json={"version": 0, "official_activity": activity}, headers=headers).status_code == 409
     url = endpoint(date="2026-11-04")
     for invalid in ({"credited_minutes": 0}, {"credited_minutes": 1441}, {"name": " "}, {"document": ""}):
         assert client.put(url, json={"version": 0, "official_activity": {**activity, **invalid}}, headers=headers).status_code == 422
-    assert client.put(endpoint(date="2099-01-01"), json={"version": 0, "official_activity": activity}, headers=headers).status_code == 400
-    assert client.put(url, json={"version": 0, "official_activity": activity, "approved_times": {"am_in": "08:00"}}, headers=headers).status_code == 409
-    assert client.put(url, json={"version": 0, "official_activity": activity}, headers=headers).status_code == 200
-    data = b"DEMO001\t2026-11-04 08:00:00\t1\t9\t1\t0\n"
-    assert client.post("/api/imports", files={"file": ("late.dat", data)}, headers=headers).status_code == 200
+    assert client.put(url, json={"version": 0, "official_activity": activity}, headers=headers).status_code == 409
+    with closing(connect()) as con, con:
+        actor=con.execute("SELECT id FROM users WHERE role='admin'").fetchone()[0]
+        con.execute("INSERT INTO attendance_day_reviews(employee_code,attendance_date,official_activity,reviewed_by) VALUES('DEMO001','2026-11-04',?,?)",(json.dumps(activity),actor))
     day = monitor(client)["days"][3]
-    assert day["review"]["official_activity"] == activity
-    assert day["scans"]
+    assert day["official_activity"] == activity
+    assert day["monitoring"]["total_seconds"] == 28800
+    assert not any(day["display_slots"].values())
+    payload={"version":1,"official_activity":{"name":"Year-End Activity"}}
+    assert client.put(url,json={**payload,"approved_times":{"am_in":"08:00"}},headers=headers).status_code == 400
+    result=client.put(url,json={**payload,"approved_times":{"am_in":"08:00","am_out":"12:00","pm_in":"13:00","pm_out":"17:00"}},headers=headers)
+    assert result.status_code==200, result.text
+    day=monitor(client)["days"][3]
+    assert day["display_remark"]=="Year-End Activity"
+    assert all(day["display_slots"].values())
+    assert day["monitoring"]["total_seconds"]==28800
     assert not day.get("official_activity")
-    assert day["display_remark"] == "Official activity conflict"
-    assert day["monitoring"]["total_seconds"] is None
-    assert day["monitoring"]["overtime_seconds"] is None
-    assert not day["official_activity_available"]
-    assert client.put(url, json={"version": 1, "official_activity": None}, headers=headers).status_code == 200
-    assert monitor(client)["days"][3]["scans"]

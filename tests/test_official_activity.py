@@ -1,5 +1,6 @@
 """Official activity credit: real SQLite persistence and source resolution."""
 import datetime as dt
+import json
 import os
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ from pydantic import ValidationError
 from app.attendance import (DayReviewInput, OfficialActivityInput, save_day_review, decorate_days,
                             apply_official_activity, official_activity_conflict)
 from app.db import connect, initialize
+from app.attendance_insights import verified_day
 from app.dtr_sources import present_day
 from app.work_calendar import apply_day, work_plan
 
@@ -35,6 +37,12 @@ class OfficialActivityTests(unittest.TestCase):
     def save(self, version, **fields):
         return save_day_review("QA001", DATE, DayReviewInput(version=version, **fields), self.actor)
 
+    def seed_legacy(self):
+        # Model an already saved record from the retired independent-hours UI.
+        with closing(connect()) as con,con:
+            con.execute("INSERT INTO attendance_day_reviews(employee_code,attendance_date,official_activity,reviewed_by) VALUES('QA001',?,?,?)",
+                        (DATE,json.dumps(ACTIVITY),self.actor))
+
     def resolve(self, scans=(), **extra):
         day={"date":DATE,"day":"Wed","scans":list(scans),"activities":[],"travel_order":False}
         decorate_days("QA001",[day])
@@ -46,7 +54,7 @@ class OfficialActivityTests(unittest.TestCase):
         return day
 
     def test_save_reopen_update_remove_preserves_punch_data_and_audit(self):
-        self.assertEqual(self.save(0, official_activity=ACTIVITY)["version"], 1)
+        self.seed_legacy()
         day=self.resolve()
         self.assertEqual(day["official_activity"],ACTIVITY)
         self.assertEqual(day["review"]["official_activity"],ACTIVITY)
@@ -62,18 +70,17 @@ class OfficialActivityTests(unittest.TestCase):
         self.assertEqual(exc.exception.status_code,409)
         self.save(1)  # Older editor omission does not delete activity.
         self.assertEqual(self.resolve()["official_activity"],ACTIVITY)
-        self.save(2,official_activity={**ACTIVITY,"credited_minutes":390})
-        day=self.resolve()
-        self.assertEqual(day["monitoring"]["total_seconds"],23400)
-        self.assertEqual(day["monitoring"]["undertime_seconds"],5400)
-        self.save(3,official_activity=None)
+        with self.assertRaises(HTTPException):
+            self.save(2,official_activity={**ACTIVITY,"credited_minutes":390})
+        self.assertEqual(self.resolve()["monitoring"]["total_seconds"],28800)
+        self.save(2,official_activity=None)
         day=self.resolve()
         self.assertNotIn("official_activity",day)
         self.assertIsNone(day["review"]["official_activity"])
         self.assertIsNone(day["monitoring"]["total_seconds"])
         with closing(connect()) as con:
             self.assertEqual(con.execute("SELECT COUNT(*) FROM punches").fetchone()[0],0)
-            self.assertEqual(con.execute("SELECT COUNT(*) FROM audit_events WHERE entity='attendance_day'").fetchone()[0],4)
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM audit_events WHERE entity='attendance_day'").fetchone()[0],2)
 
     def test_invalid_inputs_and_no_combined_approved_times(self):
         for invalid in ({"credited_minutes":0},{"credited_minutes":1441},{"name":" "},{"document":""}):
@@ -83,10 +90,12 @@ class OfficialActivityTests(unittest.TestCase):
             self.save(0,official_activity=ACTIVITY,approved_times={"am_in":"08:00"})
         with self.assertRaises(HTTPException):
             save_day_review("QA001","2099-01-01",DayReviewInput(version=0,official_activity=ACTIVITY),self.actor)
-        self.assertEqual(self.save(0,official_activity=ACTIVITY)["version"],1)
+        with self.assertRaises(HTTPException):
+            self.save(0,official_activity=ACTIVITY)
+        self.assertEqual(self.save(0,official_activity={"name":"General Assembly"})["version"],1)
 
     def test_later_scan_or_leave_holds_credit(self):
-        self.save(0,official_activity=ACTIVITY)
+        self.seed_legacy()
         scan={"id":1,"happened_at":DATE+" 08:00:00","activity_type":"","work_label":"","verified_slot":"am_in"}
         for day in (self.resolve(scans=[scan]),self.resolve(leave_status="SICK LEAVE"),
                     self.resolve(solo_parent_leave_records=[{"session":"am"}])):
@@ -106,6 +115,50 @@ class OfficialActivityTests(unittest.TestCase):
         self.save(1,official_activity=None)
         with closing(connect()) as con:
             self.assertEqual(con.execute("SELECT happened_at FROM punches").fetchone()[0],scan["happened_at"])
+
+    def test_timed_activity_normal_calculation_and_legacy_conversion(self):
+        times={"am_in":"08:00","am_out":"12:00","pm_in":"13:00","pm_out":"17:00"}
+        self.seed_legacy()
+        # Merely annotating old credit does not change its hours or create clocks.
+        self.save(1,official_activity={**ACTIVITY,"name":"Year-End Activity"})
+        self.assertEqual(self.resolve()["monitoring"]["total_seconds"],28800)
+        self.assertFalse(any(self.resolve()["display_slots"].values()))
+        with self.assertRaises(HTTPException):
+            self.save(2,official_activity={"name":"Year-End Activity"},approved_times={"am_in":"08:00"})
+        self.save(2,official_activity={"name":"Year-End Activity"},approved_times=times)
+        day=self.resolve()
+        self.assertNotIn("official_activity",day)  # No standalone credit to add.
+        self.assertTrue(verified_day(day))
+        self.assertEqual(day["official_activity_name"],"Year-End Activity")
+        self.assertEqual(day["display_remark"],"Year-End Activity")
+        self.assertEqual(day["monitoring"]["total_seconds"],28800)
+        self.assertEqual(day["monitoring"]["undertime_seconds"],0)
+        self.assertEqual(day["monitoring"]["overtime_seconds"],0)
+        self.assertTrue(all(day["display_slots"].values()))
+        with closing(connect()) as con:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM punches").fetchone()[0],0)
+        # Reopening and updating the actual clocks recalculates normally.
+        self.save(3,official_activity={"name":"Year-End Activity"},approved_times={**times,"pm_out":"16:00"})
+        day=self.resolve()
+        self.assertEqual(day["monitoring"]["total_seconds"],25200)
+        self.assertEqual(day["monitoring"]["undertime_seconds"],3600)
+        self.assertEqual(day["display_remark"],"Year-End Activity")
+        self.save(4,official_activity=None)
+        self.assertEqual(self.resolve()["display_remark"],"Undertime")
+        self.assertEqual(self.resolve()["monitoring"]["total_seconds"],25200)
+
+    def test_new_activity_label_without_times_does_not_grant_credit(self):
+        self.save(0,official_activity={"name":"Special Order"})
+        day=self.resolve()
+        self.assertEqual(day["review"]["official_activity"]["name"],"Special Order")
+        self.assertIn("No entry",day["display_remark"])
+        self.assertIsNone(day["monitoring"]["total_seconds"])
+        self.assertNotIn("official_activity", day)
+        self.save(1,official_activity={"name":"Special Order"},approved_times={"am_in":"08:00","am_out":"12:00","pm_in":"13:00","pm_out":"17:00"})
+        day=self.resolve()
+        self.assertEqual(day["display_remark"],"Special Order")
+        self.assertEqual(day["monitoring"]["total_seconds"],28800)
+        self.assertTrue(all(day["display_slots"].values()))
 
     def test_idempotent_additive_migration(self):
         with closing(connect()) as con,con:

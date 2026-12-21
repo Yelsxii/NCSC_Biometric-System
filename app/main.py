@@ -836,7 +836,7 @@ def review_attendance_day(employee_code: str, date: str, payload: DayReviewInput
     require_csrf(request)
     if not CODE_RE.fullmatch(employee_code):
         raise HTTPException(400, "Choose a valid employee.")
-    if payload.official_activity:
+    if payload.official_activity and payload.official_activity.credited_minutes is not None:
         day_date = valid_day(date)
         person, days, _, _ = _monitor_days(employee_code, day_date, day_date + dt.timedelta(days=1))
         if not person:

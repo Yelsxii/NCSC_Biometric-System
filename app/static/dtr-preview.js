@@ -95,6 +95,7 @@ function dtrPrintRows(data,category,from=1,to=dtrLastDay(data.month)){
       : ['am_in','am_out','pm_in','pm_out'].map(k=>{
         const annotation=[...(notes[k]||[])];
         if(k==='pm_out'&&day.work_plan?.suspended_minutes&&day.work_calendar_remark&&!day.work_offday){annotation.push('WORK SUSPENSION');}
+        if(k==='pm_out'&&day.activity_label&&day.official_activity_name)annotation.push(esc(day.official_activity_name));
         return '<td'+(annotation.length?' class="print-aja-clock-cell"':'')+'><span class="print-regular-clock">'+dtrClock(slots[k],!gip)+'</span>'+annotation.map(note=>'<span class="print-aja-inline-note" data-slot="'+k+'">'+note+'</span>').join('')+'</td>';
       }).join('');
     return '<tr'+(offday?' class="print-offday"':'')+'><td rowspan="'+span+'">'+n+'</td>'+

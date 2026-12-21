@@ -7,18 +7,18 @@
   <title>NCSC | Attendance Records</title>
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/workspace.css?v=employees-277-offset-modal">
-  <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-49-activity">
+  <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-50-activity-clocks">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=85-shared-preview-action">
   <link rel="stylesheet" href="/static/leave-management.css?v=203-shared-adjust">
   <link rel="stylesheet" href="/static/picker-theme.css?v=26-offset-calendar">
-  <script src="/static/dtr-preview.js?v=27-official-activity" defer></script>
+  <script src="/static/dtr-preview.js?v=28-activity-clocks" defer></script>
   <script src="/static/aja-archive-selection.js?v=7-travel-hr" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
   <script src="/static/travel-order-display.js?v=1" defer></script>
   <script src="/static/picker-position.js?v=2-fit-above-below" defer></script>
   <script src="/static/action-feedback.js?v=4-inline-decline" defer></script>
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
-  <script src="/static/app.js?v=employees-166-official-activity" defer></script>
+  <script src="/static/app.js?v=employees-167-activity-clocks" defer></script>
   <link rel="stylesheet" href="/static/work-calendar.css?v=27-shared-refresh">
   <script src="/static/work-calendar.js?v=20-restore-calendar-month" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
@@ -392,18 +392,11 @@
       <div class="app-dialog-head review-minimal-head"><div class="sr-only"><h2 id="day-review-heading">Edit attendance</h2><p id="day-review-context"></p></div><button type="button" class="modal-x review-close" id="close-day-review" aria-label="Close attendance editor"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="app-dialog-body">
         <p id="review-travel-info" class="travel-status hidden"></p>
-        <div id="review-attendance-mode" class="review-attendance-mode hidden" role="group" aria-label="Attendance type">
-          <button type="button" id="review-mode-regular" aria-pressed="true">Regular attendance</button>
-          <button type="button" id="review-mode-official" aria-pressed="false">Official activity</button>
+        <div id="review-official-section" class="review-field-section review-activity-field">
+          <label for="review-official-name">Activity name <span class="review-optional">(optional)</span></label>
+          <input id="review-official-name" maxlength="100" placeholder="e.g. General Assembly, Special Order" autocomplete="off">
+          <p id="review-legacy-activity-hint" class="field-hint hidden"></p>
         </div>
-        <section id="review-official-section" class="review-field-section hidden" aria-label="Official activity">
-          <div class="profile-form-grid review-official-grid">
-            <label class="review-official-wide">Activity name<input id="review-official-name" maxlength="100" placeholder="e.g. General Assembly" autocomplete="off"></label>
-            <label class="review-official-wide">Supporting document<input id="review-official-document" maxlength="100" placeholder="e.g. Office Order, Memorandum, Attendance Sheet" autocomplete="off"></label>
-            <div class="review-official-wide"><h3 class="form-section-title">Authorized working hours</h3><div class="review-credit-fields"><label>Hours<input id="review-official-hours" type="number" min="0" max="24" step="1" placeholder="0"></label><label>Minutes<input id="review-official-minutes" type="number" min="0" max="59" step="1" placeholder="00"></label></div></div>
-          </div>
-          <p class="field-hint">Record only authorized attendance already completed. No biometric time or overtime is created.</p>
-        </section>
         <div id="review-time-section">
         <section class="review-field-section" aria-labelledby="review-regular-label">
         <h3 id="review-regular-label" class="form-section-title">Regular attendance</h3>
