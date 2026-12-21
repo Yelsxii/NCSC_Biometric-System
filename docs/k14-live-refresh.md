@@ -102,12 +102,12 @@ K14_DIRECT_ATTENDANCE_ENABLED=true
 
 The same read-only direct K14 session retrieves roster metadata and, when the
 device transaction count changes, recent raw scans. It also rechecks on a
-60-second schedule and on authorization changes. It never downloads the full
+15-second schedule and on date or authorization changes. It never downloads the full
 logs every second unnecessarily or creates a separate competing website device
 reader. No enrollment, fingerprints, device settings or vendor database are
 modified. Failed log downloads do not prevent valid roster discovery; retry
-downloads after a short pause. Only approved current device IDs and records
-from the running service's current observation window are imported directly.
+downloads after a short pause (an incomplete count snapshot retries on the next cycle). Only approved current device IDs and records
+from the current Manila calendar day, after the authorization and any reused-ID cutoffs, are imported directly even after a restart.
 History remains the vendor source's responsibility. Direct results lack verified
 work codes and remain pending until exact vendor/USB evidence confirms them.
 If the device or Time.Net cannot handle concurrent collection, disable this
@@ -140,3 +140,14 @@ worker/reader error rather than changing the poll interval again. Time.Net's
 own notification window logs its independent transaction downloads, which may
 still be scheduled every five minutes even with a one-second website poll.
 Only a physical K14 test can establish registration and scan arrival latency.
+
+
+The direct attendance frame is committed as soon as the reader returns the
+verified raw log snapshot, even if disconnect is slow. Direct writes use
+SQLite's transaction deduplication rather than waiting on the vendor import
+mutex. A scan can appear in the attendance register and daily remarks with
+its actual timestamp before classification; it is not credited to AM/PM,
+AJA, or overtime until the work code is confirmed. Biometric Management
+shows the latest observed scan and download duration separately from the
+reader's heartbeat. Full-log transfer time and Time.Net's confirmation
+schedule remain dependent on the hardware and vendor software.

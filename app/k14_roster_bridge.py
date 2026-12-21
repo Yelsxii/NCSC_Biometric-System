@@ -33,13 +33,14 @@ def serve(stdin, stdout, read=None):
         try:
             req = json.loads(line)
             with contextlib.redirect_stdout(sys.stderr):
-                result = read(
+                read(
                     req["host"], int(req["port"]), bool(req["udp"]), None,
                     timeout=5, skip_ping=True, snapshot=True,
                     live_options=req["live"],
                     roster_callback=lambda snapshot: emit({"phase": "roster", "snapshot": snapshot}),
+                    attendance_callback=lambda live: emit({"phase": "attendance", "live": live}),
                 )
-            emit({"phase": "done", "live": result.get("live")})
+            emit({"phase": "done"})
         except Exception as exc:
             # pyzk may emit employee data in diagnostic messages. Only the
             # exception class is sent, and stderr stays out of app logs.
@@ -120,7 +121,7 @@ class RosterBridge:
         self.usable = True
 
     def exchange(self, python, host, port, udp, options, *, timeout=12):
-        """Yield the roster immediately, then the final attendance frame.
+        """Yield the roster and attendance immediately, then session completion.
 
         The website owns serialization with its roster lock. A request that
         times out, fails or is abandoned closes the bridge before retry.
@@ -135,7 +136,7 @@ class RosterBridge:
                 proc.stdin.flush()
             except (OSError,ValueError) as exc:
                 raise ReaderFailure("Device reader could not accept a request.") from exc
-            seen_roster = False
+            seen_roster = seen_attendance = False
             while True:
                 try:
                     frame = inbox.get(timeout=max(0,deadline-time.monotonic()))
@@ -147,7 +148,10 @@ class RosterBridge:
                 if phase == "roster" and not seen_roster:
                     seen_roster = True
                     yield frame
-                elif phase == "done" and seen_roster:
+                elif phase == "attendance" and seen_roster and not seen_attendance and options is not None:
+                    seen_attendance = True
+                    yield frame
+                elif phase == "done" and seen_roster and (options is None or seen_attendance):
                     completed = True
                     yield frame
                     return

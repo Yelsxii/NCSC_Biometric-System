@@ -38,7 +38,9 @@
     set('bio-last',sync.last_success_at||'—');set('bio-roster-last',sync.roster_last_success_at||'Not recorded');
     const timing=readTime?'Last roster read: '+readTime+(cycleTime?'. Device cycle: '+cycleTime:'')+'. ':'';
     const note=sync.roster_error?(sync.roster_error_reason||'Device roster read failed.')+' Retrying automatically.':sync.roster_direct&&!rosterRunning?'The direct roster worker is not running. Check the website configuration and restart.':direct&&sync.direct_attendance_error?'Direct attendance retrying. Time.Net imports remain active.':sync.last_error?'Attendance source needs attention. See diagnostics.':direct?'Direct scans await work-code confirmation from Time.Net.':'Time.Net collection frequency determines when confirmed scans arrive.';
-    set('bio-status-note',timing+note);
+    const scanTiming=direct&&sync.direct_attendance_last_download_ms!=null?'Last scan download: '+(Number(sync.direct_attendance_last_download_ms)/1000).toFixed(2)+' s. ':'';
+    const latestScan=direct&&sync.direct_attendance_last_observed_scan?'Latest device scan: '+sync.direct_attendance_last_observed_scan+'. ':'';
+    set('bio-status-note',timing+scanTiming+latestScan+note);
     const pending=data.pending_registrations||[], host=node('biometric-pending');
     setHtmlIfChanged(host,pending.length?pending.map(p=>'<div class="biometric-person" role="listitem"><div class="register-identity"><span class="name-avatar" aria-hidden="true">'+esc(registerInitials(p.display_name||p.employee_code))+'</span><div><strong>'+esc(p.display_name||'Unverified name')+'</strong><small>Biometric ID: '+esc(p.employee_code)+'</small></div></div>'+ (session?.role==='admin'?'<button class="button outline" data-bio-profile="'+esc(p.employee_code)+'" type="button">Review</button>':'<span class="biometric-badge">Pending</span>')+'</div>').join(''):'<div class="biometric-empty">No new registrations.</div>');
     node('biometric-pending-count').hidden=!(data.pending_registration_count>pending.length);

@@ -19,9 +19,11 @@ class RosterBridgeTests(unittest.TestCase):
         def read(*args,**kwargs):
             kwargs["roster_callback"]({"ids":["20"],"rows":[["20","Test Person"]],"complete":True})
             self.assertEqual(json.loads(wire.getvalue())["phase"],"roster")
+            kwargs["attendance_callback"]({"error":False,"rows":[]})
+            self.assertEqual([json.loads(line)["phase"] for line in wire.getvalue().splitlines()],["roster","attendance"])
             return {"live":{"error":False,"rows":[]}}
         serve(io.StringIO(json.dumps(request)+"\n"),wire,read=read)
-        self.assertEqual([json.loads(line)["phase"] for line in wire.getvalue().splitlines()],["roster","done"])
+        self.assertEqual([json.loads(line)["phase"] for line in wire.getvalue().splitlines()],["roster","attendance","done"])
 
     def test_child_reused_and_recovered_after_slow_attendance(self):
         fake_source = '''
@@ -33,7 +35,8 @@ class ZK:
     def connect(self):
         return self
     def disconnect(self):
-        pass
+        if self.host.endswith(".4"):
+            time.sleep(10)
     def get_users(self):
         self.users=1
         self.records=1
@@ -58,6 +61,14 @@ class ZK:
                 options={"allowed":["20"],"since":"2026-12-21 00:00:00","force":True}
                 frames=bridge.exchange(sys.executable,"192.168.1.3",4370,False,options,timeout=.4)
                 self.assertEqual(next(frames)["phase"],"roster")
+                with self.assertRaises(ReaderFailure):
+                    next(frames)
+                self.assertIsNone(bridge.process)
+                frames=bridge.exchange(sys.executable,"192.168.1.4",4370,False,options,timeout=.4)
+                self.assertEqual(next(frames)["phase"],"roster")
+                observation=next(frames)
+                self.assertEqual(observation["phase"],"attendance")
+                self.assertEqual(observation["live"]["rows"],[["20","2026-12-21 09:00:00","1","0"]])
                 with self.assertRaises(ReaderFailure):
                     next(frames)
                 self.assertIsNone(bridge.process)

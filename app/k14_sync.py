@@ -44,6 +44,7 @@ DEFAULT_INTERVAL_SECONDS = 1
 DEFAULT_ROSTER_INTERVAL_SECONDS = 1
 DEFAULT_DEVICE_POLL_SECONDS = 5
 FULL_RECHECK_SECONDS = 30
+LIVE_RECHECK_SECONDS = 15
 REQUIRED_COLUMNS = (
     "device_ip",
     "employee_id",
@@ -301,10 +302,9 @@ def direct_attendance_enabled() -> bool:
 
 def _live_options():
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).replace(tzinfo=None, microsecond=0)
-    if _LIVE_DEVICE["since"] is None:
-        # Do not replay old logs using a possibly reused internal device UID.
-        _LIVE_DEVICE["since"] = (now - dt.timedelta(seconds=3)).isoformat(sep=" ")
-    since = max(_LIVE_DEVICE["since"], now.date().isoformat() + " 00:00:00")
+    # Recover today's eligible scans even after a service restart. Authorization
+    # and reused-ID boundaries are checked again inside the write transaction.
+    since = now.date().isoformat() + " 00:00:00"
     with closing(connect()) as con:
         allowed = sorted(authorized_ids(con))
         cutoffs = {r["employee_code"]:r["allowed_from"] for r in con.execute(
@@ -314,8 +314,9 @@ def _live_options():
     return {"since": since, "allowed": allowed, "cutoffs": cutoffs,
             "previous_count": _LIVE_DEVICE["count"],
             "defer": time.monotonic() < _LIVE_DEVICE.get("retry_after",0),
-            "force": (last_full is None or time.monotonic() - last_full >= 60
-                      or allowed != _LIVE_DEVICE["authorized"])}
+            "force": (last_full is None or time.monotonic() - last_full >= LIVE_RECHECK_SECONDS
+                      or since != _LIVE_DEVICE["since"]
+                      or (allowed, cutoffs) != _LIVE_DEVICE["authorized"])}
 
 
 def _import_live_observation(host, live, options):
@@ -323,7 +324,8 @@ def _import_live_observation(host, live, options):
     if isinstance(live,dict) and live.get("deferred") is True:
         return
     if not isinstance(live, dict) or live.get("error") is not False:
-        _LIVE_DEVICE.update(last_error=True,retry_after=time.monotonic()+5)
+        delay = 0 if isinstance(live, dict) and live.get("retry_fast") is True else 5
+        _LIVE_DEVICE.update(last_error=True,retry_after=time.monotonic()+delay)
         return
     count, rows = live.get("count"), live.get("rows")
     if type(count) is not int or not 0 <= count <= 100000 or not isinstance(rows, list) or len(rows) > 100000:
@@ -343,12 +345,17 @@ def _import_live_observation(host, live, options):
                 continue
             prepared.append(dict(device_ip=host,employee_id=code,punch_time_local=stamp,
                                  device_status=status,device_punch_type=state,received_at_utc=received))
+        started = time.monotonic()
         if prepared:
-            # Share the attendance import lock with the vendor import, but not the
-            # physical-device request. The website transaction deduplicates both.
-            with _LOCK:
-                write_website(prepared, None, _stamp(), "K14 live device sync", live=True)
-        _LIVE_DEVICE.update(count=count,last_full=time.monotonic(),authorized=options["allowed"])
+            # SQLite serializes writes and rechecks authorization and deduplication.
+            # Do not wait for the vendor's external database read or sync mutex.
+            report = write_website(prepared, None, _stamp(), "K14 live device sync", live=True)
+            if report["latest_observed_scan"]:
+                _LIVE_DEVICE["last_observed_scan"] = max(_LIVE_DEVICE.get("last_observed_scan") or "", report["latest_observed_scan"])
+        _LIVE_DEVICE.update(count=count, last_full=time.monotonic(), since=options["since"],
+                            authorized=(options["allowed"], options.get("cutoffs", {})),
+                            last_download_ms=live.get("read_ms"),
+                            last_commit_ms=round((time.monotonic()-started)*1000))
     elif live.get("read") is not False or count != _LIVE_DEVICE["count"]:
         _LIVE_DEVICE["last_error"] = True
         return
@@ -404,7 +411,7 @@ def _read_direct_roster() -> int:
     started = time.monotonic()
     options = _live_options() if direct_attendance_enabled() else None
     changed = None
-    live = None
+    live_received = False
     # The child emits one verified roster frame before any full-log read.
     # Commit that frame while the device session is still running; do not
     # wait for download completion or the subprocess to exit.
@@ -417,23 +424,24 @@ def _read_direct_roster() -> int:
                     changed = _publish_roster(frame["snapshot"],cfg.host,excluded)
                     _ROSTER_STATUS.update(last_success_at=_stamp(),last_error=False,error_reason="",
                                           last_read_ms=round((time.monotonic()-started)*1000))
-                elif frame["phase"] == "done":
-                    live = frame.get("live")
+                elif frame["phase"] == "attendance" and options is not None:
+                    live_received = True
+                    try:
+                        _import_live_observation(cfg.host, frame.get("live"), options)
+                    except (ValueError, sqlite3.Error, OSError, RuntimeError):
+                        _LIVE_DEVICE.update(last_error=True,retry_after=time.monotonic()+5)
     except (ReaderFailure, OSError, subprocess.SubprocessError):
         if changed is None:
             raise
         # A successful roster read cannot become a failed one just because
         # the additional scan download or disconnect timed out afterward.
-        if options is not None:
+        if options is not None and not live_received:
             _LIVE_DEVICE.update(last_error=True,retry_after=time.monotonic()+5)
         return changed
     if changed is None:
         raise ReaderFailure("Device reader returned no roster.")
-    if options is not None:
-        try:
-            _import_live_observation(cfg.host,live,options)
-        except (ValueError,sqlite3.Error,OSError,RuntimeError):
-            _LIVE_DEVICE.update(last_error=True,retry_after=time.monotonic()+5)
+    if options is not None and not live_received:
+        _LIVE_DEVICE.update(last_error=True,retry_after=time.monotonic()+5)
     return changed
 
 
@@ -640,7 +648,9 @@ def write_website(rows: list[sqlite3.Row], actor_id: int | None, started: str, s
                   discovered_names: list[sqlite3.Row] | None = None, *, live: bool = False) -> dict:
     host = settings().host
     inserted = already = skipped = 0
-    with connect() as con:
+    latest_observed = None
+    touched = set()
+    with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         allowed = authorized_ids(con)
         boundaries = import_boundaries(con)
@@ -680,6 +690,13 @@ def write_website(rows: list[sqlite3.Row], actor_id: int | None, started: str, s
                        VALUES(?,?,?,?,?,?,?, 'matched_existing_timestamp')""",
                     (device_ip, employee_id, happened, status, punch_type, received, existing["id"]),
                 )
+                if live:
+                    # Time.Net may have arrived first. Detect disagreement now,
+                    # rather than showing a confirmed slot until its next poll.
+                    con.execute("""UPDATE bionet_attendance_evidence SET conflict=1
+                                   WHERE punch_id=? AND workstate<>? AND conflict=0""",
+                                (existing["id"], punch_type))
+                    latest_observed = max(latest_observed or happened, happened)
                 already += 1
                 continue
             if batch_id is None:
@@ -720,6 +737,9 @@ def write_website(rows: list[sqlite3.Row], actor_id: int | None, started: str, s
                 punch_id = cur.lastrowid
                 reason = "inserted"
                 inserted += 1
+                touched.add(employee_id)
+            if live:
+                latest_observed = max(latest_observed or happened, happened)
             con.execute(
                 """INSERT INTO k14_sync_events
                    (device_ip,employee_id,punch_time_local,device_status,device_punch_type,
@@ -737,10 +757,17 @@ def write_website(rows: list[sqlite3.Row], actor_id: int | None, started: str, s
                     "INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?,?,?,?,?)",
                     (actor_id, "import", "k14_sync", batch_id, f"{inserted} new connector records"),
                 )
-        register_scan_metadata(con)
+        if live:
+            # Raw SDK observations have no work code; register only new IDs,
+            # rather than scanning every historical punch on each download.
+            con.executemany("INSERT OR IGNORE INTO employees(employee_code) VALUES(?)",
+                            [(code,) for code in touched])
+        else:
+            register_scan_metadata(con)
         names_updated = import_device_names(con, device_names or [], host, allowed)
         discovered = import_discovered_roster(con, discovered_names or [], host)
-        finished = _record_run(
+        # A repeated count/recheck must not flood sync history with identical rows.
+        finished = _stamp() if live and latest_observed is None else _record_run(
             con, started, "success", source_name, len(rows), inserted, already, skipped, "", actor_id,
         )
     return {
@@ -751,6 +778,7 @@ def write_website(rows: list[sqlite3.Row], actor_id: int | None, started: str, s
         "records_skipped": skipped,
         "names_updated": names_updated,
         "roster_discovered": discovered,
+        "latest_observed_scan": latest_observed,
         "error_message": "",
         "finished_at": finished,
     }
@@ -879,6 +907,9 @@ def status_view(include_errors: bool) -> dict:
         "direct_attendance_enabled": direct_attendance_enabled(),
         "direct_attendance_last_success": _LIVE_DEVICE["last_success_at"],
         "direct_attendance_error": _LIVE_DEVICE["last_error"],
+        "direct_attendance_last_observed_scan": _LIVE_DEVICE.get("last_observed_scan"),
+        "direct_attendance_last_download_ms": _LIVE_DEVICE.get("last_download_ms"),
+        "direct_attendance_last_commit_ms": _LIVE_DEVICE.get("last_commit_ms"),
         "in_progress": _LOCK.locked(),
         **availability,
         "total_imported": total,

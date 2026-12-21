@@ -252,8 +252,10 @@ def save_profile(code: str, payload: ProfileFields, actor: int, creating: bool) 
             )
         con.execute(
             "INSERT INTO k14_authorizations(employee_code,sync_authorized,updated_by) VALUES(?,?,?) "
-            "ON CONFLICT(employee_code) DO UPDATE SET sync_authorized=excluded.sync_authorized,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP",
-            (code, int(payload.sync_authorized), actor),
+            "ON CONFLICT(employee_code) DO UPDATE SET sync_authorized=excluded.sync_authorized,updated_by=excluded.updated_by,"
+            "updated_at=CASE WHEN ? OR k14_authorizations.sync_authorized<>excluded.sync_authorized "
+            "THEN CURRENT_TIMESTAMP ELSE k14_authorizations.updated_at END",
+            (code, int(payload.sync_authorized), actor, int(creating)),
         )
         if 'internship' in payload.model_fields_set:
             save_internship(con, code, payload.internship, actor)

@@ -27,7 +27,7 @@ def read_attendance(host: str, port: int, use_udp: bool, allowed: frozenset[str]
         logs = conn.get_attendance() or []
         selected = []
         for log in logs:
-            code = str(log.user_id).strip()
+            code = str(getattr(log, "user_id", "")).strip()
             if code in allowed:
                 selected.append((code, log.timestamp.strftime("%Y-%m-%d %H:%M:%S"),
                                  str(getattr(log, "status", "")), str(getattr(log, "punch", ""))))
@@ -43,7 +43,7 @@ def read_attendance(host: str, port: int, use_udp: bool, allowed: frozenset[str]
 def read_device_names(host: str, port: int, use_udp: bool,
                       allowed: frozenset[str] | None, *, timeout: int = 20,
                       skip_ping: bool = False, snapshot: bool = False,
-                      live_options: dict | None = None, roster_callback=None) -> list[tuple[str, str]] | dict:
+                      live_options: dict | None = None, roster_callback=None, attendance_callback=None) -> list[tuple[str, str]] | dict:
     """Read K14 user ID and display name only; do not retain cards, passwords or templates.
 
     By default names are limited to approved staff. Passing None is reserved
@@ -101,7 +101,11 @@ def read_device_names(host: str, port: int, use_udp: bool,
             if roster_callback is not None:
                 roster_callback(result)
             if live_options is not None:
+                started = time.monotonic()
                 result["live"] = _read_recent_attendance(conn, result, live_options)
+                result["live"]["read_ms"] = round((time.monotonic() - started) * 1000)
+                if attendance_callback is not None:
+                    attendance_callback(result["live"])
             return result
         return rows
     finally:
@@ -117,7 +121,7 @@ def _read_recent_attendance(conn, roster, options):
     """Count-gated raw observation; never infer a work code from SDK data.
 
     The full log is read only when its counter changes or a bounded rescan is
-    requested. Only the current service window and already-authorized IDs
+    requested. Only the current day and already-authorized IDs
     present in the verified roster can be emitted.
     """
     count = getattr(conn, "records", None)
@@ -135,18 +139,21 @@ def _read_recent_attendance(conn, roster, options):
         count = getattr(conn, "records", None)
         if (type(count) is not int or not 0 <= count <= 100000
                 or not isinstance(logs, (tuple, list)) or len(logs) != count):
-            return failure
+            return {**failure, "retry_fast": True}
         allowed = set(options["allowed"]) & set(roster["ids"])
         since = options["since"]
         rows = []
         for log in logs:
-            code = str(log.user_id).strip()
+            code = str(getattr(log, "user_id", "")).strip()
             if code not in allowed:
                 continue
-            stamp = log.timestamp.strftime("%Y-%m-%d %H:%M:%S")
+            timestamp = getattr(log, "timestamp", None)
+            if not isinstance(timestamp, datetime):
+                continue
+            stamp = timestamp.strftime("%Y-%m-%d %H:%M:%S")
             if stamp < max(since, options.get("cutoffs",{}).get(code,"")):
                 continue
-            status, punch = str(log.status), str(log.punch)
+            status, punch = str(getattr(log, "status", "")), str(getattr(log, "punch", ""))
             if not status.isascii() or not status.isdigit() or not punch.isascii() or not punch.isdigit():
                 continue
             rows.append((code, stamp, status, punch))
