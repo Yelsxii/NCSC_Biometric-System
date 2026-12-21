@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.db import connect
+from app import remote_attendance as remote
 from app.filing_void import Kind, VoidRequestInput, request_void, void_state
 from app.filing_cancellation import request_metadata, sweep_filing_cancellations
 from app.leave_management import LeaveInput, LeaveArchiveInput, LeaveCancelInput, list_leaves, get_leave, submit_leave, cancel_leave, withdraw_leave_cancellation, quote_leave, set_leave_archive, allowed_leave_types, paternity_working_month
@@ -207,6 +208,30 @@ def employee_logout(request: Request, user=Depends(employee_user)):
     check_csrf(request)
     request.session.clear()
     return {"ok": True}
+
+@router.get("/ojt")
+def ojt_home():
+    return FileResponse(ROOT / "ojt.html", headers={"Cache-Control":"no-store"})
+
+@router.get("/api/employee-portal/wfh")
+def employee_wfh(response: Response, user=Depends(employee_user)):
+    response.headers["Cache-Control"]="no-store"
+    return remote.status(user)
+
+@router.post("/api/employee-portal/wfh/requests")
+def employee_wfh_request(payload: remote.RequestInput, request: Request, user=Depends(employee_user)):
+    check_csrf(request)
+    return remote.file_request(user,payload)
+
+@router.post("/api/employee-portal/wfh/requests/{identifier}/cancel")
+def employee_wfh_cancel(identifier: int, request: Request, user=Depends(employee_user)):
+    check_csrf(request)
+    return remote.cancel(user,identifier)
+
+@router.post("/api/employee-portal/wfh/punch")
+def employee_wfh_punch(payload: remote.PunchInput, request: Request, user=Depends(employee_user)):
+    check_csrf(request)
+    return remote.punch(user,payload)
 
 def _render_pdf_images(pdf, scale=2.5):
     # Lock before looking up the cache: concurrent views of the same PDF

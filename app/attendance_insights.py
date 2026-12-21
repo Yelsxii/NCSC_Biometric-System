@@ -167,14 +167,21 @@ def overtime_summary(code, start, end, include_days=False):
 def verified_day(day):
     """No credit for future/ambiguous/official activity or incomplete punches."""
     m = day.get("monitoring", {})
+    plan = day.get("work_plan", {})
+    slots = day.get("display_slots", {})
+    # Calendar-authorized half days require only the pairs in the remaining
+    # duty sessions. WFH requires authenticated remote or explicit HR evidence.
+    calendar_complete = m.get("undertime_origin") == "work_calendar" and bool(plan.get("suspended_minutes") or plan.get("modified"))
+    remote_verified = bool(plan.get("wfh") and any(v and v.get("origin") in ("remote","hr_approved") for v in slots.values())
+                           and day.get("work_calendar_remark") in ("Work from home","Work from home with partial suspension"))
     return bool(not day.get("official_activity") and not day.get("is_future") and m.get("complete")
                 and isinstance(m.get("total_seconds"), int) and m["total_seconds"] > 0
                 and not day.get("source_conflicts") and not day.get("remark_issues")
                 and not day.get("travel_order") and not day.get("leave_status")
                 and not day.get("documented_status") and not day.get("aja_periods")
-                and not m.get("aja_review") and not day.get("work_plan", {}).get("wfh")
+                and not m.get("aja_review") and (not plan.get("wfh") or remote_verified)
                 and (all(day.get("display_slots", {}).get(k) for k in SLOTS)
-                     or (day.get("is_weekend") or day.get("calendar",{}).get("holiday_name"))))
+                     or calendar_complete or (day.get("is_weekend") or day.get("calendar",{}).get("holiday_name"))))
 
 
 def internship_settings(con, code):

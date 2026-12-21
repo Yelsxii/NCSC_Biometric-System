@@ -161,7 +161,7 @@ def resolve_day(day, manual):
     candidates = {}
     # Legacy imports retain their existing placement behavior. Current office
     # K14 punches without verified states must not be guessed from scan order.
-    if not history and not day['is_future'] and distinct and not any(x.get('k14_state_pending') for x in ordinary):
+    if not history and not day['is_future'] and distinct and not any(x.get('k14_state_pending') or x.get('source')=='remote' for x in ordinary):
         if len(ordinary)==4:
             clocks = [x['happened_at'][11:19] for x in ordinary]
             if clocks[0]<'12:00:00' and clocks[1]<='13:00:00' and clocks[2]>='12:00:00':
@@ -181,6 +181,8 @@ def resolve_day(day, manual):
         if len(unused)==1:
             observed['pm_out']=unused[0]
     display, conflicts, differences = {}, [], []
+    if any(x.get('source')=='remote' for x in ordinary) and any(x.get('source')!='remote' for x in ordinary):
+        conflicts.append('remote_biometric_conflict')
     if reconciliation_conflict:
         conflicts.append('reconciliation_evidence_missing')
     superseded_ids = set()
@@ -204,7 +206,7 @@ def resolve_day(day, manual):
                 'origin':'manual_sheet','placement':'reviewed_source_preference','source_row':manual['row'],'source_sheet':manual['sheet']}
                 if sheet_times.get(key) else None)
         elif event:
-            display[key] = {**event,'origin':'reviewed' if reviewed else 'biometric', 'placement':'reviewed' if reviewed else 'observed'}
+            display[key] = {**event,'origin':'reviewed' if reviewed else 'remote' if event.get('source')=='remote' else 'biometric', 'placement':'reviewed' if reviewed else 'observed'}
             if not reviewed and sheet_times.get(key) and event['happened_at'][11:16]!=sheet_times[key][:5]:
                 # A matched biometric entry wins over a stale sheet value.
                 # Preserve the discrepancy as source evidence, not a blocking conflict.
@@ -216,6 +218,8 @@ def resolve_day(day, manual):
             display[key] = None
     day['display_slots'] = display
     day['historical_suggestions'] = historical_sequence_suggestions(day, manual, display)
+    if any(x.get('source')=='remote' for x in ordinary) and any(v and v.get('origin')=='manual_sheet' for v in display.values()):
+        conflicts.append('remote_manual_conflict')
     day['source_conflicts'] = conflicts
     day['source_differences'] = differences
     display_ids = {x['id'] for x in display.values() if x and x.get('id')}
@@ -440,6 +444,10 @@ def present_day(day):
                    if bool(slots[a]) != bool(slots[b]) for k in (a,b) if not slots[k]]
     issues = []
     conflicts = day.get("source_conflicts", [])
+    if "remote_manual_conflict" in conflicts:
+        issues.append("Remote and manual entries for review")
+    if "remote_biometric_conflict" in conflicts:
+        issues.append("Remote and biometric entries for review")
     if "order" in conflicts:
         issues.append("Invalid time sequence")
     if "unplaced_biometric" in conflicts or status == "Needs time review":

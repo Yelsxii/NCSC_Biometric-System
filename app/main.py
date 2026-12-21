@@ -49,6 +49,7 @@ from app.attendance import (DayReviewInput, CalendarInput, decorate_days, save_d
                             apply_official_activity, official_activity_conflict, valid_day)
 from app.activity_mapping import activity_pairs, dtr_aja_periods
 from app.dtr_sources import present_day
+from app import remote_attendance as remote
 from app.work_calendar import ArrangementInput, EndArrangementInput, calendar_data, save_arrangement, end_arrangement, load_rules, work_plan, anomaly_dates, apply_day
 from app.holiday_sync import start_holiday_sync, stop_holiday_sync, request_holiday_sync, review_candidate
 from app.live_attendance import live_status
@@ -810,6 +811,16 @@ def _monitor_days(employee_code: str, start: dt.date, end: dt.date):
                 scan["historical_slot"] = slot
         apply_evidence(con, scans)
         reconcile_workcodes(con, scans)
+        remote_slots = {r["punch_id"]:r["slot"] for r in con.execute(
+            "SELECT punch_id,slot FROM remote_attendance_events WHERE employee_code=? AND attendance_date>=? AND attendance_date<?",
+            (employee_code,start.isoformat(),end.isoformat()))}
+        for scan in scans:
+            if scan["source"]=="remote" and scan["id"] in remote_slots:
+                scan.update(verified_slot=remote_slots[scan["id"]],work_label="Remote attendance",activity_type=None)
+                if scan.get("bionet_evidence") or scan["id"] in links:
+                    scan["work_code_conflict"]=True
+                elif not scan.get("work_code_conflict"):
+                    scan["work_code_pending"]=False
         employee = con.execute(
             "SELECT e.display_name,e.name_source,e.department,ep.employment_type,ep.position,"
             "ep.first_name,ep.middle_name,ep.last_name,ep.suffix FROM employees e "
@@ -890,7 +901,15 @@ def update_attendance_calendar(date: str, payload: CalendarInput, request: Reque
 
 @app.get("/api/work-calendar")
 def get_work_calendar(month: str | None = None, user: dict = Depends(require_admin)):
-    return calendar_data(month)
+    data = calendar_data(month)
+    with closing(connect()) as con:
+        data["wfh_requests"] = remote.requests(con)
+    return data
+
+@app.post("/api/work-calendar/wfh-requests/{identifier}/review")
+def review_wfh_request(identifier: int, payload: remote.ReviewInput, request: Request, user: dict = Depends(require_admin)):
+    require_csrf(request)
+    return remote.review(identifier,payload,user["id"])
 
 
 @app.post("/api/work-calendar/holidays/check")

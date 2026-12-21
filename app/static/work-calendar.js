@@ -217,7 +217,7 @@ function renderArrangements(){
     const state=arrangementState(r,stamp),card=document.createElement("article"),head=document.createElement("div"),name=document.createElement("strong"),pill=document.createElement("span"),period=document.createElement("div"),dates=document.createElement("strong"),length=document.createElement("small"),meta=document.createElement("div"),coverage=document.createElement("span"),ref=document.createElement("details"),summary=document.createElement("summary"),reference=document.createElement("p");
     card.className="wc-order-card";head.className="wc-order-head";name.textContent=labels[r.kind]||"Work arrangement";pill.className="wc-status";pill.dataset.state=state;pill.textContent=state;head.append(name,pill);
     const range=arrangementPeriod(r);period.className="wc-order-period";dates.textContent=range.period;length.textContent=range.duration;period.append(dates,length);
-    meta.className="wc-order-meta";coverage.textContent=r.employees.length?r.employees.length+" selected employees":"All employees";meta.append(coverage);
+    meta.className="wc-order-meta";coverage.textContent=r.employees.length?r.employees.length+" selected employees":"All employees";meta.append(coverage);if(r.suspension_coverage==="am"||r.suspension_coverage==="pm"){const sessionLabel=document.createElement("span");sessionLabel.textContent=r.suspension_coverage==="am"?"Half day (AM)":"Half day (PM)";meta.append(sessionLabel);}
     if(state==="Active"){const end=document.createElement("button");end.className="wc-end-action";end.type="button";end.textContent="End arrangement";end.addEventListener("click",()=>confirmEnd(r));meta.append(end);}
     ref.className="wc-order-reference";summary.textContent="Official reference";reference.textContent=r.reference;ref.append(summary,reference);
     if(r.remarks){const note=document.createElement("p");note.textContent=r.remarks;ref.append(note);}
@@ -225,8 +225,32 @@ function renderArrangements(){
   }
   more.hidden=visible.length<=3;more.setAttribute("aria-expanded",String(arrangementsExpanded));more.textContent=arrangementsExpanded?"Show less":"View all";more.setAttribute("aria-label",arrangementsExpanded?"Show fewer arrangements":"View all "+visible.length+" arrangements");
 }
+function renderWfhRequests(){
+  const root=q("wc-wfh-requests");if(!root)return;
+  root.replaceChildren();
+  const rows=data.wfh_requests||[];
+  if(!rows.length){const p=document.createElement("p");p.className="wc-holiday-empty";p.textContent="No work-from-home requests.";root.append(p);return;}
+  for(const r of rows){
+    const card=document.createElement("article");card.className="wc-surface";card.style.padding="12px";
+    const title=document.createElement("strong");title.textContent=r.display_name;
+    const period=document.createElement("p");period.textContent=displayDay(r.start_date)+(r.start_date===r.end_date?"":" – "+displayDay(r.end_date));
+    const reason=document.createElement("p");reason.textContent=r.reason;reason.style.overflowWrap="anywhere";
+    const status=document.createElement("p");status.textContent={pending:"Pending approval",approved:"Approved",declined:"Declined",cancelled:"Withdrawn"}[r.status]||r.status;
+    card.append(title,period,reason,status);
+    if(r.status==="pending"){
+      const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
+      for(const [action,label] of [["declined","Decline"],["approved","Approve"]]){
+        const button=document.createElement("button");button.type="button";button.className="button "+(action==="approved"?"primary":"outline");button.textContent=label;
+        button.onclick=async()=>{if(!window.confirm(label+" this work-from-home request?"))return;for(const b of actions.children)b.disabled=true;
+          try{await api("/api/work-calendar/wfh-requests/"+r.id+"/review",{method:"POST",body:JSON.stringify({action})});toast("Request "+action+".");await load();}
+          catch(e){toast(e.message,true);for(const b of actions.children)b.disabled=false;}
+        };actions.append(button);
+      }card.append(actions);
+    }root.append(card);
+  }
+}
 function render(){
-  renderHolidays();renderMonth();renderArrangements();
+  renderWfhRequests();renderHolidays();renderMonth();renderArrangements();
   const gaps=data.anomalies.length;
 
   q("wc-gap-summary").textContent=gaps?"Working dates without biometric records":"No recent monitored dates flagged.";
@@ -259,7 +283,7 @@ function syncCoverageLayout(){
   }
 }
 function sync(){
-  const f=form.elements,k=f.kind.value,susp=k==="suspension",schedule=k==="schedule",until=f.open_ended.checked,full=f.full_day.value==="true";
+  const f=form.elements,k=f.kind.value,susp=k==="suspension",schedule=k==="schedule",until=f.open_ended.checked,mode=f.full_day.value,full=mode!=="false";
   const period=q("wc-period-fields"),coverage=q("wc-suspension-fields");
   const changed=period.classList.contains("is-open-ended")!==until;
   const animateCoverage=changed&&susp&&!coverage.hidden&&coverage.getClientRects().length>0&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -281,15 +305,16 @@ function sync(){
   q("wc-scope-count").textContent=selected+" selected";
   let msg="";
   if(susp&&!full&&f.start_time.value){
-    if(until||f.end_date.value>f.start_date.value){msg="Continuous suspension from the specified start until resumption.";}
+    if(until||f.end_date.value>f.start_date.value){msg="Continuous suspension from the specified start until the end.";}
     else if(f.end_time.value){
       const a=timeMinute(f.start_time.value),b=timeMinute(f.end_time.value);
       const exc=Math.max(0,Math.min(720,b)-Math.max(480,a))+Math.max(0,Math.min(1020,b)-Math.max(780,a));
       msg=b>a?"Standard 8–5 schedule: "+duration(exc)+" excused; "+duration(480-exc)+" required.":"End time must be later than start time.";
     }
-  }else if(susp)msg="Actual biometric records are retained.";
+  }else if(susp&&(mode==="am"||mode==="pm"))msg=(mode==="am"?"Morning":"Afternoon")+" session suspended; the other session remains required.";
+  else if(susp)msg="Actual attendance records are retained.";
   else if(schedule){const [a,b,c,d]=["work_start","break_start","break_end","work_end"].map(n=>timeMinute(f[n].value));if(a<b&&b<=c&&c<d)msg=duration((b-a)+(d-c))+" scheduled per selected working day.";}
-  else msg="Alternative attendance evidence requires HR verification.";
+  else msg="Authorized personnel can record remote attendance.";
   q("wc-preview").textContent=msg;
   q("wc-summary-kind").textContent=labels[k]||"—";
   q("wc-summary-period").textContent=f.start_date.value?displayDay(f.start_date.value)+(until?" – Until further notice":f.end_date.value&&f.end_date.value!==f.start_date.value?" – "+displayDay(f.end_date.value):""):"—";
@@ -298,7 +323,7 @@ function sync(){
   q("wc-summary-end").textContent=until?"Until further notice":f.end_date.value?displayDay(f.end_date.value):"—";
   const span=f.start_date.value&&f.end_date.value?Math.round((new Date(f.end_date.value+"T00:00:00Z")-new Date(f.start_date.value+"T00:00:00Z"))/86400000)+1:0;
   q("wc-summary-duration").textContent=until?"Open-ended":span>0?span+" calendar day"+(span===1?"":"s"):"—";
-  q("wc-summary-mode").textContent=susp?(full?"Full-day suspension":"Specific time"):schedule?"Modified working hours":"Alternative work arrangement";
+  q("wc-summary-mode").textContent=susp?(mode==="am"?"Half day (AM)":mode==="pm"?"Half day (PM)":full?"Full-day suspension":"Specific time"):schedule?"Modified working hours":"Alternative work arrangement";
   q("wc-summary-weekdays").hidden=susp;
   const dayNames=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
   q("wc-summary-weekday-list").replaceChildren(...[...form.querySelectorAll("[name=weekday]:checked")].map(input=>{const chip=document.createElement("span");chip.textContent=dayNames[Number(input.value)];return chip;}));
@@ -338,7 +363,7 @@ function open(day=today()){
   q("wc-department").value="";q("wc-employee-search").value="";filterEmployees();
   q("wc-end-fields").hidden=true;q("wc-create-fields").hidden=false;q("wc-dialog-title").textContent="New work arrangement";q("wc-save").textContent="Save arrangement";error("");sync();showFiling();
 }
-function confirmEnd(r){if(busy||session?.role!=="admin")return;owner=session;ending=r;q("wc-create-fields").hidden=true;q("wc-end-fields").hidden=false;q("wc-end-confirm").textContent=r.kind==="suspension"?"Record the actual date and time work resumed. Earlier suspension coverage is retained.":"Choose the first day the regular arrangement resumes. Earlier effective dates are retained.";form.elements.resume_date.value=today();form.elements.resume_time.value=data.now.slice(11,16);form.elements.resume_reference.value="";q("wc-resume-time-field").hidden=r.kind!=="suspension";q("wc-dialog-title").textContent="End arrangement";q("wc-save").textContent="Confirm end";q("wc-filing-back").hidden=true;q("wc-close").hidden=false;error("");dialog.showModal();}
+function confirmEnd(r){if(busy||session?.role!=="admin")return;owner=session;ending=r;q("wc-create-fields").hidden=true;q("wc-end-fields").hidden=false;q("wc-end-confirm").textContent=r.kind==="suspension"?"Enter the date and time the suspension ends. Earlier coverage is retained.":"Choose the first day outside this arrangement. Earlier effective dates are retained.";form.elements.resume_date.value=today();form.elements.resume_time.value=data.now.slice(11,16);form.elements.resume_reference.value="";q("wc-resume-time-field").hidden=r.kind!=="suspension";q("wc-dialog-title").textContent="End arrangement";q("wc-save").textContent="Confirm end";q("wc-filing-back").hidden=true;q("wc-close").hidden=false;error("");dialog.showModal();}
 form.addEventListener("input",sync);form.addEventListener("change",sync);
 function filterEmployees(){
   const department=q("wc-department").value,query=q("wc-employee-search").value.trim().toLocaleLowerCase();
@@ -381,10 +406,10 @@ form.addEventListener("submit",async e=>{
     if(f.scope.value==="selected"&&!employees.length){error("Select at least one covered employee.");return;}
     const weekdays=f.kind.value==="suspension"?[0,1,2,3,4]:[...form.querySelectorAll("[name=weekday]:checked")].map(x=>Number(x.value));
     if(!weekdays.length){error("Select at least one working day.");return;}
-    payload={kind:f.kind.value,start_date:f.start_date.value,end_date:f.open_ended.checked?null:f.end_date.value,start_time:f.start_time.value,end_time:f.end_time.value,full_day:f.full_day.value==="true",employees,weekdays,work_start:f.work_start.value,break_start:f.break_start.value,break_end:f.break_end.value,work_end:f.work_end.value,reference:f.reference.value.trim(),remarks:f.remarks.value.trim()};
+    payload={kind:f.kind.value,start_date:f.start_date.value,end_date:f.open_ended.checked?null:f.end_date.value,start_time:f.start_time.value,end_time:f.end_time.value,full_day:f.full_day.value!=="false",suspension_coverage:f.kind.value==="suspension"?({"true":"full","false":"specific","am":"am","pm":"pm"}[f.full_day.value]):null,employees,weekdays,work_start:f.work_start.value,break_start:f.break_start.value,break_end:f.break_end.value,work_end:f.work_end.value,reference:f.reference.value.trim(),remarks:f.remarks.value.trim()};
     if(!payload.reference){error("Enter the official order or announcement reference.");return;}
   }
-  else{payload={effective_date:f.resume_date.value,effective_time:ending.kind==="suspension"?f.resume_time.value:"00:00",reference:f.resume_reference.value.trim()};if(!payload.effective_date||!payload.effective_time||!payload.reference){error("Enter the effective resumption date, time and official reference.");return;}}
+  else{payload={effective_date:f.resume_date.value,effective_time:ending.kind==="suspension"?f.resume_time.value:"00:00",reference:f.resume_reference.value.trim()};if(!payload.effective_date||!payload.effective_time||!payload.reference){error("Enter the end date, time and official reference.");return;}}
   busy=true;q("wc-save").disabled=true;q("wc-cancel").disabled=true;q("wc-close").disabled=true;q("wc-filing-back").disabled=true;error("");
   try{await api(ending?"/api/work-calendar/"+ending.id+"/end":"/api/work-calendar",{method:"POST",body:JSON.stringify(payload)});if(owner===session){closeFiling();toast(ending?"Work arrangement ended.":"Work arrangement saved.");registerReady=false;await load();}}
   catch(e){if(owner===session)error(e.message)}

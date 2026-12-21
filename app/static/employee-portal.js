@@ -539,7 +539,9 @@ function selectPage(page){
   if(group)employeeExpandedGroups.add(group);
   employeeOpenFlyout='';
   renderEmployeeDocumentGroups();
-  $('section-name').textContent=page==='filings'?'My AJA Filings':page==='travel-history'?'My Travel Orders':page==='travel'?'Travel Order':page==='leave'?'Leave Management':page==='leave-history'?'My Leave Applications':'AJA / Official Business';
+  $('section-name').textContent=page==='wfh'?'Work from home':page==='filings'?'My AJA Filings':page==='travel-history'?'My Travel Orders':page==='travel'?'Travel Order':page==='leave'?'Leave Management':page==='leave-history'?'My Leave Applications':'AJA / Official Business';
+  if(page==='wfh')window.NcscRemoteAttendance?.mount($('remote-wfh-root'),call);
+  else window.NcscRemoteAttendance?.clear($('remote-wfh-root'));
   if(page==='travel')updateTravelSummary();
   if(page==='travel-history')void loadTravelHistory();
   window.NcscLeave?.enter(page);

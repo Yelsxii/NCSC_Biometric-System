@@ -55,6 +55,7 @@ class ArrangementInput(BaseModel):
     start_time: str = Field(default="00:00",pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
     end_time: str = Field(default="23:59",pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
     full_day: bool = True
+    suspension_coverage: Literal["full","am","pm","specific"] | None = None
     employees: list[str] = Field(default_factory=list,max_length=300)
     weekdays: list[int] = Field(default_factory=lambda:[0,1,2,3,4],min_length=1,max_length=7)
     work_start: str = Field(default="08:00",pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
@@ -72,6 +73,8 @@ class ArrangementInput(BaseModel):
             raise ValueError("Choose valid working days.")
         if self.kind=="schedule" and not self.work_start<self.break_start<=self.break_end<self.work_end:
             raise ValueError("Work and break times must follow chronological order.")
+        if self.kind=="suspension" and self.suspension_coverage is not None:
+            self.full_day = self.suspension_coverage != "specific"
         if self.kind=="suspension" and not self.full_day and self.end_date==self.start_date and self.start_time>=self.end_time:
             raise ValueError("Suspension end must be later than its start.")
         return self
@@ -123,14 +126,14 @@ def end_arrangement(identifier,payload,actor):
         if not row:
             raise HTTPException(404,"Arrangement not found.")
         if not 2000<=payload.effective_date.year<=2100:
-            raise HTTPException(422,"Choose a valid resumption date.")
+            raise HTTPException(422,"Choose a valid end date.")
         if row["kind"]=="suspension":
             end = datetime.combine(payload.effective_date,time.fromisoformat(payload.effective_time))
         else:
             end = datetime.combine(payload.effective_date,time.min)
         stamp = end.isoformat(sep=" ")
         if stamp<=row["start_at"]:
-            raise HTTPException(422,"Resumption must be after the original start.")
+            raise HTTPException(422,"The end must be after the original start.")
         if row["end_at"] and row["end_at"]<=stamp:
             raise HTTPException(409,"The new end must be earlier than the existing end.")
         con.execute("UPDATE work_arrangements SET end_at=? WHERE id=?",(stamp,identifier))
@@ -157,7 +160,12 @@ def work_plan(rules,code,day,holiday=False):
             lo = max(0,int((datetime.fromisoformat(r["start_at"])-day_start).total_seconds()//60))
             hi = min(1440,int((datetime.fromisoformat(r["end_at"])-day_start).total_seconds()//60)) if r["end_at"] else 1440
             if lo<hi:
-                suspended.append((lo,hi))
+                coverage = r["config"].get("suspension_coverage")
+                if coverage in ("am","pm"):
+                    session = scheduled[:1] if coverage=="am" else scheduled[1:]
+                    suspended.extend(intersection(session, [(lo,hi)]))
+                else:
+                    suspended.append((lo,hi))
     suspended = intersection(scheduled,suspended)
     required = subtract_ranges(scheduled,suspended)
     # WFH changes the location/evidence of required work, not the duty calendar.
@@ -234,7 +242,7 @@ def calendar_month_view(con, first, end):
         "arrangements": [
             {"id": r["id"], "kind": r["kind"], "start_at": r["start_at"],
              "end_at": r["end_at"], "reference": r["reference"],
-             "employee_count": len(r["codes"])}
+             "employee_count": len(r["codes"]), "suspension_coverage":r["config"].get("suspension_coverage")}
             for r in rules
         ],
     }
@@ -244,7 +252,7 @@ def calendar_data(month=None):
     today = now_local().date()
     first, end = month_bounds(month, today)
     with closing(connect()) as con:
-        rows = [dict(r)|{"employees":json.loads(r["employee_codes"])} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,reference,remarks FROM work_arrangements ORDER BY start_at DESC,id DESC LIMIT 250")]
+        rows = [dict(r)|{"employees":json.loads(r["employee_codes"]),"suspension_coverage":json.loads(r["configuration"]).get("suspension_coverage")} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,configuration,reference,remarks FROM work_arrangements ORDER BY start_at DESC,id DESC LIMIT 250")]
         employees = [dict(r) for r in con.execute("SELECT employee_code,display_name,department FROM employees ORDER BY display_name")]
         anomalies = sorted(anomaly_dates(con,(today-timedelta(days=14)).isoformat(),(today+timedelta(days=1)).isoformat()),reverse=True)
         from app.holiday_sync import status_view
@@ -278,16 +286,22 @@ def apply_day(day,plan,anomaly=False):
     if plan["rules"] and (plan["modified"] or plan["suspended_minutes"] or plan["wfh"]):
         if not plan["required_minutes"] and (plan["suspended_minutes"] or plan["modified"]):
             label = "Work suspended" if plan["suspended_minutes"] else "Scheduled rest day"
-            metrics.update(undertime_seconds=None,overtime_seconds=None,undertime_origin="not_applicable")
+            metrics.update(undertime_seconds=None,overtime_seconds=None,undertime_origin="not_applicable",complete=False,total_seconds=None)
             day["work_offday"] = True
         elif day.get("travel_order") or day.get("leave_status") or day.get("documented_status") or day.get("aja_periods"):
             # Existing official activities retain their evidence; overlapping
             # arrangements need HR review rather than inferred payable hours.
             metrics.update(undertime_seconds=None,overtime_seconds=None,undertime_origin="work_calendar_review")
             label = "Work arrangement for review"
-        elif plan["wfh"]:
+        elif plan["wfh"] and not any(v and v.get("origin") in ("remote","hr_approved") for v in day.get("display_slots",{}).values()):
             label = "WFH for verification"
             metrics.update(undertime_seconds=None,overtime_seconds=None,undertime_origin="work_calendar_review")
+        elif plan["wfh"] and not plan["modified"] and not plan["suspended_minutes"]:
+            if metrics.get("complete") and not day.get("source_conflicts") and not day.get("remark_issues"):
+                label = "Work from home"
+            else:
+                label = "WFH for verification"
+                metrics.update(undertime_seconds=None,overtime_seconds=None,undertime_origin="work_calendar_review")
         else:
             slots = day.get("display_slots",{})
             pairs = []
@@ -303,9 +317,15 @@ def apply_day(day,plan,anomaly=False):
             # ongoing workday. Explicit reviewed undertime still needs a new
             # review when a later calendar order changes required hours.
             closed = day["date"]<now_local().date().isoformat() or minute(now_local().strftime("%H:%M"))>=max(b for a,b in plan["required"])
-            trustworthy = closed and not day.get("source_conflicts") and not day.get("remark_issues") and bool(pairs)
-            if trustworthy and (deficit==0 or all(slots.get(k) for k in ("am_in","am_out","pm_in","pm_out"))):
-                metrics.update(undertime_seconds=deficit*60,undertime_origin="work_calendar",overtime_seconds=None)
+            expected = [(a,b) for (a,b), session in zip((("am_in","am_out"),("pm_in","pm_out")),plan["scheduled"]) if intersection([session],plan["required"])]
+            complete = bool(expected) and all(slots.get(a) and slots.get(b) and slots[a]["happened_at"] < slots[b]["happened_at"] for a,b in expected)
+            extra = any(slots.get(k) for pair in (("am_in","am_out"),("pm_in","pm_out")) if pair not in expected for k in pair)
+            trustworthy = not day.get("source_conflicts") and not day.get("remark_issues") and complete and not extra
+            if trustworthy:
+                metrics.update(total_seconds=coverage*60,complete=True,metrics_origin="work_calendar",undertime_seconds=deficit*60 if closed else None,undertime_origin="work_calendar",overtime_seconds=None)
+                day["missing_entries"] = []
+                if plan["wfh"]:
+                    label = "Work from home with partial suspension" if plan["suspended_minutes"] else "Work from home"
             else:
                 metrics.update(undertime_seconds=None,undertime_origin="work_calendar_review",overtime_seconds=None)
                 label += " (for review)"

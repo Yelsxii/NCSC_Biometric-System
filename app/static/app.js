@@ -1305,11 +1305,11 @@ function slotCell(day,key){
   }
   const origin=event?.origin||(day.slots[key]?'reviewed':'biometric');
   const tone=day.tone==='holiday'?'holiday':
-    event?(day.monitoring?.remarks==='Future entry'&&event.happened_at>manilaClock()?'neutral':origin==='manual_sheet'?'sheet':(origin==='reviewed'||origin==='hr_approved')?'entry':'provisional'):
+    event?(day.monitoring?.remarks==='Future entry'&&event.happened_at>manilaClock()?'neutral':origin==='manual_sheet'?'sheet':(origin==='reviewed'||origin==='hr_approved'||origin==='remote')?'entry':'provisional'):
       (day.is_future||day.is_weekend?'neutral':'missing');
   const label=origin==='manual_sheet'?'Sheet':origin==='reviewed'?'HR':'Bio';
-  const hint=event?event.happened_at.slice(11)+' · '+(origin==='manual_sheet'?'Manual DTR source':origin==='reviewed'?'Reviewed selection':origin==='hr_approved'?'HR-approved adjustment':'Original biometric time; observed AM/PM placement')+
-    (event.verified_slot?' · Device state: '+event.verified_slot.replace('_',' ').toUpperCase():'')+
+  const hint=event?event.happened_at.slice(11)+' · '+(origin==='manual_sheet'?'Manual DTR source':origin==='reviewed'?'Reviewed selection':origin==='hr_approved'?'HR-approved adjustment':origin==='remote'?'Remote attendance recorded through the employee portal':'Original biometric time; observed AM/PM placement')+
+    (event.verified_slot&&origin!=='remote'?' · Device state: '+event.verified_slot.replace('_',' ').toUpperCase():'')+
     (event.work_code_conflict?' · Work code conflict':event.work_code_pending?' · Work code awaiting synchronization':event.work_code!==undefined&&event.work_code!==''?' · Work code '+event.work_code:event.k14_state_pending?' · Work code not yet available':''):'No entry';
   const aja=embeddedAja(day,key);
   const ajaHint=aja.length?'Regular clock retained; attendance period includes AJA '+aja.map(p=>p.out.time.slice(0,5)+'–'+p.in.time.slice(0,5)).join(' · '):'';

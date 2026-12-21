@@ -550,6 +550,30 @@ CREATE TABLE IF NOT EXISTS work_arrangements (
  CHECK(end_at IS NULL OR end_at>start_at)
 );
 CREATE INDEX IF NOT EXISTS idx_work_arrangements_period ON work_arrangements(start_at,end_at);
+CREATE TABLE IF NOT EXISTS wfh_requests (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ employee_code TEXT NOT NULL REFERENCES employees(employee_code) ON DELETE CASCADE,
+ account_id INTEGER REFERENCES employee_portal_accounts(id) ON DELETE SET NULL,
+ start_date TEXT NOT NULL,
+ end_date TEXT NOT NULL,
+ reason TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','declined','cancelled')),
+ arrangement_id INTEGER REFERENCES work_arrangements(id) ON DELETE SET NULL,
+ reviewed_by INTEGER REFERENCES users(id),
+ review_note TEXT NOT NULL DEFAULT '',
+ reviewed_at TEXT,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_wfh_request_employee ON wfh_requests(employee_code,start_date,end_date);
+CREATE TABLE IF NOT EXISTS remote_attendance_events (
+ punch_id INTEGER PRIMARY KEY REFERENCES punches(id) ON DELETE CASCADE,
+ employee_code TEXT NOT NULL REFERENCES employees(employee_code) ON DELETE CASCADE,
+ account_id INTEGER REFERENCES employee_portal_accounts(id) ON DELETE SET NULL,
+ arrangement_id INTEGER REFERENCES work_arrangements(id) ON DELETE SET NULL,
+ attendance_date TEXT NOT NULL,
+ slot TEXT NOT NULL CHECK(slot IN ('am_in','am_out','pm_in','pm_out')),
+ UNIQUE(employee_code,attendance_date,slot)
+);
 CREATE TABLE IF NOT EXISTS attendance_calendar (
  attendance_date TEXT PRIMARY KEY,
  holiday_name TEXT NOT NULL DEFAULT '',

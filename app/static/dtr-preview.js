@@ -94,7 +94,11 @@ function dtrPrintRows(data,category,from=1,to=dtrLastDay(data.month)){
       ? '<td>'+dtrClock(slots.am_in,!gip)+'</td><td>'+dtrClock(slots.am_out,!gip)+'</td><td colspan="2" class="print-aja-coverage">AJA '+dtrAjaClock(coverage.out)+'-'+dtrAjaClock(coverage.in)+'</td>'
       : ['am_in','am_out','pm_in','pm_out'].map(k=>{
         const annotation=[...(notes[k]||[])];
-        if(k==='pm_out'&&day.work_plan?.suspended_minutes&&day.work_calendar_remark&&!day.work_offday){annotation.push('WORK SUSPENSION');}
+        if(day.work_plan?.suspended_minutes&&day.work_calendar_remark&&!day.work_offday){
+          const session=day.work_plan.scheduled?.[k.startsWith('am')?0:1];
+          const overlaps=session&&day.work_plan.suspended?.some(([a,b])=>Math.max(a,session[0])<Math.min(b,session[1]));
+          if(k.endsWith('_out')&&overlaps)annotation.push('WORK SUSPENSION');
+        }
         if(k==='pm_out'&&day.activity_label&&day.official_activity_name)annotation.push(esc(day.official_activity_name));
         return '<td'+(annotation.length?' class="print-aja-clock-cell"':'')+'><span class="print-regular-clock">'+dtrClock(slots[k],!gip)+'</span>'+annotation.map(note=>'<span class="print-aja-inline-note" data-slot="'+k+'">'+note+'</span>').join('')+'</td>';
       }).join('');
