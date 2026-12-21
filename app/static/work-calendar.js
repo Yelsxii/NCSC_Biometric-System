@@ -33,8 +33,8 @@ function renderOfficeHolidays(dates){
     const d=new Date(entry.day+"T00:00:00Z"),row=document.createElement("div"),tile=document.createElement("span"),month=document.createElement("small"),day=document.createElement("strong"),copy=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");
     row.className="wc-office-holiday-row";tile.className="wc-office-date";
     month.textContent=new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short"}).format(d);
-    day.textContent=d.getUTCDate();tile.append(month,day);tile.setAttribute("aria-label",displayDay(entry.day));
-    name.textContent=entry.name;meta.textContent=new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",weekday:"long"}).format(d)+", "+d.getUTCFullYear()+" · "+entry.origin;
+    day.textContent=d.getUTCDate();tile.append(month,day);tile.setAttribute("aria-hidden","true");
+    name.textContent=entry.name;meta.textContent=new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",weekday:"long",month:"long",day:"numeric",year:"numeric"}).format(d);
     copy.className="wc-office-holiday-copy";copy.append(name,meta);row.append(tile,copy);holder.append(row);
   }
   more.hidden=dates.length<=4;
@@ -75,7 +75,8 @@ function renderHolidays(){
       const source=document.createElement("div");source.className="wc-holiday-source-row";source.append(holidaySource(record.source_url,record.proclamation));
       if(record.official_url)source.append(holidaySource(record.official_url,"Official listing"));
       const days=Object.entries(record.dates||{}).sort(([a],[b])=>a.localeCompare(b));
-      const dateList=document.createElement("p");dateList.textContent=days.map(([day,name])=>day+" — "+name).join(" · ");
+      const dateList=document.createElement("div");
+      for(const [day,name] of days){const line=document.createElement("p");line.textContent=displayDay(day)+": "+name;dateList.append(line);}
       const actions=document.createElement("div");actions.className="wc-holiday-actions";
       const makeButton=(label,action)=>{const b=document.createElement("button");b.type="button";b.className="button outline";b.textContent=label;b.disabled=holidayBusy;b.addEventListener("click",()=>holidayConfirm(record,action,item,actions));return b;};
       if(days.length&&days.every(([day])=>day>today()))actions.append(makeButton("Apply to office calendar","apply"));
@@ -139,10 +140,10 @@ async function checkHolidays(){
 }
 function eventsForDay(day){
   const monthly=data?.monthly||{},events=[];
-  for(const h of monthly.holidays||[])if(h.day===day)events.push({kind:"holiday",title:h.name,note:h.origin});
+  for(const h of monthly.holidays||[])if(h.day===day)events.push({kind:"holiday",title:h.name});
   const start=day+" 00:00:00",end=new Date(new Date(day+"T00:00:00Z").getTime()+86400000).toISOString().slice(0,10)+" 00:00:00";
   for(const r of monthly.arrangements||[])if(r.start_at<end&&(!r.end_at||r.end_at>start)){
-    events.push({kind:"arrangement",title:labels[r.kind]||"Work arrangement",note:(r.employee_count?r.employee_count+" selected employees":"All employees")+" · "+r.reference});
+    events.push({kind:"arrangement",title:labels[r.kind]||"Work arrangement",note:(r.employee_count?r.employee_count+" selected employees":"All employees")+(r.reference?" ("+r.reference+")":"")});
   }
   if((data?.anomalies||[]).includes(day))events.push({kind:"gap",title:"Biometric records for verification",note:"Missing entries alone do not establish absence."});
   return events;
@@ -154,7 +155,7 @@ function renderDay(){
   if(!events.length){const p=document.createElement("p");p.textContent="No recorded holiday, arrangement period or recent attendance flag.";holder.append(p);}
   for(const event of events){
     const row=document.createElement("div"),dot=document.createElement("i"),copy=document.createElement("div"),title=document.createElement("strong"),note=document.createElement("small");
-    row.className="wc-day-event";dot.dataset.kind=event.kind;title.textContent=event.title;note.textContent=event.note;copy.append(title,note);row.append(dot,copy);holder.append(row);
+    row.className="wc-day-event";dot.dataset.kind=event.kind;title.textContent=event.title;copy.append(title);if(event.note){note.textContent=event.note;copy.append(note);}row.append(dot,copy);holder.append(row);
   }
 }
 function renderMonth(){

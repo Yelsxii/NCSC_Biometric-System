@@ -624,3 +624,30 @@
 @media(prefers-reduced-motion:reduce){
   .workspace #wc-filing-panel #leave-date-picker{transition:none;transform:none}
 }
+
+/* Reflow against the actual content width (including the sidebar), not the
+   browser width. Keep the shorter status cards together at medium sizes. */
+#work-calendar-panel{container:work-calendar / inline-size}
+#work-calendar-panel .wc-dashboard{grid-template-columns:minmax(0,1.85fr) minmax(285px,1fr)}
+#work-calendar-panel .wc-side{display:flex;flex-direction:column;align-items:stretch}
+#work-calendar-panel .wc-side>.wc-surface{min-width:0}
+#work-calendar-panel .wc-section-head{flex-wrap:wrap}
+#work-calendar-panel .wc-side .wc-card-identity{flex:1 1 155px}
+#work-calendar-panel .wc-side .wc-section-head>:is(.wc-header-link,.wc-header-actions){margin-left:auto}
+#work-calendar-panel .wc-header-actions:not(:has(>button:not([hidden]))){display:none}
+#work-calendar-panel .wc-actions{flex-wrap:wrap;max-width:100%}
+#work-calendar-panel .wc-office-holiday-copy>small{overflow-wrap:anywhere}
+#work-calendar-panel .wc-sync-meta dd{min-width:0;overflow-wrap:anywhere}
+@container work-calendar (max-width:900px){
+ #work-calendar-panel .wc-dashboard{grid-template-columns:minmax(0,1fr);gap:10px}
+ #work-calendar-panel .wc-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:max-content 1fr;grid-template-areas:"review upcoming" "updates upcoming";align-items:start}
+ #work-calendar-panel .wc-review-card{grid-area:review}
+ #work-calendar-panel .wc-holiday-card{grid-area:updates}
+ #work-calendar-panel .wc-upcoming-card{grid-area:upcoming}
+}
+@container work-calendar (max-width:610px){
+ #work-calendar-panel .wc-side{display:flex;flex-direction:column;align-items:stretch}
+ #work-calendar-panel .wc-side>.wc-surface{width:100%}
+ #work-calendar-panel .wc-dashboard{gap:10px}
+ #work-calendar-panel .wc-month-grid{grid-auto-rows:34px}
+}
