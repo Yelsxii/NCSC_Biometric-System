@@ -33,8 +33,8 @@ function renderOfficeHolidays(dates){
     const d=new Date(entry.day+"T00:00:00Z"),row=document.createElement("div"),tile=document.createElement("span"),month=document.createElement("small"),day=document.createElement("strong"),copy=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");
     row.className="wc-office-holiday-row";tile.className="wc-office-date";
     month.textContent=new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",month:"short"}).format(d);
-    day.textContent=d.getUTCDate();tile.append(month,day);tile.setAttribute("aria-hidden","true");
-    name.textContent=entry.name;meta.textContent=new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",weekday:"long",month:"long",day:"numeric",year:"numeric"}).format(d);
+    day.textContent=d.getUTCDate();tile.append(month,day);tile.setAttribute("role","img");tile.setAttribute("aria-label",displayDay(entry.day));
+    name.textContent=entry.name;meta.textContent=new Intl.DateTimeFormat("en-PH",{timeZone:"UTC",weekday:"long"}).format(d);
     copy.className="wc-office-holiday-copy";copy.append(name,meta);row.append(tile,copy);holder.append(row);
   }
   more.hidden=dates.length<=4;

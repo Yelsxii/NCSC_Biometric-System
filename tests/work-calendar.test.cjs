@@ -31,18 +31,19 @@ function harness(){
   vm.runInContext(source,context);
   return {q,dates,payload,load:()=>context.window.NcscWorkCalendar.load()};
 }
-test('holiday list shows formal full dates without redundant source labels, including the next year',async()=>{
+test('holiday list shows weekday only beside month and day, preserving accessible dates across years',async()=>{
   const h=harness();
   await h.load();
   const list=h.q('wc-office-holidays'),more=h.q('wc-holiday-more');
   const summaries=()=>list.children.map(row=>row.children[1].children.map(el=>el.textContent));
-  assert.deepEqual(summaries()[0],['Christmas Eve','Thursday, December 24, 2026']);
+  assert.deepEqual(summaries()[0],['Christmas Eve','Thursday']);
   assert.equal(list.children.length,4);
   assert.equal(more.hidden,false);
   more.click();
   assert.equal(list.children.length,5);
-  assert.deepEqual(summaries()[4],['New Year’s Day','Friday, January 1, 2027']);
-  assert.equal(list.children[4].children[0].attributes['aria-hidden'],'true');
+  assert.deepEqual(summaries()[4],['New Year’s Day','Friday']);
+  assert.equal(list.children[4].children[0].attributes['role'],'img');
+  assert.equal(list.children[4].children[0].attributes['aria-label'],'Jan 1, 2027');
   assert.equal(more.textContent,'Show less');
   more.click();
   assert.equal(list.children.length,4);
