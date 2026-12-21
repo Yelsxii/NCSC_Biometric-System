@@ -1,5 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id);
+const ojtEntry=location.pathname.replace(/\/$/,"")==="/ojt";
+if(ojtEntry){document.body.classList.add("ojt-entry");document.title="NCSC | OJT Work from Home";$("login-heading").textContent="OJT Work from Home";}
+
 let account=null, ajaExportReady=false, epoch=0, zoom=1, fit=true, previewPages=[], previewIndex=0;
 let busyFiling=false, historyVersion=0, activeReference='', previewFiling=null, filingHistoryKey='', filingRefreshPending=false;
 // Archive selection reads completionBusy during its initial synchronous sync.
@@ -161,11 +164,19 @@ function updateSummary(){
   let count=Number(dates.length>0);
   const dateValues=$('summary-dates');
   const labels=dates.length?(committedDateMode==='range'?[rangeLabel(dates[0],dates.at(-1))]:dates.map(d=>dateLabel(d,true))):[];
-  dateValues.replaceChildren();
-  if(!labels.length){
-    const empty=document.createElement('span');empty.className='aja-ticket-date-empty';empty.textContent='—';dateValues.append(empty);
-  }else for(const label of labels){
-    const chip=document.createElement('span');chip.className='aja-ticket-date-chip';chip.textContent=label;dateValues.append(chip);
+  const signature=JSON.stringify(labels);
+  if(dateValues.dataset.dateSignature!==signature||!dateValues.children.length){
+    dateValues.dataset.dateSignature=signature;
+    let expanded=false;
+    const renderDates=()=>{
+      dateValues.replaceChildren();
+      if(!labels.length){const empty=document.createElement("span");empty.className="aja-ticket-date-empty";empty.textContent="—";dateValues.append(empty);return;}
+      for(const label of expanded?labels:labels.slice(0,3)){
+        const chip=document.createElement("span");chip.className="aja-ticket-date-chip";chip.textContent=label;dateValues.append(chip);
+      }
+      if(labels.length>3){const more=document.createElement("button");more.type="button";more.className="aja-ticket-date-chip leave-date-more";more.textContent=expanded?"Show less":"+"+(labels.length-3)+" more";more.setAttribute("aria-expanded",String(expanded));more.onclick=()=>{expanded=!expanded;renderDates();dateValues.querySelector(".leave-date-more")?.focus({preventScroll:true});};dateValues.append(more);}
+    };
+    renderDates();
   }
   for(const key of ['origin','destination','purpose']){
     const value=String(values[key]||'').trim();
@@ -519,6 +530,7 @@ function setEmployeeDocumentGroup(group,open=true){
   renderEmployeeDocumentGroups();
 }
 function selectPage(page){
+  if(ojtEntry&&!["wfh","wfh-file","wfh-history"].includes(page))page="wfh-file";
   const canFileLeave=!!account?.allowed_leave_types?.length;
   const canReadLeave=canFileLeave||!!account?.has_leave_history;
   const leaveGroup=document.querySelector('#workspace [data-doc-group="leave"]');
@@ -539,9 +551,8 @@ function selectPage(page){
   if(group)employeeExpandedGroups.add(group);
   employeeOpenFlyout='';
   renderEmployeeDocumentGroups();
-  $('section-name').textContent=page==='wfh'?'Work from home':page==='filings'?'My AJA Filings':page==='travel-history'?'My Travel Orders':page==='travel'?'Travel Order':page==='leave'?'Leave Management':page==='leave-history'?'My Leave Applications':'AJA / Official Business';
-  if(page==='wfh')window.NcscRemoteAttendance?.mount($('remote-wfh-root'),call);
-  else window.NcscRemoteAttendance?.clear($('remote-wfh-root'));
+  $('section-name').textContent=page==='wfh'?'Remote attendance':page==='wfh-file'?'File Work from Home':page==='wfh-history'?'My WFH Filings':page==='filings'?'My AJA Filings':page==='travel-history'?'My Travel Orders':page==='travel'?'Travel Order':page==='leave'?'Leave Management':page==='leave-history'?'My Leave Applications':'AJA / Official Business';
+  window.NcscWfhFilings?.enterEmployee(page,call,account,selectPage,historyMessage);
   if(page==='travel')updateTravelSummary();
   if(page==='travel-history')void loadTravelHistory();
   window.NcscLeave?.enter(page);
@@ -1272,9 +1283,11 @@ $('aja-preview-cancel').addEventListener('click',async()=>{
   finally{feedback.reset();resetPreviewCancellation(button);filingActionBusy=false;for(const [node,state] of disabled)node.disabled=state;}
 });
 function show(user){
+  if(ojtEntry&&user&&user.employment_type!=="OJT"){location.replace("/employee");return;}
+  window.NcscWfhFilings?.resetEmployee();
   window.NcscLeave?.reset();
-  employeeExpandedGroups.clear();employeeExpandedGroups.add('aja');employeeOpenFlyout='';
-  clearPreview();if($('aja-completion-dialog').open)$('aja-completion-dialog').close();completionContext=null;account=user;cachedFilings=null;employeeAjaBulkRestoring=false;$('employee-aja-search').value='';syncAjaStatusFilter($('employee-aja-status-filter'),[],filingStatusLabel);employeeAjaFilterControl?.refresh();showArchivedFilings=false;updateArchiveNavigation();historyVersion++;filingRefreshPending=false;lastFilingRefreshError='';clearFilingToast();historyEmpty('No filings yet.');selectPage('activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
+  employeeExpandedGroups.clear();employeeExpandedGroups.add(ojtEntry?'wfh':'aja');employeeOpenFlyout='';
+  clearPreview();if($('aja-completion-dialog').open)$('aja-completion-dialog').close();completionContext=null;account=user;cachedFilings=null;employeeAjaBulkRestoring=false;$('employee-aja-search').value='';syncAjaStatusFilter($('employee-aja-status-filter'),[],filingStatusLabel);employeeAjaFilterControl?.refresh();showArchivedFilings=false;updateArchiveNavigation();historyVersion++;filingRefreshPending=false;lastFilingRefreshError='';clearFilingToast();historyEmpty('No filings yet.');selectPage(ojtEntry?'wfh-file':'activities');$('login-view').classList.toggle('hidden',!!user);$('workspace').classList.toggle('hidden',!user);
   if($('travel-draft-dialog').open)$('travel-draft-dialog').close();travelForm.reset();$('travel-draft-details').replaceChildren();resetTravelHistory();
   $('aja-form').reset();identity();updateTravelSummary();
   setError('aja-error','');updateFileButton();

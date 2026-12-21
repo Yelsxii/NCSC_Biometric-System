@@ -297,7 +297,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function enhanceDates(customInputs=null,scrollContainer=null){
     const menu=$("leave-date-picker");
     if(!menu||typeof menu.showPopover!=="function")return null;
-    const inputs=customInputs||[form.elements.start_date,form.elements.end_date,$("leave-paternity-date"),$("leave-paternity-maternity-end"),$("leave-calamity-date")],triggers=new Map();
+    const inputs=customInputs||[form.elements.start_date,form.elements.end_date,$("leave-paternity-date"),$("leave-paternity-maternity-end"),$("leave-calamity-date"),$("wfh-start-date"),$("wfh-end-date")].filter(Boolean),triggers=new Map();
     const menuHome=menu.parentNode,menuNext=menu.nextSibling;
     const currentDay=localReportDay;
     let active=null,draft="",month=new Date(currentDay().slice(0,7)+"-01T00:00:00Z");
@@ -404,7 +404,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
       if(!active||value&&!allowed(value))return;
       const input=active;input.value=value;close(true);
       // Do not retain an end date that becomes invalid after moving From.
-      if(!customInputs&&input.name==="start_date"&&value&&form.elements.end_date.value&&(form.elements.end_date.value<value||(["Mandatory/Forced Leave","Special Privilege Leave","Wellness Leave","Solo Parent Leave","Special Emergency (Calamity) Leave"].includes(form.elements.leave_type.value)&&form.elements.end_date.value.slice(0,4)!==value.slice(0,4)))){
+      if(!customInputs&&input===form.elements.start_date&&value&&form.elements.end_date.value&&(form.elements.end_date.value<value||(["Mandatory/Forced Leave","Special Privilege Leave","Wellness Leave","Solo Parent Leave","Special Emergency (Calamity) Leave"].includes(form.elements.leave_type.value)&&form.elements.end_date.value.slice(0,4)!==value.slice(0,4)))){
         form.elements.end_date.value="";
       }
       refresh();
@@ -431,6 +431,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(customInputs&&inputs.some(input=>input.id.startsWith("offset-"))){
       $("offset-dialog")?.querySelector(".app-dialog-body")?.addEventListener("scroll",()=>{if(active?.id.startsWith("offset-")&&isOpen())place();},{passive:true});
     }
+    $("wfh-form")?.querySelector(".aja-form-body")?.addEventListener("scroll",()=>{if(active?.id.startsWith("wfh-")&&isOpen())place();},{passive:true});
     refresh();return {refresh,close};
   }
   function setBusy(value){busy=value;leaveSelection?.sync();dialog.querySelectorAll("button,input,textarea,select").forEach(b=>b.disabled=value);if(admin){updateReviewActions();syncOutcomeActions();if(!value){dialog.querySelector(".filing-void-review")?.syncVoidReview?.();if(!dialog.open)refreshCreditAfterLeave();}}syncLeavePreviewControls();if(form){form.querySelectorAll("input,select,textarea,#leave-clear").forEach(b=>b.disabled=value);refreshForm();}}

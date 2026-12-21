@@ -901,12 +901,16 @@ def update_attendance_calendar(date: str, payload: CalendarInput, request: Reque
 
 @app.get("/api/work-calendar")
 def get_work_calendar(month: str | None = None, user: dict = Depends(require_admin)):
-    data = calendar_data(month)
-    with closing(connect()) as con:
-        data["wfh_requests"] = remote.requests(con)
-    return data
+    return calendar_data(month)
 
-@app.post("/api/work-calendar/wfh-requests/{identifier}/review")
+@app.get("/api/wfh/requests")
+def hr_wfh_requests(response: Response, user: dict = Depends(require_admin)):
+    response.headers["Cache-Control"]="no-store"
+    with closing(connect()) as con:
+        return {"requests":remote.requests(con)}
+
+@app.post("/api/wfh/requests/{identifier}/review")
+@app.post("/api/work-calendar/wfh-requests/{identifier}/review", include_in_schema=False)
 def review_wfh_request(identifier: int, payload: remote.ReviewInput, request: Request, user: dict = Depends(require_admin)):
     require_csrf(request)
     return remote.review(identifier,payload,user["id"])

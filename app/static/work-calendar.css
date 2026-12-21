@@ -456,13 +456,13 @@
 #wc-filing-panel .wc-summary-period-box{border:1px solid #dce5f2;border-radius:10px;padding:11px 12px;background:#fff8}
 #wc-filing-panel .wc-summary-period-head{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:12px;flex-wrap:wrap}
 #wc-filing-panel .wc-summary-duration{font-size:11px;font-weight:650;color:#315b94;background:#e3edfc;padding:4px 7px;border-radius:6px}
-#wc-filing-panel .wc-summary-route{display:grid;grid-template-columns:minmax(0,1fr) minmax(12px,.4fr) minmax(0,1fr);align-items:center;gap:8px}
+#wc-filing-panel .wc-summary-route{display:grid;grid-template-columns:minmax(0,auto) minmax(24px,1fr) minmax(0,auto);align-items:end;gap:10px}
 #wc-filing-panel .wc-summary-route>div{display:grid;gap:4px;min-width:0}
 #wc-filing-panel .wc-summary-route>div:last-child{text-align:right}
 #wc-filing-panel .wc-summary-route small{font-size:10.5px;color:#657997}
 #wc-filing-panel .wc-summary-route strong{font-size:14px;color:#243e68;line-height:1.35;overflow-wrap:anywhere}
-#wc-filing-panel .wc-summary-connector{border-top:2px dotted #a7bcdd;position:relative}
-#wc-filing-panel .wc-summary-connector::after{content:"";position:absolute;right:0;top:-4px;width:6px;height:6px;border-top:1.6px solid #7295ce;border-right:1.6px solid #7295ce;transform:rotate(45deg)}
+#wc-filing-panel .wc-summary-connector{height:14px;position:relative;margin-bottom:2px;background:repeating-linear-gradient(to right,#244b9a 0 4px,transparent 4px 8px) left center/calc(100% - 4px) 2px no-repeat}
+#wc-filing-panel .wc-summary-connector::after{content:"";position:absolute;right:1px;top:4px;width:6px;height:6px;border-top:1.8px solid #244b9a;border-right:1.8px solid #244b9a;transform:rotate(45deg)}
 #wc-filing-panel .wc-summary-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #wc-filing-panel .wc-summary-meta>div{display:grid;gap:5px;min-width:0}
 #wc-filing-panel .wc-summary-meta strong{font-size:12px;color:#243e68;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

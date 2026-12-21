@@ -225,32 +225,8 @@ function renderArrangements(){
   }
   more.hidden=visible.length<=3;more.setAttribute("aria-expanded",String(arrangementsExpanded));more.textContent=arrangementsExpanded?"Show less":"View all";more.setAttribute("aria-label",arrangementsExpanded?"Show fewer arrangements":"View all "+visible.length+" arrangements");
 }
-function renderWfhRequests(){
-  const root=q("wc-wfh-requests");if(!root)return;
-  root.replaceChildren();
-  const rows=data.wfh_requests||[];
-  if(!rows.length){const p=document.createElement("p");p.className="wc-holiday-empty";p.textContent="No work-from-home requests.";root.append(p);return;}
-  for(const r of rows){
-    const card=document.createElement("article");card.className="wc-surface";card.style.padding="12px";
-    const title=document.createElement("strong");title.textContent=r.display_name;
-    const period=document.createElement("p");period.textContent=displayDay(r.start_date)+(r.start_date===r.end_date?"":" – "+displayDay(r.end_date));
-    const reason=document.createElement("p");reason.textContent=r.reason;reason.style.overflowWrap="anywhere";
-    const status=document.createElement("p");status.textContent={pending:"Pending approval",approved:"Approved",declined:"Declined",cancelled:"Withdrawn"}[r.status]||r.status;
-    card.append(title,period,reason,status);
-    if(r.status==="pending"){
-      const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
-      for(const [action,label] of [["declined","Decline"],["approved","Approve"]]){
-        const button=document.createElement("button");button.type="button";button.className="button "+(action==="approved"?"primary":"outline");button.textContent=label;
-        button.onclick=async()=>{if(!window.confirm(label+" this work-from-home request?"))return;for(const b of actions.children)b.disabled=true;
-          try{await api("/api/work-calendar/wfh-requests/"+r.id+"/review",{method:"POST",body:JSON.stringify({action})});toast("Request "+action+".");await load();}
-          catch(e){toast(e.message,true);for(const b of actions.children)b.disabled=false;}
-        };actions.append(button);
-      }card.append(actions);
-    }root.append(card);
-  }
-}
 function render(){
-  renderWfhRequests();renderHolidays();renderMonth();renderArrangements();
+  renderHolidays();renderMonth();renderArrangements();
   const gaps=data.anomalies.length;
 
   q("wc-gap-summary").textContent=gaps?"Working dates without biometric records":"No recent monitored dates flagged.";

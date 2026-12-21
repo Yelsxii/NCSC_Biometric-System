@@ -211,7 +211,7 @@ def employee_logout(request: Request, user=Depends(employee_user)):
 
 @router.get("/ojt")
 def ojt_home():
-    return FileResponse(ROOT / "ojt.html", headers={"Cache-Control":"no-store"})
+    return FileResponse(ROOT / "employee.html", headers={"Cache-Control":"no-store"})
 
 @router.get("/api/employee-portal/wfh")
 def employee_wfh(response: Response, user=Depends(employee_user)):

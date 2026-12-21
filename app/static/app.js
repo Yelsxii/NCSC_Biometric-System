@@ -73,6 +73,7 @@ const titles = {
   'travel-orders':'Travel Orders',
   'leave-management':'Leave Management',
   'work-calendar':'Work Calendar',
+  'wfh-filings':'Work from Home',
   'payroll':'Payroll & Payslips',
   staff:'Biometric Management'
 };
@@ -119,7 +120,7 @@ const workspaceLocationKey='ncsc-workspace-location-v1';
 let restoringWorkspace=false;
 const validWorkspaceMonth=value=>typeof value==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 const workspacePageAllowed=page=>!!session&&Object.hasOwn(titles,page)&&
-  (!['activities','travel-orders','leave-management','work-calendar','payroll'].includes(page)||session.role==='admin')&&
+  (!['activities','travel-orders','leave-management','work-calendar','wfh-filings','payroll'].includes(page)||session.role==='admin')&&
   (page!=='payroll'||!!session.payroll_access);
 function clearWorkspaceLocation(){try{window.sessionStorage.removeItem(workspaceLocationKey);}catch(_){}}
 function readWorkspaceLocation(){
@@ -150,6 +151,7 @@ function rememberWorkspaceLocation(){
   }catch(_){/* Storage blocked or unavailable: normal navigation still works. */}
 }
 function showLogin(){
+  window.NcscWfhFilings?.leaveAdmin();
   clearWorkspaceLocation();
   window.NcscInsights?.reset();
   window.NcscPayroll?.reset();
@@ -182,6 +184,7 @@ async function showApp({restore=false}={}){
   document.querySelector('[data-page="travel-orders"]').hidden=!canWrite;
   document.querySelector('[data-page="leave-management"]').hidden=!canWrite;
   document.querySelector('[data-page="work-calendar"]').hidden=!canWrite;
+  document.querySelector('[data-page="wfh-filings"]').hidden=!canWrite;
   const payrollNav=document.querySelector('[data-page="payroll"]');
   payrollNav.hidden=!canWrite||!session.payroll_access;
   payrollNav.dataset.tooltip="Payroll & Payslips";
@@ -229,7 +232,7 @@ async function showApp({restore=false}={}){
 function navigate(page,restored=null){
   if(window.NcscLeave?.busy()||adminTravelBulkBusy||window.NcscWorkCalendar?.busy())return;
   window.NcscLeave?.enter(page, true);
-  if (!session || !Object.hasOwn(titles,page) || (['activities','travel-orders','leave-management','work-calendar'].includes(page)&&session.role!=='admin')) return;
+  if (!session || !Object.hasOwn(titles,page) || (['activities','travel-orders','leave-management','work-calendar','wfh-filings'].includes(page)&&session.role!=='admin')) return;
   if(page==="payroll"&&(session.role!=="admin"||!session.payroll_access)){
     toast("Payroll access requires a Regional Admin account.",true);
     return;
@@ -241,6 +244,7 @@ function navigate(page,restored=null){
   cancelRegisterSearch();
   stopDeviceRefresh();
   stopAttendanceRefresh();
+  if(page!=="wfh-filings")window.NcscWfhFilings?.leaveAdmin();
   currentPage=page;
   window.NcscInsights?.navigation();
   liveFilter='all';
@@ -271,6 +275,7 @@ function navigate(page,restored=null){
   if (page==='activities') {if(restored){adminAjaArchived=restored.archived===true;$('admin-aja-search').value=String(restored.search||'').slice(0,300);}startAdminAjaRefresh();return loadAdminAja();}
   if (page==='travel-orders') {if(restored){adminTravelArchived=restored.archived===true;$('admin-travel-search').value=String(restored.search||'').slice(0,300);const filter=$('admin-travel-filter');if([...filter.options].some(o=>o.value===restored.filter))filter.value=restored.filter;}adminTravelSelection?.reset();return loadAdminTravel();}
   if (page==='leave-management') return window.NcscLeave?.enter(page,false,restored?.leave);
+  if (page==='wfh-filings') return window.NcscWfhFilings?.enterAdmin(api,toast,()=>currentPage==='wfh-filings'&&session?.role==='admin');
   if (page==='work-calendar') return window.NcscWorkCalendar?.load(validWorkspaceMonth(restored?.calendar?.month)?restored.calendar.month:undefined);
   if (page==='payroll') return window.NcscPayroll?.enter(restored?.payroll);
   if (page==='staff') {startDeviceRefresh();return loadDevice();}

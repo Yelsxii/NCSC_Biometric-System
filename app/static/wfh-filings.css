@@ -1,0 +1,47 @@
+/* WFH uses the existing record panels, application summary, form controls and buttons. */
+.workspace #wfh-pilot-panel .leave-date-field{position:relative;min-width:0}
+.workspace #wfh-pilot-panel #wfh-summary-period{font-size:15px;font-weight:700;color:#244b9a;overflow-wrap:anywhere}
+.workspace #wfh-pilot-panel #wfh-summary-reason{white-space:pre-wrap;overflow-wrap:anywhere}
+.workspace #wfh-pilot-panel #wfh-form{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;width:100%;max-width:none}
+.workspace #wfh-pilot-panel .aja-form-body{min-height:0}
+.workspace #wfh-pilot-panel .aja-purpose-field textarea{height:auto;min-height:108px;resize:vertical}
+.workspace #wfh-pilot-panel .travel-date-control{width:100%;min-width:0}
+.workspace #wfh-pilot-panel .travel-date-control:focus-visible{outline:2px solid #7295ce;outline-offset:2px}
+.workspace #wfh-pilot-panel .aja-main fieldset{flex:0 0 auto}
+.workspace #wfh-pilot-panel [hidden],#hr-wfh-review [hidden],#wfh-attendance-panel [hidden]{display:none!important}
+.workspace .wfh-filter-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;padding:0 16px 14px}
+.workspace .wfh-filter-row label{display:grid;gap:6px;font-size:12px;font-weight:600;color:#526985;min-width:150px}
+.workspace .wfh-filter-row label:first-child{flex:0 1 360px}
+.workspace .wfh-filter-row input,.workspace .wfh-filter-row select{width:100%;box-sizing:border-box;min-height:36px}
+.workspace .wfh-table td{vertical-align:middle;white-space:normal;overflow-wrap:anywhere}
+.workspace .wfh-table th{white-space:nowrap}
+.workspace .wfh-table td:first-child,.workspace .wfh-table th:first-child{width:45px;text-align:center}
+.workspace .wfh-table td:last-child,.workspace .wfh-table th:last-child{min-width:110px;text-align:center}
+.workspace .wfh-table td:nth-last-child(2){min-width:125px}
+.workspace .wfh-table .button{white-space:nowrap}
+.workspace .wfh-table .wfh-empty{text-align:center;padding:36px 16px;color:#62778d}
+.workspace .wfh-attendance-body{padding:14px 18px 20px;display:grid;gap:16px}
+.workspace .wfh-attendance-heading{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.workspace .wfh-attendance-heading h3{color:#233f65;font-size:15px;margin:0}
+.workspace .wfh-clock-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.workspace .wfh-clock-card{background:#f7faff;border:1px solid #dce5f2;border-radius:12px;padding:16px;display:grid;gap:12px}
+.workspace .wfh-clock-card .button{justify-self:start;min-width:85px}
+.workspace .wfh-clock-value{font-size:23px;color:#243e68;font-variant-numeric:tabular-nums}
+.workspace .wfh-muted{font-size:12px;color:#657997;line-height:1.5;margin:0}
+.workspace .wfh-attendance-action{display:flex;justify-content:flex-end}
+#hr-wfh-review,#wfh-withdraw-dialog,#wfh-employee-dialog{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 36px)}
+#hr-wfh-review-form{display:flex;flex-direction:column;min-height:0}
+.wfh-review-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.wfh-review-details div:nth-child(4),.wfh-review-details div:last-child{grid-column:1/-1}
+.wfh-review-details div{min-width:0;padding:12px;border:1px solid #dce5f2;border-radius:10px;background:#f6f8fc}
+.wfh-review-details dt{font-size:12px;color:#657997;font-weight:600}
+.wfh-review-details dd{margin:6px 0 0;color:#243e68;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+#hr-wfh-note-label{display:grid;gap:6px;font-size:12px;font-weight:600;color:#385780}
+#hr-wfh-note{width:100%;box-sizing:border-box}
+@media(max-width:1000px){.workspace .wfh-clock-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.workspace .wfh-clock-grid{grid-template-columns:1fr}.workspace .wfh-filter-row label{flex:1 1 100%}.workspace .wfh-clock-card{padding:12px}.wfh-review-details{grid-template-columns:1fr}}
+
+.ojt-entry #workspace .employee-doc-group:not([data-doc-group=wfh]){display:none!important}
+
+#wfh-employee-details div:nth-child(3){grid-column:1/-1}
+#wfh-employee-dialog [hidden]{display:none!important}
