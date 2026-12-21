@@ -197,6 +197,8 @@ def save_profile(code: str, payload: ProfileFields, actor: int, creating: bool) 
         con.execute("BEGIN IMMEDIATE")
         previous = con.execute(PROFILE_SELECT + " WHERE e.employee_code=?", (code,)).fetchone()
         exists = previous is not None and previous["version"] is not None
+        if con.execute("SELECT 1 FROM k14_roster_removals WHERE employee_code=?", (code,)).fetchone():
+            raise HTTPException(409, "This biometric ID was removed from the device. Review and restore the employee before editing or authorizing the ID.")
         if creating and exists:
             raise HTTPException(409, "This K14 ID already has a profile. Open Edit profile instead.")
         if not creating and not exists:
@@ -255,7 +257,12 @@ def set_directory_archived(code: str, archived: bool, actor: int) -> dict:
         if archived:
             changed = con.execute("INSERT OR IGNORE INTO employee_directory_archive(employee_code,archived_by) VALUES(?,?)", (code,actor)).rowcount
         else:
+            removal = con.execute("SELECT returned_at FROM k14_roster_removals WHERE employee_code=?", (code,)).fetchone()
+            if removal is not None and removal["returned_at"] is None:
+                raise HTTPException(409, "This ID is no longer on the biometric device. Re-enroll the same employee and wait for synchronization before restoring.")
             changed = con.execute("DELETE FROM employee_directory_archive WHERE employee_code=?", (code,)).rowcount
+            if changed and removal is not None:
+                con.execute("DELETE FROM k14_roster_removals WHERE employee_code=?", (code,))
         if changed:
             con.execute("INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?,?,?,0,?)",
                         (actor,"archived" if archived else "restored","employee_directory",json.dumps({"employee_code":code})))

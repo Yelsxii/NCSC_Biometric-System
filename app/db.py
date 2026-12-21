@@ -484,6 +484,13 @@ CREATE TABLE IF NOT EXISTS employee_directory_archive (
  archived_by INTEGER NOT NULL REFERENCES users(id),
  archived_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+-- System-detected device removals are separate from manual HR archives.
+CREATE TABLE IF NOT EXISTS k14_roster_removals (
+ employee_code TEXT PRIMARY KEY REFERENCES employees(employee_code),
+ device_ip TEXT NOT NULL,
+ removed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ returned_at TEXT
+);
 CREATE TABLE IF NOT EXISTS k14_authorizations (
  employee_code TEXT PRIMARY KEY,
  sync_authorized INTEGER NOT NULL DEFAULT 0 CHECK(sync_authorized IN (0,1)),
@@ -675,7 +682,8 @@ def initialize() -> None:
                  "filing-void" if "filing_void_requests" not in tables else
                  "holiday-sync" if "holiday_sync_dates" not in tables else
                  "payroll-salary" if "payroll_salary_changes" not in tables else
-                 "attendance-insights" if "internship_programs" not in tables else None)
+                 "attendance-insights" if "internship_programs" not in tables else
+                 "k14-roster-removals" if "k14_roster_removals" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:
@@ -728,7 +736,7 @@ def initialize() -> None:
 
 def install_attendance_revision_triggers(con):
     # A 1-second browser check reads one row, not the whole punches table.
-    tables = ("punches","employees","employee_profiles","employee_directory_archive",
+    tables = ("punches","employees","employee_profiles","employee_directory_archive","k14_roster_removals",
               "k14_sync_events","bionet_attendance_evidence","punch_voids","k14_authorizations",
               "attendance_day_reviews","attendance_calendar","manual_dtr_entries","work_codes",
               "work_arrangements","internship_programs","filing_auto_cancellations")

@@ -42,7 +42,7 @@ def read_attendance(host: str, port: int, use_udp: bool, allowed: frozenset[str]
 
 def read_device_names(host: str, port: int, use_udp: bool,
                       allowed: frozenset[str] | None, *, timeout: int = 20,
-                      skip_ping: bool = False) -> list[tuple[str, str]]:
+                      skip_ping: bool = False, snapshot: bool = False) -> list[tuple[str, str]] | dict:
     """Read K14 user ID and display name only; do not retain cards, passwords or templates.
 
     By default names are limited to approved staff. Passing None is reserved
@@ -55,7 +55,25 @@ def read_device_names(host: str, port: int, use_udp: bool,
     conn = None
     try:
         conn = device.connect()
-        users = conn.get_users() or []
+        raw_users = conn.get_users()
+        users = raw_users or []
+        # A deletion must be based on all IDs, not the filtered name list.
+        # Verify the reported device user count after reading the roster.
+        ids = []
+        complete = False
+        if snapshot:
+            ids = [str(getattr(user, "user_id", "")).strip() for user in users]
+            try:
+                count_read = conn.read_sizes()
+                count = conn.users
+                complete = (count_read is not False and isinstance(raw_users, (list, tuple))
+                            and type(count) is int and count == len(ids)
+                            and len(set(ids)) == len(ids)
+                            and all(ID_PATTERN.fullmatch(code) for code in ids))
+            except Exception:
+                # A count/read error may still allow additive discovery, but
+                # must never remove a person from the directory.
+                complete = False
         # The separate pyzk environment need not have website Excel dependencies.
         names: dict[str, str] = {}
         conflicts: set[str] = set()
@@ -72,7 +90,10 @@ def read_device_names(host: str, port: int, use_udp: bool,
             if code in names and names[code] != name:
                 conflicts.add(code)
             names[code] = name
-        return [(code, name) for code, name in names.items() if code not in conflicts]
+        rows = [(code, name) for code, name in names.items() if code not in conflicts]
+        if snapshot:
+            return {"rows": rows, "ids": ids, "complete": complete}
+        return rows
     finally:
         if conn is not None:
             try:

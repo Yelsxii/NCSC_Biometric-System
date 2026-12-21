@@ -32,3 +32,18 @@ The attendance timer remains opt-in (`K14_ATTENDANCE_SYNC_ENABLED=true` on the a
 5. If the source itself takes minutes to receive a punch, investigate the device/Time.Net connection and collection schedule. If the terminal becomes slow during direct reads, increase its poll/roster interval.
 
 No device settings, official attendance, or fingerprint templates are modified by this update.
+
+
+## Device user removal
+
+With direct K14 roster discovery enabled, a complete, count-verified device
+roster is also reconciled against device-linked employee profiles. A missing ID
+is automatically archived (not erased), its biometric import authorization is
+revoked, and the active directory and attendance register update on their
+normal refresh cycles. Previously stored punches, manual DTR, filings and
+payroll remain intact; prior-month registers retain historical employees.
+A failed/incomplete roster read never archives anyone. Empty or unusually large
+removals require another matching complete read. Excluded IDs and manual-only
+unconfirmed employees are not automatically archived. An ID returning to the
+device does not reactivate a profile: HR must confirm the same employee,
+restore the profile and explicitly authorize attendance again. Never reuse IDs.

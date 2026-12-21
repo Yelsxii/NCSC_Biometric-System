@@ -66,6 +66,7 @@ _STOP = threading.Event()
 _THREAD: threading.Thread | None = None
 _ROSTER_THREAD: threading.Thread | None = None
 _ROSTER_STATUS = {"last_success_at": None, "last_error": False}
+_ROSTER_BULK_REMOVAL = None  # Require repeated complete reads for a large disappearance.
 
 # Only application-authored messages may reach the UI or the sync history.
 _SAFE_ERRORS = frozenset({
@@ -280,6 +281,7 @@ def direct_roster_enabled() -> bool:
 
 
 def sync_direct_roster() -> int:
+    global _ROSTER_BULK_REMOVAL
     if not _ROSTER_LOCK.acquire(blocking=False):
         return 0  # Never initiate an overlapping in-process device read.
     try:
@@ -288,6 +290,7 @@ def sync_direct_roster() -> int:
             _ROSTER_STATUS.update(last_success_at=_stamp(), last_error=False)
         return changed
     except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError, RuntimeError):
+        _ROSTER_BULK_REMOVAL = None
         _ROSTER_STATUS["last_error"] = True
         raise
     finally:
@@ -311,7 +314,7 @@ def _read_direct_roster() -> int:
         raise ValueError("K14 roster reader Python unavailable.")
     # The child emits only ID and display name, never fingerprint templates.
     script = ("import json,sys; from app.k14_poller import read_device_names; "
-              "rows=read_device_names(sys.argv[1],int(sys.argv[2]),sys.argv[3]=='true',None,timeout=5,skip_ping=True); "
+              "rows=read_device_names(sys.argv[1],int(sys.argv[2]),sys.argv[3]=='true',None,timeout=5,skip_ping=True,snapshot=True); "
               "print(json.dumps(rows,ensure_ascii=True))")
     result = subprocess.run(
         [str(python), "-c", script, cfg.host, str(cfg.port),
@@ -320,9 +323,19 @@ def _read_direct_roster() -> int:
         text=True, timeout=12, check=True,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
-    records = json.loads(result.stdout.strip())
+    snapshot = json.loads(result.stdout.strip())
+    # Older name-only snapshots are additive evidence, never deletion evidence.
+    records = snapshot.get("rows") if isinstance(snapshot, dict) else snapshot
+    present = snapshot.get("ids") if isinstance(snapshot, dict) else None
+    complete = (isinstance(snapshot, dict) and snapshot.get("complete") is True
+                and isinstance(present, list) and len(present) <= 5000
+                and all(isinstance(code, str) and CODE.fullmatch(code) for code in present)
+                and len(set(present)) == len(present))
     if not isinstance(records, list) or len(records) > 5000:
         raise ValueError("Invalid K14 roster response.")
+    if complete:
+        complete = all(isinstance(row, list) and len(row) == 2 and row[0] in present
+                       and isinstance(row[1], str) for row in records)
     prepared = {}
     conflicts = set()
     for row in records:
@@ -344,12 +357,65 @@ def _read_direct_roster() -> int:
         rows = [row for code, row in prepared.items() if code not in conflicts
                 and not con.execute("SELECT 1 FROM employee_directory_archive WHERE employee_code=?", (code,)).fetchone()]
         changed = import_discovered_roster(con, rows, cfg.host)
+        if complete:
+            changed += reconcile_removed_device_users(con, cfg.host, set(present), excluded)
         # Keep the current device name separate from HR's verified legal name.
         # Clear stale vendor name suggestions for unverified direct discoveries.
         for row in rows:
             con.execute("""DELETE FROM discovered_name_parts WHERE employee_code=?
                 AND EXISTS(SELECT 1 FROM employees WHERE employee_code=? AND name_source='device_discovered')""",
                 (row["employee_id"], row["employee_id"]))
+    if isinstance(snapshot, dict) and not complete:
+        raise ValueError("K14 roster completeness could not be verified; existing records preserved.")
+    return changed
+
+
+def reconcile_removed_device_users(con, host, present, excluded):
+    """Archive verified device-linked users absent from a count-validated roster.
+
+    Preserve all historical records and never silently reassign a reused ID.
+    Manual-only imported names without confirmed enrollment are not candidates.
+    """
+    global _ROSTER_BULK_REMOVAL
+    actor = con.execute("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1").fetchone()
+    if actor is None:
+        return 0
+    # A reappearance permits HR to review and restore; it never grants access.
+    for row in con.execute("SELECT employee_code,returned_at FROM k14_roster_removals WHERE device_ip=?", (host,)).fetchall():
+        code = row["employee_code"]
+        if code in excluded:
+            continue
+        if code in present and row["returned_at"] is None:
+            con.execute("UPDATE k14_roster_removals SET returned_at=CURRENT_TIMESTAMP WHERE employee_code=?", (code,))
+        elif code not in present and row["returned_at"] is not None:
+            con.execute("UPDATE k14_roster_removals SET returned_at=NULL WHERE employee_code=?", (code,))
+    candidates = con.execute("""
+        SELECT e.employee_code FROM employees e
+        LEFT JOIN employee_profiles p ON p.employee_code=e.employee_code
+        WHERE (p.employee_code IS NOT NULL OR e.name_source IN ('device_discovered','device'))
+          AND NOT EXISTS (SELECT 1 FROM k14_roster_removals r WHERE r.employee_code=e.employee_code)
+    """).fetchall()
+    missing = sorted(row["employee_code"] for row in candidates
+                     if row["employee_code"] not in present and row["employee_code"] not in excluded)
+    # An empty roster or simultaneous disappearance of most staff deserves
+    # one additional identical confirmed read; normal single deletions do not.
+    if missing and (not present or (len(missing) >= 3 and len(missing) * 2 >= len(candidates))):
+        token = (host, tuple(missing))
+        if _ROSTER_BULK_REMOVAL != token:
+            _ROSTER_BULK_REMOVAL = token
+            return 0
+    _ROSTER_BULK_REMOVAL = None
+    changed = 0
+    for code in missing:
+        con.execute("INSERT OR IGNORE INTO employee_directory_archive(employee_code,archived_by) VALUES(?,?)", (code, actor["id"]))
+        con.execute("""INSERT INTO k14_roster_removals(employee_code,device_ip) VALUES(?,?)
+            ON CONFLICT(employee_code) DO UPDATE SET device_ip=excluded.device_ip,
+                removed_at=CURRENT_TIMESTAMP,returned_at=NULL""", (code, host))
+        # Retired IDs must not authorize new scans, including reused IDs.
+        con.execute("UPDATE k14_authorizations SET sync_authorized=0,updated_by=NULL,updated_at=CURRENT_TIMESTAMP WHERE employee_code=? AND sync_authorized=1", (code,))
+        con.execute("INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?, 'device_removal_archived', 'employee_directory', 0, ?)",
+                    (actor["id"], json.dumps({"employee_code": code, "source": "automatic_k14_roster", "device_ip": host})))
+        changed += 1
     return changed
 
 
