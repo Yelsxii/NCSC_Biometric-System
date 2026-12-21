@@ -33,6 +33,20 @@ def valid_day(value: str) -> dt.date:
         raise HTTPException(400, "Use a valid date between 2000 and 2100.") from exc
 
 
+class OfficialActivityInput(BaseModel):
+    """HR-certified daily attendance credit, independent of biometric evidence."""
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=100)
+    document: str = Field(min_length=1, max_length=100)
+    reference: str = Field(default="", max_length=140)
+    credited_minutes: int = Field(strict=True, ge=1, le=1440)
+
+    @field_validator("name", "document", "reference", mode="before")
+    @classmethod
+    def normalize_text(cls, value):
+        return clean(value, 140, "Official activity") if isinstance(value, str) else value
+
+
 class DayReviewInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int = Field(ge=0)
@@ -45,6 +59,7 @@ class DayReviewInput(BaseModel):
     activity_reference: str = Field(default="", max_length=140)
     remark: str = Field(default="", max_length=300)
     approved_times: dict[Literal["am_in","am_out","pm_in","pm_out","aja_out","aja_in"], str] | None = None
+    official_activity: OfficialActivityInput | None = None
 
     @field_validator("activity_reference", "remark", mode="before")
     @classmethod
@@ -112,6 +127,18 @@ def save_day_review(employee_code: str, date: str, payload: DayReviewInput, acto
                     raise HTTPException(400, "Time out must be later than time in.")
         old_times = json.loads(previous["approved_times"]) if previous else {}
         approved = old_times if payload.approved_times is None else payload.approved_times
+        # Omitted fields preserve records written by a newer editor. Explicit null
+        # removes the credit while keeping the version history in the audit log.
+        official = (payload.official_activity.model_dump() if payload.official_activity else None) if "official_activity" in payload.model_fields_set else (
+            json.loads(previous["official_activity"]) if previous and previous["official_activity"] else None)
+        if official:
+            if date >= dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date().isoformat():
+                raise HTTPException(400, "Record official activity only for completed dates before today.")
+            if ids or approved or payload.activity_type or con.execute(
+                "SELECT 1 FROM active_punches WHERE employee_code=? AND happened_at>=? AND happened_at<?",
+                (employee_code,date,(valid_day(date)+dt.timedelta(days=1)).isoformat())
+            ).fetchone():
+                raise HTTPException(409, "Existing time entries or official records must be resolved first. Do not combine them with an activity credit.")
         # An adjustment reason is optional; the before/after values and actor remain audited.
         now = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
         if approved != old_times and any(date+" "+clock > now for clock in approved.values()):
@@ -127,18 +154,20 @@ def save_day_review(employee_code: str, date: str, payload: DayReviewInput, acto
             raise HTTPException(400, "AJA end must be later than departure.")
         data = payload.model_dump(exclude={"version"})
         data["approved_times"] = approved
+        data["official_activity"] = official
         con.execute(
             """INSERT INTO attendance_day_reviews
                (employee_code,attendance_date,am_in,am_out,pm_in,pm_out,undertime_minutes,
-                activity_type,activity_reference,remark,approved_times,version,reviewed_by)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                activity_type,activity_reference,remark,approved_times,official_activity,version,reviewed_by)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT(employee_code,attendance_date) DO UPDATE SET
                  am_in=excluded.am_in,am_out=excluded.am_out,pm_in=excluded.pm_in,pm_out=excluded.pm_out,
                  undertime_minutes=excluded.undertime_minutes,activity_type=excluded.activity_type,
                  activity_reference=excluded.activity_reference,remark=excluded.remark,approved_times=excluded.approved_times,
+                 official_activity=excluded.official_activity,
                  version=excluded.version,reviewed_by=excluded.reviewed_by,reviewed_at=CURRENT_TIMESTAMP""",
             (employee_code, date, *(getattr(payload, slot) for slot in SLOTS), payload.undertime_minutes,
-             payload.activity_type, payload.activity_reference, payload.remark, json.dumps(approved), version + 1, actor_id),
+             payload.activity_type, payload.activity_reference, payload.remark, json.dumps(approved), json.dumps(official) if official else None, version + 1, actor_id),
         )
         con.execute(
             "INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?,?,?,0,?)",
@@ -215,6 +244,7 @@ def decorate_days(employee_code: str, days: list[dict]) -> None:
             ("activity_reference", ""), ("remark", ""),
         )}
         day["review"]["approved_times"] = json.loads(review.get("approved_times","{}"))
+        day["review"]["official_activity"] = json.loads(review["official_activity"]) if review.get("official_activity") else None
         day["calendar"] = {"holiday_name": calendar.get("holiday_name", ""), "version": calendar.get("version", 0)}
         activities = [{"category": x["category"], "reference": x["reference"]} for x in day["activities"]]
         for event in day["scans"]:
@@ -250,3 +280,46 @@ def decorate_days(employee_code: str, days: list[dict]) -> None:
             evidence = plan
         day["scheduled_sheet"] = bool(evidence and evidence.get("scheduled"))
         resolve_day(day, evidence)
+
+
+def official_activity_conflict(day):
+    """An activity credit is a whole-day alternative, never added to clock hours."""
+    return bool(
+        day.get("has_attendance_entries") or day.get("scans") or
+        any(day.get("display_slots", {}).values()) or day.get("aja_periods") or
+        day.get("activities") or day.get("aja_filing_records") or
+        day.get("travel_order") or day.get("leave_status") or
+        day.get("documented_status") == "ABSENT" or
+        day.get("rehabilitation_covered_session") or day.get("source_conflicts") or
+        any(value for key,value in day.items() if key.endswith("_leave_records")) or
+        any("conflict" in issue.lower() for issue in day.get("remark_issues", []) if issue != "Official activity conflict") or
+        day.get("review", {}).get("activity_type")
+    )
+
+
+def apply_official_activity(day):
+    activity = day.get("review", {}).get("official_activity")
+    if not activity:
+        return
+    metrics = day["monitoring"]
+    if day.get("is_future") or official_activity_conflict(day):
+        issue = "Official activity conflict"
+        day["remark_issues"] = list(dict.fromkeys(day.get("remark_issues", []) + [issue]))
+        day["display_remark"] = issue
+        # Preserve all source evidence but withhold the unresolved calculation.
+        metrics.update(remarks=issue, total_seconds=None, undertime_seconds=None,
+                       overtime_seconds=None, complete=False,
+                       metrics_origin="official_activity_conflict", undertime_origin="work_calendar_review")
+        return
+    day["official_activity"] = activity
+    day["tone"] = "entry"
+    day["display_remark"] = activity["name"]
+    day["remark_issues"] = []
+    day["missing_entries"] = []
+    day["documented_status"] = ""
+    minutes = activity["credited_minutes"]
+    required = day.get("work_plan", {}).get("required_minutes", 0)
+    metrics.update(total_seconds=minutes*60, elapsed_seconds=None,
+                   undertime_seconds=max(0, required-minutes)*60 if required else None,
+                   overtime_seconds=None, complete=True, remarks=activity["name"],
+                   metrics_origin="official_activity", undertime_origin="official_activity")

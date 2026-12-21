@@ -44,7 +44,8 @@ from app.attendance_insights import (AssessmentInput, OffsetAction, OffsetDecisi
     internship_progress, record_action, decide_offset)
 from app.offset_report import pdf_report, docx_report, report_preview
 from app.profiles import RegistrationInput, ProfileUpdateInput, get_profile, list_profiles, save_profile, set_directory_archived
-from app.attendance import DayReviewInput, CalendarInput, decorate_days, save_day_review, save_calendar
+from app.attendance import (DayReviewInput, CalendarInput, decorate_days, save_day_review, save_calendar,
+                            apply_official_activity, official_activity_conflict, valid_day)
 from app.activity_mapping import activity_pairs, dtr_aja_periods
 from app.dtr_sources import present_day
 from app.work_calendar import ArrangementInput, EndArrangementInput, calendar_data, save_arrangement, end_arrangement, load_rules, work_plan, anomaly_dates, apply_day
@@ -824,6 +825,8 @@ def _monitor_days(employee_code: str, start: dt.date, end: dt.date):
         apply_day(day,plan,day["date"] in attendance_gaps)
         apply_sick_filing(day,plan,sick_records.get(day["date"],[]))
         apply_maternity_filing(day,plan,maternity_records.get(day["date"],[]))
+        day["official_activity_available"] = day["date"] < today and not official_activity_conflict(day)
+        apply_official_activity(day)
     return employee, rows, scans, activities
 
 
@@ -833,6 +836,13 @@ def review_attendance_day(employee_code: str, date: str, payload: DayReviewInput
     require_csrf(request)
     if not CODE_RE.fullmatch(employee_code):
         raise HTTPException(400, "Choose a valid employee.")
+    if payload.official_activity:
+        day_date = valid_day(date)
+        person, days, _, _ = _monitor_days(employee_code, day_date, day_date + dt.timedelta(days=1))
+        if not person:
+            raise HTTPException(404, "Employee not found.")
+        if official_activity_conflict(days[0]):
+            raise HTTPException(409, "Existing attendance or official coverage must be resolved before crediting an activity.")
     return save_day_review(employee_code, date, payload, user["id"])
 
 

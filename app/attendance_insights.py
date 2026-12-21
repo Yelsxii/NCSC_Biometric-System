@@ -167,7 +167,7 @@ def overtime_summary(code, start, end, include_days=False):
 def verified_day(day):
     """No credit for future/ambiguous/official activity or incomplete punches."""
     m = day.get("monitoring", {})
-    return bool(not day.get("is_future") and m.get("complete")
+    return bool(not day.get("official_activity") and not day.get("is_future") and m.get("complete")
                 and isinstance(m.get("total_seconds"), int) and m["total_seconds"] > 0
                 and not day.get("source_conflicts") and not day.get("remark_issues")
                 and not day.get("travel_order") and not day.get("leave_status")
@@ -224,8 +224,17 @@ def internship_progress(code):
     include_overtime = person["employment_type"] == "OJT" or config["include_overtime"]
     rendered, credited, held, days = 0, 0, [], 0
     for day in read_days(code, first, last):
+        official = day.get("official_activity")
+        if official:
+            # Explicit HR-certified activity hours are training credit, but
+            # never overtime or offset entitlement.
+            actual = official["credited_minutes"]
+            rendered += actual
+            credited += actual if include_overtime else min(actual, config["daily_limit_minutes"])
+            days += 1
+            continue
         if not verified_day(day):
-            if day.get("has_attendance_entries"):
+            if day.get("has_attendance_entries") or day.get("review", {}).get("official_activity"):
                 held.append(day["date"])
             continue
         actual = day["monitoring"]["total_seconds"] // 60
@@ -268,7 +277,7 @@ def internship_progress(code):
             "percentage": min(100, round(100*credited/required,1)), "credited_days": days,
             "held_dates": held, "estimated_days": estimated_days if estimate else (0 if not remaining else None),
             "estimated_completion": estimate,
-            "note":"Credited DTR hours are a monitoring estimate, not a certification. Incomplete or conflicting records are held; official activities need separate confirmation."}
+            "note":"Credited DTR hours are a monitoring estimate, not a certification. Incomplete or conflicting records are held; only explicitly credited official activities are included."}
 
 
 def qualifying_record(day, policy):

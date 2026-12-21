@@ -686,3 +686,18 @@
 /* Planned AJA clocks use a quiet yellow tint, without the solid actual-coverage treatment. */
 .workspace .attendance-sheet .dtr-grid .activity-evidence .aja-time.aja-planned{background:#fbf5e7;color:#926b25;border-radius:4px}
 .workspace .attendance-sheet .dtr-grid .activity-evidence .aja-time.aja-planned .time-value{color:#926b25;font-size:11px;font-weight:550;font-variant-numeric:tabular-nums}
+
+/* Official activity uses the existing compact day editor and shared colors. */
+#day-review-dialog .review-attendance-mode{display:flex;gap:4px;padding:3px;margin:0 0 8px;background:#edf2fa;border:1px solid #e1e8f4;border-radius:9px}
+#day-review-dialog .review-attendance-mode button{flex:1;min-width:0;min-height:30px;padding:5px 8px;border-radius:6px;background:transparent;color:#536b8b;font:inherit;font-size:11px;font-weight:650;cursor:pointer;transition:background .2s ease,box-shadow .2s ease,color .2s ease,transform .2s ease}
+#day-review-dialog .review-attendance-mode button[aria-pressed=true]{background:#fff;color:#244b9a;box-shadow:0 1px 5px #23467916}
+#day-review-dialog .review-attendance-mode button:not(:disabled):hover{color:#244b9a;background:#e2ebfa}
+#day-review-dialog .review-attendance-mode button:not(:disabled):active{transform:scale(.98)}
+#day-review-dialog .review-attendance-mode button:focus-visible{outline:2px solid #7295ce;outline-offset:1px}
+#day-review-dialog .review-official-wide{grid-column:1/-1}
+#day-review-dialog .review-official-grid{row-gap:9px}
+#day-review-dialog .review-credit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,92px));gap:8px}
+#day-review-dialog .review-official-grid input{width:100%;box-sizing:border-box}
+#day-review-dialog .review-official-grid :is(#review-official-hours,#review-official-minutes){font-weight:700;font-variant-numeric:tabular-nums}
+#day-review-dialog .review-official-grid .form-section-title{margin:3px 0 5px}
+.workspace .attendance-sheet .dtr-grid .slot-official-activity{color:#244b9a}

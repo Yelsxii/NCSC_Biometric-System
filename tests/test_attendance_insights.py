@@ -138,6 +138,27 @@ class InsightsTests(unittest.TestCase):
         save_profile("027",RegistrationInput(employee_code="027",**{**fields,"first_name":"Unconfigured"}),self.actor,True)
         self.assertEqual(internship_progress("027"),{"applicable":True,"configured":False})
 
+    def test_official_activity_counts_once_for_ojt_not_offset(self):
+        from app.attendance import apply_official_activity
+        activity={"name":"General Assembly","document":"Attendance Sheet","reference":"","credited_minutes":480}
+        blank={"date":"2026-10-25","review":{"official_activity":activity},"monitoring":{},
+               "display_slots":{},"work_plan":{"required_minutes":480},"is_future":False}
+        apply_official_activity(blank)
+        self.rows.append(blank)
+        result=internship_progress("025")
+        self.assertEqual(result["credited_minutes"],1495+480)
+        self.assertEqual(result["rendered_minutes"],1495+480)
+        self.assertIsNone(qualifying_record(blank,self.policy))
+        # A newly imported scan holds the approved activity, without counting twice.
+        conflict={**blank,"review":{"official_activity":activity},"scans":[{"id":1}],
+                  "has_attendance_entries":True,"monitoring":{}}
+        conflict.pop("official_activity")
+        apply_official_activity(conflict)
+        self.rows[-1]=conflict
+        result=internship_progress("025")
+        self.assertEqual(result["credited_minutes"],1495)
+        self.assertIn("2026-10-25",result["held_dates"])
+
     def test_gip_preserves_configured_overtime_policy(self):
         with closing(connect()) as con,con:
             con.execute("UPDATE employee_profiles SET employment_type='GIP' WHERE employee_code='025'")

@@ -488,6 +488,7 @@ CREATE TABLE IF NOT EXISTS attendance_day_reviews (
  activity_reference TEXT NOT NULL DEFAULT '',
  remark TEXT NOT NULL DEFAULT '',
  approved_times TEXT NOT NULL DEFAULT '{}',
+ official_activity TEXT,
  version INTEGER NOT NULL DEFAULT 1,
  reviewed_by INTEGER NOT NULL REFERENCES users(id),
  reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -627,6 +628,7 @@ def initialize() -> None:
                  "direction" not in {row[1] for row in con.execute("PRAGMA table_info(work_codes)")} else
                  "manual-dtr" if "manual_dtr_entries" not in tables else
                  "approved-times" if "approved_times" not in {row[1] for row in con.execute("PRAGMA table_info(attendance_day_reviews)")} else
+                 "official-activities" if "official_activity" not in {row[1] for row in con.execute("PRAGMA table_info(attendance_day_reviews)")} else
                  "bionet-evidence" if "bionet_attendance_evidence" not in tables else
                  "aja-filing" if "aja_filings" not in tables else
                  "aja-deletions" if "aja_filing_deletions" not in tables else
@@ -757,6 +759,9 @@ def migrate(con: sqlite3.Connection) -> None:
     review_columns = {row[1] for row in con.execute("PRAGMA table_info(attendance_day_reviews)")}
     if "approved_times" not in review_columns:
         con.execute("ALTER TABLE attendance_day_reviews ADD COLUMN approved_times TEXT NOT NULL DEFAULT '{}'") 
+    if "official_activity" not in review_columns:
+        con.execute("ALTER TABLE attendance_day_reviews ADD COLUMN official_activity TEXT")
+        con.execute("DROP TRIGGER IF EXISTS refresh_attendance_day_reviews_update")
     work_columns = {row[1] for row in con.execute("PRAGMA table_info(work_codes)")}
     if "direction" not in work_columns:
         # Existing mappings remain Unspecified; no historic scan is reinterpreted.

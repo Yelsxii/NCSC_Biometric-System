@@ -75,13 +75,15 @@ function dtrPrintRows(data,category,from=1,to=dtrLastDay(data.month)){
     const weekday=new Date(day.date+'T00:00:00Z').getUTCDay();
     const offday=day.work_offday||Boolean(day.calendar?.holiday_name)||(!day.work_plan?.modified&&(day.is_weekend||weekday===0||weekday===6));
     const note=day.manual_source?.notes?.find(x=>/\b(?:LEAVE|CTO|WORK SUSPENSION)\b/i.test(x));
-    const special=day.travel_order?travelLabel(day):day.leave_status==='REHABILITATION PRIVILEGE'?day.leave_status:(!hasEntries&&!periods.length&&day.work_offday)?day.work_calendar_remark.toUpperCase():day.documented_status?day.documented_status:
-      (!hasEntries&&!periods.length?((day.calendar?.holiday_name?'HOLIDAY':'')||note||(day.is_weekend?(day.day==='Sat'?'SATURDAY':'SUNDAY'):'')):'');
+    const activity=day.official_activity;
+    const activityLabel=activity?activity.name+' ('+Math.floor(activity.credited_minutes/60)+'h '+String(activity.credited_minutes%60).padStart(2,'0')+'m)':'';
+    const special=activityLabel|| (day.travel_order?travelLabel(day):day.leave_status==='REHABILITATION PRIVILEGE'?day.leave_status:(!hasEntries&&!periods.length&&day.work_offday)?day.work_calendar_remark.toUpperCase():day.documented_status?day.documented_status:
+      (!hasEntries&&!periods.length?((day.calendar?.holiday_name?'HOLIDAY':'')||note||(day.is_weekend?(day.day==='Sat'?'SATURDAY':'SUNDAY'):'')):''));
     const span=1,ut=offday?null:day.monitoring?.undertime_seconds;
     // Leave both printed undertime cells empty unless a positive duration exists.
     const showUndertime=Number.isFinite(ut)&&ut>0&&!['documented_partial','documented_conflict','work_calendar_review'].includes(day.monitoring?.undertime_origin);
     const total=day.monitoring?.total_seconds;
-    const metricCells=gip?'<td rowspan="'+span+'">'+(total==null||(!hasEntries&&!periods.length)?'':esc(durationText(total).slice(0,-3)))+'</td>':
+    const metricCells=gip?'<td rowspan="'+span+'">'+(total==null||(!hasEntries&&!periods.length&&!activity)?'':esc(durationText(total).slice(0,-3)))+'</td>':
       '<td class="print-undertime" rowspan="'+span+'">'+(!showUndertime?'':Math.floor(ut/3600))+'</td><td class="print-undertime" rowspan="'+span+'">'+(!showUndertime?'':Math.floor(ut%3600/60))+'</td>';
     const coverage=coveredPM(day)?day.aja_periods[0]:null;
     const notes=coverage?{}:dtrPrintAjaNotes(day);

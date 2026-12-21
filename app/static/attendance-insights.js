@@ -47,9 +47,10 @@
     if(button&&session?.role==='admin')openProfile(button.dataset.bioProfile);
   });
 
-  async function updateInternship(data){
+  async function updateInternship(data,{force=false}={}){
     const host=node('internship-progress'),code=data.employee_code||selectedEmployee;
     if(!['OJT','GIP'].includes(data.employment_type)||!code){host.hidden=true;internCode=null;internStamp=0;return;}
+    if(force){internStamp=0;internJob=null;}
     if(code===internCode&&Date.now()-internStamp<4000)return;
     if(internJob?.code===code)return;
     const owner=session,job={code};internJob=job;
