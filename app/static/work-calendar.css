@@ -293,7 +293,10 @@
 #work-calendar-panel .wc-arrangement-cards{display:grid;gap:8px}
 #work-calendar-panel .wc-arrangement-empty{display:flex;align-items:center;justify-content:center;min-height:37px;border:1px dashed #d2deee;border-radius:8px;background:#fff5;color:#627794;padding:7px 10px;text-align:center}
 #work-calendar-panel .wc-arrangement-empty strong{font-size:11px;font-weight:550}
-#work-calendar-panel .wc-order-card{background:#ffffff80;border:1px solid #dce5f2;border-radius:10px;padding:11px 13px;min-width:0;animation:wc-enter .22s ease-out}
+#work-calendar-panel .wc-order-card{background:#f7faffb0;border:1px solid #dce5f2;border-radius:10px;padding:11px 14px;min-width:0;animation:wc-enter .22s ease-out;transition:background .22s,border-color .22s}
+#work-calendar-panel .wc-order-card[data-state=Active]{background:#e5f1eccc;border-color:#bedacc}
+#work-calendar-panel .wc-order-card[data-state=Active] .wc-order-head>strong,#work-calendar-panel .wc-order-card[data-state=Active] .wc-order-period>strong{color:#28654f}
+#work-calendar-panel .wc-order-card[data-state=Ended]{background:#f1f4f8;color:#61728b}
 #work-calendar-panel .wc-order-head,#work-calendar-panel .wc-order-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 #work-calendar-panel .wc-order-head>strong{font-size:13px;color:#263b60}
 #work-calendar-panel .wc-order-period{display:grid;gap:4px;margin:9px 0;color:#315b94}

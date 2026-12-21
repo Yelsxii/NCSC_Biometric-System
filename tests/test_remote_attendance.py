@@ -143,6 +143,36 @@ class RemoteTests(unittest.TestCase):
             remote.request_cancellation(self.user,req,remote.CancellationInput(reason="Unused"))
         with db.connect() as con:
             self.assertFalse(remote.requests(con,"1")[0]["can_request_cancel"])
+    def test_calendar_excludes_individual_filings_without_disabling_remote_attendance(self):
+        req=self._file_wfh(True)
+        # An official arrangement remains visible even when it applies to only
+        # selected employees; provenance, not employee count, separates it.
+        official=wc.save_arrangement(wc.ArrangementInput(kind="wfh",start_date=date(2026,12,22),end_date=date(2026,12,22),reference="OFFICE ORDER",employees=["2"]),1)["id"]
+        data=wc.calendar_data("2026-12")
+        self.assertEqual([r["id"] for r in data["arrangements"]],[official])
+        self.assertEqual([r["id"] for r in data["monthly"]["arrangements"]],[official])
+        first=remote.attendance_overview(self.user)
+        second=remote.attendance_overview({"id":2,"employee_code":"2"})
+        self.assertTrue(first["authorized"])
+        self.assertEqual(first["upcoming_dates"],["2026-12-23"])
+        self.assertFalse(second["authorized"])
+        self.assertEqual(second["upcoming_dates"],["2026-12-22"])
+        self.take("am_in")
+        overview=remote.attendance_overview(self.user)
+        self.assertEqual(overview["history"],[{"date":"2026-12-21","entries":{"am_in":"2026-12-21 08:00:00"}}])
+        self.assertEqual(remote.attendance_overview({"id":2,"employee_code":"2"})["history"],[])
+    def test_official_all_employee_order_and_suspension_supersede_authorization(self):
+        wc.save_arrangement(wc.ArrangementInput(kind="wfh",start_date=date(2026,12,21),end_date=date(2026,12,29),reference="ALL"),1)
+        wc.save_arrangement(wc.ArrangementInput(kind="suspension",start_date=date(2026,12,23),end_date=date(2026,12,23),reference="SUSPENSION"),1)
+        for user in (self.user,{"id":2,"employee_code":"2"}):
+            result=remote.attendance_overview(user)
+            self.assertTrue(result["authorized"])
+            self.assertIn("am_in",result["allowed_slots"])
+            self.assertNotIn("2026-12-23",result["upcoming_dates"])
+            self.assertNotIn("2026-12-25",result["upcoming_dates"])
+            self.assertNotIn("2026-12-26",result["upcoming_dates"])
+            self.assertIn("2026-12-29",result["upcoming_dates"])
+            self.assertEqual(result["history"],[])
     def test_unavailable_day_rejected_by_server(self):
         for day in (20,25,26):
             with self.assertRaises(HTTPException):

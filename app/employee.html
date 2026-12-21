@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#142650">
   <title>NCSC | Employee Portal</title>
   <link rel="stylesheet" href="/static/app.css?v=20261221-wfh-shared2">
-  <link rel="stylesheet" href="/static/workspace.css?v=20261221-shared-review">
+  <link rel="stylesheet" href="/static/workspace.css?v=20261221-remote-attendance">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-47">
   <link rel="stylesheet" href="/static/dtr-preview.css?v=20261221-wfh-cancellation">
-  <link rel="stylesheet" href="/static/employee-portal.css?v=20261221-wfh-cancellation">
+  <link rel="stylesheet" href="/static/employee-portal.css?v=20261221-remote-attendance">
   <link rel="stylesheet" href="/static/leave-management.css?v=202-wfh-shared">
   <link rel="stylesheet" href="/static/picker-theme.css?v=20261221-wfh-shared2">
   <script src="/static/aja-archive-selection.js?v=7-travel-hr" defer></script>
@@ -22,8 +22,8 @@
   <script src="/static/employee-portal.js?v=20261221-wfh-cancellation" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
   <script src="/static/leave-management.js?v=20261221-wfh-cancellation" defer></script>
-  <link rel="stylesheet" href="/static/wfh-filings.css?v=20261221-shared-review">
-  <script src="/static/wfh-filings.js?v=20261221-wfh-cancellation" defer></script>
+  <link rel="stylesheet" href="/static/wfh-filings.css?v=20261221-remote-attendance">
+  <script src="/static/wfh-filings.js?v=20261221-remote-attendance" defer></script>
 </head>
 <body>
   <main id="login-view" class="auth-shell" aria-labelledby="login-heading">
@@ -287,8 +287,15 @@
 </form></div></section><section class="page hidden" data-view="leave-history"><div class="panel records-panel list-panel leave-list-panel" id="leave-list-panel"><div class="panel-header"><div class="aja-history-heading"><button type="button" id="leave-archive-back" class="hr-archive-back" aria-label="Back to leave applications" title="Back to leave applications" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg></button><h2 id="leave-history-title">My Leave Applications</h2></div><button type="button" class="button primary record-create-action" id="leave-new"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New Leave</button></div>
 <form class="toolbar admin-aja-toolbar leave-toolbar" id="leave-filter-form" role="search" aria-label="Leave filing filters" autocomplete="off"><div class="search-box"><label for="leave-search">Search applications</label><div class="employee-search-field"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="leave-search" type="search" maxlength="100" placeholder="Search reference, leave type"></div></div><div class="profile-select-field admin-aja-filter-field"><label for="leave-filter" id="leave-filter-label">Filing status</label><select id="leave-filter"><option value="all">All applications</option><option value="pending">For approval</option><option value="returned">Returned</option><option value="approval_recorded">Approved</option><option value="awaiting_utilization">Awaiting utilization</option><option value="utilization_confirmed">Utilization confirmed / Completed</option><option value="disapproval_recorded">Disapproved</option><option value="cancellation_requested">Cancellation pending</option><option value="cancelled">Cancelled</option><option value="deferred">Deferred</option><option value="void_pending">Void requested</option><option value="voided">Voided</option></select></div></form>
 <div class="table-wrap"><table class="records-table profile-table leave-table aja-filings-table"><colgroup><col class="leave-col-number"><col class="leave-col-reference"><col class="leave-col-filed"><col class="leave-col-dates"><col class="leave-col-type"><col class="leave-col-status"><col class="leave-col-actions"></colgroup><thead><tr><th scope="col" class="leave-number">No.</th><th scope="col">Reference No.</th><th scope="col">Date filed</th><th scope="col">Inclusive dates</th><th scope="col">Type of leave</th><th scope="col">Status</th><th scope="col" class="actions-column">Action</th></tr></thead><tbody id="leave-rows"><tr><td colspan="7" class="table-empty">No leave applications yet.</td></tr></tbody></table></div><div class="list-footer aja-history-footer"><span id="leave-count" role="status"></span><button type="button" id="leave-archive-toggle" class="aja-archive-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v12h14V8M10 12h4"/></svg><span>Archived</span></button></div></div></section><section class="page hidden" data-view="wfh"><div class="panel records-panel list-panel" id="wfh-attendance-panel">
- <div class="panel-header"><h2>Remote attendance</h2><button type="button" class="button outline" id="wfh-attendance-refresh">Refresh</button></div>
- <div class="wfh-attendance-body"><div class="wfh-attendance-heading"><h3 id="wfh-attendance-date">—</h3><span id="wfh-attendance-status" class="travel-status" data-status="pending">Loading</span></div><div class="wfh-clock-grid" id="wfh-clock-grid"></div><p class="wfh-muted" id="wfh-attendance-notice"></p><div class="wfh-attendance-action"><button type="button" class="button primary" id="wfh-go-file">File WFH request</button></div></div>
+ <div class="panel-header"><h2>Remote attendance</h2></div>
+ <div class="wfh-attendance-body">
+  <div class="wfh-attendance-heading"><h3 id="wfh-attendance-date">Today</h3><span id="wfh-attendance-status" class="travel-status" data-status="pending">Loading</span></div>
+  <div class="wfh-clock-grid live-kpi-strip" id="wfh-clock-grid" role="group" aria-label="Today's remote time entries"></div>
+  <p class="wfh-muted" id="wfh-attendance-notice" role="status"></p>
+  <div class="wfh-upcoming"><div><h3>Upcoming WFH dates</h3><small>Next 90 days</small></div><div id="wfh-upcoming-dates" class="aja-summary-date-values" aria-live="polite"></div></div>
+  <div class="wfh-history-heading"><h3>Remote attendance history</h3><span id="wfh-attendance-count" class="wfh-muted"></span></div>
+  <div class="table-wrap wfh-history-table"><table class="records-table profile-table"><thead><tr><th scope="col">Date</th><th scope="col">AM In</th><th scope="col">AM Out</th><th scope="col">PM In</th><th scope="col">PM Out</th></tr></thead><tbody id="wfh-attendance-rows"><tr><td colspan="5" class="table-empty">Loading attendance…</td></tr></tbody></table></div>
+ </div>
  </div></section>
 <section class="page hidden" data-view="wfh-file"><div class="panel records-panel" id="wfh-pilot-panel">
  <div class="panel-header"><h2>File Work from Home</h2></div>

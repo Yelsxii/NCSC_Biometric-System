@@ -144,9 +144,12 @@ def end_arrangement(identifier,payload,actor):
         con.execute("INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?,?,?,?,?)",(actor,"ended","work_arrangement",identifier,json.dumps({"previous_end":row["end_at"],"end_at":stamp,"reference":payload.reference})))
     return {"ok":True}
 
-def load_rules(con,start,end):
+def load_rules(con,start,end,*,official_only=False):
+    # Employee filings remain attendance rules, but only HR-created arrangements
+    # belong to the office-wide calendar display.
+    exclusion = " AND NOT EXISTS (SELECT 1 FROM wfh_requests w WHERE w.arrangement_id=work_arrangements.id)" if official_only else ""
     return [dict(r)|{"codes":json.loads(r["employee_codes"]),"config":json.loads(r["configuration"])}
-        for r in con.execute("SELECT * FROM work_arrangements WHERE start_at<? AND (end_at IS NULL OR end_at>?) AND NOT EXISTS (SELECT 1 FROM wfh_requests w WHERE w.arrangement_id=work_arrangements.id AND w.status='cancelled') ORDER BY id",
+        for r in con.execute("SELECT * FROM work_arrangements WHERE start_at<? AND (end_at IS NULL OR end_at>?) AND NOT EXISTS (SELECT 1 FROM wfh_requests w WHERE w.arrangement_id=work_arrangements.id AND w.status='cancelled')"+exclusion+" ORDER BY id",
         (end+" 00:00:00",start+" 00:00:00"))]
 
 def applicable(rule,code,day):
@@ -240,7 +243,7 @@ def month_bounds(month, today):
 
 
 def calendar_month_view(con, first, end):
-    rules = load_rules(con, first.isoformat(), end.isoformat())
+    rules = load_rules(con, first.isoformat(), end.isoformat(), official_only=True)
     return {
         "month": first.strftime("%Y-%m"),
         "holidays": upcoming_office_holidays(con, first, (end-first).days),
@@ -257,7 +260,7 @@ def calendar_data(month=None):
     today = now_local().date()
     first, end = month_bounds(month, today)
     with closing(connect()) as con:
-        rows = [dict(r)|{"employees":json.loads(r["employee_codes"]),"suspension_coverage":json.loads(r["configuration"]).get("suspension_coverage"),"selected_dates":json.loads(r["configuration"]).get("selected_dates")} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,configuration,reference,remarks FROM work_arrangements WHERE NOT EXISTS (SELECT 1 FROM wfh_requests w WHERE w.arrangement_id=work_arrangements.id AND w.status='cancelled') ORDER BY start_at DESC,id DESC LIMIT 250")]
+        rows = [dict(r)|{"employees":json.loads(r["employee_codes"]),"suspension_coverage":json.loads(r["configuration"]).get("suspension_coverage"),"selected_dates":json.loads(r["configuration"]).get("selected_dates")} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,configuration,reference,remarks FROM work_arrangements WHERE NOT EXISTS (SELECT 1 FROM wfh_requests w WHERE w.arrangement_id=work_arrangements.id) ORDER BY start_at DESC,id DESC LIMIT 250")]
         employees = [dict(r) for r in con.execute("SELECT employee_code,display_name,department FROM employees ORDER BY display_name")]
         anomalies = sorted(anomaly_dates(con,(today-timedelta(days=14)).isoformat(),(today+timedelta(days=1)).isoformat()),reverse=True)
         from app.holiday_sync import status_view

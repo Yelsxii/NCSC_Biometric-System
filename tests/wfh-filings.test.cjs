@@ -158,3 +158,20 @@ test("HR WFH cancellation uses verified cancellation endpoint and shared status"
   get("hr-wfh-confirm").checked=true;get("hr-wfh-confirm").onchange();
   await get("hr-wfh-approve").onclick();assert.equal(calls[0][0],"/api/wfh/requests/7/cancellation-review");assert.equal(calls[0][1].verified_no_activity,true);assert.equal(calls[0][1].request_id,3);
 });
+
+test("Remote attendance has shared KPI cards, upcoming dates, and a private history table",async()=>{
+  const nodes=new Map(),get=id=>{if(id==="hr-wfh-review")return null;if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
+  const form=get("wfh-form");form.elements={reason:{value:""}};form.reset=()=>{};
+  const calls=[],context=vm.createContext({document:{getElementById:get,createElement:element},window:{renderFilingSummaryDates(n,labels){n.replaceChildren(...labels.map(v=>({textContent:v})));}},Date,Intl,queueMicrotask});
+  vm.runInContext(src("static/filing-display.js"),context);vm.runInContext(src("static/wfh-filings.js"),context);
+  context.window.NcscWfhFilings.enterEmployee("wfh",async(path)=>{calls.push(path);return {date:"2026-12-21",authorized:true,entries:{am_in:"2026-12-21 08:00:00"},allowed_slots:["am_out"],upcoming_dates:["2026-12-23"],history:[{date:"2026-12-21",entries:{am_in:"2026-12-21 08:00:00"}}]};},{name:"Employee"},()=>{},()=>{});
+  await new Promise(setImmediate);
+  assert.deepEqual(calls,["wfh/attendance"]);
+  const cards=get("wfh-clock-grid").children.map(x=>x.children[0]);
+  assert.equal(cards.length,4);assert.equal(cards[0].className,"live-kpi kpi-in");assert.equal(cards[0].disabled,true);assert.equal(cards[1].disabled,false);
+  assert.equal(cards[0].children[2].children[1].textContent,"08:00:00");
+  assert.equal(get("wfh-upcoming-dates").children[0].textContent,"Dec 23, 2026");
+  assert.deepEqual(get("wfh-attendance-rows").children[0].children.map(x=>x.textContent),["Dec 21, 2026","08:00:00","—","—","—"]);
+  assert(!src("employee.html").includes('id="wfh-attendance-refresh"'));
+  assert(!src("employee.html").includes('id="wfh-go-file"'));
+});

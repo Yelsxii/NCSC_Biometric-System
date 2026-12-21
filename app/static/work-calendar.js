@@ -143,7 +143,7 @@ function eventsForDay(day){
   for(const h of monthly.holidays||[])if(h.day===day)events.push({kind:"holiday",title:h.name});
   const start=day+" 00:00:00",end=new Date(new Date(day+"T00:00:00Z").getTime()+86400000).toISOString().slice(0,10)+" 00:00:00";
   for(const r of monthly.arrangements||[])if((!r.selected_dates||r.selected_dates.includes(day))&&r.start_at<end&&(!r.end_at||r.end_at>start)){
-    events.push({kind:"arrangement",title:labels[r.kind]||"Work arrangement",note:(r.employee_count?r.employee_count+" selected employees":"All employees")+(r.reference?" ("+r.reference+")":"")});
+    events.push({kind:"arrangement",title:labels[r.kind]||"Work arrangement",note:(r.employee_count?r.employee_count+" selected employees":"All employees")});
   }
   if((data?.anomalies||[]).includes(day))events.push({kind:"gap",title:"Biometric records for verification",note:"Missing entries alone do not establish absence."});
   return events;
@@ -216,14 +216,12 @@ function renderArrangements(){
     empty.append(title);holder.append(empty);
   }
   for(const r of (arrangementsExpanded?visible:visible.slice(0,3))){
-    const state=arrangementState(r,stamp),card=document.createElement("article"),head=document.createElement("div"),name=document.createElement("strong"),pill=document.createElement("span"),period=document.createElement("div"),dates=document.createElement("strong"),length=document.createElement("small"),meta=document.createElement("div"),coverage=document.createElement("span"),ref=document.createElement("details"),summary=document.createElement("summary"),reference=document.createElement("p");
-    card.className="wc-order-card";head.className="wc-order-head";name.textContent=labels[r.kind]||"Work arrangement";pill.className="wc-status";pill.dataset.state=state;pill.textContent=state;head.append(name,pill);
+    const state=arrangementState(r,stamp),card=document.createElement("article"),head=document.createElement("div"),name=document.createElement("strong"),pill=document.createElement("span"),period=document.createElement("div"),dates=document.createElement("strong"),length=document.createElement("small"),meta=document.createElement("div"),coverage=document.createElement("span");
+    card.className="wc-order-card";card.dataset.state=state;head.className="wc-order-head";name.textContent=labels[r.kind]||"Work arrangement";pill.className="wc-status";pill.dataset.state=state;pill.textContent=state;head.append(name,pill);
     const range=arrangementPeriod(r);period.className="wc-order-period";dates.textContent=range.period;length.textContent=range.duration;period.append(dates,length);
     meta.className="wc-order-meta";coverage.textContent=r.employees.length?r.employees.length+" selected employees":"All employees";meta.append(coverage);if(r.suspension_coverage==="am"||r.suspension_coverage==="pm"){const sessionLabel=document.createElement("span");sessionLabel.textContent=r.suspension_coverage==="am"?"Half day (AM)":"Half day (PM)";meta.append(sessionLabel);}
     if(state==="Active"){const end=document.createElement("button");end.className="wc-end-action";end.type="button";end.textContent="End arrangement";end.addEventListener("click",()=>confirmEnd(r));meta.append(end);}
-    ref.className="wc-order-reference";summary.textContent="Official reference";reference.textContent=r.reference;ref.append(summary,reference);
-    if(r.remarks){const note=document.createElement("p");note.textContent=r.remarks;ref.append(note);}
-    card.append(head,period,meta,ref);holder.append(card);
+    card.append(head,period,meta);holder.append(card);
   }
   more.hidden=visible.length<=3;more.setAttribute("aria-expanded",String(arrangementsExpanded));more.textContent=arrangementsExpanded?"Show less":"View all";more.setAttribute("aria-label",arrangementsExpanded?"Show fewer arrangements":"View all "+visible.length+" arrangements");
 }

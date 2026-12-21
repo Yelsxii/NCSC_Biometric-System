@@ -332,6 +332,32 @@ def status(user):
         result["requests"]=requests(con,user["employee_code"])
         return result
 
+def attendance_overview(user):
+    """Employee-only attendance view; no filing-list sweep or duplicate authorizations."""
+    with closing(connect()) as con:
+        now=wc.now_local()
+        result,_=state(con,user,now)
+        code=user["employee_code"]
+        first=now.date()+timedelta(days=1)
+        end=first+timedelta(days=90)
+        rules=wc.load_rules(con,first.isoformat(),end.isoformat())
+        # Both official and individually approved WFH use the same work plan.
+        holidays={row["day"] for row in wc.upcoming_office_holidays(con,first,90)}
+        upcoming=[]
+        for i in range(90):
+            day=first+timedelta(days=i)
+            if wc.work_plan(rules,code,day,day.isoformat() in holidays)["wfh"]:
+                upcoming.append(day.isoformat())
+        history={}
+        for event in con.execute("""SELECT e.attendance_date,e.slot,p.happened_at
+                FROM remote_attendance_events e JOIN punches p ON p.id=e.punch_id
+                WHERE e.employee_code=? ORDER BY e.attendance_date DESC,e.slot""",(code,)):
+            day=event["attendance_date"]
+            history.setdefault(day,{"date":day,"entries":{}})["entries"][event["slot"]]=event["happened_at"]
+        result.update(upcoming_dates=upcoming,history=list(history.values()))
+        return result
+
+
 def punch(user,payload):
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")

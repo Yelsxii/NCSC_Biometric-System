@@ -144,7 +144,7 @@
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#wfh-pilot-panel) .aja-ticket-date-heading svg{width:14px;height:14px;flex:none;color:#526fa4}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#wfh-pilot-panel) .aja-ticket-date-heading .aja-ticket-label{flex:1;margin:0}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#wfh-pilot-panel) .aja-ticket-date-values{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
-.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#wfh-pilot-panel) .aja-ticket-date-chip{display:inline-flex;align-items:center;max-width:100%;box-sizing:border-box;padding:4px 7px;border:1px solid #d7e2f2;border-radius:5px;background:#eaf0fa;color:#244b9a;font-size:10.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#wfh-pilot-panel,#wfh-attendance-panel) .aja-ticket-date-chip{display:inline-flex;align-items:center;max-width:100%;box-sizing:border-box;padding:4px 7px;border:1px solid #d7e2f2;border-radius:5px;background:#eaf0fa;color:#244b9a;font-size:10.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#wfh-pilot-panel) .aja-ticket-date-empty{color:#657997;font-size:12px}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#wfh-pilot-panel) .aja-ticket-count{flex:none;font-size:10px;color:#244b9a;background:#e4edfb;padding:4px 7px;border-radius:6px}
 .workspace :is(#aja-pilot-panel,#travel-pilot-panel,#leave-pilot-panel,#wfh-pilot-panel) .aja-ticket-route{display:flex;gap:12px;align-items:flex-end;padding:15px 12px 13px}

@@ -56,3 +56,14 @@ test('selected holiday retains its name without an empty or redundant source sub
   assert.equal(holiday.children[0].dataset.kind,'holiday');
   assert.deepEqual(holiday.children[1].children.map(el=>el.textContent),['Christmas Eve']);
 });
+
+test('official arrangement cards highlight current orders without displaying reference text',async()=>{
+  const h=harness();
+  h.payload.arrangements=[{id:1,kind:'wfh',start_at:'2026-12-23 00:00:00',end_at:'2026-12-30 00:00:00',employees:[],reference:'Memo 51',remarks:'Internal reference'}];
+  await h.load();
+  const card=h.q('wc-arrangement-cards').children[0];
+  assert.equal(card.dataset.state,'Active');
+  assert.equal(card.children.length,3);
+  assert.equal(card.children[0].children[0].textContent,'Work from home');
+  assert.equal(card.children[2].children[0].textContent,'All employees');
+});

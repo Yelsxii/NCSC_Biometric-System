@@ -4,17 +4,36 @@
 .workspace #wfh-pilot-panel .wfh-purpose-grid textarea{flex:1;min-height:118px;height:auto;resize:vertical}
 .workspace #wfh-pilot-panel #wfh-summary-reason{white-space:pre-wrap;overflow-wrap:anywhere}
 .workspace #wfh-pilot-panel [hidden],#hr-wfh-review [hidden],#wfh-attendance-panel [hidden]{display:none!important}
-.workspace .wfh-attendance-body{padding:14px 18px 20px;display:grid;gap:16px}
-.workspace .wfh-attendance-heading{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
-.workspace .wfh-attendance-heading h3{color:#233f65;font-size:15px;margin:0}
-.workspace .wfh-clock-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.workspace .wfh-clock-card{background:#f7faff;border:1px solid #dce5f2;border-radius:12px;padding:16px;display:grid;gap:12px}
-.workspace .wfh-clock-card .button{justify-self:start;min-width:85px}
-.workspace .wfh-clock-value{font-size:23px;color:#243e68;font-variant-numeric:tabular-nums}
-.workspace .wfh-muted{font-size:12px;color:#657997;line-height:1.5;margin:0}
-.workspace .wfh-attendance-action{display:flex;justify-content:flex-end}
-@media(max-width:1000px){.workspace .wfh-clock-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:540px){.workspace .wfh-clock-grid{grid-template-columns:1fr}.workspace .wfh-clock-card{padding:12px}}
+/* Reuse the live attendance KPI surface and shared record table. */
+.workspace #wfh-attendance-panel{display:flex;flex-direction:column;min-height:0}
+.workspace .wfh-attendance-body{padding:4px 0 0;display:flex;flex-direction:column;gap:14px;min-height:0;flex:1;overflow:auto}
+.workspace :is(.wfh-attendance-heading,.wfh-history-heading){display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.workspace :is(.wfh-attendance-heading,.wfh-history-heading,.wfh-upcoming) h3{color:#233f65;font-size:13px;margin:0}
+.workspace #wfh-attendance-status[data-status=none]{background:#e5ebf4;color:#61738d}
+.workspace .wfh-clock-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:6px;flex:none}
+.workspace .wfh-clock-item{position:relative;min-width:0}
+.workspace #wfh-attendance-panel .live-kpi{width:100%;height:86px;min-height:86px;grid-template-columns:minmax(0,1fr) 38px;padding:9px 14px}
+.workspace #wfh-attendance-panel .live-kpi strong{font-size:clamp(15px,2vw,24px);letter-spacing:-.025em;white-space:nowrap}
+.workspace #wfh-attendance-panel .live-kpi:disabled{cursor:default;opacity:1}
+.workspace #wfh-attendance-panel .live-kpi[data-recorded=true] strong{color:var(--count-bright)}
+.workspace #wfh-attendance-panel .wfh-clock-label{font-size:10px;font-weight:600;color:#61738d;line-height:1.2}
+.workspace #wfh-attendance-panel .live-kpi:not(:disabled):is(:hover,:focus-visible) .wfh-clock-label{color:#fff}
+.workspace #wfh-attendance-panel .live-kpi:not(:disabled):active{transform:scale(.985)}
+.workspace .wfh-muted{font-size:11px;color:#657997;line-height:1.5;margin:0}
+.workspace .wfh-upcoming{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 14px;background:#f4f8fd;border:1px solid #dce5f2;border-radius:10px}
+.workspace .wfh-upcoming>div:first-child{flex:none}
+.workspace .wfh-upcoming small{font-size:10px;color:#60738f}
+.workspace #wfh-upcoming-dates{display:flex;flex:1 1 200px;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
+.workspace #wfh-upcoming-dates .leave-date-more{cursor:pointer;background:transparent}
+.workspace #wfh-upcoming-dates .leave-date-more:hover{background:#d5e5ff}
+.workspace #wfh-attendance-panel .wfh-history-table{flex:1 1 210px;min-height:170px;background:#fff;border:1px solid #dce5f2;border-radius:9px;overflow:auto}
+.workspace .wfh-history-table table{width:100%;min-width:520px;table-layout:fixed}
+.workspace .wfh-history-table th:first-child{width:28%}
+.workspace .wfh-history-table :is(th,td):not(:first-child){text-align:center}
+.workspace .wfh-history-time{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:900px){.workspace .wfh-clock-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.workspace #wfh-attendance-panel .live-kpi{grid-template-columns:minmax(0,1fr) 26px;padding:8px}.workspace #wfh-attendance-panel .live-kpi .kpi-icon{width:26px;height:26px}.workspace #wfh-attendance-panel .live-kpi .kpi-icon svg{width:20px;height:20px}}
+@media(prefers-reduced-motion:reduce){.workspace #wfh-attendance-panel .live-kpi:not(:disabled):active{transform:none}}
 
 .ojt-entry #workspace .employee-doc-group:not([data-doc-group=wfh]){display:none!important}
 

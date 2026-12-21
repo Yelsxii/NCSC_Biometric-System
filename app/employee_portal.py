@@ -219,6 +219,11 @@ def employee_wfh(response: Response, user=Depends(employee_user)):
     sweep_filing_cancellations()
     return remote.status(user)
 
+@router.get("/api/employee-portal/wfh/attendance")
+def employee_wfh_attendance(response: Response, user=Depends(employee_user)):
+    response.headers["Cache-Control"]="no-store"
+    return remote.attendance_overview(user)
+
 @router.get("/api/employee-portal/wfh/calendar")
 def employee_wfh_calendar(month: str, response: Response, user=Depends(employee_user)):
     response.headers["Cache-Control"]="no-store"
