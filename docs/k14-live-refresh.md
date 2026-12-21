@@ -9,7 +9,7 @@ The website checks the configured local, read-only SQLite source every second by
 | Optional direct K14 name/ID discovery | 1 second, on a separate bounded, non-overlapping reader |
 | Project connector poller (connector mode only) | 5 seconds |
 
-The loops wait after processing; actual latency includes processing and upstream delivery. This is near-real-time polling, not a device push subscription. When using Time.Net, the website cannot import a punch before Time.Net receives it. Check its device collection settings if latency remains high. Do not launch a competing physical-device attendance poller in Time.Net mode.
+The loops wait after processing; actual latency includes processing and upstream delivery. This is near-real-time polling, not a device push subscription. When using Time.Net alone, the website cannot import a punch before Time.Net receives it. Its own collection schedule controls confirmed work-code arrival. Do not launch a competing standalone attendance poller in Time.Net mode.
 
 ## Update existing installation
 
@@ -47,3 +47,33 @@ removals require another matching complete read. Excluded IDs and manual-only
 unconfirmed employees are not automatically archived. An ID returning to the
 device does not reactivate a profile: HR must confirm the same employee,
 restore the profile and explicitly authorize attendance again. Never reuse IDs.
+
+## Optional direct near-real-time attendance in Time.Net mode
+
+Set the following private configuration and restart the website on the approved
+host (do not run the separate legacy K14 collector):
+
+```dotenv
+NCSC_ATTENDANCE_SOURCE=bionet
+K14_ROSTER_SOURCE=device
+K14_ROSTER_DISCOVERY_ENABLED=true
+K14_ATTENDANCE_SYNC_ENABLED=true
+K14_SYNC_INTERVAL_SECONDS=1
+K14_ROSTER_INTERVAL_SECONDS=1
+K14_DIRECT_ATTENDANCE_ENABLED=true
+```
+
+The same read-only direct K14 session retrieves roster metadata and, when the
+device transaction count changes, recent raw scans. It also rechecks on a
+60-second schedule and on authorization changes. It never downloads the full
+logs every second unnecessarily or creates a separate competing website device
+reader. No enrollment, fingerprints, device settings or vendor database are
+modified. Failed log downloads do not prevent valid roster discovery; retry
+downloads after a short pause. Only approved current device IDs and records
+from the running service's current observation window are imported directly.
+History remains the vendor source's responsibility. Direct results lack verified
+work codes and remain pending until exact vendor/USB evidence confirms them.
+If the device or Time.Net cannot handle concurrent collection, disable this
+option and adjust Time.Net's System > Config > Calculation Task schedule.
+One second is a target polling interval, not a guarantee of network, device
+or vendor confirmation latency. Test the physical K14 before operational use.

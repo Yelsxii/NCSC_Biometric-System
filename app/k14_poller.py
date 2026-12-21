@@ -42,7 +42,8 @@ def read_attendance(host: str, port: int, use_udp: bool, allowed: frozenset[str]
 
 def read_device_names(host: str, port: int, use_udp: bool,
                       allowed: frozenset[str] | None, *, timeout: int = 20,
-                      skip_ping: bool = False, snapshot: bool = False) -> list[tuple[str, str]] | dict:
+                      skip_ping: bool = False, snapshot: bool = False,
+                      live_options: dict | None = None, roster_callback=None) -> list[tuple[str, str]] | dict:
     """Read K14 user ID and display name only; do not retain cards, passwords or templates.
 
     By default names are limited to approved staff. Passing None is reserved
@@ -58,14 +59,18 @@ def read_device_names(host: str, port: int, use_udp: bool,
         raw_users = conn.get_users()
         users = raw_users or []
         # A deletion must be based on all IDs, not the filtered name list.
-        # Verify the reported device user count after reading the roster.
+        # get_users() in pyzk already calls read_sizes before reading its
+        # buffer. Reuse that measured count instead of another network round trip.
         ids = []
         complete = False
         if snapshot:
             ids = [str(getattr(user, "user_id", "")).strip() for user in users]
             try:
-                count_read = conn.read_sizes()
-                count = conn.users
+                count = getattr(conn, "users", None)
+                count_read = True
+                if type(count) is not int:
+                    count_read = conn.read_sizes()
+                    count = conn.users
                 complete = (count_read is not False and isinstance(raw_users, (list, tuple))
                             and type(count) is int and count == len(ids)
                             and len(set(ids)) == len(ids)
@@ -85,14 +90,19 @@ def read_device_names(host: str, port: int, use_udp: bool,
             if not isinstance(raw_name, str):
                 continue
             name = raw_name.strip()
-            if not name or len(name) > 140 or any(ord(c) < 32 for c in name):
+            if not name or name == "NN-" + code or len(name) > 140 or any(ord(c) < 32 for c in name):
                 continue
             if code in names and names[code] != name:
                 conflicts.add(code)
             names[code] = name
         rows = [(code, name) for code, name in names.items() if code not in conflicts]
         if snapshot:
-            return {"rows": rows, "ids": ids, "complete": complete}
+            result = {"rows": rows, "ids": ids, "complete": complete}
+            if roster_callback is not None:
+                roster_callback(result)
+            if live_options is not None:
+                result["live"] = _read_recent_attendance(conn, result, live_options)
+            return result
         return rows
     finally:
         if conn is not None:
@@ -101,6 +111,48 @@ def read_device_names(host: str, port: int, use_udp: bool,
             except Exception:
                 pass
 
+
+
+def _read_recent_attendance(conn, roster, options):
+    """Count-gated raw observation; never infer a work code from SDK data.
+
+    The full log is read only when its counter changes or a bounded rescan is
+    requested. Only the current service window and already-authorized IDs
+    present in the verified roster can be emitted.
+    """
+    count = getattr(conn, "records", None)
+    failure = {"error": True, "read": False, "count": None, "rows": []}
+    if not roster["complete"] or type(count) is not int or not 0 <= count <= 100000:
+        return failure
+    if options.get("defer"):
+        return {"deferred": True}
+    if count == options.get("previous_count") and not options.get("force"):
+        return {"error": False, "read": False, "count": count, "rows": []}
+    if count == 0:
+        return {"error": False, "read": True, "count": 0, "rows": []}
+    try:
+        logs = conn.get_attendance()
+        count = getattr(conn, "records", None)
+        if (type(count) is not int or not 0 <= count <= 100000
+                or not isinstance(logs, (tuple, list)) or len(logs) != count):
+            return failure
+        allowed = set(options["allowed"]) & set(roster["ids"])
+        since = options["since"]
+        rows = []
+        for log in logs:
+            code = str(log.user_id).strip()
+            if code not in allowed:
+                continue
+            stamp = log.timestamp.strftime("%Y-%m-%d %H:%M:%S")
+            if stamp < max(since, options.get("cutoffs",{}).get(code,"")):
+                continue
+            status, punch = str(log.status), str(log.punch)
+            if not status.isascii() or not status.isdigit() or not punch.isascii() or not punch.isdigit():
+                continue
+            rows.append((code, stamp, status, punch))
+        return {"error": False, "read": True, "count": count, "rows": rows}
+    except Exception:
+        return failure
 
 def save_device_names(path: Path, host: str, rows: list[tuple[str, str]]) -> int:
     """Additive connector metadata; never changes device attendance rows."""

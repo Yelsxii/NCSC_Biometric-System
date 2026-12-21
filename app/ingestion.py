@@ -34,12 +34,12 @@ def insert_punches(con: sqlite3.Connection, records: Iterable[Punch], batch_id: 
             if existing[0]["work_code"] != punch.work_code:
                 con.execute("UPDATE bionet_attendance_evidence SET conflict=1 WHERE punch_id=?",(existing[0]["id"],))
             continue
-        if len(existing) == 1 and existing[0]["source"] == "k14":
+        if len(existing) == 1 and existing[0]["source"] in ("k14","k14_live"):
             try:
                 con.execute(
                     """UPDATE punches
                        SET device_id=?,status_code=?,verification_code=?,work_code=?,source='usb+k14'
-                       WHERE id=? AND source='k14'""",
+                       WHERE id=? AND source IN ('k14','k14_live')""",
                     (punch.device_id, punch.status_code, punch.verification_code,
                      punch.work_code, existing[0]["id"]),
                 )

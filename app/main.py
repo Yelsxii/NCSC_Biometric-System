@@ -747,7 +747,7 @@ def _monitor_days(employee_code: str, start: dt.date, end: dt.date):
     day_count = (end - start).days
     with closing(connect()) as con:
         scans = [dict(x) for x in con.execute(
-            "SELECT p.id,p.employee_code,p.happened_at,p.device_id,p.status_code,p.verification_code,p.work_code,w.label AS work_label,w.activity_type,w.direction AS work_direction "
+            "SELECT p.id,p.employee_code,p.happened_at,p.device_id,p.status_code,p.verification_code,p.work_code,p.source,w.label AS work_label,w.activity_type,w.direction AS work_direction "
             "FROM punches p LEFT JOIN work_codes w ON w.device_id=p.device_id AND w.work_code=p.work_code "
             "WHERE p.employee_code=? AND p.happened_at>=? AND p.happened_at<? AND NOT EXISTS (SELECT 1 FROM punch_voids v WHERE v.employee_code=p.employee_code AND v.happened_at=p.happened_at) ORDER BY p.happened_at,p.id LIMIT 10001",
             (employee_code,start.isoformat(),end.isoformat()),
@@ -766,6 +766,8 @@ def _monitor_days(employee_code: str, start: dt.date, end: dt.date):
                GROUP BY punch_id,punch_time_local""",
             (employee_code,start.isoformat(),end.isoformat()))}
         for scan in scans:
+            if scan["source"] == "k14_live":
+                scan["work_code_pending"] = True
             link = links.get(scan["id"])
             if not link or link["punch_time_local"] != scan["happened_at"]:
                 continue

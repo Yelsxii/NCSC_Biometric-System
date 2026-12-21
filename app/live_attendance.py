@@ -71,8 +71,13 @@ def live_status(day, now, arrival_time=""):
     for scan in day.get("scans", []):
         stamp = scan.get("happened_at")
         category = scan.get("activity_type")
-        if scan.get("work_code_conflict") or scan.get("work_code_pending"):
+        if scan.get("work_code_conflict"):
             record(stamp, "review", "Work code is conflicting or awaiting synchronization.")
+        elif scan.get("work_code_pending"):
+            if scan.get("source") == "k14_live":
+                record(stamp, "review", "Biometric scan received; attendance classification is awaiting confirmation.", "Scan received")
+            else:
+                record(stamp, "review", "Work code is conflicting or awaiting synchronization.")
         elif category == "AJA":
             direction = scan.get("work_direction")
             record(stamp, "aja" if direction == "OUT" else "in" if direction == "IN" else "review",

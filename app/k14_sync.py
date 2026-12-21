@@ -67,6 +67,8 @@ _THREAD: threading.Thread | None = None
 _ROSTER_THREAD: threading.Thread | None = None
 _ROSTER_STATUS = {"last_success_at": None, "last_error": False}
 _ROSTER_BULK_REMOVAL = None  # Require repeated complete reads for a large disappearance.
+_LIVE_DEVICE = {"count": None, "since": None, "last_full": None, "authorized": None,
+                "last_success_at": None, "last_error": False, "retry_after": 0}
 
 # Only application-authored messages may reach the UI or the sync history.
 _SAFE_ERRORS = frozenset({
@@ -264,13 +266,14 @@ def import_discovered_roster(con: sqlite3.Connection, rows: list[sqlite3.Row], h
             continue
         code, name = info["employee_code"], info["display_name"]
         old = con.execute("SELECT display_name,name_source FROM employees WHERE employee_code=?", (code,)).fetchone()
-        if old is not None and (old["name_source"] != "device_discovered" or old["display_name"] == name):
+        if old is not None and not (old["name_source"] == "device_discovered" and old["display_name"] != name
+                                   or old["name_source"] == "scan" and not old["display_name"].strip()):
             continue
         if con.execute("SELECT 1 FROM employee_profiles WHERE employee_code=?", (code,)).fetchone():
             continue
         con.execute("INSERT INTO employees(employee_code,display_name,name_source) VALUES(?,?,'device_discovered') "
-                    "ON CONFLICT(employee_code) DO UPDATE SET display_name=excluded.display_name,updated_at=CURRENT_TIMESTAMP "
-                    "WHERE employees.name_source='device_discovered'", (code, name))
+                    "ON CONFLICT(employee_code) DO UPDATE SET display_name=excluded.display_name,name_source='device_discovered',updated_at=CURRENT_TIMESTAMP "
+                    "WHERE employees.name_source='device_discovered' OR (employees.name_source='scan' AND trim(employees.display_name)='')", (code, name))
         changed += 1
     return changed
 
@@ -279,6 +282,68 @@ def direct_roster_enabled() -> bool:
     """Opt in locally after the office authorizes directory discovery."""
     return roster_discovery_enabled() and os.getenv("K14_ROSTER_SOURCE", "bionet").strip().lower() == "device"
 
+
+
+def direct_attendance_enabled() -> bool:
+    from app.bionet_attendance import active
+    return (active() and direct_roster_enabled()
+            and os.getenv("K14_DIRECT_ATTENDANCE_ENABLED", "false").strip().lower() == "true")
+
+
+def _live_options():
+    now = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).replace(tzinfo=None, microsecond=0)
+    if _LIVE_DEVICE["since"] is None:
+        # Do not replay old logs using a possibly reused internal device UID.
+        _LIVE_DEVICE["since"] = (now - dt.timedelta(seconds=3)).isoformat(sep=" ")
+    since = max(_LIVE_DEVICE["since"], now.date().isoformat() + " 00:00:00")
+    with closing(connect()) as con:
+        allowed = sorted(authorized_ids(con))
+        cutoffs = {r["employee_code"]:r["allowed_from"] for r in con.execute(
+            "SELECT employee_code,strftime('%Y-%m-%d %H:%M:%S',updated_at,'+8 hours') AS allowed_from FROM k14_authorizations WHERE sync_authorized=1")
+            if r["allowed_from"]}
+    last_full = _LIVE_DEVICE["last_full"]
+    return {"since": since, "allowed": allowed, "cutoffs": cutoffs,
+            "previous_count": _LIVE_DEVICE["count"],
+            "defer": time.monotonic() < _LIVE_DEVICE.get("retry_after",0),
+            "force": (last_full is None or time.monotonic() - last_full >= 60
+                      or allowed != _LIVE_DEVICE["authorized"])}
+
+
+def _import_live_observation(host, live, options):
+    """Recheck permissions at write time and keep vendor evidence authoritative."""
+    if isinstance(live,dict) and live.get("deferred") is True:
+        return
+    if not isinstance(live, dict) or live.get("error") is not False:
+        _LIVE_DEVICE.update(last_error=True,retry_after=time.monotonic()+5)
+        return
+    count, rows = live.get("count"), live.get("rows")
+    if type(count) is not int or not 0 <= count <= 100000 or not isinstance(rows, list) or len(rows) > 100000:
+        _LIVE_DEVICE["last_error"] = True
+        return
+    if live.get("read") is True:
+        received = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        ceiling = (dt.datetime.now(dt.timezone(dt.timedelta(hours=8))) + dt.timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
+        prepared = []
+        for row in rows:
+            if not isinstance(row, list) or len(row) != 4 or not all(isinstance(x,str) for x in row):
+                _LIVE_DEVICE["last_error"] = True
+                return
+            code, stamp, status, state = row
+            allowed_from = max(options["since"],options.get("cutoffs",{}).get(code,""))
+            if code not in options["allowed"] or not allowed_from <= stamp <= ceiling:
+                continue
+            prepared.append(dict(device_ip=host,employee_id=code,punch_time_local=stamp,
+                                 device_status=status,device_punch_type=state,received_at_utc=received))
+        if prepared:
+            # Share the attendance import lock with the vendor import, but not the
+            # physical-device request. The website transaction deduplicates both.
+            with _LOCK:
+                write_website(prepared, None, _stamp(), "K14 live device sync", live=True)
+        _LIVE_DEVICE.update(count=count,last_full=time.monotonic(),authorized=options["allowed"])
+    elif live.get("read") is not False or count != _LIVE_DEVICE["count"]:
+        _LIVE_DEVICE["last_error"] = True
+        return
+    _LIVE_DEVICE.update(last_success_at=_stamp(),last_error=False,retry_after=0)
 
 def sync_direct_roster() -> int:
     global _ROSTER_BULK_REMOVAL
@@ -292,6 +357,8 @@ def sync_direct_roster() -> int:
     except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError, RuntimeError):
         _ROSTER_BULK_REMOVAL = None
         _ROSTER_STATUS["last_error"] = True
+        if direct_attendance_enabled():
+            _LIVE_DEVICE["last_error"] = True
         raise
     finally:
         _ROSTER_LOCK.release()
@@ -312,18 +379,45 @@ def _read_direct_roster() -> int:
     python = Path(os.path.expandvars(configured)).expanduser() if configured else default
     if not python.is_file():
         raise ValueError("K14 roster reader Python unavailable.")
-    # The child emits only ID and display name, never fingerprint templates.
-    script = ("import json,sys; from app.k14_poller import read_device_names; "
-              "rows=read_device_names(sys.argv[1],int(sys.argv[2]),sys.argv[3]=='true',None,timeout=5,skip_ping=True,snapshot=True); "
-              "print(json.dumps(rows,ensure_ascii=True))")
-    result = subprocess.run(
-        [str(python), "-c", script, cfg.host, str(cfg.port),
-         os.getenv("K14_USE_UDP", "false").strip().lower()],
-        cwd=Path(__file__).resolve().parents[1], capture_output=True,
-        text=True, timeout=12, check=True,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
-    snapshot = json.loads(result.stdout.strip())
+    options = _live_options() if direct_attendance_enabled() else None
+    # SDK diagnostics sometimes print warnings on stdout. Keep JSON frames
+    # separate and flush the roster before any slower full attendance download.
+    script = """import contextlib,json,sys
+from app.k14_poller import read_device_names
+opts=json.loads(sys.argv[4])
+def emit(value):
+    print(json.dumps(value,ensure_ascii=True),file=sys.__stdout__,flush=True)
+with contextlib.redirect_stdout(sys.stderr):
+    result=read_device_names(sys.argv[1],int(sys.argv[2]),sys.argv[3]=='true',None,timeout=5,skip_ping=True,snapshot=True,live_options=opts,roster_callback=emit if opts is not None else None)
+emit(result)
+"""
+    try:
+        result = subprocess.run(
+            [str(python), "-c", script, cfg.host, str(cfg.port),
+             os.getenv("K14_USE_UDP", "false").strip().lower(), json.dumps(options)],
+            cwd=Path(__file__).resolve().parents[1], capture_output=True,
+            text=True, timeout=12, check=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        output = result.stdout
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+        # If the slow scan download failed after a complete roster was emitted,
+        # do not lose new registrations. An incomplete frame is not evidence.
+        if options is None or not exc.stdout:
+            raise
+        output = exc.stdout.decode("utf-8",errors="replace") if isinstance(exc.stdout,bytes) else exc.stdout
+        _LIVE_DEVICE["last_error"] = True
+    snapshots = []
+    for line in output.splitlines():
+        try:
+            candidate = json.loads(line)
+        except (ValueError,TypeError):
+            continue
+        if isinstance(candidate,(dict,list)):
+            snapshots.append(candidate)
+    if not snapshots:
+        raise ValueError("Invalid K14 roster response.")
+    snapshot = snapshots[-1]
     # Older name-only snapshots are additive evidence, never deletion evidence.
     records = snapshot.get("rows") if isinstance(snapshot, dict) else snapshot
     present = snapshot.get("ids") if isinstance(snapshot, dict) else None
@@ -365,6 +459,11 @@ def _read_direct_roster() -> int:
             con.execute("""DELETE FROM discovered_name_parts WHERE employee_code=?
                 AND EXISTS(SELECT 1 FROM employees WHERE employee_code=? AND name_source='device_discovered')""",
                 (row["employee_id"], row["employee_id"]))
+    if options is not None:
+        try:
+            _import_live_observation(cfg.host, snapshot.get("live") if isinstance(snapshot,dict) and complete else None, options)
+        except (ValueError,sqlite3.Error,OSError,RuntimeError):
+            _LIVE_DEVICE.update(last_error=True,retry_after=time.monotonic()+5)
     if isinstance(snapshot, dict) and not complete:
         raise ValueError("K14 roster completeness could not be verified; existing records preserved.")
     return changed
@@ -493,12 +592,15 @@ def _empty(outcome: str, error_message: str, started: str, records_read: int = 0
 
 def write_website(rows: list[sqlite3.Row], actor_id: int | None, started: str, source_name: str,
                   device_names: list[sqlite3.Row] | None = None,
-                  discovered_names: list[sqlite3.Row] | None = None) -> dict:
+                  discovered_names: list[sqlite3.Row] | None = None, *, live: bool = False) -> dict:
     host = settings().host
     inserted = already = skipped = 0
     with connect() as con:
         con.execute("BEGIN IMMEDIATE")
         allowed = authorized_ids(con)
+        cutoffs = {r["employee_code"]:r["allowed_from"] for r in con.execute(
+            "SELECT employee_code,strftime('%Y-%m-%d %H:%M:%S',updated_at,'+8 hours') AS allowed_from FROM k14_authorizations WHERE sync_authorized=1")
+            if r["allowed_from"]} if live else {}
         batch_id = None
         admin_id = actor_id
         for row in rows:
@@ -508,7 +610,7 @@ def write_website(rows: list[sqlite3.Row], actor_id: int | None, started: str, s
             status = "" if row["device_status"] is None else str(row["device_status"]).strip()
             punch_type = "" if row["device_punch_type"] is None else str(row["device_punch_type"]).strip()
             received = "" if row["received_at_utc"] is None else str(row["received_at_utc"]).strip()
-            if not _acceptable(device_ip, employee_id, happened, status, punch_type, received, host, allowed):
+            if not _acceptable(device_ip, employee_id, happened, status, punch_type, received, host, allowed) or (live and happened < cutoffs.get(employee_id,"")):
                 skipped += 1
                 continue
             linked = con.execute(
@@ -547,15 +649,15 @@ def write_website(rows: list[sqlite3.Row], actor_id: int | None, started: str, s
                     """INSERT INTO import_batches
                        (file_sha256,original_name,total_records,inserted_records,imported_by)
                        VALUES(?,?,?,?,?)""",
-                    (hashlib.sha256(token.encode()).hexdigest(), "K14 connector sync", 0, 0, admin_id),
+                    (hashlib.sha256(token.encode()).hexdigest(), "K14 live device sync" if live else "K14 connector sync", 0, 0, admin_id),
                 )
                 batch_id = cur.lastrowid
             cur = con.execute(
                 """INSERT OR IGNORE INTO punches
                    (employee_code,happened_at,device_id,status_code,verification_code,work_code,
                     imported_batch_id,source)
-                   VALUES(?,?,?,?,?, '', ?,'k14')""",
-                (employee_id, happened, device_ip, status, punch_type, batch_id),
+                   VALUES(?,?,?,?,?, '', ?,?)""",
+                (employee_id, happened, device_ip, status, punch_type, batch_id, "k14_live" if live else "k14"),
             )
             if cur.rowcount != 1:
                 found = con.execute(
@@ -721,6 +823,9 @@ def status_view(include_errors: bool) -> dict:
         "roster_interval_seconds": roster_interval() if direct_roster_enabled() else sync_interval(),
         "roster_last_success_at": _ROSTER_STATUS["last_success_at"],
         "roster_error": _ROSTER_STATUS["last_error"],
+        "direct_attendance_enabled": direct_attendance_enabled(),
+        "direct_attendance_last_success": _LIVE_DEVICE["last_success_at"],
+        "direct_attendance_error": _LIVE_DEVICE["last_error"],
         "in_progress": _LOCK.locked(),
         **availability,
         "total_imported": total,
@@ -812,11 +917,13 @@ def _direct_roster_loop() -> None:
     # The name-only K14 read has a bounded timeout. Never let that network read
     # delay the fast, read-only Time.Net attendance import worker.
     while not _STOP.is_set():
+        started = time.monotonic()
         try:
             sync_direct_roster()
         except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError, RuntimeError):
             logging.getLogger(__name__).warning("Roster discovery unavailable; existing names and attendance preserved.")
-        _STOP.wait(roster_interval())
+        delay = roster_interval() if _ROSTER_STATUS["last_error"] else max(0.15, roster_interval() - (time.monotonic() - started))
+        _STOP.wait(delay)
 
 
 def start_background_sync() -> None:
