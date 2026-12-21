@@ -729,6 +729,21 @@ def auto_cancellation_safe(row, now, deadline):
             and row["start_date"]>max(now.astimezone(_MANILA).date(),deadline.astimezone(_MANILA).date()).isoformat())
 
 
+def _leave_cancellation_has_evidence(con, row):
+    """Only utilization/credit/void evidence for this exact leave application.
+
+    Attendance scans, AJA, Travel Orders and other leave applications do not
+    prove that this leave was utilized. Keep the consent and pre-start policy.
+    """
+    ref = row["reference"]
+    return bool(con.execute("""SELECT 1 FROM leave_application_events WHERE reference=?
+        AND action IN ('utilization_confirmed','utilization_voided') LIMIT 1""",(ref,)).fetchone()
+        or con.execute("""SELECT 1 FROM leave_credit_entries WHERE employee_code=? AND reference=? LIMIT 1""",
+            (row["employee_code"],ref)).fetchone()
+        or con.execute("""SELECT 1 FROM filing_void_requests WHERE kind='leave' AND reference=?
+            AND decision IN ('pending','approved') LIMIT 1""",(ref,)).fetchone())
+
+
 def sweep_leave_cancellations(now=None):
     if not auto_cancellation_enabled():
         return 0
@@ -750,11 +765,7 @@ def sweep_leave_cancellations(now=None):
             deadline=_event_time(row["request_at"])+CANCELLATION_GRACE
             if now<deadline or not auto_cancellation_safe(row,now,deadline):
                 continue
-            if con.execute("""SELECT 1 FROM leave_application_events WHERE reference=?
-                AND action IN ('utilization_confirmed','utilization_voided') LIMIT 1""",(row["reference"],)).fetchone():
-                continue
-            if con.execute("SELECT 1 FROM leave_credit_entries WHERE employee_code=? AND reference=? LIMIT 1",
-                           (row["employee_code"],row["reference"])).fetchone():
+            if _leave_cancellation_has_evidence(con,row):
                 continue
             con.execute("INSERT INTO leave_auto_cancellations(reference,request_event_id,cancelled_at,note) VALUES(?,?,?,?)",
                         (row["reference"],row["request_id"],now.isoformat(),"Employee request unresolved after seven days before leave began."))
@@ -820,6 +831,10 @@ def lifecycle(con,row):
     women_unverified=row["leave_type"]==WOMEN_LEAVE and row["status"]=="approval_recorded" and not calculation_for_row(con,row).get("women_verified")
     rehab_unverified=row["leave_type"]=="Rehabilitation Privilege" and row["status"]=="approval_recorded" and not calculation_for_row(con,row).get("rehabilitation_verified")
     vawc_unverified=row["leave_type"]=="10-Day VAWC Leave" and row["status"]=="approval_recorded" and not calculation_for_row(con,row).get("vawc_entitlement_verified")
+    auto_eligible = bool(requested and events[-1]["note"]==_AUTO_CANCEL_MARKER and auto_cancellation_safe(row,now,deadline))
+    auto_available = auto_cancellation_safe(row,now,now+CANCELLATION_GRACE)
+    if (auto_eligible or auto_available) and _leave_cancellation_has_evidence(con,row):
+        auto_eligible = auto_available = False
     return {**void_meta,"utilization_confirmed":utilized,"cancellation_requested":requested,
             "vawc_accounting_pending":vawc_unverified and not voided,
             "rehabilitation_accounting_pending":rehab_unverified and not voided,
@@ -836,8 +851,8 @@ def lifecycle(con,row):
             "can_withdraw_cancellation":requested and not utilized and not voided,
             "cancellation_request_id":events[-1]["id"] if requested else None,
             "cancellation_overdue":False,
-            "cancellation_auto_eligible":bool(requested and events[-1]["note"]==_AUTO_CANCEL_MARKER and auto_cancellation_safe(row,now,deadline)),
-            "cancellation_auto_available":auto_cancellation_safe(row,now,now+CANCELLATION_GRACE),
+            "cancellation_auto_eligible":auto_eligible,
+            "cancellation_auto_available":auto_available,
             "auto_cancelled_at":auto["cancelled_at"] if auto else None,
             "cancelled_after_approval":prior_approval,
             "can_cancel":not utilized and not requested and not voided and row["status"] in ("pending","recommended","approval_recorded"),
