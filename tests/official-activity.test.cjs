@@ -12,10 +12,11 @@ const activity={name:'General Assembly <QA>',document:'Attendance Sheet',referen
 
 test('official activity controls are inside existing attendance edit modal',()=>{
   const editor=html.slice(html.indexOf('<dialog id="day-review-dialog"'),html.indexOf('<dialog id="dtr-preview-dialog"'));
-  for(const id of ['review-mode-regular','review-mode-official','review-official-name','review-official-document','review-official-reference','review-official-hours','review-official-minutes','save-day-review']){
+  for(const id of ['review-mode-regular','review-mode-official','review-official-name','review-official-document','review-official-hours','review-official-minutes','save-day-review']){
     assert.ok(editor.includes('id="'+id+'"'));
   }
   assert.match(editor,/id="review-official-section" class="review-field-section hidden"/);
+  assert.doesNotMatch(editor,/review-official-reference|Reference no\. \(optional\)/);
   assert.match(app,/payload\.official_activity=\{name,document,reference:/);
   assert.match(app,/loadDetail\(\{quiet:true,refreshInternship:true\}\)/);
 });
@@ -34,7 +35,6 @@ test('switching activity mode hides and disables regular controls without discar
   assert.equal(node('review-time-section').classList.hidden,true);
   assert.equal(node('review-official-section').classList.hidden,false);
   assert.equal(node('review-official-name').required,true);
-  assert.equal(node('review-official-reference').required,false);
   assert.equal(clock.disabled,true);
   context.setDayReviewMode(false);
   assert.equal(node('review-time-section').classList.hidden,false);

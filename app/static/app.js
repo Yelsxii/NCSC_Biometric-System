@@ -1426,7 +1426,7 @@ function displayUndertimeSeconds(day){
   const reviewed=day.review.undertime_minutes;
   return reviewed==null?null:reviewed*60;
 }
-const OFFICIAL_ACTIVITY_FIELDS=['name','document','reference','hours','minutes'];
+const OFFICIAL_ACTIVITY_FIELDS=['name','document','hours','minutes'];
 function setDayReviewMode(official){
   const context=dayReviewContext;
   if(!context)return;
@@ -1499,7 +1499,6 @@ function openDayReview(date){
   $('review-mode-official').disabled=!editable||(!allowed&&!activity);
   $('review-official-name').value=activity?.name||'';
   $('review-official-document').value=activity?.document||'';
-  $('review-official-reference').value=activity?.reference||'';
   $('review-official-hours').value=activity?Math.floor(activity.credited_minutes/60):'';
   $('review-official-minutes').value=activity?activity.credited_minutes%60:'';
   dayReviewContext.regularDisabled=[...$('review-time-section').querySelectorAll('input,button')].map(field=>[field,field.disabled]);
@@ -1567,7 +1566,7 @@ async function saveDayReview(event){
       $('day-review-error').textContent='Enter the activity, supporting document and authorized hours (up to 24 hours).';
       $('day-review-error').classList.remove('hidden');return;
     }
-    payload.official_activity={name,document,reference:$('review-official-reference').value.trim(),credited_minutes:minutes};
+    payload.official_activity={name,document,reference:context.day.review.official_activity?.reference||'',credited_minutes:minutes};
     payload.undertime_minutes=null;
   }
   $('save-day-review').disabled=true;$('day-review-error').classList.add('hidden');
