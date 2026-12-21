@@ -7,7 +7,7 @@ const src=file=>fs.readFileSync(path.join(__dirname,"../app",file),"utf8");
 function element(tag="div"){
   return {tag,children:[],dataset:{},attributes:{},value:"",hidden:false,disabled:false,textContent:"",open:false,
     classList:{toggle(){}},append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes},
-    setAttribute(k,v){this.attributes[k]=v},addEventListener(){},focus(){},showModal(){this.open=true},close(){this.open=false},
+    setAttribute(k,v){this.attributes[k]=v},removeAttribute(k){delete this.attributes[k]},addEventListener(){},focus(){},showModal(){this.open=true},close(){this.open=false},
     querySelector(selector){return this.children.find(x=>x.className?.includes(selector.slice(1)))}};
 }
 test("AJA application summary starts collapsed, expands all dates and preserves expansion during unrelated updates",()=>{
@@ -26,9 +26,10 @@ test("AJA application summary starts collapsed, expands all dates and preserves 
 test("HR WFH page loads and approves independently of Work Calendar",async()=>{
   const nodes=new Map(),get=id=>{if(id==="wfh-form"||id==="wfh-withdraw-dialog"||id==="wfh-employee-dialog")return null;if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
   get("hr-wfh-filter").value="all";
-  const requests=[{id:7,display_name:"TEST EMPLOYEE",start_date:"2026-12-22",end_date:"2026-12-23",created_at:"2026-12-21 08:00:00",reason:"Report",status:"pending"}];
+  const requests=[{id:7,display_name:"TEST EMPLOYEE",start_date:"2026-12-23",end_date:"2026-12-29",dates:["2026-12-23","2026-12-29"],created_at:"2026-12-21 08:00:00",reason:"Report",status:"pending"}];
   const calls=[];
   const context=vm.createContext({document:{getElementById:get,createElement:element},window:{},Intl,Date});
+  vm.runInContext(src("static/filing-display.js"),context);
   vm.runInContext(src("static/wfh-filings.js"),context);
   const api=async(url,options)=>{calls.push(url);if(options?.method==="POST"){requests[0].status=JSON.parse(options.body).action;return {ok:true};}return {requests};};
   await context.window.NcscWfhFilings.enterAdmin(api,()=>{},()=>true);
@@ -36,10 +37,19 @@ test("HR WFH page loads and approves independently of Work Calendar",async()=>{
   assert.equal(body.children.length,1);assert.equal(body.children[0].children[6].children[0].textContent,"Pending approval");
   body.children[0].children[7].children[0].onclick();
   assert.equal(get("hr-wfh-review").open,true);
+  assert.equal(body.children[0].children[4].textContent,"Dec 23, 29, 2026");
+  assert.equal(get("hr-wfh-status").textContent,"Pending approval");
+  assert.equal(get("hr-wfh-details").children[2].children[1].textContent,"Dec 23, 29, 2026");
+  assert.equal(get("hr-wfh-details").children[3].children[1].textContent,"2 days");
+  assert.equal(get("hr-wfh-details").children[4].dataset.wide,"true");
   await get("hr-wfh-approve").onclick();
   assert.deepEqual(calls,["/api/wfh/requests","/api/wfh/requests/7/review","/api/wfh/requests"]);
   assert.equal(body.children[0].children[6].children[0].textContent,"Approved");
   assert.equal(get("hr-wfh-review").open,false);
+  body.children[0].children[7].children[0].onclick();
+  assert.equal(get("hr-wfh-status").textContent,"Approved");
+  assert.equal(get("hr-wfh-actions").hidden,true);
+  assert.equal(get("hr-wfh-note-label").hidden,true);
 });
 test("WFH forms share the AJA date picker and no request list remains on Work Calendar",()=>{
   const employee=src("employee.html"),admin=src("index.html"),picker=src("static/leave-management.js");
@@ -59,4 +69,62 @@ test("Shared date picker supports WFH Single, Multiple and Range with unavailabl
   context.dateMode="multiple";await context.selectDate("2026-12-28");assert.deepEqual(Array.from(context.draftDates),["2026-12-23","2026-12-28"]);
   context.dateMode="range";context.draftDates=[];await context.selectDate("2026-12-23");await context.selectDate("2026-12-26");
   assert.deepEqual(Array.from(context.draftDates),["2026-12-23","2026-12-26"]);assert.equal(context.rangeLoading,false);
+});
+
+test("Shared compact filing dates retain all exact days, month boundaries and years",()=>{
+  const context=vm.createContext({window:{},Intl,Date,document:{createElement:element}});
+  vm.runInContext(src("static/filing-display.js"),context);
+  const label=context.window.NcscFilingDisplay.selectedDatesLabel;
+  assert.equal(label(["2026-12-29","2026-12-23","2026-12-23"]),"Dec 23, 29, 2026");
+  assert.equal(label(["2026-12-23","2026-12-24","2026-12-29","2027-01-04"]),"Dec 23–24, 29, 2026 / Jan 4, 2027");
+  assert.equal(label(["2026-12-31","2027-01-01"]),"Dec 31, 2026 / Jan 1, 2027");
+  assert.equal(label(["2026-11-30","2026-12-01","2026-12-02"]),"Nov 30, Dec 1–2, 2026");
+});
+test("WFH and Travel history dialogs share the same presentation and rendering",()=>{
+  const css=src("static/dtr-preview.css");
+  for(const [file,travel,wfh] of [["index.html","admin-travel-dialog","hr-wfh-review"],["employee.html","travel-draft-dialog","wfh-employee-dialog"]]){
+    const page=src(file),extract=id=>page.match(new RegExp('<dialog id="'+id+'"[^>]*>[\\s\\S]*?</dialog>'))?.[0];
+    const dialogs=[extract(travel),extract(wfh)];
+    for(const body of dialogs){
+      assert(body);
+      for(const cls of ["travel-review-dialog","travel-draft-header export-preview-toolbar","travel-dialog-close","dtr-workspace travel-preview-workspace","travel-record-sheet","travel-dialog-details","preview-controls travel-preview-panel","travel-dialog-context","travel-draft-footer filing-paired-actions"])assert(body.includes(cls),cls);
+    }
+    assert(css.includes("#"+wfh));
+    assert(page.includes("/static/filing-display.js"));
+  }
+  assert(!src("static/wfh-filings.css").includes(".wfh-review-details"));
+  assert(src("static/app.js").includes("NcscFilingDisplay.renderRecordFields"));
+  assert(src("static/employee-portal.js").includes("NcscFilingDisplay.renderRecordFields"));
+  assert(src("static/leave-management.js").includes("NcscFilingDisplay.selectedDatesLabel"));
+});
+test("Employee WFH review shows exact dates and permits withdrawing only pending filings",async()=>{
+  const nodes=new Map(),get=id=>{if(id==="hr-wfh-review")return null;if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
+  const form=get("wfh-form");form.elements={reason:{value:""}};form.reset=()=>{};
+  get("employee-wfh-filter").value="all";
+  const rows=[
+    {id:1,display_name:"TEST EMPLOYEE",start_date:"2026-12-23",end_date:"2026-12-29",dates:["2026-12-23","2026-12-29"],created_at:"2026-12-21 10:00:00",reason:"Report",status:"pending"},
+    {id:2,display_name:"TEST EMPLOYEE",start_date:"2026-12-28",end_date:"2026-12-28",dates:["2026-12-28"],created_at:"2026-12-21 10:00:00",reason:"Report",status:"approved",review_note:"Confirmed"}
+  ];
+  const calls=[],context=vm.createContext({document:{getElementById:get,createElement:element},window:{},Date,Intl,queueMicrotask});
+  vm.runInContext(src("static/filing-display.js"),context);
+  vm.runInContext(src("static/wfh-filings.js"),context);
+  context.window.NcscWfhFilings.enterEmployee("wfh-history",async(path,payload)=>{
+    calls.push(path);if(payload)rows[0].status="cancelled";return {requests:rows};
+  },{name:"TEST EMPLOYEE"},()=>{},()=>{});
+  await new Promise(setImmediate);
+  const table=get("employee-wfh-rows"),open=i=>table.children[i].children[6].children[0].onclick();
+  open(0);
+  assert.equal(get("wfh-employee-dialog").open,true);
+  assert.equal(get("wfh-detail-status").textContent,"Pending approval");
+  assert.equal(get("wfh-employee-details").children[2].children[1].textContent,"Dec 23, 29, 2026");
+  get("wfh-detail-withdraw").onclick();
+  assert.equal(get("wfh-withdraw-dialog").open,true);
+  assert.equal(get("wfh-withdraw-period").textContent,"Dec 23, 29, 2026");
+  get("wfh-withdraw-confirm").onclick();await new Promise(setImmediate);
+  assert(calls.includes("wfh/requests/1/cancel"));
+  assert.equal(table.children[0].children[5].children[0].textContent,"Withdrawn");
+  open(1);
+  assert.equal(get("wfh-detail-status").textContent,"Approved");
+  assert.equal(get("wfh-detail-review-note").textContent,"Confirmed");
+  assert.equal(get("wfh-detail-actions").hidden,true);
 });

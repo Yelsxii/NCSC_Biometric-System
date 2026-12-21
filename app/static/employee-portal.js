@@ -934,7 +934,7 @@ function renderFilings(filings,owner){
     for(const [index,filing] of visible.entries()){
       const row=document.createElement('tr');
       const number=document.createElement('td');number.className='id-cell aja-row-number';number.textContent=String(index+1);row.append(number);
-      const values=[filing.reference,filedDate(filing.filed_at),filing.days.map(day=>dateLabel(day.date,true)).join('; '),filing.destination];
+      const values=[filing.reference,filedDate(filing.filed_at),window.NcscFilingDisplay.selectedDatesLabel(filing.days.map(day=>day.date)),filing.destination];
       values.forEach((value,i)=>{
         const cell=document.createElement('td');cell.className=i===0?'id-cell aja-reference-cell':'profile-position-cell';cell.textContent=value;row.append(cell);
       });
@@ -1680,10 +1680,7 @@ function openTravelDetails(record=null){
   travelModalRecord=record;
   configureTravelReviewLayout(record);
   const v=record||{...travelValues(),employee_name:account.name,start_date:travelStart,end_date:travelEnd};
-  const details=$('travel-draft-details');details.replaceChildren();
-  for(const [label,value] of travelDetailFields(v)){
-    const item=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');item.dataset.field=label;dt.textContent=label;dd.textContent=value;item.append(dt,dd);details.append(item);
-  }
+  window.NcscFilingDisplay.renderRecordFields($('travel-draft-details'),travelDetailFields(v));
   $('travel-draft-title').textContent=record?'Travel Order details':'Review Travel Order';
   $('travel-draft-dialog-notice').hidden=true;
   $('travel-draft-dialog-notice').textContent='';
