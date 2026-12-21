@@ -170,6 +170,15 @@ def save_day_review(employee_code: str, date: str, payload: DayReviewInput, acto
         data = payload.model_dump(exclude={"version"})
         data["approved_times"] = approved
         data["official_activity"] = official
+        # Opening and submitting an editor without edits is not a review.
+        # Compare persisted values, not just the request or its version.
+        before = DayReviewInput(version=0).model_dump(exclude={"version"})
+        before.update(approved_times=old_times, official_activity=previous_activity)
+        if previous:
+            for key in (*SLOTS, "undertime_minutes", "activity_type", "activity_reference", "remark"):
+                before[key] = previous[key]
+        if data == before:
+            return {"ok": True, "version": version, "changed": False}
         con.execute(
             """INSERT INTO attendance_day_reviews
                (employee_code,attendance_date,am_in,am_out,pm_in,pm_out,undertime_minutes,

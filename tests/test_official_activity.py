@@ -68,18 +68,49 @@ class OfficialActivityTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as exc:
             self.save(0,official_activity=ACTIVITY)
         self.assertEqual(exc.exception.status_code,409)
-        self.save(1)  # Older editor omission does not delete activity.
+        self.assertEqual(self.save(1), {"ok":True,"version":1,"changed":False})  # Omission preserves activity.
         self.assertEqual(self.resolve()["official_activity"],ACTIVITY)
         with self.assertRaises(HTTPException):
-            self.save(2,official_activity={**ACTIVITY,"credited_minutes":390})
+            self.save(1,official_activity={**ACTIVITY,"credited_minutes":390})
         self.assertEqual(self.resolve()["monitoring"]["total_seconds"],28800)
-        self.save(2,official_activity=None)
+        self.save(1,official_activity=None)
         day=self.resolve()
         self.assertNotIn("official_activity",day)
         self.assertIsNone(day["review"]["official_activity"])
         self.assertIsNone(day["monitoring"]["total_seconds"])
         with closing(connect()) as con:
             self.assertEqual(con.execute("SELECT COUNT(*) FROM punches").fetchone()[0],0)
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM audit_events WHERE entity='attendance_day'").fetchone()[0],1)
+
+    def test_empty_save_preserves_gap_without_creating_review_or_audit(self):
+        self.assertEqual(self.resolve()["display_remark"],"Attendance gap · for verification")
+        result = self.save(0,approved_times={},official_activity=None)
+        self.assertEqual(result,{"ok":True,"version":0,"changed":False})
+        day = self.resolve()
+        self.assertEqual(day["display_remark"],"Attendance gap · for verification")
+        with closing(connect()) as con:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM attendance_day_reviews").fetchone()[0],0)
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM audit_events WHERE entity='attendance_day'").fetchone()[0],0)
+
+    def test_existing_empty_review_keeps_gap_without_rewriting_history(self):
+        with closing(connect()) as con, con:
+            con.execute("INSERT INTO attendance_day_reviews(employee_code,attendance_date,reviewed_by) VALUES('QA001',?,?)",
+                        (DATE,self.actor))
+            original = tuple(con.execute("SELECT * FROM attendance_day_reviews").fetchone())
+        self.assertEqual(self.resolve()["display_remark"],"Attendance gap · for verification")
+        self.assertEqual(self.save(1,approved_times={},official_activity=None)["changed"],False)
+        with closing(connect()) as con:
+            self.assertEqual(tuple(con.execute("SELECT * FROM attendance_day_reviews").fetchone()),original)
+        times = {"am_in":"08:00","am_out":"12:00","pm_in":"13:00","pm_out":"17:00"}
+        self.assertEqual(self.save(1,approved_times=times)["version"],2)
+        self.assertEqual(self.resolve()["monitoring"]["total_seconds"],28800)
+        self.assertNotIn("verification",self.resolve()["display_remark"])
+        # Same clocks in canonical or shortened format do not create a new revision.
+        self.assertEqual(self.save(2,approved_times={k:v+":00" for k,v in times.items()}),
+                         {"ok":True,"version":2,"changed":False})
+        self.assertEqual(self.save(2,approved_times={})["version"],3)
+        self.assertEqual(self.resolve()["display_remark"],"Attendance gap · for verification")
+        with closing(connect()) as con:
             self.assertEqual(con.execute("SELECT COUNT(*) FROM audit_events WHERE entity='attendance_day'").fetchone()[0],2)
 
     def test_invalid_inputs_and_no_combined_approved_times(self):

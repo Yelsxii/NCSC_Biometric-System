@@ -253,6 +253,14 @@ def calendar_data(month=None):
         monthly = calendar_month_view(con, first, end)
     return {"arrangements":rows,"employees":employees,"anomalies":anomalies,"now":now_local().isoformat(sep=" "),"holidays":holidays,"monthly":monthly}
 
+def _has_review_content(day):
+    """A legacy empty save is not evidence that an attendance gap was resolved."""
+    review = day.get("review", {})
+    return (any(day.get("slots", {}).values()) or review.get("undertime_minutes") is not None
+            or any(review.get(key) for key in ("approved_times", "activity_type",
+                   "activity_reference", "remark", "official_activity")))
+
+
 def apply_day(day,plan,anomaly=False):
     """Modify derived monitoring only; no fake time slots or automatic credit."""
     day["work_plan"] = plan
@@ -301,7 +309,7 @@ def apply_day(day,plan,anomaly=False):
             else:
                 metrics.update(undertime_seconds=None,undertime_origin="work_calendar_review",overtime_seconds=None)
                 label += " · for review"
-    elif anomaly and plan["required_minutes"] and not day.get("has_attendance_entries") and not day.get("travel_order") and not day.get("leave_status") and not day.get("documented_status") and not day.get("review",{}).get("version"):
+    elif anomaly and plan["required_minutes"] and not day.get("has_attendance_entries") and not day.get("travel_order") and not day.get("leave_status") and not day.get("documented_status") and not _has_review_content(day):
         label = "Attendance gap · for verification"
         metrics.update(undertime_seconds=None,overtime_seconds=None,undertime_origin="work_calendar_review")
     if label:

@@ -35,7 +35,7 @@ test('day editor keeps and saves approved clocks with optional activity metadata
   const session={role:'admin'},requests=[];
   const context={session,selectedEmployee:'QA',dayReviewContext:null,$:node,REVIEW_CLOCKS:['am_in','am_out','pm_in','pm_out','aja_out','aja_in'],
     clockInput:key=>node('clock-'+key),normalizedClock:value=>value,
-    clockAdjustments:()=>({...clocks}),beginActionFeedback:()=>({success:async()=>{},reset(){}}),api:async(url,options)=>requests.push(JSON.parse(options.body)),
+    clockAdjustments:()=>({...clocks}),dayReviewHasChanges:()=>true,syncDayReviewSave(){},reviewUndertimeValue:(h,m)=>h===''&&m===''?null:Number(h||0)*60+Number(m||0),beginActionFeedback:()=>({success:async()=>{},reset(){}}),api:async(url,options)=>requests.push(JSON.parse(options.body)),
     toast(){},loadDetail:async()=>{}};
   vm.runInNewContext(app.slice(app.indexOf('async function saveDayReview('),app.indexOf('function calendarDateChanged(')),context);
   const setDay=previous=>{
@@ -83,4 +83,38 @@ test('screen and DTR keep four actual clock cells; legacy credit never creates f
     assert.match(previous,/General Assembly &lt;QA&gt; \(8h 00m\)/);
     assert.doesNotMatch(previous,/08:00.+12:00|13:00.+17:00/);
   }
+});
+
+test('unchanged editor stays disabled, real edits enable save, and reverting disables it',async()=>{
+  const fields=new Map();
+  const node=id=>{
+    if(!fields.has(id))fields.set(id,{value:'',disabled:false});
+    return fields.get(id);
+  };
+  const session={role:'admin'},context={session,$:node,dayReviewContext:null};
+  vm.runInNewContext(app.slice(app.indexOf('const REVIEW_CLOCKS='),app.indexOf('function closeClockPicker(')),context);
+  vm.runInNewContext(app.slice(app.indexOf('async function saveDayReview('),app.indexOf('function calendarDateChanged(')),context);
+  const initialClocks={am_in:'08:00:00',am_out:'',pm_in:'',pm_out:'',aja_out:'',aja_in:''};
+  for(const [key,val] of Object.entries(initialClocks))node('clock-'+key.replaceAll('_','-')).value=val;
+  node('review-ut-hours').value='0';node('review-ut-minutes').value='00';
+  context.dayReviewContext={account:session,initialClocks,initialUndertime:{hours:'0',minutes:'00'},
+    initialTravelReference:'',day:{review:{official_activity:null}}};
+  const update=()=>{context.syncDayReviewSave();return node('save-day-review').disabled;};
+  assert.equal(update(),true);
+  // Guard a direct submit too: there is deliberately no API function in this context.
+  await context.saveDayReview({preventDefault(){}});
+  node('clock-am-in').value='08:00';assert.equal(update(),true);
+  node('clock-am-in').value='08:01';assert.equal(update(),false);
+  node('clock-am-in').value='08:00:00';assert.equal(update(),true);
+  node('review-ut-minutes').value='0';assert.equal(update(),true);
+  node('review-ut-minutes').value='15';assert.equal(update(),false);
+  node('review-ut-minutes').value='00';assert.equal(update(),true);
+  node('review-official-name').value=' General Assembly ';assert.equal(update(),false);
+  node('review-official-name').value='  ';assert.equal(update(),true);
+  node('review-official-name').value='Training';
+  context.dayReviewContext.saving=true;assert.equal(update(),true);
+  context.dayReviewContext.saving=false;assert.equal(update(),false);
+  context.dayReviewContext.day.travel_order=true;
+  node('review-reference').value='TO-01';assert.equal(update(),false);
+  node('review-reference').value='';assert.equal(update(),true);
 });

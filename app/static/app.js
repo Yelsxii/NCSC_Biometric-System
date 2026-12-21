@@ -1379,6 +1379,27 @@ function normalizedClock(value){
   const m=/^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(raw);
   return m?m[1]+':'+m[2]+':'+(m[3]||'00'):null;
 }
+function reviewUndertimeValue(hours,minutes){
+  return hours===''&&minutes===''?null:Number(hours||0)*60+Number(minutes||0);
+}
+function dayReviewHasChanges(context){
+  if(!context)return false;
+  if(context.day.travel_order){
+    return !$('review-reference').disabled&&$('review-reference').value.trim()!==context.initialTravelReference.trim();
+  }
+  if(REVIEW_CLOCKS.some(key=>{
+    const input=clockInput(key);
+    return !input.disabled&&normalizedClock(input.value)!==context.initialClocks[key];
+  }))return true;
+  if(!$('review-ut-hours').disabled&&!$('review-ut-minutes').disabled&&
+    reviewUndertimeValue($('review-ut-hours').value,$('review-ut-minutes').value)!==
+    reviewUndertimeValue(context.initialUndertime.hours,context.initialUndertime.minutes))return true;
+  return !$('review-official-name').disabled&&$('review-official-name').value.trim()!==(context.day.review.official_activity?.name||'');
+}
+function syncDayReviewSave(){
+  const context=dayReviewContext;
+  $('save-day-review').disabled=!context||context.account!==session||session?.role!=='admin'||Boolean(context.saving)||!dayReviewHasChanges(context);
+}
 function clockAdjustments(context){
   const approved={...(context.day.review.approved_times||{})};
   for(const key of REVIEW_CLOCKS){
@@ -1416,7 +1437,7 @@ function applyClockPicker(clear=false){
   const input=$('clock-'+pickerTarget);
   input.value=clear?'':values.map(v=>v.padStart(2,'0')).join(':');
   input.setCustomValidity('');closeClockPicker();
-  $('day-review-error').classList.add('hidden');input.focus();
+  $('day-review-error').classList.add('hidden');input.focus();syncDayReviewSave();
 }
 // The table and editor share effective undertime, not merely the stored override.
 function displayUndertimeSeconds(day){
@@ -1469,7 +1490,7 @@ function openDayReview(date){
     $(id).disabled=!editable||offday;
     $(id).title=offday?'Not applicable on weekends and holidays':'';
   }
-  $('save-day-review').classList.toggle('hidden',!editable);$('save-day-review').disabled=false;
+  $('save-day-review').classList.toggle('hidden',!editable);
   $('review-time-section').classList.toggle('hidden',fullTravel);
   $('review-travel-info').classList.toggle('hidden',!fullTravel);
   $('review-travel-info').textContent=fullTravel?'Travel Order · Full day':'';
@@ -1481,6 +1502,7 @@ function openDayReview(date){
   const legacyCredit=activity?.credited_minutes;
   $('review-legacy-activity-hint').classList.toggle('hidden',legacyCredit==null);
   $('review-legacy-activity-hint').textContent=legacyCredit==null?'':'Prior credit: '+Math.floor(legacyCredit/60)+'h '+String(legacyCredit%60).padStart(2,'0')+'m · Enter AM/PM times';
+  syncDayReviewSave();
   $('day-review-dialog').showModal();
 }
 function useHistoricalSuggestions(){
@@ -1493,12 +1515,12 @@ function useHistoricalSuggestions(){
     input.value=suggestion.time;
     context.acceptedHistorical[key]=suggestion;
   }
-  $('review-historical-suggestions').disabled=true;
+  $('review-historical-suggestions').disabled=true;syncDayReviewSave();
 }
 async function saveDayReview(event){
   event.preventDefault();
   const context=dayReviewContext;
-  if(!context || context.account!==session || session.role!=='admin'||$('save-day-review').disabled)return;
+  if(!context || context.account!==session || session.role!=='admin'||context.saving||!dayReviewHasChanges(context)){syncDayReviewSave();return;}
   const payload={version:context.day.review.version};
   for(const key of REVIEW_CLOCKS.slice(0,4))payload[key]=context.day.slots[key]?.id||null;
   let regularChanged=false;
@@ -1524,11 +1546,11 @@ async function saveDayReview(event){
   }
   const h=$('review-ut-hours').value,m=$('review-ut-minutes').value;
   // Display source-derived values without silently converting them into overrides.
-  const undertimeUnchanged=h===context.initialUndertime.hours&&m===context.initialUndertime.minutes;
+  const undertimeUnchanged=reviewUndertimeValue(h,m)===reviewUndertimeValue(context.initialUndertime.hours,context.initialUndertime.minutes);
   payload.undertime_minutes=context.day.is_weekend||context.day.calendar.holiday_name||context.day.travel_order
     ?context.day.review.undertime_minutes
     :undertimeUnchanged?(regularChanged?null:context.day.review.undertime_minutes)
-    :h===''&&m===''?null:Number(h||0)*60+Number(m||0);
+    :reviewUndertimeValue(h,m);
   payload.activity_type=context.day.review.activity_type;
   payload.activity_reference=context.day.review.activity_reference;
   if(context.day.travel_order && $('review-reference').value.trim()!==context.initialTravelReference){
@@ -1563,16 +1585,19 @@ async function saveDayReview(event){
       }else payload.official_activity.credited_minutes=previous.credited_minutes;
     }
   }
-  $('save-day-review').disabled=true;$('day-review-error').classList.add('hidden');
+  context.saving=true;syncDayReviewSave();$('day-review-error').classList.add('hidden');
   const feedback=beginActionFeedback('save-day-review','Saving…','Saved');
   try{
-    await api('/api/attendance/'+encodeURIComponent(context.code)+'/'+context.day.date,{method:'PUT',body:JSON.stringify(payload)});
+    const result=await api('/api/attendance/'+encodeURIComponent(context.code)+'/'+context.day.date,{method:'PUT',body:JSON.stringify(payload)});
     if(context.account!==session)return;
+    if(result?.changed===false){
+      feedback.reset();$('day-review-dialog').close();toast('No changes to save.');return;
+    }
     await feedback.success();if(context.account!==session)return;feedback.reset();
     $('day-review-dialog').close();toast('Attendance review saved.');
     if(selectedEmployee===context.code && $('detail-month').value===context.month)await loadDetail({quiet:true,refreshInternship:true});
   }catch(error){if(context.account===session){$('day-review-error').textContent=error.message;$('day-review-error').classList.remove('hidden');}}
-  finally{feedback.reset();$('save-day-review').disabled=false;}
+  finally{feedback.reset();context.saving=false;syncDayReviewSave();}
 }
 function calendarDateChanged(){
   const day=activeDtr?.days.find(x=>x.date===$('calendar-date').value);
@@ -1980,7 +2005,7 @@ function initializeModalDismissal(){
       const dismiss=dialog.open&&start&&endOutside&&outside(dialog,event);
       reset();
       if(!dismiss)return;
-      if(dialog.matches('[aria-busy="true"]')||dialog.querySelector('[aria-busy="true"],#save-day-review:disabled,#save-calendar:disabled'))return;
+      if(dialog.matches('[aria-busy="true"]')||(dialog.id==='day-review-dialog'&&dayReviewContext?.saving)||dialog.querySelector('[aria-busy="true"],#save-calendar:disabled'))return;
       if(dialog.id==='dtr-preview-dialog')closeDtrPreview();
       else dialog.close();
     });
@@ -2142,6 +2167,8 @@ async function initialize(){
     const button=event.target.closest('[data-edit-day]');if(button)openDayReview(button.dataset.editDay);
   });
   $('day-review-form').addEventListener('submit',saveDayReview);
+  $('day-review-form').addEventListener('input',syncDayReviewSave);
+  $('day-review-form').addEventListener('change',syncDayReviewSave);
   $('review-historical-suggestions').addEventListener('click',useHistoricalSuggestions);
   $('close-day-review').addEventListener('click',()=>$('day-review-dialog').close());
   $('cancel-day-review').addEventListener('click',()=>$('day-review-dialog').close());
