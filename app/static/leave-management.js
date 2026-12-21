@@ -3449,7 +3449,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     if(admin||busy||archiveBusy||!identity()||!row||(kind==="leave"?!(row.can_cancel||row.can_withdraw_cancellation):row.status!=="pending")||row.archived||$("leave-cancel-dialog").open)return false;
     const withdrawing=kind==="leave"&&row.can_withdraw_cancellation===true;
     const requested=kind==="leave"&&row.status!=="pending"&&!withdrawing;
-    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,requested,withdrawing,autoAvailable:!!row.cancellation_auto_available,requestId:row.cancellation_request_id,status:row.status};
+    cancelContext={reference:row.reference,owner:identity(),trigger,token:generation,kind,onDone,recordId:row.id,requested,withdrawing,autoAvailable:!!row.cancellation_auto_available,requestId:row.cancellation_request_id,status:row.status};
     text("leave-cancel-heading",withdrawing?"Withdraw request?":requested?"Request cancellation?":"Cancel filing?");
     text("leave-cancel-description",withdrawing?"Only the cancellation request will be withdrawn. Your original leave application will remain active.":requested?cancellationPrompt(row):"Are you sure you want to cancel this filing?");
     text("leave-cancel-submit",withdrawing?"Withdraw request":requested?"Request cancellation":"Cancel filing");
@@ -3502,12 +3502,12 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           }
         }
         feedback=beginActionFeedback(submit,context.withdrawing?"Withdrawing…":context.requested?"Requesting…":"Cancelling…",context.withdrawing?"Withdrawn":context.requested?"Requested":"Cancelled",!context.requested&&!context.withdrawing);
-        const result=context.kind==="travel"?await call("travel/orders/"+encodeURIComponent(context.reference)+"/cancel",{}):context.withdrawing?await request(listPath+"/"+encodeURIComponent(context.reference)+"/withdraw-cancellation?request_id="+encodeURIComponent(context.requestId),{}):await request(listPath+"/"+encodeURIComponent(context.reference)+"/cancel",{expected_status:context.status});
+        const result=context.kind==="wfh"?await call("wfh/requests/"+encodeURIComponent(context.recordId)+"/cancel",{}):context.kind==="travel"?await call("travel/orders/"+encodeURIComponent(context.reference)+"/cancel",{}):context.withdrawing?await request(listPath+"/"+encodeURIComponent(context.reference)+"/withdraw-cancellation?request_id="+encodeURIComponent(context.requestId),{}):await request(listPath+"/"+encodeURIComponent(context.reference)+"/cancel",{expected_status:context.status});
         if(!isCurrent(context.owner,context.token))return;
         await feedback.success();
         if(!isCurrent(context.owner,context.token))return;
         feedback.reset();closeLeaveCancellation(true);
-        if(context.kind==="travel"){context.onDone?.(result);notify("Travel Order cancelled.");}
+        if(context.kind==="travel"||context.kind==="wfh"){context.onDone?.(result);notify(context.kind==="wfh"?"WFH filing cancelled.":"Travel Order cancelled.");}
         else{if(dialog.open)dialog.close();notify(context.withdrawing?"Cancellation request withdrawn.":result?.cancellation_requested?"Cancellation requested.":"Leave application cancelled.");void load();}
       }catch(e){if(isCurrent(context.owner,context.token))error("leave-cancel-error",e.message);}
       finally{feedback?.reset();submit.disabled=back.disabled=false;if(context.owner===identity()){writing=false;setBusy(false);}}
@@ -3809,6 +3809,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
     refreshSharedPickers:refreshPickers,
     closeSharedPickers:closePickers,
     cancelTravel:(row,trigger,onDone)=>openLeaveCancellation(row,trigger,"travel",onDone),
+    cancelWFH:(row,trigger,onDone)=>openLeaveCancellation(row,trigger,"wfh",onDone),
     reset,
     captureNavigation:()=>({archived:showArchived,search:$("leave-search").value,filter:$("leave-filter").value,
       credit:captureCreditLocation(),report:captureReportLocation(),reference:dialog.open?requestedLeaveReference:null}),

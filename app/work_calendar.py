@@ -146,7 +146,7 @@ def end_arrangement(identifier,payload,actor):
 
 def load_rules(con,start,end):
     return [dict(r)|{"codes":json.loads(r["employee_codes"]),"config":json.loads(r["configuration"])}
-        for r in con.execute("SELECT * FROM work_arrangements WHERE start_at<? AND (end_at IS NULL OR end_at>?) ORDER BY id",
+        for r in con.execute("SELECT * FROM work_arrangements WHERE start_at<? AND (end_at IS NULL OR end_at>?) AND NOT EXISTS (SELECT 1 FROM wfh_requests w WHERE w.arrangement_id=work_arrangements.id AND w.status='cancelled') ORDER BY id",
         (end+" 00:00:00",start+" 00:00:00"))]
 
 def applicable(rule,code,day):
@@ -257,7 +257,7 @@ def calendar_data(month=None):
     today = now_local().date()
     first, end = month_bounds(month, today)
     with closing(connect()) as con:
-        rows = [dict(r)|{"employees":json.loads(r["employee_codes"]),"suspension_coverage":json.loads(r["configuration"]).get("suspension_coverage"),"selected_dates":json.loads(r["configuration"]).get("selected_dates")} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,configuration,reference,remarks FROM work_arrangements ORDER BY start_at DESC,id DESC LIMIT 250")]
+        rows = [dict(r)|{"employees":json.loads(r["employee_codes"]),"suspension_coverage":json.loads(r["configuration"]).get("suspension_coverage"),"selected_dates":json.loads(r["configuration"]).get("selected_dates")} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,configuration,reference,remarks FROM work_arrangements WHERE NOT EXISTS (SELECT 1 FROM wfh_requests w WHERE w.arrangement_id=work_arrangements.id AND w.status='cancelled') ORDER BY start_at DESC,id DESC LIMIT 250")]
         employees = [dict(r) for r in con.execute("SELECT employee_code,display_name,department FROM employees ORDER BY display_name")]
         anomalies = sorted(anomaly_dates(con,(today-timedelta(days=14)).isoformat(),(today+timedelta(days=1)).isoformat()),reverse=True)
         from app.holiday_sync import status_view

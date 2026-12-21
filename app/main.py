@@ -905,6 +905,7 @@ def get_work_calendar(month: str | None = None, user: dict = Depends(require_adm
 
 @app.get("/api/wfh/requests")
 def hr_wfh_requests(response: Response, user: dict = Depends(require_admin)):
+    sweep_filing_cancellations()
     response.headers["Cache-Control"]="no-store"
     with closing(connect()) as con:
         return {"requests":remote.requests(con)}
@@ -915,6 +916,11 @@ def review_wfh_request(identifier: int, payload: remote.ReviewInput, request: Re
     require_csrf(request)
     return remote.review(identifier,payload,user["id"])
 
+
+@app.post("/api/wfh/requests/{identifier}/cancellation-review")
+def review_wfh_cancellation(identifier: int, payload: remote.CancellationReviewInput, request: Request, user: dict = Depends(require_admin)):
+    require_csrf(request)
+    return remote.review_cancellation(identifier,payload,user["id"])
 
 @app.post("/api/work-calendar/holidays/check")
 def check_holiday_sources(request: Request, user: dict = Depends(require_admin)):

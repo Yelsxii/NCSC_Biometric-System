@@ -2,6 +2,7 @@
 from contextlib import closing
 from datetime import date, timedelta
 import json
+import re
 import uuid
 from typing import Literal
 
@@ -38,19 +39,43 @@ class ReviewInput(BaseModel):
     action: Literal["approved","declined"]
     note: str = Field(default="",max_length=300)
 
+class CancellationInput(BaseModel):
+    model_config = {"extra":"forbid","str_strip_whitespace":True}
+    reason: str = Field(min_length=1,max_length=600)
+
+class CancellationReviewInput(BaseModel):
+    model_config = {"extra":"forbid","str_strip_whitespace":True}
+    request_id: int = Field(gt=0)
+    decision: Literal["confirmed","declined"]
+    verified_no_activity: bool = False
+    note: str = Field(default="",max_length=300)
+
 class PunchInput(BaseModel):
     model_config = {"extra":"forbid"}
     slot: Literal["am_in","am_out","pm_in","pm_out"]
 
 def requests(con,code=None):
     sql = """SELECT r.id,r.employee_code,e.display_name,e.department,r.start_date,r.end_date,r.reason,r.status,
-             r.review_note,r.reviewed_at,r.created_at FROM wfh_requests r
+             r.review_note,r.reviewed_at,r.created_at,r.arrangement_id FROM wfh_requests r
              JOIN employees e ON e.employee_code=r.employee_code"""
     rows=[dict(r) for r in con.execute(sql+(" WHERE r.employee_code=?" if code else "")+
         " ORDER BY CASE WHEN r.status='pending' THEN 0 ELSE 1 END,r.id DESC LIMIT 250", (code,) if code else ())]
     for row in rows:
         row["dates"]=explicit_dates(con,row["id"])
         row["reference"]=f"WFH-{row['id']}"
+        from app.filing_cancellation import request_metadata
+        cancellation=con.execute("""SELECT id,reason,requested_at,decision,decided_at,decision_note
+            FROM wfh_cancellation_requests WHERE request_id=? ORDER BY id DESC LIMIT 1""",(row["id"],)).fetchone()
+        row["cancellation_request"]=request_metadata(con,"wfh",row["reference"],cancellation)
+        if row["status"]=="approved" and cancellation and cancellation["decision"]=="pending":
+            row["status"]="cancellation_pending"
+        row["can_cancel"]=row["status"]=="pending"
+        try:
+            row["can_request_cancel"]=row["status"]=="approved" and not cancellation_evidence(con,row)
+        except (ValueError,TypeError,KeyError):
+            row["can_request_cancel"]=False
+        row.pop("arrangement_id",None)
+
     return rows
 
 def explicit_dates(con,identifier):
@@ -120,14 +145,103 @@ def file_request(user,payload):
         con.executemany("INSERT INTO wfh_request_days(request_id,attendance_date) VALUES(?,?)",[(cur.lastrowid,d) for d in selected])
         return {"id":cur.lastrowid}
 
+def cancellation_evidence(con,row):
+    # Restrict evidence to the actual authorization / selected days, never to
+    # unrelated dates in the envelope of a nonconsecutive WFH filing.
+    selected=explicit_dates(con,row["id"])
+    if selected is None:
+        start,end=date.fromisoformat(row["start_date"]),date.fromisoformat(row["end_date"])
+        if not 0 <= (end-start).days <= 30:
+            return "WFH dates require verification."
+        selected=[(start+timedelta(days=i)).isoformat() for i in range((end-start).days+1)]
+    if row["arrangement_id"]:
+        if con.execute("SELECT 1 FROM remote_attendance_events WHERE arrangement_id=? LIMIT 1",(row["arrangement_id"],)).fetchone():
+            return "Remote attendance has already been recorded."
+    marker=re.compile(r"\bWFH\b|\bWORK(?:ING)?[ -]+FROM[ -]+HOME\b",re.I)
+    if not selected or len(selected)>31:
+        return "WFH dates require verification."
+    where=" WHERE employee_code=? AND attendance_date IN ("+",".join("?" for _ in selected)+")"
+    args=(row["employee_code"],*selected)
+    if con.execute("SELECT 1 FROM remote_attendance_events"+where+" LIMIT 1",args).fetchone():
+        return "Remote attendance has already been recorded."
+    for source in con.execute("SELECT normalized_json FROM manual_dtr_entries"+where,args):
+        try:
+            notes=json.loads(source[0]).get("notes",[])
+            if not isinstance(notes,list):
+                return "Manual attendance requires verification."
+            if marker.search(" ".join(str(n) for n in notes)):
+                return "Manual work-from-home attendance requires verification."
+        except (ValueError,AttributeError,TypeError):
+            return "Manual attendance requires verification."
+    for review in con.execute("SELECT official_activity,activity_type,remark FROM attendance_day_reviews"+where,args):
+        if marker.search(" ".join(str(value or "") for value in review)):
+            return "Work-from-home attendance review exists."
+    return None
+
 def cancel(user,identifier):
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         active(con,user)
         cur=con.execute("UPDATE wfh_requests SET status='cancelled' WHERE id=? AND employee_code=? AND status='pending'",(identifier,user["employee_code"]))
         if not cur.rowcount:
-            raise HTTPException(409,"Only your pending requests can be withdrawn.")
+            raise HTTPException(409,"Only your pending WFH filings can be cancelled directly.")
+        con.execute("""INSERT INTO wfh_cancellation_requests(request_id,requested_by,reason,decision,decided_at)
+            VALUES(?,?,?,'confirmed',CURRENT_TIMESTAMP)""",(identifier,user["id"],"Cancelled before approval."))
     return {"ok":True}
+
+def request_cancellation(user,identifier,payload):
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        active(con,user)
+        row=con.execute("SELECT * FROM wfh_requests WHERE id=? AND employee_code=? AND status='approved'",(identifier,user["employee_code"])).fetchone()
+        if not row:
+            raise HTTPException(409,"Only your approved WFH filings can be submitted for cancellation.")
+        if con.execute("SELECT 1 FROM wfh_cancellation_requests WHERE request_id=? AND decision='pending'",(identifier,)).fetchone():
+            raise HTTPException(409,"Cancellation is already pending.")
+        if cancellation_evidence(con,row):
+            raise HTTPException(409,"Attendance has already been recorded. Contact HR for a correction rather than cancelling the entire filing.")
+        con.execute("INSERT INTO wfh_cancellation_requests(request_id,requested_by,reason) VALUES(?,?,?)",(identifier,user["id"],payload.reason))
+    return {"ok":True}
+
+def review_cancellation(identifier,payload,actor):
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row=con.execute("SELECT * FROM wfh_requests WHERE id=? AND status='approved'",(identifier,)).fetchone()
+        request=con.execute("SELECT * FROM wfh_cancellation_requests WHERE id=? AND request_id=? AND decision='pending'",(payload.request_id,identifier)).fetchone()
+        if not row or not request:
+            raise HTTPException(409,"This cancellation request is no longer pending.")
+        if payload.decision=="confirmed":
+            if not payload.verified_no_activity:
+                raise HTTPException(422,"Confirm that the entire work-from-home activity did not proceed.")
+            if cancellation_evidence(con,row):
+                raise HTTPException(409,"Recorded WFH attendance exists. Reconcile the attendance instead of cancelling the entire filing.")
+            con.execute("UPDATE wfh_requests SET status='cancelled' WHERE id=?",(identifier,))
+        con.execute("UPDATE wfh_cancellation_requests SET decision=?,decided_by=?,decided_at=CURRENT_TIMESTAMP,decision_note=? WHERE id=?",
+                    (payload.decision,actor,payload.note,payload.request_id))
+        con.execute("INSERT INTO audit_events(actor_id,action,entity,entity_id,details) VALUES(?,?,?,?,?)",
+                    (actor,payload.decision,"wfh_cancellation",identifier,json.dumps({"request_id":payload.request_id,"note":payload.note})))
+    return {"ok":True}
+
+def sweep_cancellations(con,now,grace):
+    """Invoked by the existing shared seven-day cancellation worker."""
+    from app.filing_cancellation import utc_time
+    count=0
+    rows=con.execute("""SELECT r.*,c.id AS cancellation_id,c.requested_at FROM wfh_requests r
+        JOIN wfh_cancellation_requests c ON c.request_id=r.id
+        WHERE r.status='approved' AND c.decision='pending'""").fetchall()
+    for row in rows:
+        if now<utc_time(row["requested_at"])+grace:
+            continue
+        try:
+            if cancellation_evidence(con,row):
+                continue
+        except (ValueError,TypeError,KeyError):
+            continue
+        con.execute("UPDATE wfh_requests SET status='cancelled' WHERE id=?",(row["id"],))
+        con.execute("""UPDATE wfh_cancellation_requests SET decision='auto_cancelled',decided_at=?,decision_note=?
+            WHERE id=?""",(now.isoformat(),"Cancellation pending for seven days; no recorded WFH activity.",row["cancellation_id"]))
+        count+=1
+    return count
 
 def review(identifier,payload,actor):
     with closing(connect()) as con, con:

@@ -625,8 +625,8 @@
 @media(prefers-reduced-motion:reduce){.workspace #travel-pilot-panel .travel-reference-month-trigger,.workspace #travel-pilot-panel .travel-reference-month-trigger svg,.workspace #travel-reference-month-picker,.workspace #travel-reference-month-picker .month-picker-grid button{transition:none;transform:none!important}}
 
 .workspace #employee-travel-panel :is(#travel-archive-back,#travel-archive-toggle,#employee-travel-new)[hidden]{display:none!important}
-.workspace #employee-travel-panel .travel-col-actions,.workspace #employee-travel-panel .travel-history-table .actions-column{width:60px;min-width:60px;max-width:60px}
-.workspace #employee-travel-panel .travel-history-table tr:has(.aja-filing-action)>td:not(.directory-action-cell){cursor:pointer}
+.workspace :is(#employee-travel-panel,#employee-wfh-panel) .travel-col-actions,.workspace :is(#employee-travel-panel,#employee-wfh-panel) .travel-history-table .actions-column{width:60px;min-width:60px;max-width:60px}
+.workspace :is(#employee-travel-panel,#employee-wfh-panel) .travel-history-table tr:has(.aja-filing-action)>td:not(.directory-action-cell){cursor:pointer}
 
 @media(max-width:1100px) and (prefers-reduced-motion:reduce){.workspace .sidebar .employee-doc-submenu .employee-doc-child,.workspace .sidebar .employee-doc-submenu .employee-doc-child .nav-icon{transition:none}}
 

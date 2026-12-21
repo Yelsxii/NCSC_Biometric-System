@@ -646,7 +646,7 @@ function filedDate(value){
 const filingMenu=$('profile-action-menu');
 const voidMenuAction=FilingVoid.menuButton('aja-menu-void');filingMenu.querySelector('#aja-menu-archive').before(voidMenuAction);
 voidMenuAction.addEventListener('click',()=>{
-  const context=filingMenuContext;if(!context||context.owner!==account)return;
+  const context=filingMenuContext;if(!context||context.owner!==account||context.wfh)return;
   const row=context.travel||cachedFilings?.find(f=>f.reference===context.reference);
   if(!row?.can_request_void)return;
   closeFilingMenu();
@@ -664,12 +664,12 @@ function closeFilingMenu(restore=false){
 function filingActions(status,canCancel,canRequestCancel){
   return {download:!['cancelled','voided','void_pending'].includes(status),modify:!['cancelled','voided','void_pending'].includes(status)&&(status==='awaiting_signatures'||!!canCancel||!!canRequestCancel)};
 }
-function openFilingMenu(trigger,reference,owner,travel=null){
+function openFilingMenu(trigger,reference,owner,travel=null,wfh=null){
   if(!owner||owner!==account||filingActionBusy)return;
   if(filingMenuContext?.trigger===trigger){closeFilingMenu(true);return;}
   closeFilingMenu();
-  filingMenuContext={trigger,reference,owner,travel};
-  filingMenu.setAttribute('aria-label',travel?'Travel Order actions':'AJA filing actions');
+  filingMenuContext={trigger,reference,owner,travel,wfh};
+  filingMenu.setAttribute('aria-label',wfh?'Work from Home actions':travel?'Travel Order actions':'AJA filing actions');
   const cancelApproved=trigger.dataset.canCancel==='true',late=trigger.dataset.canRequestCancel==='true';
   const planned=trigger.dataset.isPlan==='true';
   const available=planned?{download:false,modify:cancelApproved||late}:filingActions(trigger.dataset.status,cancelApproved,late);
@@ -681,11 +681,16 @@ function openFilingMenu(trigger,reference,owner,travel=null){
   $('aja-menu-download').hidden=!available.download;
   const archive=$('aja-menu-archive');archive.hidden=!['cancelled','voided'].includes(trigger.dataset.status)&&trigger.dataset.archived!=='true';archive.querySelector('span').textContent=trigger.dataset.archived==='true'?'Restore':'Archive';
   if(travel){$('aja-menu-complete').hidden=true;$('aja-menu-download').hidden=true;$('profile-menu-delete').hidden=(!travel.can_request_cancel&&travel.status!=='pending')||!!travel.archived;$('profile-menu-delete').querySelector('span').textContent=travel.can_request_cancel?'Request cancellation':'Cancel filing';archive.hidden=!travel.archived&&!travelArchiveEligible(travel);archive.querySelector('span').textContent=travel.archived?'Restore':'Archive';}
+  if(wfh){
+    $('aja-menu-complete').hidden=true;$('aja-menu-download').hidden=true;archive.hidden=true;
+    $('profile-menu-delete').hidden=!(wfh.can_cancel||wfh.can_request_cancel);
+    $('profile-menu-delete').querySelector('span').textContent=wfh.can_request_cancel?'Request cancellation':'Cancel filing';
+  }
   const cancelIcon=$('profile-menu-delete').querySelector('svg');
-  cancelIcon.innerHTML=travel||cancelApproved||late?'<circle cx="12" cy="12" r="9"/><path d="m5.65 5.65 12.7 12.7"/>':'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>';
+  cancelIcon.innerHTML=travel||wfh||cancelApproved||late?'<circle cx="12" cy="12" r="9"/><path d="m5.65 5.65 12.7 12.7"/>':'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>';
   archive.dataset.action=(travel?travel.archived:trigger.dataset.archived==='true')?'restore':'archive';
   const voidRow=travel||cachedFilings?.find(f=>f.reference===reference);
-  voidMenuAction.hidden=!voidRow?.can_request_void||!!voidRow.archived;
+  voidMenuAction.hidden=!!wfh||!voidRow?.can_request_void||!!voidRow.archived;
   filingMenu.showPopover();
   const r=trigger.getBoundingClientRect(),w=filingMenu.offsetWidth,h=filingMenu.offsetHeight;
   filingMenu.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';
@@ -694,6 +699,7 @@ function openFilingMenu(trigger,reference,owner,travel=null){
   $('aja-menu-view').focus({preventScroll:true});
 }
 async function runFilingAction(action,context=filingMenuContext){
+  if(context?.wfh){if(action==='view'&&context.owner===account){closeFilingMenu();window.NcscWfhFilings?.openEmployeeDetails(context.wfh);}return;}
   if(context?.travel){if(action==='view'&&context.owner===account&&!travelSaveBusy&&!$('travel-draft-dialog').open){closeFilingMenu();openTravelDetails(context.travel);}return;}
   if(!context||context.owner!==account||filingActionBusy||busyFiling||$('dtr-preview-dialog').open||filingDeleteDialog.open)return;
   closeFilingMenu(true);filingActionBusy=true;context.trigger.disabled=true;context.trigger.setAttribute('aria-busy','true');historyMessage('');
@@ -736,7 +742,7 @@ async function changeFilingArchive(context){
     if(context.owner===account)void loadFilings(true);
   }
 }
-$('aja-menu-archive').addEventListener('click',()=>{const context=filingMenuContext;if(context?.travel){closeFilingMenu();void changeSelectedTravel([context.reference],!context.travel.archived);}else void changeFilingArchive(context);});
+$('aja-menu-archive').addEventListener('click',()=>{const context=filingMenuContext;if(context?.wfh)return;if(context?.travel){closeFilingMenu();void changeSelectedTravel([context.reference],!context.travel.archived);}else void changeFilingArchive(context);});
 function updateArchiveNavigation(){
   employeeArchiveSelection?.sync();
   $('aja-history-title').textContent=showArchivedFilings?'Archived AJA Filings':'AJA Filings';
@@ -781,7 +787,7 @@ async function changeSelectedEmployeeAja(references,archived){
   }
 }
 // Form previews share the same two-click cancellation and feedback surface.
-const previewCancelIds=['aja-preview-cancel','leave-preview-cancel','travel-draft-cancel'];
+const previewCancelIds=['aja-preview-cancel','leave-preview-cancel','travel-draft-cancel','wfh-detail-cancel'];
 function resetPreviewCancellation(button){
   if(!button?.dataset.confirm)return;
   animateFilingChange(button,()=>{
@@ -820,7 +826,7 @@ function openFilingCancellation(context){
   if(filingMenuContext)closeFilingMenu(true);
   filingDeleteContext=context;
   $('profile-archive-heading').textContent=late?'Request cancellation?':approved?'Cancel AJA filing?':'Delete AJA filing?';
-  $('profile-archive-description').textContent=late?'Request cancellation only if the entire '+(context.travel?'travel':'official business')+' did not proceed. If HR takes no action for seven days, eligible requests without recorded activity are automatically cancelled. For partially completed activities, contact HR.':approved?'This cancels the unused future application. HR can still see its authorization and cancellation history.':'Remove this filing? You can submit a corrected AJA afterward.';
+  $('profile-archive-description').textContent=late?'Request cancellation only if the entire '+(context.wfh?'work-from-home activity':context.travel?'travel':'official business')+' did not proceed. If HR takes no action for seven days, eligible requests without recorded activity are automatically cancelled. For partially completed activities, contact HR.':approved?'This cancels the unused future application. HR can still see its authorization and cancellation history.':'Remove this filing? You can submit a corrected AJA afterward.';
   $('aja-cancel-reason-field').hidden=!late;$('aja-cancel-reason').value='';
   $('confirm-profile-archive').disabled=late;
   $('confirm-profile-archive').textContent=late?'Send request':approved?'Cancel filing':'Delete';
@@ -831,6 +837,7 @@ function openFilingCancellation(context){
 $('profile-menu-delete').addEventListener('click',()=>{
   const context=filingMenuContext;
   if(!context)return;
+  if(context.wfh){closeFilingMenu();requestWfhCancellation(context.wfh,context.trigger);return;}
   if(context.travel){closeFilingMenu();requestTravelCancellation(context.travel,context.trigger);return;}
   openFilingCancellation({...context,approved:context.trigger.dataset.canCancel==='true',late:context.trigger.dataset.canRequestCancel==='true',planned:context.trigger.dataset.isPlan==='true',status:context.trigger.dataset.status});
 });
@@ -850,10 +857,11 @@ $('confirm-profile-archive').addEventListener('click',async()=>{
   const feedback=beginActionFeedback(confirm,context.late?'Sending…':context.approved?'Cancelling…':'Deleting…',context.late?'Request sent':context.approved?'Cancelled':'Deleted',!context.late);
   setError('profile-archive-error','');
   try{
-    await call(context.travel?'travel/orders/'+encodeURIComponent(context.reference)+'/request-cancellation':(context.planned&&context.approved?'aja/plans/':'aja/filings/')+encodeURIComponent(context.reference)+(context.late?'/request-cancellation':context.approved?'/cancel':'/delete'),context.late?{reason}:{});
+    await call(context.wfh?'wfh/requests/'+encodeURIComponent(context.wfh.id)+'/request-cancellation':context.travel?'travel/orders/'+encodeURIComponent(context.reference)+'/request-cancellation':(context.planned&&context.approved?'aja/plans/':'aja/filings/')+encodeURIComponent(context.reference)+(context.late?'/request-cancellation':context.approved?'/cancel':'/delete'),context.late?{reason}:{});
     if(context.owner!==account)return;
     await feedback.success();if(context.owner!==account)return;
     feedback.reset();filingDeleteContext=null;filingDeleteDialog.close();
+    if(context.wfh){window.NcscWfhFilings?.cancellationFinished();historyMessage('Cancellation request sent to HR.');return;}
     if(context.travel){
       if($('travel-draft-dialog').open)$('travel-draft-dialog').close();
       await loadTravelHistory();historyMessage('Cancellation request sent to HR.');return;
@@ -878,14 +886,21 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',()=>closeFilingMenu());
 document.querySelector('#aja-filings-panel .table-wrap').addEventListener('scroll',()=>closeFilingMenu(),{passive:true});
-function filingMenuButton(reference,owner,status,canCancel,canRequestCancel,archived,isPlan,canComplete,hasActual,travel=null){
+function filingMenuButton(reference,owner,status,canCancel,canRequestCancel,archived,isPlan,canComplete,hasActual,travel=null,wfh=null){
   const button=document.createElement('button');button.type='button';button.dataset.archived=String(!!archived);button.dataset.isPlan=String(!!isPlan);button.dataset.canComplete=String(!!canComplete);button.dataset.hasActual=String(!!hasActual);
   button.className='profile-more aja-filing-action';
   button.dataset.filingMenu='';button.dataset.status=status;button.dataset.canCancel=String(!!canCancel);button.dataset.canRequestCancel=String(!!canRequestCancel);button.setAttribute('aria-haspopup','true');button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls','profile-action-menu');button.setAttribute('aria-label','Actions for '+reference);
   button.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
-  button.addEventListener('click',()=>openFilingMenu(button,reference,owner,travel));
+  button.addEventListener('click',()=>openFilingMenu(button,reference,owner,travel,wfh));
   return button;
 }
+function isWfhFilingActionOpen(){return !!filingMenuContext?.wfh||!!filingDeleteContext?.wfh&&filingDeleteDialog.open||!!$('leave-cancel-dialog')?.open;}
+function requestWfhCancellation(record,trigger){
+  if(!record||!account||window.NcscWfhFilings?.busy()||filingActionBusy||window.NcscLeave?.busy())return;
+  if(record.can_request_cancel){openFilingCancellation({owner:account,trigger,reference:record.reference,status:record.status,late:true,wfh:record});return;}
+  if(record.can_cancel)window.NcscLeave?.cancelWFH(record,trigger,()=>window.NcscWfhFilings?.cancellationFinished());
+}
+document.querySelector('#employee-wfh-panel .table-wrap')?.addEventListener('scroll',()=>closeFilingMenu(),{passive:true});
 async function downloadFiledPdf(reference,owner){
   const response=await fetch('/api/employee-portal/aja/filings/'+encodeURIComponent(reference)+'/pdf',{credentials:'same-origin',cache:'no-store'});
   if(!response.ok)throw Error('Unable to download the saved AJA PDF.');
@@ -1681,7 +1696,7 @@ function openTravelDetails(record=null){
   configureTravelReviewLayout(record);
   const v=record||{...travelValues(),employee_name:account.name,start_date:travelStart,end_date:travelEnd};
   window.NcscFilingDisplay.renderRecordFields($('travel-draft-details'),travelDetailFields(v));
-  $('travel-draft-title').textContent=record?'Travel Order details':'Review Travel Order';
+  $('travel-draft-title').textContent=record?'Travel Order details':'Submit Travel Order';
   $('travel-draft-dialog-notice').hidden=true;
   $('travel-draft-dialog-notice').textContent='';
   $('travel-draft-dialog-meta').hidden=!record;

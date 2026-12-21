@@ -564,12 +564,27 @@ CREATE TABLE IF NOT EXISTS wfh_requests (
  reviewed_at TEXT,
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE INDEX IF NOT EXISTS idx_wfh_request_arrangement ON wfh_requests(arrangement_id,status);
 CREATE INDEX IF NOT EXISTS idx_wfh_request_employee ON wfh_requests(employee_code,start_date,end_date);
 CREATE TABLE IF NOT EXISTS wfh_request_days (
  request_id INTEGER NOT NULL REFERENCES wfh_requests(id) ON DELETE CASCADE,
  attendance_date TEXT NOT NULL,
  PRIMARY KEY(request_id,attendance_date)
 );
+-- WFH cancellation uses the same pending/confirmed/declined lifecycle as other filings.
+-- System decisions are explicit and never attributed to an HR user.
+CREATE TABLE IF NOT EXISTS wfh_cancellation_requests (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ request_id INTEGER NOT NULL REFERENCES wfh_requests(id) ON DELETE CASCADE,
+ requested_by INTEGER REFERENCES employee_portal_accounts(id) ON DELETE SET NULL,
+ reason TEXT NOT NULL CHECK(length(trim(reason)) BETWEEN 1 AND 600),
+ requested_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ decision TEXT NOT NULL DEFAULT 'pending' CHECK(decision IN ('pending','confirmed','declined','auto_cancelled')),
+ decided_by INTEGER REFERENCES users(id),
+ decided_at TEXT,
+ decision_note TEXT NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_wfh_pending_cancel ON wfh_cancellation_requests(request_id) WHERE decision='pending';
 CREATE TABLE IF NOT EXISTS remote_attendance_events (
  punch_id INTEGER PRIMARY KEY REFERENCES punches(id) ON DELETE CASCADE,
  employee_code TEXT NOT NULL REFERENCES employees(employee_code) ON DELETE CASCADE,
@@ -724,7 +739,8 @@ def initialize() -> None:
                  "holiday-sync" if "holiday_sync_dates" not in tables else
                  "payroll-salary" if "payroll_salary_changes" not in tables else
                  "attendance-insights" if "internship_programs" not in tables else
-                 "k14-roster-removals" if "k14_roster_removals" not in tables else None)
+                 "k14-roster-removals" if "k14_roster_removals" not in tables else
+                 "wfh-cancellations" if "wfh_cancellation_requests" not in tables else None)
         old_review_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aja_filing_reviews'").fetchone()
         relax_review = bool(old_review_schema and "CHECK(decision='approved' OR length(trim(remarks))>0)" in old_review_schema[0])
         if relax_review and not phase:

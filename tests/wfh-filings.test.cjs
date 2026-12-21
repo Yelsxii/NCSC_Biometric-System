@@ -7,7 +7,7 @@ const src=file=>fs.readFileSync(path.join(__dirname,"../app",file),"utf8");
 function element(tag="div"){
   return {tag,children:[],dataset:{},attributes:{},value:"",hidden:false,disabled:false,textContent:"",open:false,
     classList:{toggle(){}},append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes},
-    setAttribute(k,v){this.attributes[k]=v},removeAttribute(k){delete this.attributes[k]},addEventListener(){},focus(){},showModal(){this.open=true},close(){this.open=false},
+    setAttribute(k,v){this.attributes[k]=v},removeAttribute(k){delete this.attributes[k]},addEventListener(type,handler){this["on"+type]=handler},focus(){},showModal(){this.open=true},close(){this.open=false},
     querySelector(selector){return this.children.find(x=>x.className?.includes(selector.slice(1)))}};
 }
 test("AJA application summary starts collapsed, expands all dates and preserves expansion during unrelated updates",()=>{
@@ -97,19 +97,23 @@ test("WFH and Travel history dialogs share the same presentation and rendering",
   assert(src("static/employee-portal.js").includes("NcscFilingDisplay.renderRecordFields"));
   assert(src("static/leave-management.js").includes("NcscFilingDisplay.selectedDatesLabel"));
 });
-test("Employee WFH review shows exact dates and permits withdrawing only pending filings",async()=>{
+test("Employee WFH uses the shared three-dot menu and confirms cancellation with feedback",async()=>{
   const nodes=new Map(),get=id=>{if(id==="hr-wfh-review")return null;if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
   const form=get("wfh-form");form.elements={reason:{value:""}};form.reset=()=>{};
   get("employee-wfh-filter").value="all";
   const rows=[
-    {id:1,display_name:"TEST EMPLOYEE",start_date:"2026-12-23",end_date:"2026-12-29",dates:["2026-12-23","2026-12-29"],created_at:"2026-12-21 10:00:00",reason:"Report",status:"pending"},
+    {id:1,display_name:"TEST EMPLOYEE",start_date:"2026-12-23",end_date:"2026-12-29",dates:["2026-12-23","2026-12-29"],created_at:"2026-12-21 10:00:00",reason:"Report",status:"pending",can_cancel:true},
     {id:2,display_name:"TEST EMPLOYEE",start_date:"2026-12-28",end_date:"2026-12-28",dates:["2026-12-28"],created_at:"2026-12-21 10:00:00",reason:"Report",status:"approved",review_note:"Confirmed"}
   ];
-  const calls=[],context=vm.createContext({document:{getElementById:get,createElement:element},window:{},Date,Intl,queueMicrotask});
+  const calls=[],feedback=[],context=vm.createContext({document:{getElementById:get,createElement:element},window:{},Date,Intl,queueMicrotask});
+  context.window.filingMenuButton=(...args)=>{const n=element("button");n.className="profile-more aja-filing-action";n.onclick=()=>context.window.NcscWfhFilings.openEmployeeDetails(args.at(-1));return n;};
+  context.window.armPreviewCancellation=(button,ref)=>{if(button.dataset.confirm===ref)return true;button.dataset.confirm=ref;return false;};
+  context.window.resetPreviewCancellation=button=>delete button.dataset.confirm;
+  context.window.beginActionFeedback=(button,loading,success)=>{feedback.push(loading);return {success:async()=>feedback.push(success),reset(){}}};
   vm.runInContext(src("static/filing-display.js"),context);
   vm.runInContext(src("static/wfh-filings.js"),context);
   context.window.NcscWfhFilings.enterEmployee("wfh-history",async(path,payload)=>{
-    calls.push(path);if(payload)rows[0].status="cancelled";return {requests:rows};
+    calls.push(path);if(payload){rows[0].status="cancelled";rows[0].can_cancel=false;}return {requests:rows};
   },{name:"TEST EMPLOYEE"},()=>{},()=>{});
   await new Promise(setImmediate);
   const table=get("employee-wfh-rows"),open=i=>table.children[i].children[6].children[0].onclick();
@@ -117,14 +121,40 @@ test("Employee WFH review shows exact dates and permits withdrawing only pending
   assert.equal(get("wfh-employee-dialog").open,true);
   assert.equal(get("wfh-detail-status").textContent,"Pending approval");
   assert.equal(get("wfh-employee-details").children[2].children[1].textContent,"Dec 23, 29, 2026");
-  get("wfh-detail-withdraw").onclick();
-  assert.equal(get("wfh-withdraw-dialog").open,true);
-  assert.equal(get("wfh-withdraw-period").textContent,"Dec 23, 29, 2026");
-  get("wfh-withdraw-confirm").onclick();await new Promise(setImmediate);
+  assert.equal(table.children[0].children[6].children[0].className,"profile-more aja-filing-action");
+  await get("wfh-detail-cancel").onclick();assert(!calls.includes("wfh/requests/1/cancel"));
+  await get("wfh-detail-cancel").onclick();
   assert(calls.includes("wfh/requests/1/cancel"));
-  assert.equal(table.children[0].children[5].children[0].textContent,"Withdrawn");
+  assert.deepEqual(feedback,["Cancelling…","Cancelled"]);
+  assert.equal(table.children[0].children[5].children[0].textContent,"Cancelled");
   open(1);
   assert.equal(get("wfh-detail-status").textContent,"Approved");
   assert.equal(get("wfh-detail-review-note").textContent,"Confirmed");
   assert.equal(get("wfh-detail-actions").hidden,true);
+});
+
+test("WFH submit uses the existing action feedback and directly files the selected dates",async()=>{
+  const nodes=new Map(),get=id=>{if(id==="hr-wfh-review")return null;if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
+  const form=get("wfh-form");form.elements={reason:{value:"Report"}};form.reset=()=>{form.elements.reason.value="";};
+  const calls=[],feedback=[],navigations=[],context=vm.createContext({document:{getElementById:get,createElement:element},window:{},Date,Intl,queueMicrotask});
+  context.window.beginActionFeedback=(id,loading,success)=>{feedback.push([id,loading]);return {success:async()=>feedback.push(success),reset(){}}};
+  vm.runInContext(src("static/filing-display.js"),context);vm.runInContext(src("static/wfh-filings.js"),context);
+  context.window.NcscWfhFilings.enterEmployee("wfh-file",async(path,payload)=>{calls.push([path,payload]);return {requests:[]};},{name:"Employee"},page=>navigations.push(page),()=>{});
+  context.window.NcscWfhFilings.commitDates(["2026-12-23","2026-12-29"],"multiple");
+  assert.equal(get("wfh-submit").disabled,false);
+  await form.onsubmit({preventDefault(){}});
+  assert.equal(calls[1][0],"wfh/requests");assert.deepEqual(Array.from(calls[1][1].dates),["2026-12-23","2026-12-29"]);assert.deepEqual(feedback,[["wfh-submit","Submitting…"],"Submitted"]);assert.deepEqual(navigations,["wfh-history"]);
+});
+test("HR WFH cancellation uses verified cancellation endpoint and shared status",async()=>{
+  const nodes=new Map(),get=id=>{if(id==="wfh-form"||id==="wfh-employee-dialog")return null;if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
+  get("hr-wfh-filter").value="all";
+  const row={id:7,display_name:"Employee",start_date:"2026-12-23",end_date:"2026-12-23",dates:["2026-12-23"],created_at:"2026-12-21 08:00:00",reason:"Report",status:"cancellation_pending",cancellation_request:{id:3,reason:"Unused",decision:"pending",requested_at:"2026-12-21 09:00:00",deadline:"2026-12-28T09:00:00+00:00"}};
+  const calls=[],context=vm.createContext({document:{getElementById:get,createElement:element},window:{},Intl,Date});
+  vm.runInContext(src("static/filing-display.js"),context);vm.runInContext(src("static/wfh-filings.js"),context);
+  await context.window.NcscWfhFilings.enterAdmin(async(url,options)=>{if(options?.method==="POST"){calls.push([url,JSON.parse(options.body)]);row.status="cancelled";}return {requests:[row]};},()=>{},()=>true);
+  get("hr-wfh-rows").children[0].children[7].children[0].onclick();
+  assert.equal(get("hr-wfh-confirm-wrap").hidden,false);assert.equal(get("hr-wfh-approve").disabled,true);
+  await get("hr-wfh-approve").onclick();assert.equal(calls.length,0);
+  get("hr-wfh-confirm").checked=true;get("hr-wfh-confirm").onchange();
+  await get("hr-wfh-approve").onclick();assert.equal(calls[0][0],"/api/wfh/requests/7/cancellation-review");assert.equal(calls[0][1].verified_no_activity,true);assert.equal(calls[0][1].request_id,3);
 });

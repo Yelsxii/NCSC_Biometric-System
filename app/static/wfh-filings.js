@@ -1,10 +1,10 @@
 (() => {
   "use strict";
   const $=id=>document.getElementById(id);
-  const labels={pending:"Pending approval",approved:"Approved",declined:"Declined",cancelled:"Withdrawn"};
+  const labels={pending:"Pending approval",approved:"Approved",declined:"Declined",cancelled:"Cancelled",cancellation_pending:"Cancellation pending"};
   const slotNames={am_in:"AM IN",am_out:"AM OUT",pm_in:"PM IN",pm_out:"PM OUT"};
   const dayLabel=value=>value?new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(new Date(value.slice(0,10)+"T00:00:00Z")):"—";
-  const filedLabel=value=>value?new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"Asia/Manila"}).format(new Date(value.replace(" ","T")+"Z")):"—";
+  const filedLabel=value=>value?new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"Asia/Manila"}).format(new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(value)?value:value.replace(" ","T")+"Z")):"—";
   const contiguous=days=>days.length<2||(Date.parse(days.at(-1))-Date.parse(days[0]))/86400000+1===days.length;
   const period=r=>r.dates?.length?window.NcscFilingDisplay.selectedDatesLabel(r.dates):dayLabel(r.start_date)+(r.start_date===r.end_date?"":" – "+dayLabel(r.end_date));
   const reference=r=>r.reference||"WFH-"+r.id;
@@ -20,6 +20,13 @@
     const status=$(prefix+"-status");status.textContent=labels[r.status]||r.status;status.dataset.status=statusValue(r.status);
     $(prefix+"-filed").textContent=filedLabel(r.created_at);
     $(prefix+"-review-note-row").hidden=!r.review_note;$(prefix+"-review-note").textContent=r.review_note||"";
+    const cancellation=r.cancellation_request,notice=$(prefix+"-cancellation");
+    notice.hidden=!cancellation;
+    if(cancellation){
+      const decision=cancellation.decision;
+      notice.textContent=(decision==="pending"?"Cancellation requested "+filedLabel(cancellation.requested_at)+(cancellation.deadline?" (seven-day deadline: "+filedLabel(cancellation.deadline)+")":""):decision==="auto_cancelled"?"Automatically cancelled "+filedLabel(cancellation.decided_at)+" after seven days":decision==="confirmed"?"Cancelled "+filedLabel(cancellation.decided_at):"Cancellation declined "+filedLabel(cancellation.decided_at))+". "+cancellation.reason+(cancellation.decision_note?" "+cancellation.decision_note:"");
+    }else notice.textContent="";
+
   }
   function rowAction(label,cb,primary=false,admin=false){const n=button(label,cb,primary);n.className+=" row-action"+(admin?" admin-aja-review-action":"");n.dataset.actionKind=label.toLowerCase();n.setAttribute("aria-haspopup","dialog");return n;}
   const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -71,9 +78,10 @@
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(employeeBusy||$("wfh-submit").disabled)return;
       const token=employeeGeneration;employeeBusy=true;refreshForm();error("wfh-form-error");
-      try{await employeeCall("wfh/requests",{dates:[...selectedDates],reason:form.elements.reason.value.trim()});if(!activeEmployee(token))return;employeeBusy=false;form.reset();employeeToast("Work-from-home request submitted.");employeeNavigate("wfh-history");}
+      const feedback=window.beginActionFeedback?.("wfh-submit","Submitting…","Submitted");
+      try{await employeeCall("wfh/requests",{dates:[...selectedDates],reason:form.elements.reason.value.trim()});if(!activeEmployee(token))return;await feedback?.success();if(!activeEmployee(token))return;feedback?.reset();employeeBusy=false;form.reset();employeeToast("Work-from-home filing submitted.");employeeNavigate("wfh-history");}
       catch(err){if(activeEmployee(token))error("wfh-form-error",err.message);}
-      finally{if(activeEmployee(token)){employeeBusy=false;refreshForm();}}
+      finally{feedback?.reset();if(activeEmployee(token)){employeeBusy=false;refreshForm();}}
     });
   }
   function employeeIdentity(){
@@ -97,21 +105,21 @@
   }
   function renderEmployeeHistory(){
     const body=$("employee-wfh-rows");if(!body)return;
-    const rows=filtered(employeeRows,"employee");body.replaceChildren();$("employee-wfh-count").textContent=rows.length+" of "+employeeRows.length+" filings";
+    const rows=filtered(employeeRows,"employee");window.closeFilingMenu?.();body.replaceChildren();$("employee-wfh-count").textContent=rows.length+" of "+employeeRows.length+" filings";
     if(!rows.length){tableEmpty(body,7,employeeRows.length?"No matching filings.":"No WFH filings yet.");return;}
     rows.forEach((r,i)=>{
       const tr=el("tr");tr.append(el("td",i+1,"id-cell travel-row-number"),el("td",reference(r),"id-cell travel-reference-cell"),el("td",filedLabel(r.created_at),"department-name"),dateCell(r),el("td",r.reason,"department-name"));
       const state=el("td");state.append(statusNode(r.status));tr.append(state);
-      const action=el("td",null,"directory-action-cell");action.append(rowAction("View",()=>openEmployeeDetails(r)));
+      const action=el("td",null,"directory-action-cell");action.append(window.filingMenuButton(reference(r),employeeAccount,r.status,r.can_cancel,r.can_request_cancel,false,false,false,false,null,r));
       tr.append(action);tr.addEventListener("dblclick",e=>{if(!e.target.closest("button")&&!employeeDetail?.open)openEmployeeDetails(r);});body.append(tr);
     });
   }
   async function loadEmployee(quiet=false){
-    if(!employeeAccount||!employeePage.startsWith("wfh")||(quiet&&(employeeLoading||employeeBusy||employeeDetail?.open||withdrawal?.open)))return;
+    if(!employeeAccount||!employeePage.startsWith("wfh")||(quiet&&(employeeLoading||employeeBusy||employeeDetail?.open||window.isWfhFilingActionOpen?.())))return;
     const token=employeeGeneration,version=++employeeLoadVersion;employeeLoading=true;
     try{
       const data=await employeeCall("wfh");
-      if(!activeEmployee(token)||version!==employeeLoadVersion||(quiet&&(employeeBusy||employeeDetail?.open||withdrawal?.open)))return;
+      if(!activeEmployee(token)||version!==employeeLoadVersion||(quiet&&(employeeBusy||employeeDetail?.open||window.isWfhFilingActionOpen?.())))return;
       const rows=data.requests||[],changed=JSON.stringify(employeeRows)!==JSON.stringify(rows);
       employeeData=data;employeeRows=rows;
       if(employeePage==="wfh")renderAttendance();
@@ -136,26 +144,38 @@
   function openEmployeeDetails(r){
     if(employeeBusy)return;
     detailRecord=r;renderReview("wfh-detail",r,"wfh-employee-details",r.display_name||employeeAccount?.name);
-    $("wfh-detail-withdraw").hidden=r.status!=="pending";$("wfh-detail-actions").hidden=r.status!=="pending";employeeDetail.showModal();
+    const b=$("wfh-detail-cancel");
+    window.resetPreviewCancellation?.(b);b.textContent=r.can_request_cancel?"Request cancellation":"Cancel filing";b.disabled=false;
+    b.hidden=!(r.can_cancel||r.can_request_cancel);$("wfh-detail-actions").hidden=b.hidden;employeeDetail.showModal();window.placeFilingToast?.();
+  }
+  async function cancelDetail(){
+    const r=detailRecord,b=$("wfh-detail-cancel");
+    if(employeeBusy||!r)return;
+    if(r.can_request_cancel){window.requestWfhCancellation?.(r,b);return;}
+    if(!r.can_cancel||!window.armPreviewCancellation?.(b,reference(r)))return;
+    const token=employeeGeneration;employeeBusy=true;b.disabled=$("wfh-detail-close").disabled=true;
+    const feedback=window.beginActionFeedback?.(b,"Cancelling…","Cancelled",true,true);
+    try{
+      await employeeCall("wfh/requests/"+r.id+"/cancel",{});
+      if(!activeEmployee(token))return;
+      await feedback?.success();if(!activeEmployee(token))return;
+      feedback?.reset();employeeDetail.close();employeeToast("WFH filing cancelled.");await loadEmployee();
+    }catch(err){if(activeEmployee(token))employeeToast(err.message,true);}
+    finally{feedback?.reset();if(activeEmployee(token)){employeeBusy=false;b.disabled=$("wfh-detail-close").disabled=false;window.resetPreviewCancellation?.(b);}}
   }
   if(employeeDetail){
-    $("wfh-detail-close").onclick=()=>employeeDetail.close();
-    $("wfh-detail-withdraw").onclick=()=>{if(!detailRecord)return;employeeDetail.close();openWithdrawal(detailRecord);};
+    $("wfh-detail-close").onclick=()=>{if(!employeeBusy)employeeDetail.close();};
+    employeeDetail.addEventListener("cancel",e=>{if(employeeBusy)e.preventDefault();});
+    $("wfh-detail-cancel").onclick=cancelDetail;
   }
-  const withdrawal=$("wfh-withdraw-dialog");
-  let withdrawRecord=null;
-  function openWithdrawal(r){withdrawRecord=r;$("wfh-withdraw-period").textContent=period(r);withdrawal.showModal();}
-  if(withdrawal){
-    $("wfh-withdraw-close").onclick=$("wfh-withdraw-cancel").onclick=()=>withdrawal.close();
-    $("wfh-withdraw-confirm").onclick=()=>{const r=withdrawRecord;withdrawal.close();withdrawRecord=null;if(r)employeeAction("wfh/requests/"+r.id+"/cancel",{},"Request withdrawn.");};
-  }
+  function cancellationFinished(){if(employeeDetail?.open)employeeDetail.close();detailRecord=null;return loadEmployee();}
   function resetEmployee(){
-    employeeGeneration++;employeeLoadVersion++;employeeLoading=false;monthCache=new Map();selectedDates=[];selectedMode="single";employeePage="";employeeAccount=null;employeeData=null;employeeRows=[];employeeBusy=false;withdrawRecord=null;detailRecord=null;if(employeeDetail?.open)employeeDetail.close();if(withdrawal?.open)withdrawal.close();
+    employeeGeneration++;employeeLoadVersion++;employeeLoading=false;monthCache=new Map();selectedDates=[];selectedMode="single";employeePage="";employeeAccount=null;employeeData=null;employeeRows=[];employeeBusy=false;detailRecord=null;if(employeeDetail?.open)employeeDetail.close();
     if(form){form.reset();error("wfh-form-error");$("employee-wfh-search").value="";$("employee-wfh-filter").value="all";$("wfh-clock-grid").replaceChildren();$("employee-wfh-rows").replaceChildren();$("wfh-attendance-date").textContent="—";$("wfh-attendance-notice").textContent="";employeeIdentity();refreshForm();}
   }
   function enterEmployee(page,call,account,navigate,toast){
     if(!form)return;
-    employeeGeneration++;employeeLoadVersion++;employeeLoading=false;employeePage=page;employeeCall=call;employeeAccount=account;employeeNavigate=navigate;employeeToast=toast;employeeBusy=false;withdrawRecord=null;detailRecord=null;if(employeeDetail?.open)employeeDetail.close();if(withdrawal?.open)withdrawal.close();
+    employeeGeneration++;employeeLoadVersion++;employeeLoading=false;employeePage=page;employeeCall=call;employeeAccount=account;employeeNavigate=navigate;employeeToast=toast;employeeBusy=false;detailRecord=null;if(employeeDetail?.open)employeeDetail.close();
     if(!account||!page.startsWith("wfh"))return;
     if(page==="wfh-file"){monthCache=new Map();employeeIdentity();window.renderFilingDateSelection?.("wfh",selectedDates,contiguous(selectedDates)?selectedMode:"multiple",commitDates);refreshForm();}
     if(page==="wfh-history"){$("employee-wfh-count").textContent="";tableEmpty($("employee-wfh-rows"),7,"Loading filings…");}
@@ -179,14 +199,17 @@
     rows.forEach((r,i)=>{
       const tr=el("tr"),employee=el("td",null,"admin-aja-employee-cell");employee.append(el("strong",r.display_name),el("small",r.department||"—"));tr.append(el("td",i+1,"id-cell admin-aja-number-cell"),employee,el("td",reference(r),"id-cell admin-aja-reference-cell"),el("td",filedLabel(r.created_at),"department-name"),dateCell(r),el("td",r.reason,"department-name"));
       const status=el("td");status.append(statusNode(r.status));tr.append(status);
-      const action=el("td",null,"directory-action-cell");action.append(rowAction(r.status==="pending"?"Review":"View",()=>openAdmin(r),r.status==="pending",true));tr.append(action);tr.addEventListener("dblclick",e=>{if(!e.target.closest("button")&&!dlg?.open)openAdmin(r);});body.append(tr);
+      const action=el("td",null,"directory-action-cell");action.append(rowAction(["pending","cancellation_pending"].includes(r.status)?"Review":"View",()=>openAdmin(r),["pending","cancellation_pending"].includes(r.status),true));tr.append(action);tr.addEventListener("dblclick",e=>{if(!e.target.closest("button")&&!dlg?.open)openAdmin(r);});body.append(tr);
     });
   }
   function openAdmin(r){
     if(!adminActive()||adminBusy)return;
-    selected=r;for(const name of ["hr-wfh-close","hr-wfh-note","hr-wfh-decline","hr-wfh-approve"])$(name).disabled=false;
+    window.resetInlineDeclines?.(dlg);selected=r;for(const name of ["hr-wfh-close","hr-wfh-note","hr-wfh-decline","hr-wfh-approve"])$(name).disabled=false;
     renderReview("hr-wfh",r,"hr-wfh-details",r.display_name);
-    $("hr-wfh-note").value="";$("hr-wfh-note-label").hidden=r.status!=="pending";$("hr-wfh-actions").hidden=r.status!=="pending";error("hr-wfh-error");dlg.showModal();
+    const cancelling=r.status==="cancellation_pending",pending=r.status==="pending"||cancelling;
+    $("hr-wfh-note").value="";$("hr-wfh-note-label").hidden=!pending;$("hr-wfh-actions").hidden=!pending;
+    $("hr-wfh-confirm-wrap").hidden=!cancelling;$("hr-wfh-confirm").checked=false;$("hr-wfh-confirm").disabled=false;$("hr-wfh-approve").disabled=cancelling;
+    error("hr-wfh-error");dlg.showModal();
   }
   function leaveAdmin(){adminGeneration++;adminLoadVersion++;adminLoading=false;adminRows=[];selected=null;adminBusy=false;if(dlg?.open)dlg.close();$("hr-wfh-rows")?.replaceChildren();}
   async function loadAdmin(quiet=false){
@@ -204,18 +227,21 @@
     if(!dlg)return;leaveAdmin();adminApi=api;adminToast=toast;adminActive=active;$("hr-wfh-count").textContent="";tableEmpty($("hr-wfh-rows"),8,"Loading filings…");return loadAdmin();
   }
   async function reviewAdmin(action){
-    if(adminBusy||!selected||selected.status!=="pending"||!adminActive())return;
-    const token=adminGeneration,id=selected.id;adminBusy=true;
+    if(adminBusy||!selected||!["pending","cancellation_pending"].includes(selected.status)||!adminActive())return;
+    const cancelling=selected.status==="cancellation_pending",verified=$("hr-wfh-confirm").checked;
+    if(cancelling&&action==="approved"&&!verified)return;
+    const token=adminGeneration,id=selected.id,requestId=selected.cancellation_request?.id;adminBusy=true;$("hr-wfh-confirm").disabled=true;
     for(const name of ["hr-wfh-close","hr-wfh-note","hr-wfh-decline","hr-wfh-approve"])$(name).disabled=true;
     error("hr-wfh-error");dlg.setAttribute("aria-busy","true");
-    const approved=action==="approved",feedback=window.beginActionFeedback?.(approved?"hr-wfh-approve":"hr-wfh-decline","Recording…",approved?"Approved":"Declined",!approved);
+    const approved=action==="approved",feedback=window.beginActionFeedback?.(approved?"hr-wfh-approve":"hr-wfh-decline","Recording…",approved?(cancelling?"Cancelled":"Approved"):"Declined",!approved);
     try{
-      await adminApi("/api/wfh/requests/"+id+"/review",{method:"POST",body:JSON.stringify({action,note:$("hr-wfh-note").value.trim()})});
+      const note=$("hr-wfh-note").value.trim();
+      await adminApi("/api/wfh/requests/"+id+(cancelling?"/cancellation-review":"/review"),{method:"POST",body:JSON.stringify(cancelling?{request_id:requestId,decision:approved?"confirmed":"declined",verified_no_activity:!!verified,note}:{action,note})});
       if(token!==adminGeneration||!adminActive())return;
       await feedback?.success();if(token!==adminGeneration||!adminActive())return;
-      feedback?.reset();dlg.close();selected=null;adminToast("Request "+action+".");await loadAdmin();
+      feedback?.reset();dlg.close();selected=null;adminToast(cancelling?(approved?"WFH filing cancelled.":"Cancellation declined."):"Request "+action+".");await loadAdmin();
     }catch(err){if(token===adminGeneration&&adminActive())error("hr-wfh-error",err.message);}
-    finally{feedback?.reset();if(token===adminGeneration){adminBusy=false;dlg.removeAttribute("aria-busy");for(const name of ["hr-wfh-close","hr-wfh-note","hr-wfh-decline","hr-wfh-approve"])$(name).disabled=false;}}
+    finally{feedback?.reset();if(token===adminGeneration){adminBusy=false;dlg.removeAttribute("aria-busy");for(const name of ["hr-wfh-close","hr-wfh-note","hr-wfh-decline","hr-wfh-approve"])$(name).disabled=false;$("hr-wfh-confirm").disabled=false;$("hr-wfh-approve").disabled=selected?.status==="cancellation_pending"&&!$("hr-wfh-confirm").checked;}}
 
   }
   if(dlg){
@@ -223,7 +249,9 @@
     $("hr-wfh-search").oninput=renderAdmin;$("hr-wfh-filter").onchange=renderAdmin;
     $("hr-wfh-close").onclick=()=>{if(!adminBusy)dlg.close();};
     dlg.addEventListener("cancel",e=>{if(adminBusy)e.preventDefault();});
-    $("hr-wfh-approve").onclick=()=>reviewAdmin("approved");$("hr-wfh-decline").onclick=()=>reviewAdmin("declined");
+    $("hr-wfh-confirm").onchange=()=>{$("hr-wfh-approve").disabled=adminBusy||!$("hr-wfh-confirm").checked;};
+    $("hr-wfh-approve").onclick=()=>reviewAdmin("approved");
+    window.bindInlineDecline?.({dialog:dlg,negative:$("hr-wfh-decline"),positive:$("hr-wfh-approve"),confirmation:"Confirm decline",submit:()=>reviewAdmin("declined"),busy:()=>adminBusy,verification:$("hr-wfh-confirm")});
   }
   function refreshFilings(){
     if(document.hidden)return;
@@ -235,5 +263,5 @@
     document.addEventListener("visibilitychange",refreshFilings);
     window.addEventListener("focus",refreshFilings);
   }
-  window.NcscWfhFilings={enterEmployee,resetEmployee,enterAdmin,leaveAdmin,calendarState,monthReady,monthFailed,dateAvailability,ensureMonth,commitDates};
+  window.NcscWfhFilings={enterEmployee,resetEmployee,enterAdmin,leaveAdmin,calendarState,monthReady,monthFailed,dateAvailability,ensureMonth,commitDates,openEmployeeDetails,cancellationFinished,busy:()=>employeeBusy};
 })();

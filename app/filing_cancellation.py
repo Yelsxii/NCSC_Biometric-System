@@ -1,4 +1,4 @@
-"""Seven-day cancellation of otherwise unused AJA and Travel Order filings.
+"""Seven-day cancellation of otherwise unused AJA, Travel Order and WFH filings.
 
 The employee's request remains intact; a separate system decision records
 the cancellation without impersonating an HR reviewer or rewriting evidence.
@@ -315,6 +315,8 @@ def sweep_filing_cancellations(now=None):
                 else:
                     con.execute("UPDATE travel_orders SET status='cancelled',cancelled_at=? WHERE id=?",(stamp,row["id"]))
                 count+=1
+        from app.remote_attendance import sweep_cancellations
+        count+=sweep_cancellations(con,now,GRACE)
     return count
 
 

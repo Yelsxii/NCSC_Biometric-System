@@ -216,6 +216,7 @@ def ojt_home():
 @router.get("/api/employee-portal/wfh")
 def employee_wfh(response: Response, user=Depends(employee_user)):
     response.headers["Cache-Control"]="no-store"
+    sweep_filing_cancellations()
     return remote.status(user)
 
 @router.get("/api/employee-portal/wfh/calendar")
@@ -232,6 +233,11 @@ def employee_wfh_request(payload: remote.RequestInput, request: Request, user=De
 def employee_wfh_cancel(identifier: int, request: Request, user=Depends(employee_user)):
     check_csrf(request)
     return remote.cancel(user,identifier)
+
+@router.post("/api/employee-portal/wfh/requests/{identifier}/request-cancellation")
+def employee_wfh_request_cancellation(identifier: int, payload: remote.CancellationInput, request: Request, user=Depends(employee_user)):
+    check_csrf(request)
+    return remote.request_cancellation(user,identifier,payload)
 
 @router.post("/api/employee-portal/wfh/punch")
 def employee_wfh_punch(payload: remote.PunchInput, request: Request, user=Depends(employee_user)):

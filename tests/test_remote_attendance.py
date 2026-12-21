@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from datetime import datetime,date
+from datetime import datetime,date,timezone,timedelta
 from unittest.mock import patch
 from app import db, work_calendar as wc, remote_attendance as remote
 from app.attendance_insights import verified_day
@@ -60,6 +60,89 @@ class RemoteTests(unittest.TestCase):
         with db.connect() as con:
             rows=remote.requests(con,"1")
             self.assertEqual(next(r for r in rows if r["id"]==req["id"])["dates"],["2026-12-21","2026-12-23"])
+    def _file_wfh(self, approve=False):
+        req=remote.file_request(self.user,remote.RequestInput(dates=[date(2026,12,21),date(2026,12,23)],reason="Report"))["id"]
+        if approve:
+            remote.review(req,remote.ReviewInput(action="approved"),1)
+        return req
+    def _request_cancel(self,req):
+        remote.request_cancellation(self.user,req,remote.CancellationInput(reason="Cancelled activity"))
+        with db.connect() as con:
+            con.execute("UPDATE wfh_cancellation_requests SET requested_at='2026-12-21 00:00:00' WHERE request_id=? AND decision='pending'",(req,))
+            row=next(r for r in remote.requests(con,"1") if r["id"]==req)
+        self.assertEqual(row["status"],"cancellation_pending")
+        self.assertFalse(row["can_cancel"])
+        self.assertFalse(row["can_request_cancel"])
+        return row["cancellation_request"]["id"]
+    def test_pending_cancel_releases_dates_and_retains_history(self):
+        req=self._file_wfh()
+        with self.assertRaises(HTTPException):
+            remote.cancel({"id":2,"employee_code":"2"},req)
+        remote.cancel(self.user,req)
+        with db.connect() as con:
+            row=remote.requests(con,"1")[0]
+            self.assertEqual(row["status"],"cancelled")
+            self.assertEqual(row["cancellation_request"]["decision"],"confirmed")
+            self.assertEqual(row["dates"],["2026-12-21","2026-12-23"])
+        self.assertTrue(remote.request_calendar(self.user,"2026-12")["days"]["2026-12-21"]["allowed"])
+        self._file_wfh()
+    def test_hr_cancellation_requires_confirmation_and_preserves_authorization_history(self):
+        req=self._file_wfh(True)
+        with db.connect() as con:
+            self.assertTrue(remote.requests(con,"1")[0]["can_request_cancel"])
+        cancellation=self._request_cancel(req)
+        self.assertTrue(remote.status(self.user)["authorized"])
+        with self.assertRaises(HTTPException):
+            remote.review_cancellation(req,remote.CancellationReviewInput(request_id=cancellation,decision="confirmed"),1)
+        remote.review_cancellation(req,remote.CancellationReviewInput(request_id=cancellation,decision="confirmed",verified_no_activity=True),1)
+        self.assertFalse(remote.status(self.user)["authorized"])
+        with db.connect() as con:
+            row=con.execute("SELECT status,arrangement_id,reviewed_by FROM wfh_requests WHERE id=?",(req,)).fetchone()
+            self.assertEqual(row["status"],"cancelled")
+            self.assertEqual(row["reviewed_by"],1)
+            self.assertTrue(con.execute("SELECT 1 FROM work_arrangements WHERE id=?",(row["arrangement_id"],)).fetchone())
+    def test_declined_cancellation_stays_approved(self):
+        req=self._file_wfh(True)
+        cancellation=self._request_cancel(req)
+        remote.review_cancellation(req,remote.CancellationReviewInput(request_id=cancellation,decision="declined",note="Activity proceeded"),1)
+        self.assertTrue(remote.status(self.user)["authorized"])
+        with db.connect() as con:
+            row=remote.requests(con,"1")[0]
+            self.assertEqual(row["status"],"approved")
+            self.assertEqual(row["cancellation_request"]["decision"],"declined")
+    def test_shared_seven_day_sweep(self):
+        from app.filing_cancellation import sweep_filing_cancellations
+        req=self._file_wfh(True)
+        self._request_cancel(req)
+        then=datetime(2026,12,21,tzinfo=timezone.utc)
+        with patch("app.filing_cancellation.enabled",return_value=True):
+            self.assertEqual(sweep_filing_cancellations(then+timedelta(days=6,hours=23)),0)
+            self.assertEqual(sweep_filing_cancellations(then+timedelta(days=7)),1)
+            self.assertEqual(sweep_filing_cancellations(then+timedelta(days=8)),0)
+        self.assertFalse(remote.status(self.user)["authorized"])
+        with db.connect() as con:
+            self.assertEqual(remote.requests(con,"1")[0]["cancellation_request"]["decision"],"auto_cancelled")
+            self.assertEqual(con.execute("SELECT count(*) FROM punches").fetchone()[0],0)
+    def test_attendance_after_cancellation_request_blocks_auto_and_hr_cancellation(self):
+        from app.filing_cancellation import sweep_filing_cancellations
+        req=self._file_wfh(True)
+        cancellation=self._request_cancel(req)
+        self.take("am_in")
+        with patch("app.filing_cancellation.enabled",return_value=True):
+            self.assertEqual(sweep_filing_cancellations(datetime(2026,12,29,tzinfo=timezone.utc)),0)
+        with self.assertRaises(HTTPException):
+            remote.review_cancellation(req,remote.CancellationReviewInput(request_id=cancellation,decision="confirmed",verified_no_activity=True),1)
+        with db.connect() as con:
+            self.assertEqual(remote.requests(con,"1")[0]["status"],"cancellation_pending")
+            self.assertEqual(con.execute("SELECT count(*) FROM punches").fetchone()[0],1)
+        self.assertTrue(remote.status(self.user)["authorized"])
+    def test_recorded_attendance_prevents_new_cancellation(self):
+        req=self._file_wfh(True)
+        self.take("am_in")
+        with self.assertRaises(HTTPException):
+            remote.request_cancellation(self.user,req,remote.CancellationInput(reason="Unused"))
+        with db.connect() as con:
+            self.assertFalse(remote.requests(con,"1")[0]["can_request_cancel"])
     def test_unavailable_day_rejected_by_server(self):
         for day in (20,25,26):
             with self.assertRaises(HTTPException):
