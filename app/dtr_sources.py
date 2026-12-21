@@ -741,7 +741,7 @@ def apply_rehabilitation_half_time(day,plan,records):
     reviewed=day.get("review",{}).get("undertime_minutes") is not None
     if not ordinary or not authorized or reviewed:
         metrics.update(undertime_seconds=None,undertime_origin="rehabilitation_review",overtime_seconds=None)
-        day["display_remark"]=metrics["remarks"]=remark+" · for review"
+        day["display_remark"]=metrics["remarks"]=remark+" (for review)"
         return
     now=now_local()
     closed=day["date"]<now.date().isoformat() or (day["date"]==now.date().isoformat() and
@@ -768,13 +768,13 @@ def apply_rehabilitation_half_time(day,plan,records):
     if any(slots.get(k) for k in leave_keys):
         # Even an isolated clock in the authorized session remains visible.
         metrics.update(undertime_seconds=None,undertime_origin="rehabilitation_review",overtime_seconds=None)
-        day["display_remark"]=metrics["remarks"]=remark+" · attendance for review"
+        day["display_remark"]=metrics["remarks"]=remark+" (attendance for review)"
         return
     covered=pair(duty_keys)
     # Do not treat absence of punches as proven absence or invent an endpoint.
     if remaining and not covered:
         metrics.update(undertime_seconds=None,undertime_origin="rehabilitation_review",overtime_seconds=None)
-        day["display_remark"]=metrics["remarks"]=remark+" · attendance for review"
+        day["display_remark"]=metrics["remarks"]=remark+" (attendance for review)"
         day["missing_entries"]=[label for key,label in zip(duty_keys,("PM In","PM Out") if session=="am" else ("AM In","AM Out")) if not slots.get(key)]
         return
     actual=duration(intersection(remaining,covered))

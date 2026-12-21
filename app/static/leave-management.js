@@ -1294,7 +1294,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           summary.className="lc-case-record lc-case-current";value.className="lc-case-ref";
           const ctx=annualVawc;
           value.textContent=ctx.needs_reconciliation?"Records need reconciliation":adjustmentDays(ctx.used)+" used · "+adjustmentDays(ctx.reserved)+" reserved";
-          note.textContent=ctx.needs_reconciliation?"Verify prior annual availments privately.":group.year_ended?"No carryover to the following year.":adjustmentDays(ctx.remaining)+" estimated unreserved · Subject to eligibility";
+          note.textContent=ctx.needs_reconciliation?"Verify prior annual availments privately.":group.year_ended?"No carryover to the following year.":adjustmentDays(ctx.remaining)+" estimated unreserved (subject to eligibility)";
           summary.append(value,note);card.append(summary);card.classList.add("lc-case-has-filings");
         }
         if(group.key==="women"&&group.annual_context&&(group.annual_context.approved||group.annual_context.reserved||group.annual_context.needs_review)){
@@ -1360,7 +1360,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
               const note=document.createElement("small");note.className="lc-study-history-obligation";note.textContent=adjustmentDays(filing.calendar_days)+" authorized calendar days"+(filing.status==="utilization_confirmed"&&Number.isFinite(filing.working_days)?" · "+adjustmentDays(filing.working_days)+" utilized working days":"");statusCell.append(note);
             }
             if(group.key==="rehabilitation"&&filing.nonaccrual_dates?.length){
-              const note=document.createElement("small");note.className="lc-study-history-obligation";note.textContent=adjustmentDays(filing.working_days)+" verified absence · Non-accrual reconciliation";statusCell.append(note);
+              const note=document.createElement("small");note.className="lc-study-history-obligation";note.textContent=adjustmentDays(filing.working_days)+" verified absence (non-accrual reconciliation)";statusCell.append(note);
             }
             if(group.key==="study"&&filing.service_obligation){
               const note=document.createElement("small"),term=document.createElement("span"),state=document.createElement("span");
@@ -1432,8 +1432,8 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           const progress=["wellness","emergency"].includes(row.bucket)&&(!annualVerified?.verified||Math.abs(Number(annualVerified.used)+Number(source.amount)-5)>0.00001)?null:annualCreditProgress(row,source);
           if(progress){const fmt=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
             const utilization=fmt(progress.used)+"/"+progress.cap+" used";
-            const status=source.kind==="cos"?"tracker":source.kind==="july"?"Jul 31 · provisional":row.snapshot?.needs_reconciliation?"review needed":"recorded";
-            note.textContent=(source.kind==="cos"?fmt(progress.used)+"/"+progress.cap+" reported":utilization)+" · "+status;
+            const status=source.kind==="cos"?"tracker":source.kind==="july"?"Provisional as of Jul 31":row.snapshot?.needs_reconciliation?"review needed":"recorded";
+            note.textContent=(source.kind==="cos"?fmt(progress.used)+"/"+progress.cap+" reported":utilization)+" ("+status+")";
           }
           let noteDetail;
           if(source.kind==="cos")noteDetail="2026 COS Wellness Leave tracker: "+ev.cos_wellness.reported+" reported against "+ev.cos_wellness.entitlement+" days. Includes planned dates; not a certified current balance.";
@@ -1448,7 +1448,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           let cardDetail=[...new Set(detail)].join(" · ");
           if(progress){
             const fmt=n=>Number(n).toLocaleString("en-PH",{maximumFractionDigits:3});
-            note.textContent=fmt(progress.used)+"/"+progress.cap+(source.kind==="cos"?" reported":" used")+(row.snapshot?.needs_reconciliation?" · Review needed":"");
+            note.textContent=fmt(progress.used)+"/"+progress.cap+(source.kind==="cos"?" reported":" used")+(row.snapshot?.needs_reconciliation?" (review needed)":"");
           }else if((source.amount!=null&&!row.snapshot?.needs_reconciliation)||conditional?.value==="As applicable"){
             note.hidden=true;
           }
@@ -1501,19 +1501,19 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
           $("lc-mandatory-value").textContent=shownUsed==null?(ev?.baseline?.forced_reported||"—"):Number(shownUsed).toLocaleString("en-PH",{maximumFractionDigits:3})+"/5";
           const oldProgress=$("lc-mandatory-progress");oldProgress.hidden=true;
           if(shownUsed!=null)oldProgress.after(creditSegments(Number(shownUsed),5,shownUsed+" of 5 mandatory days utilized"+(m.used==null?" (July report)":"")));
-          $("lc-mandatory-note").textContent=(m.used==null?(ev?.baseline?.forced_reported?"Reported at July 31 · verify utilization":"Annual utilization not verified"):creditFormat(m.remaining)+" outstanding · "+m.obligation)+(m.scheduled?" · "+m.scheduled+" days in other filings (not certified as used)":"")+(m.needs_reconciliation||m.uncertain?" · Review needed":"")+(m.closed?" · Year closed":"");
+          $("lc-mandatory-note").textContent=(m.used==null?(ev?.baseline?.forced_reported?"July 31 report (utilization for verification)":"Annual utilization not verified"):creditFormat(m.remaining)+" outstanding · "+m.obligation)+(m.scheduled?" · "+m.scheduled+" days in other filings (not certified as used)":"")+(m.needs_reconciliation||m.uncertain?" (review needed)":"")+(m.closed?" (year closed)":"");
           const mandatoryNote=$("lc-mandatory-note"),mandatoryCard=$("lc-mandatory-overview");
           const mandatoryDetail=mandatoryNote.textContent;
           mandatoryCard.dataset.state=m.used==null?(ev?.baseline?.forced_reported?"provisional":"empty"):(m.needs_reconciliation||m.uncertain?"review":"recorded");
           const mandatoryCardDetail=mandatoryDetail+(julyForced&&m.used==null?" · July 31, 2026 provisional utilization; not HR-certified.":m.as_of?" · Recorded as of "+dateText(m.as_of):"");
-          mandatoryNote.textContent=m.needs_reconciliation||m.uncertain&&m.used!=null?"Used · Review needed":m.closed?"Used · Year closed":shownUsed!=null?"Used":ev?.baseline?.forced_reported?"Review needed":missingCreditLabel({bucket:"mandatory"},ev,person.employment_type,year.value);
+          mandatoryNote.textContent=m.needs_reconciliation||m.uncertain&&m.used!=null?"Used (review needed)":m.closed?"Used (year closed)":shownUsed!=null?"Used":ev?.baseline?.forced_reported?"Review needed":missingCreditLabel({bucket:"mandatory"},ev,person.employment_type,year.value);
           mandatoryCard.setAttribute("aria-label","Mandatory / Forced Leave. "+$("lc-mandatory-value").textContent+". "+mandatoryCardDetail);
           f.used.value=m.used??julyForced?.used??"";f.protected.value=m.protected??0;updateForcedLimits();
           f.obligation.value=m.obligation;f.as_of.value=m.as_of||(julyForced?ev.baseline.as_of:(Number(year.value)===Number(localDay().slice(0,4))?localDay():""));
           f.reference.value="";f.closed.checked=!!m.closed;
           f.forfeited_credits.value=m.forfeited_credits??0;
           $("lc-forfeiture-field").hidden=!f.closed.checked;
-          $("lc-forced-status").textContent=(m.used==null?(julyForced?"July report: "+julyForced.used+"/5 used · verify applicability before saving.":"No certified annual record."):creditFormat(m.used)+"/5 utilized · "+creditFormat(m.remaining)+" outstanding")+(m.needs_reconciliation||m.uncertain?" · Reconcile prior filings.":"")+(m.suggested_obligation?" · Current VL suggests "+m.suggested_obligation+"; verify exceptions.":"");
+          $("lc-forced-status").textContent=(m.used==null?(julyForced?"July report: "+julyForced.used+"/5 used (verify applicability before saving).":"No certified annual record."):creditFormat(m.used)+"/5 utilized, "+creditFormat(m.remaining)+" outstanding.")+(m.needs_reconciliation||m.uncertain?" Reconcile prior filings.":"")+(m.suggested_obligation?" Current VL suggests "+m.suggested_obligation+"; verify exceptions.":"");
         }
         $("lc-history").hidden=true;
         $("lc-history-toggle").hidden=false;$("lc-history-empty").hidden=!!result.history.length;
@@ -3176,7 +3176,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
         for(const p of prior){
           const relation=p.relation==="same_accident_date"?"Same accident date":p.relation==="different_accident_date"?"Different accident date":"Accident date unverified";
           const status=p.status==="utilization_confirmed"?"Utilization confirmed":p.status==="approval_recorded"?"Approved":"For approval";
-          field(relation,filingDates(p)+" · "+status+(p.working_days!=null?" · "+adjustmentDays(p.working_days)+" (recorded working duration)":"")+(p.verified?"":" · Verification required"));
+          field(relation,filingDates(p)+" ("+status+")"+(p.working_days!=null?" · "+adjustmentDays(p.working_days)+" (recorded working duration)":"")+(p.verified?"":" (verification required)"));
         }
         if(r.rehabilitation_review?.error)field("Required reconciliation",r.rehabilitation_review.error);
       }

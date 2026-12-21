@@ -321,7 +321,7 @@ async function loadRegister({quiet=false}={}){
     return true;
   }catch(error){
     if(!valid()||controller.signal.aborted)return;
-    $('live-refresh-note').textContent=registerLiveAsOf?'Refresh failed · Showing last available status':'Attendance refresh failed';$('live-refresh-note').hidden=false;
+    $('live-refresh-note').textContent=registerLiveAsOf?'Showing last available status after refresh failure':'Attendance refresh failed';$('live-refresh-note').hidden=false;
     if(!registerReady)$('register-rows').innerHTML='<tr><td colspan="6" class="table-empty">Unable to load employee attendance.</td></tr>';
     if(!quiet&&!registerReady)toast(error.message,true);
   }finally{
@@ -1178,7 +1178,7 @@ function activityScanCell(day){
       const hint=[entry?.origin||'Expected time not specified',period.reference,'Schedule only — not an actual attendance punch'].filter(Boolean).join(' · ');
       return '<div class="aja-time '+(entry?'aja-planned':'aja-missing')+'" title="'+esc(hint)+'">'+(entry?'<span class="time-value">'+esc(entry.time.slice(0,5))+'</span>':'<span class="no-time">—</span>')+'</div>';
     }
-    return '<div class="aja-time '+(entry?'has-aja':'aja-missing')+'" title="'+esc((entry?.origin||'Missing entry')+(period.review?' · Needs review':''))+'">'+(entry?'<span class="time-value">'+esc(entry.time)+'</span>':period.review?'<span class="no-time">—</span>':'—')+'</div>';
+    return '<div class="aja-time '+(entry?'has-aja':'aja-missing')+'" title="'+esc((entry?.origin||'Missing entry')+(period.review?' (needs review)':''))+'">'+(entry?'<span class="time-value">'+esc(entry.time)+'</span>':period.review?'<span class="no-time">—</span>':'—')+'</div>';
   }).join(''):'<span class="empty-cell">—</span>')+'</td>').join('');
 }
 function travelLabel(day){
@@ -1493,7 +1493,7 @@ function openDayReview(date){
   $('save-day-review').classList.toggle('hidden',!editable);
   $('review-time-section').classList.toggle('hidden',fullTravel);
   $('review-travel-info').classList.toggle('hidden',!fullTravel);
-  $('review-travel-info').textContent=fullTravel?'Travel Order · Full day':'';
+  $('review-travel-info').textContent=fullTravel?'Full-day Travel Order':'';
   const activity=day.review.official_activity;
   const showActivity=!fullTravel&&!day.is_future&&(editable||Boolean(activity));
   $('review-official-section').classList.toggle('hidden',!showActivity);
@@ -1686,7 +1686,7 @@ function renderDeviceStatus(data){
     $('lan-message').textContent=data.message;
     const sync=data.attendance_sync||{};
     $('lan-sync').textContent=sync.in_progress?'Import in progress':
-      (sync.enabled?'On · every '+sync.interval_seconds+' seconds':'Off · Manual reads available');
+      (sync.enabled?'On (every '+sync.interval_seconds+' seconds)':'Off (manual reads available)');
     $('lan-connector').textContent=sync.connector_available?(sync.source_mode==='bionet'?'ZKBio Time.Net':'Available (local file)'):'Unavailable';
     $('lan-connector').title=sync.connector_message||'';
     $('lan-total-records').textContent=Number(sync.total_imported||0).toLocaleString();
@@ -2504,7 +2504,7 @@ function displayAdminAjaReview(f,animateVerification=false){
   if(cancelPending){
     const reason=$('admin-aja-cancel-reason'),note=meaningfulAjaNote(f.cancellation_request?.reason);
     reason.textContent=note;reason.hidden=!note;
-    $('admin-aja-cancel-date').textContent='Requested '+adminAjaFiled(f.cancellation_request.requested_at)+(f.cancellation_request.deadline?' · Seven-day deadline: '+adminAjaFiled(f.cancellation_request.deadline):'');
+    $('admin-aja-cancel-date').textContent='Requested '+adminAjaFiled(f.cancellation_request.requested_at)+(f.cancellation_request.deadline?' (seven-day deadline: '+adminAjaFiled(f.cancellation_request.deadline)+')':'');
   }
   const result=$('admin-aja-review-result');result.classList.toggle('hidden',pending||cancelPending||!!f.can_authorize);result.replaceChildren();
   if(!pending&&!cancelPending&&!f.can_authorize){
@@ -2732,7 +2732,7 @@ function openAdminTravel(r,markSeen=true){
   const status=$('admin-travel-dialog-status');status.hidden=false;status.dataset.status=r.status;status.textContent=adminTravelLabels[r.status];
   const cancelPending=r.status==='cancellation_pending',pending=r.status==='pending'||cancelPending;
   const notice=$('admin-travel-dialog-notice'),request=r.cancellation_request;
-  notice.hidden=!request;notice.textContent=request?(request.decision==='auto_cancelled'?'Automatically cancelled '+adminAjaFiled(request.decided_at)+' after seven days.':request.decision==='pending'?'Cancellation requested '+adminAjaFiled(request.requested_at)+(request.deadline?' · Seven-day deadline: '+adminAjaFiled(request.deadline):''):request.decision==='confirmed'?'Cancellation confirmed '+adminAjaFiled(request.decided_at):'Cancellation declined')+' · '+request.reason:'';
+  notice.hidden=!request;notice.textContent=request?(request.decision==='auto_cancelled'?'Automatically cancelled '+adminAjaFiled(request.decided_at)+' after seven days':request.decision==='pending'?'Cancellation requested '+adminAjaFiled(request.requested_at)+(request.deadline?' (seven-day deadline: '+adminAjaFiled(request.deadline)+')':''):request.decision==='confirmed'?'Cancellation confirmed '+adminAjaFiled(request.decided_at):'Cancellation declined')+'. Reason: '+request.reason:'';
   $('admin-travel-confirm-wrap').lastElementChild.textContent=cancelPending?'I confirmed the entire travel did not proceed.':'Issued Travel Order checked.';
   $('admin-travel-approve').textContent=cancelPending?'Approve':'Verify';$('admin-travel-confirm-wrap').hidden=!pending;$('admin-travel-confirm').checked=false;
   $('admin-travel-footer').hidden=!pending;$('admin-travel-approve').hidden=!pending;$('admin-travel-approve').disabled=true;$('admin-travel-decline').hidden=!pending;

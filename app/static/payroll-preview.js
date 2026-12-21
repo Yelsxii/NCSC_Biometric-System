@@ -507,7 +507,7 @@ function salaryPanel(row,data,metrics){
     const body=node("tbody");
     for(const item of items){
       const tr=node("tr"),future=item.effective.slice(0,7)>data.month;
-      for(const value of [item.effective+(future?" · Future":""),String(item.sg),String(item.step),item.reference])tr.append(node("td",value));
+      for(const value of [item.effective+(future?" (future)":""),String(item.sg),String(item.step),item.reference])tr.append(node("td",value));
       body.append(tr);
     }
     table.append(heading,body);records.append(table);
@@ -765,7 +765,7 @@ function renderPreparation(saved=false){
   if(held){
     const review=node("details",null,"payroll-source-checks");
     const periodMismatch=alerts.some(alert=>/against the selected period/.test(alert));
-    review.append(node("summary",periodMismatch?"Pay period mismatch · Export on hold":"Source needs review · Export on hold"));
+    review.append(node("summary",periodMismatch?"Pay period mismatch (export on hold)":"Source requires review (export on hold)"));
     const list=node("ul");
     for(const alert of alerts.length?alerts:["Verify the saved workbook amounts."])list.append(node("li",reviewMessage(alert)));
     const correct=node("button","Import corrected workbook","button outline");correct.type="button";correct.id="payroll-correct-source";

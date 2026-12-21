@@ -28,8 +28,8 @@
   function renderBiometric(data){
     const sync=data.attendance_sync||{};
     setStatus('bio-source',sync.source_mode==='bionet'?'ZKBio Time.Net':'Local connector',sync.connector_available?'good':'warn');
-    setStatus('bio-attendance',sync.in_progress?'Importing…':sync.enabled?(sync.connector_available&&sync.latest_outcome!=='error'?'Active · every '+sync.interval_seconds+'s':'Check source'):'Paused',sync.enabled&&sync.connector_available&&sync.latest_outcome!=='error'?'good':'warn');
-    setStatus('bio-roster',sync.roster_enabled?(sync.roster_error?'Retrying · '+sync.roster_interval_seconds+'s':'Enabled · every '+sync.roster_interval_seconds+'s'):'Off',sync.roster_enabled&&!sync.roster_error?'good':'warn');
+    setStatus('bio-attendance',sync.in_progress?'Importing…':sync.enabled?(sync.connector_available&&sync.latest_outcome!=='error'?'Active (every '+sync.interval_seconds+'s)':'Check source'):'Paused',sync.enabled&&sync.connector_available&&sync.latest_outcome!=='error'?'good':'warn');
+    setStatus('bio-roster',sync.roster_enabled?(sync.roster_error?'Retrying (every '+sync.roster_interval_seconds+'s)':'Enabled (every '+sync.roster_interval_seconds+'s)'):'Off',sync.roster_enabled&&!sync.roster_error?'good':'warn');
     set('bio-last',sync.last_success_at||'—');set('bio-roster-last',sync.roster_last_success_at||'Not recorded');
     set('bio-status-note',sync.roster_error?'Device roster read failed. Retrying automatically.':sync.last_error?'Attendance source needs attention. See diagnostics.':'Status updates automatically. Device collection must remain running.');
     const pending=data.pending_registrations||[], host=node('biometric-pending');

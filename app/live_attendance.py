@@ -165,11 +165,11 @@ def live_status(day, now, arrival_time=""):
     if required and (plan.get("modified") or (scheduled and required[0][0] > scheduled[0][0])):
         first_required = min(a for a,b in required)
         if current_minute > first_required:
-            return result("missing", reason="No recorded entry past the authorized required start time.", label="No entry · past arrival")
+            return result("missing", reason="No recorded entry past the authorized required start time.", label="No entry after start time")
         return result("missing", reason="At or before the authorized required start time.", label="Awaiting time in")
     if arrival_time and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", arrival_time):
         if now.strftime("%H:%M") > arrival_time:
-            return result("missing", reason="No recorded entry past the configured arrival time.", label="No entry · past arrival")
+            return result("missing", reason="No recorded entry past the configured arrival time.", label="No entry after start time")
         if now.strftime("%H:%M") < arrival_time:
             return result("missing", reason="Before configured arrival time.", label="Awaiting time in")
     return result("missing", reason="No entry in the synchronized records for today; not an absence determination.")

@@ -333,7 +333,7 @@ def apply_official_activity(day):
         if not (day.get("is_future") or day.get("travel_order") or day.get("leave_status")
                 or day.get("documented_status") or day.get("source_conflicts") or day.get("remark_issues")):
             previous = day.get("display_remark") or metrics.get("remarks") or "No entry"
-            day["display_remark"] = activity["name"] if metrics.get("complete") else f"{activity['name']} · {previous}"
+            day["display_remark"] = activity["name"] if metrics.get("complete") else f"{activity['name']} ({previous})"
             day["activity_label"] = True
         return
     if day.get("is_future") or official_activity_conflict(day):

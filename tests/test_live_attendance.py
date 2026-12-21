@@ -34,7 +34,7 @@ def test_unknown_and_no_entry():
     assert live_status(day([punch(1,"07:30:00")]),at("10:00:00"))["status"]=="review"
     assert live_status(day(),at("10:00:00"))["status"]=="missing"
     assert live_status(day(is_weekend=True),at("10:00:00"))["status"]=="offday"
-    assert live_status(day(),at("10:00:00"),"08:00")["label"]=="No entry · past arrival"
+    assert live_status(day(),at("10:00:00"),"08:00")["label"]=="No entry after start time"
     assert live_status(day(),at("07:00:00"),"08:00")["label"]=="Awaiting time in"
 
 

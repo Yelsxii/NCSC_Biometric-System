@@ -43,7 +43,7 @@ class CalendarTests(unittest.TestCase):
         day={"date":"2026-12-07","is_future":False,"monitoring":{"undertime_seconds":480*60},"review":{"version":0},"has_attendance_entries":False}
         apply_day(day,work_plan([],"1",DAY),True)
         self.assertIsNone(day["monitoring"]["undertime_seconds"])
-        self.assertIn("verification",day["display_remark"])
+        self.assertEqual(day["display_remark"],"Attendance gap for review")
         self.assertFalse(day.get("work_offday",False))
 
     def test_maternity_keeps_calendar_duration(self):
@@ -98,9 +98,9 @@ class CalendarTests(unittest.TestCase):
         for stamp, code, cutoff, expected in (
             ("2026-12-07 08:30:00","1","08:00","Awaiting time in"),
             ("2026-12-07 09:00:00","1","08:00","Awaiting time in"),
-            ("2026-12-07 09:01:00","1","","No entry · past arrival"),
-            ("2026-12-07 08:30:00","2","08:00","No entry · past arrival"),
-            ("2026-12-08 08:30:00","1","08:00","No entry · past arrival"),
+            ("2026-12-07 09:01:00","1","","No entry after start time"),
+            ("2026-12-07 08:30:00","2","08:00","No entry after start time"),
+            ("2026-12-08 08:30:00","1","08:00","No entry after start time"),
         ):
             with self.subTest(stamp=stamp,code=code):
                 now = datetime.fromisoformat(stamp)
@@ -113,10 +113,10 @@ class CalendarTests(unittest.TestCase):
         early = rule("schedule","2026-12-07 00:00:00",work_start="07:00")
         morning = rule("suspension","2026-12-07 00:00:00","2026-12-07 10:00:00")
         for rules,stamp,expected in (
-            ([early],"2026-12-07 07:30:00","No entry · past arrival"),
+            ([early],"2026-12-07 07:30:00","No entry after start time"),
             ([morning],"2026-12-07 09:00:00","Work suspended"),
             ([morning],"2026-12-07 10:00:00","Awaiting time in"),
-            ([morning],"2026-12-07 10:01:00","No entry · past arrival"),
+            ([morning],"2026-12-07 10:01:00","No entry after start time"),
         ):
             with self.subTest(stamp=stamp):
                 now = datetime.fromisoformat(stamp)

@@ -1209,7 +1209,7 @@ async function openFiledDocument(reference,owner=account){
     }else if(filing.status==='cancelled'){
       review.append(renderAjaCancellation(filing,filedDate));
     }else if(filing.status==='cancellation_pending'){
-      const date=document.createElement('p');date.textContent='Requested '+filedDate(filing.cancellation_request.requested_at)+(filing.cancellation_request.deadline?' · Seven-day deadline: '+filedDate(filing.cancellation_request.deadline):'');review.append(date);
+      const date=document.createElement('p');date.textContent='Requested '+filedDate(filing.cancellation_request.requested_at)+(filing.cancellation_request.deadline?' (seven-day deadline: '+filedDate(filing.cancellation_request.deadline)+')':'');review.append(date);
     }else if(filing.reviewed_at){const date=document.createElement('p');date.textContent='Decision recorded '+filedDate(filing.reviewed_at);review.append(date);}
     if(meaningfulAjaNote(filing.review_remarks)){const note=document.createElement('p');note.textContent=filing.review_remarks;review.append(note);}
     const request=filing.cancellation_request;
@@ -1638,7 +1638,7 @@ function openTravelDetails(record=null){
   const cancellation=record?.cancellation_request;
   if(cancellation){
     const notice=$('travel-draft-dialog-notice');notice.hidden=false;
-    notice.textContent=(cancellation.decision==='auto_cancelled'?'Automatically cancelled '+filedDate(cancellation.decided_at)+' after seven days.':cancellation.decision==='pending'?'Cancellation requested '+filedDate(cancellation.requested_at)+(cancellation.deadline?' · Seven-day deadline: '+filedDate(cancellation.deadline):''):cancellation.decision==='confirmed'?'Cancellation confirmed':'Cancellation declined')+' · '+cancellation.reason;
+    notice.textContent=(cancellation.decision==='auto_cancelled'?'Automatically cancelled '+filedDate(cancellation.decided_at)+' after seven days':cancellation.decision==='pending'?'Cancellation requested '+filedDate(cancellation.requested_at)+(cancellation.deadline?' (seven-day deadline: '+filedDate(cancellation.deadline)+')':''):cancellation.decision==='confirmed'?'Cancellation confirmed':'Cancellation declined')+'. Reason: '+cancellation.reason;
   }
   $('employee-travel-footer').hidden=!!record&&record.status!=='pending'&&!canVoid&&!canRequest;
   $('travel-preview-void').hidden=!canVoid;

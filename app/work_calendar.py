@@ -308,9 +308,9 @@ def apply_day(day,plan,anomaly=False):
                 metrics.update(undertime_seconds=deficit*60,undertime_origin="work_calendar",overtime_seconds=None)
             else:
                 metrics.update(undertime_seconds=None,undertime_origin="work_calendar_review",overtime_seconds=None)
-                label += " · for review"
+                label += " (for review)"
     elif anomaly and plan["required_minutes"] and not day.get("has_attendance_entries") and not day.get("travel_order") and not day.get("leave_status") and not day.get("documented_status") and not _has_review_content(day):
-        label = "Attendance gap · for verification"
+        label = "Attendance gap for review"
         metrics.update(undertime_seconds=None,overtime_seconds=None,undertime_origin="work_calendar_review")
     if label:
         day["work_calendar_remark"] = label

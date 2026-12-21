@@ -280,7 +280,7 @@ test("A workbook-period mismatch stays actionable in a compact collapsed warning
   data.warnings=["Check D4 against the selected period (December 1-31, 2026)."];
   ctx.openPreparation(row,data);
   const checks=preparation.querySelector(".payroll-source-checks");
-  assert.equal(checks.querySelector("summary").textContent,"Pay period mismatch · Export on hold");
+  assert.equal(checks.querySelector("summary").textContent,"Pay period mismatch (export on hold)");
   assert.doesNotMatch(checks.textContent,/Check D4/);
   assert.match(checks.textContent,/Check the workbook heading against the selected period/);
   assert.ok(checks.querySelector("#payroll-correct-source"));
