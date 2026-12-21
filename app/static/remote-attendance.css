@@ -1,0 +1,18 @@
+.remote-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;color:#233b5b}
+.remote-card{background:rgba(255,255,255,.72);border:1px solid rgba(145,166,190,.22);border-radius:16px;padding:20px;min-width:0}
+.remote-card h2{font-size:17px;margin:0 0 12px;font-weight:700;color:#203e62}
+.remote-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.remote-head h2{margin:0}
+.remote-muted{font-size:13px;color:#64748b;margin:8px 0;overflow-wrap:anywhere}
+.remote-slots,.remote-period{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.remote-slot{border:1px solid #dce4ed;border-radius:12px;padding:12px;display:grid;gap:8px;background:#f5f8fc}
+.remote-slot span{font-size:12px;font-weight:600;color:#53667e}
+.remote-slot strong{font-size:20px;font-variant-numeric:tabular-nums}
+.remote-button{border:1px solid #d3dfed;background:#edf3fa;color:#284e7d;border-radius:9px;min-height:36px;padding:8px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.remote-primary{background:#244e91;color:white;border-color:#244e91}
+.remote-button:disabled{opacity:.48;cursor:default}
+.remote-form{display:grid;gap:14px}.remote-form label,.ojt-login label{display:grid;gap:6px;font-size:13px;font-weight:600}
+.remote-form input,.remote-form textarea,.ojt-login input{font:inherit;box-sizing:border-box;width:100%;min-width:0;padding:10px;border:1px solid #d3deeb;border-radius:8px;background:#f5f8fc;color:#263e5b}
+.remote-full{grid-column:1/-1}.remote-request{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid #dce4ed;flex-wrap:wrap}.remote-request>div{flex:1;min-width:150px}.remote-status{border-radius:9px;padding:5px 10px;background:#e4eaf4;font-size:12px;font-weight:600}.remote-approved{background:#d4f0e4;color:#166c4b}.remote-pending{background:#fff0c9;color:#805812}.remote-declined{background:#f6dbe2;color:#a13353}.remote-message{color:#18724e;font-size:13px}.remote-message:empty{display:none}.remote-error{color:#a1314b}
+.ojt-shell{min-height:100vh;margin:0;background:#eaf1f9;color:#233b5b;font-family:system-ui,sans-serif}.ojt-main{max-width:1040px;margin:auto;padding:24px 18px}.ojt-brand{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:22px}.ojt-brand h1{font-size:19px;margin:0}.ojt-brand p{margin:5px 0;color:#597088;font-size:13px}.ojt-login{max-width:380px;margin:40px auto;display:grid;gap:16px}.ojt-login[hidden],#ojt-content[hidden],#ojt-logout[hidden]{display:none}.ojt-link{color:#244e91;text-align:center;font-size:13px}
+@media(max-width:800px){.remote-layout{grid-template-columns:minmax(0,1fr)}.remote-card{padding:15px}.remote-full{grid-column:auto}}

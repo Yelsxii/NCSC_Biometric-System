@@ -1,0 +1,310 @@
+/* New workflows reuse the main workspace session, API, modal and feedback. */
+(()=>{
+  'use strict';
+  const node=id=>document.getElementById(id);
+  const mins=value=>value==null?'—':Math.floor(Math.abs(value)/60)+'h '+String(Math.abs(value)%60).padStart(2,'0')+'m';
+  const asMinutes=id=>Math.round(Number(node(id).value)*60);
+  const dateNow=()=>registerDate();
+  const nextDate=value=>{const d=new Date(value+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);};
+  const periodDefaults=(month=currentMonth())=>{
+    const today=dateNow(),begin=month+'-01';
+    const [year,m]=month.split('-').map(Number),last=new Date(Date.UTC(year,m,0)).toISOString().slice(0,10);
+    return {start:begin<=today?begin:today,end:last<=today?last:today};
+  };
+  let generation=0,offsetCode=null,offsetName='',result=null,reportBlob=null,internJob=null,internCode=null,internStamp=0;
+  const set=(id,value)=>setTextIfChanged(node(id),String(value??'—'));
+  const setStatus=(id,value,tone='')=>{set(id,value);node(id).dataset.tone=tone;};
+  function reset(){
+    generation++;offsetCode=null;result=null;internJob=null;internCode=null;
+    node('internship-progress').hidden=true;
+    for(const id of ['offset-dialog','offset-report-dialog'])if(node(id).open)node(id).close();
+    clearReport();
+  }
+  function navigation(){
+    if(currentPage!=='employees'){node('internship-progress').hidden=true;internCode=null;internStamp=0;}
+  }
+
+  // Biometric management uses the already polled diagnostics response.
+  function renderBiometric(data){
+    const sync=data.attendance_sync||{};
+    const direct=!!sync.direct_attendance_enabled, directOK=direct&&!!sync.direct_attendance_last_success&&!sync.direct_attendance_error;
+    const rosterRunning=sync.roster_direct?sync.roster_worker_running:sync.enabled;
+    const rosterOK=sync.roster_enabled&&rosterRunning&&!!(sync.roster_direct?sync.roster_last_success_at:sync.last_success_at)&&!sync.roster_error;
+    const readTime=sync.roster_last_read_ms==null?'':(Number(sync.roster_last_read_ms)/1000).toFixed(2)+' s';
+    const cycleTime=sync.roster_last_cycle_ms==null?'':(Number(sync.roster_last_cycle_ms)/1000).toFixed(2)+' s';
+    setStatus('bio-source',direct?'K14 and ZKBio Time.Net':sync.source_mode==='bionet'?'ZKBio Time.Net':'Local connector',sync.connector_available?'good':'warn');
+    setStatus('bio-attendance',direct?(directOK?'Direct read active':sync.direct_attendance_error?'Direct read retrying':'Waiting for device'):sync.in_progress?'Importing…':sync.enabled?(sync.connector_available&&sync.latest_outcome!=='error'?'Active (every '+sync.interval_seconds+'s)':'Check source'):'Paused',direct?(directOK?'good':'warn'):(sync.enabled&&sync.connector_available&&sync.latest_outcome!=='error'?'good':'warn'));
+    setStatus('bio-roster',!sync.roster_enabled?'Off':!rosterRunning?'Worker not running':sync.roster_error?'Retrying':rosterOK?'Active':sync.roster_in_progress?'Reading device':'Waiting for first read',rosterOK?'good':'warn');
+    set('bio-last',sync.last_success_at||'—');set('bio-roster-last',sync.roster_last_success_at||'Not recorded');
+    const timing=readTime?'Last roster read: '+readTime+(cycleTime?'. Device cycle: '+cycleTime:'')+'. ':'';
+    const note=sync.roster_error?(sync.roster_error_reason||'Device roster read failed.')+' Retrying automatically.':sync.roster_direct&&!rosterRunning?'The direct roster worker is not running. Check the website configuration and restart.':direct&&sync.direct_attendance_error?'Direct attendance retrying. Time.Net imports remain active.':sync.last_error?'Attendance source needs attention. See diagnostics.':direct?'Direct scans await work-code confirmation from Time.Net.':'Time.Net collection frequency determines when confirmed scans arrive.';
+    const scanTiming=direct&&sync.direct_attendance_last_download_ms!=null?'Last scan download: '+(Number(sync.direct_attendance_last_download_ms)/1000).toFixed(2)+' s. ':'';
+    const latestScan=direct&&sync.direct_attendance_last_observed_scan?'Latest device scan: '+sync.direct_attendance_last_observed_scan+'. ':'';
+    set('bio-status-note',timing+scanTiming+latestScan+note);
+    const pending=data.pending_registrations||[], host=node('biometric-pending');
+    setHtmlIfChanged(host,pending.length?pending.map(p=>'<div class="biometric-person" role="listitem"><div class="register-identity"><span class="name-avatar" aria-hidden="true">'+esc(registerInitials(p.display_name||p.employee_code))+'</span><div><strong>'+esc(p.display_name||'Unverified name')+'</strong><small>Biometric ID: '+esc(p.employee_code)+'</small></div></div>'+ (session?.role==='admin'?'<button class="button outline" data-bio-profile="'+esc(p.employee_code)+'" type="button">Review</button>':'<span class="biometric-badge">Pending</span>')+'</div>').join(''):'<div class="biometric-empty">No new registrations.</div>');
+    node('biometric-pending-count').hidden=!(data.pending_registration_count>pending.length);
+    set('biometric-pending-count','Showing '+pending.length+' of '+(data.pending_registration_count||0)+' pending registrations.');
+  }
+  function deviceError(failed){if(failed)set('bio-status-note','Live status temporarily unavailable. Retrying automatically.');}
+  node('bio-refresh').addEventListener('click',async()=>{
+    const button=node('bio-refresh');button.disabled=true;
+    try{await refreshDeviceStatus({fresh:true});}finally{button.disabled=false;}
+  });
+  node('biometric-pending').addEventListener('click',event=>{
+    const button=event.target.closest('[data-bio-profile]');
+    if(button&&session?.role==='admin')openProfile(button.dataset.bioProfile);
+  });
+
+  async function updateInternship(data,{force=false}={}){
+    const host=node('internship-progress'),code=data.employee_code||selectedEmployee;
+    if(!['OJT','GIP'].includes(data.employment_type)||!code){host.hidden=true;internCode=null;internStamp=0;return;}
+    if(force){internStamp=0;internJob=null;}
+    if(code===internCode&&Date.now()-internStamp<4000)return;
+    if(internJob?.code===code)return;
+    const owner=session,job={code};internJob=job;
+    if(code!==internCode){host.dataset.state='loading';host.hidden=false;host.innerHTML='<span class="intern-status">Checking training hours…</span>';}
+    internCode=code;internStamp=Date.now();
+    const valid=()=>session===owner&&currentPage==='employees'&&selectedEmployee===code&&internJob===job;
+    try{
+      const d=await api('/api/attendance/internship/'+encodeURIComponent(code));
+      if(!valid())return;
+      if(!d.applicable){host.hidden=true;return;}
+      if(!d.configured){
+        host.dataset.state='unconfigured';
+        setHtmlIfChanged(host,session.role==='admin'
+          ?'<button type="button" class="button outline" data-intern-edit>Set training hours</button>'
+          :'<span class="intern-status">Training hours not set</span>');
+      }else{
+        host.dataset.state='configured';
+        const displayHours=value=>value%60===0?String(value/60)+'<small class="intern-unit">h</small>':mins(value);
+        const estimate=d.estimated_completion
+          ?'<div class="intern-estimate"><span>Est. completion</span><strong>'+esc(new Date(d.estimated_completion+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}))+'</strong></div>'
+          :d.remaining_minutes?'<div class="intern-estimate"><span>Est. completion</span><strong>Unavailable</strong></div>':'<div class="intern-estimate"><span>Status</span><strong>Completed</strong></div>';
+        const adjust=session.role==='admin'?'<div class="intern-header"><button type="button" class="leave-adjust-trigger intern-edit" data-intern-edit aria-label="Adjust training hours" aria-haspopup="dialog" aria-controls="profile-dialog"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="2" fill="currentColor" stroke="none"/><circle cx="13" cy="10" r="2" fill="currentColor" stroke="none"/><circle cx="8" cy="15" r="2" fill="currentColor" stroke="none"/></svg></button></div>':'';
+        setHtmlIfChanged(host,'<div class="intern-values"><div><small>Required</small><strong>'+displayHours(d.required_minutes)+'</strong></div><div><small>Rendered</small><strong class="insight-positive">'+displayHours(d.rendered_minutes)+'</strong></div><div><small>Remaining</small><strong class="insight-blue">'+displayHours(d.remaining_minutes)+'</strong></div></div>'+estimate+adjust);
+      }
+      host.hidden=false;
+    }catch(error){if(valid()){host.dataset.state='error';host.hidden=false;setHtmlIfChanged(host,'<span class="intern-status">Training hours temporarily unavailable.</span>');internStamp=0;}}
+    finally{if(internJob===job)internJob=null;}
+  }
+  // Do not carry another employee's card into a new DTR, and refresh the
+  // summary immediately after a profile modal closes (including a saved target).
+  node('back-to-register').addEventListener('click',()=>{node('internship-progress').hidden=true;internCode=null;internStamp=0;internJob=null;});
+  node('profile-dialog').addEventListener('close',()=>{internStamp=0;internJob=null;});
+  node('internship-progress').addEventListener('click',async e=>{if(e.target.closest('[data-intern-edit]')&&selectedEmployee&&session?.role==='admin'){await openProfile(selectedEmployee);if(node('profile-dialog').open)node('intern-hours').focus();}});
+
+  function showOffsetView(assessed){
+    node('offset-form').hidden=assessed;node('offset-results').hidden=!assessed;
+    node('offset-check').hidden=assessed;node('offset-edit').hidden=!assessed;node('offset-preview').hidden=!assessed;
+    if(!assessed)node('offset-qualifying').hidden=true;
+  }
+  function invalidateAssessment(){result=null;showOffsetView(false);node('offset-error').hidden=true;}
+  function readPolicy(){return {employee_code:offsetCode,start_date:node('offset-start').value,end_date:node('offset-end').value,offset_date:node('offset-date').value,
+    requested_minutes:asMinutes('offset-hours'),min_rendered_minutes:asMinutes('offset-min-rendered'),min_after_minutes:asMinutes('offset-min-after')};}
+  function openAssessment(code,name,policy=null,{assess=Boolean(policy)}={}){
+    if(!session||!code)return;
+    generation++;offsetCode=code;offsetName=name||'Selected employee';set('offset-person',offsetName);
+    const period=periodDefaults(currentPage==='employees'&&selectedEmployee?node('detail-month').value:currentMonth());
+    node('offset-start').value=policy?.start_date||period.start;node('offset-end').value=policy?.end_date||period.end;
+    node('offset-date').value=policy?.offset_date||nextDate(period.end);node('offset-hours').value=(policy?.requested_minutes||480)/60;
+    node('offset-min-rendered').value=(policy?.min_rendered_minutes||600)/60;node('offset-min-after').value=(policy?.min_after_minutes||120)/60;
+    for(const id of signatoryFields)node(id).value='';node('offset-download-format').value='pdf';updateReportDownloadLabel();
+    invalidateAssessment();
+    window.NcscLeave?.refreshSharedPickers();
+    if(!node('offset-dialog').open)node('offset-dialog').showModal();
+    if(assess)return runAssessment();
+  }
+  function showOffsetError(message){set('offset-error',message);node('offset-error').hidden=false;}
+  function assessmentCurrent(serial,owner){return serial===generation&&owner===session&&node('offset-dialog').open;}
+  function renderAssessment(data){
+    result=data;showOffsetView(true);
+    const diff=data.remaining_assessment_minutes;
+    node('offset-summary').innerHTML='<div><small>Qualifying overtime</small><strong>'+mins(data.recorded_minutes)+'</strong></div>'+
+      '<div><small>Requested offset</small><strong>'+mins(data.policy.requested_minutes)+'</strong></div>';
+    const verdict=node('offset-verdict');
+    verdict.dataset.tone=diff>=0?'positive':'negative';
+    const days=data.records.length;
+    const reason=days===0?'No verified workdays meet both minimums.':days===1?'1 verified workday meets both minimums.':days+' verified workdays meet both minimums.';
+    verdict.innerHTML='<div class="offset-verdict-main"><strong>'+(diff>=0?'Sufficient overtime':'Insufficient overtime')+'</strong>'+
+      '<span>'+mins(diff)+(diff>=0?' remaining':' short')+'</span></div><p>'+reason+'</p>';
+    // The table uses the identical qualifying records as the report and total.
+    const dateFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+    node('offset-qualifying').hidden=!days;
+    setHtmlIfChanged(node('offset-records'),data.records.map(r=>'<tr><td class="date-cell">'+esc(dateFormat.format(new Date(r.date+'T00:00:00Z')))+'</td><td>'+mins(r.rendered_minutes)+'</td><td class="insight-positive">'+mins(r.after_minutes)+'</td></tr>').join(''));
+    node('offset-qualifying-scroll').scrollTop=0;
+  }
+  async function runAssessment(){
+    if(!offsetCode||!node('offset-form').reportValidity())return;
+    const serial=++generation,owner=session,policy=readPolicy(),button=node('offset-check');
+    invalidateAssessment();button.disabled=true;
+    const feedback=beginActionFeedback('offset-check','Assessing…','Assessed');
+    try{
+      const data=await api('/api/attendance/offset/assessment',{method:'POST',body:JSON.stringify(policy)});
+      if(!assessmentCurrent(serial,owner))return;
+      await feedback.success();
+      if(!assessmentCurrent(serial,owner))return;
+      feedback.reset();renderAssessment(data);node('offset-preview').focus({preventScroll:true});
+    }catch(e){if(assessmentCurrent(serial,owner))showOffsetError(e.message);}
+    finally{feedback.reset();button.disabled=false;}
+  }
+  // The report uses the same PDF-page workspace as Leave Management. Retain
+  // the exact PDF snapshot for download; print requests must match its version.
+  const reportDialog=node('offset-report-dialog'),reportStage=node('offset-report-stage'),reportPages=node('offset-report-pages');
+  const reportLoading=node('offset-report-loading'),reportZoom=node('offset-report-zoom');
+  const reportWidth=210/25.4*96,reportHeight=297/25.4*96;
+  let reportEpoch=0,reportData=null,reportRequest=null,reportAbort=null,reportFrame=null,reportBusy=false,reportScale=.75,reportFit=.75;
+  const signatoryFields=['offset-prepared','offset-prepared-position','offset-reviewed','offset-reviewed-position'];
+  function reportSignatories(){return {prepared_by:node('offset-prepared').value,prepared_position:node('offset-prepared-position').value,reviewed_by:node('offset-reviewed').value,reviewed_position:node('offset-reviewed-position').value};}
+  function reportControls(){
+    const signs=reportSignatories(),ready=!!reportBlob&&!!reportData&&reportDialog.open;
+    const current=ready&&Object.keys(signs).every(key=>reportRequest[key]===signs[key]);
+    for(const id of ['offset-report-print','offset-preview-download'])node(id).disabled=!current||reportBusy;
+    for(const id of ['offset-report-zoom-in','offset-report-zoom-out','offset-report-zoom-fit'])node(id).disabled=!ready;
+    for(const id of signatoryFields)node(id).disabled=reportBusy;
+    node('offset-download-format').disabled=reportBusy||!ready;
+    node('offset-preview-refresh').disabled=reportBusy||current;
+  }
+  function reportError(message){set('offset-report-error',message||'');node('offset-report-error').hidden=!message;}
+  function clearReport(){
+    reportEpoch++;reportAbort?.abort();reportAbort=null;reportFrame?.remove();reportFrame=null;
+    reportBlob=null;reportData=null;reportRequest=null;reportBusy=false;
+    reportPages.replaceChildren();reportPages.hidden=true;reportZoom.hidden=true;reportDialog.classList.remove('is-loading');
+    node('offset-report-print').setAttribute('aria-busy','false');reportControls();
+  }
+  function download(blob,name){
+    const url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  function offsetReportCurrent(epoch,serial,owner){return epoch===reportEpoch&&reportDialog.open&&assessmentCurrent(serial,owner);}
+  function applyOffsetReportZoom(){
+    if(!reportData||!reportDialog.open)return;
+    if(reportScale===null){
+      const style=getComputedStyle(reportStage),px=v=>parseFloat(v)||0;
+      const w=reportStage.clientWidth-px(style.paddingLeft)-px(style.paddingRight),h=reportStage.clientHeight-px(style.paddingTop)-px(style.paddingBottom);
+      if(w>0&&h>0)reportFit=Math.max(.12,Math.min(w/reportWidth,h/reportHeight,1));
+    }
+    const scale=reportScale??reportFit;
+    for(const img of reportPages.children){img.style.width=Math.round(reportWidth*scale)+'px';img.style.height=Math.round(reportHeight*scale)+'px';}
+    set('offset-report-zoom-value',Math.round(scale*100)+'%');
+    node('offset-report-zoom-fit').setAttribute('aria-pressed',String(reportScale===null));
+  }
+  node('offset-report-zoom-out').addEventListener('click',()=>{reportScale=Math.max(.12,(reportScale??reportFit)-.15);applyOffsetReportZoom();});
+  node('offset-report-zoom-in').addEventListener('click',()=>{reportScale=Math.min(2,(reportScale??reportFit)+.15);applyOffsetReportZoom();});
+  node('offset-report-zoom-fit').addEventListener('click',()=>{reportScale=null;applyOffsetReportZoom();});
+  if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(reportScale===null)applyOffsetReportZoom();}).observe(reportStage);
+  async function offsetReportFetch(format,payload,signal){
+    const response=await fetch('/api/attendance/offset/report/'+format,{
+      method:'POST',credentials:'same-origin',cache:'no-store',signal,
+      headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:JSON.stringify(payload)});
+    if(!response.ok){const error=await response.json().catch(()=>({}));throw new Error(typeof error.detail==='string'?error.detail:'Report generation failed.');}
+    return response;
+  }
+  async function loadOffsetReport(){
+    if(!result||reportBusy)return;
+    const payload={assessment:result.policy,assessment_token:result.assessment_token,...reportSignatories()};
+    const serial=generation,owner=session;clearReport();const epoch=reportEpoch;
+    reportRequest=payload;reportScale=.75;reportFit=.75;
+    const formatter=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+    const date=value=>formatter.format(new Date(value+'T00:00:00Z'));
+    set('offset-report-period',date(payload.assessment.start_date)+' – '+date(payload.assessment.end_date));
+    reportError('');node('offset-report-retry').hidden=true;
+    reportLoading.replaceChildren(document.createElement('span'),document.createTextNode('Preparing document…'));reportLoading.hidden=false;
+    reportDialog.classList.add('is-loading');if(!reportDialog.open)reportDialog.showModal();
+    reportBusy=true;reportAbort=new AbortController();reportControls();
+    try{
+      const response=await offsetReportFetch('preview',payload,reportAbort.signal),data=await response.json();
+      if(!offsetReportCurrent(epoch,serial,owner))return;
+      if(!Array.isArray(data.previews)||!data.previews.length||!data.pdf||!data.version)throw Error('The report could not be prepared.');
+      const bytes=Uint8Array.from(atob(data.pdf),ch=>ch.charCodeAt(0));
+      reportBlob=new Blob([bytes],{type:'application/pdf'});reportData=data;
+      reportPages.replaceChildren(...data.previews.map((page,i)=>{const img=document.createElement('img');img.alt='Report page '+(i+1);img.src='data:image/png;base64,'+page;return img;}));
+      reportPages.hidden=false;reportLoading.hidden=true;reportZoom.hidden=false;
+      reportDialog.classList.remove('is-loading');
+      reportStage.scrollTop=reportStage.scrollLeft=0;applyOffsetReportZoom();requestAnimationFrame(applyOffsetReportZoom);
+    }catch(e){if(offsetReportCurrent(epoch,serial,owner)){
+      reportDialog.classList.remove('is-loading');reportLoading.textContent='Document preview unavailable';reportError(e.message);node('offset-report-retry').hidden=false;
+    }}finally{if(epoch===reportEpoch){reportBusy=false;reportAbort=null;reportControls();}}
+  }
+  async function exportOffsetReport(format){
+    if(!reportData||reportBusy||node(format==='print'?'offset-report-print':'offset-preview-download').disabled)return;
+    const epoch=reportEpoch,serial=generation,owner=session,version=reportData.version;
+    reportBusy=true;reportAbort=new AbortController();reportControls();reportError('');
+    if(format==='print')node('offset-report-print').setAttribute('aria-busy','true');
+    try{
+      const response=await offsetReportFetch(format,{...reportRequest,preview_version:version},reportAbort.signal);
+      if(format==='docx'){
+        const blob=await response.blob();if(offsetReportCurrent(epoch,serial,owner))download(blob,'Overtime-and-Offset-Assessment.docx');
+      }else{
+        const fresh=await response.json();if(!offsetReportCurrent(epoch,serial,owner))return;
+        if(fresh.version!==version||fresh.previews?.length!==reportData.previews.length)throw Error('The report changed. Update the preview before printing.');
+        const frame=document.createElement('iframe');reportFrame=frame;frame.className='aja-print-frame';frame.title='Printable offset report';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;document.body.append(frame);
+        const doc=frame.contentDocument;doc.open();
+        doc.write('<!doctype html><html><head><meta charset="utf-8"><title>Overtime and Offset Assessment Report</title><style>@page{size:210mm 297mm;margin:0}html,body{margin:0;padding:0;width:210mm;background:#fff}img{display:block;width:210mm;height:297mm;object-fit:contain;break-inside:avoid;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}</style></head><body></body></html>');doc.close();
+        const images=fresh.previews.map(page=>{const img=doc.createElement('img');img.src='data:image/png;base64,'+page;doc.body.append(img);return img;});
+        await Promise.all(images.map(img=>img.decode()));
+        if(!offsetReportCurrent(epoch,serial,owner))return;
+        frame.contentWindow.focus();frame.contentWindow.print();
+      }
+    }catch(e){if(offsetReportCurrent(epoch,serial,owner))reportError(e.message);}
+    finally{if(epoch===reportEpoch){reportFrame?.remove();reportFrame=null;reportBusy=false;reportAbort=null;node('offset-report-print').setAttribute('aria-busy','false');reportControls();}}
+  }
+  node('offset-assessment-open').addEventListener('click',()=>openAssessment(selectedEmployee,selectedName));
+  node('offset-form').addEventListener('submit',e=>{e.preventDefault();runAssessment();});
+  node('offset-form').addEventListener('input',()=>{generation++;invalidateAssessment();});
+  // Shared calendars commit using change, not a native input event.
+  node('offset-form').addEventListener('change',e=>{if(e.target.type==='date'){generation++;invalidateAssessment();}});
+  node('offset-preview').addEventListener('click',loadOffsetReport);
+  node('offset-edit').addEventListener('click',()=>{generation++;invalidateAssessment();node('offset-start').focus();});
+  node('offset-preview-refresh').addEventListener('click',loadOffsetReport);
+  node('offset-report-retry').addEventListener('click',loadOffsetReport);
+  node('offset-report-print').addEventListener('click',()=>exportOffsetReport('print'));
+  for(const id of signatoryFields)node(id).addEventListener('input',reportControls);
+  function updateReportDownloadLabel(){
+    const label=node('offset-download-format').value==='docx'?'Word':'PDF',button=node('offset-preview-download');
+    set('offset-download-label','Download '+label);button.setAttribute('aria-label','Download Overtime and Offset Assessment Report as '+label);button.title='Download '+label;
+  }
+  node('offset-download-format').addEventListener('change',updateReportDownloadLabel);
+  node('offset-preview-download').addEventListener('click',()=>{
+    if(!reportBlob||node('offset-preview-download').disabled)return;
+    if(node('offset-download-format').value==='docx')void exportOffsetReport('docx');
+    else download(reportBlob,'Overtime-and-Offset-Assessment.pdf');
+  });
+  document.querySelectorAll('[data-insight-close]').forEach(b=>b.addEventListener('click',()=>{const dialog=node(b.dataset.insightClose);if(!dialog.hasAttribute('aria-busy'))dialog.close();}));
+  node('offset-dialog').addEventListener('close',()=>{window.NcscLeave?.closeSharedPickers();generation++;invalidateAssessment();});
+  node('offset-dialog').addEventListener('cancel',e=>{if(node('offset-dialog').hasAttribute('aria-busy'))e.preventDefault();});
+  reportDialog.addEventListener('close',()=>{if(!reportDialog.open)clearReport();});
+
+  function captureNavigation(){
+    if(!node('offset-dialog').open||offsetCode!==selectedEmployee)return null;
+    return {policy:readPolicy(),step:reportDialog.open?'report':result?'result':'form',
+      formValues:['offset-start','offset-end','offset-date','offset-hours','offset-min-rendered','offset-min-after'].map(id=>node(id).value),
+      signatories:reportSignatories(),format:node('offset-download-format').value,scale:reportScale,scroll:reportStage.scrollTop};
+  }
+  async function restoreNavigation(saved){
+    if(currentPage!=='employees'||!selectedEmployee||saved?.policy?.employee_code!==selectedEmployee)return;
+    const policy=saved.policy;
+    if(!['form','result','report'].includes(saved.step))return;
+    // The current attendance and eligibility are always recalculated; no past token or PDF is stored.
+    await openAssessment(selectedEmployee,selectedName,policy,{assess:saved.step!=='form'});
+    if(currentPage!=='employees'||offsetCode!==selectedEmployee||!node('offset-dialog').open)return;
+    if(saved.step==='form'&&Array.isArray(saved.formValues)){
+      ['offset-start','offset-end','offset-date','offset-hours','offset-min-rendered','offset-min-after'].forEach((id,index)=>{
+        if(typeof saved.formValues[index]==='string')node(id).value=saved.formValues[index].slice(0,40);
+      });
+      window.NcscLeave?.refreshSharedPickers();
+    }
+    const signs=saved.signatories||{};
+    for(const [index,key] of ['prepared_by','prepared_position','reviewed_by','reviewed_position'].entries())
+      node(signatoryFields[index]).value=typeof signs[key]==='string'?signs[key].slice(0,140):'';
+    node('offset-download-format').value=saved.format==='docx'?'docx':'pdf';updateReportDownloadLabel();
+    if(saved.step==='report'&&result){
+      await loadOffsetReport();
+      if(reportDialog.open&&reportData){
+        if(saved.scale===null||Number.isFinite(saved.scale)){reportScale=saved.scale===null?null:Math.max(.12,Math.min(2,saved.scale));applyOffsetReportZoom();}
+        reportStage.scrollTop=Number.isFinite(saved.scroll)?Math.max(0,saved.scroll):0;
+      }
+    }
+  }
+  window.NcscInsights={reset,navigation,renderBiometric,deviceError,updateInternship,captureNavigation,restoreNavigation};
+})();

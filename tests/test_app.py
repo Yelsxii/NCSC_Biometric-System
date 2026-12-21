@@ -81,5 +81,25 @@ def test_auth_import_and_fieldwork():
 
 
 def test_no_fingerprint_templates():
+    import sqlite3
     from app.db import SCHEMA
-    assert "fingerprint" not in SCHEMA.lower()
+    # AJA uses a textual filing-content digest, not a biometric template.
+    # Allow only these explicitly reviewed document digest columns.
+    allowed = {
+        ("aja_filings", "fingerprint"),
+        ("aja_filing_reviews", "original_fingerprint"),
+        ("aja_filing_cancellations", "original_fingerprint"),
+        ("aja_filing_deletions", "original_fingerprint"),
+    }
+    with sqlite3.connect(":memory:") as con:
+        con.executescript(SCHEMA)
+        tables = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+        for table in tables:
+            assert "fingerprint" not in table.lower()
+            for _, name, typ, *_ in con.execute(f'PRAGMA table_info("{table}")'):
+                lower = name.lower()
+                if "fingerprint" in lower:
+                    assert (table, name) in allowed and typ.upper() == "TEXT"
+                assert "biometric_template" not in lower and "fingerprint_template" not in lower
+                assert lower not in ("template", "fingerprint_image", "fingerprint_data")
+
