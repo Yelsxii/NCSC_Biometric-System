@@ -27,6 +27,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.db import connect, initialize, register_scan_metadata
 from app.filing_void import Kind, VoidDecisionInput, review_void
+from app.filing_cancellation import start_filing_cancellation_sync, stop_filing_cancellation_sync, sweep_filing_cancellations
 from app.leave_management import LeaveReview, LeaveArchiveInput, list_leaves, get_leave, review_leave, set_leave_archive, start_leave_cancellation_sync, stop_leave_cancellation_sync
 from app.leave_print import build_leave_pdf
 from app.leave_adjustment_report import build_report as build_leave_adjustment_report
@@ -111,6 +112,7 @@ CODE_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 def on_startup() -> None:
     initialize()
     start_leave_cancellation_sync()
+    start_filing_cancellation_sync()
     start_background_sync()
     start_local_source_sync()
     start_holiday_sync()
@@ -118,6 +120,7 @@ def on_startup() -> None:
 
 @app.on_event("shutdown")
 def on_shutdown() -> None:
+    stop_filing_cancellation_sync()
     stop_leave_cancellation_sync()
     stop_background_sync()
     stop_local_source_sync()
@@ -1242,6 +1245,7 @@ def admin_aja_inbox_metadata(filing, seen_version=None):
 
 @app.get("/api/admin/aja/filings")
 def admin_aja_filings(user: dict = Depends(require_admin)):
+    sweep_filing_cancellations()
     with closing(connect()) as con:
         rows = con.execute("""SELECT id,reference,employee_code,employee_name,position,department,
             origin,destination,purpose,status,filed_at FROM aja_filings f
@@ -1310,11 +1314,12 @@ def admin_aja_archive(reference: str, payload: AdminAjaArchiveInput, request: Re
 
 @app.get("/api/admin/travel/orders")
 def admin_travel_orders(response: Response, user: dict = Depends(require_admin)):
+    sweep_filing_cancellations()
     response.headers["Cache-Control"] = "no-store"
     with closing(connect()) as con:
         return {"orders": [travel_order_metadata(row,con) | {"unread": bool(row["unread"]), "archived": bool(row["hr_archived"])} for row in con.execute(
             """SELECT t.*, EXISTS (SELECT 1 FROM travel_hr_archive a WHERE a.order_id=t.id) AS hr_archived,
-                ((t.status='pending' OR EXISTS(SELECT 1 FROM filing_void_requests v WHERE v.kind='travel' AND v.reference=t.reference AND v.decision='pending')) AND NOT EXISTS
+                ((t.status='pending' OR (t.status='approved' AND EXISTS(SELECT 1 FROM travel_cancellation_requests c WHERE c.order_id=t.id AND c.decision='pending')) OR EXISTS(SELECT 1 FROM filing_void_requests v WHERE v.kind='travel' AND v.reference=t.reference AND v.decision='pending')) AND NOT EXISTS
                 (SELECT 1 FROM filing_hr_seen s WHERE s.kind='travel' AND s.reference=t.reference)) AS unread
                 FROM travel_orders t ORDER BY t.id DESC""")]}
 
@@ -1332,6 +1337,8 @@ def admin_travel_archive(reference: str, payload: AdminAjaArchiveInput, request:
         if payload.archived:
             if con.execute("SELECT 1 FROM filing_void_requests WHERE kind='travel' AND reference=? AND decision='pending'",(reference,)).fetchone():
                 raise HTTPException(409,"Resolve the pending void request before archiving.")
+            if row["status"]=="approved" and con.execute("SELECT 1 FROM travel_cancellation_requests WHERE order_id=? AND decision='pending'",(row["id"],)).fetchone():
+                raise HTTPException(409,"Resolve the pending cancellation request before archiving.")
             if row["status"] not in ("approved", "disapproved", "cancelled"):
                 raise HTTPException(409, "Resolve pending verification before archiving.")
             con.execute("INSERT OR IGNORE INTO travel_hr_archive(order_id,archived_by) VALUES(?,?)",
@@ -1377,11 +1384,12 @@ def admin_travel_review(reference: str, payload: AdminTravelReviewInput, request
         con.execute("""UPDATE travel_orders SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP
             WHERE id=?""", (payload.decision, user["id"], row["id"]))
         return {"order": travel_order_metadata(con.execute(
-            "SELECT * FROM travel_orders WHERE id=?", (row["id"],)).fetchone())}
+            "SELECT * FROM travel_orders WHERE id=?", (row["id"],)).fetchone(),con)}
 
 
 @app.get("/api/admin/aja/filings/{reference}/document")
 def admin_aja_document(reference: str, user: dict = Depends(require_admin)):
+    sweep_filing_cancellations()
     with closing(connect()) as con:
         planned = open_plan(con, reference)
         if planned:
@@ -1515,6 +1523,7 @@ class AdminAjaCancellationInput(BaseModel):
 def admin_aja_cancellation_review(reference: str, payload: AdminAjaCancellationInput,
                                    request: Request, user: dict = Depends(require_admin)):
     require_csrf(request)
+    sweep_filing_cancellations()
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         plan = open_plan(con,reference)
@@ -1550,6 +1559,28 @@ def admin_aja_cancellation_review(reference: str, payload: AdminAjaCancellationI
                         ("cancelled:" + reference + ":" + row["fingerprint"], row["id"]))
         # Neither confirmation nor denial rewrites attendance or the original approval.
         return {"filing": filing_metadata(con, row)}
+
+
+@app.post("/api/admin/travel/orders/{reference}/cancellation-review")
+def admin_travel_cancellation_review(reference: str, payload: AdminAjaCancellationInput,
+                                      request: Request, user: dict = Depends(require_admin)):
+    require_csrf(request)
+    sweep_filing_cancellations()
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row=con.execute("SELECT * FROM travel_orders WHERE reference=?",(reference,)).fetchone()
+        if row is None:
+            raise HTTPException(404,"Travel Order not found.")
+        meta=travel_order_metadata(row,con)
+        pending=meta.get("cancellation_request") or {}
+        if meta["status"]!="cancellation_pending" or pending.get("id")!=payload.request_id:
+            raise HTTPException(409,"This cancellation request is no longer pending.")
+        con.execute("""UPDATE travel_cancellation_requests SET decision=?,decided_by=?,decided_at=CURRENT_TIMESTAMP
+            WHERE id=? AND order_id=? AND decision='pending'""",
+            (payload.decision,user["id"],payload.request_id,row["id"]))
+        if payload.decision=="confirmed":
+            con.execute("UPDATE travel_orders SET status='cancelled',cancelled_at=CURRENT_TIMESTAMP WHERE id=?",(row["id"],))
+        return {"order":travel_order_metadata(con.execute("SELECT * FROM travel_orders WHERE id=?",(row["id"],)).fetchone(),con)}
 
 
 from app.leave_credits import CreditInput, CreditUndoInput, admin_credits, record_credit, undo_credit, JulyVerification, july_preview, verify_july

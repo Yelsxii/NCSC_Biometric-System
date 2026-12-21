@@ -55,7 +55,7 @@ def lookup_completed(con,kind,reference,code=None):
             and not con.execute("SELECT 1 FROM aja_filing_deletions WHERE filing_id=?",(row["id"],)).fetchone()
             and not con.execute("SELECT 1 FROM aja_cancellation_requests WHERE filing_id=? AND decision='pending'",(row["id"],)).fetchone())
     else:
-        eligible=row["status"]=="approved" and row["end_date"]<today
+        eligible=row["status"]=="approved" and row["end_date"]<today and not con.execute("SELECT 1 FROM travel_cancellation_requests WHERE order_id=? AND decision='pending'",(row["id"],)).fetchone()
     if not eligible:
         raise HTTPException(409,"Only a completed or verified ended filing can be voided.")
     return row

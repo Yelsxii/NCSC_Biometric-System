@@ -2266,9 +2266,9 @@ let adminAjaRows=[],adminAjaReady=false,adminAjaTimer=null,adminAjaRequest=0,adm
 let adminAjaPages=[],adminAjaPage=0,adminAjaZoom=1,adminAjaFit=true,adminAjaReview=null,adminAjaReviewSaving=false,adminAjaPreviewRequest=null;
 const adminAjaApi='/api/admin/aja/filings';
 const ajaStatusLabels={pending_authorization:'Pending authorization',authorized:'Authorized',authorization_denied:'Not authorized',scheduled:'Scheduled',awaiting_completion:'Awaiting completion',plan_cancelled:'Plan cancelled',awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending',void_pending:'Void requested',voided:'Voided'};
-function ajaStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(ajaStatusLabels[status]||'For review');}
+function ajaStatusLabel(status,filing){return status==='cancelled'&&filing?(filing.cancellation_request?.decision==='auto_cancelled'?'Cancelled':ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(ajaStatusLabels[status]||'For review');}
 function ajaCancellationKind(f){
-  return f.status==='cancelled'?(f.cancellation_request?.decision==='confirmed'?'late':'early'):'';
+  return f.status==='cancelled'?(['confirmed','auto_cancelled'].includes(f.cancellation_request?.decision)?'late':'early'):'';
 }
 function meaningfulAjaNote(value){
   const note=String(value??'').trim();
@@ -2290,8 +2290,9 @@ function renderAjaCancellation(f,formatDate){
   const card=document.createElement('div');card.className='admin-aja-verified-result aja-cancellation-result is-new';
   card.dataset.kind=late?'late':'early';
   card.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="aja-cancellation-copy"><strong></strong><small></small></div>';
-  card.querySelector('strong').textContent=late?'Late cancellation':'Filing cancelled';
-  const timing=document.createElement('span');timing.textContent=late?'Confirmed':'Before scheduled departure';
+  const automatic=f.cancellation_request?.decision==='auto_cancelled';
+  card.querySelector('strong').textContent=automatic?'Automatically cancelled':late?'Late cancellation':'Filing cancelled';
+  const timing=document.createElement('span');timing.textContent=automatic?'No HR action after seven days':late?'Confirmed':'Before scheduled departure';
   const copy=card.querySelector('.aja-cancellation-copy');
   copy.append(timing);
   card.querySelector('small').textContent=formatDate(late?(f.cancellation_request.decided_at||f.cancelled_at):f.cancelled_at);
@@ -2503,7 +2504,7 @@ function displayAdminAjaReview(f,animateVerification=false){
   if(cancelPending){
     const reason=$('admin-aja-cancel-reason'),note=meaningfulAjaNote(f.cancellation_request?.reason);
     reason.textContent=note;reason.hidden=!note;
-    $('admin-aja-cancel-date').textContent='Requested '+adminAjaFiled(f.cancellation_request.requested_at);
+    $('admin-aja-cancel-date').textContent='Requested '+adminAjaFiled(f.cancellation_request.requested_at)+(f.cancellation_request.deadline?' · Seven-day deadline: '+adminAjaFiled(f.cancellation_request.deadline):'');
   }
   const result=$('admin-aja-review-result');result.classList.toggle('hidden',pending||cancelPending||!!f.can_authorize);result.replaceChildren();
   if(!pending&&!cancelPending&&!f.can_authorize){
@@ -2691,7 +2692,7 @@ async function changeHrArchive(){
 let adminTravelRows=[],adminTravelVersion=0,adminTravelReady=false,adminTravelBusy=false,adminTravelSelected=null;
 let adminTravelArchived=false,adminTravelSelection=null,adminTravelBulkBusy=false;
 const adminTravelArchiveEligible=r=>["approved","disapproved","cancelled","voided"].includes(r.status);
-const adminTravelLabels={pending:'Pending verification',approved:'Verified',disapproved:'Declined',cancelled:'Cancelled',void_pending:'Void requested',voided:'Voided'};
+const adminTravelLabels={pending:'Pending verification',approved:'Verified',cancellation_pending:'Cancellation pending',disapproved:'Declined',cancelled:'Cancelled',void_pending:'Void requested',voided:'Voided'};
 function adminTravelPeriod(r){return r.start_date===r.end_date?adminAjaDate(r.start_date):adminAjaDate(r.start_date)+' – '+adminAjaDate(r.end_date);}
 function renderAdminTravel(){
   const host=$('admin-travel-rows'),term=$('admin-travel-search').value.trim().toLowerCase(),filter=$('admin-travel-filter').value;
@@ -2703,7 +2704,7 @@ function renderAdminTravel(){
     const employee=tr.insertCell(),name=document.createElement('strong'),dept=document.createElement('small');employee.className='admin-aja-employee-cell';name.textContent=r.employee_name;dept.textContent=r.department||'—';employee.append(name,dept);
     [formatTravelOrderNumber(r.order_number),adminAjaFiled(r.filed_at),adminTravelPeriod(r),r.destination].forEach((value,index)=>{const cell=tr.insertCell();cell.className=index===0?'id-cell admin-aja-reference-cell':'department-name';cell.textContent=value;});
     const badge=document.createElement('span');badge.className='travel-status';badge.dataset.status=r.status;badge.textContent=adminTravelLabels[r.status]||r.status;tr.insertCell().append(badge);
-    const cell=tr.insertCell(),btn=document.createElement('button');cell.className='directory-action-cell';btn.type='button';btn.className='button '+(r.status==='pending'||r.void_requested?'primary':'outline')+' row-action admin-aja-review-action';btn.dataset.actionKind=r.status==='pending'||r.void_requested?'review':'view';btn.textContent=r.status==='pending'||r.void_requested?'Review':'View';btn.addEventListener('click',()=>openAdminTravel(r));cell.append(btn);tr.addEventListener('dblclick',e=>{if(!e.target.closest('button')&&!$('admin-travel-dialog').open)openAdminTravel(r);});
+    const cell=tr.insertCell(),btn=document.createElement('button');cell.className='directory-action-cell';btn.type='button';btn.className='button '+(r.status==='pending'||r.status==='cancellation_pending'||r.void_requested?'primary':'outline')+' row-action admin-aja-review-action';btn.dataset.actionKind=r.status==='pending'||r.status==='cancellation_pending'||r.void_requested?'review':'view';btn.textContent=r.status==='pending'||r.status==='cancellation_pending'||r.void_requested?'Review':'View';btn.addEventListener('click',()=>openAdminTravel(r));cell.append(btn);tr.addEventListener('dblclick',e=>{if(!e.target.closest('button')&&!$('admin-travel-dialog').open)openAdminTravel(r);});
   });const unread=scoped.filter(r=>r.unread).length;$('admin-travel-count').textContent=rows.length+' of '+scoped.length+' filings'+(unread?' · '+unread+' unread':'');
   $('admin-travel-archive-back').hidden=!adminTravelArchived;$('admin-travel-archive-toggle').hidden=adminTravelArchived;
   $('admin-travel-history-title').textContent=adminTravelArchived?'Archived Travel Orders':'Travel Orders';adminTravelSelection?.sync();
@@ -2729,7 +2730,11 @@ function openAdminTravel(r,markSeen=true){
   }
   $('admin-travel-dialog-filed').textContent=adminAjaFiled(r.filed_at);
   const status=$('admin-travel-dialog-status');status.hidden=false;status.dataset.status=r.status;status.textContent=adminTravelLabels[r.status];
-  const pending=r.status==='pending';$('admin-travel-confirm-wrap').hidden=!pending;$('admin-travel-confirm').checked=false;
+  const cancelPending=r.status==='cancellation_pending',pending=r.status==='pending'||cancelPending;
+  const notice=$('admin-travel-dialog-notice'),request=r.cancellation_request;
+  notice.hidden=!request;notice.textContent=request?(request.decision==='auto_cancelled'?'Automatically cancelled '+adminAjaFiled(request.decided_at)+' after seven days.':request.decision==='pending'?'Cancellation requested '+adminAjaFiled(request.requested_at)+(request.deadline?' · Seven-day deadline: '+adminAjaFiled(request.deadline):''):request.decision==='confirmed'?'Cancellation confirmed '+adminAjaFiled(request.decided_at):'Cancellation declined')+' · '+request.reason:'';
+  $('admin-travel-confirm-wrap').lastElementChild.textContent=cancelPending?'I confirmed the entire travel did not proceed.':'Issued Travel Order checked.';
+  $('admin-travel-approve').textContent=cancelPending?'Approve':'Verify';$('admin-travel-confirm-wrap').hidden=!pending;$('admin-travel-confirm').checked=false;
   $('admin-travel-footer').hidden=!pending;$('admin-travel-approve').hidden=!pending;$('admin-travel-approve').disabled=true;$('admin-travel-decline').hidden=!pending;
   const voidOwner=session;
   FilingVoid.reviewPanel($('admin-travel-dialog').querySelector('.travel-preview-panel'),'travel',r,(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)}),decision=>{if(voidOwner!==session)return;if(adminTravelSelected?.reference===r.reference)$('admin-travel-dialog').close();toast(decision==='approved'?'Travel Order voided.':'Void request declined.');void loadAdminTravel();});
@@ -2743,13 +2748,14 @@ function openAdminTravel(r,markSeen=true){
   }
 }
 async function reviewAdminTravel(decision){
-  const r=adminTravelSelected,owner=session;if(!r||r.status!=='pending'||adminTravelBusy||decision==='approved'&&!$('admin-travel-confirm').checked)return;
+  const r=adminTravelSelected,owner=session;if(!r||!['pending','cancellation_pending'].includes(r.status)||adminTravelBusy||decision==='approved'&&!$('admin-travel-confirm').checked)return;
+  const cancelling=r.status==='cancellation_pending';
   adminTravelBusy=true;$('admin-travel-confirm').disabled=true;$('admin-travel-approve').disabled=true;$('admin-travel-decline').disabled=true;
   const dialog=$('admin-travel-dialog');dialog.setAttribute('aria-busy','true');
-  const feedback=beginActionFeedback(decision==='approved'?'admin-travel-approve':'admin-travel-decline',decision==='approved'?'Verifying…':'Recording…',decision==='approved'?'Verified':'Declined',decision!=='approved');
-  try{const result=await api('/api/admin/travel/orders/'+encodeURIComponent(r.reference)+'/review',{method:'POST',body:JSON.stringify({decision,issued_order_verified:$('admin-travel-confirm').checked})});if(owner!==session)return;adminTravelVersion++;adminTravelRows=adminTravelRows.map(x=>x.reference===r.reference?result.order:x);adminTravelSelected=result.order;renderAdminTravel();
+  const feedback=beginActionFeedback(decision==='approved'?'admin-travel-approve':'admin-travel-decline',decision==='approved'?'Verifying…':'Recording…',decision==='approved'?(cancelling?'Cancelled':'Verified'):'Declined',decision!=='approved');
+  try{const result=await api('/api/admin/travel/orders/'+encodeURIComponent(r.reference)+(cancelling?'/cancellation-review':'/review'),{method:'POST',body:JSON.stringify(cancelling?{decision:decision==='approved'?'confirmed':'declined',request_id:r.cancellation_request.id,verified_no_activity:$('admin-travel-confirm').checked}:{decision,issued_order_verified:$('admin-travel-confirm').checked})});if(owner!==session)return;adminTravelVersion++;adminTravelRows=adminTravelRows.map(x=>x.reference===r.reference?result.order:x);adminTravelSelected=result.order;renderAdminTravel();
     await feedback.success();if(owner!==session)return;
-    feedback.reset();dialog.close();toast(decision==='approved'?'Travel Order verified.':'Travel Order declined.');}
+    feedback.reset();dialog.close();toast(cancelling?(decision==='approved'?'Travel Order cancelled.':'Cancellation request declined.'):(decision==='approved'?'Travel Order verified.':'Travel Order declined.'));}
   catch(err){if(owner===session){toast(err.message,true);void loadAdminTravel(true);}}
   finally{feedback.reset();dialog.removeAttribute('aria-busy');adminTravelBusy=false;$('admin-travel-confirm').disabled=false;$('admin-travel-approve').disabled=!$('admin-travel-confirm').checked;$('admin-travel-decline').disabled=false;}
 }

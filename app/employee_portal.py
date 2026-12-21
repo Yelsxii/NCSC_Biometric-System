@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.db import connect
 from app.filing_void import Kind, VoidRequestInput, request_void, void_state
+from app.filing_cancellation import request_metadata, sweep_filing_cancellations
 from app.leave_management import LeaveInput, LeaveArchiveInput, LeaveCancelInput, list_leaves, get_leave, submit_leave, cancel_leave, withdraw_leave_cancellation, quote_leave, set_leave_archive, allowed_leave_types, paternity_working_month
 from app.leave_print import build_leave_pdf
 from app.security import check_password
@@ -273,7 +274,7 @@ def filing_metadata(con, row):
         FROM aja_cancellation_requests WHERE filing_id=? ORDER BY id DESC LIMIT 1""",
         (row["id"],)).fetchone()
     if request:
-        result["cancellation_request"] = dict(request)
+        result["cancellation_request"] = request_metadata(con,"aja",row["reference"],request)
         if result["status"] == "approved" and request["decision"] == "pending":
             result["status"] = "cancellation_pending"
     result["can_cancel"] = result["status"] == "approved" and can_cancel_approved(days)
@@ -346,7 +347,7 @@ def plan_metadata(con, row):
         "days": days, "status": status, "is_plan": True,
         "archived": bool(con.execute("SELECT 1 FROM aja_plan_archive WHERE plan_id=?", (row["id"],)).fetchone()),
         "authorization": authorization,
-        "cancellation_request": dict(request) if request else None,
+        "cancellation_request": request_metadata(con,"aja_plan",row["reference"],request),
         "cancelled_at": row["cancelled_at"], "cancellation_reason": row["cancellation_reason"],
         "can_authorize": available and authorization["decision"] == "pending",
         "can_complete": available and authorization["decision"] != "denied" and days[-1]["date"] <= today,
@@ -600,6 +601,7 @@ def employee_aja_file(payload: EmployeeAjaInput, request: Request, response: Res
 
 @router.get("/api/employee-portal/aja/filings")
 def employee_aja_filings(response: Response, user=Depends(employee_user)):
+    sweep_filing_cancellations()
     response.headers['Cache-Control'] = 'no-store'
     with closing(connect()) as con:
         rows = con.execute("""SELECT id,reference,employee_name,origin,destination,purpose,status,filed_at
@@ -651,6 +653,7 @@ def employee_aja_archive(reference: str, payload: AjaArchiveInput, request: Requ
 
 @router.get("/api/employee-portal/aja/filings/{reference}/document")
 def employee_aja_document(reference: str, response: Response, preview_only: bool=False, user=Depends(employee_user)):
+    sweep_filing_cancellations()
     response.headers['Cache-Control'] = 'no-store'
     with closing(connect()) as con:
         plan = open_plan(con, reference, user["employee_code"])
@@ -869,15 +872,23 @@ def travel_order_metadata(row,con=None):
         "start_date", "end_date", "destination", "purpose", "filed_at",
         "status", "reviewed_at", "cancelled_at")}
     if con is not None:
-        meta=void_state(con,"travel",row["reference"],row["status"]=="approved" and row["end_date"]<datetime.now(timezone(timedelta(hours=8))).date().isoformat())
+        request=con.execute("""SELECT id,reason,requested_at,decision,decided_at FROM travel_cancellation_requests
+            WHERE order_id=? ORDER BY id DESC LIMIT 1""",(row["id"],)).fetchone()
+        result["cancellation_request"]=request_metadata(con,"travel",row["reference"],request)
+        pending=bool(row["status"]=="approved" and request and request["decision"]=="pending")
+        meta=void_state(con,"travel",row["reference"],row["status"]=="approved" and not pending and row["end_date"]<datetime.now(timezone(timedelta(hours=8))).date().isoformat())
         result.update(meta)
+        if pending:
+            result["status"]="cancellation_pending"
         if meta["voided"] or meta["void_requested"]:
             result["status"]="voided" if meta["voided"] else "void_pending"
+        result["can_request_cancel"]=result["status"]=="approved"
     return result
 
 
 @router.get("/api/employee-portal/travel/orders")
 def employee_travel_orders(response: Response, user=Depends(employee_user)):
+    sweep_filing_cancellations()
     response.headers["Cache-Control"] = "no-store"
     with closing(connect()) as con:
         return {"orders": [{**travel_order_metadata(row,con), "archived": bool(row["employee_archived"])} for row in con.execute(
@@ -948,7 +959,31 @@ def employee_travel_cancel(reference: str, request: Request, response: Response,
         con.execute("UPDATE travel_orders SET status='cancelled',cancelled_at=CURRENT_TIMESTAMP WHERE id=?",
                     (row["id"],))
         return {"order": travel_order_metadata(con.execute(
-            "SELECT * FROM travel_orders WHERE id=?", (row["id"],)).fetchone())}
+            "SELECT * FROM travel_orders WHERE id=?", (row["id"],)).fetchone(),con)}
+
+
+@router.post("/api/employee-portal/travel/orders/{reference}/request-cancellation")
+def employee_travel_request_cancellation(reference: str, payload: LateAjaCancellationInput,
+                                         request: Request, response: Response, user=Depends(employee_user)):
+    check_csrf(request)
+    response.headers["Cache-Control"]="no-store"
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row=con.execute("SELECT * FROM travel_orders WHERE reference=? AND employee_code=?",
+                        (reference,user["employee_code"])).fetchone()
+        if row is None:
+            raise HTTPException(404,"Travel Order not found.")
+        meta=travel_order_metadata(row,con)
+        if meta["status"]=="cancellation_pending":
+            return {"order":meta}
+        if not meta["can_request_cancel"]:
+            raise HTTPException(409,"This Travel Order is not eligible for cancellation.")
+        con.execute("INSERT INTO travel_cancellation_requests(order_id,requested_by,reason) VALUES(?,?,?)",
+                    (row["id"],user["id"],payload.reason))
+        con.execute("DELETE FROM travel_hr_archive WHERE order_id=?",(row["id"],))
+        con.execute("DELETE FROM travel_employee_archive WHERE order_id=?",(row["id"],))
+        con.execute("DELETE FROM filing_hr_seen WHERE kind='travel' AND reference=?",(reference,))
+        return {"order":travel_order_metadata(row,con)}
 
 
 # Official blank supplementary form; no employee data is transmitted.

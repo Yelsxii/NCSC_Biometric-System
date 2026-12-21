@@ -249,6 +249,29 @@ CREATE TABLE IF NOT EXISTS travel_orders (
  cancelled_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_travel_orders_employee ON travel_orders(employee_code,id DESC);
+CREATE TABLE IF NOT EXISTS travel_cancellation_requests (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ order_id INTEGER NOT NULL REFERENCES travel_orders(id),
+ requested_by INTEGER NOT NULL REFERENCES employee_portal_accounts(id),
+ reason TEXT NOT NULL CHECK(length(trim(reason)) BETWEEN 1 AND 600),
+ requested_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ decision TEXT NOT NULL DEFAULT 'pending' CHECK(decision IN ('pending','confirmed','declined')),
+ decided_by INTEGER REFERENCES users(id),
+ decided_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_travel_pending_cancel ON travel_cancellation_requests(order_id) WHERE decision='pending';
+-- The original employee request and HR decision history remain intact.
+-- A system decision is recorded separately, never under an invented HR actor.
+CREATE TABLE IF NOT EXISTS filing_auto_cancellations (
+ kind TEXT NOT NULL CHECK(kind IN ('aja','aja_plan','travel')),
+ reference TEXT NOT NULL,
+ request_id INTEGER NOT NULL,
+ cancelled_at TEXT NOT NULL,
+ note TEXT NOT NULL,
+ PRIMARY KEY(kind,reference),
+ UNIQUE(kind,request_id)
+);
+
 CREATE TABLE IF NOT EXISTS travel_employee_archive (
  order_id INTEGER PRIMARY KEY REFERENCES travel_orders(id),
  archived_by INTEGER NOT NULL REFERENCES users(id),
@@ -708,7 +731,7 @@ def install_attendance_revision_triggers(con):
     tables = ("punches","employees","employee_profiles","employee_directory_archive",
               "k14_sync_events","bionet_attendance_evidence","punch_voids","k14_authorizations",
               "attendance_day_reviews","attendance_calendar","manual_dtr_entries","work_codes",
-              "work_arrangements","internship_programs")
+              "work_arrangements","internship_programs","filing_auto_cancellations")
     for table in tables:
         fields=[r[1] for r in con.execute(f"PRAGMA table_info({table})")]
         for action in ("INSERT","UPDATE","DELETE"):

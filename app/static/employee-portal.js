@@ -5,9 +5,9 @@ let busyFiling=false, historyVersion=0, activeReference='', previewFiling=null, 
 // Archive selection reads completionBusy during its initial synchronous sync.
 let completionContext=null,completionBusy=false;
 const filingStatusLabels={pending_authorization:'Pending authorization',authorized:'Authorized',authorization_denied:'Not authorized',scheduled:'Scheduled',awaiting_completion:'Awaiting completion',plan_cancelled:'Plan cancelled',awaiting_signatures:'Awaiting signatures',approved:'Approved',returned:'Returned',disapproved:'Disapproved',cancelled:'Cancelled',cancellation_pending:'Cancellation pending',void_pending:'Void requested',voided:'Voided'};
-function filingStatusLabel(status,filing){return status==='cancelled'&&filing?(ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(filingStatusLabels[status]||'For review');}
+function filingStatusLabel(status,filing){return status==='cancelled'&&filing?(filing.cancellation_request?.decision==='auto_cancelled'?'Cancelled':ajaCancellationKind(filing)==='late'?'Late cancellation':'Filing cancelled'):(filingStatusLabels[status]||'For review');}
 function ajaCancellationKind(f){
-  return f.status==='cancelled'?(f.cancellation_request?.decision==='confirmed'?'late':'early'):'';
+  return f.status==='cancelled'?(['confirmed','auto_cancelled'].includes(f.cancellation_request?.decision)?'late':'early'):'';
 }
 function meaningfulAjaNote(value){
   const note=String(value??'').trim();
@@ -29,8 +29,9 @@ function renderAjaCancellation(f,formatDate){
   const card=document.createElement('div');card.className='admin-aja-verified-result aja-cancellation-result is-new';
   card.dataset.kind=late?'late':'early';
   card.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="admin-verified-ring" cx="16" cy="16" r="13" pathLength="1"/><path class="admin-verified-check" d="m10 16 4 4 8-9" pathLength="1"/></svg><div class="aja-cancellation-copy"><strong></strong><small></small></div>';
-  card.querySelector('strong').textContent=late?'Late cancellation':'Filing cancelled';
-  const timing=document.createElement('span');timing.textContent=late?'Confirmed':'Before scheduled departure';
+  const automatic=f.cancellation_request?.decision==='auto_cancelled';
+  card.querySelector('strong').textContent=automatic?'Automatically cancelled':late?'Late cancellation':'Filing cancelled';
+  const timing=document.createElement('span');timing.textContent=automatic?'No HR action after seven days':late?'Confirmed':'Before scheduled departure';
   const copy=card.querySelector('.aja-cancellation-copy');
   copy.append(timing);
   card.querySelector('small').textContent=formatDate(late?(f.cancellation_request.decided_at||f.cancelled_at):f.cancelled_at);
@@ -626,7 +627,7 @@ function openFilingMenu(trigger,reference,owner,travel=null){
   $('profile-menu-delete').querySelector('span').textContent=late?'Request cancellation':cancelApproved?'Cancel filing':'Delete';
   $('aja-menu-download').hidden=!available.download;
   const archive=$('aja-menu-archive');archive.hidden=!['cancelled','voided'].includes(trigger.dataset.status)&&trigger.dataset.archived!=='true';archive.querySelector('span').textContent=trigger.dataset.archived==='true'?'Restore':'Archive';
-  if(travel){$('aja-menu-complete').hidden=true;$('aja-menu-download').hidden=true;$('profile-menu-delete').hidden=travel.status!=='pending'||!!travel.archived;$('profile-menu-delete').querySelector('span').textContent='Cancel filing';archive.hidden=!travel.archived&&!travelArchiveEligible(travel);archive.querySelector('span').textContent=travel.archived?'Restore':'Archive';}
+  if(travel){$('aja-menu-complete').hidden=true;$('aja-menu-download').hidden=true;$('profile-menu-delete').hidden=(!travel.can_request_cancel&&travel.status!=='pending')||!!travel.archived;$('profile-menu-delete').querySelector('span').textContent=travel.can_request_cancel?'Request cancellation':'Cancel filing';archive.hidden=!travel.archived&&!travelArchiveEligible(travel);archive.querySelector('span').textContent=travel.archived?'Restore':'Archive';}
   const cancelIcon=$('profile-menu-delete').querySelector('svg');
   cancelIcon.innerHTML=travel||cancelApproved||late?'<circle cx="12" cy="12" r="9"/><path d="m5.65 5.65 12.7 12.7"/>':'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>';
   archive.dataset.action=(travel?travel.archived:trigger.dataset.archived==='true')?'restore':'archive';
@@ -766,7 +767,7 @@ function openFilingCancellation(context){
   if(filingMenuContext)closeFilingMenu(true);
   filingDeleteContext=context;
   $('profile-archive-heading').textContent=late?'Request cancellation?':approved?'Cancel AJA filing?':'Delete AJA filing?';
-  $('profile-archive-description').textContent=late?'Use this only if the entire official business did not proceed. HR will confirm your request. For a partially completed filing, contact HR.':approved?'This cancels the unused future application. HR can still see its authorization and cancellation history.':'Remove this filing? You can submit a corrected AJA afterward.';
+  $('profile-archive-description').textContent=late?'Request cancellation only if the entire '+(context.travel?'travel':'official business')+' did not proceed. If HR takes no action for seven days, eligible requests without recorded activity are automatically cancelled. For partially completed activities, contact HR.':approved?'This cancels the unused future application. HR can still see its authorization and cancellation history.':'Remove this filing? You can submit a corrected AJA afterward.';
   $('aja-cancel-reason-field').hidden=!late;$('aja-cancel-reason').value='';
   $('confirm-profile-archive').disabled=late;
   $('confirm-profile-archive').textContent=late?'Send request':approved?'Cancel filing':'Delete';
@@ -796,11 +797,15 @@ $('confirm-profile-archive').addEventListener('click',async()=>{
   const feedback=beginActionFeedback(confirm,context.late?'Sending…':context.approved?'Cancelling…':'Deleting…',context.late?'Request sent':context.approved?'Cancelled':'Deleted',!context.late);
   setError('profile-archive-error','');
   try{
-    await call((context.planned&&context.approved?'aja/plans/':'aja/filings/')+encodeURIComponent(context.reference)+(context.late?'/request-cancellation':context.approved?'/cancel':'/delete'),context.late?{reason}:{});
+    await call(context.travel?'travel/orders/'+encodeURIComponent(context.reference)+'/request-cancellation':(context.planned&&context.approved?'aja/plans/':'aja/filings/')+encodeURIComponent(context.reference)+(context.late?'/request-cancellation':context.approved?'/cancel':'/delete'),context.late?{reason}:{});
     if(context.owner!==account)return;
     await feedback.success();if(context.owner!==account)return;
-    feedback.reset();filingDeleteContext=null;filingDeleteDialog.close();clearPreview();
-    await loadFilings();
+    feedback.reset();filingDeleteContext=null;filingDeleteDialog.close();
+    if(context.travel){
+      if($('travel-draft-dialog').open)$('travel-draft-dialog').close();
+      await loadTravelHistory();historyMessage('Cancellation request sent to HR.');return;
+    }
+    clearPreview();await loadFilings();
     historyMessage(context.late?'Cancellation request sent to HR.':context.approved?'AJA filing cancelled.':'AJA filing deleted.');
     $('aja-new-filing').focus({preventScroll:true});
   }catch(err){if(context.owner===account)historyMessage(err.message,true);}
@@ -1204,7 +1209,7 @@ async function openFiledDocument(reference,owner=account){
     }else if(filing.status==='cancelled'){
       review.append(renderAjaCancellation(filing,filedDate));
     }else if(filing.status==='cancellation_pending'){
-      const date=document.createElement('p');date.textContent='Requested '+filedDate(filing.cancellation_request.requested_at);review.append(date);
+      const date=document.createElement('p');date.textContent='Requested '+filedDate(filing.cancellation_request.requested_at)+(filing.cancellation_request.deadline?' · Seven-day deadline: '+filedDate(filing.cancellation_request.deadline):'');review.append(date);
     }else if(filing.reviewed_at){const date=document.createElement('p');date.textContent='Decision recorded '+filedDate(filing.reviewed_at);review.append(date);}
     if(meaningfulAjaNote(filing.review_remarks)){const note=document.createElement('p');note.textContent=filing.review_remarks;review.append(note);}
     const request=filing.cancellation_request;
@@ -1595,7 +1600,7 @@ travelForm.addEventListener('reset',()=>{travelStart=travelEnd='';closeTravelCal
 let travelHistoryRows=[],travelHistoryVersion=0,travelModalRecord=null,travelSaveBusy=false,travelHistoryReady=false,showArchivedTravel=false,travelArchiveBusy=false;
 let travelSelection=null;
 function travelArchiveEligible(r){return ['cancelled','disapproved','voided'].includes(r.status);}
-const travelStatusLabels={pending:'Pending verification',approved:'Verified',disapproved:'Declined',cancelled:'Cancelled',void_pending:'Void requested',voided:'Voided'};
+const travelStatusLabels={pending:'Pending verification',approved:'Verified',cancellation_pending:'Cancellation pending',disapproved:'Declined',cancelled:'Cancelled',void_pending:'Void requested',voided:'Voided'};
 function resetTravelHistory(){
   travelHistoryVersion++;travelHistoryRows=[];travelHistoryReady=false;travelModalRecord=null;showArchivedTravel=false;travelArchiveBusy=false;travelSelection?.reset();employeeArchiveSelection?.reset();
   $('employee-travel-search').value='';$('employee-travel-filter').value='all';renderTravelHistory();
@@ -1629,9 +1634,15 @@ function openTravelDetails(record=null){
   $('travel-draft-dialog-filed').textContent=record?filedDate(record.filed_at):'';
   const status=$('travel-draft-dialog-status');status.hidden=!record;status.dataset.status=record?.status||'';status.textContent=record?travelStatusLabels[record.status]:'';
   const canVoid=!!record?.can_request_void&&!record.archived;
-  $('employee-travel-footer').hidden=!!record&&record.status!=='pending'&&!canVoid;
+  const canRequest=!!record?.can_request_cancel&&!record.archived;
+  const cancellation=record?.cancellation_request;
+  if(cancellation){
+    const notice=$('travel-draft-dialog-notice');notice.hidden=false;
+    notice.textContent=(cancellation.decision==='auto_cancelled'?'Automatically cancelled '+filedDate(cancellation.decided_at)+' after seven days.':cancellation.decision==='pending'?'Cancellation requested '+filedDate(cancellation.requested_at)+(cancellation.deadline?' · Seven-day deadline: '+filedDate(cancellation.deadline):''):cancellation.decision==='confirmed'?'Cancellation confirmed':'Cancellation declined')+' · '+cancellation.reason;
+  }
+  $('employee-travel-footer').hidden=!!record&&record.status!=='pending'&&!canVoid&&!canRequest;
   $('travel-preview-void').hidden=!canVoid;
-  $('travel-draft-submit').hidden=!!record;$('travel-draft-back').hidden=!!record;$('travel-draft-cancel').hidden=canVoid||record?.status!=='pending';
+  $('travel-draft-submit').hidden=!!record;$('travel-draft-back').hidden=!!record;$('travel-draft-cancel').hidden=!canRequest&&(canVoid||record?.status!=='pending');$('travel-draft-cancel').textContent=canRequest?'Request cancellation':'Cancel filing';
   $('travel-draft-dialog').showModal();placeFilingToast();
 }
 function renderTravelHistory(){
@@ -1681,7 +1692,8 @@ $('travel-draft-submit').addEventListener('click',async()=>{
   finally{feedback.reset();travelSaveBusy=false;btn.disabled=back.disabled=close.disabled=false;btn.textContent='Submit';}
 });
 function requestTravelCancellation(record,trigger){
-  if(!record||record.status!=='pending'||record.archived||!account||travelSaveBusy||travelArchiveBusy||window.NcscLeave?.busy())return;
+  if(!record||(!record.can_request_cancel&&record.status!=='pending')||record.archived||!account||travelSaveBusy||travelArchiveBusy||window.NcscLeave?.busy())return;
+  if(record.can_request_cancel){openFilingCancellation({owner:account,trigger,reference:record.reference,status:record.status,late:true,travel:record});return;}
   const owner=account;
   window.NcscLeave?.cancelTravel(record,trigger,result=>{
     if(owner!==account)return;
@@ -1702,6 +1714,7 @@ $('travel-preview-void').addEventListener('click',()=>{
 });
 $('travel-draft-cancel').addEventListener('click',async()=>{
   const record=travelModalRecord,owner=account,button=$('travel-draft-cancel');
+  if(record?.can_request_cancel){requestTravelCancellation(record,button);return;}
   if(!record||record.status!=='pending'||record.archived||!owner||travelSaveBusy||travelArchiveBusy||window.NcscLeave?.busy())return;
   if(!armPreviewCancellation(button,record.reference))return;
   travelSaveBusy=true;
