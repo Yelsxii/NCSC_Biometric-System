@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.db import connect
 from app.device_access import ID_PATTERN
+from app.employee_deletion import deletion_token
 from app.registry import clean
 from app.attendance_insights import InternshipInput, internship_settings, save_internship, INTERN_TYPES
 
@@ -204,8 +205,9 @@ def list_profiles(q: str, category: str, status: str, page: int, limit: int, arc
         matches = con.execute("SELECT COUNT(*) FROM (" + filtered + ")", args).fetchone()[0]
         rows = con.execute(filtered + " ORDER BY " + employee_name_order("p") + " LIMIT ? OFFSET ?",
                            (*args, limit, (page - 1) * limit)).fetchall()
-    items = [{**dict(row), "profile_complete": row["version"] is not None,
-              "sync_authorized": bool(row["sync_authorized"])} for row in rows]
+        items = [{**dict(row), "profile_complete": row["version"] is not None,
+                  "sync_authorized": bool(row["sync_authorized"]),
+                  "delete_token": deletion_token(con,row["employee_code"])} for row in rows]
     return {"items": items, "total": matches, "page": page, "limit": limit,
             "summary": {"total": total, "registered": complete, "needs_details": total - complete,
                         "categories": category_counts}}
@@ -220,6 +222,9 @@ def save_profile(code: str, payload: ProfileFields, actor: int, creating: bool) 
         exists = previous is not None and previous["version"] is not None
         if con.execute("SELECT 1 FROM k14_roster_removals WHERE employee_code=?", (code,)).fetchone():
             raise HTTPException(409, "This biometric ID was removed from the device. Review and restore the employee before editing or authorizing the ID.")
+        reused = con.execute("SELECT waiting_for_absence,generation FROM k14_id_lifecycle WHERE employee_code=?", (code,)).fetchone()
+        if reused and (reused[0] or previous is None):
+            raise HTTPException(409, "Wait for the fresh biometric ID to be discovered directly from the K14 before registration.")
         if creating and exists:
             raise HTTPException(409, "This K14 ID already has a profile. Open Edit profile instead.")
         if not creating and not exists:
@@ -237,8 +242,8 @@ def save_profile(code: str, payload: ProfileFields, actor: int, creating: bool) 
                   payload.employment_type, position)
         if creating:
             con.execute(
-                "INSERT INTO employee_profiles(employee_code,first_name,middle_name,last_name,suffix,employment_type,position,registered_by) "
-                "VALUES(?,?,?,?,?,?,?,?)", (code, *values, actor),
+                "INSERT INTO employee_profiles(employee_code,first_name,middle_name,last_name,suffix,employment_type,position,registered_by,version) "
+                "VALUES(?,?,?,?,?,?,?,?,?)", (code, *values, actor, 1 if not reused else int(reused["generation"])*1000000+1),
             )
         else:
             con.execute(

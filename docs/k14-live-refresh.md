@@ -44,9 +44,46 @@ normal refresh cycles. Previously stored punches, manual DTR, filings and
 payroll remain intact; prior-month registers retain historical employees.
 A failed/incomplete roster read never archives anyone. Empty or unusually large
 removals require another matching complete read. Excluded IDs and manual-only
-unconfirmed employees are not automatically archived. An ID returning to the
-device does not reactivate a profile: HR must confirm the same employee,
-restore the profile and explicitly authorize attendance again. Never reuse IDs.
+unconfirmed employees are not automatically archived. An ID returning to the device does not reactivate an archive. HR may
+restore the same employee, or choose **Delete permanently** to clear the old
+local identity before discovering the ID as a new registration. An old archive
+is never automatically purged when updating the software.
+
+### Optional permanent removal and ID reuse
+
+The Employees action menu has separate Archive, Restore, and Delete permanently
+actions. Permanent deletion requires an administrator confirmation and checks
+the identity version again. It destroys the specified person's local profile,
+attendance and reviews, manual DTR rows, leave, AJA, travel, internship/offset
+records and portal account in one transaction. A minimal ID-only deletion audit
+and anti-replay cutoff remain. External Time.Net data, connector files, protected
+manual DTR/leave sources, shared payroll workbooks and existing backups are not
+edited or erased; payroll records use separate official employee numbers.
+
+For authorized destructive device-driven removal, add to the private .env:
+
+```dotenv
+K14_PERMANENT_DELETE_ENABLED=true
+```
+
+Only a previously observed active ID missing on two consecutive complete K14
+reads is automatically purged, and another known ID must remain. Empty or bulk
+losses, pre-existing archives, and previously unobserved IDs use the archive
+workflow and can be explicitly deleted by HR. Failed or incomplete reads
+never permanently delete anyone. Deletion in the website does not delete
+the user's fingerprint from the physical device: if the ID is still present,
+it stays suppressed until a complete roster confirms absence. An existing
+device-removal archive already meets that requirement.
+
+After removal the same ID is discoverable again on a complete direct roster.
+Complete HR registration for the new identity. Old punches at or before the
+deletion/absence cutoff are rejected even when Time.Net or USB exports still
+contain them. Date-only manual DTR backfill for reused IDs starts after the
+cutoff day and requires the new verified name; old fixed leave snapshots do not
+attach to a reused ID. If a device ID is deleted and re-enrolled between reads
+without any observable absence, the software cannot infer that the owner changed:
+use the site's explicit deletion and observe removal before re-enrollment.
+This behavior is destructive; enable only after confirming office authorization.
 
 ## Optional direct near-real-time attendance in Time.Net mode
 

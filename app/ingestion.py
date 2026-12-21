@@ -10,11 +10,15 @@ import sqlite3
 from collections.abc import Iterable
 from app.db import register_scan_metadata
 from app.parser import Punch
+from app.employee_deletion import fresh_scan, import_boundaries
 
 
 def insert_punches(con: sqlite3.Connection, records: Iterable[Punch], batch_id: int) -> int:
     inserted = 0
+    boundaries = import_boundaries(con)
     for punch in records:
+        if not fresh_scan(boundaries,punch.employee_code,punch.happened_at):
+            continue
         existing = con.execute(
             """SELECT id,source,device_id,status_code,verification_code,work_code
                FROM punches WHERE employee_code=? AND happened_at=? ORDER BY id""",

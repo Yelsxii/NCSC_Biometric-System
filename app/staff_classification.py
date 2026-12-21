@@ -119,6 +119,9 @@ def classify(path, apply=False, admin=None):
             category = entry["category"]
             item = {"name": row["display_name"], "employee_code": code, "department": dept,
                     "category": category or row["employment_type"] or "Needs HR verification"}
+            if con.execute("SELECT 1 FROM k14_id_lifecycle WHERE employee_code=?", (code,)).fetchone():
+                result["review"].append({**item,"reason":"reused biometric ID; use the new employee profile"})
+                continue
             if counts[code] != 1:
                 result["review"].append({**item, "reason": "multiple roster rows matched this employee"})
                 continue

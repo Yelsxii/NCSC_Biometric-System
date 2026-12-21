@@ -623,7 +623,7 @@ function openProfileMenu(trigger){
   profileMenuTrigger=trigger;profileMenuRow=row;
   edit.hidden=profileArchived;
   edit.querySelector('span').textContent=row.profile_complete?'Edit profile':'Complete profile';
-  remove.querySelector('span').textContent=profileArchived?'Restore':'Delete';
+  remove.querySelector('span').textContent=profileArchived?'Restore':'Archive';
   remove.classList.toggle('restore-action',profileArchived);
   menu.showPopover();
   positionDirectoryActionMenu(trigger,menu);
@@ -637,10 +637,25 @@ function changeProfileArchive(){
   profileArchiveContext={row,archived,account};
   const dialog=$('profile-archive-dialog');
   dialog.dataset.action=archived?'restore':'delete';
-  $('profile-archive-heading').textContent=archived?'Restore employee?':'Delete employee?';
+  $('profile-archive-heading').textContent=archived?'Restore employee?':'Archive employee?';
   $('profile-archive-name').textContent=row.display_name||row.employee_code;
   $('profile-archive-description').textContent=archived?'This employee will return to the active Employees directory.':'This employee will be removed from the active directory. Attendance is preserved and the employee can be restored.';
-  $('confirm-profile-archive').textContent=archived?'Restore':'Delete';
+  $('confirm-profile-archive').textContent=archived?'Restore':'Archive';
+  $('profile-archive-error').classList.add('hidden');
+  dialog.showModal();
+  $('cancel-profile-archive').focus({preventScroll:true});
+}
+function openPermanentEmployeeDelete(){
+  const row=profileMenuRow,account=session,archived=profileArchived;
+  if(!row||!row.delete_token||account?.role!=='admin'||profileArchiveBusy)return;
+  closeProfileMenu(true);closeNewProfiles();
+  profileArchiveContext={row,archived,account,permanent:true};
+  const dialog=$('profile-archive-dialog');
+  dialog.dataset.action='delete';
+  $('profile-archive-heading').textContent='Delete employee permanently?';
+  $('profile-archive-name').textContent=(row.display_name||'Employee')+' (Biometric ID '+row.employee_code+')';
+  $('profile-archive-description').textContent='This permanently removes this profile, attendance, leave, AJA, travel orders and related local records. The ID can be reused after device removal. This action cannot be undone.';
+  $('confirm-profile-archive').textContent='Delete permanently';
   $('profile-archive-error').classList.add('hidden');
   dialog.showModal();
   $('cancel-profile-archive').focus({preventScroll:true});
@@ -689,22 +704,26 @@ async function refreshProfileArchiveDirectory(){
 async function confirmProfileArchive(){
   const context=profileArchiveContext;
   if(!context||context.account!==session||session?.role!=='admin'||profileArchiveBusy)return;
-  const {row,archived,account}=context,dialog=$('profile-archive-dialog');
+  const {row,archived,account,permanent}=context,dialog=$('profile-archive-dialog');
   setProfileArchiveBusy(true);
   $('profile-archive-error').classList.add('hidden');
   $('confirm-profile-archive').textContent=archived?'Restoring…':'Deleting…';
   try{
-    await api('/api/employee-profiles/'+encodeURIComponent(row.employee_code)+(archived?'/restore':''),{method:archived?'POST':'DELETE'});
+    if(permanent){
+      await api('/api/employee-profiles/'+encodeURIComponent(row.employee_code)+'/permanent-delete',{method:'POST',body:JSON.stringify({token:row.delete_token,confirmation:'DELETE'})});
+    }else{
+      await api('/api/employee-profiles/'+encodeURIComponent(row.employee_code)+(archived?'/restore':''),{method:archived?'POST':'DELETE'});
+    }
     if(session!==account)return;
     dismissProfileUndo(row.employee_code,null,true);
     dialog.close();
     await refreshProfileArchiveDirectory();
     if(session!==account)return;
-    if(archived)toast('Employee restored.');else showProfileUndo(row,account);
+    if(permanent)toast('Employee permanently deleted.');else if(archived)toast('Employee restored.');else showProfileUndo(row,account);
   }catch(error){
     if(session===account){$('profile-archive-error').textContent=error.message;$('profile-archive-error').classList.remove('hidden');}
   }finally{
-    if(session===account){setProfileArchiveBusy(false);$('confirm-profile-archive').textContent=archived?'Restore':'Delete';}
+    if(session===account){setProfileArchiveBusy(false);$('confirm-profile-archive').textContent=permanent?'Delete permanently':archived?'Restore':'Archive';}
   }
 }
 async function undoProfileArchive(code,notice){
@@ -2131,6 +2150,7 @@ async function initialize(){
   $('profile-menu-edit').addEventListener('click',()=>{const code=profileMenuRow?.employee_code;closeProfileMenu();void editDirectoryProfile(code);});
   bindRowShortcut($('profile-rows'),'[data-profile-more]',()=>session?.role==='admin'&&currentPage==='profiles'&&!profileArchived&&!profileArchiveBusy&&!profileShortcutBusy&&!$('profile-dialog').open&&!$('profile-archive-dialog').open,trigger=>editDirectoryProfile(trigger.dataset.profileMore));
   $('profile-menu-delete').addEventListener('click',changeProfileArchive);
+  $('profile-menu-permanent').addEventListener('click',openPermanentEmployeeDelete);
   const archiveDialog=$('profile-archive-dialog');
   $('confirm-profile-archive').addEventListener('click',confirmProfileArchive);
   $('cancel-profile-archive').addEventListener('click',()=>{if(!profileArchiveBusy)archiveDialog.close();});

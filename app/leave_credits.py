@@ -630,7 +630,7 @@ def void_verified_utilization(con,row,kind,calc,actor,reason):
 
 def mandatory_report(con,code,year):
     """Same historical source as the HR card; never a certification or live balance."""
-    if year != 2026:
+    if year != 2026 or con.execute("SELECT 1 FROM k14_id_lifecycle WHERE employee_code=?", (code,)).fetchone():
         return None
     roster=con.execute("SELECT employee_code,display_name FROM employees").fetchall()
     baseline=matched_baseline(roster,baseline_rows(),code)
@@ -658,6 +658,7 @@ def july_candidates(con):
        JOIN employee_profiles p ON p.employee_code=e.employee_code
        WHERE p.employment_type='Permanent' AND NOT EXISTS
        (SELECT 1 FROM employee_directory_archive a WHERE a.employee_code=e.employee_code)
+       AND NOT EXISTS (SELECT 1 FROM k14_id_lifecycle l WHERE l.employee_code=e.employee_code)
        ORDER BY e.display_name""").fetchall()
     pending, unmatched, invalid = [], [], []
     existing=0

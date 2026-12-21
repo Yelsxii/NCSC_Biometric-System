@@ -526,6 +526,15 @@ def validate_mapping(mapping, packet, con):
 
 
 def row_state(con, packet, person, row, code, fill_missing=False):
+    # Date-only DTR backup cannot distinguish two employees on the reuse day.
+    boundary = con.execute("SELECT not_before,waiting_for_absence FROM k14_id_lifecycle WHERE employee_code=?", (code,)).fetchone()
+    if boundary and (boundary["waiting_for_absence"] or row["date"] <= boundary["not_before"][:10]
+                     or not con.execute("SELECT 1 FROM employee_profiles WHERE employee_code=?", (code,)).fetchone()):
+        return 'conflict'
+    if boundary:
+        employee = con.execute("SELECT display_name FROM employees WHERE employee_code=?", (code,)).fetchone()
+        if not employee or identity(employee["display_name"]) != identity(person.get("name","")):
+            return 'conflict'
     old = con.execute('SELECT * FROM manual_dtr_entries WHERE employee_code=? AND attendance_date=? OR source_id=? AND sheet_key=? AND source_row=?',
         (code,row['date'],packet['id'],person['key'],row['source_row'])).fetchall()
     if not old:

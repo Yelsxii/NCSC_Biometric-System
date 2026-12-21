@@ -278,6 +278,26 @@ def archive_employee_profile(employee_code: str, request: Request, user: dict = 
     return set_directory_archived(employee_code, True, user["id"])
 
 
+class PermanentEmployeeDelete(BaseModel):
+    token: str = Field(pattern=r"^[0-9a-f]{64}$")
+    confirmation: str = Field(pattern=r"^DELETE$")
+
+
+@app.post("/api/employee-profiles/{employee_code}/permanent-delete")
+def permanently_delete_employee(employee_code: str, payload: PermanentEmployeeDelete,
+                                request: Request, user: dict = Depends(require_admin)):
+    require_csrf(request)
+    from app.employee_deletion import delete_confirmed
+    try:
+        if not delete_confirmed(employee_code,payload.token,user["id"]):
+            raise HTTPException(404, "Employee record not found.")
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+    except sqlite3.IntegrityError as exc:
+        raise HTTPException(409,"Linked records prevented deletion. Nothing was deleted.") from exc
+    return {"ok":True,"permanently_deleted":True}
+
+
 @app.post("/api/employee-profiles/{employee_code}/restore")
 def restore_employee_profile(employee_code: str, request: Request, user: dict = Depends(require_admin)):
     require_csrf(request)
@@ -543,6 +563,9 @@ def record_activity(payload: ActivityInput, request: Request, user: dict = Depen
     with closing(connect()) as con:
         try:
             with con:
+                con.execute("BEGIN IMMEDIATE")
+                if con.execute("SELECT 1 FROM k14_id_lifecycle l WHERE employee_code=? AND NOT EXISTS(SELECT 1 FROM employee_profiles p WHERE p.employee_code=l.employee_code)", (payload.employee_code,)).fetchone():
+                    raise HTTPException(409, "Complete the fresh K14 registration before adding activity records.")
                 cur = con.execute(
                     "INSERT INTO activity_records(employee_code,category,reference,purpose,start_at,end_at,recorded_by) "
                     "VALUES(?,?,?,?,?,?,?)",
@@ -598,6 +621,8 @@ def save_employee(employee_code: str, payload: EmployeeInput, request: Request, 
     if not CODE_RE.fullmatch(employee_code):
         raise HTTPException(400, "Invalid employee ID.")
     with closing(connect()) as con, con:
+        if con.execute("SELECT 1 FROM k14_id_lifecycle WHERE employee_code=?", (employee_code,)).fetchone():
+            raise HTTPException(409, "Complete the fresh K14 registration through Employees.")
         if con.execute("SELECT 1 FROM employee_profiles WHERE employee_code=?", (employee_code,)).fetchone():
             raise HTTPException(409, "Use Edit profile to update this employee's verified name and department.")
         con.execute(
@@ -617,6 +642,9 @@ def roster_changes(con, rows: list[dict]) -> list[dict]:
     result = []
     for row in rows:
         old = existing.get(row["employee_code"])
+        if row["employee_code"] not in verified and con.execute("SELECT 1 FROM k14_id_lifecycle WHERE employee_code=?", (row["employee_code"],)).fetchone():
+            result.append({**row,"change":"conflict","existing_name":old["display_name"] if old else ""})
+            continue
         if row["employee_code"] in verified:
             same = row["display_name"] == old["display_name"] and (not row["department"] or row["department"] == old["department"])
             result.append({**row, "change": "unchanged" if same else "conflict", "existing_name": old["display_name"]})

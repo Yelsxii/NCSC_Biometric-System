@@ -254,6 +254,7 @@ def cos_wellness_summary(rows):
     return {"reported":used,"entitlement":cap,"remaining":remaining,"includes_planned":True}
 
 def overview(con, code, year):
+    reused = con.execute("SELECT 1 FROM k14_id_lifecycle WHERE employee_code=?", (code,)).fetchone()
     roster = con.execute("SELECT employee_code,display_name FROM employees").fetchall()
     employee = next((r for r in roster if str(r["employee_code"]) == str(code)),None)
     key = name_key(employee["display_name"]) if employee else ()
@@ -262,6 +263,9 @@ def overview(con, code, year):
     out = {"configured":snapshot_path().is_file(),
            "available":state is not None,"checked_at":state.get("captured_at") if state else None,
            "baseline":None,"tracker":[],"wellness":[],"cos_wellness":None,"july_annual":{},"identity_matched":False}
+    if reused:
+        out.update(baseline_status="unmatched",configured=False,available=False,checked_at=None)
+        return out
     if year >= 2026:
         local_rows=baseline_rows()
         out["baseline"]=matched_baseline(roster,local_rows,code)

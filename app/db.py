@@ -491,6 +491,18 @@ CREATE TABLE IF NOT EXISTS k14_roster_removals (
  removed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  returned_at TEXT
 );
+-- Reusable ID tombstone contains no former employee identity or attendance.
+CREATE TABLE IF NOT EXISTS k14_id_lifecycle (
+ employee_code TEXT PRIMARY KEY,
+ not_before TEXT NOT NULL,
+ waiting_for_absence INTEGER NOT NULL CHECK(waiting_for_absence IN (0,1)),
+ generation INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS k14_roster_seen (
+ employee_code TEXT NOT NULL,
+ device_ip TEXT NOT NULL,
+ PRIMARY KEY(employee_code,device_ip)
+);
 CREATE TABLE IF NOT EXISTS k14_authorizations (
  employee_code TEXT PRIMARY KEY,
  sync_authorized INTEGER NOT NULL DEFAULT 0 CHECK(sync_authorized IN (0,1)),
@@ -727,8 +739,8 @@ def initialize() -> None:
             migrate_leave_deferred(con)
         migrate(con)
         con.executemany(
-            "INSERT OR IGNORE INTO k14_authorizations(employee_code,sync_authorized) VALUES(?,1)",
-            [(code,) for code in sorted(LEGACY_ALLOWED_IDS)],
+            "INSERT OR IGNORE INTO k14_authorizations(employee_code,sync_authorized) SELECT ?,1 WHERE NOT EXISTS (SELECT 1 FROM k14_id_lifecycle WHERE employee_code=?)",
+            [(code,code) for code in sorted(LEGACY_ALLOWED_IDS)],
         )
         register_scan_metadata(con)
         install_attendance_revision_triggers(con)

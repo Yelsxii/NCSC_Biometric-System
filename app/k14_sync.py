@@ -36,6 +36,7 @@ from app.db import connect, database_path, initialize, register_scan_metadata
 from app.lan import settings
 from app.device_access import LEGACY_ALLOWED_IDS, authorized_ids
 from app.registry import staff_row
+from app.employee_deletion import automatic_enabled, fresh_scan, import_boundaries, lifecycle, local_stamp, purge_employee
 
 ALLOWED_IDS = LEGACY_ALLOWED_IDS  # Bootstrap only; running reads use the registry.
 DEFAULT_INTERVAL_SECONDS = 1
@@ -66,6 +67,7 @@ _STOP = threading.Event()
 _THREAD: threading.Thread | None = None
 _ROSTER_THREAD: threading.Thread | None = None
 _ROSTER_STATUS = {"last_success_at": None, "last_error": False}
+_PURGE_CANDIDATES = None
 _ROSTER_BULK_REMOVAL = None  # Require repeated complete reads for a large disappearance.
 _LIVE_DEVICE = {"count": None, "since": None, "last_full": None, "authorized": None,
                 "last_success_at": None, "last_error": False, "retry_after": 0}
@@ -250,13 +252,14 @@ def read_discovered_roster(path: Path) -> list[sqlite3.Row]:
         return list(source.execute("SELECT device_ip,employee_id,display_name FROM device_roster_discovery LIMIT 5001"))
 
 
-def import_discovered_roster(con: sqlite3.Connection, rows: list[sqlite3.Row], host: str) -> int:
+def import_discovered_roster(con: sqlite3.Connection, rows: list[sqlite3.Row], host: str, *, complete_device=False) -> int:
     """Discover pending profiles without authorizing scans or replacing verified names."""
     if not roster_discovery_enabled():
         return 0
     if len(rows) > 5000:
         raise ValueError("Too many device names; review the connector source.")
     changed = 0
+    reuse = lifecycle(con)
     for item in rows:
         if str(item["device_ip"] or "").strip() != host or not isinstance(item["display_name"], str):
             continue
@@ -265,6 +268,8 @@ def import_discovered_roster(con: sqlite3.Connection, rows: list[sqlite3.Row], h
         except ValueError:
             continue
         code, name = info["employee_code"], info["display_name"]
+        if code in reuse and (not complete_device or reuse[code]["waiting_for_absence"]):
+            continue
         old = con.execute("SELECT display_name,name_source FROM employees WHERE employee_code=?", (code,)).fetchone()
         if old is not None and not (old["name_source"] == "device_discovered" and old["display_name"] != name
                                    or old["name_source"] == "scan" and not old["display_name"].strip()):
@@ -346,7 +351,7 @@ def _import_live_observation(host, live, options):
     _LIVE_DEVICE.update(last_success_at=_stamp(),last_error=False,retry_after=0)
 
 def sync_direct_roster() -> int:
-    global _ROSTER_BULK_REMOVAL
+    global _ROSTER_BULK_REMOVAL, _PURGE_CANDIDATES
     if not _ROSTER_LOCK.acquire(blocking=False):
         return 0  # Never initiate an overlapping in-process device read.
     try:
@@ -356,6 +361,7 @@ def sync_direct_roster() -> int:
         return changed
     except (ValueError, sqlite3.Error, OSError, subprocess.SubprocessError, RuntimeError):
         _ROSTER_BULK_REMOVAL = None
+        _PURGE_CANDIDATES = None
         _ROSTER_STATUS["last_error"] = True
         if direct_attendance_enabled():
             _LIVE_DEVICE["last_error"] = True
@@ -450,7 +456,7 @@ emit(result)
         con.execute("BEGIN IMMEDIATE")
         rows = [row for code, row in prepared.items() if code not in conflicts
                 and not con.execute("SELECT 1 FROM employee_directory_archive WHERE employee_code=?", (code,)).fetchone()]
-        changed = import_discovered_roster(con, rows, cfg.host)
+        changed = import_discovered_roster(con, rows, cfg.host, complete_device=complete)
         if complete:
             changed += reconcile_removed_device_users(con, cfg.host, set(present), excluded)
         # Keep the current device name separate from HR's verified legal name.
@@ -475,10 +481,40 @@ def reconcile_removed_device_users(con, host, present, excluded):
     Preserve all historical records and never silently reassign a reused ID.
     Manual-only imported names without confirmed enrollment are not candidates.
     """
-    global _ROSTER_BULK_REMOVAL
+    global _ROSTER_BULK_REMOVAL, _PURGE_CANDIDATES
     actor = con.execute("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1").fetchone()
     if actor is None:
         return 0
+    # A manual deletion suppresses discovery until a complete absent roster is
+    # observed. Refresh the cutoff at absence to reject intervening old punches.
+    for row in con.execute("SELECT employee_code FROM k14_id_lifecycle WHERE waiting_for_absence=1").fetchall():
+        if row[0] not in present and row[0] not in excluded:
+            con.execute("UPDATE k14_id_lifecycle SET waiting_for_absence=0,not_before=MAX(not_before,?) WHERE employee_code=?",
+                        (local_stamp(),row[0]))
+    # Irreversible device-driven deletion is opt-in and requires evidence of
+    # previous presence plus two consecutive complete reads of the same loss.
+    seen = {r[0] for r in con.execute("SELECT employee_code FROM k14_roster_seen WHERE device_ip=?", (host,))}
+    active = {r[0] for r in con.execute("""SELECT employee_code FROM employees e WHERE NOT EXISTS(
+        SELECT 1 FROM employee_directory_archive a WHERE a.employee_code=e.employee_code)""")}
+    for code in (present - excluded) & active:
+        con.execute("INSERT OR IGNORE INTO k14_roster_seen(employee_code,device_ip) VALUES(?,?)", (code,host))
+    if automatic_enabled():
+        missing_seen = sorted((seen & active) - present - excluded)
+        # Never erase an entire roster or a suspicious bulk disappearance.
+        if missing_seen and (present & seen) and len(missing_seen) == 1:
+            token = (host,tuple(missing_seen))
+            if _PURGE_CANDIDATES == token:
+                for code in missing_seen:
+                    purge_employee(con,code,actor["id"],device_absent=True)
+                _PURGE_CANDIDATES = None
+                return len(missing_seen)
+            _PURGE_CANDIDATES = token
+            return 0
+        _PURGE_CANDIDATES = None
+        # Previously unseen IDs and bulk removals retain the non-destructive
+        # archive path below; HR can explicitly delete them from Archived.
+    else:
+        _PURGE_CANDIDATES = None
     # A reappearance permits HR to review and restore; it never grants access.
     for row in con.execute("SELECT employee_code,returned_at FROM k14_roster_removals WHERE device_ip=?", (host,)).fetchall():
         code = row["employee_code"]
@@ -598,6 +634,7 @@ def write_website(rows: list[sqlite3.Row], actor_id: int | None, started: str, s
     with connect() as con:
         con.execute("BEGIN IMMEDIATE")
         allowed = authorized_ids(con)
+        boundaries = import_boundaries(con)
         cutoffs = {r["employee_code"]:r["allowed_from"] for r in con.execute(
             "SELECT employee_code,strftime('%Y-%m-%d %H:%M:%S',updated_at,'+8 hours') AS allowed_from FROM k14_authorizations WHERE sync_authorized=1")
             if r["allowed_from"]} if live else {}
@@ -610,7 +647,7 @@ def write_website(rows: list[sqlite3.Row], actor_id: int | None, started: str, s
             status = "" if row["device_status"] is None else str(row["device_status"]).strip()
             punch_type = "" if row["device_punch_type"] is None else str(row["device_punch_type"]).strip()
             received = "" if row["received_at_utc"] is None else str(row["received_at_utc"]).strip()
-            if not _acceptable(device_ip, employee_id, happened, status, punch_type, received, host, allowed) or (live and happened < cutoffs.get(employee_id,"")):
+            if not _acceptable(device_ip, employee_id, happened, status, punch_type, received, host, allowed) or not fresh_scan(boundaries, employee_id, happened) or (live and happened < cutoffs.get(employee_id,"")):
                 skipped += 1
                 continue
             linked = con.execute(

@@ -96,7 +96,7 @@ def sync_roster():
         counts['approved'] = len(prepared) - len(conflicts)
         counts['conflicts'] = len(conflicts)
         for code,item in prepared.items():
-            if code in conflicts:
+            if code in conflicts or con.execute("SELECT 1 FROM k14_id_lifecycle WHERE employee_code=?", (code,)).fetchone():
                 continue
             name = item['display_name']
             old = con.execute("SELECT e.display_name,e.name_source,e.department, "

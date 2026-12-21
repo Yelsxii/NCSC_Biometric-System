@@ -15,6 +15,7 @@ from contextlib import closing
 from app.bionet_roster import open_source, OFFICE_CODE_ROLES
 from app.db import connect, register_scan_metadata
 from app.device_access import authorized_ids
+from app.employee_deletion import fresh_scan, import_boundaries
 
 HOST = "192.168.254.201"
 TERMINAL = "1"
@@ -66,10 +67,11 @@ def import_records(actor_id, started):
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         allowed = authorized_ids(con)
+        boundaries = import_boundaries(con)
         grouped = {}
         for row in records:
             employee,stamp,terminal,state,kind,code = map(str,row)
-            if employee not in allowed:
+            if employee not in allowed or not fresh_scan(boundaries, employee, stamp):
                 skipped += 1
                 continue
             try:
