@@ -8,17 +8,17 @@
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/workspace.css?v=employees-277-offset-modal">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-52-stacked-activity">
-  <link rel="stylesheet" href="/static/dtr-preview.css?v=86-dtr-compact">
+  <link rel="stylesheet" href="/static/dtr-preview.css?v=87-cancellation-outcomes">
   <link rel="stylesheet" href="/static/leave-management.css?v=203-shared-adjust">
   <link rel="stylesheet" href="/static/picker-theme.css?v=26-offset-calendar">
   <script src="/static/dtr-preview.js?v=29-compact-zoom" defer></script>
   <script src="/static/aja-archive-selection.js?v=7-travel-hr" defer></script>
-  <script src="/static/aja-status-filter.js?v=2" defer></script>
+  <script src="/static/aja-status-filter.js?v=3-cancelled" defer></script>
   <script src="/static/travel-order-display.js?v=1" defer></script>
   <script src="/static/picker-position.js?v=2-fit-above-below" defer></script>
   <script src="/static/action-feedback.js?v=4-inline-decline" defer></script>
   <script src="/static/filing-void.js?v=5-distinct-void" defer></script>
-  <script src="/static/app.js?v=employees-171-formal-status" defer></script>
+  <script src="/static/app.js?v=employees-172-cancelled" defer></script>
   <link rel="stylesheet" href="/static/work-calendar.css?v=28-responsive-dashboard">
   <script src="/static/work-calendar.js?v=22-weekday-only" defer></script>
   <script src="/static/sidebar-motion.js?v=1" defer></script>
@@ -232,7 +232,7 @@
             <div class="panel-header admin-aja-heading"><div class="aja-history-heading"><button type="button" id="admin-aja-archive-back" class="hr-archive-back" aria-label="Back to AJA filings" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg></button><h2 id="admin-aja-history-title">AJA / Official Business</h2></div></div>
             <form class="toolbar admin-aja-toolbar" id="admin-aja-toolbar" role="search" aria-label="AJA filing filters" autocomplete="off">
               <div class="search-box"><label for="admin-aja-search">Search filings</label><div class="employee-search-field"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="admin-aja-search" type="search" placeholder="Search employee, reference or destination" maxlength="100" autocomplete="off"></div></div>
-              <div class="profile-select-field admin-aja-filter-field"><label id="admin-aja-filter-label" for="admin-aja-status-filter">Filing status</label><select id="admin-aja-status-filter" aria-label="Filter filing status"><option value="all">All filings</option><option value="status:Pending authorization">Pending authorization</option><option value="status:Authorized">Authorized</option><option value="status:Not authorized">Not authorized</option><option value="status:Awaiting completion">Awaiting completion</option><option value="status:Awaiting signatures">Awaiting signatures</option><option value="status:Approved">Approved</option><option value="status:Disapproved">Disapproved</option><option value="status:Cancellation pending">Cancellation pending</option><option value="status:Filing cancelled">Filing cancelled</option><option value="status:Late cancellation">Late cancellation</option></select></div>
+              <div class="profile-select-field admin-aja-filter-field"><label id="admin-aja-filter-label" for="admin-aja-status-filter">Filing status</label><select id="admin-aja-status-filter" aria-label="Filter filing status"><option value="all">All filings</option><option value="status:Pending authorization">Pending authorization</option><option value="status:Authorized">Authorized</option><option value="status:Not authorized">Not authorized</option><option value="status:Awaiting completion">Awaiting completion</option><option value="status:Awaiting signatures">Awaiting signatures</option><option value="status:Approved">Approved</option><option value="status:Disapproved">Disapproved</option><option value="status:Cancellation pending">Cancellation pending</option><option value="status:Cancelled">Cancelled</option></select></div>
             </form>
             <p id="admin-aja-message" class="admin-aja-message hidden" role="status"></p>
             <div class="table-wrap"><table class="records-table profile-table admin-aja-table hr-filing-table">

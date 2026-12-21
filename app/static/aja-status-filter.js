@@ -1,6 +1,6 @@
 'use strict';
 // Current workflow statuses are always available; historical labels are included only when present.
-const currentAjaFilterLabels=["Pending authorization","Authorized","Not authorized","Awaiting completion","Awaiting signatures","Approved","Disapproved","Cancellation pending","Filing cancelled","Late cancellation"];
+const currentAjaFilterLabels=["Pending authorization","Authorized","Not authorized","Awaiting completion","Awaiting signatures","Approved","Disapproved","Cancellation pending","Cancelled"];
 function ajaFilterValue(filing,label){
   return 'status:'+label(filing.status,filing);
 }
