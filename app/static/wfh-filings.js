@@ -5,44 +5,61 @@
   const slotNames={am_in:"AM IN",am_out:"AM OUT",pm_in:"PM IN",pm_out:"PM OUT"};
   const dayLabel=value=>value?new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(new Date(value.slice(0,10)+"T00:00:00Z")):"—";
   const filedLabel=value=>value?new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"Asia/Manila"}).format(new Date(value.replace(" ","T")+"Z")):"—";
-  const period=r=>dayLabel(r.start_date)+(r.start_date===r.end_date?"":" – "+dayLabel(r.end_date));
+  const contiguous=days=>days.length<2||(Date.parse(days.at(-1))-Date.parse(days[0]))/86400000+1===days.length;
+  const period=r=>r.dates?.length&&!contiguous(r.dates)?r.dates.map(dayLabel).join("; "):dayLabel(r.start_date)+(r.start_date===r.end_date?"":" – "+dayLabel(r.end_date));
+  const reference=r=>r.reference||"WFH-"+r.id;
+  function dateCell(r){const full=period(r),n=el("td",r.dates?.length>3&&!contiguous(r.dates)?r.dates.slice(0,3).map(dayLabel).join("; ")+" (+"+(r.dates.length-3)+" more)":full,"department-name");n.title=full;return n;}
+  function rowAction(label,cb,primary=false,admin=false){const n=button(label,cb,primary);n.className+=" row-action"+(admin?" admin-aja-review-action":"");n.dataset.actionKind=label.toLowerCase();n.setAttribute("aria-haspopup","dialog");return n;}
   const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;}
   function button(label,cb,primary=false){const n=el("button",label,"button "+(primary?"primary":"outline"));n.type="button";n.onclick=cb;return n;}
-  function statusNode(status){const n=el("span",labels[status]||status,"travel-status");n.dataset.status=status==="declined"?"disapproved":status;return n;}
-  function tableEmpty(body,count,txt){const tr=el("tr"),td=el("td",txt,"wfh-empty");td.colSpan=count;tr.append(td);body.replaceChildren(tr);}
+  function statusNode(status,admin=false){const n=el("span",labels[status]||status,admin?"admin-aja-status-chip":"aja-filing-status");n.dataset.status=status==="declined"?"disapproved":status;return n;}
+  function tableEmpty(body,count,txt){const tr=el("tr"),td=el("td",txt,"table-empty");td.colSpan=count;tr.append(td);body.replaceChildren(tr);}
   function error(id,message=""){const n=$(id);if(!n)return;n.textContent=message;n.classList.toggle("hidden",!message);}
-  function filtered(rows,prefix){const query=$(prefix+"-wfh-search").value.trim().toLowerCase(),status=$(prefix+"-wfh-filter").value;return rows.filter(r=>(status==="all"||r.status===status)&&[r.display_name,r.reason,r.start_date,r.end_date].some(x=>String(x||"").toLowerCase().includes(query)));}
+  function filtered(rows,prefix){const query=$(prefix+"-wfh-search").value.trim().toLowerCase(),status=$(prefix+"-wfh-filter").value;return rows.filter(r=>(status==="all"||r.status===status)&&[r.display_name,r.reason,reference(r),r.start_date,r.end_date,period(r)].some(x=>String(x||"").toLowerCase().includes(query)));}
   let employeeGeneration=0,employeePage="",employeeAccount=null,employeeCall=null,employeeNavigate=null,employeeToast=null,employeeRows=[],employeeData=null,employeeBusy=false;
   const activeEmployee=token=>token===employeeGeneration&&!!employeeAccount&&employeePage.startsWith("wfh");
   const form=$("wfh-form");
+  let selectedDates=[],selectedMode="single",monthCache=new Map();
+  function calendarState(){
+    // A newly opened picker must use fresh availability, including after HR changes.
+    monthCache=new Map();
+    return {dates:[...selectedDates],mode:selectedMode};
+  }
+  function monthReady(month){return monthCache.has(month)&&!monthCache.get(month).pending;}
+  function monthFailed(month){return !!monthCache.get(month)?.failed;}
+  function dateAvailability(day){return monthCache.get(day.slice(0,7))?.days?.[day]||{allowed:false,reason:monthFailed(day.slice(0,7))?"Calendar unavailable":"Checking work calendar"};}
+  function ensureMonth(month){
+    const cached=monthCache.get(month);if(cached)return cached.promise;
+    const entry={pending:true};monthCache.set(month,entry);
+    entry.promise=Promise.resolve().then(()=>employeeCall("wfh/calendar?month="+encodeURIComponent(month))).then(data=>{entry.days=data.days;}).catch(()=>{entry.failed=true;}).finally(()=>{entry.pending=false;});
+    return entry.promise;
+  }
+  function commitDates(days,mode){
+    selectedDates=[...new Set(days)].sort();selectedMode=selectedDates.length>1?mode:"single";
+    error("wfh-form-error");
+    if(form){window.renderFilingDateSelection?.("wfh",selectedDates,contiguous(selectedDates)?selectedMode:"multiple",commitDates);refreshForm();}
+  }
   function refreshForm(){
     if(!form)return;
-    const f=form.elements,from=f.start_date.value,through=f.end_date.value,reason=f.reason.value.trim();
-    const min=employeeData?.date||today();
-    f.start_date.min=min;f.end_date.min=from&&from>=min?from:min;
-    if(from){const max=new Date(from+"T00:00:00Z");max.setUTCDate(max.getUTCDate()+30);f.end_date.max=max.toISOString().slice(0,10);}else f.end_date.removeAttribute("max");
-    const count=Number(!!from)+Number(!!through)+Number(!!reason),days=from&&through?Math.round((Date.parse(through)-Date.parse(from))/86400000)+1:0;
-    $("wfh-completion").textContent=count+" of 3";$("wfh-progress").value=count;
-    $("wfh-summary-period").textContent=from&&through?period({start_date:from,end_date:through}):from?dayLabel(from):"—";
+    const reason=form.elements.reason.value.trim(),days=selectedDates.length;
+    const count=Number(days>0)+Number(!!reason);
+    $("wfh-completion").textContent=count+" of 2";$("wfh-progress").value=count;
+    const labels=selectedMode==="range"&&days>1&&contiguous(selectedDates)?[dayLabel(selectedDates[0])+" – "+dayLabel(selectedDates.at(-1))]:selectedDates.map(dayLabel);
+    window.renderFilingSummaryDates?.($("wfh-summary-period"),labels);
     $("wfh-summary-reason").textContent=reason||"—";
-    const chip=$("wfh-day-count");chip.textContent=days+" calendar "+(days===1?"day":"days");chip.hidden=days<=0||days>31;
-    $("wfh-submit").disabled=employeeBusy||!employeeAccount||count!==3||from<min||days<1||days>31||reason.length>500;
+    const chip=$("wfh-day-count");chip.textContent=days+" "+(days===1?"day":"days");chip.hidden=!days;
+    $("wfh-submit").disabled=employeeBusy||!employeeAccount||count!==2||days>31||reason.length>500;
     $("wfh-clear").disabled=employeeBusy||count===0;
-    window.NcscLeave?.refreshSharedPickers();
   }
-  // The existing picker dispatches change, while text entry dispatches input.
   if(form){
     form.addEventListener("input",()=>{error("wfh-form-error");refreshForm();});
-    form.addEventListener("change",e=>{
-      if(e.target===form.elements.start_date&&form.elements.end_date.value&&form.elements.start_date.value&&(form.elements.end_date.value<form.elements.start_date.value||(Date.parse(form.elements.end_date.value)-Date.parse(form.elements.start_date.value))/86400000>30))form.elements.end_date.value="";
-      error("wfh-form-error");refreshForm();
-    });
-    form.addEventListener("reset",()=>queueMicrotask(refreshForm));
+    form.addEventListener("reset",()=>queueMicrotask(()=>commitDates([],"single")));
+    $("employee-wfh-toolbar").addEventListener("submit",e=>e.preventDefault());
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(employeeBusy||$("wfh-submit").disabled)return;
       const token=employeeGeneration;employeeBusy=true;refreshForm();error("wfh-form-error");
-      try{await employeeCall("wfh/requests",Object.fromEntries(new FormData(form)));if(!activeEmployee(token))return;employeeBusy=false;form.reset();employeeToast("Work-from-home request submitted.");employeeNavigate("wfh-history");}
+      try{await employeeCall("wfh/requests",{dates:[...selectedDates],reason:form.elements.reason.value.trim()});if(!activeEmployee(token))return;employeeBusy=false;form.reset();employeeToast("Work-from-home request submitted.");employeeNavigate("wfh-history");}
       catch(err){if(activeEmployee(token))error("wfh-form-error",err.message);}
       finally{if(activeEmployee(token)){employeeBusy=false;refreshForm();}}
     });
@@ -69,11 +86,11 @@
   function renderEmployeeHistory(){
     const body=$("employee-wfh-rows");if(!body)return;
     const rows=filtered(employeeRows,"employee");body.replaceChildren();
-    if(!rows.length){tableEmpty(body,6,employeeRows.length?"No matching filings.":"No WFH filings yet.");return;}
+    if(!rows.length){tableEmpty(body,7,employeeRows.length?"No matching filings.":"No WFH filings yet.");return;}
     rows.forEach((r,i)=>{
-      const tr=el("tr");for(const value of [i+1,filedLabel(r.created_at),period(r),r.reason])tr.append(el("td",value));
+      const tr=el("tr");tr.append(el("td",i+1,"id-cell aja-row-number"),el("td",reference(r),"id-cell"),el("td",filedLabel(r.created_at),"department-name"),dateCell(r),el("td",r.reason,"department-name"));
       const state=el("td");state.append(statusNode(r.status));tr.append(state);
-      const action=el("td");action.append(button("View",()=>openEmployeeDetails(r)));
+      const action=el("td",null,"directory-action-cell");action.append(rowAction("View",()=>openEmployeeDetails(r)));
       tr.append(action);body.append(tr);
     });
   }
@@ -81,7 +98,7 @@
     if(!employeeAccount||!employeePage.startsWith("wfh"))return;
     const token=employeeGeneration;
     try{const data=await employeeCall("wfh");if(!activeEmployee(token))return;employeeData=data;employeeRows=data.requests||[];if(employeePage==="wfh")renderAttendance();if(employeePage==="wfh-history")renderEmployeeHistory();if(employeePage==="wfh-file")refreshForm();}
-    catch(err){if(!activeEmployee(token))return;if(employeePage==="wfh"){$("wfh-attendance-notice").textContent=err.message;$("wfh-clock-grid").replaceChildren();}else if(employeePage==="wfh-history")tableEmpty($("employee-wfh-rows"),6,err.message);else error("wfh-form-error",err.message);}
+    catch(err){if(!activeEmployee(token))return;if(employeePage==="wfh"){$("wfh-attendance-notice").textContent=err.message;$("wfh-clock-grid").replaceChildren();}else if(employeePage==="wfh-history")tableEmpty($("employee-wfh-rows"),7,err.message);else error("wfh-form-error",err.message);}
   }
   async function employeeAction(path,payload,message){
     if(employeeBusy||!employeeAccount)return;const token=employeeGeneration;employeeBusy=true;
@@ -94,7 +111,7 @@
   let detailRecord=null;
   function openEmployeeDetails(r){
     detailRecord=r;const info=$("wfh-employee-details");info.replaceChildren();
-    for(const [label,value] of [["Date filed",filedLabel(r.created_at)],["WFH period",period(r)],["Reason / planned work",r.reason],["Status",labels[r.status]],["Review note",r.review_note]]){if(label==="Review note"&&!value)continue;const div=el("div");div.append(el("dt",label),el("dd",value||"—"));info.append(div);}
+    for(const [label,value] of [["Reference No.",reference(r)],["Date filed",filedLabel(r.created_at)],["WFH date/s",period(r)],["Reason / planned work",r.reason],["Status",labels[r.status]],["Review note",r.review_note]]){if(label==="Review note"&&!value)continue;const div=el("div");div.append(el("dt",label),el("dd",value||"—"));info.append(div);}
     $("wfh-detail-withdraw").hidden=r.status!=="pending";$("wfh-detail-withdraw").closest(".app-dialog-footer").hidden=r.status!=="pending";employeeDetail.showModal();
   }
   if(employeeDetail){
@@ -109,15 +126,15 @@
     $("wfh-withdraw-confirm").onclick=()=>{const r=withdrawRecord;withdrawal.close();withdrawRecord=null;if(r)employeeAction("wfh/requests/"+r.id+"/cancel",{},"Request withdrawn.");};
   }
   function resetEmployee(){
-    employeeGeneration++;employeePage="";employeeAccount=null;employeeData=null;employeeRows=[];employeeBusy=false;withdrawRecord=null;detailRecord=null;if(employeeDetail?.open)employeeDetail.close();if(withdrawal?.open)withdrawal.close();
+    employeeGeneration++;monthCache=new Map();selectedDates=[];selectedMode="single";employeePage="";employeeAccount=null;employeeData=null;employeeRows=[];employeeBusy=false;withdrawRecord=null;detailRecord=null;if(employeeDetail?.open)employeeDetail.close();if(withdrawal?.open)withdrawal.close();
     if(form){form.reset();error("wfh-form-error");$("employee-wfh-search").value="";$("employee-wfh-filter").value="all";$("wfh-clock-grid").replaceChildren();$("employee-wfh-rows").replaceChildren();$("wfh-attendance-date").textContent="—";$("wfh-attendance-notice").textContent="";employeeIdentity();refreshForm();}
   }
   function enterEmployee(page,call,account,navigate,toast){
     if(!form)return;
     employeeGeneration++;employeePage=page;employeeCall=call;employeeAccount=account;employeeNavigate=navigate;employeeToast=toast;employeeBusy=false;withdrawRecord=null;detailRecord=null;if(employeeDetail?.open)employeeDetail.close();if(withdrawal?.open)withdrawal.close();
     if(!account||!page.startsWith("wfh"))return;
-    if(page==="wfh-file"){employeeIdentity();refreshForm();}
-    if(page==="wfh-history")tableEmpty($("employee-wfh-rows"),6,"Loading filings…");
+    if(page==="wfh-file"){monthCache=new Map();employeeIdentity();window.renderFilingDateSelection?.("wfh",selectedDates,contiguous(selectedDates)?selectedMode:"multiple",commitDates);refreshForm();}
+    if(page==="wfh-history")tableEmpty($("employee-wfh-rows"),7,"Loading filings…");
     if(page==="wfh"){$("wfh-clock-grid").replaceChildren();$("wfh-attendance-notice").textContent="Loading attendance…";$("wfh-attendance-date").textContent="—";$("wfh-attendance-status").textContent="Loading";}
     void loadEmployee();
   }
@@ -134,28 +151,28 @@
   function renderAdmin(){
     const body=$("hr-wfh-rows");if(!body)return;
     const rows=filtered(adminRows,"hr");body.replaceChildren();
-    if(!rows.length){tableEmpty(body,7,adminRows.length?"No matching filings.":"No WFH filings yet.");return;}
+    if(!rows.length){tableEmpty(body,8,adminRows.length?"No matching filings.":"No WFH filings yet.");return;}
     rows.forEach((r,i)=>{
-      const tr=el("tr");tr.append(el("td",i+1),el("td",r.display_name),el("td",filedLabel(r.created_at)),el("td",period(r)),el("td",r.reason));
-      const status=el("td");status.append(statusNode(r.status));tr.append(status);
-      const action=el("td");action.append(button(r.status==="pending"?"Review":"View",()=>openAdmin(r),r.status==="pending"));tr.append(action);body.append(tr);
+      const tr=el("tr"),employee=el("td",null,"admin-aja-employee-cell");employee.append(el("strong",r.display_name),el("small",r.department||"—"));tr.append(el("td",i+1,"id-cell admin-aja-number-cell"),employee,el("td",reference(r),"id-cell admin-aja-reference-cell"),el("td",filedLabel(r.created_at),"department-name"),dateCell(r),el("td",r.reason,"department-name"));
+      const status=el("td");status.append(statusNode(r.status,true));tr.append(status);
+      const action=el("td",null,"directory-action-cell");action.append(rowAction(r.status==="pending"?"Review":"View",()=>openAdmin(r),r.status==="pending",true));tr.append(action);body.append(tr);
     });
   }
   function openAdmin(r){
     if(!adminActive()||adminBusy)return;
     selected=r;for(const name of ["hr-wfh-close","hr-wfh-note","hr-wfh-decline","hr-wfh-approve"])$(name).disabled=false;const info=$("hr-wfh-details");info.replaceChildren();
-    for(const [label,value] of [["Employee",r.display_name],["Date filed",filedLabel(r.created_at)],["WFH period",period(r)],["Reason / planned work",r.reason],["Status",labels[r.status]],["Review note",r.review_note]]){if(label==="Review note"&&!value)continue;const div=el("div");div.append(el("dt",label),el("dd",value||"—"));info.append(div);}
+    for(const [label,value] of [["Employee",r.display_name],["Reference No.",reference(r)],["Date filed",filedLabel(r.created_at)],["WFH date/s",period(r)],["Reason / planned work",r.reason],["Status",labels[r.status]],["Review note",r.review_note]]){if(label==="Review note"&&!value)continue;const div=el("div");div.append(el("dt",label),el("dd",value||"—"));info.append(div);}
     $("hr-wfh-note").value="";$("hr-wfh-note-label").hidden=r.status!=="pending";$("hr-wfh-actions").hidden=r.status!=="pending";error("hr-wfh-error");dlg.showModal();
   }
   function leaveAdmin(){adminGeneration++;adminRows=[];selected=null;adminBusy=false;if(dlg?.open)dlg.close();$("hr-wfh-rows")?.replaceChildren();}
   async function loadAdmin(){
     const token=adminGeneration;const b=$("hr-wfh-refresh");b.disabled=true;
     try{const data=await adminApi("/api/wfh/requests",{cache:"no-store"});if(token!==adminGeneration||!adminActive())return;adminRows=data.requests||[];renderAdmin();}
-    catch(err){if(token===adminGeneration&&adminActive())tableEmpty($("hr-wfh-rows"),7,err.message);}
+    catch(err){if(token===adminGeneration&&adminActive())tableEmpty($("hr-wfh-rows"),8,err.message);}
     finally{if(token===adminGeneration)b.disabled=false;}
   }
   function enterAdmin(api,toast,active){
-    if(!dlg)return;leaveAdmin();adminApi=api;adminToast=toast;adminActive=active;tableEmpty($("hr-wfh-rows"),7,"Loading filings…");return loadAdmin();
+    if(!dlg)return;leaveAdmin();adminApi=api;adminToast=toast;adminActive=active;tableEmpty($("hr-wfh-rows"),8,"Loading filings…");return loadAdmin();
   }
   async function reviewAdmin(action){
     if(adminBusy||!selected||selected.status!=="pending"||!adminActive())return;
@@ -167,10 +184,11 @@
     finally{if(token===adminGeneration){adminBusy=false;for(const name of ["hr-wfh-close","hr-wfh-note","hr-wfh-decline","hr-wfh-approve"])$(name).disabled=false;}}
   }
   if(dlg){
+    $("hr-wfh-toolbar").addEventListener("submit",e=>e.preventDefault());
     $("hr-wfh-refresh").onclick=loadAdmin;$("hr-wfh-search").oninput=renderAdmin;$("hr-wfh-filter").onchange=renderAdmin;
     $("hr-wfh-close").onclick=()=>{if(!adminBusy)dlg.close();};$("hr-wfh-review-form").onsubmit=e=>e.preventDefault();
     dlg.addEventListener("cancel",e=>{if(adminBusy)e.preventDefault();});
     $("hr-wfh-approve").onclick=()=>reviewAdmin("approved");$("hr-wfh-decline").onclick=()=>reviewAdmin("declined");
   }
-  window.NcscWfhFilings={enterEmployee,resetEmployee,enterAdmin,leaveAdmin};
+  window.NcscWfhFilings={enterEmployee,resetEmployee,enterAdmin,leaveAdmin,calendarState,monthReady,monthFailed,dateAvailability,ensureMonth,commitDates};
 })();

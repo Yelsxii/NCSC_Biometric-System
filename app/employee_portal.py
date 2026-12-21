@@ -218,6 +218,11 @@ def employee_wfh(response: Response, user=Depends(employee_user)):
     response.headers["Cache-Control"]="no-store"
     return remote.status(user)
 
+@router.get("/api/employee-portal/wfh/calendar")
+def employee_wfh_calendar(month: str, response: Response, user=Depends(employee_user)):
+    response.headers["Cache-Control"]="no-store"
+    return remote.request_calendar(user,month)
+
 @router.post("/api/employee-portal/wfh/requests")
 def employee_wfh_request(payload: remote.RequestInput, request: Request, user=Depends(employee_user)):
     check_csrf(request)

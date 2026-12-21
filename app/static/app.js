@@ -239,7 +239,7 @@ function navigate(page,restored=null){
   }
   if(page!=="payroll")window.NcscPayroll?.reset();
   if(page!=="work-calendar"||currentPage==="work-calendar")window.NcscWorkCalendar?.reset();
-  stopAdminAjaRefresh();closeAdminAjaFilter();
+  stopAdminAjaRefresh();closeAdminAjaFilter();adminWfhFilterControl?.close();
   closeProfileMenu();closeNewProfiles();
   cancelRegisterSearch();
   stopDeviceRefresh();
@@ -2448,7 +2448,8 @@ function initializeDirectorySelect({selectId,prefix,labelId,fallback='All filing
   $(labelId).htmlFor=trigger.id;
   refresh();return {refresh,close,isOpen};
 }
-function initializeAdminAjaFilter(){adminAjaFilterControl=initializeDirectorySelect({selectId:'admin-aja-status-filter',prefix:'admin-aja-filter',labelId:'admin-aja-filter-label'});}
+let adminWfhFilterControl=null;
+function initializeAdminAjaFilter(){adminAjaFilterControl=initializeDirectorySelect({selectId:'admin-aja-status-filter',prefix:'admin-aja-filter',labelId:'admin-aja-filter-label'});adminWfhFilterControl=initializeDirectorySelect({selectId:'hr-wfh-filter',prefix:'hr-wfh-filter',labelId:'hr-wfh-filter-label'});$('hr-wfh-toolbar')?.addEventListener('submit',e=>e.preventDefault());}
 function clearAdminAjaPreview(){
   adminAjaPreviewRequest?.abort();adminAjaPreviewRequest=null;
   const dialog=$('admin-aja-preview-dialog');dialog.classList.remove('is-loading');dialog.removeAttribute('aria-busy');$('admin-aja-loading').hidden=true;

@@ -142,7 +142,7 @@ function eventsForDay(day){
   const monthly=data?.monthly||{},events=[];
   for(const h of monthly.holidays||[])if(h.day===day)events.push({kind:"holiday",title:h.name});
   const start=day+" 00:00:00",end=new Date(new Date(day+"T00:00:00Z").getTime()+86400000).toISOString().slice(0,10)+" 00:00:00";
-  for(const r of monthly.arrangements||[])if(r.start_at<end&&(!r.end_at||r.end_at>start)){
+  for(const r of monthly.arrangements||[])if((!r.selected_dates||r.selected_dates.includes(day))&&r.start_at<end&&(!r.end_at||r.end_at>start)){
     events.push({kind:"arrangement",title:labels[r.kind]||"Work arrangement",note:(r.employee_count?r.employee_count+" selected employees":"All employees")+(r.reference?" ("+r.reference+")":"")});
   }
   if((data?.anomalies||[]).includes(day))events.push({kind:"gap",title:"Biometric records for verification",note:"Missing entries alone do not establish absence."});
@@ -191,6 +191,8 @@ function moveMonth(delta){
 function arrangementState(r,stamp){return r.start_at>stamp?"Scheduled":r.end_at&&r.end_at<=stamp?"Ended":"Active";}
 function arrangementPeriod(r){
   const from=r.start_at.replace("T"," "),until=r.end_at?.replace("T"," ");
+  if(r.selected_dates){const selected=r.selected_dates.filter(d=>d>=from.slice(0,10)&&(!until||d+" 00:00:00"<until));
+    if(selected.length)return {period:selected.map(displayDay).join(", "),duration:selected.length+" working date"+(selected.length===1?"":"s")};}
   if(!until)return {period:fmt(r.start_at)+" – Until further notice",duration:"Open-ended"};
   const a=new Date(from.replace(" ","T")+"Z"),b=new Date(until.replace(" ","T")+"Z"),minutes=Math.round((b-a)/60000);
   const whole=from.slice(11,19)==="00:00:00"&&until.slice(11,19)==="00:00:00";

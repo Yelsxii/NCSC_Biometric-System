@@ -565,6 +565,11 @@ CREATE TABLE IF NOT EXISTS wfh_requests (
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_wfh_request_employee ON wfh_requests(employee_code,start_date,end_date);
+CREATE TABLE IF NOT EXISTS wfh_request_days (
+ request_id INTEGER NOT NULL REFERENCES wfh_requests(id) ON DELETE CASCADE,
+ attendance_date TEXT NOT NULL,
+ PRIMARY KEY(request_id,attendance_date)
+);
 CREATE TABLE IF NOT EXISTS remote_attendance_events (
  punch_id INTEGER PRIMARY KEY REFERENCES punches(id) ON DELETE CASCADE,
  employee_code TEXT NOT NULL REFERENCES employees(employee_code) ON DELETE CASCADE,

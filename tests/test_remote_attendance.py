@@ -40,6 +40,34 @@ class RemoteTests(unittest.TestCase):
         self.assertEqual(len(remote.status(self.user)["entries"]),4)
         with db.connect() as con:
             self.assertEqual(con.execute("SELECT count(*) FROM punches").fetchone()[0],4)
+    def test_nonconsecutive_dates_authorize_only_selected_days(self):
+        selected=[date(2026,12,21),date(2026,12,23)]
+        req=remote.file_request(self.user,remote.RequestInput(dates=selected,reason="Report"))
+        available=remote.request_calendar(self.user,"2026-12")["days"]
+        self.assertFalse(available["2026-12-21"]["allowed"])
+        self.assertTrue(available["2026-12-22"]["allowed"])
+        self.assertFalse(available["2026-12-20"]["allowed"])
+        self.assertFalse(available["2026-12-25"]["allowed"])
+        self.assertFalse(available["2026-12-26"]["allowed"])
+        remote.review(req["id"],remote.ReviewInput(action="approved"),1)
+        self.assertTrue(remote.status(self.user)["authorized"])
+        self.when=self.when.replace(day=22)
+        self.assertFalse(remote.status(self.user)["authorized"])
+        # A separate request may be filed for a date between the selected dates.
+        remote.file_request(self.user,remote.RequestInput(dates=[self.when.date()],reason="Other work"))
+        self.when=self.when.replace(day=23)
+        self.assertTrue(remote.status(self.user)["authorized"])
+        with db.connect() as con:
+            rows=remote.requests(con,"1")
+            self.assertEqual(next(r for r in rows if r["id"]==req["id"])["dates"],["2026-12-21","2026-12-23"])
+    def test_unavailable_day_rejected_by_server(self):
+        for day in (20,25,26):
+            with self.assertRaises(HTTPException):
+                remote.file_request(self.user,remote.RequestInput(dates=[date(2026,12,day)],reason="Report"))
+        self.arrange("suspension")
+        self.assertFalse(remote.request_calendar(self.user,"2026-12")["days"]["2026-12-21"]["allowed"])
+        with self.assertRaises(HTTPException):
+            remote.file_request(self.user,remote.RequestInput(dates=[self.when.date()],reason="Report"))
     def test_partial_suspension(self):
         self.arrange("wfh");self.arrange("suspension",suspension_coverage="pm")
         self.take("am_in")

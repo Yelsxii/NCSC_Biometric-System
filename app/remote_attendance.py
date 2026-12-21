@@ -13,14 +13,24 @@ from app import work_calendar as wc
 SLOTS = ("am_in", "am_out", "pm_in", "pm_out")
 class RequestInput(BaseModel):
     model_config = {"extra": "forbid", "str_strip_whitespace": True}
-    start_date: date
-    end_date: date
+    start_date: date | None = None
+    end_date: date | None = None
+    dates: list[date] | None = Field(default=None,min_length=1,max_length=31)
     reason: str = Field(min_length=1,max_length=500)
 
     @model_validator(mode="after")
     def period(self):
-        if not 0 <= (self.end_date-self.start_date).days <= 30:
-            raise ValueError("Choose a period of up to 31 calendar days.")
+        if self.dates is not None:
+            if len(set(self.dates))!=len(self.dates):
+                raise ValueError("Select each date only once.")
+            if self.start_date is not None or self.end_date is not None:
+                raise ValueError("Send selected dates or a date range, not both.")
+            self.dates=sorted(self.dates)
+            self.start_date,self.end_date=self.dates[0],self.dates[-1]
+        elif self.start_date is None or self.end_date is None or not 0 <= (self.end_date-self.start_date).days <= 30:
+            raise ValueError("Choose up to 31 calendar days.")
+        if self.start_date.year<2000 or self.end_date.year>2100:
+            raise ValueError("Choose a valid date.")
         return self
 
 class ReviewInput(BaseModel):
@@ -33,11 +43,60 @@ class PunchInput(BaseModel):
     slot: Literal["am_in","am_out","pm_in","pm_out"]
 
 def requests(con,code=None):
-    sql = """SELECT r.id,r.employee_code,e.display_name,r.start_date,r.end_date,r.reason,r.status,
+    sql = """SELECT r.id,r.employee_code,e.display_name,e.department,r.start_date,r.end_date,r.reason,r.status,
              r.review_note,r.reviewed_at,r.created_at FROM wfh_requests r
              JOIN employees e ON e.employee_code=r.employee_code"""
-    return [dict(r) for r in con.execute(sql+(" WHERE r.employee_code=?" if code else "")+
+    rows=[dict(r) for r in con.execute(sql+(" WHERE r.employee_code=?" if code else "")+
         " ORDER BY CASE WHEN r.status='pending' THEN 0 ELSE 1 END,r.id DESC LIMIT 250", (code,) if code else ())]
+    for row in rows:
+        row["dates"]=explicit_dates(con,row["id"])
+        row["reference"]=f"WFH-{row['id']}"
+    return rows
+
+def explicit_dates(con,identifier):
+    dates=[r[0] for r in con.execute("SELECT attendance_date FROM wfh_request_days WHERE request_id=? ORDER BY attendance_date",(identifier,))]
+    return dates or None
+
+def request_contains(con,row,day):
+    selected=explicit_dates(con,row["id"])
+    return day in selected if selected is not None else row["start_date"]<=day<=row["end_date"]
+
+def calendar_availability(con,code,first,end,ignore_request=None):
+    today=wc.now_local().date()
+    rules=wc.load_rules(con,first.isoformat(),end.isoformat())
+    holidays={r["day"]:r["name"] for r in wc.upcoming_office_holidays(con,first,(end-first).days)}
+    requests=con.execute("""SELECT id,start_date,end_date,status FROM wfh_requests WHERE employee_code=?
+        AND status IN ('pending','approved') AND start_date<? AND end_date>=?""",(code,end.isoformat(),first.isoformat())).fetchall()
+    bookings=[(r,explicit_dates(con,r["id"])) for r in requests if r["id"]!=ignore_request]
+    days={}
+    for i in range((end-first).days):
+        day=first+timedelta(days=i);key=day.isoformat();reason=""
+        plan=wc.work_plan(rules,code,day,key in holidays)
+        if day<today: reason="Past date"
+        elif key in holidays: reason=holidays[key]
+        elif not plan["required_minutes"]: reason="No scheduled work"
+        elif plan["wfh"]: reason="Already authorized for work from home"
+        elif any(key in selected if selected is not None else r["start_date"]<=key<=r["end_date"] for r,selected in bookings):
+            reason="Existing work-from-home request"
+        days[key]={"allowed":not reason,"reason":reason}
+    return days
+
+def request_calendar(user,month):
+    first,end=wc.month_bounds(month,wc.now_local().date())
+    with closing(connect()) as con:
+        active(con,user)
+        return {"month":first.strftime("%Y-%m"),"today":wc.now_local().date().isoformat(),"days":calendar_availability(con,user["employee_code"],first,end)}
+
+def validate_selected(con,code,selected,ignore_request=None):
+    months={}
+    for key in selected:
+        month=key[:7]
+        if month not in months:
+            first,end=wc.month_bounds(month,wc.now_local().date())
+            months[month]=calendar_availability(con,code,first,end,ignore_request)
+        entry=months[month][key]
+        if not entry["allowed"]:
+            raise HTTPException(409,f"{date.fromisoformat(key).strftime('%b %d, %Y')}: {entry['reason']}. Select an available working date.")
 
 def active(con, user):
     if not con.execute("""SELECT 1 FROM employee_portal_accounts a JOIN employees e ON e.employee_code=a.employee_code
@@ -54,11 +113,11 @@ def file_request(user,payload):
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         active(con,user)
-        if con.execute("""SELECT 1 FROM wfh_requests WHERE employee_code=? AND status IN ('pending','approved')
-            AND start_date<=? AND end_date>=?""",(code,end,start)).fetchone():
-            raise HTTPException(409,"A work-from-home request already covers part of this period.")
+        selected=[d.isoformat() for d in payload.dates] if payload.dates is not None else [(payload.start_date+timedelta(days=i)).isoformat() for i in range((payload.end_date-payload.start_date).days+1)]
+        validate_selected(con,code,selected)
         cur=con.execute("INSERT INTO wfh_requests(employee_code,account_id,start_date,end_date,reason) VALUES(?,?,?,?,?)",
                         (code,user["id"],start,end,payload.reason))
+        con.executemany("INSERT INTO wfh_request_days(request_id,attendance_date) VALUES(?,?)",[(cur.lastrowid,d) for d in selected])
         return {"id":cur.lastrowid}
 
 def cancel(user,identifier):
@@ -82,8 +141,16 @@ def review(identifier,payload,actor):
                 raise HTTPException(422,"This request has already ended.")
             if con.execute("SELECT 1 FROM employee_directory_archive WHERE employee_code=?",(row["employee_code"],)).fetchone():
                 raise HTTPException(409,"Employee is no longer active.")
-            config=wc.ArrangementInput(kind="wfh",start_date=max(date.fromisoformat(row["start_date"]),wc.now_local().date()),
-                end_date=date.fromisoformat(row["end_date"]),employees=[row["employee_code"]],reference=f"WFH-{identifier}",remarks=row["reason"][:300])
+            selected=explicit_dates(con,identifier)
+            if selected is not None:
+                selected=[key for key in selected if key>=wc.now_local().date().isoformat()]
+                if not selected:
+                    raise HTTPException(422,"This request has already ended.")
+                validate_selected(con,row["employee_code"],selected,identifier)
+            config=wc.ArrangementInput(kind="wfh",start_date=date.fromisoformat(selected[0]) if selected else max(date.fromisoformat(row["start_date"]),wc.now_local().date()),
+                end_date=date.fromisoformat(selected[-1] if selected else row["end_date"]),employees=[row["employee_code"]],reference=f"WFH-{identifier}",remarks=row["reason"][:300],
+                selected_dates=[date.fromisoformat(key) for key in selected] if selected else None,
+                weekdays=list(range(7)) if selected else [0,1,2,3,4])
             start,end=wc.interval(config)
             cur=con.execute("""INSERT INTO work_arrangements(kind,start_at,end_at,employee_codes,configuration,reference,remarks,created_by)
                 VALUES(?,?,?,?,?,?,?,?)""",("wfh",start.isoformat(sep=" "),end.isoformat(sep=" "),json.dumps(config.employees),

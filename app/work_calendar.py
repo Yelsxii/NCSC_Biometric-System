@@ -57,6 +57,7 @@ class ArrangementInput(BaseModel):
     full_day: bool = True
     suspension_coverage: Literal["full","am","pm","specific"] | None = None
     employees: list[str] = Field(default_factory=list,max_length=300)
+    selected_dates: list[date] | None = Field(default=None,min_length=1,max_length=31)
     weekdays: list[int] = Field(default_factory=lambda:[0,1,2,3,4],min_length=1,max_length=7)
     work_start: str = Field(default="08:00",pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
     break_start: str = Field(default="12:00",pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
@@ -69,6 +70,9 @@ class ArrangementInput(BaseModel):
     def check(self):
         if not 2000<=self.start_date.year<=2100 or (self.end_date and not self.start_date<=self.end_date<=date(2100,12,31)):
             raise ValueError("Choose a valid effective period.")
+        if self.selected_dates is not None:
+            if self.kind!="wfh" or self.end_date is None or len(set(self.selected_dates))!=len(self.selected_dates) or any(not self.start_date<=day<=self.end_date for day in self.selected_dates):
+                raise ValueError("Choose valid selected work-from-home dates.")
         if len(set(self.weekdays))!=len(self.weekdays) or any(x not in range(7) for x in self.weekdays):
             raise ValueError("Choose valid working days.")
         if self.kind=="schedule" and not self.work_start<self.break_start<=self.break_end<self.work_end:
@@ -146,7 +150,8 @@ def load_rules(con,start,end):
         (end+" 00:00:00",start+" 00:00:00"))]
 
 def applicable(rule,code,day):
-    return (not rule["codes"] or code in rule["codes"]) and rule["start_at"] < (day+timedelta(days=1)).isoformat()+" 00:00:00" and (not rule["end_at"] or rule["end_at"]>day.isoformat()+" 00:00:00")
+    selected=rule.get("config",{}).get("selected_dates")
+    return (selected is None or day.isoformat() in selected) and (not rule["codes"] or code in rule["codes"]) and rule["start_at"] < (day+timedelta(days=1)).isoformat()+" 00:00:00" and (not rule["end_at"] or rule["end_at"]>day.isoformat()+" 00:00:00")
 
 def work_plan(rules,code,day,holiday=False):
     matches = [r for r in rules if applicable(r,code,day)]
@@ -242,7 +247,7 @@ def calendar_month_view(con, first, end):
         "arrangements": [
             {"id": r["id"], "kind": r["kind"], "start_at": r["start_at"],
              "end_at": r["end_at"], "reference": r["reference"],
-             "employee_count": len(r["codes"]), "suspension_coverage":r["config"].get("suspension_coverage")}
+             "employee_count": len(r["codes"]), "suspension_coverage":r["config"].get("suspension_coverage"), "selected_dates":r["config"].get("selected_dates")}
             for r in rules
         ],
     }
@@ -252,7 +257,7 @@ def calendar_data(month=None):
     today = now_local().date()
     first, end = month_bounds(month, today)
     with closing(connect()) as con:
-        rows = [dict(r)|{"employees":json.loads(r["employee_codes"]),"suspension_coverage":json.loads(r["configuration"]).get("suspension_coverage")} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,configuration,reference,remarks FROM work_arrangements ORDER BY start_at DESC,id DESC LIMIT 250")]
+        rows = [dict(r)|{"employees":json.loads(r["employee_codes"]),"suspension_coverage":json.loads(r["configuration"]).get("suspension_coverage"),"selected_dates":json.loads(r["configuration"]).get("selected_dates")} for r in con.execute("SELECT id,kind,start_at,end_at,employee_codes,configuration,reference,remarks FROM work_arrangements ORDER BY start_at DESC,id DESC LIMIT 250")]
         employees = [dict(r) for r in con.execute("SELECT employee_code,display_name,department FROM employees ORDER BY display_name")]
         anomalies = sorted(anomaly_dates(con,(today-timedelta(days=14)).isoformat(),(today+timedelta(days=1)).isoformat()),reverse=True)
         from app.holiday_sync import status_view

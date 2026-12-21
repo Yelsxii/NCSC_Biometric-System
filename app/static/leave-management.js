@@ -297,7 +297,7 @@ function creditPeriodNavigator(prefix,getMonth,setMonth,redraw,reposition){
   function enhanceDates(customInputs=null,scrollContainer=null){
     const menu=$("leave-date-picker");
     if(!menu||typeof menu.showPopover!=="function")return null;
-    const inputs=customInputs||[form.elements.start_date,form.elements.end_date,$("leave-paternity-date"),$("leave-paternity-maternity-end"),$("leave-calamity-date"),$("wfh-start-date"),$("wfh-end-date")].filter(Boolean),triggers=new Map();
+    const inputs=customInputs||[form.elements.start_date,form.elements.end_date,$("leave-paternity-date"),$("leave-paternity-maternity-end"),$("leave-calamity-date")].filter(Boolean),triggers=new Map();
     const menuHome=menu.parentNode,menuNext=menu.nextSibling;
     const currentDay=localReportDay;
     let active=null,draft="",month=new Date(currentDay().slice(0,7)+"-01T00:00:00Z");
