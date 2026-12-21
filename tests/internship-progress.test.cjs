@@ -277,7 +277,7 @@ test('offset report and payroll share Leave Management dimensions and offset has
   assert.match(dialog,/id="offset-report-print"/);
   assert.match(dialog,/id="offset-preview-download"/);
   assert.doesNotMatch(dialog,/<iframe/);
-  assert.match(css,/:is\(#admin-aja-preview-dialog,#leave-review-dialog,#leave-report-preview,#offset-report-dialog,#payroll-detail\)\{width:min\(940px,calc\(100vw - 48px\)\);height:min\(780px,calc\(100dvh - 56px\)\)/);
+  assert.match(css,/:is\(#admin-aja-preview-dialog,#leave-review-dialog,#leave-report-preview,#offset-report-dialog,#dtr-preview-dialog:where\(:not\(\.employee-aja-detail-dialog\)\),#payroll-detail\)\{width:min\(940px,calc\(100vw - 48px\)\);height:min\(780px,calc\(100dvh - 56px\)\)/);
   assert.match(source,/offsetReportFetch\('preview',payload/);
   assert.match(source,/data:image\/png;base64,/);
   assert.match(source,/reportWidth=210\/25\.4\*96,reportHeight=297\/25\.4\*96/);

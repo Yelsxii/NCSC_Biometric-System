@@ -4,9 +4,9 @@
 let dtrPreviewData=null;
 let dtrPreviewVersion=0;
 let dtrDownloadBusy=false;
-let dtrZoomMode='fit';
-let dtrZoomScale=1;
-const DTR_MIN_ZOOM=.25,DTR_MAX_ZOOM=2;
+const DTR_DEFAULT_ZOOM=.75,DTR_MIN_ZOOM=.12,DTR_MAX_ZOOM=2,DTR_ZOOM_STEP=.15;
+let dtrZoomMode='manual';
+let dtrZoomScale=DTR_DEFAULT_ZOOM;
 const DTR_NARROW_MM=6.35;
 const dtrPaper={a4:{width:'210mm',height:'297mm',w:210,h:297},folio:{width:'215.9mm',height:'330.2mm',w:215.9,h:330.2}};
 const dtrSignatory={
@@ -161,7 +161,7 @@ function fitDtrPaper(){
   const available=stage.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
   const availableHeight=stage.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
   const width=Math.ceil(paper.w*96/25.4),height=Math.ceil(paper.h*96/25.4);
-  const scale=dtrZoomMode==='fit'?Math.min(1,Math.max(.05,Math.min(available/width,availableHeight/height))):dtrZoomScale;
+  const scale=dtrZoomMode==='fit'?Math.min(1,Math.max(DTR_MIN_ZOOM,Math.min(available/width,availableHeight/height))):dtrZoomScale;
   dtrZoomScale=scale;
   canvas.style.width=(width*scale)+'px';canvas.style.height=(height*scale)+'px';
   frame.style.width=width+'px';frame.style.height=height+'px';frame.style.transform='scale('+scale+')';
@@ -178,7 +178,7 @@ function changeDtrZoom(direction){
   }
   const old=dtrZoomScale;
   dtrZoomMode='manual';
-  dtrZoomScale=Math.min(DTR_MAX_ZOOM,Math.max(DTR_MIN_ZOOM,Math.round((old+direction*.1)*100)/100));
+  dtrZoomScale=Math.min(DTR_MAX_ZOOM,Math.max(DTR_MIN_ZOOM,Math.round((old+direction*DTR_ZOOM_STEP)*100)/100));
   fitDtrPaper();
   // Keep the viewed region roughly centered while zooming.
   const ratio=dtrZoomScale/old;
@@ -216,7 +216,7 @@ function openDtrFormPreview(push=true){
   if(!session||!data||data.employee_code!==selectedEmployee||data.month!==$('detail-month').value)return;
   const dialog=$('dtr-preview-dialog');
   if(dialog.open)return;
-  dtrPreviewData=data;dtrZoomMode='fit';dtrZoomScale=1;
+  dtrPreviewData=data;dtrZoomMode='manual';dtrZoomScale=DTR_DEFAULT_ZOOM;
   $('dtr-preview-period').value='first';
   $('dtr-preview-name').textContent=data.display_name||'Employee';
   $('dtr-preview-context').textContent=dtrDateLabel(data.month,1).replace(/ 1,/, '');

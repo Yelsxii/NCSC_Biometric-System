@@ -8,10 +8,10 @@
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/workspace.css?v=employees-277-offset-modal">
   <link rel="stylesheet" href="/static/attendance-detail.css?v=auto-dtr-52-stacked-activity">
-  <link rel="stylesheet" href="/static/dtr-preview.css?v=85-shared-preview-action">
+  <link rel="stylesheet" href="/static/dtr-preview.css?v=86-dtr-compact">
   <link rel="stylesheet" href="/static/leave-management.css?v=203-shared-adjust">
   <link rel="stylesheet" href="/static/picker-theme.css?v=26-offset-calendar">
-  <script src="/static/dtr-preview.js?v=28-activity-clocks" defer></script>
+  <script src="/static/dtr-preview.js?v=29-compact-zoom" defer></script>
   <script src="/static/aja-archive-selection.js?v=7-travel-hr" defer></script>
   <script src="/static/aja-status-filter.js?v=2" defer></script>
   <script src="/static/travel-order-display.js?v=1" defer></script>
@@ -443,10 +443,10 @@
         <div class="export-preview-stage"><div id="dtr-paper-canvas" hidden><iframe id="dtr-preview-frame" title="Printable daily time record" scrolling="no" hidden></iframe></div></div>
         <div class="preview-zoom-bar" id="dtr-zoom-controls" role="group" aria-label="Paper preview zoom" hidden>
           <button type="button" id="dtr-zoom-out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-          <output id="dtr-zoom-value" aria-live="polite">100%</output>
+          <output id="dtr-zoom-value" aria-live="polite">75%</output>
           <button type="button" id="dtr-zoom-in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
           <span class="zoom-divider" aria-hidden="true"></span>
-          <button type="button" id="dtr-zoom-fit" title="Fit page to preview" aria-label="Fit page to preview" aria-pressed="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><rect x="9" y="7" width="6" height="10" rx="1"/></svg><span>Fit Page</span></button>
+          <button type="button" id="dtr-zoom-fit" title="Fit page to preview" aria-label="Fit page to preview" aria-pressed="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><rect x="9" y="7" width="6" height="10" rx="1"/></svg><span>Fit Page</span></button>
         </div>
       </div>
       <aside class="preview-controls" aria-labelledby="dtr-settings-heading">

@@ -1404,12 +1404,24 @@ with connect() as con:
     }),['','']);
     assert.equal(await page.locator('#dtr-zoom-controls').evaluate(el=>getComputedStyle(el).position),'absolute');
     const toolbarWidth=await page.locator('.export-preview-toolbar').evaluate(el=>el.getBoundingClientRect().width);
+    const dimensions=await page.evaluate(()=>{
+      const dtr=getComputedStyle(document.getElementById('dtr-preview-dialog'));
+      const leave=getComputedStyle(document.getElementById('leave-review-dialog'));
+      return [dtr.width,dtr.height,leave.width,leave.height];
+    });
+    assert.deepEqual(dimensions.slice(0,2),dimensions.slice(2),'DTR and Leave use the same compact preview dimensions');
+    assert.equal(await page.locator('#dtr-zoom-value').textContent(),'75%');
+    assert.equal(await page.locator('#dtr-zoom-fit').getAttribute('aria-pressed'),'false');
     const initialPaper=await page.locator('#dtr-paper-canvas').evaluate(el=>el.getBoundingClientRect().width);
     await page.locator('#dtr-zoom-in').click();
     assert.ok(await page.locator('#dtr-paper-canvas').evaluate(el=>el.getBoundingClientRect().width)>initialPaper);
     assert.equal(await page.locator('.export-preview-toolbar').evaluate(el=>el.getBoundingClientRect().width),toolbarWidth);
     await page.locator('#dtr-zoom-fit').click();
-    assert.ok(Math.abs(await page.locator('#dtr-paper-canvas').evaluate(el=>el.getBoundingClientRect().width)-initialPaper)<2);
+    assert.ok(await page.locator('#dtr-paper-canvas').evaluate(el=>{
+      const stage=el.parentElement,style=getComputedStyle(stage);
+      return el.clientWidth<=stage.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)+2&&
+        el.clientHeight<=stage.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)+2;
+    }),'Fit Page contains the complete paper inside the preview');
     assert.equal(await page.locator('#dtr-zoom-fit').getAttribute('aria-pressed'),'true');
     // Exercise the actual renderer, not just preview images. Both original
     // seals must have visible red and blue pixels inside the final page boxes.
